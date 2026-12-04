@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false
+
 AUDIO8_REPO="https://github.com/Edge0-AI/Audio8_TTS.git"
 AUDIO8_COMMIT="0f8c4fade0cb14e38fbf737d0488553f16a0d658"
 LLAMA_REPO="https://github.com/ggml-org/llama.cpp.git"

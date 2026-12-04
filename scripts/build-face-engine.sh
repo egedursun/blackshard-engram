@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false
+
 LAM_REPO="https://github.com/aigc3d/LAM.git"
 LAM_COMMIT="339573649dd93df4cba8093a964e85a80d1b61f3"
 A2E_REPO="https://github.com/aigc3d/LAM_Audio2Expression.git"
