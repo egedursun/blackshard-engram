@@ -12,6 +12,7 @@ const MCP_PYTHON: &str = "3.12";
 #[derive(Clone, Copy, PartialEq)]
 enum Format {
     Zip,
+    #[cfg(not(windows))]
     TarGz,
 }
 

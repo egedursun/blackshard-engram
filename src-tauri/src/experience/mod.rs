@@ -7,7 +7,7 @@ pub mod worker;
 
 pub use worker::Worker;
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod probe {
     #[test]
     #[ignore]
