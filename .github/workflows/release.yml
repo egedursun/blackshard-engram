@@ -68,8 +68,18 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install zlib:x64-windows-static-md
-          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          & "$root\vcpkg.exe" install zlib:x64-windows-static-md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $lib = Join-Path $root "installed\x64-windows-static-md\lib"
+          Get-ChildItem $lib -Filter *.lib | ForEach-Object { Write-Host "zlib candidate: $($_.Name)" }
+          $known = "zlibstatic.lib", "zlib.lib", "zs.lib", "z.lib" | Where-Object { Test-Path (Join-Path $lib $_) }
+          if (-not $known) {
+            $found = Get-ChildItem $lib -Filter *.lib | Where-Object { $_.Name -match "z" } | Select-Object -First 1
+            if (-not $found) { throw "vcpkg did not produce a static zlib library in $lib" }
+            Copy-Item $found.FullName (Join-Path $lib "zlib.lib")
+          }
+          "VCPKG_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Cache the voice engine build
         uses: actions/cache@v4
