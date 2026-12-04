@@ -6,14 +6,13 @@ use zeroize::Zeroizing;
 
 use crate::error::{AppError, AppResult};
 
+#[cfg(not(test))]
 pub const KDF: &str = "argon2id-v19-m65536-t3-p1";
+#[cfg(test)]
+pub const KDF: &str = "argon2id-v19-m256-t1-p1";
 pub const MIN_PASSWORD_CHARS: usize = 8;
 pub const MAX_PASSWORD_CHARS: usize = 256;
 pub const LEGACY_PASSWORD: &str = "Admin12345!";
-#[cfg(not(test))]
-const COST: (u32, u32) = (65536, 3);
-#[cfg(test)]
-const COST: (u32, u32) = (256, 1);
 
 pub struct Sealed {
     pub salt: Vec<u8>,
@@ -33,11 +32,16 @@ fn random<const N: usize>() -> [u8; N] {
     out
 }
 
+fn cost(kdf: &str) -> Option<(u32, u32)> {
+    let rest = kdf.strip_prefix("argon2id-v19-m")?.strip_suffix("-p1")?;
+    let (memory, passes) = rest.split_once("-t")?;
+    let (memory, passes) = (memory.parse::<u32>().ok()?, passes.parse::<u32>().ok()?);
+    ((256..=1_048_576).contains(&memory) && (1..=16).contains(&passes)).then_some((memory, passes))
+}
+
 fn kek(password: &str, salt: &[u8], kdf: &str) -> AppResult<Zeroizing<[u8; 32]>> {
-    if kdf != KDF {
-        return Err(AppError::Internal(crate::t!("core.vault.unknown_kdf", kdf = kdf)));
-    }
-    let params = Params::new(COST.0, COST.1, 1, Some(32)).map_err(|e| AppError::Internal(e.to_string()))?;
+    let (memory, passes) = cost(kdf).ok_or_else(|| AppError::Internal(crate::t!("core.vault.unknown_kdf", kdf = kdf)))?;
+    let params = Params::new(memory, passes, 1, Some(32)).map_err(|e| AppError::Internal(e.to_string()))?;
     let mut out = Zeroizing::new([0u8; 32]);
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
         .hash_password_into(password.as_bytes(), salt, out.as_mut())
@@ -184,6 +188,15 @@ impl Vault {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn key_derivation_settings_come_from_the_stored_label() {
+        assert_eq!(cost("argon2id-v19-m65536-t3-p1"), Some((65536, 3)));
+        assert_eq!(cost(KDF), Some((256, 1)));
+        assert_eq!(cost("argon2id-v19-m64-t3-p1"), None);
+        assert_eq!(cost("argon2id-v19-m65536-t99-p1"), None);
+        assert_eq!(cost("scrypt"), None);
+    }
 
     #[test]
     fn seal_open_reseal_roundtrip() {

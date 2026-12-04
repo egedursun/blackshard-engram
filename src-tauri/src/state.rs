@@ -126,6 +126,11 @@ impl Inner {
             Some(vault) => {
                 let conn = self.registry_conn()?;
                 profiles::clear_failures(&conn, profile_id)?;
+                if creds.kdf != crate::vault::KDF {
+                    if let (Ok(sealed), Ok(Some(profile))) = (vault.reseal(password), profiles::get(&conn, profile_id)) {
+                        profiles::store_credentials(&conn, profile_id, &sealed, profile.password_change_required)?;
+                    }
+                }
                 Ok(vault)
             }
             None => {
