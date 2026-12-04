@@ -11,8 +11,42 @@ permissions:
   contents: write
 
 jobs:
+  release:
+    name: Create the draft release
+    runs-on: ubuntu-24.04
+    outputs:
+      id: ${{ steps.create.outputs.id }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check that the tag matches the app version
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}."
+            exit 1
+          fi
+
+      - name: Create or reuse the draft release
+        id: create
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | .id" | head -n 1)"
+          if [ -z "$id" ]; then
+            id="$(gh api "repos/$GITHUB_REPOSITORY/releases" -X POST \
+              -f tag_name="$GITHUB_REF_NAME" \
+              -f name="BlackShard $GITHUB_REF_NAME" \
+              -f body="See the [changelog](https://github.com/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md) for what's new and the README for installation steps. Builds are not code-signed yet; the README explains how to open them on each platform." \
+              -F draft=true -F prerelease=false --jq .id)"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build (${{ matrix.name }})
+    needs: release
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -34,16 +68,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-
-      - name: Check that the tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/')
-        shell: bash
-        run: |
-          version="$(node -p "require('./package.json').version")"
-          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}."
-            exit 1
-          fi
 
       - uses: actions/setup-python@v6
         with:
@@ -125,11 +149,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: BlackShard ${{ github.ref_name }}
-          releaseBody: See the [changelog](https://github.com/egedursun/blackshard-engram/blob/main/CHANGELOG.md) for what's new and the README for installation steps. Builds are not code-signed yet; the README explains how to open them on each platform.
-          releaseDraft: true
-          prerelease: false
+          releaseId: ${{ needs.release.outputs.id }}
           args: --target ${{ matrix.target }}
 
       - name: Package portable builds
@@ -137,6 +157,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TRIPLE: ${{ matrix.target }}
+          RELEASE_ID: ${{ needs.release.outputs.id }}
         run: |
           set -euo pipefail
           VERSION="$(node -p "require('./package.json').version")"
@@ -176,4 +197,9 @@ jobs:
               FILE="$NAME.tar.gz"
               ;;
           esac
-          gh release upload "$GITHUB_REF_NAME" "$OUT/$FILE" --clobber --repo "$GITHUB_REPOSITORY"
+          curl -sSf -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary "@$OUT/$FILE" \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$FILE" > /dev/null
