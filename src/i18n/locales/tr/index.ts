@@ -1,0 +1,43 @@
+import { common } from "./common";
+import { shell } from "./shell";
+import { profiles } from "./profiles";
+import { account } from "./account";
+import { engram } from "./engram";
+import { ui } from "./ui";
+import { format } from "./format";
+import { questions } from "./questions";
+import { overview } from "./overview";
+import { brain } from "./brain";
+import { memories } from "./memories";
+import { experiences } from "./experiences";
+import { writings } from "./writings";
+import { gallery } from "./gallery";
+import { photos } from "./photos";
+import { chat } from "./chat";
+import { voice } from "./voice";
+import { face } from "./face";
+import { about } from "./about";
+
+export const tr = {
+  common,
+  shell,
+  profiles,
+  account,
+  engram,
+  ui,
+  format,
+  questions,
+  overview,
+  brain,
+  memories,
+  experiences,
+  writings,
+  gallery,
+  photos,
+  chat,
+  voice,
+  face,
+  about,
+};
+
+export type Messages = typeof tr;

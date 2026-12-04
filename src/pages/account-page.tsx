@@ -1,0 +1,297 @@
+import { useState, type FormEvent } from "react";
+import { CheckCircle2, KeyRound, Loader2, LogOut, Pencil, Trash2 } from "lucide-react";
+import { EngramSection } from "@/components/profile/engram";
+
+import { api, toBackendError, type Profile } from "@/lib/api";
+import { formatDateTime, formatMemoryDate, todayIso } from "@/lib/format";
+import { useScrollMemory } from "@/lib/use-scroll-memory";
+import { ShardAvatar } from "@/components/icons";
+import { NewPasswordFields, PasswordInput, newPasswordValid } from "@/components/ui/password-input";
+import { DeleteProfileDialog } from "@/components/profile/delete-profile-dialog";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
+import { Section } from "@/components/ui/section";
+import { Text } from "@/components/ui/typography";
+import { Page } from "@/components/layout/page";
+import { locale, t, type Language } from "@/i18n";
+import { LanguageSelect } from "@/i18n/language-select";
+
+interface Props {
+  profile: Profile;
+  onProfileChange: (profile: Profile) => void;
+  onSignedOut: () => void;
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-6 border-b border-border/50 py-3 last:border-0">
+      <Text variant="label">{label}</Text>
+      <Text variant="body" className="truncate text-right text-[14px]">{value}</Text>
+    </div>
+  );
+}
+
+function PasswordSection({ onChanged }: { onChanged: (p: Profile) => void }) {
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  function reset() {
+    setCurrent("");
+    setNext("");
+    setConfirm("");
+    setError(null);
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!current || !newPasswordValid(next, confirm) || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onChanged(await api.changePassword(current, next));
+      reset();
+      setOpen(false);
+      setDone(true);
+    } catch (err) {
+      setError(toBackendError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title={t.account.password.title} description={t.account.password.description}>
+      {!open ? (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-background/30 px-4 py-3.5 ring-1 ring-inset ring-border/60">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-violet/12 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+              <KeyRound className="size-[18px]" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[14px] font-medium text-foreground">{t.account.password.label}</span>
+                {done && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[11.5px] font-medium text-success ring-1 ring-inset ring-success/25">
+                    <CheckCircle2 className="size-3" /> {t.account.password.updated}
+                  </span>
+                )}
+              </div>
+              <p className="text-[12.5px] leading-5 text-muted-foreground">{t.account.password.notStored}</p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDone(false);
+              setOpen(true);
+            }}
+          >
+            <Pencil /> {t.account.password.change}
+          </Button>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <div className="max-w-[calc(50%-6px)] space-y-1.5 max-sm:max-w-none">
+            <label htmlFor="current-password" className="block text-[12.5px] font-medium text-muted-foreground">
+              {t.account.password.current}
+            </label>
+            <PasswordInput id="current-password" autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} disabled={busy} autoComplete="current-password" />
+          </div>
+          <NewPasswordFields idPrefix="change-password" label={t.account.password.next} value={next} confirm={confirm} onChange={setNext} onConfirmChange={setConfirm} disabled={busy} />
+          {error && <Alert tone="destructive" onDismiss={() => setError(null)}>{error}</Alert>}
+          <div className="flex justify-end gap-2 border-t border-border/60 pt-4">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                reset();
+                setOpen(false);
+              }}
+              disabled={busy}
+            >
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" disabled={!current || !newPasswordValid(next, confirm) || busy}>
+              {busy && <Loader2 className="animate-spin" />} {t.account.password.submit}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Section>
+  );
+}
+
+export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
+  const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profile.id}.account`);
+  const [editingBirth, setEditingBirth] = useState(false);
+  const [birthDraft, setBirthDraft] = useState(profile.birthDate ?? "");
+  const [savingBirth, setSavingBirth] = useState(false);
+  const [birthError, setBirthError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [savingLanguage, setSavingLanguage] = useState(false);
+  const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
+
+  async function saveBirth() {
+    if (!birthDraft || savingBirth) return;
+    setSavingBirth(true);
+    setBirthError(null);
+    try {
+      onProfileChange(await api.updateBirthDate(birthDraft));
+      setEditingBirth(false);
+    } catch (err) {
+      setBirthError(toBackendError(err).message);
+    } finally {
+      setSavingBirth(false);
+    }
+  }
+
+  async function changeLanguage(next: Language) {
+    setSavingLanguage(true);
+    setError(null);
+    try {
+      onProfileChange(await api.setProfileLanguage(next));
+    } catch (err) {
+      setError(toBackendError(err).message);
+    } finally {
+      setSavingLanguage(false);
+    }
+  }
+
+  async function signOut() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.signOut();
+      onSignedOut();
+    } catch (err) {
+      setError(toBackendError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Page scrollRef={scrollRef} title={t.account.title} description={t.account.description}>
+        {error && <Alert tone="destructive" onDismiss={() => setError(null)}>{error}</Alert>}
+
+        <div className="flex items-center gap-5">
+          <ShardAvatar seed={profile.id} initial={initial} className="size-16 rounded-2xl text-xl" />
+          <div className="min-w-0">
+            <Text variant="h2" className="truncate text-[20px]">{profile.displayName}</Text>
+            <Text variant="caption">{t.account.localData}</Text>
+          </div>
+        </div>
+
+        <Section title={t.account.info.title}>
+          {editingBirth ? (
+            <div className="space-y-3 border-b border-border/50 py-4">
+              <Text variant="label">{t.account.info.birthDate}</Text>
+              <DateField
+                label={t.account.info.birthDate}
+                value={birthDraft}
+                onChange={setBirthDraft}
+                min="1900-01-01"
+                max={todayIso()}
+                placeholder={t.account.info.birthPlaceholder}
+                initialMonth={`${new Date().getFullYear() - 30}-01`}
+                todayShortcut={false}
+                className="max-w-xs"
+              />
+              <Text variant="caption">{t.account.info.birthEditHint}</Text>
+              {birthError && (
+                <Alert tone="destructive" onDismiss={() => setBirthError(null)}>
+                  {birthError}
+                </Alert>
+              )}
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => void saveBirth()} disabled={!birthDraft || birthDraft === profile.birthDate || savingBirth}>
+                  {savingBirth && <Loader2 className="animate-spin" />} {t.common.save}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={savingBirth}
+                  onClick={() => {
+                    setEditingBirth(false);
+                    setBirthError(null);
+                    setBirthDraft(profile.birthDate ?? "");
+                  }}
+                >
+                  {t.common.cancel}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-6 border-b border-border/50 py-4">
+              <div className="min-w-0 space-y-1">
+                <Text variant="label">{t.account.info.birthDate}</Text>
+                <Text variant="caption">{t.account.info.birthHint}</Text>
+              </div>
+              <div className="flex shrink-0 items-center gap-4">
+                <Text variant="body" className="text-[14px] tabular-nums">
+                  {profile.birthDate ? formatMemoryDate(profile.birthDate) : t.account.info.notSet}
+                </Text>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setBirthDraft(profile.birthDate ?? "");
+                    setEditingBirth(true);
+                  }}
+                >
+                  <Pencil /> {t.common.edit}
+                </Button>
+              </div>
+            </div>
+          )}
+          <Row label={t.account.info.created} value={formatDateTime(profile.createdAt)} />
+          <Row label={t.account.info.lastSignIn} value={profile.lastSignedInAt ? formatDateTime(profile.lastSignedInAt) : "—"} />
+          <Row label={t.account.info.userId} value={`${profile.id.slice(0, 6)}···${profile.id.slice(-4)}`} />
+        </Section>
+
+        <Section title={t.common.language} description={t.common.languageHint}>
+          <div className="flex items-center gap-3">
+            <LanguageSelect onChange={(next) => void changeLanguage(next)} disabled={savingLanguage || busy} className="w-full max-w-xs" />
+            {savingLanguage && (
+              <span className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                <Loader2 className="size-3.5 animate-spin" /> {t.common.saving}
+              </span>
+            )}
+          </div>
+        </Section>
+
+        <PasswordSection onChanged={onProfileChange} />
+
+        <EngramSection profile={profile} />
+
+        <Section title={t.account.session.title} description={t.account.session.description}>
+          <Button variant="outline" onClick={() => void signOut()} disabled={busy}>
+            {busy ? <Loader2 className="animate-spin" /> : <LogOut />} {t.account.session.signOut}
+          </Button>
+        </Section>
+
+        <Section
+          title={t.account.danger.title}
+          description={t.account.danger.description}
+          className="border-t-destructive/50"
+        >
+          <Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={busy}>
+            <Trash2 /> {t.account.danger.deleteUser}
+          </Button>
+        </Section>
+      </Page>
+
+      <DeleteProfileDialog profile={confirmDelete ? profile : null} onClose={() => setConfirmDelete(false)} onDeleted={() => onSignedOut()} />
+    </>
+  );
+}

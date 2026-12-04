@@ -1,0 +1,94 @@
+# IPC API
+
+BlackShard has no HTTP or network API. The interface and the Rust core talk through [Tauri IPC](https://v2.tauri.app/develop/calling-rust/): the interface **invokes commands** and the core **emits events**. The complete, machine-readable description of every command, event and data type is the OpenAPI 3.1 document [`docs/api/openapi.yaml`](../api/openapi.yaml).
+
+## Reading the specification
+
+- Each command is a `POST /<command>` operation on the `ipc://localhost` server. This mirrors how Tauri carries an `invoke` call: a request to `ipc://localhost/<command>` with the arguments as the body.
+- Events are listed under `webhooks`, keyed by event name (for example `chat://message`), with their payload schema.
+- Shared types are in `components/schemas`. Their names match the TypeScript interfaces in `src/lib/api`.
+- `x-client-method` gives the matching method on the typed client, for example `api.createProfile`.
+
+Any OpenAPI 3.1 viewer can render the file, such as Swagger Editor, Redocly or the OpenAPI extension in your editor.
+
+## Calling conventions
+
+```ts
+import { api } from "@/lib/api";
+
+const profile = await api.signIn(profileId, password);
+const answers = await api.listAnswers();
+```
+
+- **Arguments** are a JSON object with camelCase keys. Tauri converts them to the Rust function's snake_case parameters.
+- **Results** are JSON. Commands that return nothing resolve with `null`.
+- **Binary uploads** (recordings, photos, files to import) send raw bytes as the request body, with metadata in `x-…` headers. Recordings are 16 kHz mono PCM as little-endian 32-bit floats. These operations use `application/octet-stream` in the specification.
+- **Files on disk** are returned as absolute paths and displayed through Tauri's asset protocol (`convertFileSrc`), which is limited to the users folder.
+
+## Errors
+
+A failed command rejects with an `AppError`:
+
+```json
+{ "code": "validation", "message": "This name is already taken." }
+```
+
+| Code | Meaning |
+|---|---|
+| `validation` | The input was rejected; the message explains why and is safe to show. |
+| `model` | A model or engine is missing, failed or produced unusable output. |
+| `transcription` | Speech recognition failed. |
+| `network` | A download or remote call failed. |
+| `io` | A file operation failed. |
+| `db` | A database operation failed. |
+| `cancelled` | The user stopped the operation (for example a paused download). Not an error to show. |
+| `internal` | An unexpected failure. |
+
+Messages are translated into the active language on the Rust side. The client turns every rejection into a `BackendError` with `code` and `message` (`src/lib/api/core.ts`).
+
+## Events
+
+| Event | Payload | When |
+|---|---|---|
+| `model://download-progress` | `DownloadProgress` | The speech recognition model is downloading. |
+| `voice-model://download-progress` | `DownloadProgress` | The voice model is downloading. |
+| `face://install-progress` | `FaceInstallProgress` | The face engine is downloading or installing. |
+| `transcription://progress` | `TranscriptionProgress` | An answer is being transcribed. |
+| `memory://progress` | `{ memoryDate, percent }` | A memory is being transcribed. |
+| `experience://progress` | `ExperienceProgress` | A conversation is being processed. |
+| `experience://changed` | experience id | A conversation was added, changed or finished. |
+| `voice://synthesis-progress` | `SynthesisSegment` | A part of a long text has been spoken. |
+| `face://progress` | `FaceJobProgress` | A face clone or animation job advanced. |
+| `chat://session` | `ChatSession` | A chat session was created or renamed. |
+| `chat://message` | `ChatMessage` | A chat message was created or updated while streaming. |
+| `search://status` | `SearchStatus` | The memory index changed state or finished syncing. |
+| `tools://changed` | none | Tool servers changed state. |
+| `brain://changed` | none | Something that affects the brain statistics changed. |
+| `engram://progress` | `EngramProgress` | An engram export or import advanced. |
+
+Subscribe with the client's `on…` methods, which return an unsubscribe function:
+
+```ts
+const stop = await api.onChatMessage((message) => render(message));
+stop();
+```
+
+## Adding a command
+
+1. Write the command in the right module under `src-tauri/src/commands/` (or the feature's own `commands.rs`). Return `AppResult<T>`, validate every argument, and run blocking work with `blocking(...)`.
+2. Put user-visible messages in `src-tauri/locales/<lang>/core.json` for every language and use `crate::t!(...)`.
+3. Register it in `tauri::generate_handler!` in `src-tauri/src/lib.rs`.
+4. Add a typed method to the matching module in `src/lib/api/` and, if the browser preview needs it, a mock in `src/lib/preview.ts`.
+5. Regenerate the specification:
+
+   ```bash
+   npm run docs:api
+   ```
+
+   The generator reads the typed client with the TypeScript compiler, writes `docs/api/openapi.yaml`, and fails if the client calls a command that is not registered in `lib.rs`.
+
+## Related documents
+
+- [Architecture](architecture.md)
+- [Data model](data-model.md)
+- [Security](security.md#the-ipc-surface)

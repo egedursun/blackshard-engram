@@ -1,0 +1,122 @@
+use std::fs::File;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::Duration;
+
+use rmcp::model::{CallToolRequestParams, CallToolResult, Tool};
+use rmcp::service::{RoleClient, RunningService};
+use rmcp::transport::TokioChildProcess;
+use rmcp::ServiceExt;
+
+use super::secure::Credentials;
+use crate::error::{AppError, AppResult};
+use crate::procs;
+
+const START_TIMEOUT: Duration = Duration::from_secs(90);
+const CALL_TIMEOUT: Duration = Duration::from_secs(60);
+const READ_ONLY_DISABLED: &str = "GenericOpenSearchApiTool,GetShardsTool,ClusterHealthTool";
+
+pub struct Bridge {
+    client: RunningService<RoleClient, ()>,
+    tools: Vec<Tool>,
+    pid: Option<u32>,
+    pid_file: PathBuf,
+}
+
+impl Bridge {
+    pub async fn start(exe: &Path, cwd: &Path, http_port: u16, creds: &Credentials, log: &Path, pid_file: PathBuf) -> AppResult<Self> {
+        let mut command = tokio::process::Command::new(procs::short(exe));
+        command
+            .env("OPENSEARCH_URL", format!("http://127.0.0.1:{http_port}"))
+            .env("OPENSEARCH_USERNAME", &creds.user)
+            .env("OPENSEARCH_PASSWORD", &creds.password)
+            .env("OPENSEARCH_SSL_VERIFY", "false")
+            .env("OPENSEARCH_SETTINGS_ALLOW_WRITE", "false")
+            .env("OPENSEARCH_DISABLED_TOOLS", READ_ONLY_DISABLED)
+            .env("OPENSEARCH_MAX_RESPONSE_SIZE", "4000000")
+            .env("PYTHONUNBUFFERED", "1")
+            .env("PYTHONIOENCODING", "utf-8")
+            .env("PYTHONUTF8", "1")
+            .env_remove("OPENSEARCH_NO_AUTH")
+            .env_remove("AWS_PROFILE")
+            .env_remove("AWS_REGION")
+            .env_remove("VIRTUAL_ENV")
+            .env_remove("PYTHONHOME")
+            .env_remove("PYTHONPATH")
+            .current_dir(procs::short(cwd))
+            .kill_on_drop(true);
+        #[cfg(windows)]
+        command.creation_flags(0x0800_0000);
+        let log = File::create(log)?;
+        let (transport, _) = TokioChildProcess::builder(command)
+            .stderr(Stdio::from(log))
+            .spawn()
+            .map_err(|e| AppError::Model(crate::t!("core.search.bridge_start_failed", detail = e)))?;
+        let pid = transport.id();
+        if let Some(pid) = pid {
+            procs::register(pid);
+            let _ = std::fs::write(&pid_file, pid.to_string());
+        }
+        let started = tokio::time::timeout(START_TIMEOUT, async {
+            let client = ().serve(transport).await.map_err(|e| AppError::Model(crate::t!("core.search.bridge_handshake_failed", detail = e)))?;
+            let tools = client.list_all_tools().await.map_err(|e| AppError::Model(crate::t!("core.search.bridge_tools_failed", detail = e)))?;
+            Ok::<_, AppError>((client, tools))
+        })
+        .await;
+        let (client, tools) = match started {
+            Ok(Ok(v)) => v,
+            Ok(Err(e)) => {
+                Self::forget(pid, &pid_file);
+                return Err(e);
+            }
+            Err(_) => {
+                Self::forget(pid, &pid_file);
+                return Err(AppError::Model(crate::t!("core.search.bridge_timeout")));
+            }
+        };
+        if tools.is_empty() {
+            Self::forget(pid, &pid_file);
+            return Err(AppError::Model(crate::t!("core.search.bridge_no_tools")));
+        }
+        Ok(Self { client, tools, pid, pid_file })
+    }
+
+    fn forget(pid: Option<u32>, pid_file: &Path) {
+        if let Some(pid) = pid {
+            procs::kill_pid(pid);
+            procs::unregister(pid);
+        }
+        let _ = std::fs::remove_file(pid_file);
+    }
+
+    pub fn alive(&self) -> bool {
+        !self.client.is_closed()
+    }
+
+    pub fn tools(&self) -> &[Tool] {
+        &self.tools
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.tools.iter().any(|t| t.name == name)
+    }
+
+    #[cfg(test)]
+    pub fn pid(&self) -> Option<u32> {
+        self.pid
+    }
+
+    pub async fn call(&self, params: CallToolRequestParams) -> Result<CallToolResult, String> {
+        match tokio::time::timeout(CALL_TIMEOUT, self.client.peer().call_tool(params)).await {
+            Ok(Ok(result)) => Ok(result),
+            Ok(Err(e)) => Err(crate::t!("core.search.bridge_call_failed", detail = e)),
+            Err(_) => Err(crate::t!("core.search.bridge_call_timeout")),
+        }
+    }
+}
+
+impl Drop for Bridge {
+    fn drop(&mut self) {
+        Self::forget(self.pid, &self.pid_file);
+    }
+}

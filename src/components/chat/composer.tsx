@@ -1,0 +1,387 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { AlertTriangle, ArrowUp, Check, FileText, Loader2, Mic, Paperclip, Square, X } from "lucide-react";
+
+import { locale, t } from "@/i18n";
+import { api, fileUrl, toBackendError, type ChatAttachment } from "@/lib/api";
+import { formatClock } from "@/lib/format";
+import { PcmRecorder } from "@/lib/recorder";
+import { cn } from "@/lib/utils";
+import { setOrbSource } from "@/brain/live";
+
+const MAX_ATTACHMENTS = 10;
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const LONG_DOCUMENT = 30_000;
+const CUT_LIMIT = 300_000;
+const ACCEPT = "image/jpeg,image/png,image/webp,image/gif,.pdf,.doc,.docx,.odt,.rtf,.txt,.md,.markdown,.html,.htm,.epub,.csv,.json,.xml,.pptx,.xlsx";
+
+interface Pending {
+  key: string;
+  name: string;
+  status: "uploading" | "ready" | "error";
+  attachment?: ChatAttachment;
+  preview?: string;
+  error?: string;
+}
+
+const iconButton = "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+
+function revoke(list: Pending[]) {
+  list.forEach((x) => x.preview && URL.revokeObjectURL(x.preview));
+}
+
+function sizeError(file: File): string | null {
+  const image = file.type.startsWith("image/");
+  if (image && file.size > MAX_IMAGE_BYTES) return t.chat.composer.imageTooLarge;
+  if (!image && file.size > MAX_FILE_BYTES) return t.chat.composer.fileTooLarge;
+  return null;
+}
+
+function attachmentNote(p: Pending, clipped: boolean): string {
+  const L = t.chat.composer;
+  if (p.status === "uploading") return L.preparing;
+  if (p.status === "error") return p.error ?? L.attachFailed;
+  const a = p.attachment;
+  if (!a) return "";
+  if (a.kind === "image") return L.image;
+  const chars = a.chars ?? 0;
+  const extra = clipped ? L.willClip : a.truncated ? L.truncated : chars > LONG_DOCUMENT ? L.readInParts : null;
+  return extra ? `${L.chars(chars)} · ${extra}` : L.chars(chars);
+}
+
+export function Composer({
+  sessionId,
+  running,
+  disabled,
+  disabledReason,
+  canRecord,
+  onSend,
+  onStop,
+  ensureSession,
+  documentsEnabled = true,
+  onOpenTools,
+}: {
+  sessionId: string | null;
+  running: boolean;
+  disabled: boolean;
+  disabledReason: string | null;
+  canRecord: boolean;
+  onSend: (text: string, attachments: string[]) => Promise<boolean>;
+  onStop: () => void;
+  ensureSession: () => Promise<string | null>;
+  documentsEnabled?: boolean;
+  onOpenTools?: () => void;
+}) {
+  const L = t.chat.composer;
+  const hintId = useId();
+  const [text, setText] = useState("");
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [recording, setRecording] = useState<null | { elapsed: number; level: number[] }>(null);
+  const [transcribing, setTranscribing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const recorderRef = useRef<PcmRecorder | null>(null);
+  const previousSession = useRef<string | null>(sessionId);
+  const pendingRef = useRef<Pending[]>(pending);
+  pendingRef.current = pending;
+  const textRef = useRef(text);
+  textRef.current = text;
+  const gate = useRef({ disabled, running, sending: false });
+  gate.current = { disabled, running, sending: gate.current.sending };
+
+  const listening = recording !== null || transcribing || text.trim().length > 0;
+  useEffect(() => {
+    setOrbSource("composer", listening ? 1 : 0);
+  }, [listening]);
+
+  useEffect(
+    () => () => {
+      setOrbSource("composer", 0);
+      void recorderRef.current?.cancel();
+      revoke(pendingRef.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const previous = previousSession.current;
+    previousSession.current = sessionId;
+    if (previous === null) return;
+    setPending((p) => {
+      revoke(p);
+      return [];
+    });
+    setError(null);
+    if (recorderRef.current?.isRecording) {
+      void recorderRef.current.cancel();
+      setRecording(null);
+    }
+  }, [sessionId]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+  }, [text]);
+
+  const isClipped = (a: ChatAttachment) => a.kind === "document" && !documentsEnabled && (a.chars ?? 0) > CUT_LIMIT;
+  const clippedNames = pending.filter((p) => p.status === "ready" && p.attachment && isClipped(p.attachment)).map((p) => p.name);
+  const clipNote = L.clipped(CUT_LIMIT.toLocaleString(locale()));
+  const uploading = pending.some((p) => p.status === "uploading");
+  const ready = pending.filter((p) => p.status === "ready" && p.attachment);
+  const canSend = !disabled && !running && !sending && !uploading && !transcribing && (text.trim().length > 0 || ready.length > 0);
+
+  async function addFiles(files: FileList | File[]) {
+    setError(null);
+    const all = Array.from(files);
+    if (all.length === 0) return;
+    const room = Math.max(0, MAX_ATTACHMENTS - pendingRef.current.length);
+    const list = all.slice(0, room);
+    if (list.length < all.length) setError(L.tooMany(MAX_ATTACHMENTS));
+    if (list.length === 0) return;
+    const sid = sessionId ?? (await ensureSession());
+    if (!sid) return;
+    for (const file of list) {
+      const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const tooBig = sizeError(file);
+      if (tooBig) {
+        setPending((p) => [...p, { key, name: file.name, status: "error", error: tooBig }]);
+        continue;
+      }
+      const preview = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+      setPending((p) => [...p, { key, name: file.name, status: "uploading", preview }]);
+      api
+        .chatAttach(sid, file)
+        .then((attachment) => setPending((p) => p.map((x) => (x.key === key ? { ...x, status: "ready", attachment } : x))))
+        .catch((err) => setPending((p) => p.map((x) => (x.key === key ? { ...x, status: "error", error: toBackendError(err).message } : x))));
+    }
+  }
+
+  function remove(key: string) {
+    setPending((p) => {
+      revoke(p.filter((x) => x.key === key));
+      return p.filter((x) => x.key !== key);
+    });
+  }
+
+  async function submit(override?: string) {
+    const body = (override ?? textRef.current).trim();
+    const current = pendingRef.current;
+    const attached = current.filter((p) => p.status === "ready" && p.attachment);
+    const g = gate.current;
+    if (g.disabled || g.running || g.sending || current.some((p) => p.status === "uploading")) return;
+    if (!body && attached.length === 0) return;
+    gate.current.sending = true;
+    setSending(true);
+    setError(null);
+    const ok = await onSend(body, attached.map((p) => p.attachment!.id));
+    gate.current.sending = false;
+    setSending(false);
+    if (!ok) return;
+    setText((now) => (now.trim() === body ? "" : now));
+    const sent = new Set(attached.map((p) => p.key));
+    setPending((p) => {
+      revoke(p.filter((x) => sent.has(x.key)));
+      return p.filter((x) => !sent.has(x.key));
+    });
+    textareaRef.current?.focus();
+  }
+
+  async function startRecording() {
+    setError(null);
+    const recorder = recorderRef.current ?? new PcmRecorder();
+    recorderRef.current = recorder;
+    try {
+      await recorder.start({
+        onTick: (tick) => setRecording({ elapsed: tick.elapsedMs, level: tick.history.slice(-48) }),
+        onLimitReached: () => void finishRecording(),
+      });
+      setRecording({ elapsed: 0, level: [] });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setRecording(null);
+    }
+  }
+
+  async function cancelRecording() {
+    setRecording(null);
+    await recorderRef.current?.cancel();
+  }
+
+  async function finishRecording() {
+    const recorder = recorderRef.current;
+    if (!recorder?.isRecording) return;
+    setRecording(null);
+    setTranscribing(true);
+    try {
+      const samples = await recorder.stop();
+      const transcript = (await api.transcribeClip(samples)).trim();
+      if (!transcript) return;
+      const combined = [textRef.current.trim(), transcript].filter(Boolean).join(" ");
+      setText(combined);
+      textRef.current = combined;
+      await submit(combined);
+    } catch (err) {
+      setError(toBackendError(err).message);
+    } finally {
+      setTranscribing(false);
+    }
+  }
+
+  return (
+    <div
+      className="rounded-2xl bg-card/70 p-2 ring-1 ring-inset ring-border/80 backdrop-blur-xl transition-shadow focus-within:ring-brand-violet/50 focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_12%,transparent)]"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length === 0) return;
+        e.preventDefault();
+        if (!disabled) void addFiles(e.dataTransfer.files);
+      }}
+    >
+      {pending.length > 0 && (
+        <div className="flex flex-wrap gap-2 px-1 pt-1 pb-2">
+          {pending.map((p) => {
+            const clipped = Boolean(p.attachment && isClipped(p.attachment));
+            return (
+              <div key={p.key} className={cn("group relative flex items-center gap-2 rounded-xl bg-background/60 py-1.5 pr-2 pl-1.5 ring-1 ring-inset", p.status === "error" ? "max-w-[300px] ring-destructive/40" : "max-w-[240px] ring-border/70")} title={p.error ? `${p.name} · ${p.error}` : p.name}>
+                {p.preview || p.attachment?.kind === "image" ? (
+                  <img src={p.preview ?? fileUrl(p.attachment!.path)} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
+                ) : (
+                  <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", p.status === "error" ? "bg-destructive/10 text-destructive" : "bg-brand-violet/12 text-brand-lavender")}>
+                    {p.status === "error" ? <AlertTriangle className="size-4" /> : <FileText className="size-4" />}
+                  </span>
+                )}
+                <span className="min-w-0">
+                  <span className="block truncate text-[12.5px] text-foreground/90">{p.name}</span>
+                  <span className={cn("block truncate text-[11px]", p.status === "error" ? "text-destructive" : clipped ? "text-warning" : "text-muted-foreground")}>{attachmentNote(p, clipped)}</span>
+                </span>
+                {p.status === "uploading" ? (
+                  <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label={L.preparing} />
+                ) : (
+                  <button type="button" onClick={() => remove(p.key)} aria-label={L.removeAttachment(p.name)} title={L.removeAttachment(p.name)} className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                    <X className="size-3.5" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {clippedNames.length > 0 && (
+        <div className="mx-1 mb-2 flex items-start gap-2.5 rounded-lg bg-warning/[0.07] px-3 py-2 ring-1 ring-inset ring-warning/25">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning" />
+          <p className="min-w-0 flex-1 text-[12px] leading-5 text-foreground/85">
+            {clipNote.before}
+            <span className="font-medium">{clippedNames.join(", ")}</span>
+            {clipNote.after}
+          </p>
+          {onOpenTools && (
+            <button type="button" onClick={onOpenTools} className="shrink-0 cursor-pointer text-[12px] font-medium text-brand-lavender outline-none hover:underline focus-visible:underline">
+              {L.openTools}
+            </button>
+          )}
+        </div>
+      )}
+
+      {recording ? (
+        <div className="flex items-center gap-3 px-2 py-1.5">
+          <span className="relative flex size-2.5">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive/60" />
+            <span className="relative inline-flex size-2.5 rounded-full bg-destructive" />
+          </span>
+          <span className="font-mono text-[13px] tabular-nums text-foreground/90">{formatClock(recording.elapsed)}</span>
+          <div className="flex h-8 min-w-0 flex-1 items-center gap-[2px] overflow-hidden" aria-hidden="true">
+            {recording.level.map((v, i) => (
+              <span key={i} className="w-[3px] shrink-0 rounded-full bg-brand-cyan/70" style={{ height: `${Math.max(12, Math.min(100, v * 160))}%` }} />
+            ))}
+          </div>
+          <button type="button" onClick={() => void cancelRecording()} aria-label={L.discardRecording} title={L.discardRecording} className="grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none ring-1 ring-inset ring-border transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring">
+            <X className="size-4" />
+          </button>
+          <button type="button" onClick={() => void finishRecording()} aria-label={L.transcribeAndSend} title={L.transcribeAndSend} className="grid size-9 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring">
+            <Check className="size-4" />
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-end gap-1.5">
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={disabled || pending.length >= MAX_ATTACHMENTS} aria-label={L.attach} title={L.attach} className={iconButton}>
+            <Paperclip className="size-[18px]" />
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            className="hidden"
+            tabIndex={-1}
+            onChange={(e) => {
+              if (e.target.files) void addFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onPaste={(e) => {
+              const files = Array.from(e.clipboardData.files);
+              if (files.length > 0 && !disabled) {
+                e.preventDefault();
+                void addFiles(files);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void submit();
+              } else if (e.key === "Escape" && running) {
+                e.preventDefault();
+                onStop();
+              }
+            }}
+            placeholder={transcribing ? L.transcribing : (disabledReason ?? L.placeholder)}
+            aria-label={L.placeholder}
+            aria-describedby={hintId}
+            disabled={disabled || transcribing}
+            className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground/80 disabled:cursor-not-allowed"
+          />
+          {canRecord && !running && (
+            <button type="button" onClick={() => void startRecording()} disabled={disabled || transcribing || sending} aria-label={transcribing ? L.transcribing : L.record} title={transcribing ? L.transcribing : L.record} className={iconButton}>
+              {transcribing ? <Loader2 className="size-[18px] animate-spin" /> : <Mic className="size-[18px]" />}
+            </button>
+          )}
+          {running ? (
+            <button type="button" onClick={onStop} aria-label={L.stop} title={L.stop} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-foreground text-background outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring">
+              <Square className="size-3.5 fill-current" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void submit()}
+              disabled={!canSend}
+              aria-label={L.send}
+              title={L.send}
+              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-gradient-to-br from-brand-violet to-brand-cyan text-white outline-none transition-all hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground disabled:hover:brightness-100"
+            >
+              {sending ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-[18px]" />}
+            </button>
+          )}
+        </div>
+      )}
+      <span id={hintId} className="sr-only">
+        {disabledReason ?? L.newLineHint}
+      </span>
+      {error && (
+        <p className="px-2 pt-1.5 pb-0.5 text-[12px] text-destructive" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

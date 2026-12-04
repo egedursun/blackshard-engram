@@ -1,0 +1,371 @@
+{
+  "meta": {
+    "code": "en",
+    "name": "English",
+    "locale": "en_US",
+    "title": "BlackShard · Make your consciousness immortal",
+    "description": "BlackShard carries your voice, your face, the way you think and feel, and your memories into a digital clone that lives on your own computer. Free forever."
+  },
+  "a11y": {
+    "skip": "Skip to content",
+    "language": "Language",
+    "home": "BlackShard home",
+    "nav": "Main navigation",
+    "menu": "Open menu"
+  },
+  "nav": {
+    "story": "The story",
+    "keeps": "What it keeps",
+    "app": "The app",
+    "free": "Free",
+    "collective": "Obsidian Collective",
+    "faq": "FAQ",
+    "download": "Download"
+  },
+  "hero": {
+    "eyebrow": "Free forever, under every condition",
+    "title": "Your consciousness is the greatest work you will leave to future generations.",
+    "brandLine": "BlackShard makes your consciousness immortal.",
+    "body": "BlackShard carries your consciousness and persona (your voice, your face, the way you think and feel, your memories and much more about you) into a digital clone, and makes your consciousness a permanent part of the memory of humanity and civilization.",
+    "primary": "Download BlackShard",
+    "secondary": "Read the story",
+    "platforms": "macOS, Windows and Linux",
+    "trust": {
+      "openSource": "Open source",
+      "noAccount": "No account needed"
+    },
+    "art": "An obsidian crystal splitting the light that passes through it into colors"
+  },
+  "facts": {
+    "people": {
+      "value": "100+ billion",
+      "label": "people have lived so far; very few left a trace"
+    },
+    "years": {
+      "value": "8,000 years",
+      "label": "since the first obsidian mirrors were polished at Çatalhöyük"
+    },
+    "file": {
+      "value": "One file",
+      "label": "holds your engram: yours alone, portable, lasting"
+    },
+    "free": {
+      "value": "Free",
+      "label": "forever: no account, no subscription, no price"
+    }
+  },
+  "story": {
+    "kicker": "The story",
+    "title": "The story of a consciousness",
+    "body": "Why BlackShard exists, in six chapters.",
+    "chapters": {
+      "lost": {
+        "kicker": "Chapter I",
+        "title": "Lost in silence",
+        "body": "More than a hundred billion people have lived before us. The voices, faces and ways of thinking of only a handful have reached us. The languages of all the rest, their wisdom, the ways they loved, vanished without a trace. In every generation, civilization burned its own library.",
+        "note": "When a person dies, it is not only a body that is lost, but an entire world.",
+        "art": "A row of crystals: the first is whole, and each one after it breaks further apart and scatters"
+      },
+      "mirror": {
+        "kicker": "Chapter II",
+        "title": "The first mirror",
+        "body": "Humans first saw their own faces in obsidian: eight thousand years ago, in Anatolia, at Çatalhöyük, in mirrors polished from volcanic glass. Obsidian does not yield to time; its edge stays sharp for thousands of years. Every fragment breaks away from the heart of a volcano and outlasts the ages.",
+        "note": "BlackShard takes its name from here: a black shard of obsidian, sharp and unyielding to time.",
+        "art": "A faceted figure sees its own face in the obsidian mirror before it"
+      },
+      "prism": {
+        "kicker": "Chapter III",
+        "title": "Every person is a fragment of civilization's shared consciousness",
+        "body": "So are you: a fragment like no other, born of civilization's shared consciousness. You are the light that passes through it: your voice, your face, the way you think and feel, your memories. BlackShard keeps that light from being lost.",
+        "note": "The crystal in the logo, and the colors breaking from it, are the emblem of this idea.",
+        "art": "The crystal from the logo splits the white light passing through it into colors"
+      },
+      "engram": {
+        "kicker": "Chapter IV",
+        "title": "Engram",
+        "body": "Neuroscience gives a name to the trace a memory leaves in the brain: the engram. Your engram is the portable trace of your consciousness. Every answer you give, every memory you tell, every conversation you record deepens that trace, and your brain fills in, region by region.",
+        "note": "In the app, a living brain shows your engram as it stands right now.",
+        "art": "A faceted brain in profile, with a memory trace glowing from the temporal lobe to the frontal lobe"
+      },
+      "generations": {
+        "kicker": "Chapter V",
+        "title": "Across generations",
+        "body": "Your grandchildren's grandchildren may turn to you on the threshold of a decision, or in the wake of a loss, and be answered with your experience, your wisdom, your voice. What you learned over a lifetime goes on guiding people who never knew you.",
+        "note": "Light passes from one crystal to the next; wisdom, from one generation to the next.",
+        "art": "Crystals growing smaller into the distance, light passing from one to the next"
+      },
+      "collective": {
+        "kicker": "Chapter VI",
+        "title": "Obsidian Collective",
+        "body": "One day, each consciousness will find the others. Obsidian Collective will be humanity's shared memory: a cloud that gathers the engrams of those who choose to join into civilization's permanent archive. Joining will be entirely optional; your engram never leaves your computer unless you want it to.",
+        "note": "Civilization will no longer burn its own library.",
+        "art": "Small crystals coming together to form one large crystal"
+      }
+    }
+  },
+  "manifesto": {
+    "line1": "In every generation, civilization burned its own library.",
+    "line2": "No life has to vanish in silence anymore."
+  },
+  "keeps": {
+    "kicker": "What your consciousness is made of",
+    "title": "What does BlackShard keep?",
+    "body": "Everything that makes a person who they are, gathered in one place and woven together.",
+    "items": {
+      "voice": {
+        "title": "Your voice",
+        "body": "From your timbre to the pace of your speech; your voice clone speaks as you, in your own voice."
+      },
+      "face": {
+        "title": "Your face",
+        "body": "A face brought to life from a single photo, that speaks with your expressions."
+      },
+      "thinking": {
+        "title": "The way you think",
+        "body": "Your values, your choices, your view of the world, drawn from the questions you answer."
+      },
+      "feeling": {
+        "title": "The way you feel",
+        "body": "Your joys, your fears, what you feel for the people you love."
+      },
+      "memories": {
+        "title": "Your memories",
+        "body": "Particular days of your life, told in your own words."
+      },
+      "experiences": {
+        "title": "Your experiences",
+        "body": "Your everyday conversations: who you spoke with and what was said, just as it happened."
+      },
+      "writings": {
+        "title": "Your writings",
+        "body": "Letters, messages, poems, notes; the traces of your pen."
+      },
+      "sights": {
+        "title": "What you have seen",
+        "body": "Your photos; your clone looks at them and remembers."
+      }
+    }
+  },
+  "app": {
+    "kicker": "Inside BlackShard",
+    "title": "A quiet place to tell your life",
+    "body": "Every page is made for one thing: helping you leave behind who you truly are.",
+    "demo": "Shown with John Doe, a fictional demo persona.",
+    "tabs": {
+      "overview": {
+        "label": "Overview",
+        "title": "Your consciousness at a glance",
+        "body": "See how far your engram has come, what you have told, and where your brain still waits to be filled."
+      },
+      "chat": {
+        "label": "Chat",
+        "title": "Talk with your digital clone",
+        "body": "Your clone searches its memory and your photos before it answers, then replies in your words, and if you like, in your voice."
+      },
+      "questions": {
+        "label": "Questions",
+        "title": "Questions that reach the core",
+        "body": "From your roots to your fears, from your work to your loves. Answer aloud or in writing, a little every day."
+      },
+      "memories": {
+        "label": "Memories",
+        "title": "Every day of your life",
+        "body": "Choose any day from the day you were born until today, and tell what happened in your own words."
+      },
+      "experiences": {
+        "label": "Experiences",
+        "title": "Life, just as it happened",
+        "body": "Bring in the conversations of your everyday life. Your clone learns who you talk with, and how."
+      },
+      "writings": {
+        "label": "Writings",
+        "title": "The traces of your pen",
+        "body": "Letters, messages, poems, notes. Everything you have written becomes part of who your clone is."
+      },
+      "gallery": {
+        "label": "Gallery",
+        "title": "What your eyes have seen",
+        "body": "Your photos, gathered in one place. Your clone looks at them and remembers them by their meaning."
+      },
+      "voice": {
+        "label": "Voice",
+        "title": "Your voice, kept forever",
+        "body": "A few seconds of your speech are enough for your clone to speak in your own voice."
+      },
+      "brain": {
+        "label": "Brain",
+        "title": "A brain that fills with you",
+        "body": "A living brain fills in region by region as you tell your life, and shows what each part still needs."
+      }
+    }
+  },
+  "flow": {
+    "kicker": "How it works",
+    "title": "What you tell becomes an immortal consciousness",
+    "steps": {
+      "tell": {
+        "title": "Tell",
+        "body": "Answer questions, and add your memories and experiences."
+      },
+      "shape": {
+        "title": "Take shape",
+        "body": "Everything is woven into a memory on your computer, and your brain fills in, region by region."
+      },
+      "speak": {
+        "title": "Speak",
+        "body": "Your digital clone searches its memory and speaks the way you would."
+      },
+      "liveOn": {
+        "title": "Live on",
+        "body": "Your engram is handed down from generation to generation."
+      }
+    }
+  },
+  "audience": {
+    "kicker": "Who it is for",
+    "title": "For everyone who will one day need you",
+    "body": "What you tell today lights someone's way tomorrow.",
+    "items": {
+      "descendants": {
+        "title": "For your descendants",
+        "body": "Grandchildren you will never meet can hear your voice, ask you questions and be answered with your wisdom."
+      },
+      "loved": {
+        "title": "For the people you love",
+        "body": "Your children, your partner, your friends; when they miss you, they can hear your voice again and relive the memories you share."
+      },
+      "self": {
+        "title": "For yourself",
+        "body": "Telling your life, you rediscover yourself; forgotten days and thoughts you kept inside come back to light."
+      },
+      "humanity": {
+        "title": "For humanity",
+        "body": "Your story takes its place in civilization's shared memory; the future comes to know the people of today through your eyes."
+      }
+    }
+  },
+  "principles": {
+    "kicker": "Principles",
+    "title": "The three principles it is built on",
+    "items": {
+      "local": {
+        "title": "On your computer",
+        "body": "Unless you choose otherwise, everything stays on your own computer. Your voice, your face, your photos and your memory never leave it."
+      },
+      "yours": {
+        "title": "Your engram is yours",
+        "body": "Your consciousness is a single file that opens only with your password. You can carry it, keep it, and leave it to whomever you choose."
+      },
+      "lasting": {
+        "title": "Permanence",
+        "body": "Your wisdom, your character and your persona endure after you; the generations that follow can go on talking with you."
+      }
+    }
+  },
+  "free": {
+    "kicker": "Free",
+    "title": "Free under every condition",
+    "body": "BlackShard asks for nothing in return. Your consciousness is not a product, and preserving it should never depend on what you can pay.",
+    "price": "$0",
+    "priceLabel": "Today, tomorrow, always.",
+    "points": {
+      "account": "No account to open",
+      "subscription": "No subscription",
+      "tier": "No paid tier",
+      "ads": "No ads, no tracking"
+    },
+    "noteTitle": "An honest note",
+    "note": "If you choose to talk with your clone through a cloud model provider, that provider may charge you for it; that is between you and them. You can also run a model on your own computer and pay nothing at all. Obsidian Collective, BlackShard's own cloud, is coming soon."
+  },
+  "collective": {
+    "badge": "Coming soon",
+    "kicker": "Vision",
+    "title": "Obsidian Collective",
+    "body": "Humanity's shared memory. Those who wish will be able to add their engrams to civilization's permanent archive, where each consciousness takes its place beside the others and together they form the memory of civilization. Taking part will be entirely optional.",
+    "note": "Your engram will never leave your computer unless you want it to.",
+    "art": "Small crystals coming together to form one large crystal"
+  },
+  "download": {
+    "kicker": "Download",
+    "title": "Begin your engram today",
+    "body": "Free for macOS, Windows and Linux.",
+    "button": "Download",
+    "forOs": "Download for {os}",
+    "version": "Version {version}",
+    "detected": "This device",
+    "all": "All releases",
+    "source": "Source code",
+    "platforms": {
+      "mac": {
+        "name": "macOS",
+        "detail": "Apple Silicon"
+      },
+      "windows": {
+        "name": "Windows",
+        "detail": "Windows 10 and 11"
+      },
+      "linux": {
+        "name": "Linux",
+        "detail": "AppImage, Debian and RPM"
+      }
+    }
+  },
+  "faq": {
+    "kicker": "Questions",
+    "title": "Frequently asked",
+    "items": {
+      "what": {
+        "q": "What is BlackShard?",
+        "a": "An app that carries your consciousness and persona (your voice, your face, the way you think and feel, your memories and much more about you) into a digital clone that lives on your own computer, so the generations that follow can go on talking with you."
+      },
+      "free": {
+        "q": "Is it really free?",
+        "a": "Yes, under every condition. There is no account, no subscription and no paid tier. The only thing that can ever cost money is a cloud model provider you choose to connect for chat, and you can use a model on your own computer instead."
+      },
+      "data": {
+        "q": "Where is my data?",
+        "a": "All of it is on your own computer. Nothing leaves it unless you choose a cloud model for chat; then only the question and the pieces of memory your clone finds relevant are sent to that provider."
+      },
+      "internet": {
+        "q": "Do I need an internet connection?",
+        "a": "Only the first time, to download what each feature needs. After that, everything except cloud chat works offline."
+      },
+      "engram": {
+        "q": "What is an engram?",
+        "a": "Your whole consciousness in a single encrypted file: answers, memories, experiences, writings, photos, your voice and your face. It opens only with your password, and you can carry it to another computer or leave it to whomever you choose."
+      },
+      "family": {
+        "q": "How will my family reach my engram when I'm gone?",
+        "a": "Export your engram regularly, keep it in more than one safe place, and make sure your password will one day reach someone you trust. The app has a guide to preparing your legacy."
+      },
+      "password": {
+        "q": "What happens if I forget my password?",
+        "a": "Your password is never stored anywhere, so it cannot be recovered; nobody, including the developer, can open your data without it. Keep it somewhere safe."
+      },
+      "collective": {
+        "q": "What is Obsidian Collective?",
+        "a": "A cloud that will become humanity's shared memory. Those who wish will be able to add their engrams to civilization's permanent archive. Taking part will be entirely optional. It is in the works; coming soon."
+      }
+    }
+  },
+  "responsible": {
+    "title": "Other people's voices and words",
+    "body": "The conversations and writings you add may contain other people's voices and words. Making sure these recordings are lawful, and that every necessary consent has been obtained, is entirely your responsibility. A digital clone is a reflection of what you gave it, not a replacement for a person."
+  },
+  "closing": {
+    "title": "Leave behind who you truly are.",
+    "body": "Your voice, your face, your wisdom; kept on your computer, handed down for generations.",
+    "button": "Download BlackShard"
+  },
+  "footer": {
+    "tagline": "Make your consciousness immortal.",
+    "madeBy": "Built by Ege Dogan Dursun",
+    "contact": "Contact",
+    "project": "Project",
+    "license": "Apache License 2.0",
+    "free": "Free forever",
+    "github": "GitHub",
+    "linkedin": "LinkedIn",
+    "releases": "Releases"
+  }
+}

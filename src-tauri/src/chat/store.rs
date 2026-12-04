@@ -1,0 +1,270 @@
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::error::{AppError, AppResult};
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Session {
+    pub id: String,
+    pub title: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub message_count: i64,
+    pub preview: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Message {
+    pub id: String,
+    pub session_id: String,
+    pub seq: i64,
+    pub role: String,
+    pub content: Value,
+    pub status: String,
+    pub error: Option<String>,
+    #[serde(skip)]
+    pub parent_session: Option<String>,
+    pub model: Option<String>,
+    pub provider: Option<String>,
+    pub usage: Option<Value>,
+    pub audio_file: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+fn parse(text: Option<String>) -> Option<Value> {
+    text.and_then(|t| serde_json::from_str(&t).ok())
+}
+
+const MESSAGE_COLUMNS: &str = "id, session_id, seq, role, content, status, error, parent_session, engine_session, model, usage, audio_file, created_at, updated_at, provider";
+
+fn map_message(r: &rusqlite::Row<'_>) -> rusqlite::Result<Message> {
+    Ok(Message {
+        id: r.get(0)?,
+        session_id: r.get(1)?,
+        seq: r.get(2)?,
+        role: r.get(3)?,
+        content: parse(Some(r.get::<_, String>(4)?)).unwrap_or(Value::Null),
+        status: r.get(5)?,
+        error: r.get(6)?,
+        parent_session: r.get(7)?,
+        model: r.get(9)?,
+        usage: parse(r.get(10)?),
+        audio_file: r.get(11)?,
+        created_at: r.get(12)?,
+        updated_at: r.get(13)?,
+        provider: r.get(14)?,
+    })
+}
+
+pub fn is_id(value: &str) -> bool {
+    value.len() == 32 && value.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+}
+
+pub fn new_id() -> String {
+    uuid::Uuid::new_v4().simple().to_string()
+}
+
+pub fn list_sessions(conn: &Connection) -> AppResult<Vec<Session>> {
+    let mut stmt = conn.prepare(
+        "SELECT s.id, s.title, s.created_at, s.updated_at,
+                (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id),
+                (SELECT m.content FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq DESC LIMIT 1)
+         FROM chat_sessions s ORDER BY s.updated_at DESC",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        let content: Option<String> = r.get(5)?;
+        Ok(Session {
+            id: r.get(0)?,
+            title: r.get(1)?,
+            created_at: r.get(2)?,
+            updated_at: r.get(3)?,
+            message_count: r.get(4)?,
+            preview: parse(content).and_then(|v| preview_of(&v)),
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn preview_of(content: &Value) -> Option<String> {
+    let text = if let Some(t) = content.get("text").and_then(Value::as_str) {
+        t.to_string()
+    } else {
+        content
+            .get("blocks")
+            .and_then(Value::as_array)
+            .map(|blocks| blocks.iter().filter_map(|b| (b.get("type")? == "text").then(|| b.get("text")?.as_str()).flatten()).collect::<Vec<_>>().join(" "))
+            .unwrap_or_default()
+    };
+    let flat: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!flat.is_empty()).then(|| flat.chars().take(140).collect())
+}
+
+pub fn get_session(conn: &Connection, id: &str) -> AppResult<Option<Session>> {
+    let row = conn
+        .query_row(
+            "SELECT s.id, s.title, s.created_at, s.updated_at,
+                    (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id),
+                    (SELECT m.content FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq DESC LIMIT 1)
+             FROM chat_sessions s WHERE s.id = ?1",
+            params![id],
+            |r| {
+                let content: Option<String> = r.get(5)?;
+                Ok(Session { id: r.get(0)?, title: r.get(1)?, created_at: r.get(2)?, updated_at: r.get(3)?, message_count: r.get(4)?, preview: parse(content).and_then(|v| preview_of(&v)) })
+            },
+        )
+        .optional()?;
+    Ok(row)
+}
+
+pub fn create_session(conn: &Connection, title: &str, now: i64) -> AppResult<Session> {
+    let id = new_id();
+    conn.execute("INSERT INTO chat_sessions (id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)", params![id, title, now])?;
+    Ok(Session { id, title: title.into(), created_at: now, updated_at: now, message_count: 0, preview: None })
+}
+
+pub fn rename_session(conn: &Connection, id: &str, title: &str, now: i64) -> AppResult<()> {
+    let n = conn.execute("UPDATE chat_sessions SET title = ?2, updated_at = ?3 WHERE id = ?1", params![id, title, now])?;
+    if n == 0 {
+        return Err(AppError::Validation(crate::t!("core.chat.not_found")));
+    }
+    Ok(())
+}
+
+pub fn rename_if(conn: &Connection, id: &str, expected: &str, title: &str, now: i64) -> AppResult<bool> {
+    Ok(conn.execute("UPDATE chat_sessions SET title = ?3, updated_at = ?4 WHERE id = ?1 AND title = ?2", params![id, expected, title, now])? > 0)
+}
+
+pub fn touch_session(conn: &Connection, id: &str, now: i64) -> AppResult<()> {
+    conn.execute("UPDATE chat_sessions SET updated_at = ?2 WHERE id = ?1", params![id, now])?;
+    Ok(())
+}
+
+pub fn delete_session(conn: &Connection, id: &str) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT audio_file FROM chat_messages WHERE session_id = ?1 AND audio_file IS NOT NULL")?;
+    let audio: Vec<String> = stmt.query_map(params![id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    conn.execute("DELETE FROM chat_sessions WHERE id = ?1", params![id])?;
+    Ok(audio)
+}
+
+pub fn messages(conn: &Connection, session_id: &str) -> AppResult<Vec<Message>> {
+    let sql = format!("SELECT {MESSAGE_COLUMNS} FROM chat_messages WHERE session_id = ?1 ORDER BY seq");
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params![session_id], map_message)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn get_message(conn: &Connection, id: &str) -> AppResult<Option<Message>> {
+    let sql = format!("SELECT {MESSAGE_COLUMNS} FROM chat_messages WHERE id = ?1");
+    Ok(conn.query_row(&sql, params![id], map_message).optional()?)
+}
+
+pub struct NewMessage<'a> {
+    pub session_id: &'a str,
+    pub role: &'a str,
+    pub content: &'a Value,
+    pub status: &'a str,
+    pub parent_session: Option<&'a str>,
+    pub model: Option<&'a str>,
+    pub provider: Option<&'a str>,
+    pub now: i64,
+}
+
+pub fn insert_message(conn: &Connection, m: NewMessage<'_>) -> AppResult<Message> {
+    let id = new_id();
+    let seq: i64 = conn.query_row("SELECT COALESCE(MAX(seq), 0) + 1 FROM chat_messages WHERE session_id = ?1", params![m.session_id], |r| r.get(0))?;
+    conn.execute(
+        "INSERT INTO chat_messages (id, session_id, seq, role, content, status, parent_session, model, provider, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
+        params![id, m.session_id, seq, m.role, m.content.to_string(), m.status, m.parent_session, m.model, m.provider, m.now],
+    )?;
+    touch_session(conn, m.session_id, m.now)?;
+    get_message(conn, &id)?.ok_or_else(|| AppError::Internal(crate::t!("core.chat.message_not_saved")))
+}
+
+pub struct Finish<'a> {
+    pub content: &'a Value,
+    pub status: &'a str,
+    pub error: Option<&'a str>,
+    pub engine_session: Option<&'a str>,
+    pub usage: Option<&'a Value>,
+    pub now: i64,
+}
+
+pub fn finish_message(conn: &Connection, id: &str, f: Finish<'_>) -> AppResult<bool> {
+    let changed = conn.execute(
+        "UPDATE chat_messages SET content = ?2, status = ?3, error = ?4, engine_session = COALESCE(?5, engine_session), usage = COALESCE(?6, usage), updated_at = ?7 WHERE id = ?1",
+        params![id, f.content.to_string(), f.status, f.error, f.engine_session, f.usage.map(|u| u.to_string()), f.now],
+    )?;
+    Ok(changed > 0)
+}
+
+pub fn set_audio(conn: &Connection, id: &str, file: &str) -> AppResult<()> {
+    conn.execute("UPDATE chat_messages SET audio_file = ?2 WHERE id = ?1", params![id, file])?;
+    Ok(())
+}
+
+pub fn delete_from(conn: &Connection, session_id: &str, seq: i64) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT audio_file FROM chat_messages WHERE session_id = ?1 AND seq >= ?2 AND audio_file IS NOT NULL")?;
+    let audio: Vec<String> = stmt.query_map(params![session_id, seq], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    conn.execute("DELETE FROM chat_messages WHERE session_id = ?1 AND seq >= ?2", params![session_id, seq])?;
+    Ok(audio)
+}
+
+pub fn resumable_session(conn: &Connection, session_id: &str, provider: &str, before_seq: Option<i64>) -> AppResult<Option<String>> {
+    let row: Option<(Option<String>, Option<String>)> = conn
+        .query_row(
+            "SELECT engine_session, provider FROM chat_messages
+             WHERE session_id = ?1 AND role = 'assistant' AND status IN ('done', 'stopped') AND seq < ?2
+             ORDER BY seq DESC LIMIT 1",
+            params![session_id, before_seq.unwrap_or(i64::MAX)],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    Ok(match row {
+        Some((Some(engine), Some(p))) if p == provider => Some(engine),
+        _ => None,
+    })
+}
+
+pub fn engine_sessions(conn: &Connection, session_id: &str, from_seq: i64) -> AppResult<Vec<(String, String)>> {
+    let mut stmt = conn.prepare("SELECT provider, engine_session FROM chat_messages WHERE session_id = ?1 AND seq >= ?2 AND engine_session IS NOT NULL AND provider IS NOT NULL")?;
+    let rows = stmt.query_map(params![session_id, from_seq], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn prune_sessions(conn: &Connection, session_id: &str) -> AppResult<Vec<(String, String)>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, provider, engine_session FROM chat_messages
+         WHERE session_id = ?1 AND role = 'assistant' AND engine_session IS NOT NULL AND provider IS NOT NULL
+         ORDER BY seq DESC",
+    )?;
+    let rows: Vec<(String, String, String)> = stmt.query_map(params![session_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+    let mut out = Vec::new();
+    for (id, provider, engine) in rows.into_iter().skip(2) {
+        conn.execute("UPDATE chat_messages SET engine_session = NULL WHERE id = ?1", params![id])?;
+        out.push((provider, engine));
+    }
+    Ok(out)
+}
+
+pub fn all_engine_sessions(conn: &Connection) -> AppResult<Vec<(String, String)>> {
+    let mut stmt = conn.prepare("SELECT provider, engine_session FROM chat_messages WHERE engine_session IS NOT NULL AND provider IS NOT NULL")?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn recover_streaming(conn: &Connection) -> AppResult<()> {
+    conn.execute(
+        "UPDATE chat_messages SET status = 'stopped', error = COALESCE(error, ?1) WHERE status = 'streaming'",
+        [crate::t!("core.chat.interrupted_by_close")],
+    )?;
+    Ok(())
+}
+
+pub fn counts(conn: &Connection) -> AppResult<(i64, i64)> {
+    Ok(conn.query_row("SELECT (SELECT COUNT(*) FROM chat_sessions), (SELECT COUNT(*) FROM chat_messages)", [], |r| Ok((r.get(0)?, r.get(1)?)))?)
+}

@@ -1,0 +1,188 @@
+import type { ChatToolBlock } from "@/lib/api";
+import { safeHref, WEB_ONLY } from "@/components/chat/links";
+
+export interface Hit {
+  key: string;
+  kind: string;
+  title: string | null;
+  date: string | null;
+  snippet: string | null;
+  score: number | null;
+}
+
+export interface PhotoHit {
+  id: string;
+  caption: string | null;
+  aiCaption: string | null;
+  date: string | null;
+  score: number | null;
+}
+
+export interface WebHit {
+  title: string;
+  url: string;
+  snippet: string;
+  date: string | null;
+}
+
+export interface Passage {
+  name: string;
+  offset: number;
+  snippet: string;
+}
+
+export function parseJson(text: string | undefined): unknown {
+  if (!text) return null;
+  const start = text.indexOf("{");
+  if (start === -1) return null;
+  try {
+    return JSON.parse(text.slice(start));
+  } catch {
+    return null;
+  }
+}
+
+function collectQueries(value: unknown, out: string[], depth = 0) {
+  if (!value || typeof value !== "object" || depth > 24 || out.length > 64) return;
+  if (Array.isArray(value)) {
+    value.forEach((v) => collectQueries(v, out, depth + 1));
+    return;
+  }
+  for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+    if (key === "query" && typeof v === "string") out.push(v);
+    else if (key === "record_key" && typeof v === "string") out.push(v);
+    else if ((key === "match" || key === "match_phrase" || key === "term") && v && typeof v === "object") {
+      for (const inner of Object.values(v as Record<string, unknown>)) {
+        if (typeof inner === "string") out.push(inner);
+        else collectQueries(inner, out, depth + 1);
+      }
+    } else collectQueries(v, out, depth + 1);
+  }
+}
+
+export function inputQueries(block: ChatToolBlock): string[] {
+  const out: string[] = [];
+  let input = block.input as Record<string, unknown> | null;
+  if (input && typeof input.body === "string") {
+    const lines = (input.body as string).split("\n").filter(Boolean);
+    input = {
+      body: lines.map((l) => {
+        try {
+          return JSON.parse(l) as unknown;
+        } catch {
+          return null;
+        }
+      }),
+    };
+  }
+  collectQueries(input, out);
+  return Array.from(new Set(out.map((q) => q.trim()).filter(Boolean))).slice(0, 12);
+}
+
+function clean(snippet: string): string {
+  return snippet.replace(/\s+/g, " ").trim();
+}
+
+function str(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value : null;
+}
+
+function records(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter((v): v is Record<string, unknown> => Boolean(v) && typeof v === "object") : [];
+}
+
+function toHit(raw: Record<string, unknown>, fallback: string): Hit {
+  const src = (raw._source && typeof raw._source === "object" ? raw._source : {}) as Record<string, unknown>;
+  const highlight = (raw.highlight && typeof raw.highlight === "object" ? raw.highlight : {}) as Record<string, unknown>;
+  const fragment = Object.values(highlight).flatMap((v) => (Array.isArray(v) ? v : [])).find((v): v is string => typeof v === "string");
+  const content = str(src.content);
+  return {
+    key: raw._id != null ? String(raw._id) : fallback,
+    kind: String(src.kind ?? src.owner_kind ?? ""),
+    title: str(src.title) ?? str(src.user_caption),
+    date: str(src.event_date) ?? str(src.taken_on),
+    snippet: fragment ? clean(fragment) : content ? clean(content).slice(0, 220) : null,
+    score: typeof raw._score === "number" ? raw._score : null,
+  };
+}
+
+export function searchHits(result: unknown): Hit[] {
+  if (!result || typeof result !== "object") return [];
+  const r = result as Record<string, unknown>;
+  const groups = Array.isArray(r.responses) ? records(r.responses) : [r];
+  const seen = new Set<string>();
+  const out: Hit[] = [];
+  groups.forEach((g, gi) => {
+    const hits = records(g.hits && typeof g.hits === "object" ? (g.hits as Record<string, unknown>).hits : null);
+    hits.forEach((h, hi) => {
+      const hit = toHit(h, `${gi}:${hi}`);
+      if (!seen.has(hit.key)) {
+        seen.add(hit.key);
+        out.push(hit);
+      }
+    });
+  });
+  return out;
+}
+
+function toPhoto(p: Record<string, unknown>): PhotoHit | null {
+  if (p.photo_id == null) return null;
+  return { id: String(p.photo_id), caption: str(p.user_caption), aiCaption: str(p.ai_caption), date: str(p.taken_on), score: typeof p.score === "number" ? p.score : null };
+}
+
+export function photoHits(block: ChatToolBlock): PhotoHit[] {
+  const out =
+    block.name === "search_photos"
+      ? records((parseJson(block.result) as { photos?: unknown } | null)?.photos).map(toPhoto)
+      : (block.result ?? "")
+          .split("\n")
+          .filter((l) => l.trim().startsWith("{"))
+          .map((l) => {
+            try {
+              return toPhoto(JSON.parse(l) as Record<string, unknown>);
+            } catch {
+              return null;
+            }
+          });
+  const seen = new Set<string>();
+  return out.filter((p): p is PhotoHit => p !== null && !seen.has(p.id) && Boolean(seen.add(p.id)));
+}
+
+export function webHits(block: ChatToolBlock): WebHit[] {
+  if (block.name !== "web_search") return [];
+  const parsed = parseJson(block.result) as { results?: unknown } | null;
+  const seen = new Set<string>();
+  return records(parsed?.results)
+    .map((r) => ({ title: str(r.title) ?? "", url: safeHref(str(r.url), WEB_ONLY) ?? "", snippet: str(r.snippet) ?? "", date: str(r.date) }))
+    .filter((r) => r.url && !seen.has(r.url) && Boolean(seen.add(r.url)));
+}
+
+export function fetched(block: ChatToolBlock): { url: string; title: string | null; total: number | null } | null {
+  if (block.name !== "web_fetch") return null;
+  const parsed = parseJson(block.result) as { url?: unknown; title?: unknown; total_chars?: unknown } | null;
+  const input = block.input as { url?: unknown } | null;
+  const url = safeHref(str(parsed?.url) ?? str(input?.url), WEB_ONLY);
+  return url ? { url, title: str(parsed?.title), total: typeof parsed?.total_chars === "number" ? parsed.total_chars : null } : null;
+}
+
+export function passages(block: ChatToolBlock): Passage[] {
+  if (block.name !== "doc_search") return [];
+  const parsed = parseJson(block.result) as { passages?: unknown } | null;
+  return records(parsed?.passages).map((p) => ({ name: str(p.name) ?? "", offset: Number(p.offset) || 0, snippet: str(p.snippet) ?? "" }));
+}
+
+export function host(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+export function readableUrl(url: string): string {
+  try {
+    return decodeURI(url);
+  } catch {
+    return url;
+  }
+}

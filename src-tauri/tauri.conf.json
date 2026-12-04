@@ -1,0 +1,112 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "BlackShard",
+  "version": "../package.json",
+  "identifier": "com.blackshard.desktop",
+  "build": {
+    "beforeDevCommand": "npm run web:dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run web:build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "BlackShard",
+        "width": 1320,
+        "height": 860,
+        "minWidth": 1040,
+        "minHeight": 700,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost blob: data:; font-src 'self' data:; worker-src 'self' blob:",
+      "devCsp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost ws://localhost:1421 asset: http://asset.localhost blob: data:; font-src 'self' data:; worker-src 'self' blob:",
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": [
+            "$APPDATA/users/**"
+          ],
+          "deny": [
+            "$APPDATA/users/*/*.db",
+            "$APPDATA/users/*/*.db-wal",
+            "$APPDATA/users/*/*.db-shm",
+            "$APPDATA/users/*/*.db-journal",
+            "$APPDATA/users/*/bifrost/**",
+            "$APPDATA/users/*/chat/workspace/**",
+            "$APPDATA/users/.engram-*/**"
+          ]
+        }
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/icon.png",
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Productivity",
+    "shortDescription": "Your local, private digital clone.",
+    "windows": {
+      "nsis": {
+        "languages": [
+          "English",
+          "Turkish"
+        ],
+        "displayLanguageSelector": true,
+        "installMode": "currentUser"
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "utils",
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0",
+          "gstreamer1.0-plugins-base",
+          "gstreamer1.0-plugins-good"
+        ]
+      },
+      "rpm": {
+        "depends": [
+          "webkit2gtk4.1",
+          "gtk3",
+          "gstreamer1-plugins-base",
+          "gstreamer1-plugins-good"
+        ]
+      },
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    },
+    "externalBin": [
+      "binaries/audio8-worker",
+      "binaries/uv"
+    ],
+    "resources": {
+      "resources/face-engine/": "face-engine/",
+      "resources/search/": "search/",
+      "../LICENSE": "licenses/LICENSE",
+      "../NOTICE": "licenses/NOTICE",
+      "../THIRD_PARTY_NOTICES.md": "licenses/THIRD_PARTY_NOTICES.md"
+    },
+    "publisher": "Ege Dogan Dursun",
+    "copyright": "Copyright © 2026 Ege Dogan Dursun. Licensed under the Apache License 2.0.",
+    "longDescription": "BlackShard carries your consciousness and persona (your voice, your face, the way you think and feel, your memories) into a digital clone that runs on your own computer. Answer questions, record memories, import conversations and writings, clone your voice and face, and talk with your clone. Everything stays on your device unless you choose otherwise.",
+    "homepage": "https://egedursun.github.io/blackshard-engram",
+    "license": "Apache-2.0"
+  }
+}

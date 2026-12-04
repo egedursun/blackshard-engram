@@ -1,0 +1,286 @@
+
+use std::path::Path;
+
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+
+use crate::error::{AppError, AppResult};
+
+pub const MAX_NAME_CHARS: usize = 256;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Profile {
+    pub id: String,
+    pub display_name: String,
+    pub created_at: i64,
+    pub last_signed_in_at: Option<i64>,
+    pub birth_date: Option<String>,
+    pub password_change_required: bool,
+    pub language: String,
+}
+
+pub struct Credentials {
+    pub kdf: String,
+    pub sealed: crate::vault::Sealed,
+    pub locked_until: Option<i64>,
+}
+
+const LOCK_FREE_ATTEMPTS: i64 = 5;
+const LOCK_BASE_MS: i64 = 30_000;
+const LOCK_MAX_MS: i64 = 15 * 60_000;
+
+const MIGRATIONS: &[(i64, &str)] = &[(
+    1,
+    "
+    CREATE TABLE profiles (
+        id                  TEXT    PRIMARY KEY NOT NULL
+                                    CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        display_name        TEXT    NOT NULL
+                                    CHECK (length(display_name) BETWEEN 1 AND 40),
+        created_at          INTEGER NOT NULL,
+        last_signed_in_at   INTEGER
+    );
+    CREATE UNIQUE INDEX profiles_name_unique ON profiles(lower(display_name));
+    ",
+),
+(
+    2,
+    "
+    CREATE TABLE profiles_v2 (
+        id                  TEXT    PRIMARY KEY NOT NULL
+                                    CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        display_name        TEXT    NOT NULL
+                                    CHECK (length(display_name) BETWEEN 1 AND 256),
+        created_at          INTEGER NOT NULL,
+        last_signed_in_at   INTEGER
+    );
+    INSERT INTO profiles_v2 SELECT id, display_name, created_at, last_signed_in_at FROM profiles;
+    DROP TABLE profiles;
+    ALTER TABLE profiles_v2 RENAME TO profiles;
+    CREATE UNIQUE INDEX profiles_name_unique ON profiles(lower(display_name));
+    ",
+),
+(
+    3,
+    "
+    ALTER TABLE profiles ADD COLUMN birth_date TEXT
+        CHECK (birth_date IS NULL OR length(birth_date) = 10);
+    ",
+),
+(
+    4,
+    "
+    ALTER TABLE profiles ADD COLUMN kdf TEXT;
+    ALTER TABLE profiles ADD COLUMN kdf_salt BLOB;
+    ALTER TABLE profiles ADD COLUMN key_nonce BLOB;
+    ALTER TABLE profiles ADD COLUMN wrapped_key BLOB;
+    ALTER TABLE profiles ADD COLUMN password_change_required INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE profiles ADD COLUMN failed_attempts INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE profiles ADD COLUMN locked_until INTEGER;
+    ",
+),
+(
+    5,
+    "
+    ALTER TABLE profiles ADD COLUMN language TEXT NOT NULL DEFAULT 'tr';
+    ",
+)];
+
+pub fn open(path: &Path) -> AppResult<Connection> {
+    let conn = crate::db::connect(path)?;
+    crate::db::migrate(&conn, MIGRATIONS)?;
+    secure_legacy(&conn)?;
+    Ok(conn)
+}
+
+fn secure_legacy(conn: &Connection) -> AppResult<()> {
+    let ids: Vec<String> = {
+        let mut stmt = conn.prepare("SELECT id FROM profiles WHERE wrapped_key IS NULL")?;
+        let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+    for id in ids {
+        let sealed = crate::vault::seal_new(&id, crate::vault::LEGACY_PASSWORD)?;
+        conn.execute(
+            "UPDATE profiles SET kdf = ?2, kdf_salt = ?3, key_nonce = ?4, wrapped_key = ?5, password_change_required = 1
+             WHERE id = ?1 AND wrapped_key IS NULL",
+            params![id, crate::vault::KDF, sealed.salt, sealed.nonce, sealed.wrapped],
+        )?;
+    }
+    Ok(())
+}
+
+pub fn credentials(conn: &Connection, id: &str) -> AppResult<Option<Credentials>> {
+    Ok(conn
+        .query_row(
+            "SELECT kdf, kdf_salt, key_nonce, wrapped_key, locked_until FROM profiles WHERE id = ?1 AND wrapped_key IS NOT NULL",
+            params![id],
+            |r| {
+                Ok(Credentials {
+                    kdf: r.get(0)?,
+                    sealed: crate::vault::Sealed { salt: r.get(1)?, nonce: r.get(2)?, wrapped: r.get(3)? },
+                    locked_until: r.get(4)?,
+                })
+            },
+        )
+        .optional()?)
+}
+
+pub fn store_credentials(conn: &Connection, id: &str, sealed: &crate::vault::Sealed, change_required: bool) -> AppResult<()> {
+    conn.execute(
+        "UPDATE profiles SET kdf = ?2, kdf_salt = ?3, key_nonce = ?4, wrapped_key = ?5, password_change_required = ?6,
+                failed_attempts = 0, locked_until = NULL
+         WHERE id = ?1",
+        params![id, crate::vault::KDF, sealed.salt, sealed.nonce, sealed.wrapped, change_required as i64],
+    )?;
+    Ok(())
+}
+
+pub fn lock_message(locked_until: i64, now_ms: i64) -> String {
+    let secs = ((locked_until - now_ms).max(0) + 999) / 1000;
+    if secs >= 60 {
+        crate::t!("core.profiles.locked_minutes", minutes = (secs + 59) / 60)
+    } else {
+        crate::t!("core.profiles.locked_seconds", seconds = secs)
+    }
+}
+
+pub fn record_failure(conn: &Connection, id: &str, now_ms: i64) -> AppResult<String> {
+    let attempts: i64 = conn.query_row(
+        "UPDATE profiles SET failed_attempts = failed_attempts + 1 WHERE id = ?1 RETURNING failed_attempts",
+        params![id],
+        |r| r.get(0),
+    )?;
+    if attempts >= LOCK_FREE_ATTEMPTS {
+        let exponent = (attempts - LOCK_FREE_ATTEMPTS).min(10) as u32;
+        let lock = (LOCK_BASE_MS.saturating_mul(1i64 << exponent)).min(LOCK_MAX_MS);
+        let until = now_ms + lock;
+        conn.execute("UPDATE profiles SET locked_until = ?2 WHERE id = ?1", params![id, until])?;
+        return Ok(lock_message(until, now_ms));
+    }
+    let left = LOCK_FREE_ATTEMPTS - attempts;
+    Ok(crate::t!("core.profiles.wrong_password_left", left = left))
+}
+
+pub fn clear_failures(conn: &Connection, id: &str) -> AppResult<()> {
+    conn.execute("UPDATE profiles SET failed_attempts = 0, locked_until = NULL WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
+pub fn normalize_name(raw: &str) -> AppResult<String> {
+    let name = raw.trim();
+    if name.is_empty() {
+        return Err(AppError::Validation(crate::t!("core.profiles.name_empty")));
+    }
+    if name.chars().count() > MAX_NAME_CHARS {
+        return Err(AppError::Validation(crate::t!("core.profiles.name_too_long", max = MAX_NAME_CHARS)));
+    }
+    if name.chars().any(|c| c.is_control()) {
+        return Err(AppError::Validation(crate::t!("core.profiles.name_control_chars")));
+    }
+    Ok(name.to_string())
+}
+
+pub fn is_valid_id(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn map_profile(row: &rusqlite::Row<'_>) -> rusqlite::Result<Profile> {
+    Ok(Profile {
+        id: row.get(0)?,
+        display_name: row.get(1)?,
+        created_at: row.get(2)?,
+        last_signed_in_at: row.get(3)?,
+        birth_date: row.get(4)?,
+        password_change_required: row.get::<_, i64>(5)? != 0,
+        language: row.get(6)?,
+    })
+}
+
+pub fn list(conn: &Connection) -> AppResult<Vec<Profile>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, display_name, created_at, last_signed_in_at, birth_date, password_change_required, language FROM profiles
+         ORDER BY COALESCE(last_signed_in_at, created_at) DESC",
+    )?;
+    let rows = stmt.query_map([], map_profile)?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn get(conn: &Connection, id: &str) -> AppResult<Option<Profile>> {
+    Ok(conn
+        .query_row(
+            "SELECT id, display_name, created_at, last_signed_in_at, birth_date, password_change_required, language FROM profiles WHERE id = ?1",
+            params![id],
+            map_profile,
+        )
+        .optional()?)
+}
+
+pub struct NewProfile<'a> {
+    pub id: &'a str,
+    pub display_name: &'a str,
+    pub birth_date: Option<&'a str>,
+    pub created_at: i64,
+    pub kdf: &'a str,
+    pub sealed: &'a crate::vault::Sealed,
+    pub language: crate::i18n::Lang,
+}
+
+pub fn insert(conn: &Connection, p: &NewProfile<'_>) -> AppResult<Profile> {
+    let result = conn.execute(
+        "INSERT INTO profiles (id, display_name, created_at, birth_date, kdf, kdf_salt, key_nonce, wrapped_key, language)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        params![p.id, p.display_name, p.created_at, p.birth_date, p.kdf, p.sealed.salt, p.sealed.nonce, p.sealed.wrapped, p.language.code()],
+    );
+    match result {
+        Ok(_) => Ok(Profile {
+            id: p.id.to_string(),
+            display_name: p.display_name.to_string(),
+            created_at: p.created_at,
+            last_signed_in_at: None,
+            birth_date: p.birth_date.map(str::to_string),
+            password_change_required: false,
+            language: p.language.code().to_string(),
+        }),
+        Err(rusqlite::Error::SqliteFailure(err, _))
+            if err.code == rusqlite::ErrorCode::ConstraintViolation =>
+        {
+            Err(AppError::Validation(crate::t!("core.profiles.name_taken")))
+        }
+        Err(e) => Err(AppError::Db(e)),
+    }
+}
+
+pub fn name_taken(conn: &Connection, display_name: &str) -> AppResult<bool> {
+    Ok(conn
+        .query_row("SELECT 1 FROM profiles WHERE lower(display_name) = lower(?1)", params![display_name], |_| Ok(()))
+        .optional()?
+        .is_some())
+}
+
+pub fn set_birth_date(conn: &Connection, id: &str, birth_date: &str) -> AppResult<()> {
+    conn.execute(
+        "UPDATE profiles SET birth_date = ?2 WHERE id = ?1",
+        params![id, birth_date],
+    )?;
+    Ok(())
+}
+
+pub fn set_language(conn: &Connection, id: &str, language: crate::i18n::Lang) -> AppResult<()> {
+    conn.execute("UPDATE profiles SET language = ?2 WHERE id = ?1", params![id, language.code()])?;
+    Ok(())
+}
+
+pub fn touch_sign_in(conn: &Connection, id: &str, now_ms: i64) -> AppResult<()> {
+    conn.execute(
+        "UPDATE profiles SET last_signed_in_at = ?2 WHERE id = ?1",
+        params![id, now_ms],
+    )?;
+    Ok(())
+}
+
+pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
+    conn.execute("DELETE FROM profiles WHERE id = ?1", params![id])?;
+    Ok(())
+}

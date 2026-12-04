@@ -1,0 +1,573 @@
+pub mod bridge;
+pub mod chunk;
+pub mod indexer;
+pub mod install;
+pub mod node;
+pub mod photo_mcp;
+mod photo_worker;
+pub mod photos;
+pub mod schema;
+pub mod secure;
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter};
+use tokio::sync::Notify;
+
+use crate::error::{AppError, AppResult};
+use crate::user_data::UserData;
+pub use indexer::IndexStats;
+
+pub const STATUS_EVENT: &str = "search://status";
+const SYNC_INTERVAL: Duration = Duration::from_secs(90);
+const DEBOUNCE: Duration = Duration::from_millis(700);
+const MAX_RESTARTS: usize = 3;
+const RESTART_WINDOW: Duration = Duration::from_secs(600);
+
+#[derive(Clone, Debug)]
+pub struct Paths {
+    pub engine: PathBuf,
+    pub resources: PathBuf,
+    pub state: PathBuf,
+    pub data: PathBuf,
+    pub logs: PathBuf,
+    pub tmp: PathBuf,
+}
+
+impl Paths {
+    pub fn new(models_dir: &std::path::Path, resources: PathBuf, data_dir: &std::path::Path) -> Self {
+        let state = data_dir.join("search");
+        Self {
+            engine: models_dir.join("search"),
+            resources,
+            data: state.join("data"),
+            logs: state.join("logs"),
+            tmp: state.join("tmp"),
+            state,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum Phase {
+    #[default]
+    Idle,
+    Unsupported,
+    Installing,
+    Starting,
+    Ready,
+    Failed,
+}
+
+#[derive(Clone, Debug, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchStatus {
+    pub phase: Phase,
+    pub stage: Option<String>,
+    pub downloaded_bytes: u64,
+    pub total_bytes: u64,
+    pub error: Option<String>,
+    pub stats: Option<IndexStats>,
+    pub syncing: bool,
+    pub sync_done: usize,
+    pub sync_total: usize,
+    pub last_sync_at: Option<i64>,
+    pub failed_records: usize,
+    pub photos: PhotoProgress,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum PhotoPhase {
+    #[default]
+    Idle,
+    Unsupported,
+    Installing,
+    Embedding,
+    Captioning,
+    Ready,
+    Failed,
+}
+
+#[derive(Clone, Debug, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PhotoProgress {
+    pub phase: PhotoPhase,
+    pub downloaded_bytes: u64,
+    pub total_bytes: u64,
+    pub done: usize,
+    pub total: usize,
+    pub stats: Option<photos::PhotoStats>,
+    pub error: Option<String>,
+}
+
+pub type ProfileLister = Arc<dyn Fn() -> Option<Vec<String>> + Send + Sync>;
+
+const IDLE_MODEL_RELEASE: Duration = Duration::from_secs(600);
+
+#[derive(Default)]
+struct Shared {
+    paths: OnceLock<Paths>,
+    app: OnceLock<AppHandle>,
+    profiles: OnceLock<ProfileLister>,
+    status: Mutex<SearchStatus>,
+    node: Mutex<Option<node::Node>>,
+    active: Mutex<Option<Arc<UserData>>>,
+    isolated_for: Mutex<Option<Option<String>>>,
+    notify: Notify,
+    retry_now: Notify,
+    photo_notify: Notify,
+    running: AtomicBool,
+    photo_running: AtomicBool,
+    shutting_down: AtomicBool,
+    vision: OnceLock<crate::vision::Layout>,
+    embedder: Mutex<Option<Arc<crate::vision::Embedder>>>,
+    photo_mcp: Mutex<Option<photo_mcp::Running>>,
+    photo_backoff: Mutex<Option<(Instant, u32)>>,
+}
+
+#[derive(Clone, Default)]
+pub struct Service(Arc<Shared>);
+
+struct Reporter {
+    service: Service,
+    last: Mutex<Instant>,
+}
+
+impl install::Progress for Reporter {
+    fn report(&self, stage: &str, done: u64, total: u64) {
+        let mut last = self.last.lock().unwrap_or_else(|p| p.into_inner());
+        let terminal = stage != "download";
+        if !terminal && last.elapsed() < Duration::from_millis(250) {
+            return;
+        }
+        *last = Instant::now();
+        drop(last);
+        self.service.update(|s| {
+            s.stage = Some(stage.to_string());
+            s.downloaded_bytes = done;
+            s.total_bytes = total;
+        });
+    }
+}
+
+struct Flag<'a>(&'a AtomicBool);
+
+impl Drop for Flag<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+fn backoff(attempt: u32) -> Duration {
+    Duration::from_secs(match attempt {
+        0 | 1 => 30,
+        2 => 60,
+        3 => 180,
+        4 => 600,
+        _ => 1800,
+    })
+}
+
+impl Service {
+    pub fn start(&self, app: AppHandle, paths: Paths, vision: crate::vision::Layout, profiles: ProfileLister) {
+        let _ = self.0.app.set(app);
+        self.configure(paths, vision, profiles);
+    }
+
+    fn configure(&self, paths: Paths, vision: crate::vision::Layout, profiles: ProfileLister) {
+        let _ = self.0.vision.set(vision);
+        let _ = self.0.paths.set(paths);
+        let _ = self.0.profiles.set(profiles);
+        if !install::supported() {
+            self.update(|s| {
+                s.phase = Phase::Unsupported;
+                s.error = Some(crate::t!("core.search.unsupported_platform"));
+            });
+            return;
+        }
+        self.launch();
+        self.launch_photos();
+    }
+
+    fn launch(&self) {
+        if self.0.running.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let service = self.clone();
+        tauri::async_runtime::spawn(async move {
+            let _flag = Flag(&service.0.running);
+            service.supervise().await;
+        });
+    }
+
+    fn launch_photos(&self) {
+        if self.0.photo_running.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let service = self.clone();
+        tauri::async_runtime::spawn(async move {
+            let _flag = Flag(&service.0.photo_running);
+            service.photo_worker().await;
+        });
+    }
+
+    pub fn retry(&self) {
+        if self.status().phase == Phase::Failed {
+            self.update(|s| {
+                s.error = None;
+                s.phase = Phase::Starting;
+            });
+            self.0.retry_now.notify_one();
+            self.launch();
+        }
+        if self.status().photos.phase == PhotoPhase::Failed {
+            if let Ok(mut b) = self.0.photo_backoff.lock() {
+                *b = None;
+            }
+            self.0.photo_notify.notify_one();
+            self.launch_photos();
+        }
+    }
+
+    pub fn status(&self) -> SearchStatus {
+        self.0.status.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    #[cfg(test)]
+    pub fn base_url(&self) -> Option<String> {
+        self.0.node.lock().ok()?.as_ref().map(|n| n.base_url())
+    }
+
+    pub fn memory_tools(&self) -> Option<photo_mcp::PhotoTools> {
+        if self.status().phase != Phase::Ready {
+            return None;
+        }
+        let backend: Arc<dyn photo_mcp::PhotoBackend> = Arc::new(self.clone());
+        Some(photo_mcp::PhotoTools::new(backend))
+    }
+
+    pub fn mcp_url(&self) -> Option<String> {
+        if self.status().phase != Phase::Ready {
+            return None;
+        }
+        self.0.photo_mcp.lock().ok()?.as_ref().map(|r| r.url())
+    }
+
+    pub fn bridge(&self) -> Option<Arc<bridge::Bridge>> {
+        self.0.node.lock().ok()?.as_ref().map(|n| n.bridge())
+    }
+
+    pub fn active_data(&self) -> Option<Arc<UserData>> {
+        self.0.active.lock().ok()?.clone()
+    }
+
+    pub fn client(&self) -> Option<indexer::Client> {
+        let (base, creds) = {
+            let node = self.0.node.lock().ok()?;
+            let node = node.as_ref()?;
+            (node.base_url(), node.credentials.clone())
+        };
+        indexer::Client::new(base, Some(creds)).ok()
+    }
+
+    pub fn embedder(&self) -> Option<Arc<crate::vision::Embedder>> {
+        self.0.embedder.lock().ok()?.clone()
+    }
+
+    pub fn set_active(&self, data: Option<Arc<UserData>>) {
+        if let Ok(mut slot) = self.0.active.lock() {
+            *slot = data;
+        }
+        if let Ok(mut b) = self.0.photo_backoff.lock() {
+            *b = None;
+        }
+        self.update(|s| {
+            s.stats = None;
+            s.last_sync_at = None;
+            s.failed_records = 0;
+            s.syncing = false;
+            s.photos = PhotoProgress::default();
+        });
+        self.0.notify.notify_one();
+    }
+
+    pub fn poke(&self) {
+        self.0.notify.notify_one();
+        self.brain_changed();
+    }
+
+    pub fn brain_changed(&self) {
+        if let Some(app) = self.0.app.get() {
+            let _ = app.emit("brain://changed", ());
+        }
+    }
+
+    pub fn profiles_changed(&self) {
+        if let Ok(mut iso) = self.0.isolated_for.lock() {
+            *iso = None;
+        }
+        self.0.notify.notify_one();
+    }
+
+    pub fn shutdown(&self) {
+        self.0.shutting_down.store(true, Ordering::SeqCst);
+        if let Some(server) = self.0.photo_mcp.lock().ok().and_then(|mut m| m.take()) {
+            server.stop();
+        }
+        let node = self.0.node.lock().ok().and_then(|mut n| n.take());
+        if let Some(node) = node {
+            node.stop();
+        }
+        crate::procs::kill_all();
+    }
+
+    fn update(&self, f: impl FnOnce(&mut SearchStatus)) {
+        let snapshot = {
+            let Ok(mut status) = self.0.status.lock() else { return };
+            f(&mut status);
+            status.clone()
+        };
+        if let Some(app) = self.0.app.get() {
+            let _ = app.emit(STATUS_EVENT, snapshot);
+        }
+    }
+
+    fn update_photos(&self, f: impl FnOnce(&mut PhotoProgress)) {
+        self.update(|s| f(&mut s.photos));
+    }
+
+    fn paths(&self) -> Option<Paths> {
+        self.0.paths.get().cloned()
+    }
+
+    fn stopping(&self) -> bool {
+        self.0.shutting_down.load(Ordering::SeqCst)
+    }
+
+    async fn stop_node(&self) {
+        let node = self.0.node.lock().ok().and_then(|mut n| n.take());
+        if let Some(node) = node {
+            let _ = tokio::task::spawn_blocking(move || node.stop()).await;
+        }
+    }
+
+    async fn bring_up(&self) -> AppResult<()> {
+        let paths = self.paths().ok_or_else(|| AppError::Internal(crate::t!("core.search.paths_missing")))?;
+        if !install::installed(&paths) {
+            self.update(|s| {
+                s.phase = Phase::Installing;
+                s.stage = Some("download".into());
+                s.total_bytes = install::download_bytes();
+                s.downloaded_bytes = install::downloaded_bytes(&paths);
+                s.error = None;
+            });
+            let reporter = Reporter { service: self.clone(), last: Mutex::new(Instant::now()) };
+            install::install(paths.clone(), &reporter).await?;
+        }
+        self.update(|s| {
+            s.phase = Phase::Starting;
+            s.stage = None;
+            s.error = None;
+        });
+        let node = node::start(&paths).await?;
+        if let Ok(mut slot) = self.0.node.lock() {
+            if let Some(old) = slot.replace(node) {
+                drop(old);
+            }
+        }
+        if let Ok(mut iso) = self.0.isolated_for.lock() {
+            *iso = None;
+        }
+        let photo_server_missing = self.0.photo_mcp.lock().map(|m| m.is_none()).unwrap_or(false);
+        if photo_server_missing {
+            let backend: Arc<dyn photo_mcp::PhotoBackend> = Arc::new(self.clone());
+            match photo_mcp::serve(backend).await {
+                Ok(running) => {
+                    if let Ok(mut slot) = self.0.photo_mcp.lock() {
+                        *slot = Some(running);
+                    }
+                }
+                Err(e) => {
+                    self.stop_node().await;
+                    return Err(AppError::Model(crate::t!("core.search.photo_server_failed", detail = e)));
+                }
+            }
+        }
+        self.update(|s| {
+            s.phase = Phase::Ready;
+            s.error = None;
+        });
+        self.0.photo_notify.notify_one();
+        Ok(())
+    }
+
+    async fn supervise(&self) {
+        let mut failures: u32 = 0;
+        let mut crashes: Vec<Instant> = Vec::new();
+        loop {
+            if self.stopping() {
+                return;
+            }
+            match self.bring_up().await {
+                Ok(()) => {
+                    failures = 0;
+                    self.run().await;
+                    if self.stopping() {
+                        return;
+                    }
+                    self.stop_node().await;
+                    crashes.retain(|t| t.elapsed() < RESTART_WINDOW);
+                    crashes.push(Instant::now());
+                    if crashes.len() <= MAX_RESTARTS {
+                        self.update(|s| s.phase = Phase::Starting);
+                        continue;
+                    }
+                    failures += 1;
+                    self.update(|s| {
+                        s.phase = Phase::Failed;
+                        s.syncing = false;
+                        s.error = Some(crate::t!("core.search.crash_loop"));
+                    });
+                }
+                Err(e) => {
+                    if self.stopping() {
+                        return;
+                    }
+                    self.stop_node().await;
+                    failures += 1;
+                    self.update(|s| {
+                        s.phase = Phase::Failed;
+                        s.syncing = false;
+                        s.error = Some(e.to_string());
+                    });
+                }
+            }
+            tokio::select! {
+                _ = self.0.retry_now.notified() => {}
+                _ = tokio::time::sleep(backoff(failures)) => {}
+            }
+            crashes.clear();
+        }
+    }
+
+    fn alive(&self) -> bool {
+        self.0.node.lock().ok().and_then(|mut n| n.as_mut().map(|n| n.alive())).unwrap_or(false)
+    }
+
+    fn active_profile(&self) -> Option<String> {
+        self.0.active.lock().ok().and_then(|a| a.as_ref().map(|d| d.profile_id.clone()))
+    }
+
+    async fn run(&self) {
+        let mut first = true;
+        loop {
+            if !first {
+                tokio::select! {
+                    _ = self.0.notify.notified() => {}
+                    _ = tokio::time::sleep(SYNC_INTERVAL) => {}
+                }
+                tokio::time::sleep(DEBOUNCE).await;
+            }
+            first = false;
+            if self.stopping() || !self.alive() {
+                return;
+            }
+            if let Some(embedder) = self.embedder() {
+                embedder.release_idle(IDLE_MODEL_RELEASE);
+            }
+            let Some(client) = self.client() else { return };
+            let active = self.active_data();
+            if let Err(e) = self.isolate(&client, active.as_ref().map(|d| d.profile_id.clone())).await {
+                if !self.alive() {
+                    return;
+                }
+                self.update(|s| s.error = Some(e.to_string()));
+                continue;
+            }
+            let Some(data) = active else { continue };
+            self.update(|s| {
+                s.syncing = true;
+                s.sync_done = 0;
+                s.sync_total = 0;
+            });
+            let profile = data.profile_id.clone();
+            let last = Mutex::new(Instant::now() - Duration::from_secs(1));
+            let reporter = |done: usize, total: usize| {
+                let Ok(mut at) = last.lock() else { return };
+                if done != total && done != 0 && at.elapsed() < Duration::from_millis(150) {
+                    return;
+                }
+                *at = Instant::now();
+                drop(at);
+                self.update(|s| {
+                    s.sync_done = done;
+                    s.sync_total = total;
+                });
+            };
+            let outcome = indexer::sync(&client, &data, &reporter).await;
+            let still_active = self.active_profile().as_deref() == Some(profile.as_str());
+            match outcome {
+                Ok(o) => {
+                    self.update(|s| {
+                        s.syncing = false;
+                        if still_active {
+                            s.stats = Some(o.stats);
+                            s.last_sync_at = Some(now_ms());
+                            s.failed_records = o.failed;
+                            s.error = None;
+                        }
+                    });
+                    self.0.photo_notify.notify_one();
+                }
+                Err(e) => {
+                    if !self.alive() {
+                        return;
+                    }
+                    self.update(|s| {
+                        s.syncing = false;
+                        s.error = Some(e.to_string());
+                    });
+                }
+            }
+        }
+    }
+
+    async fn isolate(&self, client: &indexer::Client, active: Option<String>) -> AppResult<()> {
+        if self.0.isolated_for.lock().map(|i| i.as_ref() == Some(&active)).unwrap_or(false) {
+            return Ok(());
+        }
+        let known: Option<Vec<String>> = self.0.profiles.get().and_then(|f| f());
+        for (index, status) in client.indices("bs-*").await? {
+            let Some(owner) = schema::profile_of_index(&index) else { continue };
+            if let Some(known) = &known {
+                if !known.iter().any(|k| k == owner) && active.as_deref() != Some(owner) {
+                    client.delete_index(&index).await?;
+                    continue;
+                }
+            }
+            let mine = active.as_deref() == Some(owner);
+            match (mine, status.as_str()) {
+                (true, "close") => client.open_index(&index).await?,
+                (false, "open") => client.close_index(&index).await?,
+                _ => {}
+            }
+        }
+        if let Ok(mut iso) = self.0.isolated_for.lock() {
+            *iso = Some(active);
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod lifecycle_tests;

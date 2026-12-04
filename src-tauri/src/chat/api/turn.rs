@@ -1,0 +1,504 @@
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use base64::Engine as _;
+use futures_util::StreamExt;
+use serde_json::{json, Value};
+use tokio_util::sync::CancellationToken;
+
+use super::{error_message, ApiModel, Endpoint};
+use crate::chat::engine::{TurnEvent, TurnInput, TurnOutcome};
+
+const MAX_OUTPUT_TOKENS: u32 = 8192;
+const MAX_ANSWER_BYTES: usize = 40_000;
+const MAX_ARGUMENT_BYTES: usize = 200_000;
+const MAX_PENDING_BYTES: usize = 8 * 1024 * 1024;
+
+const EFFORT_ORDER: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+pub fn map_effort(requested: &str, supported: &[String]) -> Option<String> {
+    let standard: Vec<String> = supported.iter().filter(|s| crate::chat::EFFORTS.contains(&s.as_str())).cloned().collect();
+    let supported: &[String] = if standard.is_empty() { supported } else { &standard };
+    if supported.is_empty() {
+        return None;
+    }
+    if supported.iter().any(|s| s == requested) {
+        return Some(requested.to_string());
+    }
+    let rank = |e: &str| EFFORT_ORDER.iter().position(|x| *x == e).unwrap_or(3);
+    let want = rank(requested);
+    supported.iter().filter(|s| rank(s) <= want).max_by_key(|s| rank(s)).or_else(|| supported.iter().min_by_key(|s| rank(s))).cloned()
+}
+
+fn friendly(status: u16, message: &str) -> (String, bool) {
+    let lower = message.to_lowercase();
+    if status == 401 || lower.contains("invalid api key") || lower.contains("incorrect api key") || lower.contains("unauthorized") || lower.contains("authentication") {
+        return (crate::t!("core.chat.api.key_rejected", detail = message.trim()), true);
+    }
+    if status == 402 || lower.contains("insufficient") || lower.contains("credit") || lower.contains("balance") {
+        return (crate::t!("core.chat.api.no_balance", detail = message.trim()), false);
+    }
+    if status == 429 || lower.contains("rate limit") {
+        return (crate::t!("core.chat.api.rate_limit", detail = message.trim()), false);
+    }
+    if status == 404 || lower.contains("model not found") || lower.contains("no endpoints found") || lower.contains("does not exist") || lower.contains("is not allowed for virtual key") {
+        return (crate::t!("core.chat.api.model_not_found", detail = message.trim()), false);
+    }
+    if lower.contains("tool") && (lower.contains("not support") || lower.contains("unsupported")) {
+        return (crate::t!("core.chat.api.no_tools"), false);
+    }
+    if lower.contains("connection refused") || lower.contains("error sending request") || lower.contains("dial tcp") {
+        return (crate::t!("core.chat.api.unreachable", detail = message.trim()), false);
+    }
+    (message.trim().to_string(), false)
+}
+
+fn needs_research(text: &str) -> bool {
+    let words = text.split_whitespace().count();
+    words >= 4 || (words >= 3 && text.contains('?'))
+}
+
+pub struct TurnSpec {
+    pub endpoint: Endpoint,
+    pub model: String,
+    pub model_info: Option<ApiModel>,
+    pub effort: String,
+    pub system_prompt: String,
+    pub history: Vec<(String, String)>,
+    pub input: TurnInput,
+    pub reminder: String,
+    pub tools: std::sync::Arc<crate::tools::Toolbox>,
+    pub max_turns: u32,
+    pub context_tokens: u32,
+}
+
+struct ToolCall {
+    id: String,
+    name: String,
+    arguments: String,
+}
+
+fn image_part(bytes: &[u8], mime: &str) -> Value {
+    json!({ "type": "image_url", "image_url": { "url": format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)) } })
+}
+
+fn estimate(messages: &[Value]) -> usize {
+    messages
+        .iter()
+        .map(|m| match m.get("content") {
+            Some(Value::String(s)) => s.len() / 3,
+            Some(Value::Array(parts)) => parts.iter().map(|p| if p.get("type").and_then(Value::as_str) == Some("image_url") { 1200 } else { p.get("text").and_then(Value::as_str).map(|t| t.len() / 3).unwrap_or(0) }).sum(),
+            _ => 0,
+        } + m.get("tool_calls").map(|t| t.to_string().len() / 3).unwrap_or(0))
+        .sum()
+}
+
+fn role(m: &Value) -> &str {
+    m.get("role").and_then(Value::as_str).unwrap_or_default()
+}
+
+fn fit(messages: &mut Vec<Value>, budget: usize, prompt_index: &mut usize) {
+    if estimate(messages) <= budget {
+        return;
+    }
+    let last_step = messages.iter().rposition(|m| role(m) == "assistant" && m.get("tool_calls").is_some()).unwrap_or(messages.len());
+    for i in (*prompt_index + 1)..last_step.min(messages.len()) {
+        if estimate(messages) <= budget {
+            return;
+        }
+        match role(&messages[i]) {
+            "tool" if messages[i].get("content").and_then(Value::as_str).map(|c| c.len() > 200).unwrap_or(false) => {
+                messages[i]["content"] = json!(crate::t!("ai.chat.api.old_result_trimmed"));
+            }
+            "user" if messages[i].get("content").map(Value::is_array).unwrap_or(false) => {
+                messages[i]["content"] = json!(crate::t!("ai.chat.api.old_photos_removed"));
+            }
+            _ => {}
+        }
+    }
+    while estimate(messages) > budget && *prompt_index > 1 {
+        messages.remove(1);
+        *prompt_index -= 1;
+    }
+    for i in (*prompt_index + 1)..messages.len() {
+        if estimate(messages) <= budget {
+            return;
+        }
+        if role(&messages[i]) == "tool" {
+            if let Some(content) = messages[i].get("content").and_then(Value::as_str) {
+                if content.chars().count() > 4000 {
+                    let kept: String = content.chars().take(4000).collect();
+                    messages[i]["content"] = json!(crate::t!("ai.chat.api.result_trimmed", kept = kept));
+                }
+            }
+        }
+    }
+}
+
+struct Step {
+    text: String,
+    calls: HashMap<usize, ToolCall>,
+    error: Option<String>,
+    finished: bool,
+    input_tokens: u64,
+    output_tokens: u64,
+}
+
+fn take_lines(buffer: &mut Vec<u8>) -> Vec<String> {
+    let mut lines = Vec::new();
+    while let Some(pos) = buffer.iter().position(|b| *b == b'\n') {
+        let raw: Vec<u8> = buffer.drain(..=pos).collect();
+        lines.push(String::from_utf8_lossy(&raw[..raw.len() - 1]).trim_end_matches('\r').to_string());
+    }
+    lines
+}
+
+impl Step {
+    fn handle(&mut self, line: &str, emit: bool, on_event: &mut dyn FnMut(TurnEvent)) -> bool {
+        let Some(data) = line.strip_prefix("data:").map(str::trim) else { return false };
+        if data == "[DONE]" {
+            self.finished = true;
+            return true;
+        }
+        let Ok(event) = serde_json::from_str::<Value>(data) else { return false };
+        if let Some(message) = error_message(&event).filter(|_| event.get("error").is_some()) {
+            self.error = Some(message);
+            return true;
+        }
+        if let Some(usage) = event.get("usage").filter(|u| !u.is_null()) {
+            self.input_tokens += usage.get("prompt_tokens").and_then(Value::as_u64).unwrap_or(0);
+            self.output_tokens += usage.get("completion_tokens").and_then(Value::as_u64).unwrap_or(0);
+        }
+        if event.pointer("/choices/0/finish_reason").map(|f| !f.is_null()).unwrap_or(false) {
+            self.finished = true;
+        }
+        let Some(delta) = event.pointer("/choices/0/delta") else { return false };
+        if let Some(piece) = delta.get("content").and_then(Value::as_str) {
+            if !piece.is_empty() {
+                self.text.push_str(piece);
+                if self.text.len() > MAX_ANSWER_BYTES {
+                    self.error = Some(crate::t!("core.chat.api.runaway"));
+                    return true;
+                }
+                if emit {
+                    on_event(TurnEvent::TextDelta(piece.to_string()));
+                }
+            }
+        }
+        for call in delta.get("tool_calls").and_then(Value::as_array).cloned().unwrap_or_default() {
+            let index = call.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+            let entry = self.calls.entry(index).or_insert_with(|| ToolCall { id: String::new(), name: String::new(), arguments: String::new() });
+            if let Some(id) = call.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                entry.id = id.to_string();
+            }
+            if let Some(name) = call.pointer("/function/name").and_then(Value::as_str) {
+                entry.name.push_str(name);
+            }
+            if let Some(args) = call.pointer("/function/arguments").and_then(Value::as_str) {
+                entry.arguments.push_str(args);
+                if entry.arguments.len() > MAX_ARGUMENT_BYTES {
+                    self.error = Some(crate::t!("core.chat.api.runaway"));
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+async fn invoke_tool(tools: &crate::tools::Toolbox, name: &str, arguments: &str) -> (String, bool, Vec<(Vec<u8>, String)>) {
+    let parsed: Value = match serde_json::from_str(if arguments.trim().is_empty() { "{}" } else { arguments }) {
+        Ok(v) => v,
+        Err(e) => return (format!("Tool arguments are not valid JSON: {e}"), true, Vec::new()),
+    };
+    let result = tools.invoke(name, parsed).await;
+    let value = serde_json::to_value(&result).unwrap_or(Value::Null);
+    let is_error = value.get("isError").and_then(Value::as_bool).unwrap_or(false);
+    let mut texts = Vec::new();
+    let mut images = Vec::new();
+    for item in value.get("content").and_then(Value::as_array).cloned().unwrap_or_default() {
+        match item.get("type").and_then(Value::as_str) {
+            Some("text") => texts.push(item.get("text").and_then(Value::as_str).unwrap_or_default().to_string()),
+            Some("image") => {
+                let data = item.get("data").and_then(Value::as_str).unwrap_or_default();
+                let mime = item.get("mimeType").and_then(Value::as_str).unwrap_or("image/jpeg").to_string();
+                if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(data) {
+                    images.push((bytes, mime));
+                }
+            }
+            _ => {}
+        }
+    }
+    (texts.join("\n"), is_error, images)
+}
+
+pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: impl FnMut(TurnEvent)) -> TurnOutcome {
+    let mut outcome = TurnOutcome::default();
+    let started = Instant::now();
+    let vision = spec.model_info.as_ref().map(|m| m.vision).unwrap_or(false);
+    let effort = spec.model_info.as_ref().and_then(|m| map_effort(&spec.effort, &m.efforts));
+    let tool_defs: Vec<Value> = spec
+        .tools
+        .tool_list()
+        .into_iter()
+        .filter_map(|t| serde_json::to_value(&t).ok())
+        .map(|t| json!({ "type": "function", "function": { "name": t.get("name"), "description": t.get("description").cloned().unwrap_or(json!("")), "parameters": t.get("inputSchema").cloned().unwrap_or(json!({ "type": "object", "properties": {} })) } }))
+        .collect();
+    let mut messages = vec![json!({ "role": "system", "content": spec.system_prompt })];
+    for (role, text) in &spec.history {
+        if !text.trim().is_empty() {
+            messages.push(json!({ "role": if role == "user" { "user" } else { "assistant" }, "content": text }));
+        }
+    }
+    let prompt = spec.input.prompt_text(&spec.reminder);
+    if vision && !spec.input.images.is_empty() {
+        let mut parts = vec![json!({ "type": "text", "text": prompt })];
+        for path in &spec.input.images {
+            if let Ok(bytes) = std::fs::read(path) {
+                parts.push(image_part(&bytes, "image/jpeg"));
+            }
+        }
+        messages.push(json!({ "role": "user", "content": parts }));
+    } else {
+        let note = if spec.input.images.is_empty() { String::new() } else { crate::t!("ai.chat.api.no_vision_note") };
+        messages.push(json!({ "role": "user", "content": format!("{prompt}{note}") }));
+    }
+    let mut prompt_index = messages.len() - 1;
+    let window = spec.model_info.as_ref().and_then(|m| m.context_length).map(|c| (c as usize).saturating_sub(MAX_OUTPUT_TOKENS as usize + 2_000)).unwrap_or(usize::MAX);
+    let budget = ((spec.context_tokens as usize).saturating_mul(9) / 10).min(window).max(8_000);
+    let client = match reqwest::Client::builder().connect_timeout(Duration::from_secs(30)).build() {
+        Ok(c) => c,
+        Err(e) => {
+            outcome.error = Some(e.to_string());
+            return outcome;
+        }
+    };
+    let (mut input_tokens, mut output_tokens) = (0u64, 0u64);
+    let mut steps = 0u32;
+    let wants_research = !tool_defs.is_empty() && needs_research(&spec.input.text);
+    let mut force_research = wants_research;
+    let mut researched = false;
+    let mut nudged = false;
+    loop {
+        if steps >= spec.max_turns {
+            outcome.error = Some(crate::t!("core.chat.turn_limit", limit = spec.max_turns));
+            break;
+        }
+        steps += 1;
+        fit(&mut messages, budget, &mut prompt_index);
+        let mut body = json!({ "model": spec.model, "messages": messages, "stream": true, "stream_options": { "include_usage": true }, "max_tokens": MAX_OUTPUT_TOKENS });
+        let forcing = force_research && steps == 1;
+        if !tool_defs.is_empty() {
+            body["tools"] = json!(tool_defs);
+            body["tool_choice"] = json!(if forcing { "required" } else { "auto" });
+        }
+        if let Some(e) = &effort {
+            body["reasoning_effort"] = json!(e);
+        }
+        let request = client.post(format!("{}/v1/chat/completions", spec.endpoint.base)).header("x-bf-vk", spec.endpoint.vk.as_str()).json(&body).send();
+        let response = tokio::select! {
+            _ = cancel.cancelled() => { outcome.stopped = true; break; }
+            r = request => r,
+        };
+        let response = match response {
+            Ok(r) => r,
+            Err(e) => {
+                let (text, login) = friendly(0, &e.to_string());
+                outcome.error = Some(text);
+                outcome.needs_login = login;
+                break;
+            }
+        };
+        let status = response.status();
+        if !status.is_success() {
+            let body: Value = response.json().await.unwrap_or(Value::Null);
+            let message = error_message(&body).unwrap_or_else(|| status.to_string());
+            if forcing && matches!(status.as_u16(), 400 | 404 | 422) {
+                force_research = false;
+                steps -= 1;
+                continue;
+            }
+            let (text, login) = friendly(status.as_u16(), &message);
+            outcome.error = Some(text);
+            outcome.needs_login = login;
+            break;
+        }
+        let mut stream = response.bytes_stream();
+        let mut buffer: Vec<u8> = Vec::new();
+        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, input_tokens: 0, output_tokens: 0 };
+        let emit = researched || !wants_research || nudged;
+        'read: loop {
+            let chunk = tokio::select! {
+                _ = cancel.cancelled() => { outcome.stopped = true; break 'read; }
+                c = tokio::time::timeout(Duration::from_secs(300), stream.next()) => c,
+            };
+            match chunk {
+                Err(_) => {
+                    step.error = Some(crate::t!("core.chat.api.idle_timeout"));
+                    break;
+                }
+                Ok(None) => {
+                    if !buffer.is_empty() {
+                        buffer.push(b'\n');
+                        for line in take_lines(&mut buffer) {
+                            if step.handle(&line, emit, &mut on_event) {
+                                break;
+                            }
+                        }
+                    }
+                    break;
+                }
+                Ok(Some(Err(e))) => {
+                    step.error = Some(crate::t!("core.chat.api.response_unreadable", detail = e));
+                    break;
+                }
+                Ok(Some(Ok(bytes))) => {
+                    buffer.extend_from_slice(&bytes);
+                    for line in take_lines(&mut buffer) {
+                        if step.handle(&line, emit, &mut on_event) {
+                            break 'read;
+                        }
+                    }
+                    if buffer.len() > MAX_PENDING_BYTES {
+                        step.error = Some(crate::t!("core.chat.api.runaway"));
+                        break;
+                    }
+                }
+            }
+        }
+        input_tokens += step.input_tokens;
+        output_tokens += step.output_tokens;
+        if !outcome.stopped && step.error.is_none() && !step.finished {
+            step.error = Some(crate::t!("core.chat.api.response_cut"));
+        }
+        let text = step.text;
+        let calls = step.calls;
+        let stream_error = step.error;
+        if outcome.stopped {
+            if !text.is_empty() {
+                on_event(TurnEvent::TextBlock(text));
+            }
+            break;
+        }
+        if let Some(message) = stream_error {
+            if !text.is_empty() {
+                on_event(TurnEvent::TextBlock(text));
+            }
+            let (t, login) = friendly(0, &message);
+            outcome.error = Some(t);
+            outcome.needs_login = login;
+            break;
+        }
+        let mut ordered: Vec<(usize, ToolCall)> = calls.into_iter().filter(|(_, c)| !c.name.is_empty()).collect();
+        ordered.sort_by_key(|(i, _)| *i);
+        if ordered.is_empty() && wants_research && !researched && !nudged {
+            nudged = true;
+            messages.push(json!({ "role": "user", "content": crate::t!("ai.chat.api.search_first") }));
+            continue;
+        }
+        if !text.trim().is_empty() {
+            on_event(TurnEvent::TextBlock(text.clone()));
+        }
+        if ordered.is_empty() {
+            outcome.ok = true;
+            break;
+        }
+        researched = true;
+        for (i, (_, call)) in ordered.iter_mut().enumerate() {
+            if call.id.is_empty() {
+                call.id = format!("call_{steps}_{i}");
+            }
+        }
+        messages.push(json!({
+            "role": "assistant",
+            "content": if text.is_empty() { Value::Null } else { json!(text) },
+            "tool_calls": ordered.iter().map(|(_, c)| json!({ "id": c.id, "type": "function", "function": { "name": c.name, "arguments": if c.arguments.trim().is_empty() { "{}".to_string() } else { c.arguments.clone() } } })).collect::<Vec<_>>(),
+        }));
+        let mut seen_images: Vec<(Vec<u8>, String)> = Vec::new();
+        for (_, call) in &ordered {
+            let input = serde_json::from_str::<Value>(&call.arguments).unwrap_or(json!({}));
+            on_event(TurnEvent::ToolUse { id: call.id.clone(), name: call.name.clone(), input });
+            let result = tokio::select! {
+                _ = cancel.cancelled() => { outcome.stopped = true; break; }
+                r = invoke_tool(&spec.tools, &call.name, &call.arguments) => r,
+            };
+            let (result_text, is_error, images) = result;
+            on_event(TurnEvent::ToolResult { id: call.id.clone(), text: result_text.clone(), is_error });
+            let mut content = result_text;
+            if !images.is_empty() {
+                content.push_str(&if vision { crate::t!("ai.chat.api.photos_next") } else { crate::t!("ai.chat.api.photos_text_only") });
+                seen_images.extend(images);
+            }
+            messages.push(json!({ "role": "tool", "tool_call_id": call.id, "content": content }));
+        }
+        if outcome.stopped {
+            break;
+        }
+        if vision && !seen_images.is_empty() {
+            let mut parts = vec![json!({ "type": "text", "text": crate::t!("ai.chat.api.viewed_photos") })];
+            for (bytes, mime) in seen_images.iter().take(6) {
+                parts.push(image_part(bytes, mime));
+            }
+            messages.push(json!({ "role": "user", "content": parts }));
+        }
+    }
+    outcome.usage = Some(json!({ "inputTokens": input_tokens, "outputTokens": output_tokens, "turns": steps, "durationMs": started.elapsed().as_millis() as u64 }));
+    outcome
+}
+
+pub async fn quick_title(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, first_message: &str) -> Option<String> {
+    let excerpt: String = first_message.chars().take(2000).collect();
+    let mut body = json!({
+        "model": model,
+        "messages": [{ "role": "system", "content": crate::chat::claude::title_prompt() }, { "role": "user", "content": crate::t!("ai.chat.title_input", text = excerpt) }],
+        "max_tokens": 2000,
+    });
+    if let Some(effort) = model_info.and_then(|m| map_effort("low", &m.efforts)) {
+        body["reasoning_effort"] = json!(effort);
+    }
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(60)).build().ok()?;
+    let response = client.post(format!("{}/v1/chat/completions", endpoint.base)).header("x-bf-vk", endpoint.vk.as_str()).json(&body).send().await.ok()?;
+    let value: Value = response.json().await.ok()?;
+    crate::chat::claude::clean_title(value.pointer("/choices/0/message/content").and_then(Value::as_str)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn context_fit_keeps_structure() {
+        let mut messages = vec![
+            json!({ "role": "system", "content": "s" }),
+            json!({ "role": "user", "content": "eski soru ".repeat(2_000) }),
+            json!({ "role": "assistant", "content": "eski cevap ".repeat(2_000) }),
+            json!({ "role": "user", "content": "son soru" }),
+            json!({ "role": "assistant", "content": null, "tool_calls": [{ "id": "a" }] }),
+            json!({ "role": "tool", "tool_call_id": "a", "content": "x".repeat(30_000) }),
+            json!({ "role": "assistant", "content": null, "tool_calls": [{ "id": "b" }] }),
+            json!({ "role": "tool", "tool_call_id": "b", "content": "y".repeat(30_000) }),
+        ];
+        let mut prompt = 3;
+        fit(&mut messages, 3_000, &mut prompt);
+        assert_eq!(prompt, 1);
+        assert_eq!(messages[1]["content"], "son soru");
+        assert!(messages[3]["content"].as_str().unwrap().len() < 200, "eski araç sonucu kısaltılmalı");
+        assert!(messages[5]["content"].as_str().unwrap().contains("kısaltıldı"));
+        assert_eq!(messages.iter().filter(|m| m["role"] == "tool").count(), 2, "araç mesajları silinmemeli");
+    }
+
+    #[test]
+    fn sse_lines_keep_utf8_across_chunks() {
+        let text = "data: {\"choices\":[{\"delta\":{\"content\":\"ş\"}}]}\n";
+        let bytes = text.as_bytes();
+        let split = bytes.iter().position(|b| *b == 0xC5).unwrap() + 1;
+        let mut buffer = bytes[..split].to_vec();
+        assert!(take_lines(&mut buffer).is_empty());
+        buffer.extend_from_slice(&bytes[split..]);
+        let lines = take_lines(&mut buffer);
+        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, input_tokens: 0, output_tokens: 0 };
+        let mut noop = |_e: TurnEvent| {};
+        step.handle(&lines[0], false, &mut noop);
+        assert_eq!(step.text, "ş");
+    }
+}

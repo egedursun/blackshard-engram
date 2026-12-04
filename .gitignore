@@ -1,0 +1,25 @@
+# dependencies and build output
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+# local environment and runtime data
+.env
+.env.*
+*.db
+*.db-wal
+*.db-shm
+
+# OS
+.DS_Store
+
+# Python caches
+__pycache__/
+*.pyc
+
+# sidecar builds
+.build/
+src-tauri/binaries/
+src-tauri/resources/face-engine/
+_site/

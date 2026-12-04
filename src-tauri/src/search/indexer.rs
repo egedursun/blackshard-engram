@@ -1,0 +1,512 @@
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::{Arc, LazyLock};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
+
+use super::chunk;
+use super::schema::{self, SCHEMA_VERSION};
+use crate::db;
+use crate::error::{AppError, AppResult};
+use crate::i18n::Lang;
+use crate::user_data::UserData;
+
+const BULK_BYTES: usize = 4 * 1024 * 1024;
+const INDEX_SETTING: &str = "search.text_index";
+
+#[derive(Deserialize)]
+struct RawQuestion {
+    id: String,
+    part: String,
+    part_title: String,
+    group: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct RawSet {
+    questions: Vec<RawQuestion>,
+}
+
+static QUESTIONS: LazyLock<Vec<HashMap<String, RawQuestion>>> = LazyLock::new(|| {
+    Lang::ALL
+        .iter()
+        .map(|lang| {
+            let set: RawSet = serde_json::from_str(crate::i18n::question_set(*lang)).expect("question set");
+            set.questions.into_iter().map(|q| (q.id.clone(), q)).collect()
+        })
+        .collect()
+});
+
+pub struct Record {
+    pub key: String,
+    pub kind: &'static str,
+    pub id: String,
+    meta: Map<String, Value>,
+    content: String,
+    pub hash: String,
+}
+
+fn finish(lang: Lang, kind: &'static str, id: String, meta: Map<String, Value>, content: String) -> Record {
+    let mut hasher = Sha256::new();
+    hasher.update(SCHEMA_VERSION.to_le_bytes());
+    hasher.update(lang.code().as_bytes());
+    hasher.update(serde_json::to_vec(&meta).unwrap_or_default());
+    hasher.update([0u8]);
+    hasher.update(content.as_bytes());
+    Record { key: format!("{kind}:{id}"), kind, id, meta, content, hash: hex::encode(hasher.finalize()) }
+}
+
+fn origin(transcribed_at: Option<i64>, edited: bool) -> &'static str {
+    match (transcribed_at.is_some(), edited) {
+        (false, _) => "typed",
+        (true, false) => "transcript",
+        (true, true) => "edited_transcript",
+    }
+}
+
+fn event_date(value: &str) -> Option<(String, i64)> {
+    let year: i64 = value.get(0..4)?.parse().ok()?;
+    match value.len() {
+        10 => Some((value.to_string(), year)),
+        4 => Some((format!("{value}-01-01"), year)),
+        _ => None,
+    }
+}
+
+pub fn collect(data: &UserData, lang: Lang) -> AppResult<Vec<Record>> {
+    let conn = data.conn()?;
+    let mut out = Vec::new();
+    for row in db::list_answers(&conn)? {
+        let text = row.edited_text.as_deref().or(row.raw_text.as_deref()).unwrap_or("").trim().to_string();
+        if text.is_empty() {
+            continue;
+        }
+        let mut meta = Map::new();
+        if let Some(q) = QUESTIONS[lang.index()].get(&row.question_id) {
+            meta.insert("title".into(), json!(q.text));
+            meta.insert("section_code".into(), json!(q.part));
+            meta.insert("section_title".into(), json!(q.part_title));
+            meta.insert("question_group".into(), json!(q.group));
+        }
+        meta.insert("origin".into(), json!(origin(row.transcribed_at, row.edited_text.is_some())));
+        meta.insert("updated_at".into(), json!(row.updated_at));
+        out.push(finish(lang, "answer", row.question_id.clone(), meta, text));
+    }
+    for row in crate::memory::list_memories(&conn)? {
+        let text = row.edited_text.as_deref().or(row.raw_text.as_deref()).unwrap_or("").trim().to_string();
+        if text.is_empty() {
+            continue;
+        }
+        let mut meta = Map::new();
+        if let Some((date, year)) = event_date(&row.memory_date) {
+            meta.insert("event_date".into(), json!(date));
+            meta.insert("event_year".into(), json!(year));
+        }
+        meta.insert("origin".into(), json!(origin(row.transcribed_at, row.edited_text.is_some())));
+        meta.insert("updated_at".into(), json!(row.updated_at));
+        out.push(finish(lang, "memory", row.memory_date.clone(), meta, text));
+    }
+    for row in crate::writing::list(&conn)? {
+        let text = row.body.trim().to_string();
+        if text.is_empty() {
+            continue;
+        }
+        let mut meta = Map::new();
+        if let Some(title) = row.title.as_deref().filter(|t| !t.trim().is_empty()) {
+            meta.insert("title".into(), json!(title));
+        }
+        meta.insert("writing_category".into(), json!(row.category));
+        if let Some(platform) = row.platform.as_deref() {
+            meta.insert("writing_platform".into(), json!(platform));
+        }
+        if let Some(source) = row.source_name.as_deref() {
+            meta.insert("writing_source".into(), json!(source));
+        }
+        if let Some((date, year)) = row.written_on.as_deref().and_then(event_date) {
+            meta.insert("event_date".into(), json!(date));
+            meta.insert("event_year".into(), json!(year));
+        }
+        meta.insert("origin".into(), json!("written"));
+        meta.insert("updated_at".into(), json!(row.updated_at));
+        out.push(finish(lang, "writing", row.id.clone(), meta, text));
+    }
+    for row in crate::experience::store::rendered(&conn)? {
+        if row.text.trim().is_empty() {
+            continue;
+        }
+        let mut meta = Map::new();
+        if let Some((date, year)) = event_date(&row.occurred_on) {
+            meta.insert("event_date".into(), json!(date));
+            meta.insert("event_year".into(), json!(year));
+        }
+        if let Some(time) = &row.start_time {
+            meta.insert("event_time".into(), json!(time));
+        }
+        if !row.participants.is_empty() {
+            meta.insert("participants".into(), json!(row.participants));
+        }
+        meta.insert("origin".into(), json!(if row.source == "audio" { "recording" } else { "imported_transcript" }));
+        meta.insert("updated_at".into(), json!(row.updated_at));
+        out.push(finish(lang, "experience", row.id, meta, row.text));
+    }
+    Ok(out)
+}
+
+fn documents(record: &Record) -> Vec<(String, Value)> {
+    let chunks = chunk::split(&record.content);
+    let count = chunks.len();
+    chunks
+        .into_iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let mut doc = record.meta.clone();
+            doc.insert("kind".into(), json!(record.kind));
+            doc.insert("record_id".into(), json!(record.id));
+            doc.insert("record_key".into(), json!(record.key));
+            doc.insert("chunk_index".into(), json!(i));
+            doc.insert("chunk_count".into(), json!(count));
+            doc.insert("token_count".into(), json!(c.tokens));
+            doc.insert("word_count".into(), json!(c.text.split_whitespace().count()));
+            doc.insert("content".into(), json!(c.text));
+            (chunk_id(&record.key, i), Value::Object(doc))
+        })
+        .collect()
+}
+
+fn chunk_id(key: &str, index: usize) -> String {
+    format!("{key}#{index}")
+}
+
+#[derive(Clone)]
+pub struct Client {
+    http: reqwest::Client,
+    base: String,
+    auth: Option<super::secure::Credentials>,
+}
+
+impl Client {
+    pub fn new(base: String, auth: Option<super::secure::Credentials>) -> AppResult<Self> {
+        Ok(Self { http: reqwest::Client::builder().timeout(Duration::from_secs(60)).build()?, base, auth })
+    }
+
+    fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+        let req = self.http.request(method, format!("{}{}", self.base, path));
+        match &self.auth {
+            Some(c) => req.basic_auth(&c.user, Some(&c.password)),
+            None => req,
+        }
+    }
+
+    async fn send(&self, method: reqwest::Method, path: &str, body: Option<Value>) -> AppResult<(u16, Value)> {
+        let mut req = self.request(method, path);
+        if let Some(body) = body {
+            req = req.json(&body);
+        }
+        let res = req.send().await?;
+        let status = res.status().as_u16();
+        let value = res.json::<Value>().await.unwrap_or(Value::Null);
+        Ok((status, value))
+    }
+
+    async fn ok(&self, method: reqwest::Method, path: &str, body: Option<Value>) -> AppResult<Value> {
+        let (status, value) = self.send(method, path, body).await?;
+        if (200..300).contains(&status) {
+            Ok(value)
+        } else {
+            let reason = value.pointer("/error/reason").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| crate::t!("core.search.unknown_error"));
+            Err(AppError::Model(crate::t!("core.search.request_failed", status = status, reason = reason)))
+        }
+    }
+
+    async fn bulk(&self, lines: &str) -> AppResult<Value> {
+        let res = self
+            .request(reqwest::Method::POST, "/_bulk")
+            .header("content-type", "application/x-ndjson")
+            .body(lines.to_string())
+            .send()
+            .await?;
+        let status = res.status().as_u16();
+        let value: Value = res.json().await.unwrap_or(Value::Null);
+        if !(200..300).contains(&status) {
+            return Err(AppError::Model(crate::t!("core.search.bulk_rejected", status = status)));
+        }
+        Ok(value)
+    }
+
+    pub async fn indices(&self, pattern: &str) -> AppResult<Vec<(String, String)>> {
+        let (status, value) = self.send(reqwest::Method::GET, &format!("/_cat/indices/{pattern}?format=json&h=index,status&expand_wildcards=all"), None).await?;
+        if status == 404 {
+            return Ok(Vec::new());
+        }
+        Ok(value
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|i| Some((i.get("index")?.as_str()?.to_string(), i.get("status")?.as_str()?.to_string())))
+                    .collect()
+            })
+            .unwrap_or_default())
+    }
+
+    pub async fn open_index(&self, index: &str) -> AppResult<()> {
+        self.ok(reqwest::Method::POST, &format!("/{index}/_open?wait_for_active_shards=1"), None).await.map(|_| ())
+    }
+
+    pub async fn close_index(&self, index: &str) -> AppResult<()> {
+        self.ok(reqwest::Method::POST, &format!("/{index}/_close"), None).await.map(|_| ())
+    }
+
+    pub async fn delete_index(&self, index: &str) -> AppResult<()> {
+        let (status, _) = self.send(reqwest::Method::DELETE, &format!("/{index}"), None).await?;
+        if status == 404 || (200..300).contains(&status) {
+            Ok(())
+        } else {
+            Err(AppError::Model(crate::t!("core.search.delete_failed", status = status)))
+        }
+    }
+
+    pub async fn alias_targets(&self, alias: &str) -> AppResult<Vec<String>> {
+        let (status, value) = self.send(reqwest::Method::GET, &format!("/_alias/{alias}"), None).await?;
+        if status == 404 {
+            return Ok(Vec::new());
+        }
+        Ok(value.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default())
+    }
+
+    async fn create_index(&self, index: &str, alias: Option<&str>, lang: Lang) -> AppResult<()> {
+        let mut body = schema::text_index_body(lang);
+        if let Some(alias) = alias {
+            body["aliases"] = json!({ alias: {} });
+        }
+        self.ok(reqwest::Method::PUT, &format!("/{index}"), Some(body)).await.map(|_| ())
+    }
+
+    pub(crate) async fn swap_alias(&self, alias: &str, to: &str, from: &[String]) -> AppResult<()> {
+        let mut actions = vec![json!({ "add": { "index": to, "alias": alias } })];
+        for old in from {
+            actions.push(json!({ "remove": { "index": old, "alias": alias } }));
+        }
+        self.ok(reqwest::Method::POST, "/_aliases", Some(json!({ "actions": actions }))).await.map(|_| ())
+    }
+
+    pub async fn create_raw(&self, index: &str, body: Value) -> AppResult<()> {
+        self.ok(reqwest::Method::PUT, &format!("/{index}"), Some(body)).await.map(|_| ())
+    }
+
+    pub async fn put_meta(&self, index: &str, meta: Value) -> AppResult<()> {
+        self.ok(reqwest::Method::PUT, &format!("/{index}/_mapping"), Some(json!({ "_meta": meta }))).await.map(|_| ())
+    }
+
+    pub async fn search(&self, index: &str, body: Value) -> AppResult<Value> {
+        self.ok(reqwest::Method::POST, &format!("/{index}/_search"), Some(body)).await
+    }
+
+    pub async fn bulk_checked(&self, lines: &str) -> AppResult<HashSet<String>> {
+        let response = self.bulk(lines).await?;
+        let mut bad = HashSet::new();
+        if response.get("errors").and_then(Value::as_bool).unwrap_or(false) {
+            for item in response.get("items").and_then(Value::as_array).into_iter().flatten() {
+                let Some((op, body)) = item.as_object().and_then(|o| o.iter().next()) else { continue };
+                let status = body.get("status").and_then(Value::as_u64).unwrap_or(500);
+                if status >= 300 && !(op == "delete" && status == 404) {
+                    if let Some(id) = body.get("_id").and_then(Value::as_str) {
+                        bad.insert(id.to_string());
+                    }
+                }
+            }
+        }
+        Ok(bad)
+    }
+
+    pub async fn refresh(&self, index: &str) -> AppResult<()> {
+        self.ok(reqwest::Method::POST, &format!("/{index}/_refresh"), None).await.map(|_| ())
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct IndexStats {
+    pub answers: usize,
+    pub memories: usize,
+    pub writings: usize,
+    pub experiences: usize,
+    pub chunks: usize,
+    pub tokens: usize,
+}
+
+pub struct SyncOutcome {
+    pub stats: IndexStats,
+    pub failed: usize,
+}
+
+async fn ensure_index(client: &Client, data: &UserData, lang: Lang) -> AppResult<String> {
+    let profile = &data.profile_id;
+    let alias = schema::text_alias(profile);
+    let target = schema::text_index(profile, lang);
+    let existing: HashMap<String, String> = client.indices(&format!("{}*", schema::text_index_prefix(profile))).await?.into_iter().collect();
+    let remembered = db::get_setting(&*data.conn()?, INDEX_SETTING)?;
+    if let Some(status) = existing.get(&target) {
+        if remembered.as_deref() == Some(target.as_str()) {
+            if status == "close" {
+                client.open_index(&target).await?;
+            }
+            return Ok(target);
+        }
+        client.delete_index(&target).await?;
+    }
+    let free = client.alias_targets(&alias).await?.into_iter().all(|t| t == target);
+    client.create_index(&target, free.then_some(alias.as_str()), lang).await?;
+    let conn = data.conn()?;
+    db::clear_index_state(&conn, false)?;
+    db::set_setting(&conn, INDEX_SETTING, &target)?;
+    Ok(target)
+}
+
+async fn settle_alias(client: &Client, data: &UserData, target: &str) -> AppResult<()> {
+    let alias = schema::text_alias(&data.profile_id);
+    let pointed = client.alias_targets(&alias).await?;
+    if !pointed.iter().any(|p| p == target) || pointed.len() > 1 {
+        let stale: Vec<String> = pointed.into_iter().filter(|p| p != target).collect();
+        client.swap_alias(&alias, target, &stale).await?;
+    }
+    for (old, _) in client.indices(&format!("{}*", schema::text_index_prefix(&data.profile_id))).await? {
+        if old != target {
+            client.delete_index(&old).await?;
+        }
+    }
+    Ok(())
+}
+
+pub async fn sync(client: &Client, data: &Arc<UserData>, progress: &(dyn Fn(usize, usize) + Sync)) -> AppResult<SyncOutcome> {
+    let lang = crate::i18n::current();
+    let index = ensure_index(client, data, lang).await?;
+    client.put_meta(&index, schema::text_meta(lang)).await?;
+    let source = Arc::clone(data);
+    let (records, state) = tokio::task::spawn_blocking(move || -> AppResult<_> {
+        let records = collect(&source, lang)?;
+        let state = db::load_index_state(&*source.conn()?)?;
+        Ok((records, state))
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))??;
+    let live: HashSet<String> = records.iter().map(|r| r.key.clone()).collect();
+
+    let mut stats = IndexStats::default();
+    let mut pending: Vec<(String, String, usize)> = Vec::new();
+    let mut deletions: Vec<String> = Vec::new();
+    let mut lines = String::new();
+    let mut failed = 0usize;
+    let mut changed = 0usize;
+    let mut chunk_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let removed_total = state.keys().filter(|k| !live.contains(k.as_str())).count();
+    let todo_total = records.iter().filter(|r| state.get(&r.key).map(|p| p.content_hash != r.hash).unwrap_or(true)).count();
+    let total = todo_total + removed_total;
+    let mut done = 0usize;
+    progress(0, total);
+
+    for record in records {
+        match record.kind {
+            "answer" => stats.answers += 1,
+            "memory" => stats.memories += 1,
+            "experience" => stats.experiences += 1,
+            _ => stats.writings += 1,
+        }
+        let previous = state.get(&record.key).map(|p| (p.content_hash == record.hash, p.chunk_count as usize));
+        if let Some((true, count)) = previous {
+            chunk_counts.insert(record.key, count);
+            continue;
+        }
+        let key = record.key.clone();
+        let hash = record.hash.clone();
+        let docs = tokio::task::spawn_blocking(move || documents(&record)).await.map_err(|e| AppError::Internal(e.to_string()))?;
+        done += 1;
+        progress(done, total);
+        if docs.is_empty() {
+            continue;
+        }
+        let count = docs.len();
+        for (id, doc) in &docs {
+            lines.push_str(&json!({ "index": { "_index": index, "_id": id } }).to_string());
+            lines.push('\n');
+            lines.push_str(&doc.to_string());
+            lines.push('\n');
+        }
+        if let Some((_, old_count)) = previous {
+            for i in count..old_count {
+                lines.push_str(&json!({ "delete": { "_index": index, "_id": chunk_id(&key, i) } }).to_string());
+                lines.push('\n');
+            }
+        }
+        chunk_counts.insert(key.clone(), count);
+        pending.push((key, hash, count));
+        changed += 1;
+        if lines.len() >= BULK_BYTES {
+            failed += flush(client, &mut lines, &mut pending, data).await?.0;
+        }
+    }
+    for (key, prev) in &state {
+        if !live.contains(key.as_str()) {
+            for i in 0..prev.chunk_count as usize {
+                lines.push_str(&json!({ "delete": { "_index": index, "_id": chunk_id(key, i) } }).to_string());
+                lines.push('\n');
+            }
+            deletions.push(key.clone());
+        }
+    }
+    let (last_failed, bad) = flush(client, &mut lines, &mut pending, data).await?;
+    failed += last_failed;
+    progress(total, total);
+    {
+        let conn = data.conn()?;
+        for key in &deletions {
+            if bad.contains(key) {
+                failed += 1;
+            } else {
+                db::forget_indexed(&conn, key)?;
+            }
+        }
+    }
+    if changed > 0 || !deletions.is_empty() {
+        client.refresh(&index).await?;
+    }
+    if failed == 0 {
+        settle_alias(client, data, &index).await?;
+    }
+    stats.chunks = chunk_counts.values().sum();
+    stats.tokens = token_total(client, &index).await.unwrap_or(0);
+    Ok(SyncOutcome { stats, failed })
+}
+
+async fn token_total(client: &Client, index: &str) -> AppResult<usize> {
+    let value = client
+        .ok(reqwest::Method::POST, &format!("/{index}/_search"), Some(json!({ "size": 0, "aggs": { "t": { "sum": { "field": "token_count" } } } })))
+        .await?;
+    Ok(value.pointer("/aggregations/t/value").and_then(Value::as_f64).unwrap_or(0.0) as usize)
+}
+
+async fn flush(client: &Client, lines: &mut String, pending: &mut Vec<(String, String, usize)>, data: &UserData) -> AppResult<(usize, HashSet<String>)> {
+    if lines.is_empty() {
+        pending.clear();
+        return Ok((0, HashSet::new()));
+    }
+    let bad: HashSet<String> = client.bulk_checked(lines).await?.iter().map(|id| id.split('#').next().unwrap_or(id).to_string()).collect();
+    lines.clear();
+    let now = chrono_ms();
+    let conn = data.conn()?;
+    let mut failures = 0;
+    for (key, hash, count) in pending.drain(..) {
+        if bad.contains(&key) {
+            failures += 1;
+            continue;
+        }
+        db::record_indexed(&conn, &key, &hash, count as i64, now)?;
+    }
+    Ok((failures, bad))
+}
+
+fn chrono_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}

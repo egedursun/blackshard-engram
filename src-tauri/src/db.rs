@@ -1,0 +1,1052 @@
+
+use std::path::Path;
+use std::time::Duration;
+
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+
+use crate::error::{AppError, AppResult};
+
+const MIGRATIONS: &[(i64, &str)] = &[
+(
+    1,
+    "
+    CREATE TABLE license (
+        id            INTEGER PRIMARY KEY CHECK (id = 1),
+        license_key   TEXT    NOT NULL,
+        licensee_id   TEXT    NOT NULL,
+        issued_at     INTEGER NOT NULL,
+        activated_at  INTEGER NOT NULL
+    );
+
+    CREATE TABLE answers (
+        question_id   TEXT    PRIMARY KEY NOT NULL
+                              CHECK (length(question_id) BETWEEN 1 AND 32),
+        audio_file    TEXT    NOT NULL,
+        duration_ms   INTEGER NOT NULL CHECK (duration_ms >= 0),
+        raw_text      TEXT,
+        edited_text   TEXT,
+        transcribed_at INTEGER,
+        edited_at     INTEGER,
+        created_at    INTEGER NOT NULL,
+        updated_at    INTEGER NOT NULL,
+        CHECK (edited_text IS NULL OR raw_text IS NOT NULL),
+        CHECK (transcribed_at IS NULL OR raw_text IS NOT NULL)
+    );
+
+    CREATE INDEX idx_answers_updated ON answers(updated_at);
+    ",
+),
+(
+    2,
+    "
+    ALTER TABLE answers ADD COLUMN transcription_ms INTEGER
+        CHECK (transcription_ms IS NULL OR transcription_ms >= 0);
+    ALTER TABLE answers ADD COLUMN word_count INTEGER
+        CHECK (word_count IS NULL OR word_count >= 0);
+    ",
+),
+(
+    3,
+    "
+    DROP TABLE IF EXISTS license;
+    ",
+),
+(
+    4,
+    "
+    CREATE TABLE photos (
+        id          TEXT    PRIMARY KEY NOT NULL
+                            CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        question_id TEXT    NOT NULL REFERENCES answers(question_id) ON DELETE CASCADE,
+        file_name   TEXT    NOT NULL UNIQUE,
+        mime        TEXT    NOT NULL,
+        byte_size   INTEGER NOT NULL CHECK (byte_size > 0),
+        caption     TEXT    CHECK (caption IS NULL OR length(caption) <= 500),
+        position    INTEGER NOT NULL,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    CREATE INDEX idx_photos_question ON photos(question_id, position);
+    CREATE INDEX idx_photos_created ON photos(created_at);
+    ",
+),
+(
+    5,
+    "
+    CREATE TABLE photos_v2 (
+        id          TEXT    PRIMARY KEY NOT NULL
+                            CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        question_id TEXT    NOT NULL REFERENCES answers(question_id) ON DELETE CASCADE,
+        file_name   TEXT    NOT NULL UNIQUE,
+        mime        TEXT    NOT NULL,
+        byte_size   INTEGER NOT NULL CHECK (byte_size > 0),
+        caption     TEXT    CHECK (caption IS NULL OR length(caption) <= 500),
+        position    INTEGER NOT NULL,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    INSERT INTO photos_v2 SELECT id, question_id, file_name, mime, byte_size, caption, position, created_at, updated_at FROM photos WHERE question_id IS NOT NULL;
+    DROP TABLE photos;
+    ALTER TABLE photos_v2 RENAME TO photos;
+    CREATE INDEX idx_photos_question ON photos(question_id, position);
+    CREATE INDEX idx_photos_created ON photos(created_at);
+    ",
+),
+(
+    6,
+    "
+    CREATE TABLE photos_v3 (
+        id          TEXT    PRIMARY KEY NOT NULL
+                            CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        question_id TEXT    NOT NULL REFERENCES answers(question_id) ON DELETE CASCADE,
+        file_name   TEXT    NOT NULL UNIQUE,
+        mime        TEXT    NOT NULL,
+        byte_size   INTEGER NOT NULL CHECK (byte_size > 0),
+        caption     TEXT    CHECK (caption IS NULL OR length(caption) <= 32000),
+        position    INTEGER NOT NULL,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    INSERT INTO photos_v3 SELECT id, question_id, file_name, mime, byte_size, caption, position, created_at, updated_at FROM photos;
+    DROP TABLE photos;
+    ALTER TABLE photos_v3 RENAME TO photos;
+    CREATE INDEX idx_photos_question ON photos(question_id, position);
+    CREATE INDEX idx_photos_created ON photos(created_at);
+    ",
+),
+(
+    7,
+    "
+    CREATE TABLE photos_v4 (
+        id          TEXT    PRIMARY KEY NOT NULL
+                            CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        owner_kind  TEXT    NOT NULL CHECK (owner_kind IN ('answer', 'memory')),
+        owner_key   TEXT    NOT NULL CHECK (length(owner_key) BETWEEN 1 AND 32),
+        file_name   TEXT    NOT NULL UNIQUE,
+        mime        TEXT    NOT NULL,
+        byte_size   INTEGER NOT NULL CHECK (byte_size > 0),
+        caption     TEXT    CHECK (caption IS NULL OR length(caption) <= 32000),
+        position    INTEGER NOT NULL,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    INSERT INTO photos_v4 SELECT id, 'answer', question_id, file_name, mime, byte_size, caption, position, created_at, updated_at FROM photos;
+    DROP TABLE photos;
+    ALTER TABLE photos_v4 RENAME TO photos;
+    CREATE INDEX idx_photos_owner ON photos(owner_kind, owner_key, position);
+    CREATE INDEX idx_photos_created ON photos(created_at);
+
+    CREATE TABLE memories (
+        memory_date     TEXT    PRIMARY KEY NOT NULL
+                                CHECK (length(memory_date) = 10),
+        audio_file      TEXT    NOT NULL,
+        duration_ms     INTEGER NOT NULL CHECK (duration_ms >= 0),
+        raw_text        TEXT,
+        edited_text     TEXT,
+        transcribed_at  INTEGER,
+        edited_at       INTEGER,
+        transcription_ms INTEGER,
+        word_count      INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        CHECK (edited_text IS NULL OR raw_text IS NOT NULL),
+        CHECK (transcribed_at IS NULL OR raw_text IS NOT NULL)
+    );
+
+    CREATE TABLE settings (
+        key   TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL
+    );
+    ",
+),
+(
+    8,
+    "
+    CREATE TABLE answers_v2 (
+        question_id     TEXT    PRIMARY KEY NOT NULL
+                                CHECK (length(question_id) BETWEEN 1 AND 32),
+        audio_file      TEXT,
+        duration_ms     INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+        raw_text        TEXT,
+        edited_text     TEXT,
+        transcribed_at  INTEGER,
+        edited_at       INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        transcription_ms INTEGER CHECK (transcription_ms IS NULL OR transcription_ms >= 0),
+        word_count      INTEGER CHECK (word_count IS NULL OR word_count >= 0),
+        CHECK (edited_text IS NULL OR raw_text IS NOT NULL),
+        CHECK (transcribed_at IS NULL OR raw_text IS NOT NULL),
+        CHECK (audio_file IS NOT NULL OR raw_text IS NOT NULL)
+    );
+    INSERT INTO answers_v2 SELECT question_id, audio_file, duration_ms, raw_text, edited_text,
+        transcribed_at, edited_at, created_at, updated_at, transcription_ms, word_count FROM answers;
+    DROP TABLE answers;
+    ALTER TABLE answers_v2 RENAME TO answers;
+    CREATE INDEX idx_answers_updated ON answers(updated_at);
+
+    CREATE TABLE memories_v2 (
+        memory_date     TEXT    PRIMARY KEY NOT NULL CHECK (length(memory_date) = 10),
+        audio_file      TEXT,
+        duration_ms     INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+        raw_text        TEXT,
+        edited_text     TEXT,
+        transcribed_at  INTEGER,
+        edited_at       INTEGER,
+        transcription_ms INTEGER,
+        word_count      INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        CHECK (edited_text IS NULL OR raw_text IS NOT NULL),
+        CHECK (transcribed_at IS NULL OR raw_text IS NOT NULL),
+        CHECK (audio_file IS NOT NULL OR raw_text IS NOT NULL)
+    );
+    INSERT INTO memories_v2 SELECT memory_date, audio_file, duration_ms, raw_text, edited_text,
+        transcribed_at, edited_at, transcription_ms, word_count, created_at, updated_at FROM memories;
+    DROP TABLE memories;
+    ALTER TABLE memories_v2 RENAME TO memories;
+    ",
+),
+(
+    9,
+    "
+    CREATE TABLE writings (
+        id          TEXT    PRIMARY KEY NOT NULL
+                            CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        category    TEXT    NOT NULL
+                            CHECK (category IN ('eser', 'mesaj', 'mektup', 'sosyal', 'belge', 'gorus', 'not', 'diger')),
+        title       TEXT    CHECK (title IS NULL OR length(title) BETWEEN 1 AND 300),
+        platform    TEXT    CHECK (platform IS NULL OR length(platform) BETWEEN 1 AND 100),
+        written_on  TEXT    CHECK (written_on IS NULL OR length(written_on) IN (4, 10)),
+        body        TEXT    NOT NULL CHECK (length(body) BETWEEN 1 AND 1000000),
+        word_count  INTEGER NOT NULL CHECK (word_count >= 0),
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    CREATE INDEX idx_writings_category ON writings(category, created_at);
+    ",
+),
+(
+    10,
+    "
+    ALTER TABLE writings ADD COLUMN source_name TEXT
+        CHECK (source_name IS NULL OR length(source_name) BETWEEN 1 AND 255);
+    ALTER TABLE writings ADD COLUMN source_kind TEXT
+        CHECK (source_kind IS NULL OR source_kind IN ('text', 'code', 'document'));
+    ALTER TABLE writings ADD COLUMN source_format TEXT
+        CHECK (source_format IS NULL OR length(source_format) BETWEEN 1 AND 60);
+
+    CREATE TABLE writing_links (
+        writing_id  TEXT    NOT NULL REFERENCES writings(id) ON DELETE CASCADE,
+        position    INTEGER NOT NULL CHECK (position >= 0),
+        url         TEXT    NOT NULL CHECK (length(url) BETWEEN 8 AND 2000),
+        PRIMARY KEY (writing_id, position)
+    );
+
+    CREATE TABLE photos_v5 (
+        id          TEXT    PRIMARY KEY NOT NULL
+                            CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        owner_kind  TEXT    NOT NULL CHECK (owner_kind IN ('answer', 'memory', 'writing')),
+        owner_key   TEXT    NOT NULL CHECK (length(owner_key) BETWEEN 1 AND 32),
+        file_name   TEXT    NOT NULL UNIQUE,
+        mime        TEXT    NOT NULL,
+        byte_size   INTEGER NOT NULL CHECK (byte_size > 0),
+        caption     TEXT    CHECK (caption IS NULL OR length(caption) <= 32000),
+        position    INTEGER NOT NULL,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    INSERT INTO photos_v5 SELECT id, owner_kind, owner_key, file_name, mime, byte_size, caption, position, created_at, updated_at FROM photos;
+    DROP TABLE photos;
+    ALTER TABLE photos_v5 RENAME TO photos;
+    CREATE INDEX idx_photos_owner ON photos(owner_kind, owner_key, position);
+    CREATE INDEX idx_photos_created ON photos(created_at);
+    ",
+),
+(
+    11,
+    "
+    CREATE TABLE voice_clone (
+        id              INTEGER PRIMARY KEY CHECK (id = 1),
+        reference_text  TEXT    NOT NULL CHECK (length(reference_text) BETWEEN 1 AND 2000),
+        duration_ms     INTEGER NOT NULL CHECK (duration_ms > 0),
+        source_kind     TEXT    NOT NULL CHECK (source_kind IN ('recording', 'answer', 'memory')),
+        source_key      TEXT,
+        created_at      INTEGER NOT NULL
+    );
+    CREATE TABLE voice_samples (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        text        TEXT    NOT NULL CHECK (length(text) BETWEEN 1 AND 2000),
+        file_name   TEXT    NOT NULL UNIQUE,
+        duration_ms INTEGER NOT NULL CHECK (duration_ms > 0),
+        created_at  INTEGER NOT NULL
+    );
+    ",
+),
+(
+    12,
+    "
+    ALTER TABLE voice_clone ADD COLUMN clip_start_ms INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE voice_clone ADD COLUMN source_duration_ms INTEGER NOT NULL DEFAULT 0;
+    UPDATE voice_clone SET source_duration_ms = duration_ms WHERE source_duration_ms = 0;
+    ",
+),
+(
+    13,
+    "
+    CREATE TABLE face_clone (
+        id            INTEGER PRIMARY KEY CHECK (id = 1),
+        source_kind   TEXT    NOT NULL CHECK (source_kind IN ('camera', 'upload')),
+        generation_ms INTEGER NOT NULL CHECK (generation_ms >= 0),
+        created_at    INTEGER NOT NULL
+    );
+    ",
+),
+(
+    14,
+    "
+    CREATE TABLE photos_v6 (
+        id          TEXT    PRIMARY KEY NOT NULL
+                            CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        owner_kind  TEXT    NOT NULL CHECK (owner_kind IN ('answer', 'memory', 'writing', 'standalone')),
+        owner_key   TEXT    NOT NULL CHECK (length(owner_key) BETWEEN 1 AND 32),
+        file_name   TEXT    NOT NULL UNIQUE,
+        mime        TEXT    NOT NULL,
+        byte_size   INTEGER NOT NULL CHECK (byte_size > 0),
+        caption     TEXT    CHECK (caption IS NULL OR length(caption) <= 32000),
+        position    INTEGER NOT NULL,
+        taken_on    TEXT    CHECK (taken_on IS NULL OR (length(taken_on) = 10 AND taken_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')),
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    INSERT INTO photos_v6 (id, owner_kind, owner_key, file_name, mime, byte_size, caption, position, taken_on, created_at, updated_at)
+        SELECT id, owner_kind, owner_key, file_name, mime, byte_size, caption, position, NULL, created_at, updated_at FROM photos;
+    DROP TABLE photos;
+    ALTER TABLE photos_v6 RENAME TO photos;
+    CREATE INDEX idx_photos_owner ON photos(owner_kind, owner_key, position);
+    CREATE INDEX idx_photos_taken_on ON photos(taken_on);
+    ",
+),
+(
+    15,
+    "
+    CREATE TABLE search_index_state (
+        record_key    TEXT    PRIMARY KEY NOT NULL CHECK (length(record_key) BETWEEN 3 AND 64),
+        content_hash  TEXT    NOT NULL CHECK (length(content_hash) = 64),
+        chunk_count   INTEGER NOT NULL CHECK (chunk_count >= 1),
+        indexed_at    INTEGER NOT NULL
+    );
+    ",
+),
+(
+    16,
+    "
+    CREATE TABLE photo_ai (
+        photo_id      TEXT    PRIMARY KEY NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+        embed_model   TEXT,
+        embedding     BLOB    CHECK (embedding IS NULL OR length(embedding) = 3072),
+        embedded_at   INTEGER,
+        caption_model TEXT,
+        ai_caption    TEXT    CHECK (ai_caption IS NULL OR length(ai_caption) BETWEEN 1 AND 4000),
+        captioned_at  INTEGER,
+        failures      INTEGER NOT NULL DEFAULT 0,
+        last_error    TEXT
+    );
+    ",
+),
+(
+    17,
+    "
+    ALTER TABLE photo_ai ADD COLUMN embed_failures INTEGER NOT NULL DEFAULT 0;
+    ",
+),
+(
+    18,
+    "
+    CREATE TABLE chat_sessions (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        title       TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    CREATE INDEX idx_chat_sessions_updated ON chat_sessions(updated_at);
+    CREATE TABLE chat_messages (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        session_id      TEXT    NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+        seq             INTEGER NOT NULL,
+        role            TEXT    NOT NULL CHECK (role IN ('user', 'assistant')),
+        content         TEXT    NOT NULL,
+        status          TEXT    NOT NULL CHECK (status IN ('done', 'streaming', 'stopped', 'error')),
+        error           TEXT,
+        parent_session  TEXT,
+        engine_session  TEXT,
+        model           TEXT,
+        usage           TEXT,
+        audio_file      TEXT,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        UNIQUE (session_id, seq)
+    );
+    CREATE INDEX idx_chat_messages_session ON chat_messages(session_id, seq);
+    ",
+),
+(
+    19,
+    "
+    CREATE TABLE secrets (
+        name        TEXT    PRIMARY KEY NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+        nonce       BLOB    NOT NULL,
+        ciphertext  BLOB    NOT NULL
+    );
+    ALTER TABLE chat_messages ADD COLUMN provider TEXT;
+    UPDATE chat_messages SET provider = 'claude' WHERE engine_session IS NOT NULL;
+    ",
+),
+(
+    20,
+    "
+    CREATE TABLE photos_v7 (
+        id          TEXT    PRIMARY KEY NOT NULL
+                            CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        owner_kind  TEXT    NOT NULL CHECK (owner_kind IN ('answer', 'memory', 'writing', 'standalone', 'experience')),
+        owner_key   TEXT    NOT NULL CHECK (length(owner_key) BETWEEN 1 AND 32),
+        file_name   TEXT    NOT NULL UNIQUE,
+        mime        TEXT    NOT NULL,
+        byte_size   INTEGER NOT NULL CHECK (byte_size > 0),
+        caption     TEXT    CHECK (caption IS NULL OR length(caption) <= 32000),
+        position    INTEGER NOT NULL,
+        taken_on    TEXT    CHECK (taken_on IS NULL OR (length(taken_on) = 10 AND taken_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')),
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    INSERT INTO photos_v7 (id, owner_kind, owner_key, file_name, mime, byte_size, caption, position, taken_on, created_at, updated_at)
+        SELECT id, owner_kind, owner_key, file_name, mime, byte_size, caption, position, taken_on, created_at, updated_at FROM photos;
+    DROP TABLE photos;
+    ALTER TABLE photos_v7 RENAME TO photos;
+    CREATE INDEX idx_photos_owner ON photos(owner_kind, owner_key, position);
+    CREATE INDEX idx_photos_taken_on ON photos(taken_on);
+    CREATE TABLE people (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        name        TEXT    NOT NULL UNIQUE COLLATE NOCASE CHECK (length(name) BETWEEN 1 AND 80),
+        voiceprint  BLOB,
+        voice_model TEXT,
+        samples     INTEGER NOT NULL DEFAULT 0,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    CREATE TABLE self_voice (
+        id          INTEGER PRIMARY KEY CHECK (id = 1),
+        voice_model TEXT    NOT NULL,
+        voiceprint  BLOB    NOT NULL,
+        sources     INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    CREATE TABLE experiences (
+        id            TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        occurred_on   TEXT    NOT NULL CHECK (length(occurred_on) = 10 AND occurred_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        start_time    TEXT    CHECK (start_time IS NULL OR (length(start_time) = 5 AND start_time GLOB '[0-2][0-9]:[0-5][0-9]')),
+        source        TEXT    NOT NULL CHECK (source IN ('audio', 'text')),
+        source_name   TEXT,
+        audio_file    TEXT,
+        duration_ms   INTEGER NOT NULL DEFAULT 0,
+        status        TEXT    NOT NULL CHECK (status IN ('queued', 'processing', 'ready', 'failed')),
+        stage         TEXT,
+        processed_ms  INTEGER NOT NULL DEFAULT 0,
+        error         TEXT,
+        word_count    INTEGER NOT NULL DEFAULT 0,
+        created_at    INTEGER NOT NULL,
+        updated_at    INTEGER NOT NULL
+    );
+    CREATE INDEX idx_experiences_when ON experiences(occurred_on, start_time);
+    CREATE TABLE experience_segments (
+        experience_id TEXT    NOT NULL REFERENCES experiences(id) ON DELETE CASCADE,
+        seq           INTEGER NOT NULL,
+        start_ms      INTEGER,
+        end_ms        INTEGER,
+        speaker       TEXT,
+        text          TEXT    NOT NULL,
+        embedding     BLOB,
+        PRIMARY KEY (experience_id, seq)
+    );
+    CREATE TABLE experience_speakers (
+        experience_id TEXT    NOT NULL REFERENCES experiences(id) ON DELETE CASCADE,
+        speaker       TEXT    NOT NULL CHECK (length(speaker) BETWEEN 1 AND 40),
+        label         TEXT    CHECK (label IS NULL OR length(label) BETWEEN 1 AND 80),
+        person_id     TEXT    REFERENCES people(id) ON DELETE SET NULL,
+        is_self       INTEGER NOT NULL DEFAULT 0 CHECK (is_self IN (0, 1)),
+        automatic     INTEGER NOT NULL DEFAULT 1 CHECK (automatic IN (0, 1)),
+        centroid      BLOB,
+        PRIMARY KEY (experience_id, speaker)
+    );
+    ",
+),
+];
+pub fn latest_version() -> i64 {
+    MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
+}
+
+pub fn open(path: &Path) -> AppResult<Connection> {
+    let conn = connect(path)?;
+    migrate(&conn, MIGRATIONS)?;
+    Ok(conn)
+}
+
+pub fn connect(path: &Path) -> AppResult<Connection> {
+    let conn = Connection::open(path)?;
+    conn.busy_timeout(Duration::from_secs(5))?;
+    conn.pragma_update(None, "foreign_keys", "ON")?;
+    conn.pragma_update(None, "trusted_schema", "OFF")?;
+    conn.pragma_update(None, "journal_mode", "WAL")?;
+    conn.pragma_update(None, "synchronous", "FULL")?;
+    Ok(conn)
+}
+
+pub fn migrate(conn: &Connection, migrations: &[(i64, &str)]) -> AppResult<()> {
+    let current: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    for (version, sql) in migrations {
+        if *version <= current {
+            continue;
+        }
+        let rebuilds = sql.contains("DROP TABLE");
+        if rebuilds {
+            conn.pragma_update(None, "foreign_keys", "OFF")?;
+        }
+        let applied = apply_migration(conn, *version, sql, rebuilds);
+        if rebuilds {
+            conn.pragma_update(None, "foreign_keys", "ON")?;
+        }
+        applied?;
+    }
+    Ok(())
+}
+
+fn apply_migration(conn: &Connection, version: i64, sql: &str, check_keys: bool) -> AppResult<()> {
+    let rollback = |err: AppError| {
+        let _ = conn.execute_batch("ROLLBACK;");
+        Err(err)
+    };
+    if let Err(err) = conn.execute_batch(&format!("BEGIN;\n{sql}\nPRAGMA user_version = {version};")) {
+        return rollback(err.into());
+    }
+    if check_keys {
+        match conn.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get::<_, i64>(0)) {
+            Ok(0) => {}
+            Ok(_) => return rollback(AppError::Internal(crate::t!("core.db.migration_inconsistent"))),
+            Err(err) => return rollback(err.into()),
+        }
+    }
+    if let Err(err) = conn.execute_batch("COMMIT;") {
+        return rollback(err.into());
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum AnswerStatus {
+    Recorded,
+    Transcribed,
+    Edited,
+}
+
+#[derive(Debug, Clone)]
+pub struct AnswerRow {
+    pub question_id: String,
+    pub audio_file: Option<String>,
+    pub duration_ms: i64,
+    pub raw_text: Option<String>,
+    pub edited_text: Option<String>,
+    pub transcribed_at: Option<i64>,
+    pub edited_at: Option<i64>,
+    pub updated_at: i64,
+    pub transcription_ms: Option<i64>,
+    pub word_count: Option<i64>,
+}
+
+impl AnswerRow {
+    pub fn status(&self) -> AnswerStatus {
+        if self.edited_text.is_some() {
+            AnswerStatus::Edited
+        } else if self.raw_text.is_some() {
+            AnswerStatus::Transcribed
+        } else {
+            AnswerStatus::Recorded
+        }
+    }
+}
+
+const ANSWER_COLUMNS: &str = "question_id, audio_file, duration_ms, raw_text, edited_text,
+    transcribed_at, edited_at, created_at, updated_at, transcription_ms, word_count";
+
+fn map_answer(row: &rusqlite::Row<'_>) -> rusqlite::Result<AnswerRow> {
+    Ok(AnswerRow {
+        question_id: row.get(0)?,
+        audio_file: row.get(1)?,
+        duration_ms: row.get(2)?,
+        raw_text: row.get(3)?,
+        edited_text: row.get(4)?,
+        transcribed_at: row.get(5)?,
+        edited_at: row.get(6)?,
+        updated_at: row.get(8)?,
+        transcription_ms: row.get(9)?,
+        word_count: row.get(10)?,
+    })
+}
+
+pub fn get_answer(conn: &Connection, question_id: &str) -> AppResult<Option<AnswerRow>> {
+    let sql = format!("SELECT {ANSWER_COLUMNS} FROM answers WHERE question_id = ?1");
+    Ok(conn.query_row(&sql, params![question_id], map_answer).optional()?)
+}
+
+pub fn list_answers(conn: &Connection) -> AppResult<Vec<AnswerRow>> {
+    let sql = format!("SELECT {ANSWER_COLUMNS} FROM answers ORDER BY question_id");
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], map_answer)?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn upsert_recording(
+    conn: &Connection,
+    question_id: &str,
+    audio_file: &str,
+    duration_ms: i64,
+    now_ms: i64,
+) -> AppResult<Option<String>> {
+    let previous = get_answer(conn, question_id)?.and_then(|row| row.audio_file);
+    conn.execute(
+        "INSERT INTO answers
+           (question_id, audio_file, duration_ms, raw_text, edited_text,
+            transcribed_at, edited_at, created_at, updated_at)
+         VALUES (?1, ?2, ?3, NULL, NULL, NULL, NULL, ?4, ?4)
+         ON CONFLICT(question_id) DO UPDATE SET
+           audio_file = excluded.audio_file,
+           duration_ms = excluded.duration_ms,
+           raw_text = CASE WHEN answers.audio_file IS NULL THEN answers.raw_text END,
+           edited_text = CASE WHEN answers.audio_file IS NULL THEN answers.edited_text END,
+           transcribed_at = CASE WHEN answers.audio_file IS NULL THEN answers.transcribed_at END,
+           edited_at = CASE WHEN answers.audio_file IS NULL THEN answers.edited_at END,
+           transcription_ms = CASE WHEN answers.audio_file IS NULL THEN answers.transcription_ms END,
+           word_count = CASE WHEN answers.audio_file IS NULL THEN answers.word_count END,
+           updated_at = excluded.updated_at",
+        params![question_id, audio_file, duration_ms, now_ms],
+    )?;
+    Ok(previous)
+}
+
+pub fn set_manual_text(conn: &Connection, question_id: &str, text: &str, word_count: i64, now_ms: i64) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO answers
+           (question_id, audio_file, duration_ms, raw_text, word_count, created_at, updated_at)
+         VALUES (?1, NULL, 0, ?2, ?3, ?4, ?4)
+         ON CONFLICT(question_id) DO UPDATE SET
+           raw_text = excluded.raw_text,
+           edited_text = NULL,
+           edited_at = NULL,
+           transcribed_at = NULL,
+           transcription_ms = NULL,
+           word_count = excluded.word_count,
+           updated_at = excluded.updated_at",
+        params![question_id, text, word_count, now_ms],
+    )?;
+    Ok(())
+}
+
+pub struct Expected<'a> {
+    pub audio_file: &'a str,
+    pub raw_text: Option<&'a str>,
+    pub edited_text: Option<&'a str>,
+}
+
+pub fn changed_during_transcription() -> String {
+    crate::t!("core.db.changed_during_transcription")
+}
+
+pub fn set_transcript(
+    conn: &Connection,
+    question_id: &str,
+    expected: &Expected<'_>,
+    raw_text: &str,
+    transcription_ms: i64,
+    word_count: i64,
+    now_ms: i64,
+) -> AppResult<()> {
+    let changed = conn.execute(
+        "UPDATE answers SET raw_text = ?2, transcribed_at = ?3, edited_text = NULL,
+           edited_at = NULL, transcription_ms = ?4, word_count = ?5, updated_at = ?3
+         WHERE question_id = ?1 AND audio_file = ?6 AND raw_text IS ?7 AND edited_text IS ?8",
+        params![
+            question_id,
+            raw_text,
+            now_ms,
+            transcription_ms,
+            word_count,
+            expected.audio_file,
+            expected.raw_text,
+            expected.edited_text
+        ],
+    )?;
+    if changed == 0 {
+        return Err(AppError::Validation(changed_during_transcription()));
+    }
+    Ok(())
+}
+
+pub fn clear_audio(conn: &Connection, question_id: &str, now_ms: i64) -> AppResult<Option<String>> {
+    let previous = get_answer(conn, question_id)?.and_then(|row| row.audio_file);
+    conn.execute(
+        "UPDATE answers SET audio_file = NULL, duration_ms = 0, transcription_ms = NULL, updated_at = ?2
+         WHERE question_id = ?1 AND raw_text IS NOT NULL",
+        params![question_id, now_ms],
+    )?;
+    Ok(previous)
+}
+
+pub fn list_audio_file_names(conn: &Connection) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT audio_file FROM answers WHERE audio_file IS NOT NULL
+         UNION SELECT audio_file FROM memories WHERE audio_file IS NOT NULL",
+    )?;
+    let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn set_edit(
+    conn: &Connection,
+    question_id: &str,
+    edited_text: &str,
+    now_ms: i64,
+) -> AppResult<()> {
+    let changed = conn.execute(
+        "UPDATE answers SET edited_text = ?2, edited_at = ?3, updated_at = ?3
+         WHERE question_id = ?1 AND raw_text IS NOT NULL",
+        params![question_id, edited_text, now_ms],
+    )?;
+    if changed == 0 {
+        return Err(AppError::Validation(crate::t!("core.db.answer_needs_transcript")));
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone)]
+pub struct PhotoRow {
+    pub id: String,
+    pub owner_kind: String,
+    pub owner_key: String,
+    pub file_name: String,
+    pub mime: String,
+    pub byte_size: i64,
+    pub caption: Option<String>,
+    pub position: i64,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub taken_on: Option<String>,
+}
+
+const PHOTO_COLUMNS: &str = "id, owner_kind, owner_key, file_name, mime, byte_size, caption, position, created_at, updated_at, taken_on";
+
+fn map_photo(row: &rusqlite::Row<'_>) -> rusqlite::Result<PhotoRow> {
+    Ok(PhotoRow {
+        id: row.get(0)?,
+        owner_kind: row.get(1)?,
+        owner_key: row.get(2)?,
+        file_name: row.get(3)?,
+        mime: row.get(4)?,
+        byte_size: row.get(5)?,
+        caption: row.get(6)?,
+        position: row.get(7)?,
+        created_at: row.get(8)?,
+        updated_at: row.get(9)?,
+        taken_on: row.get(10)?,
+    })
+}
+
+pub fn get_photo(conn: &Connection, id: &str) -> AppResult<Option<PhotoRow>> {
+    let sql = format!("SELECT {PHOTO_COLUMNS} FROM photos WHERE id = ?1");
+    Ok(conn.query_row(&sql, params![id], map_photo).optional()?)
+}
+
+pub fn list_photos(conn: &Connection) -> AppResult<Vec<PhotoRow>> {
+    let sql = format!("SELECT {PHOTO_COLUMNS} FROM photos ORDER BY created_at DESC, position ASC");
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], map_photo)?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn list_photo_file_names(conn: &Connection) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT file_name FROM photos")?;
+    let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub struct PhotoFile<'a> {
+    pub id: &'a str,
+    pub file_name: &'a str,
+    pub mime: &'a str,
+    pub byte_size: i64,
+}
+
+pub fn insert_photo(conn: &Connection, file: &PhotoFile<'_>, owner_kind: &str, owner_key: &str, max_per_owner: i64, now_ms: i64) -> AppResult<PhotoRow> {
+    let inserted = conn.execute(
+        "INSERT INTO photos (id, owner_kind, owner_key, file_name, mime, byte_size, caption, position, created_at, updated_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, NULL,
+                COALESCE((SELECT MAX(position) FROM photos WHERE owner_kind = ?2 AND owner_key = ?3), -1) + 1,
+                ?7, ?7
+         WHERE (SELECT COUNT(*) FROM photos WHERE owner_kind = ?2 AND owner_key = ?3) < ?8
+           AND EXISTS (
+             SELECT 1 FROM answers WHERE ?2 = 'answer' AND question_id = ?3
+             UNION ALL
+             SELECT 1 FROM memories WHERE ?2 = 'memory' AND memory_date = ?3
+             UNION ALL
+             SELECT 1 FROM writings WHERE ?2 = 'writing' AND id = ?3
+             UNION ALL
+             SELECT 1 FROM experiences WHERE ?2 = 'experience' AND id = ?3
+           )",
+        params![file.id, owner_kind, owner_key, file.file_name, file.mime, file.byte_size, now_ms, max_per_owner],
+    )?;
+    if inserted == 0 {
+        return Err(AppError::Validation(crate::t!("core.db.too_many_photos", max = max_per_owner)));
+    }
+    get_photo(conn, file.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.db.photo_saved_unreadable")))
+}
+
+pub fn insert_standalone_photo(conn: &Connection, file: &PhotoFile<'_>, caption: Option<&str>, taken_on: Option<&str>, now_ms: i64) -> AppResult<PhotoRow> {
+    conn.execute(
+        "INSERT INTO photos (id, owner_kind, owner_key, file_name, mime, byte_size, caption, position, taken_on, created_at, updated_at)
+         VALUES (?1, 'standalone', ?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?7)",
+        params![file.id, file.file_name, file.mime, file.byte_size, caption, taken_on, now_ms],
+    )?;
+    get_photo(conn, file.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.db.photo_saved_unreadable")))
+}
+
+pub fn set_photo_taken_on(conn: &Connection, id: &str, taken_on: Option<&str>, now_ms: i64) -> AppResult<PhotoRow> {
+    let changed = conn.execute(
+        "UPDATE photos SET taken_on = ?2, updated_at = ?3 WHERE id = ?1 AND owner_kind = 'standalone'",
+        params![id, taken_on, now_ms],
+    )?;
+    if changed == 0 {
+        return Err(AppError::Validation(crate::t!("core.db.only_photo_memory_dates")));
+    }
+    get_photo(conn, id)?.ok_or_else(|| AppError::Internal(crate::t!("core.db.date_saved_unreadable")))
+}
+
+pub fn set_photo_caption(conn: &Connection, id: &str, caption: Option<&str>, now_ms: i64) -> AppResult<PhotoRow> {
+    let changed = conn.execute(
+        "UPDATE photos SET caption = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, caption, now_ms],
+    )?;
+    if changed == 0 {
+        return Err(AppError::Validation(crate::t!("core.db.photo_not_found")));
+    }
+    get_photo(conn, id)?.ok_or_else(|| AppError::Internal(crate::t!("core.db.caption_saved_unreadable")))
+}
+
+pub fn delete_photo(conn: &Connection, id: &str) -> AppResult<Option<String>> {
+    let previous = get_photo(conn, id)?.map(|p| p.file_name);
+    conn.execute("DELETE FROM photos WHERE id = ?1", params![id])?;
+    Ok(previous)
+}
+
+pub fn delete_photos_for_owner(conn: &Connection, owner_kind: &str, owner_key: &str) -> AppResult<Vec<String>> {
+    let files = {
+        let mut stmt = conn.prepare("SELECT file_name FROM photos WHERE owner_kind = ?1 AND owner_key = ?2")?;
+        let rows = stmt.query_map(params![owner_kind, owner_key], |row| row.get::<_, String>(0))?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+    conn.execute(
+        "DELETE FROM photos WHERE owner_kind = ?1 AND owner_key = ?2",
+        params![owner_kind, owner_key],
+    )?;
+    Ok(files)
+}
+
+pub fn delete_answer(conn: &Connection, question_id: &str) -> AppResult<Option<String>> {
+    let previous = get_answer(conn, question_id)?.and_then(|row| row.audio_file);
+    conn.execute(
+        "DELETE FROM answers WHERE question_id = ?1",
+        params![question_id],
+    )?;
+    Ok(previous)
+}
+
+pub struct IndexedRecord {
+    pub content_hash: String,
+    pub chunk_count: i64,
+}
+
+pub fn load_index_state(conn: &Connection) -> AppResult<std::collections::HashMap<String, IndexedRecord>> {
+    let mut stmt = conn.prepare("SELECT record_key, content_hash, chunk_count FROM search_index_state")?;
+    let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, IndexedRecord { content_hash: r.get(1)?, chunk_count: r.get(2)? })))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn record_indexed(conn: &Connection, key: &str, hash: &str, chunks: i64, now_ms: i64) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO search_index_state (record_key, content_hash, chunk_count, indexed_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(record_key) DO UPDATE SET content_hash = excluded.content_hash, chunk_count = excluded.chunk_count, indexed_at = excluded.indexed_at",
+        params![key, hash, chunks, now_ms],
+    )?;
+    Ok(())
+}
+
+pub fn forget_indexed(conn: &Connection, key: &str) -> AppResult<()> {
+    conn.execute("DELETE FROM search_index_state WHERE record_key = ?1", params![key])?;
+    Ok(())
+}
+
+pub fn clear_index_state(conn: &Connection, photos: bool) -> AppResult<()> {
+    if photos {
+        conn.execute("DELETE FROM search_index_state WHERE record_key LIKE 'photo:%'", [])?;
+    } else {
+        conn.execute("DELETE FROM search_index_state WHERE record_key NOT LIKE 'photo:%'", [])?;
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct PhotoAi {
+    pub embed_model: Option<String>,
+    pub embedding: Option<Vec<u8>>,
+    pub caption_model: Option<String>,
+    pub ai_caption: Option<String>,
+    pub caption_failures: i64,
+    pub embed_failures: i64,
+}
+
+pub fn load_photo_ai(conn: &Connection) -> AppResult<std::collections::HashMap<String, PhotoAi>> {
+    let mut stmt = conn.prepare("SELECT photo_id, embed_model, embedding, caption_model, ai_caption, failures, embed_failures FROM photo_ai")?;
+    let rows = stmt.query_map([], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            PhotoAi {
+                embed_model: r.get(1)?,
+                embedding: r.get(2)?,
+                caption_model: r.get(3)?,
+                ai_caption: r.get(4)?,
+                caption_failures: r.get(5)?,
+                embed_failures: r.get(6)?,
+            },
+        ))
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn get_photo_caption(conn: &Connection, photo_id: &str, model: &str) -> AppResult<Option<String>> {
+    Ok(conn
+        .query_row("SELECT ai_caption FROM photo_ai WHERE photo_id = ?1 AND caption_model = ?2", params![photo_id, model], |r| r.get(0))
+        .optional()?
+        .flatten())
+}
+
+pub fn save_photo_embedding(conn: &Connection, photo_id: &str, model: &str, blob: &[u8], now_ms: i64) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO photo_ai (photo_id, embed_model, embedding, embedded_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(photo_id) DO UPDATE SET embed_model = excluded.embed_model, embedding = excluded.embedding,
+           embedded_at = excluded.embedded_at, embed_failures = 0",
+        params![photo_id, model, blob, now_ms],
+    )?;
+    Ok(())
+}
+
+pub fn save_photo_caption(conn: &Connection, photo_id: &str, model: &str, caption: &str, now_ms: i64) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO photo_ai (photo_id, caption_model, ai_caption, captioned_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(photo_id) DO UPDATE SET caption_model = excluded.caption_model, ai_caption = excluded.ai_caption,
+           captioned_at = excluded.captioned_at, failures = 0, last_error = NULL",
+        params![photo_id, model, caption, now_ms],
+    )?;
+    Ok(())
+}
+
+pub fn record_caption_failure(conn: &Connection, photo_id: &str, error: &str) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO photo_ai (photo_id, failures, last_error) VALUES (?1, 1, ?2)
+         ON CONFLICT(photo_id) DO UPDATE SET failures = failures + 1, last_error = excluded.last_error",
+        params![photo_id, error],
+    )?;
+    Ok(())
+}
+
+pub fn record_embed_failure(conn: &Connection, photo_id: &str, error: &str) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO photo_ai (photo_id, embed_failures, last_error) VALUES (?1, 1, ?2)
+         ON CONFLICT(photo_id) DO UPDATE SET embed_failures = embed_failures + 1, last_error = excluded.last_error",
+        params![photo_id, error],
+    )?;
+    Ok(())
+}
+
+pub fn get_setting(conn: &Connection, key: &str) -> AppResult<Option<String>> {
+    Ok(conn.query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get(0)).optional()?)
+}
+
+pub fn set_setting(conn: &Connection, key: &str, value: &str) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![key, value],
+    )?;
+    Ok(())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::memory;
+
+    fn temp_db() -> (Connection, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("bs-db-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        (open(&dir.join("t.db")).unwrap(), dir)
+    }
+
+    #[test]
+    fn text_and_audio_lifecycle() {
+        let (conn, dir) = temp_db();
+        set_manual_text(&conn, "C01-001", "elle yazdım", 2, 1).unwrap();
+        let row = get_answer(&conn, "C01-001").unwrap().unwrap();
+        assert_eq!(row.status(), AnswerStatus::Transcribed);
+        assert!(row.audio_file.is_none());
+
+        upsert_recording(&conn, "C01-001", "a.wav", 1000, 2).unwrap();
+        let row = get_answer(&conn, "C01-001").unwrap().unwrap();
+        assert_eq!(row.raw_text.as_deref(), Some("elle yazdım"), "ses eklenince elle yazılan metin korunmalı");
+        assert_eq!(row.audio_file.as_deref(), Some("a.wav"));
+
+        let stale = Expected { audio_file: "b.wav", raw_text: Some("elle yazdım"), edited_text: None };
+        assert!(set_transcript(&conn, "C01-001", &stale, "yanlış", 1, 1, 3).is_err());
+        let current = Expected { audio_file: "a.wav", raw_text: Some("elle yazdım"), edited_text: None };
+        set_transcript(&conn, "C01-001", &current, "sesten", 1, 1, 3).unwrap();
+        assert_eq!(get_answer(&conn, "C01-001").unwrap().unwrap().raw_text.as_deref(), Some("sesten"));
+
+        upsert_recording(&conn, "C01-001", "c.wav", 1000, 4).unwrap();
+        let row = get_answer(&conn, "C01-001").unwrap().unwrap();
+        assert!(row.raw_text.is_none(), "var olan sesin yerine kayıt metni temizlemeli");
+        assert_eq!(row.status(), AnswerStatus::Recorded);
+
+        set_manual_text(&conn, "C01-002", "metin", 1, 5).unwrap();
+        upsert_recording(&conn, "C01-002", "d.wav", 1000, 6).unwrap();
+        assert_eq!(clear_audio(&conn, "C01-002", 7).unwrap().as_deref(), Some("d.wav"));
+        let row = get_answer(&conn, "C01-002").unwrap().unwrap();
+        assert!(row.audio_file.is_none());
+        assert_eq!(row.raw_text.as_deref(), Some("metin"));
+
+        let ids: Vec<String> = ["a", "b", "c", "d"].iter().map(|c| c.repeat(32)).collect();
+        let file = |i: usize, name: &'static str| PhotoFile { id: &ids[i], file_name: name, mime: "image/jpeg", byte_size: 10 };
+        assert!(insert_photo(&conn, &file(0, "x.jpg"), "answer", "C09-999", 5, 8).is_err());
+        assert!(insert_photo(&conn, &file(1, "y.jpg"), "answer", "C01-002", 5, 8).is_ok());
+
+        memory::set_manual_text(&conn, "2020-05-05", "anı", 1, 9).unwrap();
+        assert!(insert_photo(&conn, &file(2, "z.jpg"), "memory", "2020-05-05", 5, 9).is_ok());
+        let standalone = insert_standalone_photo(&conn, &file(3, "s.jpg"), Some("Deniz"), Some("2019-07-01"), 10).unwrap();
+        assert_eq!(standalone.owner_kind, "standalone");
+        assert_eq!(standalone.owner_key, "d".repeat(32));
+        assert_eq!(standalone.taken_on.as_deref(), Some("2019-07-01"));
+        assert_eq!(set_photo_taken_on(&conn, &"d".repeat(32), None, 11).unwrap().taken_on, None);
+        assert!(set_photo_taken_on(&conn, &"c".repeat(32), Some("2020-01-01"), 12).is_err());
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+}

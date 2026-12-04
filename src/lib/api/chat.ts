@@ -1,0 +1,200 @@
+import { blobBytes, call, subscribe, upload } from "./core";
+
+export type ChatProvider = "claude" | "codex" | "api";
+
+export interface ChatSettings {
+  provider: ChatProvider;
+  model: string;
+  codexModel: string;
+  apiModel: string;
+  effort: "low" | "medium" | "high" | "xhigh" | "max";
+  contextTokens: number;
+  maxTurns: number;
+  queryCount: number;
+  retrievalSize: number;
+  autoSpeak: boolean;
+}
+
+export interface ClaudeStatus {
+  installed: boolean;
+  path: string | null;
+  version: string | null;
+  loggedIn: boolean;
+  authMethod: string | null;
+  account?: string | null;
+  error: string | null;
+}
+
+export type SubscriptionStatus = ClaudeStatus;
+
+export interface CodexModel {
+  id: string;
+  name: string;
+  description: string | null;
+  defaultEffort: string | null;
+  efforts: string[];
+  contextWindow: number | null;
+}
+
+export interface ApiProviderInfo {
+  kind: string;
+  label: string;
+  auth: "key" | "url" | "urlkey";
+  keyUrl: string | null;
+  defaultUrl: string | null;
+  example: string;
+  local: boolean;
+}
+
+export interface ApiConnection {
+  kind: string;
+  label: string;
+  baseUrl: string | null;
+  hasKey: boolean;
+  keyHint: string | null;
+  local: boolean;
+  createdAt: number;
+}
+
+export interface ApiModel {
+  id: string;
+  name: string;
+  provider: string;
+  contextLength: number | null;
+  vision: boolean;
+  tools: boolean;
+  efforts: string[];
+  defaultEffort: string | null;
+}
+
+export interface GatewayStatus {
+  installed: boolean;
+  downloading: boolean;
+  downloaded: number;
+  total: number;
+  running: boolean;
+  error: string | null;
+  version: string;
+}
+
+export interface ChatSession {
+  id: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  messageCount: number;
+  preview: string | null;
+}
+
+export interface ChatAttachmentRef {
+  id: string;
+  kind: "image" | "document";
+  name: string;
+  chars: number | null;
+  truncated: boolean;
+  path: string;
+}
+
+export interface ChatAttachment extends ChatAttachmentRef {
+  mime: string;
+  bytes: number;
+}
+
+export interface ChatTextBlock {
+  type: "text";
+  text: string;
+}
+
+export interface ChatToolBlock {
+  type: "tool";
+  id: string;
+  name: string;
+  input: unknown;
+  status: "running" | "done" | "error";
+  result?: string;
+}
+
+export interface ChatNoteBlock {
+  type: "note";
+  text: string;
+}
+
+export type ChatBlock = ChatTextBlock | ChatNoteBlock | ChatToolBlock;
+
+export interface ChatUsage {
+  inputTokens: number;
+  outputTokens: number;
+  turns: number;
+  durationMs: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  sessionId: string;
+  seq: number;
+  role: "user" | "assistant";
+  content: { text?: string; attachments?: ChatAttachmentRef[]; blocks?: ChatBlock[] };
+  status: "done" | "streaming" | "stopped" | "error";
+  error: string | null;
+  model: string | null;
+  usage: ChatUsage | null;
+  audioFile: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ChatSendResult {
+  session: ChatSession;
+  user: ChatMessage;
+  assistant: ChatMessage;
+}
+
+export interface ChatOverview {
+  sessions: number;
+  messages: number;
+  latest: ChatSession | null;
+}
+
+export const chatApi = {
+  chatSettings: () => call<ChatSettings>("chat_settings_get"),
+  saveChatSettings: (settings: ChatSettings) => call<ChatSettings>("chat_settings_set", { settings }),
+
+  claudeStatus: () => call<ClaudeStatus>("claude_status"),
+  claudeInstall: () => call<ClaudeStatus>("claude_install"),
+  claudeLogin: () => call<string | null>("claude_login"),
+  claudeLoginCancel: () => call<void>("claude_login_cancel"),
+  claudeLogout: () => call<ClaudeStatus>("claude_logout"),
+  codexStatus: () => call<SubscriptionStatus>("codex_status"),
+  codexInstall: () => call<SubscriptionStatus>("codex_install"),
+  codexLogin: () => call<string | null>("codex_login"),
+  codexLoginCancel: () => call<void>("codex_login_cancel"),
+  codexLogout: () => call<SubscriptionStatus>("codex_logout"),
+  codexModels: () => call<CodexModel[]>("codex_models"),
+
+  apiProviders: () => call<ApiProviderInfo[]>("api_providers"),
+  apiConnections: () => call<ApiConnection[]>("api_connections"),
+  apiConnectionSave: (kind: string, key: string | null, baseUrl: string | null) => call<ApiConnection[]>("api_connection_save", { kind, key, baseUrl }),
+  apiConnectionClearKey: (kind: string) => call<ApiConnection[]>("api_connection_clear_key", { kind }),
+  apiConnectionDelete: (kind: string) => call<ApiConnection[]>("api_connection_delete", { kind }),
+  apiModels: (refresh: boolean) => call<ApiModel[]>("api_models", { refresh }),
+  apiGatewayStatus: () => call<GatewayStatus>("api_gateway_status"),
+
+  chatSessions: () => call<ChatSession[]>("chat_list_sessions"),
+  createChatSession: () => call<ChatSession>("chat_create_session"),
+  renameChatSession: (sessionId: string, title: string) => call<void>("chat_rename_session", { sessionId, title }),
+  deleteChatSession: (sessionId: string) => call<void>("chat_delete_session", { sessionId }),
+  chatMessages: (sessionId: string) => call<ChatMessage[]>("chat_messages", { sessionId }),
+  chatAttach: (sessionId: string, file: File) =>
+    upload<ChatAttachment>("chat_attach", () => blobBytes(file), {
+      headers: { "x-session": sessionId, "x-file-name": encodeURIComponent(file.name), "x-mime": encodeURIComponent(file.type || "application/octet-stream") },
+      preview: { sessionId, name: file.name, mime: file.type, size: file.size },
+    }),
+  chatSend: (sessionId: string, text: string, attachments: string[]) => call<ChatSendResult>("chat_send", { sessionId, text, attachments }),
+  chatRetry: (messageId: string) => call<ChatMessage>("chat_retry", { messageId }),
+  chatStop: (sessionId: string) => call<void>("chat_stop", { sessionId }),
+  chatSpeak: (messageId: string) => call<{ path: string; durationMs: number }>("chat_speak", { messageId }),
+  chatFaceTrack: (messageId: string) => call<string>("chat_face_track", { messageId }),
+  chatOverview: () => call<ChatOverview>("chat_overview"),
+  onChatSession: (handler: (s: ChatSession) => void) => subscribe<ChatSession>("chat://session", handler),
+  onChatMessage: (handler: (m: ChatMessage) => void) => subscribe<ChatMessage>("chat://message", handler),
+};

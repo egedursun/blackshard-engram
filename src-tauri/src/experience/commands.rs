@@ -1,0 +1,501 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, State};
+
+use super::audio_in::{self, AUDIO_EXTENSIONS};
+use super::parse::{self, Transcript};
+use super::store::{self, Experience, Person, Segment};
+use super::worker::{self, Progress, Worker, CHANGED_EVENT};
+use crate::commands::{blocking, now_ms, persona};
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+use crate::user_data::UserData;
+
+const MAX_AUDIO_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+const MAX_AUDIO_MS: i64 = 24 * 60 * 60 * 1000;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExperienceList {
+    pub items: Vec<Experience>,
+    pub progress: Vec<Progress>,
+    pub models_ready: bool,
+    pub transcriber_ready: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExperienceDetail {
+    pub experience: Experience,
+    pub segments: Vec<Segment>,
+    pub people: Vec<Person>,
+    pub audio_path: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickedFile {
+    pub path: String,
+    pub name: String,
+    pub bytes: u64,
+    pub kind: String,
+    pub date: Option<String>,
+    pub time: Option<String>,
+    pub duration_ms: Option<i64>,
+    pub conversations: usize,
+    pub error: Option<String>,
+}
+
+fn valid_id(id: &str) -> AppResult<()> {
+    if crate::chat::store::is_id(id) {
+        Ok(())
+    } else {
+        Err(AppError::Validation(crate::t!("core.experience.invalid")))
+    }
+}
+
+fn is_audio(path: &std::path::Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).map(|e| AUDIO_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()) || e.eq_ignore_ascii_case("opus")).unwrap_or(false)
+}
+
+fn modified(path: &std::path::Path) -> Option<chrono::DateTime<chrono::Local>> {
+    path.metadata().ok()?.modified().ok().map(chrono::DateTime::<chrono::Local>::from)
+}
+
+fn detail(data: &UserData, id: &str) -> AppResult<ExperienceDetail> {
+    let conn = data.conn()?;
+    let experience = store::get(&conn, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.experience.not_found")))?;
+    let segments = store::segments(&conn, id)?;
+    let people = store::people(&conn)?;
+    let audio_path = store::row(&conn, id)?.and_then(|r| r.audio_file).map(|f| worker::audio_dir(data).join(f).to_string_lossy().into_owned());
+    Ok(ExperienceDetail { experience, segments, people, audio_path })
+}
+
+fn editable(conn: &rusqlite::Connection, id: &str) -> AppResult<()> {
+    match store::row(conn, id)? {
+        Some(r) if r.status == "ready" => Ok(()),
+        Some(_) => Err(AppError::Validation(crate::t!("core.experience.still_processing"))),
+        None => Err(AppError::Validation(crate::t!("core.experience.not_found"))),
+    }
+}
+
+fn changed(app: &AppHandle, id: &str) {
+    let _ = app.emit(CHANGED_EVENT, id);
+}
+
+#[tauri::command]
+pub async fn experiences_list(state: State<'_, AppState>) -> AppResult<ExperienceList> {
+    let tenant = state.active_data()?;
+    let progress = state.experiences.progress();
+    let models_ready = worker::models_ready(&state.models_dir);
+    let transcriber_ready = crate::model::status(&state.models_dir).ready;
+    let items = blocking(move || store::list(&*tenant.conn()?)).await?;
+    Ok(ExperienceList { items, progress, models_ready, transcriber_ready })
+}
+
+#[tauri::command]
+pub async fn experience_get(state: State<'_, AppState>, id: String) -> AppResult<ExperienceDetail> {
+    valid_id(&id)?;
+    let tenant = state.active_data()?;
+    blocking(move || detail(&tenant, &id)).await
+}
+
+#[tauri::command]
+pub async fn experience_pick_files(app: AppHandle, state: State<'_, AppState>) -> AppResult<Vec<PickedFile>> {
+    use tauri_plugin_dialog::DialogExt;
+    let owner = persona(&state)?.name;
+    let audio: Vec<&str> = AUDIO_EXTENSIONS.to_vec();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title(crate::t!("core.experience.import_title"))
+            .add_filter(crate::t!("core.experience.filter_all"), &[audio.as_slice(), &["opus", "json", "srt", "vtt", "txt", "md", "rtf", "docx", "doc", "odt", "pdf", "html", "htm"]].concat())
+            .add_filter(crate::t!("core.experience.filter_audio"), &audio)
+            .blocking_pick_files()
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?;
+    let Some(files) = picked else { return Ok(Vec::new()) };
+    let paths: Vec<PathBuf> = files.into_iter().filter_map(|f| f.into_path().ok()).collect();
+    blocking(move || Ok(paths.into_iter().map(|p| inspect(&p, &owner)).collect())).await
+}
+
+fn inspect(path: &std::path::Path, owner: &str) -> PickedFile {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let bytes = path.metadata().map(|m| m.len()).unwrap_or(0);
+    let mut picked = PickedFile { path: path.to_string_lossy().into_owned(), name, bytes, kind: if is_audio(path) { "audio".into() } else { "text".into() }, date: None, time: None, duration_ms: None, conversations: 1, error: None };
+    let mtime = modified(path);
+    if picked.kind == "audio" {
+        if bytes > MAX_AUDIO_BYTES {
+            picked.error = Some(crate::t!("core.experience.audio_too_large"));
+            return picked;
+        }
+        match audio_in::open(path) {
+            Ok(stream) => {
+                picked.duration_ms = stream.duration_ms;
+                if stream.duration_ms.map(|d| d > MAX_AUDIO_MS).unwrap_or(false) {
+                    picked.error = Some(crate::t!("core.experience.audio_too_long"));
+                }
+                if let Some((date, time)) = stream.recorded.clone() {
+                    picked.date = Some(date);
+                    picked.time = time;
+                } else {
+                    let from_end = mtime.map(|end| end - chrono::Duration::milliseconds(stream.duration_ms.unwrap_or(0)));
+                    let created = path.metadata().ok().and_then(|m| m.created().ok()).map(chrono::DateTime::<chrono::Local>::from);
+                    if let Some(start) = [from_end, created].into_iter().flatten().min() {
+                        picked.date = Some(start.format("%Y-%m-%d").to_string());
+                        picked.time = Some(start.format("%H:%M").to_string());
+                    }
+                }
+            }
+            Err(e) => picked.error = Some(e.to_string()),
+        }
+        return picked;
+    }
+    if bytes as usize > parse::TEXT_LIMIT_BYTES {
+        picked.error = Some(crate::t!("core.experience.text_too_large"));
+        return picked;
+    }
+    match std::fs::read(path).map_err(AppError::from).and_then(|b| parse::file(&picked.name, &b, owner)) {
+        Ok(found) => {
+            picked.conversations = found.len();
+            if let Some(first) = found.first() {
+                picked.date = first.date.clone();
+                picked.time = first.time.clone();
+            }
+        }
+        Err(e) => picked.error = Some(e.to_string()),
+    }
+    if picked.date.is_none() {
+        if let Some(m) = mtime {
+            picked.date = Some(m.format("%Y-%m-%d").to_string());
+        }
+    }
+    picked
+}
+
+fn save_transcript(data: &UserData, transcript: &Transcript, date: &str, time: Option<&str>, source_name: Option<&str>) -> AppResult<String> {
+    let id = crate::chat::store::new_id();
+    let now = now_ms();
+    let mut conn = data.conn()?;
+    let tx = conn.transaction()?;
+    store::insert(&tx, &id, date, time, "text", source_name, None, transcript.duration_ms, "ready", now)?;
+    for voice in &transcript.voices {
+        let person = match voice.label.as_deref() {
+            Some(name) if !voice.is_self => store::person_by_name(&tx, name)?,
+            _ => None,
+        };
+        store::upsert_speaker(&tx, &id, &voice.key, voice.label.as_deref(), person.as_deref(), voice.is_self, false, None)?;
+    }
+    for line in &transcript.lines {
+        store::add_segment(&tx, &id, line.start_ms, line.end_ms, line.speaker.as_deref(), &line.text, None)?;
+    }
+    store::finish(&tx, &id, now)?;
+    tx.commit()?;
+    Ok(id)
+}
+
+#[tauri::command]
+pub async fn experience_import_file(app: AppHandle, state: State<'_, AppState>, path: String, date: String, time: Option<String>) -> AppResult<Vec<String>> {
+    let tenant = state.active_data()?;
+    let owner = persona(&state)?.name;
+    store::valid_date(&date)?;
+    let time = store::valid_time(&time)?;
+    let source = PathBuf::from(&path);
+    if !source.is_file() {
+        return Err(AppError::Validation(crate::t!("core.experience.file_not_found")));
+    }
+    let name = source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let ids = if is_audio(&source) {
+        let bytes = source.metadata()?.len();
+        if bytes > MAX_AUDIO_BYTES {
+            return Err(AppError::Validation(crate::t!("core.experience.audio_too_large")));
+        }
+        let data = Arc::clone(&tenant);
+        blocking(move || {
+            let stream = audio_in::open(&source)?;
+            let duration = stream.duration_ms.unwrap_or(0);
+            if duration > MAX_AUDIO_MS {
+                return Err(AppError::Validation(crate::t!("core.experience.audio_too_long")));
+            }
+            drop(stream);
+            let id = crate::chat::store::new_id();
+            let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("audio").to_ascii_lowercase();
+            let dir = worker::audio_dir(&data);
+            std::fs::create_dir_all(&dir)?;
+            let file = format!("{id}.{ext}");
+            let partial = dir.join(format!("{file}.part"));
+            std::fs::copy(&source, &partial)?;
+            std::fs::rename(&partial, dir.join(&file))?;
+            let result = store::insert(&*data.conn()?, &id, &date, time.as_deref(), "audio", Some(&name), Some(&file), duration, "queued", now_ms());
+            if let Err(e) = result {
+                let _ = std::fs::remove_file(dir.join(&file));
+                return Err(e);
+            }
+            Ok(vec![id])
+        })
+        .await?
+    } else {
+        let data = Arc::clone(&tenant);
+        blocking(move || {
+            let bytes = std::fs::read(&source)?;
+            let found = parse::file(&name, &bytes, &owner)?;
+            let mut ids = Vec::new();
+            for t in &found {
+                let day = t.date.clone().filter(|d| store::valid_date(d).is_ok()).unwrap_or_else(|| date.clone());
+                let at = t.time.clone().or_else(|| time.clone());
+                ids.push(save_transcript(&data, t, &day, at.as_deref(), Some(&name))?);
+            }
+            Ok(ids)
+        })
+        .await?
+    };
+    for id in &ids {
+        changed(&app, id);
+    }
+    state.search.poke();
+    Worker::kick(state.inner().clone(), app.clone());
+    Ok(ids)
+}
+
+#[tauri::command]
+pub async fn experience_import_text(app: AppHandle, state: State<'_, AppState>, text: String, date: String, time: Option<String>) -> AppResult<String> {
+    let tenant = state.active_data()?;
+    let owner = persona(&state)?.name;
+    store::valid_date(&date)?;
+    let time = store::valid_time(&time)?;
+    if text.len() > parse::TEXT_LIMIT_BYTES {
+        return Err(AppError::Validation(crate::t!("core.experience.text_limit")));
+    }
+    let id = blocking(move || {
+        let transcript = parse::text(&text, &owner)?;
+        save_transcript(&tenant, &transcript, &date, time.as_deref(), None)
+    })
+    .await?;
+    changed(&app, &id);
+    state.search.poke();
+    Ok(id)
+}
+
+#[tauri::command]
+pub async fn experience_update_when(app: AppHandle, state: State<'_, AppState>, id: String, date: String, time: Option<String>) -> AppResult<ExperienceDetail> {
+    valid_id(&id)?;
+    store::valid_date(&date)?;
+    let time = store::valid_time(&time)?;
+    let tenant = state.active_data()?;
+    let key = id.clone();
+    let out = blocking(move || {
+        store::update_when(&*tenant.conn()?, &key, &date, time.as_deref(), now_ms())?;
+        detail(&tenant, &key)
+    })
+    .await?;
+    changed(&app, &id);
+    state.search.poke();
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn experience_update_segment(app: AppHandle, state: State<'_, AppState>, id: String, seq: i64, text: Option<String>, speaker: Option<String>, clear_speaker: Option<bool>) -> AppResult<()> {
+    valid_id(&id)?;
+    if text.as_ref().map(|t| t.len() > 1_000_000).unwrap_or(false) {
+        return Err(AppError::Validation(crate::t!("core.experience.line_too_long")));
+    }
+    let tenant = state.active_data()?;
+    let key = id.clone();
+    blocking(move || {
+        let conn = tenant.conn()?;
+        editable(&conn, &key)?;
+        let target: Option<Option<String>> = if clear_speaker.unwrap_or(false) {
+            Some(None)
+        } else {
+            match speaker.as_deref() {
+                None => None,
+                Some("self") => {
+                    let existing: Option<String> = conn.query_row("SELECT speaker FROM experience_speakers WHERE experience_id = ?1 AND is_self = 1", rusqlite::params![key], |r| r.get(0)).ok();
+                    match existing {
+                        Some(found) => Some(Some(found)),
+                        None => {
+                            store::upsert_speaker(&conn, &key, "self", None, None, true, false, None)?;
+                            Some(Some("self".to_string()))
+                        }
+                    }
+                }
+                Some(k) => {
+                    let exists: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM experience_speakers WHERE experience_id = ?1 AND speaker = ?2)", rusqlite::params![key, k], |r| r.get(0))?;
+                    if !exists {
+                        return Err(AppError::Validation(crate::t!("core.experience.speaker_not_found")));
+                    }
+                    Some(Some(k.to_string()))
+                }
+            }
+        };
+        let speaker_change = target.as_ref().map(|t| t.as_deref());
+        store::update_segment(&conn, &key, seq, text.as_deref(), speaker_change, now_ms())
+    })
+    .await?;
+    changed(&app, &id);
+    state.search.poke();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn experience_new_speaker(state: State<'_, AppState>, id: String) -> AppResult<String> {
+    valid_id(&id)?;
+    let tenant = state.active_data()?;
+    blocking(move || {
+        let conn = tenant.conn()?;
+        editable(&conn, &id)?;
+        let mut n = 1;
+        loop {
+            let key = format!("S{n}");
+            let exists: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM experience_speakers WHERE experience_id = ?1 AND speaker = ?2)", rusqlite::params![id, key], |r| r.get(0))?;
+            if !exists {
+                store::upsert_speaker(&conn, &id, &key, None, None, false, false, None)?;
+                return Ok(key);
+            }
+            n += 1;
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn experience_set_speaker(app: AppHandle, state: State<'_, AppState>, id: String, key: String, name: Option<String>, is_self: bool, remember: bool) -> AppResult<ExperienceDetail> {
+    valid_id(&id)?;
+    let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+    let owner = persona(&state)?.name;
+    let means_self = name.as_deref().map(|n| {
+        let lower = n.to_lowercase();
+        store::is_self_label(&lower) || lower == owner.to_lowercase() || owner.to_lowercase().split_whitespace().next() == Some(lower.as_str())
+    });
+    let (name, is_self) = if means_self == Some(true) { (None, true) } else { (name, is_self) };
+    if name.as_ref().map(|n| n.chars().count() > 80).unwrap_or(false) {
+        return Err(AppError::Validation(crate::t!("core.experience.name_too_long")));
+    }
+    let tenant = state.active_data()?;
+    let exp = id.clone();
+    let out = blocking(move || {
+        let now = now_ms();
+        {
+            let conn = tenant.conn()?;
+            editable(&conn, &exp)?;
+            let centroid: Option<Vec<u8>> = conn
+                .query_row("SELECT centroid FROM experience_speakers WHERE experience_id = ?1 AND speaker = ?2", rusqlite::params![exp, key], |r| r.get(0))
+                .map_err(|_| AppError::Validation(crate::t!("core.experience.speaker_not_found")))?;
+            let merge_into = |target: &str| -> AppResult<()> {
+                conn.execute("UPDATE experience_segments SET speaker = ?3 WHERE experience_id = ?1 AND speaker = ?2", rusqlite::params![exp, key, target])?;
+                conn.execute("DELETE FROM experience_speakers WHERE experience_id = ?1 AND speaker = ?2", rusqlite::params![exp, key])?;
+                Ok(())
+            };
+            if is_self {
+                worker::mark_self(&conn, &exp, &key, now)?;
+                let existing: Option<String> = conn.query_row("SELECT speaker FROM experience_speakers WHERE experience_id = ?1 AND is_self = 1 AND speaker <> ?2", rusqlite::params![exp, key], |r| r.get(0)).ok();
+                match existing {
+                    Some(target) => merge_into(&target)?,
+                    None => store::upsert_speaker(&conn, &exp, &key, None, None, true, false, centroid.as_deref())?,
+                }
+            } else {
+                let person = match name.as_deref() {
+                    Some(n) if remember => Some(store::ensure_person(&conn, n, now)?),
+                    Some(n) => store::person_by_name(&conn, n)?,
+                    None => None,
+                };
+                if let (Some(pid), true, true) = (person.as_deref(), remember, centroid.is_some()) {
+                    worker::remember(&conn, &exp, &key, pid, now)?;
+                }
+                let same: Option<String> = match (person.as_deref(), name.as_deref()) {
+                    (Some(pid), _) => conn.query_row("SELECT speaker FROM experience_speakers WHERE experience_id = ?1 AND person_id = ?2 AND speaker <> ?3", rusqlite::params![exp, pid, key], |r| r.get(0)).ok(),
+                    (None, Some(n)) => conn.query_row("SELECT speaker FROM experience_speakers WHERE experience_id = ?1 AND label = ?2 COLLATE NOCASE AND person_id IS NULL AND speaker <> ?3", rusqlite::params![exp, n, key], |r| r.get(0)).ok(),
+                    _ => None,
+                };
+                match same {
+                    Some(target) => merge_into(&target)?,
+                    None => store::upsert_speaker(&conn, &exp, &key, name.as_deref(), person.as_deref(), false, false, centroid.as_deref())?,
+                }
+            }
+            conn.execute("UPDATE experiences SET updated_at = ?2 WHERE id = ?1", rusqlite::params![exp, now])?;
+        }
+        detail(&tenant, &exp)
+    })
+    .await?;
+    changed(&app, &id);
+    state.search.poke();
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn experience_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+    valid_id(&id)?;
+    let tenant = state.active_data()?;
+    let key = id.clone();
+    blocking(move || {
+        let (audio, photos) = {
+            let conn = tenant.conn()?;
+            let photos = crate::db::delete_photos_for_owner(&conn, "experience", &key)?;
+            (store::delete(&conn, &key)?, photos)
+        };
+        if let Some(file) = audio {
+            let _ = std::fs::remove_file(worker::audio_dir(&tenant).join(file));
+        }
+        for p in photos {
+            let _ = std::fs::remove_file(tenant.photos_dir.join(p));
+        }
+        Ok(())
+    })
+    .await?;
+    changed(&app, &id);
+    state.search.poke();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn experience_retry(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+    valid_id(&id)?;
+    let tenant = state.active_data()?;
+    let key = id.clone();
+    blocking(move || {
+        let conn = tenant.conn()?;
+        let row = store::row(&conn, &key)?.ok_or_else(|| AppError::Validation(crate::t!("core.experience.not_found")))?;
+        if row.source != "audio" || row.status != "failed" {
+            return Err(AppError::Validation(crate::t!("core.experience.cannot_reprocess")));
+        }
+        store::set_status(&conn, &key, "queued", None, None, now_ms())
+    })
+    .await?;
+    changed(&app, &id);
+    Worker::kick(state.inner().clone(), app.clone());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn experience_resume(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+    if state.active_data().is_ok() {
+        Worker::kick(state.inner().clone(), app);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn experience_search(state: State<'_, AppState>, query: String) -> AppResult<Vec<String>> {
+    let tenant = state.active_data()?;
+    let terms: Vec<String> = query.split_whitespace().filter(|t| t.chars().count() >= 2).take(6).map(|t| format!("%{}%", t.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"))).collect();
+    if terms.is_empty() {
+        return Ok(Vec::new());
+    }
+    blocking(move || {
+        let conn = tenant.conn()?;
+        let clause = terms.iter().enumerate().map(|(i, _)| format!("EXISTS (SELECT 1 FROM experience_segments g WHERE g.experience_id = e.id AND g.text LIKE ?{} ESCAPE '\\')", i + 1)).collect::<Vec<_>>().join(" AND ");
+        let mut stmt = conn.prepare(&format!("SELECT e.id FROM experiences e WHERE {clause}"))?;
+        let ids = stmt.query_map(rusqlite::params_from_iter(terms.iter()), |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
+        Ok(ids)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn people_list(state: State<'_, AppState>) -> AppResult<Vec<Person>> {
+    let tenant = state.active_data()?;
+    blocking(move || store::people(&*tenant.conn()?)).await
+}

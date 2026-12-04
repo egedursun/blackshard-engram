@@ -1,0 +1,965 @@
+use std::fs::{self, File};
+use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use argon2::{Algorithm, Argon2, Params, Version};
+use chacha20poly1305::aead::{rand_core::RngCore, Aead, KeyInit, OsRng, Payload};
+use chacha20poly1305::{XChaCha20Poly1305, XNonce};
+use rusqlite::{params, Connection, OpenFlags};
+use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
+
+use crate::commands::now_ms;
+use crate::error::{AppError, AppResult};
+use crate::profiles::{self, Profile};
+use crate::state::AppState;
+use crate::user_data::UserData;
+
+pub const EXTENSION: &str = "blackshard";
+const MAGIC: &[u8; 8] = b"BSENGRAM";
+const FORMAT: u16 = 1;
+const CHUNK: usize = 1 << 20;
+const TAG: usize = 16;
+const HEADER_LEN: usize = 8 + 2 + 12 + 16 + 19;
+#[cfg(not(test))]
+const COST: (u32, u32, u32) = (262_144, 3, 1);
+#[cfg(test)]
+const COST: (u32, u32, u32) = (256, 1, 1);
+pub const PROGRESS_EVENT: &str = "engram://progress";
+const MAX_MANIFEST_BYTES: u64 = 1 << 20;
+const IMPORT_HEADROOM: u64 = 256 << 20;
+const MAX_COST_MEMORY: u32 = 1 << 20;
+const MAX_COST_PASSES: u32 = 16;
+const MAX_COST_LANES: u32 = 16;
+const SKIP_ROOT: &[&str] = &["bifrost", "blackshard.db", "blackshard.db-wal", "blackshard.db-shm", "blackshard.db-journal"];
+
+static BUSY: AtomicBool = AtomicBool::new(false);
+static CANCEL: AtomicBool = AtomicBool::new(false);
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Stats {
+    pub answers: i64,
+    pub memories: i64,
+    pub writings: i64,
+    pub experiences: i64,
+    pub photos: i64,
+    pub chats: i64,
+    pub voice: bool,
+    pub face: bool,
+    pub bytes: u64,
+    pub files: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SealedHex {
+    kdf: String,
+    salt: String,
+    nonce: String,
+    wrapped: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Manifest {
+    format: u16,
+    app_version: String,
+    db_version: i64,
+    exported_at: i64,
+    profile_id: String,
+    name: String,
+    birth_date: Option<String>,
+    created_at: i64,
+    credentials: SealedHex,
+    stats: Stats,
+    #[serde(default)]
+    language: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Conflict {
+    pub profile_id: String,
+    pub name: String,
+    pub can_replace: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Preview {
+    pub name: String,
+    pub birth_date: Option<String>,
+    pub exported_at: i64,
+    pub app_version: String,
+    pub stats: Stats,
+    pub file_bytes: u64,
+    pub conflict: Option<Conflict>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    pub op: &'static str,
+    pub phase: &'static str,
+    pub done: u64,
+    pub total: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Estimate {
+    pub bytes: u64,
+    pub files: u64,
+    pub last_export: Option<i64>,
+}
+
+struct Busy;
+
+impl Busy {
+    fn take() -> AppResult<Self> {
+        if BUSY.swap(true, Ordering::SeqCst) {
+            return Err(AppError::Validation(crate::t!("core.engram.busy")));
+        }
+        CANCEL.store(false, Ordering::SeqCst);
+        Ok(Busy)
+    }
+}
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        BUSY.store(false, Ordering::SeqCst);
+        CANCEL.store(false, Ordering::SeqCst);
+    }
+}
+
+fn cancelled() -> io::Error {
+    io::Error::new(io::ErrorKind::Interrupted, "engram-cancelled")
+}
+
+fn map_io(err: io::Error) -> AppError {
+    if err.kind() == io::ErrorKind::Interrupted && err.to_string() == "engram-cancelled" {
+        return AppError::Validation(crate::t!("core.engram.cancelled"));
+    }
+    if err.kind() == io::ErrorKind::InvalidData && err.to_string() == "engram-password" {
+        return AppError::Validation(crate::t!("core.engram.wrong_password"));
+    }
+    if err.kind() == io::ErrorKind::InvalidData && err.to_string() == "engram-corrupt" {
+        return AppError::Validation(crate::t!("core.engram.corrupt_or_incomplete"));
+    }
+    AppError::Io(err)
+}
+
+fn random<const N: usize>() -> [u8; N] {
+    let mut out = [0u8; N];
+    OsRng.fill_bytes(&mut out);
+    out
+}
+
+fn derive(password: &str, salt: &[u8], cost: (u32, u32, u32)) -> AppResult<Zeroizing<[u8; 32]>> {
+    let params = Params::new(cost.0, cost.1, cost.2, Some(32)).map_err(|e| AppError::Internal(e.to_string()))?;
+    let mut out = Zeroizing::new([0u8; 32]);
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+        .hash_password_into(password.as_bytes(), salt, out.as_mut())
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    Ok(out)
+}
+
+fn nonce(prefix: &[u8; 19], counter: u32, last: bool) -> [u8; 24] {
+    let mut n = [0u8; 24];
+    n[..19].copy_from_slice(prefix);
+    n[19..23].copy_from_slice(&counter.to_be_bytes());
+    n[23] = last as u8;
+    n
+}
+
+struct Sealer<W: Write> {
+    inner: W,
+    cipher: XChaCha20Poly1305,
+    prefix: [u8; 19],
+    aad: Vec<u8>,
+    counter: u32,
+    buf: Vec<u8>,
+}
+
+impl<W: Write> Sealer<W> {
+    fn create(mut inner: W, password: &str) -> AppResult<Self> {
+        let salt = random::<16>();
+        let prefix = random::<19>();
+        let mut header = Vec::with_capacity(HEADER_LEN);
+        header.extend_from_slice(MAGIC);
+        header.extend_from_slice(&FORMAT.to_le_bytes());
+        header.extend_from_slice(&COST.0.to_le_bytes());
+        header.extend_from_slice(&COST.1.to_le_bytes());
+        header.extend_from_slice(&COST.2.to_le_bytes());
+        header.extend_from_slice(&salt);
+        header.extend_from_slice(&prefix);
+        inner.write_all(&header)?;
+        let key = derive(password, &salt, COST)?;
+        Ok(Self { inner, cipher: XChaCha20Poly1305::new(key.as_ref().into()), prefix, aad: header, counter: 0, buf: Vec::with_capacity(CHUNK * 2) })
+    }
+
+    fn seal(&mut self, len: usize, last: bool) -> io::Result<()> {
+        let n = nonce(&self.prefix, self.counter, last);
+        let ct = self
+            .cipher
+            .encrypt(XNonce::from_slice(&n), Payload { msg: &self.buf[..len], aad: &self.aad })
+            .map_err(|_| io::Error::other("engram-encrypt"))?;
+        self.inner.write_all(&ct)?;
+        self.buf.drain(..len);
+        self.counter = self.counter.checked_add(1).ok_or_else(|| io::Error::other("engram-too-large"))?;
+        Ok(())
+    }
+
+    fn finish(mut self) -> io::Result<W> {
+        let len = self.buf.len();
+        self.seal(len, true)?;
+        self.inner.flush()?;
+        Ok(self.inner)
+    }
+}
+
+impl<W: Write> Write for Sealer<W> {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        if CANCEL.load(Ordering::Relaxed) {
+            return Err(cancelled());
+        }
+        self.buf.extend_from_slice(data);
+        while self.buf.len() > CHUNK {
+            self.seal(CHUNK, false)?;
+        }
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+struct Opener<R: Read> {
+    inner: R,
+    cipher: XChaCha20Poly1305,
+    prefix: [u8; 19],
+    aad: Vec<u8>,
+    counter: u32,
+    plain: Vec<u8>,
+    pos: usize,
+    ahead: Option<Vec<u8>>,
+    done: bool,
+}
+
+fn read_full<R: Read>(r: &mut R, want: usize) -> io::Result<Vec<u8>> {
+    let mut out = vec![0u8; want];
+    let mut got = 0;
+    while got < want {
+        let n = r.read(&mut out[got..])?;
+        if n == 0 {
+            break;
+        }
+        got += n;
+    }
+    out.truncate(got);
+    Ok(out)
+}
+
+impl<R: Read> Opener<R> {
+    fn open(mut inner: R, password: &str) -> AppResult<Self> {
+        let header = read_full(&mut inner, HEADER_LEN).map_err(AppError::Io)?;
+        if header.len() != HEADER_LEN || &header[..8] != MAGIC {
+            return Err(AppError::Validation(crate::t!("core.engram.not_engram")));
+        }
+        let format = u16::from_le_bytes([header[8], header[9]]);
+        if format > FORMAT {
+            return Err(AppError::Validation(crate::t!("core.engram.too_new")));
+        }
+        let word = |i: usize| u32::from_le_bytes([header[i], header[i + 1], header[i + 2], header[i + 3]]);
+        let cost = (word(10), word(14), word(18));
+        if cost.0 > MAX_COST_MEMORY || cost.1 > MAX_COST_PASSES || cost.2 > MAX_COST_LANES {
+            return Err(AppError::Validation(crate::t!("core.engram.corrupt")));
+        }
+        let mut prefix = [0u8; 19];
+        prefix.copy_from_slice(&header[38..57]);
+        let key = derive(password, &header[22..38], cost)?;
+        Ok(Self { inner, cipher: XChaCha20Poly1305::new(key.as_ref().into()), prefix, aad: header, counter: 0, plain: Vec::new(), pos: 0, ahead: None, done: false })
+    }
+
+    fn fill(&mut self) -> io::Result<()> {
+        let current = match self.ahead.take() {
+            Some(c) => c,
+            None => read_full(&mut self.inner, CHUNK + TAG)?,
+        };
+        if current.len() < TAG {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "engram-corrupt"));
+        }
+        let next = read_full(&mut self.inner, CHUNK + TAG)?;
+        let last = next.is_empty();
+        if !last && current.len() != CHUNK + TAG {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "engram-corrupt"));
+        }
+        let n = nonce(&self.prefix, self.counter, last);
+        let plain = self.cipher.decrypt(XNonce::from_slice(&n), Payload { msg: &current, aad: &self.aad }).map_err(|_| {
+            let reason = if self.counter == 0 { "engram-password" } else { "engram-corrupt" };
+            io::Error::new(io::ErrorKind::InvalidData, reason)
+        })?;
+        self.counter += 1;
+        self.plain = plain;
+        self.pos = 0;
+        self.done = last;
+        if !last {
+            self.ahead = Some(next);
+        }
+        Ok(())
+    }
+}
+
+impl<R: Read> Read for Opener<R> {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        if CANCEL.load(Ordering::Relaxed) {
+            return Err(cancelled());
+        }
+        while self.pos >= self.plain.len() {
+            if self.done {
+                return Ok(0);
+            }
+            self.fill()?;
+        }
+        let n = out.len().min(self.plain.len() - self.pos);
+        out[..n].copy_from_slice(&self.plain[self.pos..self.pos + n]);
+        self.pos += n;
+        Ok(n)
+    }
+}
+
+struct Meter<'a> {
+    done: u64,
+    total: u64,
+    last: Instant,
+    report: &'a dyn Fn(u64, u64),
+}
+
+impl Meter<'_> {
+    fn add(&mut self, n: u64) {
+        self.done += n;
+        if self.last.elapsed() >= Duration::from_millis(150) {
+            self.last = Instant::now();
+            (self.report)(self.done.min(self.total), self.total);
+        }
+    }
+}
+
+struct Counted<'a, 'b, R: Read> {
+    inner: R,
+    meter: &'a mut Meter<'b>,
+}
+
+impl<R: Read> Read for Counted<'_, '_, R> {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        if CANCEL.load(Ordering::Relaxed) {
+            return Err(cancelled());
+        }
+        let n = self.inner.read(out)?;
+        self.meter.add(n as u64);
+        Ok(n)
+    }
+}
+
+fn temp_dir(users_root: &Path, tag: &str) -> AppResult<PathBuf> {
+    let dir = users_root.join(format!(".engram-{tag}-{}", hex::encode(random::<6>())));
+    fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
+fn skip(rel: &Path, path: &Path) -> bool {
+    let mut parts = rel.components();
+    let first = parts.next().map(|c| c.as_os_str().to_string_lossy().into_owned()).unwrap_or_default();
+    if parts.next().is_none() && SKIP_ROOT.contains(&first.as_str()) {
+        return true;
+    }
+    if first == "bifrost" {
+        return true;
+    }
+    rel.as_os_str() == "data.db" && fs::metadata(path).map(|m| m.len() == 0).unwrap_or(false)
+}
+
+fn snapshot_tree(root: &Path, dest: &Path) -> AppResult<(u64, u64)> {
+    let mut bytes = 0u64;
+    let mut files = 0u64;
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            let rel = path.strip_prefix(root).map_err(|_| AppError::Internal(crate::t!("core.engram.path_unresolved")))?.to_path_buf();
+            if skip(&rel, &path) {
+                continue;
+            }
+            let kind = entry.file_type()?;
+            if kind.is_symlink() {
+                continue;
+            }
+            let target = dest.join(&rel);
+            if kind.is_dir() {
+                fs::create_dir_all(&target)?;
+                stack.push(path);
+            } else if kind.is_file() {
+                if let Some(parent) = target.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                if fs::hard_link(&path, &target).is_err() {
+                    fs::copy(&path, &target)?;
+                }
+                bytes += fs::metadata(&target)?.len();
+                files += 1;
+            }
+        }
+    }
+    Ok((bytes, files))
+}
+
+fn list_files(root: &Path) -> AppResult<Vec<(PathBuf, u64)>> {
+    let mut out = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir)? {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                stack.push(entry.path());
+            } else if kind.is_file() {
+                let path = entry.path();
+                let rel = path.strip_prefix(root).map_err(|_| AppError::Internal(crate::t!("core.engram.path_unresolved")))?.to_path_buf();
+                out.push((rel, entry.metadata()?.len()));
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+fn stats_of(conn: &Connection, bytes: u64, files: u64) -> AppResult<Stats> {
+    let count = |sql: &str| -> AppResult<i64> { Ok(conn.query_row(sql, [], |r| r.get::<_, i64>(0))?) };
+    Ok(Stats {
+        answers: count("SELECT COUNT(*) FROM answers")?,
+        memories: count("SELECT COUNT(*) FROM memories")?,
+        writings: count("SELECT COUNT(*) FROM writings")?,
+        experiences: count("SELECT COUNT(*) FROM experiences")?,
+        photos: count("SELECT COUNT(*) FROM photos")?,
+        chats: count("SELECT COUNT(*) FROM chat_sessions")?,
+        voice: count("SELECT COUNT(*) FROM voice_clone")? > 0,
+        face: count("SELECT COUNT(*) FROM face_clone")? > 0,
+        bytes,
+        files,
+    })
+}
+
+fn tree_size(root: &Path) -> AppResult<(u64, u64)> {
+    let mut bytes = 0u64;
+    let mut files = 0u64;
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            let rel = path.strip_prefix(root).map_err(|_| AppError::Internal(crate::t!("core.engram.path_unresolved")))?.to_path_buf();
+            if skip(&rel, &path) {
+                continue;
+            }
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                stack.push(path);
+            } else if kind.is_file() {
+                bytes += entry.metadata()?.len();
+                files += 1;
+            }
+        }
+    }
+    Ok((bytes, files))
+}
+
+fn append_file<W: Write>(builder: &mut tar::Builder<W>, name: &str, path: &Path, len: u64, meter: &mut Meter<'_>) -> AppResult<()> {
+    let mut header = tar::Header::new_gnu();
+    header.set_size(len);
+    header.set_mode(0o600);
+    header.set_mtime(0);
+    header.set_entry_type(tar::EntryType::Regular);
+    let file = File::open(path)?;
+    let reader = Counted { inner: BufReader::with_capacity(1 << 20, file).take(len), meter };
+    builder.append_data(&mut header, name, reader).map_err(map_io)?;
+    Ok(())
+}
+
+pub fn export(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Progress)) -> AppResult<()> {
+    let _busy = Busy::take()?;
+    let data = state.active_data()?;
+    let profile_id = data.profile_id.clone();
+    state.unlock(&profile_id, password, now_ms())?;
+    let (profile, creds) = {
+        let conn = state.registry_conn()?;
+        let profile = profiles::get(&conn, &profile_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))?;
+        let creds = profiles::credentials(&conn, &profile_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.engram.key_missing")))?;
+        (profile, creds)
+    };
+    report(Progress { op: "export", phase: "prepare", done: 0, total: 0 });
+    let root = state.users_root.join(&profile_id);
+    let work = temp_dir(&state.users_root, "export")?;
+    let result = (|| -> AppResult<()> {
+        let db_path = work.join("profile.db");
+        let files_root = work.join("files");
+        fs::create_dir_all(&files_root)?;
+        let (file_bytes, file_count) = {
+            let conn = data.conn()?;
+            conn.execute("VACUUM INTO ?1", params![db_path.to_string_lossy()])?;
+            snapshot_tree(&root, &files_root)?
+        };
+        let db_version: i64 = {
+            let snap = Connection::open_with_flags(&db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            snap.pragma_query_value(None, "user_version", |r| r.get(0))?
+        };
+        let db_len = fs::metadata(&db_path)?.len();
+        let stats = {
+            let snap = Connection::open_with_flags(&db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            stats_of(&snap, file_bytes + db_len, file_count)?
+        };
+        let manifest = Manifest {
+            format: FORMAT,
+            app_version: crate::VERSION.into(),
+            db_version,
+            exported_at: now_ms(),
+            profile_id: profile.id.clone(),
+            name: profile.display_name.clone(),
+            birth_date: profile.birth_date.clone(),
+            created_at: profile.created_at,
+            credentials: SealedHex { kdf: creds.kdf.clone(), salt: hex::encode(&creds.sealed.salt), nonce: hex::encode(&creds.sealed.nonce), wrapped: hex::encode(&creds.sealed.wrapped) },
+            stats: stats.clone(),
+            language: Some(profile.language.clone()),
+        };
+        if let Some(free) = path.parent().and_then(crate::fetch::free_space) {
+            if free < stats.bytes + (64 << 20) {
+                return Err(AppError::Validation(crate::t!("core.engram.export_no_space")));
+            }
+        }
+        let partial = path.with_extension(format!("{EXTENSION}.partial"));
+        let written = (|| -> AppResult<()> {
+            let file = BufWriter::with_capacity(1 << 20, File::create(&partial)?);
+            let sealer = Sealer::create(file, password)?;
+            let mut zip = zstd::stream::write::Encoder::new(sealer, 3).map_err(map_io)?;
+            let total = stats.bytes;
+            let tick = |done: u64, total: u64| report(Progress { op: "export", phase: "write", done, total });
+            let mut meter = Meter { done: 0, total, last: Instant::now(), report: &tick };
+            {
+                let mut builder = tar::Builder::new(&mut zip);
+                let json = serde_json::to_vec(&manifest).map_err(|e| AppError::Internal(e.to_string()))?;
+                let mut header = tar::Header::new_gnu();
+                header.set_size(json.len() as u64);
+                header.set_mode(0o600);
+                header.set_entry_type(tar::EntryType::Regular);
+                builder.append_data(&mut header, "manifest.json", json.as_slice()).map_err(map_io)?;
+                append_file(&mut builder, "profile.db", &db_path, db_len, &mut meter)?;
+                for (rel, len) in list_files(&files_root)? {
+                    let name = format!("files/{}", rel.to_string_lossy().replace('\\', "/"));
+                    append_file(&mut builder, &name, &files_root.join(&rel), len, &mut meter)?;
+                }
+                builder.finish().map_err(map_io)?;
+            }
+            let sealer = zip.finish().map_err(map_io)?;
+            let mut file = sealer.finish().map_err(map_io)?;
+            file.flush()?;
+            file.get_ref().sync_all()?;
+            report(Progress { op: "export", phase: "finish", done: total, total });
+            Ok(())
+        })();
+        if let Err(e) = written {
+            let _ = fs::remove_file(&partial);
+            return Err(e);
+        }
+        fs::rename(&partial, path)?;
+        {
+            let conn = data.conn()?;
+            crate::db::set_setting(&conn, "engram.last_export", &now_ms().to_string())?;
+        }
+        state.search.brain_changed();
+        Ok(())
+    })();
+    let _ = fs::remove_dir_all(&work);
+    result
+}
+
+fn read_manifest<R: Read>(entries: &mut tar::Entries<'_, R>) -> AppResult<Manifest> {
+    let mut first = entries.next().ok_or_else(|| AppError::Validation(crate::t!("core.engram.empty")))?.map_err(map_io)?;
+    if first.path().map_err(map_io)?.as_os_str() != "manifest.json" {
+        return Err(AppError::Validation(crate::t!("core.engram.corrupt")));
+    }
+    if first.header().entry_size().map_err(map_io)? > MAX_MANIFEST_BYTES {
+        return Err(AppError::Validation(crate::t!("core.engram.corrupt")));
+    }
+    let mut json = Vec::new();
+    (&mut first).take(MAX_MANIFEST_BYTES).read_to_end(&mut json).map_err(map_io)?;
+    let mut manifest: Manifest = serde_json::from_slice(&json).map_err(|_| AppError::Validation(crate::t!("core.engram.corrupt")))?;
+    if manifest.format > FORMAT || manifest.db_version > crate::db::latest_version() {
+        return Err(AppError::Validation(crate::t!("core.engram.too_new")));
+    }
+    if !profiles::is_valid_id(&manifest.profile_id) {
+        return Err(AppError::Validation(crate::t!("core.engram.corrupt")));
+    }
+    manifest.name = profiles::normalize_name(&manifest.name).map_err(|_| AppError::Validation(crate::t!("core.engram.corrupt")))?;
+    manifest.birth_date = manifest.birth_date.filter(|date| crate::memory::validate_birth_date(date).is_ok());
+    Ok(manifest)
+}
+
+fn sealed_of(m: &Manifest) -> AppResult<crate::vault::Sealed> {
+    let bad = |_| AppError::Validation(crate::t!("core.engram.corrupt"));
+    Ok(crate::vault::Sealed {
+        salt: hex::decode(&m.credentials.salt).map_err(bad)?,
+        nonce: hex::decode(&m.credentials.nonce).map_err(bad)?,
+        wrapped: hex::decode(&m.credentials.wrapped).map_err(bad)?,
+    })
+}
+
+type Archive = tar::Archive<zstd::stream::read::Decoder<'static, BufReader<Opener<BufReader<File>>>>>;
+
+fn open_archive(path: &Path, password: &str) -> AppResult<Archive> {
+    let file = File::open(path).map_err(|_| AppError::Validation(crate::t!("core.engram.open_failed")))?;
+    let opener = Opener::open(BufReader::with_capacity(1 << 20, file), password).map_err(|e| match e {
+        AppError::Io(err) => map_io(err),
+        other => other,
+    })?;
+    let decoder = zstd::stream::read::Decoder::new(opener).map_err(map_io)?;
+    Ok(tar::Archive::new(decoder))
+}
+
+fn conflict_of(state: &AppState, m: &Manifest, password: &str) -> AppResult<Option<Conflict>> {
+    let conn = state.registry_conn()?;
+    let Some(local) = profiles::get(&conn, &m.profile_id)? else { return Ok(None) };
+    let can_replace = match profiles::credentials(&conn, &m.profile_id)? {
+        Some(c) => crate::vault::open(&m.profile_id, password, &c.kdf, &c.sealed)?.is_some(),
+        None => false,
+    };
+    Ok(Some(Conflict { profile_id: local.id, name: local.display_name, can_replace }))
+}
+
+pub fn inspect(state: &AppState, path: &Path, password: &str) -> AppResult<Preview> {
+    let file_bytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    let mut archive = open_archive(path, password)?;
+    let mut entries = archive.entries().map_err(map_io)?;
+    let manifest = read_manifest(&mut entries)?;
+    let conflict = conflict_of(state, &manifest, password)?;
+    Ok(Preview { name: manifest.name, birth_date: manifest.birth_date, exported_at: manifest.exported_at, app_version: manifest.app_version, stats: manifest.stats, file_bytes, conflict })
+}
+
+fn safe_rel(path: &Path) -> Option<PathBuf> {
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            Component::Normal(p) => out.push(p),
+            _ => return None,
+        }
+    }
+    if out.as_os_str().is_empty() {
+        None
+    } else {
+        Some(out)
+    }
+}
+
+fn unique_name(conn: &Connection, base: &str) -> AppResult<String> {
+    if !profiles::name_taken(conn, base)? {
+        return Ok(base.to_string());
+    }
+    let base: String = base.chars().take(profiles::MAX_NAME_CHARS - 8).collect();
+    for n in 2..1000 {
+        let candidate = format!("{base} ({n})");
+        if !profiles::name_taken(conn, &candidate)? {
+            return Ok(candidate);
+        }
+    }
+    Err(AppError::Validation(crate::t!("core.engram.no_free_name")))
+}
+
+fn corrupt() -> AppError {
+    AppError::Validation(crate::t!("core.engram.corrupt"))
+}
+
+fn verify_database(path: &Path) -> AppResult<()> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
+    conn.pragma_update(None, "trusted_schema", "OFF")?;
+    let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    let active: i64 = conn.query_row("SELECT COUNT(*) FROM sqlite_master WHERE type IN ('trigger', 'view')", [], |r| r.get(0))?;
+    let integrity: String = conn.query_row("PRAGMA integrity_check(1)", [], |r| r.get(0))?;
+    if version > crate::db::latest_version() || active > 0 || integrity != "ok" {
+        return Err(corrupt());
+    }
+    Ok(())
+}
+
+pub fn import(state: &AppState, path: &Path, password: &str, mode: &str, report: &dyn Fn(Progress)) -> AppResult<Profile> {
+    let _busy = Busy::take()?;
+    report(Progress { op: "import", phase: "prepare", done: 0, total: 0 });
+    let mut archive = open_archive(path, password)?;
+    let mut entries = archive.entries().map_err(map_io)?;
+    let manifest = read_manifest(&mut entries)?;
+    let conflict = conflict_of(state, &manifest, password)?;
+    let replace = match (&conflict, mode) {
+        (None, _) => false,
+        (Some(c), "replace") if c.can_replace => true,
+        (Some(_), "replace") => return Err(AppError::Validation(crate::t!("core.engram.replace_password_mismatch"))),
+        (Some(_), "copy") => false,
+        (Some(_), _) => return Err(AppError::Validation(crate::t!("core.engram.conflict_choose"))),
+    };
+    if let Some(free) = crate::fetch::free_space(&state.users_root) {
+        if free < manifest.stats.bytes.saturating_add(IMPORT_HEADROOM) {
+            return Err(AppError::Validation(crate::t!("core.engram.import_no_space")));
+        }
+    }
+    let work = temp_dir(&state.users_root, "import")?;
+    let result = (|| -> AppResult<Profile> {
+        let root = work.join("root");
+        fs::create_dir_all(&root)?;
+        let tick = |done: u64, total: u64| report(Progress { op: "import", phase: "read", done, total });
+        let mut meter = Meter { done: 0, total: manifest.stats.bytes, last: Instant::now(), report: &tick };
+        let mut budget = manifest.stats.bytes.saturating_add(IMPORT_HEADROOM);
+        let mut files_left = manifest.stats.files;
+        let mut written = std::collections::HashSet::new();
+        for entry in entries {
+            let mut entry = entry.map_err(map_io)?;
+            let name = entry.path().map_err(map_io)?.into_owned();
+            let target = if name.as_os_str() == "profile.db" {
+                root.join("blackshard.db")
+            } else if let Ok(rest) = name.strip_prefix("files") {
+                let rel = safe_rel(rest).ok_or_else(corrupt)?;
+                if SKIP_ROOT.contains(&rel.to_string_lossy().as_ref()) {
+                    return Err(corrupt());
+                }
+                if !entry.header().entry_type().is_file() {
+                    continue;
+                }
+                files_left = files_left.checked_sub(1).ok_or_else(corrupt)?;
+                root.join(rel)
+            } else {
+                return Err(corrupt());
+            };
+            if !entry.header().entry_type().is_file() || !written.insert(target.clone()) {
+                return Err(corrupt());
+            }
+            let size = entry.header().entry_size().map_err(map_io)?;
+            budget = budget.checked_sub(size).ok_or_else(corrupt)?;
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let mut out = BufWriter::with_capacity(1 << 20, File::create(&target)?);
+            let copied = io::copy(&mut Counted { inner: (&mut entry).take(size), meter: &mut meter }, &mut out).map_err(map_io)?;
+            out.flush()?;
+            if copied != size {
+                return Err(corrupt());
+            }
+        }
+        let database = root.join("blackshard.db");
+        if !written.contains(&database) {
+            return Err(corrupt());
+        }
+        verify_database(&database)?;
+        report(Progress { op: "import", phase: "finish", done: manifest.stats.bytes, total: manifest.stats.bytes });
+        let sealed = sealed_of(&manifest)?;
+        let vault = crate::vault::open(&manifest.profile_id, password, &manifest.credentials.kdf, &sealed)?
+            .ok_or_else(|| AppError::Validation(crate::t!("core.engram.wrong_password")))?;
+        let keep_id = conflict.is_none() || replace;
+        let id = if keep_id { manifest.profile_id.clone() } else { hex::encode(random::<16>()) };
+        let (kdf, sealed) = if keep_id {
+            (manifest.credentials.kdf.clone(), sealed)
+        } else {
+            let moved = vault.rebind(&id);
+            {
+                let conn = Connection::open(&database)?;
+                vault.move_secrets(&conn, &moved)?;
+            }
+            (crate::vault::KDF.to_string(), moved.reseal(password)?)
+        };
+        if replace {
+            if state.active_profile_id()?.as_deref() == Some(id.as_str()) {
+                state.sign_out()?;
+            }
+            state.delete_profile(&id, password, now_ms())?;
+        }
+        let name = {
+            let conn = state.registry_conn()?;
+            unique_name(&conn, &manifest.name)?
+        };
+        let dest = state.users_root.join(&id);
+        if dest.exists() {
+            return Err(AppError::Validation(crate::t!("core.engram.folder_exists")));
+        }
+        fs::rename(&root, &dest)?;
+        let inserted = {
+            let conn = state.registry_conn()?;
+            profiles::insert(
+                &conn,
+                &profiles::NewProfile {
+                    id: &id,
+                    display_name: &name,
+                    birth_date: manifest.birth_date.as_deref(),
+                    created_at: manifest.created_at,
+                    kdf: &kdf,
+                    sealed: &sealed,
+                    language: manifest.language.as_deref().map(crate::i18n::parse_or_default).unwrap_or_else(crate::i18n::current),
+                },
+            )
+        };
+        if let Err(e) = inserted {
+            let _ = fs::remove_dir_all(&dest);
+            return Err(e);
+        }
+        state.search.profiles_changed();
+        let conn = state.registry_conn()?;
+        profiles::get(&conn, &id)?.ok_or_else(|| AppError::Internal(crate::t!("core.engram.imported_missing")))
+    })();
+    let _ = fs::remove_dir_all(&work);
+    result
+}
+
+pub fn sweep_temp(users_root: &Path) {
+    if let Ok(entries) = fs::read_dir(users_root) {
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().starts_with(".engram-") {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+}
+
+pub fn estimate(data: &UserData, root: &Path) -> AppResult<Estimate> {
+    let (bytes, files) = tree_size(root)?;
+    let db = fs::metadata(root.join("blackshard.db")).map(|m| m.len()).unwrap_or(0);
+    let last_export = crate::db::get_setting(&*data.conn()?, "engram.last_export")?.and_then(|v| v.parse().ok());
+    Ok(Estimate { bytes: bytes + db, files, last_export })
+}
+
+pub fn cancel() {
+    if BUSY.load(Ordering::SeqCst) {
+        CANCEL.store(true, Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn export_then_import_as_copy_keeps_everything() {
+        let _serial = crate::state::lock(&SERIAL);
+        let dir = std::env::temp_dir().join(format!("bs-engram-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let state = AppState::open(dir.join("app")).unwrap();
+        let password = "engram-şifre-1";
+        let profile = state.create_profile("Elif Aksoy", "1990-05-14", password, crate::i18n::Lang::Tr, 1).unwrap();
+        state.sign_in(&profile.id, password, 2).unwrap();
+        {
+            let data = state.active_data().unwrap();
+            let conn = data.conn().unwrap();
+            crate::db::set_manual_text(&conn, "C01-001", "Adım Elif.", 2, 3).unwrap();
+            data.vault.put(&conn, "openrouter", "sk-gizli").unwrap();
+            let photo = "ab".repeat(16);
+            fs::write(data.photos_dir.join(format!("{photo}.png")), b"png-bytes").unwrap();
+            let file_name = format!("{photo}.png");
+            let file = crate::db::PhotoFile { id: &photo, file_name: &file_name, mime: "image/png", byte_size: 9 };
+            crate::db::insert_standalone_photo(&conn, &file, Some("Bodrum"), Some("2019-08-14"), 3).unwrap();
+            fs::create_dir_all(data.voice_dir.join("samples")).unwrap();
+            fs::write(data.voice_dir.join("reference.wav"), vec![7u8; CHUNK + 333]).unwrap();
+        }
+        let file = dir.join("elif.blackshard");
+        assert!(export(&state, &file, "yanlış-şifre-9", &|_| {}).is_err());
+        export(&state, &file, password, &|_| {}).unwrap();
+        let preview = inspect(&state, &file, password).unwrap();
+        assert_eq!((preview.stats.answers, preview.stats.photos), (1, 1));
+        assert!(preview.conflict.as_ref().map(|c| c.can_replace).unwrap_or(false));
+        assert!(inspect(&state, &file, "yanlış-şifre-9").is_err());
+        assert!(import(&state, &file, password, "", &|_| {}).is_err());
+        let copy = import(&state, &file, password, "copy", &|_| {}).unwrap();
+        assert_ne!(copy.id, profile.id);
+        assert_eq!(copy.display_name, "Elif Aksoy (2)");
+        state.sign_in(&copy.id, password, 4).unwrap();
+        let data = state.active_data().unwrap();
+        let conn = data.conn().unwrap();
+        let text: String = conn.query_row("SELECT COALESCE(edited_text, raw_text) FROM answers WHERE question_id = 'C01-001'", [], |r| r.get(0)).unwrap();
+        assert_eq!(text, "Adım Elif.");
+        assert_eq!(data.vault.get(&conn, "openrouter").unwrap().unwrap().as_str(), "sk-gizli");
+        assert_eq!(fs::read(data.photos_dir.join(format!("{}.png", "ab".repeat(16)))).unwrap(), b"png-bytes");
+        assert_eq!(fs::read(data.voice_dir.join("reference.wav")).unwrap().len(), CHUNK + 333);
+        drop(conn);
+        drop(data);
+        state.sign_out().unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn import_rejects_entries_that_escape_the_profile() {
+        let _serial = crate::state::lock(&SERIAL);
+        let dir = std::env::temp_dir().join(format!("bs-engram-evil-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let state = AppState::open(dir.join("app")).unwrap();
+        let password = "engram-şifre-1";
+        let manifest = Manifest {
+            format: FORMAT,
+            app_version: "1.0.0".into(),
+            db_version: 1,
+            exported_at: 1,
+            profile_id: "ab".repeat(16),
+            name: "Kötü".into(),
+            birth_date: None,
+            created_at: 1,
+            credentials: SealedHex { kdf: crate::vault::KDF.into(), salt: String::new(), nonce: String::new(), wrapped: String::new() },
+            stats: Stats { answers: 0, memories: 0, writings: 0, experiences: 0, photos: 0, chats: 0, voice: false, face: false, bytes: 8, files: 1 },
+            language: None,
+        };
+        let file = dir.join("evil.blackshard");
+        {
+            let sealer = Sealer::create(File::create(&file).unwrap(), password).unwrap();
+            let mut zip = zstd::stream::write::Encoder::new(sealer, 1).unwrap();
+            {
+                let mut builder = tar::Builder::new(&mut zip);
+                let json = serde_json::to_vec(&manifest).unwrap();
+                let mut header = tar::Header::new_gnu();
+                header.set_size(json.len() as u64);
+                builder.append_data(&mut header, "manifest.json", json.as_slice()).unwrap();
+                let mut header = tar::Header::new_old();
+                let name = b"files/../../evil.txt";
+                header.as_old_mut().name[..name.len()].copy_from_slice(name);
+                header.set_size(4);
+                header.set_entry_type(tar::EntryType::Regular);
+                header.set_cksum();
+                builder.append(&header, &b"evil"[..]).unwrap();
+                builder.finish().unwrap();
+            }
+            zip.finish().unwrap().finish().unwrap();
+        }
+        assert!(import(&state, &file, password, "", &|_| {}).is_err());
+        assert!(!dir.join("app").join("evil.txt").exists() && !dir.join("evil.txt").exists());
+        assert!(state.list_profiles().unwrap().is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sealed_stream_roundtrip_detects_password_truncation_and_tampering() {
+        for size in [0usize, 17, CHUNK, CHUNK + 1, 3 * CHUNK + 5] {
+            let plain: Vec<u8> = (0..size).map(|i| (i * 31 % 251) as u8).collect();
+            let mut sealer = Sealer::create(Vec::new(), "doğru-şifre-1").unwrap();
+            sealer.write_all(&plain).unwrap();
+            let sealed = sealer.finish().unwrap();
+            let mut back = Vec::new();
+            Opener::open(sealed.as_slice(), "doğru-şifre-1").unwrap().read_to_end(&mut back).unwrap();
+            assert_eq!(back, plain);
+            let wrong = Opener::open(sealed.as_slice(), "yanlış-şifre").unwrap().read_to_end(&mut Vec::new()).unwrap_err();
+            assert_eq!(wrong.to_string(), "engram-password");
+            if size > CHUNK {
+                let cut = &sealed[..HEADER_LEN + CHUNK + TAG];
+                assert!(Opener::open(cut, "doğru-şifre-1").unwrap().read_to_end(&mut Vec::new()).is_err());
+                let mut flipped = sealed.clone();
+                let last = flipped.len() - 1;
+                flipped[last] ^= 1;
+                assert!(Opener::open(flipped.as_slice(), "doğru-şifre-1").unwrap().read_to_end(&mut Vec::new()).is_err());
+            }
+        }
+    }
+}

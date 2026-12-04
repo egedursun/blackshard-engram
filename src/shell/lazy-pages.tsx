@@ -1,0 +1,44 @@
+import { lazy, useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+
+import { t } from "@/i18n";
+
+const loaders = {
+  overview: () => import("@/pages/overview-page").then((m) => ({ default: m.OverviewPage })),
+  chat: () => import("@/pages/chat-page").then((m) => ({ default: m.ChatPage })),
+  questions: () => import("@/pages/questions-page").then((m) => ({ default: m.QuestionsPage })),
+  memories: () => import("@/pages/memories-page").then((m) => ({ default: m.MemoriesPage })),
+  experiences: () => import("@/pages/experiences-page").then((m) => ({ default: m.ExperiencesPage })),
+  writings: () => import("@/pages/writings-page").then((m) => ({ default: m.WritingsPage })),
+  gallery: () => import("@/pages/gallery-page").then((m) => ({ default: m.GalleryPage })),
+  voice: () => import("@/pages/voice-page").then((m) => ({ default: m.VoicePage })),
+  face: () => import("@/pages/face-page").then((m) => ({ default: m.FacePage })),
+};
+
+export const OverviewPage = lazy(loaders.overview);
+export const ChatPage = lazy(loaders.chat);
+export const QuestionsPage = lazy(loaders.questions);
+export const MemoriesPage = lazy(loaders.memories);
+export const ExperiencesPage = lazy(loaders.experiences);
+export const WritingsPage = lazy(loaders.writings);
+export const GalleryPage = lazy(loaders.gallery);
+export const VoicePage = lazy(loaders.voice);
+export const FacePage = lazy(loaders.face);
+
+export function preloadPages() {
+  for (const load of Object.values(loaders)) void load().catch(() => undefined);
+}
+
+export function PageFallback() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setVisible(true), 200);
+    return () => window.clearTimeout(id);
+  }, []);
+  return (
+    <div role="status" className="grid min-h-0 flex-1 place-items-center">
+      {visible && <Loader2 className="size-6 animate-spin text-brand-cyan" aria-hidden="true" />}
+      <span className="sr-only">{t.common.loading}</span>
+    </div>
+  );
+}

@@ -1,0 +1,229 @@
+mod audio;
+mod commands;
+mod db;
+mod memory;
+mod error;
+mod photo;
+mod model;
+mod profiles;
+mod state;
+mod transcribe;
+mod user_data;
+mod writing;
+mod extract;
+mod voice;
+mod tts_engine;
+mod face;
+mod search;
+mod fetch;
+mod procs;
+mod vision;
+mod chat;
+mod vault;
+mod tools;
+mod experience;
+mod brain;
+mod engram;
+mod onnx;
+mod legacy;
+#[cfg(test)]
+mod persona_seed;
+pub mod i18n;
+
+pub const VERSION: &str = env!("BLACKSHARD_VERSION");
+
+use tauri::Manager;
+
+use state::AppState;
+
+pub fn run() {
+    legacy::migrate();
+    tools::remote::crypto();
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            #[cfg(target_os = "linux")]
+            enable_linux_microphone(app)?;
+            let data_dir = app.path().app_data_dir()?;
+            let state = AppState::open(data_dir.clone())?;
+            let resources = app.path().resource_dir()?.join("search");
+            let paths = search::Paths::new(&state.models_dir, resources, &data_dir);
+            let vision_layout = vision::Layout::new(&state.models_dir);
+            let registry_state = state.clone();
+            let lister: search::ProfileLister = std::sync::Arc::new(move || registry_state.list_profiles().ok().map(|p| p.into_iter().map(|p| p.id).collect()));
+            state.tools.configure(app.handle().clone(), paths.engine.clone());
+            state.search.start(app.handle().clone(), paths, vision_layout, lister);
+            app.manage(state);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::account::list_profiles,
+            commands::account::create_profile,
+            commands::account::set_ui_language,
+            commands::account::set_profile_language,
+            commands::account::sign_in,
+            commands::account::change_password,
+            commands::account::sign_out,
+            commands::account::delete_profile,
+            commands::account::active_profile,
+            commands::account::update_birth_date,
+            commands::speech::model_status,
+            commands::speech::download_model,
+            commands::speech::download_stop,
+            commands::speech::transcribe_clip,
+            commands::answers::list_answers,
+            commands::answers::save_recording,
+            commands::answers::transcribe_answer,
+            commands::answers::save_edit,
+            commands::answers::save_answer_text,
+            commands::answers::remove_answer_audio,
+            commands::answers::delete_answer,
+            commands::answers::recording_file,
+            commands::answers::recording_peaks,
+            commands::memories::list_memories,
+            commands::memories::memory_save_recording,
+            commands::memories::memory_transcribe,
+            commands::memories::memory_save_edit,
+            commands::memories::memory_save_text,
+            commands::memories::memory_remove_audio,
+            commands::memories::memory_delete,
+            commands::memories::memory_recording_file,
+            commands::memories::memory_recording_peaks,
+            commands::photos::list_photos,
+            commands::photos::save_photo,
+            commands::photos::update_photo_caption,
+            commands::photos::update_photo_date,
+            commands::photos::delete_photo,
+            commands::writings::list_writings,
+            commands::writings::create_writing,
+            commands::writings::update_writing,
+            commands::writings::delete_writing,
+            commands::writings::import_formats,
+            commands::writings::extract_file,
+            commands::voice::voice_model_status,
+            commands::voice::download_voice_model,
+            commands::voice::get_voice_clone,
+            commands::voice::save_voice_clone_recording,
+            commands::voice::create_voice_clone_from_entry,
+            commands::voice::delete_voice_clone,
+            commands::voice::list_voice_samples,
+            commands::voice::synthesize_voice,
+            commands::voice::cancel_voice,
+            commands::voice::delete_voice_sample,
+            commands::voice::voice_audio_peaks,
+            commands::face::face_status,
+            commands::face::face_install,
+            commands::face::get_face_clone,
+            commands::face::create_face_clone,
+            commands::face::delete_face_clone,
+            commands::face::face_expressions,
+            commands::face::cancel_face,
+            commands::search::search_status,
+            commands::search::search_retry,
+            commands::search::brain_stats,
+            commands::chat::chat_settings_get,
+            commands::chat::chat_settings_set,
+            commands::chat::chat_list_sessions,
+            commands::chat::chat_create_session,
+            commands::chat::chat_rename_session,
+            commands::chat::chat_delete_session,
+            commands::chat::chat_messages,
+            commands::chat::chat_attach,
+            commands::chat::chat_send,
+            commands::chat::chat_retry,
+            commands::chat::chat_stop,
+            commands::chat::chat_speak,
+            commands::chat::chat_face_track,
+            commands::chat::chat_overview,
+            commands::providers::claude_status,
+            commands::providers::claude_install,
+            commands::providers::claude_login,
+            commands::providers::claude_login_cancel,
+            commands::providers::claude_logout,
+            commands::providers::codex_status,
+            commands::providers::codex_install,
+            commands::providers::codex_login,
+            commands::providers::codex_login_cancel,
+            commands::providers::codex_logout,
+            commands::providers::codex_models,
+            commands::providers::api_providers,
+            commands::providers::api_connections,
+            commands::providers::api_connection_save,
+            commands::providers::api_connection_clear_key,
+            commands::providers::api_connection_delete,
+            commands::providers::api_models,
+            commands::providers::api_gateway_status,
+            commands::tools::tools_list,
+            commands::tools::tools_save,
+            commands::tools::tools_test,
+            commands::tools::tools_delete,
+            commands::tools::tools_set_enabled,
+            commands::tools::tools_set_tool,
+            commands::tools::tools_reconnect,
+            commands::tools::tools_login,
+            commands::tools::tools_login_cancel,
+            commands::tools::tools_logout,
+            commands::engram::engram_estimate,
+            commands::engram::engram_pick_save,
+            commands::engram::engram_pick_open,
+            commands::engram::engram_export,
+            commands::engram::engram_inspect,
+            commands::engram::engram_import,
+            commands::engram::engram_verify,
+            commands::engram::engram_cancel,
+            commands::engram::engram_reveal,
+            experience::commands::experiences_list,
+            experience::commands::experience_get,
+            experience::commands::experience_pick_files,
+            experience::commands::experience_import_file,
+            experience::commands::experience_import_text,
+            experience::commands::experience_update_when,
+            experience::commands::experience_update_segment,
+            experience::commands::experience_new_speaker,
+            experience::commands::experience_set_speaker,
+            experience::commands::experience_delete,
+            experience::commands::experience_retry,
+            experience::commands::experience_resume,
+            experience::commands::experience_search,
+            experience::commands::people_list,
+        ])
+        .build(tauri::generate_context!())
+        .expect("BlackShard failed to start")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(state) = app.try_state::<AppState>() {
+                    state.voice_engine.shutdown();
+                    state.face_engine.shutdown();
+                    state.chat.stop_all();
+                    state.chat.claude_login.cancel();
+                    state.chat.codex_login.cancel();
+                    state.search.shutdown();
+                }
+            }
+        });
+}
+
+#[cfg(target_os = "linux")]
+fn enable_linux_microphone(app: &tauri::App) -> tauri::Result<()> {
+    use webkit2gtk::glib::object::Cast;
+    use webkit2gtk::{PermissionRequestExt, SettingsExt, UserMediaPermissionRequest, WebViewExt};
+
+    let Some(window) = app.get_webview_window("main") else {
+        return Ok(());
+    };
+    window.with_webview(|webview| {
+        let view = webview.inner();
+        if let Some(settings) = WebViewExt::settings(&view) {
+            settings.set_enable_media_stream(true);
+        }
+        view.connect_permission_request(|_, request| {
+            if request.downcast_ref::<UserMediaPermissionRequest>().is_some() {
+                request.allow();
+                true
+            } else {
+                false
+            }
+        });
+    })
+}

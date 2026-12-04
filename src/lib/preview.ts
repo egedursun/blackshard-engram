@@ -1,0 +1,1079 @@
+import { previewParams } from "@/lib/preview-flag";
+
+const PHOTO = {
+  sunset: new URL("./preview-assets/sunset.png", import.meta.url).href,
+  aurora: new URL("./preview-assets/aurora.png", import.meta.url).href,
+  still: new URL("./preview-assets/still.png", import.meta.url).href,
+  city: new URL("./preview-assets/city.png", import.meta.url).href,
+  sea: new URL("./preview-assets/sea.png", import.meta.url).href,
+};
+import { APP_VERSION } from "@/lib/version";
+import type { ApiConnection, ApiModel, ApiProviderInfo, ChatMessage, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
+import { ALL_QUESTIONS } from "@/lib/questions";
+
+
+const NOW = Date.now();
+
+const PERSONA_TEXTS = [
+  "Küçük bir Ege kasabasında büyüdüm. Babam öğretmendi, annem evde dikiş dikerdi ve komşularla sohbet etmeyi severdi. Yaz tatillerinde dedemlerin bağına giderdik.",
+  "Sabahları erken kalkmayı severim. Önce kahvemi alır, pencereyi açar ve günü planlarım. Gün içinde dağılmamak için küçük listeler tutarım.",
+  "Tasarım işini yirmi yaşımda sevmeye başladım. Bir afişin insanların yüzünde bıraktığı kısa tepkiyi izlemek bana her zaman ilham verdi.",
+  "Zor zamanlarda yürüyüşe çıkarım. Deniz kenarında uzun uzun düşünmek, sorunlarımın çoğunu kendiliğinden çözüyor gibi hissettiriyor.",
+  "Arkadaşlarımla konuşurken dinlemeyi tercih ederim. Anlatılan bir hikâyeye tam olarak kulak verdiğimde kendimi daha iyi tanıyorum.",
+  "Bir süredir yazmaya geri dönmek istiyorum. Eskiden her akşam birkaç satır karalardım; şimdi bunu yeniden düzenli bir alışkanlık haline getirmeye çalışıyorum.",
+];
+const DAY = 86_400_000;
+
+let profiles: Profile[] = [
+  { id: "0123456789abcdef0123456789abcdef", displayName: "Elif Aksoy", createdAt: NOW - 45 * DAY, lastSignedInAt: NOW - 3_600_000, birthDate: "1992-03-14", passwordChangeRequired: false, language: "tr" },
+  { id: "fedcba9876543210fedcba9876543210", displayName: "Ahmet Aksoy", createdAt: NOW - 30 * DAY, lastSignedInAt: NOW - 86_400_000, birthDate: "1964-09-02", passwordChangeRequired: true, language: "tr" },
+];
+const passwords: Record<string, string> = { "0123456789abcdef0123456789abcdef": "Admin12345!", fedcba9876543210fedcba9876543210: "Admin12345!" };
+const failures: Record<string, number> = {};
+function checkPassword(id: string, password: unknown) {
+  if (passwords[id] === password) {
+    failures[id] = 0;
+    return;
+  }
+  failures[id] = (failures[id] ?? 0) + 1;
+  const left = 5 - failures[id];
+  throw { code: "validation", message: left > 0 ? `Şifre yanlış. Geçici kilitlenmeden önce ${left} deneme hakkın kaldı.` : "Çok fazla hatalı deneme yapıldı. 30 saniye sonra yeniden dene." };
+}
+let active: Profile | null = null;
+
+const answers: Record<string, AnswerDto> = {};
+const statuses: AnswerDto["status"][] = ["recorded", "transcribed", "edited"];
+ALL_QUESTIONS.forEach((q, i) => {
+  if (i % 3 === 0 && i < 1400) {
+    const status = statuses[(i / 3) % 3 | 0];
+    answers[q.id] = {
+      questionId: q.id,
+      hasAudio: true,
+      status,
+      durationMs: 45_000 + (i % 7) * 23_000,
+      rawText: status === "recorded" ? null : PERSONA_TEXTS[i % PERSONA_TEXTS.length],
+      editedText: status === "edited" ? PERSONA_TEXTS[i % PERSONA_TEXTS.length].replace(/ ,/g, ",") : null,
+      transcribedAt: status === "recorded" ? null : NOW,
+      editedAt: status === "edited" ? NOW : null,
+      updatedAt: NOW,
+      transcriptionMs: status === "recorded" ? null : 9_000 + (i % 5) * 1_300,
+      wordCount: status === "recorded" ? null : 24 + (i % 9),
+    };
+  }
+});
+
+const photoSeed: Array<[string, string, string | null, string, number]> = [
+  ["a1", "C01-001", "Çocukluk evinin balkonu", PHOTO.sunset, 240000],
+  ["a2", "C01-002", null, PHOTO.aurora, 180000],
+  ["a3", "C02-014", "Ailenin ilk fotoğrafı", PHOTO.still, 510000],
+  ["a4", "C03-007", null, PHOTO.city, 90000],
+  ["a5", "C05-021", "Deniz kenarı, yaz", PHOTO.sea, 300000],
+];
+
+function photoRecord(id: string, kind: Photo["ownerKind"], key: string, caption: string | null, path: string, byteSize: number, at: number, takenOn: string | null = null): Photo {
+  return {
+    id: id.padEnd(32, "0"),
+    ownerKind: kind,
+    ownerKey: key,
+    questionId: kind === "answer" ? key : "",
+    caption,
+    path,
+    mime: "image/jpeg",
+    byteSize,
+    position: 0,
+    createdAt: at,
+    updatedAt: at,
+    takenOn,
+  };
+}
+
+let previewPhotos: Photo[] = photoSeed.map(([id, q, caption, path, size], i) =>
+  photoRecord(id, "answer", q, caption, path, size, NOW - (i + 1) * DAY),
+);
+previewPhotos = [
+  ...[
+    ["f1", "Bodrum tatili, ilk kez tek başıma yüzdüğüm yaz", PHOTO.sea, "2001-07-14"],
+    ["f2", "Mezuniyetten sonra Moda sahili", PHOTO.sunset, "2014-06-21"],
+    ["f3", null, PHOTO.city, "2016-09-03"],
+    ["f4", "Dedemin eski fotoğraf makinesi", PHOTO.still, null],
+  ].map(([id, caption, path, takenOn], i) =>
+    photoRecord(String(id), "standalone", String(id).padEnd(32, "0"), caption as string | null, String(path), 180_000, NOW - (i + 1) * 3 * DAY, takenOn as string | null),
+  ),
+  ...previewPhotos,
+];
+
+const MEMORY_TEXTS = [
+  "Bugün çocukluk arkadaşımla uzun uzun konuştuk. Eski mahallemizden bahsederken ne kadar çok şeyi unuttuğumu fark ettim.",
+  "Annem mutfakta pişirdiği bir yemeği anlattı. Kokusunu hâlâ hissedebiliyorum; sanki her şey dünmüş gibi.",
+  "Yeni bir işe başladım. İlk haftam karmaşık geçti ama ekibin sıcaklığı beni rahatlattı.",
+  "Uzun bir yürüyüşten döndüm. Sahilde gün batımını izlerken son aylarda yaşadıklarımı yeniden düşündüm.",
+];
+
+function isoDaysAgo(days: number): string {
+  const d = new Date(NOW - days * DAY);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+const memories: Record<string, MemoryDto> = {};
+for (let i = 0; i < 40; i++) {
+  const date = isoDaysAgo(7 + i * 97);
+  if (date < "1992-03-14") break;
+  const edited = i % 7 === 3;
+  const transcribed = i % 5 !== 4;
+  const text = MEMORY_TEXTS[i % MEMORY_TEXTS.length];
+  memories[date] = {
+    memoryDate: date,
+    hasAudio: true,
+    status: !transcribed ? "recorded" : edited ? "edited" : "transcribed",
+    durationMs: 40_000 + (i % 6) * 60_000,
+    rawText: transcribed ? text : null,
+    editedText: edited ? text.replace(" ,", ",") : null,
+    transcribedAt: transcribed ? NOW : null,
+    editedAt: edited ? NOW : null,
+    transcriptionMs: transcribed ? 8_000 + (i % 6) * 900 : null,
+    wordCount: transcribed ? text.split(" ").length : null,
+    updatedAt: NOW,
+  };
+}
+
+const memoryPhotoSeed = Object.keys(memories)
+  .filter((_, i) => i % 9 === 2)
+  .slice(0, 3)
+  .map((date, i) =>
+    photoRecord(`m${i + 1}`, "memory", date, i === 0 ? "O gün ilk kez denize girdim" : null, [PHOTO.still, PHOTO.sea, PHOTO.city][i], 210000, NOW - (i + 1) * DAY),
+  );
+previewPhotos = [...previewPhotos, ...memoryPhotoSeed];
+
+const writingSeed: Array<[WritingDto["category"], string | null, string | null, string | null, string]> = [
+  ["eser", "Ege'ye dönüş", null, "2014", "Zeytinlerin arasından geçerken\nrüzgâr annemin sesini taşır bana,\nher dönüşte biraz daha çocuk olurum."],
+  ["eser", "Kayıp anahtar", "Defter", "2019", "Anahtarı kaybettiği gün, Selin kapının önünde oturup ilk kez sokağın seslerini dinledi."],
+  ["mesaj", null, "WhatsApp", "2025-11-02", "Akşam yemeğe geliyorum, tatlıyı ben alırım. Annem de sorsun, bu sefer geç kalmayacağım :)"],
+  ["mesaj", null, "WhatsApp", "2026-01-18", "Sunumu bitirdim, yarın sabah bir göz atar mısın? Özellikle ikinci bölümden emin değilim."],
+  ["mektup", "Teşekkür", "E-posta", "2024-06-12", "Merhaba Ayşe Hanım,\n\nGeçen haftaki atölye için tekrar teşekkür ederim. Paylaştığınız kaynakları ekibimle de paylaştım.\n\nSevgiyle,\nElif"],
+  ["sosyal", null, "Instagram", "2023-08-20", "Bu yaz en sevdiğim an: sabah altıda, kimse uyanmadan denize girmek. Sessizliğin de bir sesi varmış."],
+  ["belge", "Çeyrek raporu özeti", "Şirket içi", "2025", "Bu çeyrekte kullanıcı araştırmasına dayalı üç yeni tasarım önerisi geliştirildi; ikisi pilot olarak yayına alındı."],
+  ["gorus", "Yavaş tasarım üzerine", "Kişisel blog", "2022-03-01", "Her şeyin hızla tüketildiği bir dönemde, iyi tasarımın en çok zamana ihtiyaç duyduğunu düşünüyorum."],
+  ["not", null, null, null, "Haftaya: kitap kulübü için romanı bitir, babamı ara, fotoğrafları yedekle."],
+  ["diger", "Kardeşimin düğün konuşması", null, "2021-09-11", "Bugün burada, çocukken saklambaçta hep bulunan kardeşimin, sonunda kendini en iyi saklayan kişiyi bulduğunu kutluyoruz."],
+];
+
+let writings: WritingDto[] = writingSeed.map(([category, title, platform, writtenOn, body], i) => ({
+  id: `w${i}`.padEnd(32, "0"),
+  category,
+  title,
+  platform,
+  writtenOn,
+  body,
+  wordCount: body.split(/\s+/).filter(Boolean).length,
+  sourceName: null,
+  sourceKind: null,
+  sourceFormat: null,
+  links: category === "sosyal" ? [`https://example.com/elif/paylasim-${i}`] : category === "gorus" ? [`https://example.com/blog/yazi-${i}`] : [],
+  createdAt: NOW - (i + 1) * DAY,
+  updatedAt: NOW - (i + 1) * DAY,
+}));
+
+writings.unshift({
+  id: "wcode".padEnd(32, "0"),
+  category: "eser",
+  title: "Kelime sayacı",
+  platform: "GitHub",
+  writtenOn: "2024",
+  body: 'def kelime_say(metin: str) -> dict[str, int]:\n    sayac: dict[str, int] = {}\n    for kelime in metin.lower().split():\n        kelime = kelime.strip(".,;:!?")\n        if kelime:\n            sayac[kelime] = sayac.get(kelime, 0) + 1\n    return sayac',
+  wordCount: 30,
+  sourceName: "kelime_sayaci.py",
+  sourceKind: "code",
+  sourceFormat: "Python",
+  links: ["https://example.com/elif/kelime-sayaci"],
+  createdAt: NOW - DAY / 2,
+  updatedAt: NOW - DAY / 2,
+});
+
+const PREVIEW_FORMATS: FormatGroup[] = [
+  { label: "Belgeler", extensions: ["doc", "docx", "odt", "rtf", "pages", "pdf"] },
+  { label: "Tablolar", extensions: ["xls", "xlsx", "ods", "numbers", "csv", "tsv"] },
+  { label: "Sunumlar", extensions: ["ppt", "pptx", "odp", "key"] },
+  { label: "E-posta", extensions: ["eml", "msg"] },
+  { label: "Metin", extensions: ["txt", "md", "rst", "tex"] },
+  { label: "Kod", extensions: ["html", "xml", "css", "py", "js", "ts", "tsx", "rs", "go", "java", "swift", "c", "cpp", "json", "yaml"] },
+];
+
+const PREVIEW_CODE: Record<string, string> = { html: "HTML", htm: "HTML", xml: "XML", css: "CSS", py: "Python", js: "JavaScript", ts: "TypeScript", tsx: "TypeScript (TSX)", rs: "Rust", go: "Go", java: "Java", swift: "Swift", c: "C", cpp: "C++", json: "JSON", yaml: "YAML" };
+
+export async function previewExtract(file: File): Promise<ExtractedFile> {
+  await new Promise((r) => setTimeout(r, 300));
+  const ext = file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
+  const code = PREVIEW_CODE[ext];
+  if (!code && !["txt", "md", "csv", "tsv", "rst", "tex"].includes(ext)) {
+    throw new Error("Önizlemede yalnızca metin ve kod dosyaları okunabilir; diğer biçimler uygulamada çalışır.");
+  }
+  const text = (await file.text()).replace(/\r\n?/g, "\n");
+  if (!text.trim()) throw new Error("Dosya boş.");
+  return { text: code ? text.replace(/\s+$/, "") : text.trim(), kind: code ? "code" : "text", format: code ?? "Düz metin", fileName: file.name };
+}
+
+function writingFromInput(id: string, input: WritingInput, createdAt: number): WritingDto {
+  const body = input.body.trim();
+  if (!body) throw new Error("Metin boş olamaz.");
+  return {
+    id,
+    category: input.category,
+    title: input.title?.trim() || null,
+    platform: input.platform?.trim() || null,
+    writtenOn: input.writtenOn || null,
+    body,
+    wordCount: body.split(/\s+/).filter(Boolean).length,
+    sourceName: input.sourceName,
+    sourceKind: input.sourceKind,
+    sourceFormat: input.sourceFormat,
+    links: input.links.map((l) => l.trim()).filter(Boolean),
+    createdAt,
+    updatedAt: Date.now(),
+  };
+}
+
+let voiceClone: VoiceClone | null =
+  typeof window !== "undefined" && new URLSearchParams(window.location.search).has("voice")
+    ? { referenceText: "Merhaba, ben dijital ikizinim.", durationMs: 14000, sourceKind: "recording", sourceKey: null, clipStartMs: 0, sourceDurationMs: 14000, createdAt: Date.now(), path: "" }
+    : null;
+let faceClone: FaceClone | null = null;
+let voiceSamples: VoiceSample[] = Array.from({ length: 57 }, (_, i) => ({
+  id: (i + 1).toString(16).padStart(32, "a"),
+  text: ["Merhaba, ben dijital ikizinim. Bugün seninle biraz sohbet etmek istiyorum.", "Sabah kahvemi içmeden kimseyle konuşamam, bunu artık herkes biliyor.", "Hayatımda beni en çok etkileyen şey, insanların küçük iyiliklerinin ne kadar büyük izler bırakabildiği oldu."][i % 3] + ` (${i + 1})`,
+  durationMs: 3000 + ((i * 7919) % 40000),
+  createdAt: Date.now() - i * 3600_000,
+  path: "",
+}));
+
+const model: ModelStatus = { ready: true, downloadedBytes: 574041195, expectedBytes: 574041195, downloading: false, requiredBytes: 0, freeBytes: 182_000_000_000 };
+
+const mockTransfers: Record<string, { running: boolean; stop: boolean; discard: boolean; done: number }> = {
+  voice: { running: false, stop: false, discard: false, done: 1262957746 },
+  face: { running: false, stop: false, discard: false, done: 1204593940 },
+};
+
+async function mockTransfer(kind: "voice" | "face", total: number) {
+  const tr = mockTransfers[kind];
+  tr.running = true;
+  tr.stop = false;
+  tr.discard = false;
+  try {
+    while (tr.done < total) {
+      await new Promise((r) => setTimeout(r, 300));
+      if (tr.stop) {
+        if (tr.discard) tr.done = 0;
+        throw { code: "cancelled", message: "Download stopped." };
+      }
+      tr.done = Math.min(total, tr.done + 40_000_000);
+    }
+  } finally {
+    tr.running = false;
+  }
+}
+
+
+
+const previewProviders: ApiProviderInfo[] = [
+  { kind: "openrouter", label: "OpenRouter", auth: "key", keyUrl: "https://openrouter.ai/settings/keys", defaultUrl: null, example: "x-ai/grok-4.7", local: false },
+  { kind: "openai", label: "OpenAI", auth: "key", keyUrl: "https://platform.openai.com/api-keys", defaultUrl: null, example: "gpt-5.5", local: false },
+  { kind: "anthropic", label: "Anthropic", auth: "key", keyUrl: "https://console.anthropic.com/settings/keys", defaultUrl: null, example: "claude-sonnet-5-5", local: false },
+  { kind: "gemini", label: "Google Gemini", auth: "key", keyUrl: "https://aistudio.google.com/apikey", defaultUrl: null, example: "gemini-3.5-pro", local: false },
+  { kind: "xai", label: "xAI", auth: "key", keyUrl: "https://console.x.ai", defaultUrl: null, example: "grok-4.7", local: false },
+  { kind: "mistral", label: "Mistral", auth: "key", keyUrl: "https://console.mistral.ai/api-keys", defaultUrl: null, example: "mistral-large-latest", local: false },
+  { kind: "deepseek", label: "DeepSeek", auth: "key", keyUrl: "https://platform.deepseek.com/api_keys", defaultUrl: null, example: "deepseek-chat", local: false },
+  { kind: "groq", label: "Groq", auth: "key", keyUrl: "https://console.groq.com/keys", defaultUrl: null, example: "llama-4-maverick", local: false },
+  { kind: "ollama", label: "Ollama", auth: "url", keyUrl: null, defaultUrl: "http://localhost:11434", example: "qwen3:14b", local: true },
+  { kind: "vllm", label: "vLLM", auth: "urlkey", keyUrl: null, defaultUrl: "http://localhost:8000", example: "Qwen/Qwen3-14B", local: true },
+  { kind: "sgl", label: "SGLang", auth: "urlkey", keyUrl: null, defaultUrl: "http://localhost:30000", example: "Qwen/Qwen3-14B", local: true },
+  { kind: "compatible", label: "OpenAI uyumlu sunucu", auth: "urlkey", keyUrl: null, defaultUrl: "http://localhost:1234/v1", example: "local-model", local: true },
+];
+let apiConnections: ApiConnection[] = new URLSearchParams(window.location.search).get("api") === "none" ? [] : [{ kind: "openrouter", label: "OpenRouter", baseUrl: null, hasKey: true, keyHint: "sk-o••••3f9a", local: false, createdAt: NOW - DAY }];
+const previewModels: ApiModel[] = [
+  { id: "openrouter/x-ai/grok-4.7", name: "Grok 4.7", provider: "openrouter", contextLength: 500000, vision: true, tools: true, efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "high" },
+  { id: "openrouter/anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5", provider: "openrouter", contextLength: 1000000, vision: true, tools: true, efforts: ["low", "medium", "high", "max"], defaultEffort: "medium" },
+  { id: "openrouter/openai/gpt-6.2-sol", name: "GPT-6.2 Sol", provider: "openrouter", contextLength: 500000, vision: true, tools: true, efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "low" },
+  { id: "openrouter/google/gemini-3.5-pro", name: "Gemini 3.5 Pro", provider: "openrouter", contextLength: 2000000, vision: true, tools: true, efforts: ["low", "high"], defaultEffort: "high" },
+  { id: "openrouter/deepseek/deepseek-v4", name: "DeepSeek V4", provider: "openrouter", contextLength: 256000, vision: false, tools: true, efforts: [], defaultEffort: null },
+  { id: "openrouter/meta-llama/llama-4-maverick", name: "Llama 4 Maverick", provider: "openrouter", contextLength: 1000000, vision: true, tools: true, efforts: [], defaultEffort: null },
+  { id: "openrouter/mistralai/mistral-large-3", name: "Mistral Large 3", provider: "openrouter", contextLength: 256000, vision: false, tools: false, efforts: [], defaultEffort: null },
+];
+let chatSettings: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false };
+const chatNow = Date.now();
+let chatSessions: ChatSession[] = [
+  { id: "c".repeat(32), title: "Babamın dükkânı", createdAt: chatNow - 3_600_000, updatedAt: chatNow - 60_000, messageCount: 2, preview: "Dükkânın kapandığı gün…" },
+  { id: "d".repeat(32), title: "Bodrum tatili", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 80_000_000, messageCount: 4, preview: "O akşam gün batımını…" },
+];
+const searchResult = JSON.stringify({
+  took: 4,
+  responses: [
+    { hits: { total: { value: 2 }, hits: [
+      { _id: "memory:2015-03-12#0", _score: 7.1, _source: { kind: "memory", record_key: "memory:2015-03-12", event_date: "2015-03-12", chunk_index: 0, chunk_count: 1 }, highlight: { content: ["Babamın <em>dükkânında</em> son günümdü; kasayı birlikte sayıp kapıyı kilitledik."] } },
+      { _id: "answer:C01-004#0", _score: 4.2, _source: { kind: "answer", record_key: "answer:C01-004", title: "Ailen, eşin veya partnerin sana nasıl hitap eder?", chunk_index: 0, chunk_count: 1 }, highlight: { content: ["Babam bana hep <em>dükkân</em> çırağım derdi."] } },
+    ] } },
+    { hits: { total: { value: 1 }, hits: [
+      { _id: "writing:aa#0", _score: 3.3, _source: { kind: "writing", record_key: "writing:aa", title: "Kardeşime mektup", writing_category: "mektup", event_date: "2019-01-01", chunk_index: 0, chunk_count: 3 }, highlight: { "content.prefix": ["Sevgili kardeşim, <em>dükkânın</em> kapısı hâlâ gözümün önünde."] } },
+    ] } },
+  ],
+});
+let chatMessages: Record<string, ChatMessage[]> = {
+  ["c".repeat(32)]: [
+    { id: "1".repeat(32), sessionId: "c".repeat(32), seq: 1, role: "user", content: { text: "Babanın dükkânında son gününü hatırlıyor musun?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 120_000, updatedAt: chatNow - 120_000 },
+    {
+      id: "2".repeat(32), sessionId: "c".repeat(32), seq: 2, role: "assistant",
+      content: { blocks: [
+        { type: "tool", id: "t1", name: "MsearchTool", input: { body: [{ index: "bs-text-x" }, { query: { multi_match: { query: "babamın dükkânı son gün" } } }, { index: "bs-text-x" }, { query: { multi_match: { query: "dükkân kapanış" } } }] }, status: "done", result: searchResult },
+        { type: "note", text: "Aynı anı her seferinde çıkıyor; tamamını okuyayım." },
+        { type: "tool", id: "t2", name: "search_photos", input: { query: "a small shop with my father" }, status: "done", result: JSON.stringify({ query: "a small shop with my father", count: 2, photos: [{ photo_id: previewPhotos[0]?.id, score: 0.61, owner_kind: "memory", record_key: "memory:2015-03-12", taken_on: "2015-03-12", user_caption: "Dükkânın önünde babamla", ai_caption: "An older man and a young woman standing in front of a small shop." }, { photo_id: previewPhotos[1]?.id, score: 0.55, owner_kind: "standalone", record_key: null, taken_on: null, user_caption: null, ai_caption: "A sunset over the sea." }] }) },
+        { type: "tool", id: "t3", name: "view_photos", input: { photo_ids: [previewPhotos[0]?.id] }, status: "done", result: JSON.stringify({ photo_id: previewPhotos[0]?.id, taken_on: "2015-03-12", owner_kind: "memory", record_key: "memory:2015-03-12", user_caption: "Dükkânın önünde babamla", ai_caption: "An older man and a young woman." }) + "\n[image]" },
+        { type: "tool", id: "t4", name: "web_search", input: { query: "Bakırköy eski çarşı tarihi" }, status: "done", result: JSON.stringify({ query: "Bakırköy eski çarşı tarihi", news: false, results: [{ title: "Bakırköy - Vikipedi", url: "https://tr.wikipedia.org/wiki/Bak%C4%B1rk%C3%B6y", snippet: "Bakırköy, İstanbul'un Avrupa Yakası'nda yer alan bir ilçedir. Çarşısı 19. yüzyıldan beri ticaretin merkezidir." }, { title: "Bakırköy Çarşısı'nın 150 yıllık hikâyesi", url: "https://www.ornekgazete.com.tr/bakirkoy-carsi", snippet: "Eski esnaf dükkânları, demirciler ve terziler sokağı…", date: "2025-11-02T09:00:00" }] }) },
+        { type: "tool", id: "t5", name: "web_fetch", input: { url: "https://tr.wikipedia.org/wiki/Bak%C4%B1rk%C3%B6y" }, status: "done", result: "Untrusted web content follows.\n" + JSON.stringify({ url: "https://tr.wikipedia.org/wiki/Bak%C4%B1rk%C3%B6y", title: "Bakırköy", offset: 0, end: 12000, total_chars: 48210, next_offset: 12000, text: "Bakırköy…" }) },
+        { type: "tool", id: "t6", name: "notion__search", input: { query: "babamın dükkânı" }, status: "error", result: "The tool failed: rate limited" },
+        { type: "text", text: "Hatırlıyorum tabii. **12 Mart 2015**'ti; babamla akşam kasayı birlikte saydık, sonra kepengi beraber indirdik.\n\nO gün pek konuşmadık aslında. Babam kapıyı kilitledikten sonra bir süre camdan içeri baktı, sonra omzuma vurup \"hadi kızım\" dedi. O anı hâlâ çok net görüyorum." },
+      ] },
+      status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 18400, outputTokens: 220, turns: 4, durationMs: 8200 }, audioFile: null, createdAt: chatNow - 110_000, updatedAt: chatNow - 60_000,
+    },
+  ],
+  ["d".repeat(32)]: [
+    { id: "3".repeat(32), sessionId: "d".repeat(32), seq: 1, role: "user", content: { text: "Bodrum'da kaldığımız pansiyonu hatırlıyor musun?", attachments: [{ id: "a".repeat(32), kind: "document", name: "bodrum-tatil-notlari-2019-agustos.pdf", chars: 4200, truncated: false, path: "" }] }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 80_100_000, updatedAt: chatNow - 80_100_000 },
+    { id: "4".repeat(32), sessionId: "d".repeat(32), seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Tabii, **Gümbet'teki** küçük pansiyon. Notlarında şunlar yazıyor:\n\n1. Sabah kahvaltısı bahçede\n2. Akşamları [Bodrum Kalesi](https://www.bodrum-kalesi.example)\n3. `rezervasyon: 12-19 Ağustos`\n\n```\nOda 4 · deniz manzaralı\nGiriş 14:00 · Çıkış 11:00\n```\n\n| Gün | Plan |\n| --- | --- |\n| Salı | Tekne turu |\n| Perşembe | Kale |" }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 9200, outputTokens: 140, turns: 2, durationMs: 4100 }, audioFile: null, createdAt: chatNow - 80_050_000, updatedAt: chatNow - 80_050_000 },
+    { id: "5".repeat(32), sessionId: "d".repeat(32), seq: 3, role: "user", content: { text: "O akşam gün batımını nereden izlemiştik?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 80_010_000, updatedAt: chatNow - 80_010_000 },
+    { id: "6".repeat(32), sessionId: "d".repeat(32), seq: 4, role: "assistant", content: { blocks: [] }, status: "error", error: "Claude hesabın bağlı değil. Sohbet ayarlarından Claude Code ile giriş yap.", model: "claude-haiku-5-5", usage: null, audioFile: null, createdAt: chatNow - 80_000_000, updatedAt: chatNow - 80_000_000 },
+  ],
+};
+
+const builtinTools = {
+  documents: [
+    { name: "doc_outline", exposed: "doc_outline", title: "Belge haritası", description: "Map of a long document the person attached to this conversation.", enabled: true, destructive: false },
+    { name: "doc_search", exposed: "doc_search", title: "Belgede ara", description: "Keyword search inside the documents attached to this conversation.", enabled: true, destructive: false },
+    { name: "doc_read", exposed: "doc_read", title: "Belgeyi oku", description: "Reads part of an attached document starting at a character offset.", enabled: true, destructive: false },
+  ],
+  web: [
+    { name: "web_search", exposed: "web_search", title: "İnternette ara", description: "Searches the public internet and returns result titles, links and short snippets.", enabled: true, destructive: false },
+    { name: "web_fetch", exposed: "web_fetch", title: "Sayfayı oku", description: "Opens a public web page or PDF and returns its readable text.", enabled: true, destructive: false },
+  ],
+};
+
+let toolServers: ToolServer[] = [
+  { id: "documents", name: "Belgeler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.documents, signedIn: false },
+  { id: "web", name: "Web", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.web, signedIn: false },
+  {
+    id: "f".repeat(32),
+    name: "Dosyalar",
+    builtin: false,
+    enabled: true,
+    transport: { type: "stdio", command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "/Users/elif/Belgeler"] },
+    envKeys: [],
+    headerKeys: [],
+    state: "ready",
+    error: null,
+    tools: [
+      { name: "read_text_file", exposed: "dosyalar__read_text_file", title: "Read text file", description: "Read the complete contents of a file as text.", enabled: true, destructive: false },
+      { name: "list_directory", exposed: "dosyalar__list_directory", title: "List directory", description: "Get a detailed listing of all files and directories in a specified path.", enabled: true, destructive: false },
+      { name: "write_file", exposed: "dosyalar__write_file", title: "Write file", description: "Create a new file or completely overwrite an existing file with new content.", enabled: true, destructive: true },
+    ],
+    signedIn: false,
+  },
+  { id: "e".repeat(32), name: "Notion", builtin: false, enabled: true, transport: { type: "http", url: "https://mcp.notion.com/mcp" }, envKeys: [], headerKeys: [], state: "auth", error: null, tools: [], signedIn: false },
+];
+
+function previewToolTest(input: ToolServerInput): ToolTestResult {
+  if (input.transport.type === "http" && input.transport.url.includes("notion")) return { ok: false, needsAuth: true, error: null, tools: [] };
+  if (input.transport.type === "stdio" && !input.transport.command.trim()) return { ok: false, needsAuth: false, error: "Çalıştırılacak komutu yaz (ör. npx).", tools: [] };
+  return {
+    ok: true,
+    needsAuth: false,
+    error: null,
+    tools: [
+      { name: "search", exposed: "", title: "Search", description: "Search the connected service.", enabled: true, destructive: false },
+      { name: "create_item", exposed: "", title: "Create item", description: "Creates a new item.", enabled: true, destructive: true },
+    ],
+  };
+}
+
+const expNow = Date.now();
+const speakersA: ExperienceSpeaker[] = [
+  { key: "self", name: "Ben", label: null, personId: null, isSelf: true, automatic: true, segments: 9, speakMs: 61_000, hasVoice: false },
+  { key: "S1", name: "Annem", label: "Annem", personId: "p".repeat(32), isSelf: false, automatic: true, segments: 8, speakMs: 52_000, hasVoice: true },
+  { key: "S2", name: "Konuşmacı 2", label: null, personId: null, isSelf: false, automatic: true, segments: 2, speakMs: 9_000, hasVoice: false },
+];
+const segmentsA: ExperienceSegment[] = [
+  ["self", "Anne, bu akşam yemeğe geliyor musun? Ahmet de gelecek."],
+  ["S1", "Gelirim kızım ama geç kalabilirim, pazara uğrayacağım."],
+  ["S1", "Bir de şu dolma tarifini sana yazayım dedim, hep soruyorsun."],
+  ["self", "Aa harika olur. Geçen sefer pirinci fazla koymuşum, hepsi lapa oldu."],
+  ["S1", "Pirinci önce bir güzel kavuracaksın, sonra az su. Acele etme."],
+  ["S2", "Abla pardon, bu otobüs Kadıköy'e gidiyor mu?"],
+  ["self", "Evet gidiyor, iki durak sonra in."],
+  ["S2", "Çok sağ olun."],
+  ["S1", "Kimdi o?"],
+  ["self", "Yol soran biri. Neyse, akşam babamın fotoğraflarını da getir olur mu?"],
+  ["S1", "Getiririm. Hani Bodrum'daki vardı ya, onları da buldum."],
+  ["self", "Ay çok iyi, Ahmet o fotoğrafları hiç görmedi."],
+  ["S1", "Görsün tabii. Babanın gençliği, o zamanlar ne yakışıklıydı."],
+  ["self", "Hâlâ yakışıklı anne, abartma."],
+  ["S1", "Öyle mi diyorsun? Neyse hadi, akşam görüşürüz."],
+  ["self", "Görüşürüz, dikkat et kendine."],
+].map(([speaker, text], i) => ({ seq: i, startMs: i * 7200 + (i > 5 ? 3000 : 0), endMs: i * 7200 + 6200 + (i > 5 ? 3000 : 0), speaker, text }));
+let previewExperiences: Experience[] = [
+  { id: "a".repeat(32), occurredOn: "2026-11-28", startTime: "18:40", source: "audio", sourceName: "omi-2026-11-28.m4a", hasAudio: true, durationMs: 122_000, status: "ready", stage: null, processedMs: 122_000, error: null, wordCount: 168, segmentCount: segmentsA.length, preview: segmentsA[0].text, speakers: speakersA, photoCount: 1, createdAt: expNow - 86_400_000, updatedAt: expNow - 86_400_000 },
+  { id: "b".repeat(32), occurredOn: "2026-12-03", startTime: "09:15", source: "audio", sourceName: "gun-boyu.wav", hasAudio: true, durationMs: 4 * 3_600_000 + 1_260_000, status: "processing", stage: "transcribing", processedMs: 5_400_000, error: null, wordCount: 0, segmentCount: 3, preview: "Günaydın, kahve hazır mı?", speakers: [], photoCount: 0, createdAt: expNow - 3_600_000, updatedAt: expNow - 60_000 },
+  { id: "c".repeat(32), occurredOn: "2026-11-12", startTime: null, source: "text", sourceName: "toplanti-notlari.docx", hasAudio: false, durationMs: 0, status: "ready", stage: null, processedMs: 0, error: null, wordCount: 412, segmentCount: 4, preview: "Bu çeyrekte önceliğimiz mobil uygulamanın yeni sürümü.", speakers: [
+    { key: "self", name: "Ben", label: null, personId: null, isSelf: true, automatic: false, segments: 2, speakMs: 0, hasVoice: false },
+    { key: "S1", name: "Murat", label: "Murat", personId: null, isSelf: false, automatic: false, segments: 2, speakMs: 0, hasVoice: false },
+  ], photoCount: 0, createdAt: expNow - 20 * 86_400_000, updatedAt: expNow - 20 * 86_400_000 },
+  { id: "e".repeat(32), occurredOn: "2026-10-30", startTime: "21:05", source: "audio", sourceName: "telefon.mp3", hasAudio: true, durationMs: 1_840_000, status: "failed", stage: null, processedMs: 600_000, error: "Ses dosyası okunamadı: dosya beklenmedik biçimde bitti.", wordCount: 0, segmentCount: 0, preview: null, speakers: [], photoCount: 0, createdAt: expNow - 35 * 86_400_000, updatedAt: expNow - 35 * 86_400_000 },
+];
+let previewPeople: Person[] = [{ id: "p".repeat(32), name: "Annem", hasVoice: true, samples: 3, experiences: 4 }, { id: "q".repeat(32), name: "Ahmet", hasVoice: false, samples: 0, experiences: 1 }];
+function previewSegments(id: string): ExperienceSegment[] {
+  if (id === "a".repeat(32)) return segmentsA;
+  if (id === "b".repeat(32)) return [{ seq: 0, startMs: 1200, endMs: 3400, speaker: null, text: "Günaydın, kahve hazır mı?" }, { seq: 1, startMs: 3600, endMs: 6200, speaker: null, text: "Hazır, ocağın üstünde." }, { seq: 2, startMs: 7000, endMs: 11000, speaker: null, text: "Bugün işe biraz geç gideceğim, toplantı öğleden sonraya kaydı." }];
+  if (id === "c".repeat(32)) return [{ seq: 0, startMs: null, endMs: null, speaker: "S1", text: "Bu çeyrekte önceliğimiz mobil uygulamanın yeni sürümü." }, { seq: 1, startMs: null, endMs: null, speaker: "self", text: "Katılıyorum ama önce ödeme akışındaki hataları kapatmalıyız." }, { seq: 2, startMs: null, endMs: null, speaker: "S1", text: "Mantıklı. O zaman iki hafta hata düzeltmeye ayıralım." }, { seq: 3, startMs: null, endMs: null, speaker: "self", text: "Tamam, ben planı yazıp yarın paylaşırım." }];
+  return [];
+}
+
+export async function previewInvoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
+  await new Promise((r) => setTimeout(r, 120));
+  switch (cmd) {
+    case "list_profiles":
+      return profiles;
+    case "active_profile":
+      if (!active && previewParams().user) active = { ...profiles[0], language: previewParams().lang ?? profiles[0].language };
+      return active;
+    case "create_profile": {
+      const p: Profile = {
+        id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32),
+        displayName: String(args?.name ?? "").trim(),
+        createdAt: Date.now(),
+        lastSignedInAt: null,
+        birthDate: String(args?.birthDate ?? "") || null,
+        passwordChangeRequired: false,
+        language: String(args?.language ?? "tr"),
+      };
+      passwords[p.id] = String(args?.password ?? "");
+      profiles = [...profiles, p];
+      return p;
+    }
+    case "set_ui_language":
+      return undefined;
+    case "set_profile_language": {
+      if (!active) return null;
+      active = { ...active, language: String(args?.language ?? "tr") };
+      profiles = profiles.map((p) => (p.id === active!.id ? active! : p));
+      return active;
+    }
+    case "update_birth_date": {
+      if (!active) return null;
+      active = { ...active, birthDate: String(args?.date ?? "") };
+      profiles = profiles.map((p) => (p.id === active!.id ? active! : p));
+      return active;
+    }
+    case "sign_in": {
+      const p = profiles.find((x) => x.id === args?.profileId);
+      if (!p) throw { code: "validation", message: "Kullanıcı bulunamadı." };
+      await new Promise((r) => setTimeout(r, 450));
+      checkPassword(p.id, args?.password);
+      active = { ...p, lastSignedInAt: Date.now() };
+      return active;
+    }
+    case "change_password": {
+      if (!active) throw { code: "validation", message: "Devam etmek için bir kullanıcı seç." };
+      await new Promise((r) => setTimeout(r, 450));
+      checkPassword(active.id, args?.current);
+      passwords[active.id] = String(args?.next ?? "");
+      active = { ...active, passwordChangeRequired: false };
+      profiles = profiles.map((p) => (p.id === active!.id ? active! : p));
+      return active;
+    }
+    case "sign_out":
+      active = null;
+      return undefined;
+    case "delete_profile":
+      await new Promise((r) => setTimeout(r, 450));
+      checkPassword(String(args?.profileId), args?.password);
+      profiles = profiles.filter((p) => p.id !== args?.profileId);
+      return undefined;
+    case "model_status":
+      return model;
+    case "list_answers":
+      return Object.values(answers);
+    case "list_photos":
+      return previewPhotos;
+    case "save_photo": {
+      const owner = args?.owner as { kind: Photo["ownerKind"]; key: string } | undefined;
+      const id = Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32);
+      const standalone = owner?.kind === "standalone";
+      const photo = photoRecord(
+        id,
+        owner?.kind ?? "answer",
+        standalone ? id : owner?.key ?? "",
+        standalone ? ((args?.caption as string | null) ?? null) : null,
+        "",
+        240_000,
+        Date.now(),
+        standalone ? ((args?.takenOn as string | null) ?? null) : null,
+      );
+      previewPhotos = [photo, ...previewPhotos];
+      return photo;
+    }
+    case "chat_settings_get":
+      return chatSettings;
+    case "chat_settings_set":
+      chatSettings = args?.settings as ChatSettings;
+      return chatSettings;
+    case "claude_status": {
+      const demo = new URLSearchParams(window.location.search).get("claude");
+      if (demo === "missing") return { installed: false, path: null, version: null, loggedIn: false, authMethod: null, account: null, error: null };
+      if (demo === "logout") return { installed: true, path: "/usr/local/bin/claude", version: "2.1.326", loggedIn: false, authMethod: null, account: null, error: null };
+      return { installed: true, path: "/usr/local/bin/claude", version: "2.1.326", loggedIn: true, authMethod: "claude.ai", account: "elif@example.com", error: null };
+    }
+    case "claude_install":
+    case "claude_logout":
+      return { installed: true, path: "/usr/local/bin/claude", version: "2.1.326", loggedIn: false, authMethod: null, account: null, error: null };
+    case "claude_login":
+      return "https://claude.ai/oauth/authorize";
+    case "claude_login_cancel":
+      return undefined;
+    case "codex_status": {
+      const demo = new URLSearchParams(window.location.search).get("codex");
+      if (demo === "missing") return { installed: false, path: null, version: null, loggedIn: false, authMethod: null, error: null };
+      if (demo === "logout") return { installed: true, path: "/usr/local/bin/codex", version: "0.171.0", loggedIn: false, authMethod: null, error: null };
+      return { installed: true, path: "/usr/local/bin/codex", version: "0.171.0", loggedIn: true, authMethod: "chatgpt", error: null };
+    }
+    case "codex_install":
+    case "codex_logout":
+      return { installed: true, path: "/usr/local/bin/codex", version: "0.171.0", loggedIn: false, authMethod: null, error: null };
+    case "codex_login":
+      return "https://auth.openai.com/oauth/authorize";
+    case "codex_login_cancel":
+      return undefined;
+    case "codex_models":
+      return [
+        { id: "gpt-6.2-sol", name: "GPT-6.2-Sol", description: "Hızlı ve her gün için ideal.", defaultEffort: "low", efforts: ["low", "medium", "high", "xhigh", "max"], contextWindow: 500000 },
+        { id: "gpt-6.2-astra", name: "GPT-6.2-Astra", description: "En yetenekli model.", defaultEffort: "low", efforts: ["low", "medium", "high", "xhigh", "max"], contextWindow: 272000 },
+        { id: "gpt-6-luna", name: "GPT-6-Luna", description: "Hafif ve ekonomik.", defaultEffort: "medium", efforts: ["low", "medium", "high", "xhigh", "max"], contextWindow: 272000 },
+      ];
+    case "brain_stats": {
+      const answered: Record<string, number> = {};
+      for (const id of Object.keys(answers)) answered[id.slice(0, 3)] = (answered[id.slice(0, 3)] ?? 0) + 1;
+      return {
+        answered,
+        experienceWords: previewExperiences.reduce((n, e) => n + e.wordCount, 0),
+        writingWords: writings.reduce((n, w) => n + w.wordCount, 0),
+        memories: Object.keys(memories).length,
+        photos: previewPhotos.length,
+        voice: voiceClone !== null,
+        face: faceClone !== null,
+        lastExport: Date.now() - 3 * 86_400_000,
+      };
+    }
+    case "engram_estimate":
+      return { bytes: 1_283_000_000, files: 1240, lastExport: Date.now() - 3 * 86_400_000 };
+    case "engram_verify":
+      return null;
+    case "engram_pick_save":
+      return "/Users/elif/Desktop/Elif Aksoy – 04.12.2026.blackshard";
+    case "engram_pick_open":
+      return "/Users/elif/Desktop/Elif Aksoy – 04.12.2026.blackshard";
+    case "engram_inspect":
+      return { name: "Elif Aksoy", birthDate: "1990-05-14", exportedAt: Date.now() - 86_400_000, appVersion: APP_VERSION, stats: { answers: 467, memories: 40, writings: 11, experiences: 4, photos: 12, chats: 2, voice: true, face: false, bytes: 1_283_000_000, files: 1240 }, fileBytes: 1_090_000_000, conflict: { profileId: "x", name: "Elif Aksoy", canReplace: true } };
+    case "engram_export":
+    case "engram_import":
+    case "engram_cancel":
+    case "engram_reveal": {
+      return null;
+    }
+    case "experiences_list":
+      if (new URLSearchParams(window.location.search).get("experiences") === "none") return { items: [], progress: [], modelsReady: false, transcriberReady: true };
+      return { items: previewExperiences, progress: [{ id: "b".repeat(32), stage: "transcribing", processedMs: 5_400_000, durationMs: 4 * 3_600_000 + 1_260_000, etaMs: 2_520_000, downloaded: 0, total: 0 }], modelsReady: true, transcriberReady: true };
+    case "experience_get": {
+      const e = previewExperiences.find((x) => x.id === args?.id)!;
+      return { experience: e, segments: previewSegments(e.id), people: previewPeople, audioPath: e.hasAudio ? "/preview/audio.m4a" : null };
+    }
+    case "experience_pick_files":
+      return [
+        { path: "/Users/elif/Omi/2026-12-02-aksam.m4a", name: "2026-12-02-aksam.m4a", bytes: 48_000_000, kind: "audio", date: "2026-12-02", time: "19:20", durationMs: 2_950_000, conversations: 1, error: null },
+        { path: "/Users/elif/Omi/omi-export.json", name: "omi-export.json", bytes: 220_000, kind: "text", date: "2026-11-30", time: "10:02", durationMs: null, conversations: 6, error: null },
+        { path: "/Users/elif/Telefon/telefon.mp3", name: "telefon.mp3", bytes: 14_000_000, kind: "audio", date: "2026-10-30", time: "21:05", durationMs: 1_840_000, conversations: 1, error: null },
+        { path: "/Users/elif/Masaüstü/kayit.opus", name: "kayit.opus", bytes: 9_000_000, kind: "audio", date: null, time: null, durationMs: null, conversations: 1, error: "Opus (.opus) dosyaları henüz desteklenmiyor; kaydı wav, m4a ya da mp3 olarak dışa aktar." },
+      ];
+    case "experience_import_file":
+    case "experience_import_text":
+      await new Promise((r) => setTimeout(r, 500));
+      return cmd === "experience_import_text" ? "a".repeat(32) : ["a".repeat(32)];
+    case "experience_update_when": {
+      previewExperiences = previewExperiences.map((e) => (e.id === args?.id ? { ...e, occurredOn: String(args?.date), startTime: (args?.time as string | null) ?? null } : e));
+      const e = previewExperiences.find((x) => x.id === args?.id)!;
+      return { experience: e, segments: previewSegments(e.id), people: previewPeople, audioPath: null };
+    }
+    case "experience_set_speaker": {
+      previewExperiences = previewExperiences.map((e) => {
+        if (e.id !== args?.id) return e;
+        const moving = e.speakers.find((s) => s.key === args?.key)!;
+        const target = args?.isSelf ? e.speakers.find((s) => s.isSelf && s.key !== moving.key) : e.speakers.find((s) => s.key !== moving.key && s.name.toLocaleLowerCase("tr-TR") === String(args?.name ?? "").toLocaleLowerCase("tr-TR"));
+        if (target) return { ...e, speakers: e.speakers.filter((s) => s.key !== moving.key).map((s) => (s.key === target.key ? { ...s, segments: s.segments + moving.segments, speakMs: s.speakMs + moving.speakMs } : s)) };
+        return { ...e, speakers: e.speakers.map((s) => (s.key === moving.key ? { ...s, name: args?.isSelf ? "Ben" : String(args?.name ?? s.name), label: (args?.name as string | null) ?? s.label, isSelf: Boolean(args?.isSelf), automatic: false } : s)) };
+      });
+      const e = previewExperiences.find((x) => x.id === args?.id)!;
+      return { experience: e, segments: previewSegments(e.id), people: previewPeople, audioPath: e.hasAudio ? "/preview/audio.m4a" : null };
+    }
+    case "experience_update_segment":
+    case "experience_retry":
+    case "experience_resume":
+      return null;
+    case "experience_new_speaker":
+      return "S9";
+    case "experience_delete":
+      previewExperiences = previewExperiences.filter((e) => e.id !== args?.id);
+      return null;
+    case "experience_search": {
+      const q = String(args?.query ?? "").toLocaleLowerCase("tr-TR");
+      return previewExperiences.filter((e) => previewSegments(e.id).some((s) => s.text.toLocaleLowerCase("tr-TR").includes(q))).map((e) => e.id);
+    }
+    case "people_list":
+      return previewPeople;
+    case "tools_list":
+      return toolServers;
+    case "tools_test":
+      await new Promise((r) => setTimeout(r, 900));
+      return previewToolTest(args?.input as ToolServerInput);
+    case "tools_save": {
+      const input = args?.input as ToolServerInput;
+      const id = input.id ?? Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32);
+      const test = previewToolTest(input);
+      const slug = input.name.toLocaleLowerCase("tr-TR").replace(/[^a-z0-9]+/g, "_");
+      const server: ToolServer = {
+        id,
+        name: input.name,
+        builtin: false,
+        enabled: true,
+        transport: input.transport,
+        envKeys: input.env.map((e) => e.key).filter(Boolean),
+        headerKeys: input.headers.map((e) => e.key).filter(Boolean),
+        state: test.needsAuth ? "auth" : test.ok ? "ready" : "error",
+        error: test.error,
+        tools: test.tools.map((t) => ({ ...t, exposed: `${slug}__${t.name}` })),
+        signedIn: false,
+      };
+      toolServers = toolServers.some((t) => t.id === id) ? toolServers.map((t) => (t.id === id ? server : t)) : [...toolServers, server];
+      return server;
+    }
+    case "tools_delete":
+      toolServers = toolServers.filter((t) => t.id !== args?.id);
+      return toolServers;
+    case "tools_set_enabled":
+      toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, enabled: Boolean(args?.enabled), state: args?.enabled ? (t.builtin ? "ready" : t.tools.length ? "ready" : t.state) : "idle" } : t));
+      return toolServers;
+    case "tools_set_tool":
+      toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, tools: t.tools.map((tool) => (tool.name === args?.tool ? { ...tool, enabled: Boolean(args?.enabled) } : tool)) } : t));
+      return toolServers;
+    case "tools_reconnect":
+      return toolServers;
+    case "tools_login":
+      toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, state: "authorizing" } : t));
+      setTimeout(() => {
+        toolServers = toolServers.map((t) =>
+          t.id === args?.id && t.state === "authorizing"
+            ? { ...t, state: "ready", signedIn: true, tools: [{ name: "search", exposed: "notion__search", title: "Search", description: "Search pages and databases.", enabled: true, destructive: false }, { name: "create_pages", exposed: "notion__create_pages", title: "Create pages", description: "Create new pages.", enabled: true, destructive: true }] }
+            : t,
+        );
+      }, 2500);
+      return "https://example.com/oauth/authorize";
+    case "tools_login_cancel":
+      toolServers = toolServers.map((t) => (t.id === args?.id && t.state === "authorizing" ? { ...t, state: "auth" } : t));
+      return toolServers;
+    case "tools_logout":
+      toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, state: "auth", signedIn: false, tools: [] } : t));
+      return toolServers;
+    case "api_providers":
+      return previewProviders;
+    case "api_connections":
+      return apiConnections;
+    case "api_connection_save": {
+      const kind = String(args?.kind);
+      const provider = previewProviders.find((p) => p.kind === kind)!;
+      const key = (args?.key as string | null) ?? null;
+      const existing = apiConnections.find((c) => c.kind === kind);
+      const next = { kind, label: provider.label, baseUrl: (args?.baseUrl as string | null) ?? provider.defaultUrl, hasKey: Boolean(key) || Boolean(existing?.hasKey), keyHint: key ? `${key.slice(0, 4)}••••${key.slice(-4)}` : (existing?.keyHint ?? null), local: provider.local, createdAt: existing?.createdAt ?? Date.now() };
+      apiConnections = existing ? apiConnections.map((c) => (c.kind === kind ? next : c)) : [...apiConnections, next];
+      return apiConnections;
+    }
+    case "api_connection_clear_key":
+      apiConnections = apiConnections.map((c) => (c.kind === args?.kind ? { ...c, hasKey: false, keyHint: null } : c));
+      return apiConnections;
+    case "api_connection_delete":
+      apiConnections = apiConnections.filter((c) => c.kind !== args?.kind);
+      return apiConnections;
+    case "api_models":
+      await new Promise((r) => setTimeout(r, 600));
+      return apiConnections.length ? previewModels.filter((m) => apiConnections.some((c) => c.kind === m.provider)) : [];
+    case "api_gateway_status":
+      return { installed: true, downloading: false, downloaded: 0, total: 0, running: apiConnections.length > 0, error: null, version: "v2.6.0" };
+    case "chat_list_sessions":
+      return chatSessions;
+    case "chat_create_session": {
+      const session: ChatSession = { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), title: "Yeni sohbet", createdAt: Date.now(), updatedAt: Date.now(), messageCount: 0, preview: null };
+      chatSessions = [session, ...chatSessions];
+      chatMessages[session.id] = [];
+      return session;
+    }
+    case "chat_rename_session":
+      chatSessions = chatSessions.map((c) => (c.id === args?.sessionId ? { ...c, title: String(args?.title) } : c));
+      return undefined;
+    case "chat_delete_session":
+      chatSessions = chatSessions.filter((c) => c.id !== args?.sessionId);
+      return undefined;
+    case "chat_messages":
+      return chatMessages[String(args?.sessionId)] ?? [];
+    case "chat_attach":
+      return { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), kind: String(args?.mime ?? "").startsWith("image/") ? "image" : "document", name: String(args?.name), chars: Math.round(Number(args?.size ?? 1200) * 0.9), truncated: false, path: "", mime: String(args?.mime), bytes: Number(args?.size ?? 0) };
+    case "chat_send": {
+      const sid = String(args?.sessionId);
+      const list = chatMessages[sid] ?? [];
+      const user: ChatMessage = { id: Math.random().toString(16).slice(2).padEnd(32, "1").slice(0, 32), sessionId: sid, seq: list.length + 1, role: "user", content: { text: String(args?.text ?? ""), attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: Date.now(), updatedAt: Date.now() };
+      const assistant: ChatMessage = { ...user, id: Math.random().toString(16).slice(2).padEnd(32, "2").slice(0, 32), seq: list.length + 2, role: "assistant", content: { blocks: [{ type: "text", text: "Önizlemede sohbet modeli çalışmaz; uygulamada dijital ikizin cevap verir." }] }, model: chatSettings.model };
+      chatMessages[sid] = [...list, user, assistant];
+      const session = chatSessions.find((c) => c.id === sid)!;
+      return { session, user, assistant };
+    }
+    case "chat_retry": {
+      const target = Object.values(chatMessages).flat().find((m) => m.id === args?.messageId);
+      return target ? { ...target, status: "done", updatedAt: Date.now() } : undefined;
+    }
+    case "chat_stop":
+      return undefined;
+    case "chat_speak":
+      await new Promise((r) => setTimeout(r, 6000));
+      return { path: "", durationMs: 4000 };
+    case "chat_face_track":
+      return "";
+    case "chat_overview":
+      return { sessions: chatSessions.length, messages: Object.values(chatMessages).reduce((n, list) => n + list.length, 0), latest: chatSessions[0] ?? null };
+    case "transcribe_clip":
+      return "Bu bir önizleme dökümüdür.";
+    case "search_status":
+    case "search_retry": {
+      const demo = new URLSearchParams(window.location.search).get("search");
+      const base = {
+        phase: "ready",
+        stage: null,
+        downloadedBytes: 223518885,
+        totalBytes: 223518885,
+        error: null,
+        stats: { answers: 467, memories: 40, writings: 11, chunks: 541, tokens: 168400 },
+        syncing: false,
+        syncDone: 0,
+        syncTotal: 0,
+        lastSyncAt: Date.now() - 42_000,
+        failedRecords: 0,
+        photos: { phase: "ready", downloadedBytes: 0, totalBytes: 0, done: 0, total: 0, stats: { total: 21, embedded: 21, captioned: 21 }, error: null },
+      };
+      if (demo === "photos-installing")
+        return { ...base, photos: { ...base.photos, phase: "installing", downloadedBytes: 1_210_000_000, totalBytes: 2_541_000_000, stats: { total: 21, embedded: 0, captioned: 0 } } };
+      if (demo === "photos-captioning")
+        return { ...base, photos: { ...base.photos, phase: "captioning", done: 8, total: 21, stats: { total: 21, embedded: 21, captioned: 8 } } };
+      if (demo === "photos-failed")
+        return { ...base, photos: { ...base.photos, phase: "failed", error: "Görsel açıklama motoru zamanında hazır olmadı.", stats: { total: 21, embedded: 21, captioned: 3 } } };
+      if (demo === "installing") return { ...base, phase: "installing", stage: "download", downloadedBytes: 98_000_000, stats: null, lastSyncAt: null };
+      if (demo === "runtime") return { ...base, phase: "installing", stage: "runtime", stats: null, lastSyncAt: null };
+      if (demo === "starting") return { ...base, phase: "starting", stats: null, lastSyncAt: null };
+      if (demo === "syncing") return { ...base, syncing: true, syncDone: 214, syncTotal: 518, stats: null, lastSyncAt: null };
+      if (demo === "failed")
+        return { ...base, phase: "failed", stats: null, error: "Arama altyapısı başlatılamadı (çıkış: 1).\nfailed to obtain node locks, tried [/data]" };
+      return base;
+    }
+    case "face_status": {
+      const tr = mockTransfers.face;
+      if (new URLSearchParams(window.location.search).get("face") === "missing" && tr.done < 3854593940)
+        return { ready: false, modelsReady: false, runtimeReady: false, installing: tr.running, engineAvailable: true, downloadedBytes: tr.done, expectedBytes: 3854593940, requiredBytes: 3854593940 - tr.done + 6_442_450_944, freeBytes: 182_000_000_000 };
+      return { ready: true, modelsReady: true, runtimeReady: true, installing: false, engineAvailable: true, downloadedBytes: 3854593940, expectedBytes: 3854593940, requiredBytes: 0, freeBytes: 182_000_000_000 };
+    }
+    case "face_install":
+      await mockTransfer("face", 3854593940);
+      return previewInvoke("face_status");
+    case "get_face_clone":
+      return faceClone;
+    case "create_face_clone":
+      await new Promise((r) => setTimeout(r, 2500));
+      faceClone = { sourceKind: args?.source === "camera" ? "camera" : "upload", generationMs: 61000, createdAt: Date.now(), packagePath: "", previewPath: null };
+      return faceClone;
+    case "delete_face_clone":
+      faceClone = null;
+      return undefined;
+    case "face_expressions":
+      return "";
+    case "cancel_face":
+      return undefined;
+    case "voice_model_status": {
+      const tr = mockTransfers.voice;
+      const space = new URLSearchParams(window.location.search).get("space") === "low" ? 900_000_000 : 182_000_000_000;
+      if (new URLSearchParams(window.location.search).get("voicemodel") === "missing" && tr.done < 3762957746)
+        return { ready: false, downloadedBytes: tr.done, expectedBytes: 3762957746, downloading: tr.running, runtimeAvailable: true, requiredBytes: 3762957746 - tr.done, freeBytes: space };
+      return { ready: true, downloadedBytes: 3762957746, expectedBytes: 3762957746, downloading: false, runtimeAvailable: true, requiredBytes: 0, freeBytes: space };
+    }
+    case "download_voice_model":
+      await mockTransfer("voice", 3762957746);
+      return previewInvoke("voice_model_status");
+    case "download_stop": {
+      const tr = mockTransfers[String(args?.kind)];
+      if (!tr) return undefined;
+      if (tr.running) {
+        tr.stop = true;
+        tr.discard = Boolean(args?.discard);
+      } else if (args?.discard) tr.done = 0;
+      return undefined;
+    }
+    case "get_voice_clone":
+      return voiceClone;
+    case "save_voice_clone_recording":
+      voiceClone = { referenceText: String(args?.referenceText ?? ""), durationMs: Number(args?.durationMs ?? 12000), sourceKind: "recording", sourceKey: null, clipStartMs: 0, sourceDurationMs: Number(args?.durationMs ?? 12000), createdAt: Date.now(), path: "" };
+      voiceSamples = [];
+      return voiceClone;
+    case "create_voice_clone_from_entry": {
+      const key = String(args?.key ?? "");
+      const kind = args?.kind === "memory" ? "memory" : "answer";
+      const entry = kind === "answer" ? answers[key] : memories[key];
+      if (!entry) throw new Error("Kayıt bulunamadı.");
+      await new Promise((r) => setTimeout(r, 1200));
+      const clipMs = Math.min(entry.durationMs, 24000);
+      voiceClone = { referenceText: entry.editedText ?? entry.rawText ?? "Önizleme metni", durationMs: clipMs, sourceKind: kind, sourceKey: key, clipStartMs: entry.durationMs > 25000 ? 1200 : 0, sourceDurationMs: entry.durationMs, createdAt: Date.now(), path: "" };
+      voiceSamples = [];
+      return voiceClone;
+    }
+    case "delete_voice_clone":
+      voiceClone = null;
+      voiceSamples = [];
+      return undefined;
+    case "list_voice_samples":
+      return voiceSamples;
+    case "synthesize_voice": {
+      await new Promise((r) => setTimeout(r, 1800));
+      const text = String(args?.text ?? "");
+      const sample: VoiceSample = { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), text, durationMs: Math.max(1500, text.length * 70), createdAt: Date.now(), path: "" };
+      voiceSamples = [sample, ...voiceSamples];
+      return sample;
+    }
+    case "cancel_voice":
+      return undefined;
+    case "delete_voice_sample":
+      voiceSamples = voiceSamples.filter((s) => s.id !== args?.id);
+      return undefined;
+    case "voice_audio_peaks":
+      return [];
+    case "import_formats":
+      return PREVIEW_FORMATS;
+    case "list_writings":
+      return [...writings].sort((x, y) => y.createdAt - x.createdAt);
+    case "create_writing": {
+      const next = writingFromInput(Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), args?.input as WritingInput, Date.now());
+      writings = [next, ...writings];
+      return next;
+    }
+    case "update_writing": {
+      const current = writings.find((w) => w.id === args?.id);
+      if (!current) throw new Error("Yazıt bulunamadı; silinmiş olabilir.");
+      const next = writingFromInput(current.id, args?.input as WritingInput, current.createdAt);
+      writings = writings.map((w) => (w.id === current.id ? next : w));
+      return next;
+    }
+    case "delete_writing":
+      writings = writings.filter((w) => w.id !== args?.id);
+      previewPhotos = previewPhotos.filter((p) => !(p.ownerKind === "writing" && p.ownerKey === args?.id));
+      return undefined;
+    case "list_memories":
+      return Object.values(memories).sort((a, b) => (a.memoryDate < b.memoryDate ? 1 : -1));
+    case "memory_save_recording": {
+      const date = String(args?.date ?? "");
+      const current = memories[date];
+      const keep = current !== undefined && !current.hasAudio;
+      const next: MemoryDto = {
+        memoryDate: date,
+        hasAudio: true,
+        status: keep ? current.status : "recorded",
+        durationMs: 60_000,
+        rawText: keep ? current.rawText : null,
+        editedText: keep ? current.editedText : null,
+        transcribedAt: keep ? current.transcribedAt : null,
+        editedAt: keep ? current.editedAt : null,
+        transcriptionMs: keep ? current.transcriptionMs : null,
+        wordCount: keep ? current.wordCount : null,
+        updatedAt: Date.now(),
+      };
+      memories[date] = next;
+      return next;
+    }
+    case "memory_remove_audio": {
+      const date = String(args?.memoryDate ?? "");
+      const current = memories[date];
+      if (!current) throw new Error("Bu tarih için anı bulunamadı.");
+      if (current.rawText === null) {
+        delete memories[date];
+        previewPhotos = previewPhotos.filter((p) => !(p.ownerKind === "memory" && p.ownerKey === date));
+        return null;
+      }
+      const next: MemoryDto = { ...current, hasAudio: false, durationMs: 0, transcriptionMs: null, updatedAt: Date.now() };
+      memories[date] = next;
+      return next;
+    }
+    case "memory_transcribe": {
+      const date = String(args?.memoryDate ?? "");
+      const current = memories[date];
+      if (!current) return null;
+      const text = MEMORY_TEXTS[0];
+      const next: MemoryDto = {
+        ...current,
+        status: "transcribed",
+        rawText: text,
+        editedText: null,
+        transcribedAt: Date.now(),
+        editedAt: null,
+        transcriptionMs: 9_000,
+        wordCount: text.split(" ").length,
+        updatedAt: Date.now(),
+      };
+      memories[date] = next;
+      return next;
+    }
+    case "memory_save_edit": {
+      const date = String(args?.memoryDate ?? "");
+      const current = memories[date];
+      if (!current) return null;
+      const next: MemoryDto = { ...current, status: "edited", editedText: String(args?.text ?? ""), editedAt: Date.now(), updatedAt: Date.now() };
+      memories[date] = next;
+      return next;
+    }
+    case "save_answer_text": {
+      const questionId = String(args?.questionId ?? "");
+      const text = String(args?.text ?? "").trim();
+      const next: AnswerDto = {
+        questionId,
+        hasAudio: false,
+        status: "transcribed",
+        durationMs: 0,
+        rawText: text,
+        editedText: null,
+        transcribedAt: null,
+        editedAt: null,
+        updatedAt: Date.now(),
+        transcriptionMs: null,
+        wordCount: text.split(/\s+/).length,
+      };
+      answers[questionId] = next;
+      return next;
+    }
+    case "memory_save_text": {
+      const date = String(args?.memoryDate ?? "");
+      const text = String(args?.text ?? "").trim();
+      const next: MemoryDto = {
+        memoryDate: date,
+        hasAudio: false,
+        status: "transcribed",
+        durationMs: 0,
+        rawText: text,
+        editedText: null,
+        transcribedAt: null,
+        editedAt: null,
+        transcriptionMs: null,
+        wordCount: text.split(/\s+/).length,
+        updatedAt: Date.now(),
+      };
+      memories[date] = next;
+      return next;
+    }
+    case "memory_delete": {
+      const date = String(args?.memoryDate ?? "");
+      delete memories[date];
+      previewPhotos = previewPhotos.filter((p) => !(p.ownerKind === "memory" && p.ownerKey === date));
+      return undefined;
+    }
+    case "memory_recording_file":
+    case "recording_file":
+      return null;
+    case "memory_recording_peaks":
+    case "recording_peaks":
+      return [];
+    case "update_photo_caption": {
+      previewPhotos = previewPhotos.map((p) =>
+        p.id === args?.photoId ? { ...p, caption: (args?.caption as string | null) ?? null } : p,
+      );
+      return previewPhotos.find((p) => p.id === args?.photoId) ?? null;
+    }
+    case "update_photo_date": {
+      previewPhotos = previewPhotos.map((p) =>
+        p.id === args?.photoId && p.ownerKind === "standalone" ? { ...p, takenOn: (args?.takenOn as string | null) ?? null } : p,
+      );
+      return previewPhotos.find((p) => p.id === args?.photoId) ?? null;
+    }
+    case "delete_photo":
+      previewPhotos = previewPhotos.filter((p) => p.id !== args?.photoId);
+      return undefined;
+    case "save_recording": {
+      const questionId = String(args?.questionId ?? "");
+      const current = answers[questionId];
+      const keep = current !== undefined && !current.hasAudio;
+      const next: AnswerDto = {
+        questionId,
+        hasAudio: true,
+        status: keep ? current.status : "recorded",
+        durationMs: 60_000,
+        rawText: keep ? current.rawText : null,
+        editedText: keep ? current.editedText : null,
+        transcribedAt: keep ? current.transcribedAt : null,
+        editedAt: keep ? current.editedAt : null,
+        transcriptionMs: keep ? current.transcriptionMs : null,
+        wordCount: keep ? current.wordCount : null,
+        updatedAt: Date.now(),
+      };
+      answers[questionId] = next;
+      return next;
+    }
+    case "transcribe_answer": {
+      const questionId = String(args?.questionId ?? "");
+      const current = answers[questionId];
+      if (!current?.hasAudio) throw new Error("Bu kayıtta ses yok. Önce sesli kayıt ekle.");
+      const text = PERSONA_TEXTS[questionId.length % PERSONA_TEXTS.length];
+      const next: AnswerDto = {
+        ...current,
+        status: "transcribed",
+        rawText: text,
+        editedText: null,
+        transcribedAt: Date.now(),
+        editedAt: null,
+        transcriptionMs: 9_000,
+        wordCount: text.split(" ").length,
+        updatedAt: Date.now(),
+      };
+      answers[questionId] = next;
+      return next;
+    }
+    case "save_edit": {
+      const questionId = String(args?.questionId ?? "");
+      const current = answers[questionId];
+      if (!current?.rawText) throw new Error("Düzenlemeden önce metin olmalı.");
+      const text = String(args?.text ?? "").trim();
+      const next: AnswerDto = { ...current, status: "edited", editedText: text, editedAt: Date.now(), wordCount: text.split(/\s+/).length, updatedAt: Date.now() };
+      answers[questionId] = next;
+      return next;
+    }
+    case "remove_answer_audio": {
+      const questionId = String(args?.questionId ?? "");
+      const current = answers[questionId];
+      if (!current) throw new Error("Bu soru için kayıt bulunamadı.");
+      if (current.rawText === null) {
+        delete answers[questionId];
+        previewPhotos = previewPhotos.filter((p) => !(p.ownerKind === "answer" && p.ownerKey === questionId));
+        return null;
+      }
+      const next: AnswerDto = { ...current, hasAudio: false, durationMs: 0, transcriptionMs: null, updatedAt: Date.now() };
+      answers[questionId] = next;
+      return next;
+    }
+    case "delete_answer": {
+      const questionId = String(args?.questionId ?? "");
+      delete answers[questionId];
+      previewPhotos = previewPhotos.filter((p) => !(p.ownerKind === "answer" && p.ownerKey === questionId));
+      return undefined;
+    }
+    default:
+      return undefined;
+  }
+}

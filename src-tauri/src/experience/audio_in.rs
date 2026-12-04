@@ -1,0 +1,206 @@
+use std::fs::File;
+use std::path::Path;
+
+use rubato::{FftFixedIn, Resampler};
+use symphonia::core::audio::SampleBuffer;
+use symphonia::core::codecs::{Decoder as CodecDecoder, DecoderOptions, CODEC_TYPE_NULL};
+use symphonia::core::errors::Error as SymError;
+use symphonia::core::formats::{FormatOptions, FormatReader};
+use symphonia::core::io::MediaSourceStream;
+use symphonia::core::meta::{MetadataOptions, MetadataRevision, StandardTagKey};
+use symphonia::core::probe::Hint;
+
+use crate::error::{AppError, AppResult};
+
+pub const RATE: usize = 16_000;
+const CHUNK: usize = 4096;
+
+pub const AUDIO_EXTENSIONS: &[&str] = &["wav", "mp3", "m4a", "mp4", "aac", "flac", "ogg", "oga", "webm", "mka", "mkv", "caf", "aif", "aiff"];
+
+pub struct Stream {
+    format: Box<dyn FormatReader>,
+    decoder: Box<dyn CodecDecoder>,
+    track: u32,
+    rate: usize,
+    resampler: Option<FftFixedIn<f32>>,
+    pending: Vec<f32>,
+    output: Vec<f32>,
+    finished: bool,
+    pub duration_ms: Option<i64>,
+    pub recorded: Option<(String, Option<String>)>,
+}
+
+fn parse_recorded(value: &str) -> Option<(String, Option<String>)> {
+    let v = value.trim();
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(v) {
+        let local = dt.with_timezone(&chrono::Local);
+        return Some((local.format("%Y-%m-%d").to_string(), Some(local.format("%H:%M").to_string())));
+    }
+    for pattern in ["%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%Y:%m:%d %H:%M:%S"] {
+        if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(v.get(..19.min(v.len()))?, pattern).or_else(|_| chrono::NaiveDateTime::parse_from_str(v, pattern)) {
+            return Some((dt.format("%Y-%m-%d").to_string(), Some(dt.format("%H:%M").to_string())));
+        }
+    }
+    chrono::NaiveDate::parse_from_str(v.get(..10.min(v.len()))?, "%Y-%m-%d").ok().map(|d| (d.format("%Y-%m-%d").to_string(), None))
+}
+
+fn id3_parts(tags: &[symphonia::core::meta::Tag]) -> Option<(String, Option<String>)> {
+    let value = |key: &str| tags.iter().find(|t| t.key.eq_ignore_ascii_case(key)).map(|t| t.value.to_string().trim().to_string());
+    let year = value("TYER").filter(|y| y.len() == 4 && y.chars().all(|c| c.is_ascii_digit()))?;
+    let day = value("TDAT").filter(|d| d.len() == 4 && d.chars().all(|c| c.is_ascii_digit()))?;
+    let date = chrono::NaiveDate::from_ymd_opt(year.parse().ok()?, day[2..4].parse().ok()?, day[0..2].parse().ok()?)?;
+    let time = value("TIME").filter(|t| t.len() == 4 && t.chars().all(|c| c.is_ascii_digit())).and_then(|t| chrono::NaiveTime::from_hms_opt(t[0..2].parse().ok()?, t[2..4].parse().ok()?, 0)).map(|t| t.format("%H:%M").to_string());
+    Some((date.format("%Y-%m-%d").to_string(), time))
+}
+
+fn recorded_from(revision: Option<&MetadataRevision>) -> Option<(String, Option<String>)> {
+    let tags = revision?.tags();
+    if let Some(found) = id3_parts(tags) {
+        return Some(found);
+    }
+    let preferred = tags.iter().filter(|t| matches!(t.std_key, Some(StandardTagKey::Date) | Some(StandardTagKey::OriginalDate)) || ["creation_time", "com.apple.quicktime.creationdate", "date", "tdrc", "icrd"].contains(&t.key.to_ascii_lowercase().as_str()));
+    let mut best: Option<(String, Option<String>)> = None;
+    for tag in preferred {
+        if let Some(found) = parse_recorded(&tag.value.to_string()) {
+            if found.1.is_some() {
+                return Some(found);
+            }
+            best.get_or_insert(found);
+        }
+    }
+    best
+}
+
+fn unreadable(e: impl std::fmt::Display) -> AppError {
+    AppError::Validation(crate::t!("core.experience.audio_unreadable", detail = e))
+}
+
+pub fn open(path: &Path) -> AppResult<Stream> {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+    if ext == "opus" {
+        return Err(AppError::Validation(crate::t!("core.experience.opus_unsupported")));
+    }
+    let file = File::open(path)?;
+    let source = MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = Hint::new();
+    if !ext.is_empty() {
+        hint.with_extension(&ext);
+    }
+    let mut probed = symphonia::default::get_probe()
+        .format(&hint, source, &FormatOptions { enable_gapless: true, ..Default::default() }, &MetadataOptions::default())
+        .map_err(|_| AppError::Validation(crate::t!("core.experience.format_unknown")))?;
+    let early = probed.metadata.get().and_then(|m| recorded_from(m.current()));
+    let mut format = probed.format;
+    let recorded = early.or_else(|| recorded_from(format.metadata().current()));
+    let track = format
+        .tracks()
+        .iter()
+        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
+        .ok_or_else(|| AppError::Validation(crate::t!("core.experience.no_channel")))?;
+    let params = track.codec_params.clone();
+    let id = track.id;
+    let decoder = symphonia::default::get_codecs()
+        .make(&params, &DecoderOptions::default())
+        .map_err(|_| AppError::Validation(crate::t!("core.experience.codec_unsupported")))?;
+    let rate = params.sample_rate.ok_or_else(|| unreadable(crate::t!("core.experience.no_sample_rate")))? as usize;
+    let duration_ms = params.n_frames.map(|n| (n as i64) * 1000 / rate as i64);
+    let resampler = if rate == RATE { None } else { Some(FftFixedIn::<f32>::new(rate, RATE, CHUNK, 2, 1).map_err(unreadable)?) };
+    Ok(Stream { format, decoder, track: id, rate, resampler, pending: Vec::new(), output: Vec::new(), finished: false, duration_ms, recorded })
+}
+
+impl Stream {
+    fn decode_packet(&mut self) -> AppResult<bool> {
+        loop {
+            let packet = match self.format.next_packet() {
+                Ok(p) => p,
+                Err(SymError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(false),
+                Err(SymError::ResetRequired) => return Ok(false),
+                Err(e) => return Err(unreadable(e)),
+            };
+            if packet.track_id() != self.track {
+                continue;
+            }
+            let decoded = match self.decoder.decode(&packet) {
+                Ok(d) => d,
+                Err(SymError::DecodeError(_)) => continue,
+                Err(e) => return Err(unreadable(e)),
+            };
+            let spec = *decoded.spec();
+            let mut buffer = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
+            buffer.copy_interleaved_ref(decoded);
+            let stride = spec.channels.count().max(1);
+            for frame in buffer.samples().chunks(stride) {
+                self.pending.push(frame.iter().sum::<f32>() / frame.len() as f32);
+            }
+            return Ok(true);
+        }
+    }
+
+    fn resample(&mut self, flush: bool) -> AppResult<()> {
+        let Some(resampler) = self.resampler.as_mut() else {
+            self.output.append(&mut self.pending);
+            return Ok(());
+        };
+        loop {
+            let need = resampler.input_frames_next();
+            if self.pending.len() >= need {
+                let chunk: Vec<f32> = self.pending.drain(..need).collect();
+                let out = resampler.process(&[chunk], None).map_err(unreadable)?;
+                self.output.extend_from_slice(&out[0]);
+            } else if flush && !self.pending.is_empty() {
+                let rest: Vec<f32> = std::mem::take(&mut self.pending);
+                let expected = rest.len() * RATE / self.rate;
+                let out = resampler.process_partial(Some(&[rest]), None).map_err(unreadable)?;
+                let keep = out[0].len().min(expected.max(1));
+                self.output.extend_from_slice(&out[0][..keep]);
+                return Ok(());
+            } else {
+                return Ok(());
+            }
+        }
+    }
+
+    pub fn read(&mut self, want: usize) -> AppResult<Option<Vec<f32>>> {
+        while self.output.len() < want && !self.finished {
+            if !self.decode_packet()? {
+                self.finished = true;
+                self.resample(true)?;
+                break;
+            }
+            if self.pending.len() >= CHUNK * 4 {
+                self.resample(false)?;
+            }
+        }
+        if !self.finished {
+            self.resample(false)?;
+        }
+        if self.output.is_empty() {
+            return Ok(None);
+        }
+        let take = want.min(self.output.len());
+        Ok(Some(self.output.drain(..take).collect()))
+    }
+
+    pub fn skip(&mut self, samples: usize) -> AppResult<()> {
+        let mut left = samples;
+        while left > 0 {
+            match self.read(left.min(RATE * 60))? {
+                Some(chunk) => left -= chunk.len(),
+                None => break,
+            }
+        }
+        Ok(())
+    }
+}
+
+pub fn read_all(path: &Path, limit_samples: usize) -> AppResult<Vec<f32>> {
+    let mut stream = open(path)?;
+    let mut out = Vec::new();
+    while out.len() < limit_samples {
+        match stream.read((limit_samples - out.len()).min(RATE * 30))? {
+            Some(chunk) => out.extend(chunk),
+            None => break,
+        }
+    }
+    Ok(out)
+}

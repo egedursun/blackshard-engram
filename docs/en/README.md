@@ -1,0 +1,17 @@
+# BlackShard documentation
+
+[Türkçe](../tr/README.md) · English
+
+This is the technical documentation for BlackShard. To install and use the app, start with the [README](../../README.md).
+
+| Document | What it covers |
+|---|---|
+| [Architecture](architecture.md) | How the interface, the Rust core and the helper processes fit together, and where the code lives. |
+| [IPC API](ipc-api.md) | How the interface calls the core, error codes, events, and how to add a command. The full specification is [`openapi.yaml`](../api/openapi.yaml). |
+| [Data model](data-model.md) | The data folder, both databases, files on disk and the memory index. |
+| [AI pipeline](ai-pipeline.md) | Every model, the experience pipeline, the memory index and how a chat turn works. |
+| [Engram format](engram-format.md) | The encrypted `.blackshard` export file, byte by byte. |
+| [Security](security.md) | Threat model, passwords and secrets, the IPC surface, untrusted content, reporting vulnerabilities. |
+| [Internationalization](internationalization.md) | How translation works in the interface and the core, and how to add a language. |
+| [Development](development.md) | Setup, the browser preview, conventions, checks, test data and releases. |
+| [Contributing](contributing.md) | How to report issues and send pull requests. |

@@ -1,0 +1,11 @@
+BlackShard
+Copyright 2026 Ege Dogan Dursun
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+BlackShard downloads and runs third-party models and tools on the user's
+computer, and is built on open-source libraries. Their names, sources and
+licenses are listed in THIRD_PARTY_NOTICES.md. Some of these components are
+distributed under terms that differ from this product's license; in
+particular, the LAM face model weights used by the face clone feature are
+licensed for non-commercial use only (CC BY-NC 4.0).

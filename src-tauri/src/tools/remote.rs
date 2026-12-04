@@ -1,0 +1,394 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::Arc;
+use std::time::Duration;
+
+use rmcp::model::{CallToolRequestParams, CallToolResult, ContentBlock as Content, Tool};
+use rmcp::service::{RoleClient, RunningService};
+use rmcp::transport::auth::{AuthClient, AuthError, AuthorizationManager, AuthorizationRequest, CredentialStore, OAuthState, StoredCredentials};
+use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
+use rmcp::transport::{StreamableHttpClientTransport, TokioChildProcess};
+use rmcp::ServiceExt;
+use tokio::sync::OnceCell;
+use tokio_util::sync::CancellationToken;
+
+use super::registry::{oauth_name, Secrets, ServerEntry, Transport};
+use crate::user_data::UserData;
+
+const STDIO_START: Duration = Duration::from_secs(90);
+const HTTP_START: Duration = Duration::from_secs(30);
+const CALL_TIMEOUT: Duration = Duration::from_secs(120);
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
+
+pub fn crypto() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+}
+
+pub struct Remote {
+    client: RunningService<RoleClient, ()>,
+    pub tools: Vec<Tool>,
+    pid: Option<u32>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Failure {
+    NeedsAuth,
+    Failed(String),
+}
+
+impl Remote {
+    pub fn alive(&self) -> bool {
+        !self.client.is_closed()
+    }
+
+    pub async fn call(&self, name: &str, arguments: serde_json::Value) -> CallToolResult {
+        let params: CallToolRequestParams = match serde_json::from_value(serde_json::json!({ "name": name, "arguments": if arguments.is_object() { arguments } else { serde_json::json!({}) } })) {
+            Ok(p) => p,
+            Err(e) => return CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),
+        };
+        match tokio::time::timeout(CALL_TIMEOUT, self.client.peer().call_tool(params)).await {
+            Ok(Ok(result)) => result,
+            Ok(Err(e)) => CallToolResult::error(vec![Content::text(format!("The tool failed: {e}"))]),
+            Err(_) => CallToolResult::error(vec![Content::text("The tool did not answer within two minutes.")]),
+        }
+    }
+}
+
+impl Drop for Remote {
+    fn drop(&mut self) {
+        if let Some(pid) = self.pid {
+            crate::procs::unregister(pid);
+        }
+    }
+}
+
+pub struct VaultStore {
+    data: Arc<UserData>,
+    name: String,
+}
+
+impl VaultStore {
+    pub fn new(data: Arc<UserData>, id: &str) -> Self {
+        Self { data, name: oauth_name(id) }
+    }
+}
+
+#[async_trait::async_trait]
+impl CredentialStore for VaultStore {
+    async fn load(&self) -> Result<Option<StoredCredentials>, AuthError> {
+        let conn = self.data.conn().map_err(|e| AuthError::CredentialStoreError(e.to_string()))?;
+        let raw = self.data.vault.get(&conn, &self.name).map_err(|e| AuthError::CredentialStoreError(e.to_string()))?;
+        Ok(raw.and_then(|r| serde_json::from_str(&r).ok()))
+    }
+
+    async fn save(&self, credentials: StoredCredentials) -> Result<(), AuthError> {
+        let text = zeroize::Zeroizing::new(serde_json::to_string(&credentials).map_err(|e| AuthError::CredentialStoreError(e.to_string()))?);
+        let conn = self.data.conn().map_err(|e| AuthError::CredentialStoreError(e.to_string()))?;
+        self.data.vault.put(&conn, &self.name, &text).map_err(|e| AuthError::CredentialStoreError(e.to_string()))
+    }
+
+    async fn clear(&self) -> Result<(), AuthError> {
+        let conn = self.data.conn().map_err(|e| AuthError::CredentialStoreError(e.to_string()))?;
+        crate::vault::Vault::remove(&conn, &self.name).map_err(|e| AuthError::CredentialStoreError(e.to_string()))
+    }
+}
+
+static LOGIN_PATH: OnceCell<Option<std::ffi::OsString>> = OnceCell::const_new();
+
+async fn search_path() -> Option<std::ffi::OsString> {
+    LOGIN_PATH
+        .get_or_init(|| async {
+            let inherited = std::env::var_os("PATH");
+            if cfg!(windows) {
+                return inherited;
+            }
+            let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+            let mut command = tokio::process::Command::new(shell);
+            command.args(["-lc", "printf %s \"$PATH\""]).stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
+            let login = tokio::time::timeout(Duration::from_secs(6), command.output()).await.ok().and_then(|o| o.ok()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|p| !p.is_empty());
+            let mut dirs: Vec<PathBuf> = login.map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+            if let Some(p) = &inherited {
+                dirs.extend(std::env::split_paths(p));
+            }
+            if let Some(home) = crate::chat::engine::home() {
+                for sub in [".local/bin", ".cargo/bin", ".bun/bin", ".volta/bin", ".deno/bin", ".npm-global/bin"] {
+                    dirs.push(home.join(sub));
+                }
+            }
+            for dir in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"] {
+                dirs.push(PathBuf::from(dir));
+            }
+            let mut unique: Vec<PathBuf> = Vec::new();
+            for d in dirs {
+                if !unique.contains(&d) {
+                    unique.push(d);
+                }
+            }
+            std::env::join_paths(unique).ok()
+        })
+        .await
+        .clone()
+}
+
+fn resolve_command(command: &str, path: Option<&std::ffi::OsStr>) -> Option<PathBuf> {
+    let direct = Path::new(command);
+    if direct.components().count() > 1 || direct.is_absolute() {
+        return direct.is_file().then(|| direct.to_path_buf());
+    }
+    let exts: Vec<String> = if cfg!(windows) {
+        let mut list = vec![String::new()];
+        list.extend(std::env::var("PATHEXT").unwrap_or_else(|_| ".EXE;.CMD;.BAT;.COM".into()).split(';').map(|e| e.to_ascii_lowercase()));
+        list
+    } else {
+        vec![String::new()]
+    };
+    for dir in std::env::split_paths(path?) {
+        for ext in &exts {
+            let candidate = dir.join(format!("{command}{ext}"));
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+fn tail(log: &Path) -> String {
+    let text = std::fs::read_to_string(log).unwrap_or_default();
+    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    lines[lines.len().saturating_sub(4)..].join("\n").chars().take(600).collect()
+}
+
+async fn connect_stdio(command: &str, args: &[String], cwd: Option<&str>, secrets: &Secrets, log: &Path) -> Result<Remote, Failure> {
+    let path = search_path().await;
+    let exe = resolve_command(command, path.as_deref()).ok_or_else(|| Failure::Failed(crate::t!("core.remote.command_missing", command = command)))?;
+    let mut cmd = tokio::process::Command::new(&exe);
+    cmd.args(args).stdin(Stdio::piped()).stdout(Stdio::piped());
+    if let Some(p) = &path {
+        cmd.env("PATH", p);
+    }
+    for (key, value) in &secrets.env {
+        cmd.env(key, value);
+    }
+    match cwd {
+        Some(dir) => {
+            cmd.current_dir(dir);
+        }
+        None => {
+            if let Some(home) = crate::chat::engine::home() {
+                cmd.current_dir(home);
+            }
+        }
+    }
+    let mut wrap = process_wrap::tokio::CommandWrap::from(cmd);
+    #[cfg(unix)]
+    wrap.wrap(process_wrap::tokio::ProcessGroup::leader());
+    #[cfg(windows)]
+    {
+        wrap.wrap(process_wrap::tokio::CreationFlags(0x0800_0000));
+        wrap.wrap(process_wrap::tokio::JobObject);
+    }
+    wrap.wrap(process_wrap::tokio::KillOnDrop);
+    if let Some(parent) = log.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let log_file = std::fs::File::create(log).map_err(|e| Failure::Failed(e.to_string()))?;
+    let (transport, _) = TokioChildProcess::builder(wrap).stderr(Stdio::from(log_file)).spawn().map_err(|e| Failure::Failed(crate::t!("core.remote.spawn_failed", error = e)))?;
+    let pid = transport.id();
+    if let Some(pid) = pid {
+        crate::procs::register(pid);
+    }
+    let started = tokio::time::timeout(STDIO_START, async {
+        let client = ().serve(transport).await.map_err(|e| e.to_string())?;
+        let tools = client.list_all_tools().await.map_err(|e| e.to_string())?;
+        Ok::<_, String>((client, tools))
+    })
+    .await;
+    match started {
+        Ok(Ok((client, tools))) => Ok(Remote { client, tools, pid }),
+        Ok(Err(e)) => {
+            if let Some(pid) = pid {
+                crate::procs::unregister(pid);
+            }
+            let detail = tail(log);
+            Err(Failure::Failed(if detail.is_empty() { crate::t!("core.remote.closed_before_handshake", error = e) } else { crate::t!("core.remote.start_failed", detail = detail) }))
+        }
+        Err(_) => {
+            if let Some(pid) = pid {
+                crate::procs::unregister(pid);
+            }
+            Err(Failure::Failed(crate::t!("core.remote.start_timeout")))
+        }
+    }
+}
+
+fn http_config(url: &str, secrets: &Secrets) -> Result<StreamableHttpClientTransportConfig, Failure> {
+    let mut config = StreamableHttpClientTransportConfig::with_uri(url.to_string());
+    let mut headers = HashMap::new();
+    for (key, value) in &secrets.headers {
+        let name = http::HeaderName::from_bytes(key.as_bytes()).map_err(|_| Failure::Failed(crate::t!("core.remote.header_invalid", key = key)))?;
+        let value = http::HeaderValue::from_str(value).map_err(|_| Failure::Failed(crate::t!("core.remote.header_value_invalid", key = key)))?;
+        headers.insert(name, value);
+    }
+    config.custom_headers = headers;
+    Ok(config)
+}
+
+fn http_failure(url: &str, error: &str) -> Failure {
+    let lower = error.to_lowercase();
+    if lower.contains("auth required") || lower.contains("authorization required") || lower.contains("401") || lower.contains("insufficient scope") {
+        return Failure::NeedsAuth;
+    }
+    if url.trim_end_matches('/').ends_with("/sse") {
+        return Failure::Failed(crate::t!("core.remote.legacy_sse"));
+    }
+    if lower.contains("403") {
+        return Failure::Failed(crate::t!("core.remote.forbidden"));
+    }
+    if lower.contains("404") {
+        return Failure::Failed(crate::t!("core.remote.not_found"));
+    }
+    if lower.contains("dns") || lower.contains("connect") || lower.contains("error sending request") {
+        return Failure::Failed(crate::t!("core.remote.unreachable"));
+    }
+    Failure::Failed(crate::t!("core.remote.connect_failed", error = error.chars().take(300).collect::<String>()))
+}
+
+async fn finish_http<T>(transport: T, url: &str) -> Result<Remote, Failure>
+where
+    T: rmcp::transport::Transport<RoleClient> + Send + 'static,
+{
+    let started = tokio::time::timeout(HTTP_START, async {
+        let client = ().serve(transport).await.map_err(|e| format!("{e:?} {e}"))?;
+        let tools = client.list_all_tools().await.map_err(|e| format!("{e:?} {e}"))?;
+        Ok::<_, String>((client, tools))
+    })
+    .await;
+    match started {
+        Ok(Ok((client, tools))) => Ok(Remote { client, tools, pid: None }),
+        Ok(Err(e)) => Err(http_failure(url, &e)),
+        Err(_) => Err(Failure::Failed(crate::t!("core.remote.handshake_timeout"))),
+    }
+}
+
+async fn oauth_manager(url: &str, store: VaultStore) -> Option<AuthorizationManager> {
+    tokio::time::timeout(HTTP_START, async {
+        let mut manager = AuthorizationManager::new(url).await.ok()?;
+        manager.set_credential_store(store);
+        manager.initialize_from_store().await.ok().filter(|ok| *ok)?;
+        Some(manager)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+pub async fn connect(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path) -> Result<Remote, Failure> {
+    crypto();
+    match &entry.transport {
+        Transport::Builtin => Err(Failure::Failed(crate::t!("core.remote.builtin"))),
+        Transport::Stdio { command, args, cwd } => connect_stdio(command, args, cwd.as_deref(), secrets, log).await,
+        Transport::Http { url } => {
+            let config = http_config(url, secrets)?;
+            let has_oauth = data.as_ref().map(|d| super::registry::has_oauth(d, &entry.id)).unwrap_or(false);
+            if let (true, Some(data)) = (has_oauth, data) {
+                if let Some(manager) = oauth_manager(url, VaultStore::new(data, &entry.id)).await {
+                    let client = AuthClient::new(reqwest13::Client::new(), manager);
+                    return finish_http(StreamableHttpClientTransport::with_client(client, config), url).await;
+                }
+                return Err(Failure::NeedsAuth);
+            }
+            finish_http(StreamableHttpClientTransport::with_client(reqwest13::Client::new(), config), url).await
+        }
+    }
+}
+
+const DONE_PAGE: &str = "<!doctype html><html lang=\"{lang}\"><head><meta charset=\"utf-8\"><title>BlackShard</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0b0b12;color:#e8e6f3;font:15px/1.6 -apple-system,Segoe UI,sans-serif}main{text-align:center;max-width:360px;padding:24px}h1{font-size:18px;margin:0 0 6px}p{margin:0;color:#a6a3b8}</style></head><body><main><h1>{title}</h1><p>{body}</p></main></body></html>";
+
+fn escape(text: &str) -> String {
+    text.chars().take(500).fold(String::new(), |mut out, c| {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+        out
+    })
+}
+
+fn page(title: &str, body: &str) -> axum::response::Html<String> {
+    axum::response::Html(DONE_PAGE.replace("{lang}", crate::i18n::current().code()).replace("{title}", &escape(title)).replace("{body}", &escape(body)))
+}
+
+pub struct LoginStart {
+    pub url: String,
+    pub done: tokio::task::JoinHandle<Result<(), String>>,
+}
+
+pub async fn login(url: &str, data: Arc<UserData>, id: &str, cancel: CancellationToken) -> Result<LoginStart, String> {
+    crypto();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.map_err(|e| e.to_string())?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let redirect = format!("http://127.0.0.1:{port}/callback");
+    let (state, auth_url) = tokio::time::timeout(HTTP_START, async {
+        let mut manager = AuthorizationManager::new(url).await.map_err(|e| crate::t!("core.remote.oauth_metadata_failed", error = e))?;
+        manager.set_credential_store(VaultStore::new(Arc::clone(&data), id));
+        let mut state = OAuthState::Unauthorized(manager);
+        state
+            .start_authorization(AuthorizationRequest::new(redirect.clone()).with_client_name("BlackShard"))
+            .await
+            .map_err(|e| crate::t!("core.remote.login_start_failed", error = e))?;
+        let auth_url = state.get_authorization_url().await.map_err(|e| crate::t!("core.remote.login_url_failed", error = e))?;
+        Ok::<_, String>((state, auth_url))
+    })
+    .await
+    .map_err(|_| crate::t!("core.remote.handshake_timeout"))??;
+    let (tx, rx) = tokio::sync::oneshot::channel::<(String, String)>();
+    let tx = Arc::new(std::sync::Mutex::new(Some(tx)));
+    let stop = CancellationToken::new();
+    let router = axum::Router::new().route(
+        "/callback",
+        axum::routing::get(move |axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>| {
+            let tx = Arc::clone(&tx);
+            async move {
+                match (query.get("code"), query.get("state")) {
+                    (Some(code), Some(state)) => {
+                        if let Some(sender) = tx.lock().ok().and_then(|mut s| s.take()) {
+                            let _ = sender.send((code.clone(), state.clone()));
+                        }
+                        page(&crate::t!("core.remote.page_done_title"), &crate::t!("core.remote.page_done_body"))
+                    }
+                    _ => page(&crate::t!("core.remote.page_failed_title"), &query.get("error_description").or_else(|| query.get("error")).cloned().unwrap_or_else(|| crate::t!("core.remote.page_failed_body"))),
+                }
+            }
+        }),
+    );
+    let server_stop = stop.clone();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, router).with_graceful_shutdown(async move { server_stop.cancelled().await }).await;
+    });
+    let done = tokio::spawn(async move {
+        let outcome = tokio::select! {
+            r = rx => r.map_err(|_| crate::t!("core.remote.login_interrupted")),
+            _ = cancel.cancelled() => Err(crate::t!("core.remote.login_cancelled")),
+            _ = tokio::time::sleep(LOGIN_TIMEOUT) => Err(crate::t!("core.remote.login_timeout")),
+        };
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        stop.cancel();
+        let (code, csrf) = outcome?;
+        let mut state = state;
+        tokio::time::timeout(HTTP_START, state.handle_callback(&code, &csrf))
+            .await
+            .map_err(|_| crate::t!("core.remote.handshake_timeout"))?
+            .map_err(|e| crate::t!("core.remote.login_verify_failed", error = e))?;
+        Ok(())
+    });
+    Ok(LoginStart { url: auth_url, done })
+}

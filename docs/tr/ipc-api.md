@@ -1,0 +1,94 @@
+# IPC API
+
+BlackShard'ın HTTP ya da ağ üzerinden bir API'si yoktur. Arayüz ile Rust çekirdeği [Tauri IPC](https://v2.tauri.app/develop/calling-rust/) ile konuşur: arayüz **komut çağırır**, çekirdek **olay yayar**. Her komutun, olayın ve veri tipinin eksiksiz, makinece okunabilir tanımı OpenAPI 3.1 belgesi [`docs/api/openapi.yaml`](../api/openapi.yaml) dosyasındadır.
+
+## Şartnameyi okumak
+
+- Her komut, `ipc://localhost` sunucusunda bir `POST /<komut>` işlemidir. Bu, Tauri'nin bir `invoke` çağrısını taşıma biçimini birebir yansıtır: argümanlar gövdede olacak şekilde `ipc://localhost/<komut>` adresine bir istek.
+- Olaylar `webhooks` altında, olay adına göre (örneğin `chat://message`) yük şemalarıyla listelenir.
+- Ortak tipler `components/schemas` altındadır. Adları `src/lib/api` içindeki TypeScript arayüzleriyle aynıdır.
+- `x-client-method` alanı, tipli istemcideki karşılık gelen yöntemi gösterir; örneğin `api.createProfile`.
+
+Dosyayı Swagger Editor, Redocly ya da düzenleyicinizdeki OpenAPI eklentisi gibi herhangi bir OpenAPI 3.1 görüntüleyicisiyle açabilirsiniz.
+
+## Çağrı kuralları
+
+```ts
+import { api } from "@/lib/api";
+
+const profile = await api.signIn(profileId, password);
+const answers = await api.listAnswers();
+```
+
+- **Argümanlar** camelCase anahtarlı bir JSON nesnesidir. Tauri bunları Rust işlevinin snake_case parametrelerine çevirir.
+- **Sonuçlar** JSON'dur. Değer döndürmeyen komutlar `null` ile sonuçlanır.
+- **İkili yüklemeler** (kayıtlar, fotoğraflar, içe aktarılan dosyalar) ham baytları istek gövdesinde, ek bilgileri `x-…` başlıklarında gönderir. Kayıtlar, 16 kHz tek kanallı, little-endian 32 bit kayan noktalı PCM verisidir. Şartnamede bu işlemler `application/octet-stream` kullanır.
+- **Diskteki dosyalar** mutlak yol olarak döner ve yalnızca kullanıcılar klasörüyle sınırlı olan Tauri varlık protokolüyle (`convertFileSrc`) gösterilir.
+
+## Hatalar
+
+Başarısız bir komut `AppError` ile reddedilir:
+
+```json
+{ "code": "validation", "message": "Bu isimde bir kullanıcı zaten var." }
+```
+
+| Kod | Anlamı |
+|---|---|
+| `validation` | Girdi reddedildi; mesaj nedenini açıklar ve kullanıcıya gösterilebilir. |
+| `model` | Bir model veya motor eksik, başarısız ya da kullanılamaz çıktı üretti. |
+| `transcription` | Konuşma tanıma başarısız oldu. |
+| `network` | Bir indirme veya uzak çağrı başarısız oldu. |
+| `io` | Bir dosya işlemi başarısız oldu. |
+| `db` | Bir veritabanı işlemi başarısız oldu. |
+| `cancelled` | İşlemi kullanıcı durdurdu (örneğin duraklatılan bir indirme). Gösterilecek bir hata değildir. |
+| `internal` | Beklenmeyen bir hata. |
+
+Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `message` içeren bir `BackendError` nesnesine dönüştürür (`src/lib/api/core.ts`).
+
+## Olaylar
+
+| Olay | Yük | Ne zaman |
+|---|---|---|
+| `model://download-progress` | `DownloadProgress` | Konuşma tanıma modeli iniyor. |
+| `voice-model://download-progress` | `DownloadProgress` | Ses modeli iniyor. |
+| `face://install-progress` | `FaceInstallProgress` | Yüz motoru iniyor ya da kuruluyor. |
+| `transcription://progress` | `TranscriptionProgress` | Bir cevap metne dönüştürülüyor. |
+| `memory://progress` | `{ memoryDate, percent }` | Bir anı metne dönüştürülüyor. |
+| `experience://progress` | `ExperienceProgress` | Bir konuşma işleniyor. |
+| `experience://changed` | yaşantı kimliği | Bir konuşma eklendi, değişti ya da işlenmesi bitti. |
+| `voice://synthesis-progress` | `SynthesisSegment` | Uzun bir metnin bir bölümü seslendirildi. |
+| `face://progress` | `FaceJobProgress` | Bir yüz klonu ya da animasyon işi ilerledi. |
+| `chat://session` | `ChatSession` | Bir sohbet oturumu oluşturuldu ya da adı değişti. |
+| `chat://message` | `ChatMessage` | Bir sohbet mesajı oluşturuldu ya da akış sırasında güncellendi. |
+| `search://status` | `SearchStatus` | Hafıza dizininin durumu değişti ya da eşitleme bitti. |
+| `tools://changed` | yok | Araç sunucularının durumu değişti. |
+| `brain://changed` | yok | Beyin istatistiklerini etkileyen bir şey değişti. |
+| `engram://progress` | `EngramProgress` | Bir engram dışa ya da içe aktarımı ilerledi. |
+
+İstemcinin `on…` yöntemleriyle abone olunur; bu yöntemler aboneliği bitiren bir işlev döndürür:
+
+```ts
+const stop = await api.onChatMessage((message) => render(message));
+stop();
+```
+
+## Yeni bir komut eklemek
+
+1. Komutu `src-tauri/src/commands/` altındaki doğru modüle (ya da özelliğin kendi `commands.rs` dosyasına) yaz. `AppResult<T>` döndür, her argümanı doğrula ve engelleyici işleri `blocking(...)` ile çalıştır.
+2. Kullanıcının göreceği mesajları her dil için `src-tauri/locales/<dil>/core.json` dosyasına ekle ve `crate::t!(...)` ile kullan.
+3. Komutu `src-tauri/src/lib.rs` içindeki `tauri::generate_handler!` listesine kaydet.
+4. `src/lib/api/` altındaki ilgili modüle tipli bir yöntem ekle; tarayıcı önizlemesinin ihtiyacı varsa `src/lib/preview.ts` dosyasına bir örnek cevap yaz.
+5. Şartnameyi yeniden üret:
+
+   ```bash
+   npm run docs:api
+   ```
+
+   Üreteç tipli istemciyi TypeScript derleyicisiyle okur, `docs/api/openapi.yaml` dosyasını yazar ve istemcinin `lib.rs` dosyasında kayıtlı olmayan bir komutu çağırması durumunda hata verir.
+
+## İlgili belgeler
+
+- [Mimari](architecture.md)
+- [Veri modeli](data-model.md)
+- [Güvenlik](security.md#ipc-yüzeyi)

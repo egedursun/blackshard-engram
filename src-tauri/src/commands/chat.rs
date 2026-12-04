@@ -1,0 +1,373 @@
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde::Serialize;
+use tauri::{ipc::Request, AppHandle, State};
+
+use super::common::{blocking, decoded_header, file_in, now_ms, path_string, persona, raw_body, remove_files_in};
+use super::face::{expressions_track, ready_engine};
+use super::voice::{synthesize, wav_duration_ms};
+use crate::chat::{self, store, Backend, ChatSettings, Provider};
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+use crate::user_data::UserData;
+
+const MAX_TITLE_CHARS: usize = 200;
+const MAX_MESSAGE_CHARS: usize = 100_000;
+const MAX_ATTACHMENTS: usize = 10;
+const MAX_SPOKEN_CHARS: usize = 20_000;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatSendResult {
+    pub session: store::Session,
+    pub user: store::Message,
+    pub assistant: store::Message,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatSpeech {
+    pub path: String,
+    pub duration_ms: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatOverview {
+    pub sessions: i64,
+    pub messages: i64,
+    pub latest: Option<store::Session>,
+}
+
+fn valid_session(id: &str) -> AppResult<()> {
+    if store::is_id(id) {
+        Ok(())
+    } else {
+        Err(AppError::Validation(crate::t!("core.commands.chat.session_not_found")))
+    }
+}
+
+fn valid_message(id: &str) -> AppResult<()> {
+    if store::is_id(id) {
+        Ok(())
+    } else {
+        Err(AppError::Validation(crate::t!("core.commands.chat.message_not_found")))
+    }
+}
+
+fn audio_dir(tenant: &UserData, session_id: &str) -> AppResult<PathBuf> {
+    valid_session(session_id)?;
+    Ok(chat::chat_dir(tenant).join("audio").join(session_id))
+}
+
+fn finished_reply(tenant: &UserData, message_id: &str) -> AppResult<store::Message> {
+    let message = store::get_message(&*tenant.conn()?, message_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.message_not_found")))?;
+    if message.role != "assistant" || message.status == "streaming" {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.speak_only_done")));
+    }
+    Ok(message)
+}
+
+fn load_settings(tenant: &Arc<UserData>) -> impl std::future::Future<Output = AppResult<ChatSettings>> {
+    let data = Arc::clone(tenant);
+    blocking(move || chat::load_settings(&data))
+}
+
+async fn backend_for(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, session: &str) -> AppResult<Backend> {
+    let memory = || state.search.mcp_url().ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")));
+    state.tools.prepare(tenant).await;
+    match settings.provider {
+        Provider::Claude => {
+            let exe = chat::claude::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.claude_missing_hint")))?;
+            let mcp_url = memory()?;
+            Ok(Backend::Claude { exe, mcp_url, tools_url: state.tools.endpoint(tenant, session).await? })
+        }
+        Provider::Codex => {
+            let exe = chat::codex::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.codex_missing_hint")))?;
+            let catalog = state.chat.codex_catalog(&exe).await;
+            let chosen = if settings.codex_model.is_empty() { catalog.first() } else { catalog.iter().find(|m| m.id == settings.codex_model) };
+            let model = match (&chosen, settings.codex_model.is_empty()) {
+                (Some(m), _) => m.id.clone(),
+                (None, false) => settings.codex_model.clone(),
+                (None, true) => return Err(AppError::Validation(crate::t!("core.commands.chat.codex_no_model"))),
+            };
+            let effort = chosen.and_then(|m| chat::api::map_effort(&settings.effort, &m.efforts)).unwrap_or_else(|| settings.effort.clone());
+            let mcp_url = memory()?;
+            Ok(Backend::Codex { exe, mcp_url, tools_url: state.tools.endpoint(tenant, session).await?, model, effort })
+        }
+        Provider::Api => {
+            if settings.api_model.is_empty() {
+                return Err(AppError::Validation(crate::t!("core.commands.chat.api_model_first")));
+            }
+            let tools = state.search.memory_tools().ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")))?;
+            let endpoint = state.chat.gateway.ensure(tenant, &state.models_dir).await?;
+            let info = state.chat.gateway.models(tenant, &state.models_dir, false).await.ok().and_then(|list| list.into_iter().find(|m| m.id == settings.api_model));
+            if let Some(m) = info.as_ref().filter(|m| !m.tools) {
+                return Err(AppError::Validation(crate::t!("core.commands.chat.model_no_tools", model = m.name)));
+            }
+            let tools = Arc::new(state.tools.toolbox(tools, tenant, session));
+            Ok(Backend::Api { endpoint, model: settings.api_model.clone(), info, tools })
+        }
+    }
+}
+
+fn attachment_title(stored: &serde_json::Value) -> Option<String> {
+    let names: Vec<&str> = stored.get("attachments")?.as_array()?.iter().filter_map(|a| a.get("name").and_then(serde_json::Value::as_str)).collect();
+    (!names.is_empty()).then(|| crate::t!("core.commands.chat.attachments_title", names = names.join(", ")))
+}
+
+fn streaming_reply<'a>(session_id: &'a str, parent: Option<&'a str>, model: &'a str, provider: &'a str, content: &'a serde_json::Value) -> store::NewMessage<'a> {
+    store::NewMessage { session_id, role: "assistant", content, status: "streaming", parent_session: parent, model: Some(model), provider: Some(provider), now: now_ms() }
+}
+
+#[tauri::command]
+pub async fn chat_settings_get(state: State<'_, AppState>) -> AppResult<ChatSettings> {
+    let tenant = state.active_data()?;
+    load_settings(&tenant).await
+}
+
+#[tauri::command]
+pub async fn chat_settings_set(state: State<'_, AppState>, settings: ChatSettings) -> AppResult<ChatSettings> {
+    let tenant = state.active_data()?;
+    blocking(move || chat::save_settings(&tenant, settings)).await
+}
+
+#[tauri::command]
+pub async fn chat_list_sessions(state: State<'_, AppState>) -> AppResult<Vec<store::Session>> {
+    let tenant = state.active_data()?;
+    blocking(move || store::list_sessions(&*tenant.conn()?)).await
+}
+
+#[tauri::command]
+pub async fn chat_create_session(state: State<'_, AppState>) -> AppResult<store::Session> {
+    let tenant = state.active_data()?;
+    blocking(move || store::create_session(&*tenant.conn()?, &chat::default_title(), now_ms())).await
+}
+
+#[tauri::command]
+pub async fn chat_rename_session(state: State<'_, AppState>, session_id: String, title: String) -> AppResult<()> {
+    valid_session(&session_id)?;
+    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.title_length")));
+    }
+    let tenant = state.active_data()?;
+    blocking(move || store::rename_session(&*tenant.conn()?, &session_id, &title, now_ms())).await
+}
+
+#[tauri::command]
+pub async fn chat_delete_session(state: State<'_, AppState>, session_id: String) -> AppResult<()> {
+    valid_session(&session_id)?;
+    state.chat.stop(&session_id);
+    let tenant = state.active_data()?;
+    blocking(move || {
+        let engines = {
+            let conn = tenant.conn()?;
+            let engines = store::engine_sessions(&conn, &session_id, 0)?;
+            store::delete_session(&conn, &session_id)?;
+            engines
+        };
+        let dir = chat::chat_dir(&tenant);
+        tauri::async_runtime::spawn(chat::engine::forget(engines, dir.join("workspace")));
+        let _ = fs::remove_dir_all(dir.join("sessions").join(&session_id));
+        let _ = fs::remove_dir_all(dir.join("audio").join(&session_id));
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn chat_messages(state: State<'_, AppState>, session_id: String) -> AppResult<Vec<store::Message>> {
+    valid_session(&session_id)?;
+    let tenant = state.active_data()?;
+    blocking(move || {
+        let dir = audio_dir(&tenant, &session_id)?;
+        let mut list = store::messages(&*tenant.conn()?, &session_id)?;
+        for m in &mut list {
+            m.audio_file = m.audio_file.take().and_then(|f| file_in(&dir, &f).ok()).map(|p| path_string(&p));
+        }
+        Ok(list)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn chat_attach(state: State<'_, AppState>, request: Request<'_>) -> AppResult<chat::Attachment> {
+    let session = decoded_header(&request, "x-session").ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.session_missing")))?;
+    valid_session(&session)?;
+    let name = decoded_header(&request, "x-file-name").unwrap_or_else(|| crate::t!("core.commands.chat.default_file_name"));
+    let mime = decoded_header(&request, "x-mime").unwrap_or_default();
+    let bytes = raw_body(&request, || crate::t!("core.commands.file.raw_body"))?;
+    let tenant = state.active_data()?;
+    blocking(move || {
+        if store::get_session(&*tenant.conn()?, &session)?.is_none() {
+            return Err(AppError::Validation(crate::t!("core.commands.chat.session_not_found")));
+        }
+        chat::attach(&tenant, &session, &name, &mime, &bytes)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: String, text: String, attachments: Vec<String>) -> AppResult<ChatSendResult> {
+    valid_session(&session_id)?;
+    let text = text.trim().to_string();
+    if text.is_empty() && attachments.is_empty() {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.empty_message")));
+    }
+    if text.chars().count() > MAX_MESSAGE_CHARS {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.message_too_long")));
+    }
+    if attachments.len() > MAX_ATTACHMENTS {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.too_many_attachments")));
+    }
+    let guard = state.chat.begin(&session_id)?;
+    let tenant = state.active_data()?;
+    let persona = persona(&state)?;
+    let settings = load_settings(&tenant).await?;
+    let backend = backend_for(&state, &tenant, &settings, &session_id).await?;
+    let provider = backend.provider();
+    let model_label = backend.model_label(&settings);
+    let data = Arc::clone(&tenant);
+    let sid = session_id.clone();
+    let title_text = text.clone();
+    let (session, user, assistant, input, history, provisional) = blocking(move || {
+        let (stored, input) = chat::prepare_turn(&data, &sid, &text, &attachments)?;
+        let conn = data.conn()?;
+        let session = store::get_session(&conn, &sid)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.session_not_found")))?;
+        let mut provisional = None;
+        if chat::is_default_title(&session.title) && session.message_count == 0 {
+            let first = if text.is_empty() { attachment_title(&stored).unwrap_or_else(chat::default_title) } else { chat::title_from(&text) };
+            store::rename_session(&conn, &sid, &first, now_ms())?;
+            provisional = Some(first);
+        }
+        let parent = store::resumable_session(&conn, &sid, provider.as_str(), None)?;
+        let user = store::insert_message(&conn, store::NewMessage { session_id: &sid, role: "user", content: &stored, status: "done", parent_session: None, model: None, provider: None, now: now_ms() })?;
+        let history = chat::history(&conn, &sid, user.seq)?;
+        let empty = serde_json::json!({ "blocks": [] });
+        let assistant = store::insert_message(&conn, streaming_reply(&sid, parent.as_deref(), &model_label, provider.as_str(), &empty))?;
+        let session = store::get_session(&conn, &sid)?.ok_or_else(|| AppError::Internal(crate::t!("core.commands.chat.session_unreadable")))?;
+        Ok((session, user, assistant, input, history, provisional))
+    })
+    .await?;
+    if let Some(provisional) = provisional {
+        let source = if title_text.is_empty() { provisional.clone() } else { title_text };
+        chat::spawn_title(app.clone(), Arc::clone(&tenant), chat::title_backend(&backend, &settings), session_id.clone(), source, provisional);
+    }
+    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard }, session_id, assistant.clone(), input, history);
+    Ok(ChatSendResult { session, user, assistant })
+}
+
+#[tauri::command]
+pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: String) -> AppResult<store::Message> {
+    valid_message(&message_id)?;
+    let tenant = state.active_data()?;
+    let data = Arc::clone(&tenant);
+    let (target, user) = blocking(move || {
+        let conn = data.conn()?;
+        let target = store::get_message(&conn, &message_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.message_not_found")))?;
+        if target.role != "assistant" {
+            return Err(AppError::Validation(crate::t!("core.commands.chat.retry_only_replies")));
+        }
+        let all = store::messages(&conn, &target.session_id)?;
+        if all.last().map(|m| m.id.as_str()) != Some(target.id.as_str()) {
+            return Err(AppError::Validation(crate::t!("core.commands.chat.retry_only_last")));
+        }
+        let user = all.iter().rev().find(|m| m.role == "user" && m.seq < target.seq).cloned().ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.retry_no_question")))?;
+        Ok((target, user))
+    })
+    .await?;
+    let guard = state.chat.begin(&target.session_id)?;
+    let persona = persona(&state)?;
+    let settings = load_settings(&tenant).await?;
+    let backend = backend_for(&state, &tenant, &settings, &target.session_id).await?;
+    let provider = backend.provider();
+    let model_label = backend.model_label(&settings);
+    let data = Arc::clone(&tenant);
+    let session_id = target.session_id.clone();
+    let (assistant, input, history) = blocking(move || {
+        let input = chat::input_for(&data, &target.session_id, &user.content)?;
+        let conn = data.conn()?;
+        let parent = store::resumable_session(&conn, &target.session_id, provider.as_str(), Some(target.seq))?;
+        let history = chat::history(&conn, &target.session_id, user.seq)?;
+        let discarded = store::engine_sessions(&conn, &target.session_id, target.seq)?;
+        tauri::async_runtime::spawn(chat::engine::forget(discarded, chat::chat_dir(&data).join("workspace")));
+        let audio = store::delete_from(&conn, &target.session_id, target.seq)?;
+        remove_files_in(&audio_dir(&data, &target.session_id)?, audio);
+        let empty = serde_json::json!({ "blocks": [] });
+        let assistant = store::insert_message(&conn, streaming_reply(&target.session_id, parent.as_deref(), &model_label, provider.as_str(), &empty))?;
+        Ok((assistant, input, history))
+    })
+    .await?;
+    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard }, session_id, assistant.clone(), input, history);
+    Ok(assistant)
+}
+
+#[tauri::command]
+pub fn chat_stop(state: State<'_, AppState>, session_id: String) {
+    state.chat.stop(&session_id);
+}
+
+#[tauri::command]
+pub async fn chat_speak(app: AppHandle, state: State<'_, AppState>, message_id: String) -> AppResult<ChatSpeech> {
+    valid_message(&message_id)?;
+    let tenant = state.active_data()?;
+    let inner = state.clone_inner();
+    blocking(move || {
+        let message = finished_reply(&tenant, &message_id)?;
+        let dir = audio_dir(&tenant, &message.session_id)?;
+        fs::create_dir_all(&dir)?;
+        let file_name = format!("{}.wav", message.id);
+        let output = dir.join(&file_name);
+        if message.audio_file.is_some() && output.is_file() {
+            return Ok(ChatSpeech { path: path_string(&output), duration_ms: wav_duration_ms(&output)? });
+        }
+        let text = chat::speech_text(&message.content);
+        if text.is_empty() {
+            return Err(AppError::Validation(crate::t!("core.commands.chat.speak_no_text")));
+        }
+        let text: String = text.chars().take(MAX_SPOKEN_CHARS).collect();
+        let staging = dir.join(format!("{}.{}.part.wav", message.id, store::new_id()));
+        let duration_ms = match synthesize(&app, &inner, &tenant, &text, &staging, || crate::t!("core.commands.chat.speak_no_clone")) {
+            Ok(duration) => duration,
+            Err(err) => {
+                let _ = fs::remove_file(&staging);
+                return Err(err);
+            }
+        };
+        fs::rename(&staging, &output)?;
+        let _ = fs::remove_file(output.with_extension("json"));
+        store::set_audio(&*tenant.conn()?, &message.id, &file_name)?;
+        Ok(ChatSpeech { path: path_string(&output), duration_ms })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn chat_face_track(app: AppHandle, state: State<'_, AppState>, message_id: String) -> AppResult<String> {
+    valid_message(&message_id)?;
+    let tenant = state.active_data()?;
+    let inner = state.clone_inner();
+    let engine_dir = ready_engine(&app, &inner)?;
+    blocking(move || {
+        let message = store::get_message(&*tenant.conn()?, &message_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.message_not_found")))?;
+        let file = message.audio_file.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.face_speak_first")))?;
+        let audio = file_in(&audio_dir(&tenant, &message.session_id)?, &file)?;
+        expressions_track(&app, &inner, &engine_dir, &audio, &audio.with_extension("json"))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn chat_overview(state: State<'_, AppState>) -> AppResult<ChatOverview> {
+    let tenant = state.active_data()?;
+    blocking(move || {
+        let conn = tenant.conn()?;
+        let (sessions, messages) = store::counts(&conn)?;
+        let latest = store::list_sessions(&conn)?.into_iter().next();
+        Ok(ChatOverview { sessions, messages, latest })
+    })
+    .await
+}

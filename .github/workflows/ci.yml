@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MACOSX_DEPLOYMENT_TARGET: "13.4"
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx vite build
+
+  backend:
+    name: Backend (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, ubuntu-22.04, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+      - name: Stub sidecars and resources
+        shell: bash
+        run: |
+          TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"
+          EXT=""; case "$TRIPLE" in *windows*) EXT=".exe" ;; esac
+          mkdir -p src-tauri/binaries src-tauri/resources/face-engine dist
+          echo "<!doctype html>" > dist/index.html
+          touch "src-tauri/binaries/audio8-worker-$TRIPLE$EXT" "src-tauri/binaries/uv-$TRIPLE$EXT"
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets ${{ runner.os == 'macOS' && '-- -D warnings' || '' }}
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test --lib

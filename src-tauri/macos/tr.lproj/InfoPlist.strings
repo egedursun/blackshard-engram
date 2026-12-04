@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "BlackShard; sesli cevaplarını, anılarını ve ses örneğini kaydetmek ve dijital klonunla sesli konuşabilmen için mikrofonu kullanır. Kayıtlar yalnızca bu bilgisayarda metne dönüştürülür.";
+"NSCameraUsageDescription" = "BlackShard, yüz klonun için fotoğrafını çekmek amacıyla kamerayı kullanır. Fotoğraf yalnızca bu bilgisayarda işlenir.";

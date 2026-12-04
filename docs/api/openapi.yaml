@@ -1,0 +1,5735 @@
+openapi: "3.1.0"
+info:
+  title: BlackShard IPC API
+  version: "0.1.0"
+  summary: Commands and events between the BlackShard interface and its Rust core.
+  description: |-
+    BlackShard has no network API. Its React interface talks to the Rust core through Tauri IPC: every command below is invoked with `invoke("<command>", args)` from `@tauri-apps/api/core`, which Tauri carries as a POST request to `ipc://localhost/<command>` with a JSON body (or raw bytes for uploads). Argument names are camelCase. Results are JSON; failures reject with an `AppError`. Events are pushed from the core with Tauri's event system and are listed under `webhooks`.
+
+    This file is generated from the typed client in `src/lib/api` by `npm run docs:api`. Do not edit it by hand.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+servers:
+  - url: "ipc://localhost"
+    description: Tauri IPC inside the desktop app
+tags:
+  - name: Users
+    description: Users, sign-in, passwords and language.
+  - name: Answers and memories
+    description: Recordings, transcription and text for interview answers and dated memories.
+  - name: Photos
+    description: Photos attached to entries and standalone photo memories.
+  - name: Writings
+    description: Letters, messages, posts, notes and other written texts, including file import.
+  - name: Voice clone
+    description: Voice model download, voice sample and speech generation.
+  - name: Face clone
+    description: Face engine installation, face clone creation and facial animation tracks.
+  - name: Chat
+    description: Chat sessions with the digital clone, providers, connections and settings.
+  - name: Tools
+    description: Built-in and MCP tool servers the digital clone can use.
+  - name: Experiences
+    description: Imported conversations, transcription, speakers and people.
+  - name: Memory index
+    description: Status and maintenance of the local memory index.
+  - name: Engram and brain
+    description: Encrypted export and import, brain statistics and model downloads.
+paths:
+  "/active_profile":
+    post:
+      tags:
+        - Users
+      operationId: active_profile
+      summary: Active profile
+      x-client-method: api.activeProfile
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Profile"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/change_password":
+    post:
+      tags:
+        - Users
+      operationId: change_password
+      summary: Change password
+      x-client-method: api.changePassword
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                current:
+                  type: string
+                next:
+                  type: string
+              required:
+                - current
+                - next
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/create_profile":
+    post:
+      tags:
+        - Users
+      operationId: create_profile
+      summary: Create profile
+      x-client-method: api.createProfile
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                birthDate:
+                  type: string
+                password:
+                  type: string
+                language:
+                  type: string
+              required:
+                - name
+                - birthDate
+                - password
+                - language
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/delete_profile":
+    post:
+      tags:
+        - Users
+      operationId: delete_profile
+      summary: Delete profile
+      x-client-method: api.deleteProfile
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                profileId:
+                  type: string
+                password:
+                  type: string
+              required:
+                - profileId
+                - password
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/list_profiles":
+    post:
+      tags:
+        - Users
+      operationId: list_profiles
+      summary: List profiles
+      x-client-method: api.listProfiles
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/set_profile_language":
+    post:
+      tags:
+        - Users
+      operationId: set_profile_language
+      summary: Set profile language
+      x-client-method: api.setProfileLanguage
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                language:
+                  type: string
+              required:
+                - language
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/set_ui_language":
+    post:
+      tags:
+        - Users
+      operationId: set_ui_language
+      summary: Set ui language
+      x-client-method: api.setUiLanguage
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                language:
+                  type: string
+              required:
+                - language
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/sign_in":
+    post:
+      tags:
+        - Users
+      operationId: sign_in
+      summary: Sign in
+      x-client-method: api.signIn
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                profileId:
+                  type: string
+                password:
+                  type: string
+              required:
+                - profileId
+                - password
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/sign_out":
+    post:
+      tags:
+        - Users
+      operationId: sign_out
+      summary: Sign out
+      x-client-method: api.signOut
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/update_birth_date":
+    post:
+      tags:
+        - Users
+      operationId: update_birth_date
+      summary: Update birth date
+      x-client-method: api.updateBirthDate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                date:
+                  type: string
+              required:
+                - date
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/delete_answer":
+    post:
+      tags:
+        - Answers and memories
+      operationId: delete_answer
+      summary: Delete answer
+      x-client-method: api.deleteAnswer
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                questionId:
+                  type: string
+              required:
+                - questionId
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/download_model":
+    post:
+      tags:
+        - Answers and memories
+      operationId: download_model
+      summary: Download model
+      x-client-method: api.downloadModel
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ModelStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/download_stop":
+    post:
+      tags:
+        - Answers and memories
+      operationId: download_stop
+      summary: Download stop
+      x-client-method: api.downloadStop
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - speech
+                    - voice
+                    - face
+                discard:
+                  type: boolean
+              required:
+                - kind
+                - discard
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/list_answers":
+    post:
+      tags:
+        - Answers and memories
+      operationId: list_answers
+      summary: List answers
+      x-client-method: api.listAnswers
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AnswerDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/list_memories":
+    post:
+      tags:
+        - Answers and memories
+      operationId: list_memories
+      summary: List memories
+      x-client-method: api.listMemories
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MemoryDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/memory_delete":
+    post:
+      tags:
+        - Answers and memories
+      operationId: memory_delete
+      summary: Memory delete
+      x-client-method: api.memoryDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                memoryDate:
+                  type: string
+              required:
+                - memoryDate
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/memory_recording_file":
+    post:
+      tags:
+        - Answers and memories
+      operationId: memory_recording_file
+      summary: Memory recording file
+      x-client-method: api.memoryRecordingFile
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                memoryDate:
+                  type: string
+              required:
+                - memoryDate
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/memory_recording_peaks":
+    post:
+      tags:
+        - Answers and memories
+      operationId: memory_recording_peaks
+      summary: Memory recording peaks
+      x-client-method: api.memoryRecordingPeaks
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                memoryDate:
+                  type: string
+                bins:
+                  type: number
+              required:
+                - memoryDate
+                - bins
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: number
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/memory_remove_audio":
+    post:
+      tags:
+        - Answers and memories
+      operationId: memory_remove_audio
+      summary: Memory remove audio
+      x-client-method: api.memoryRemoveAudio
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                memoryDate:
+                  type: string
+              required:
+                - memoryDate
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/MemoryDto"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/memory_save_edit":
+    post:
+      tags:
+        - Answers and memories
+      operationId: memory_save_edit
+      summary: Memory save edit
+      x-client-method: api.memorySaveEdit
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                memoryDate:
+                  type: string
+                text:
+                  type: string
+              required:
+                - memoryDate
+                - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/MemoryDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/memory_save_recording":
+    post:
+      tags:
+        - Answers and memories
+      operationId: memory_save_recording
+      summary: Memory save recording
+      x-client-method: api.memorySaveRecording
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-memory-date
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/MemoryDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/memory_save_text":
+    post:
+      tags:
+        - Answers and memories
+      operationId: memory_save_text
+      summary: Memory save text
+      x-client-method: api.memorySaveText
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                memoryDate:
+                  type: string
+                text:
+                  type: string
+              required:
+                - memoryDate
+                - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/MemoryDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/memory_transcribe":
+    post:
+      tags:
+        - Answers and memories
+      operationId: memory_transcribe
+      summary: Memory transcribe
+      x-client-method: api.memoryTranscribe
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                memoryDate:
+                  type: string
+                force:
+                  type: boolean
+              required:
+                - memoryDate
+                - force
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/MemoryDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/model_status":
+    post:
+      tags:
+        - Answers and memories
+      operationId: model_status
+      summary: Model status
+      x-client-method: api.modelStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ModelStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/recording_file":
+    post:
+      tags:
+        - Answers and memories
+      operationId: recording_file
+      summary: Recording file
+      x-client-method: api.recordingFile
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                questionId:
+                  type: string
+              required:
+                - questionId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/recording_peaks":
+    post:
+      tags:
+        - Answers and memories
+      operationId: recording_peaks
+      summary: Recording peaks
+      x-client-method: api.recordingPeaks
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                questionId:
+                  type: string
+                bins:
+                  type: number
+              required:
+                - questionId
+                - bins
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: number
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/remove_answer_audio":
+    post:
+      tags:
+        - Answers and memories
+      operationId: remove_answer_audio
+      summary: Remove answer audio
+      x-client-method: api.removeAnswerAudio
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                questionId:
+                  type: string
+              required:
+                - questionId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/AnswerDto"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/save_answer_text":
+    post:
+      tags:
+        - Answers and memories
+      operationId: save_answer_text
+      summary: Save answer text
+      x-client-method: api.saveAnswerText
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                questionId:
+                  type: string
+                text:
+                  type: string
+              required:
+                - questionId
+                - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnswerDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/save_edit":
+    post:
+      tags:
+        - Answers and memories
+      operationId: save_edit
+      summary: Save edit
+      x-client-method: api.saveEdit
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                questionId:
+                  type: string
+                text:
+                  type: string
+              required:
+                - questionId
+                - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnswerDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/save_recording":
+    post:
+      tags:
+        - Answers and memories
+      operationId: save_recording
+      summary: Save recording
+      x-client-method: api.saveRecording
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-question-id
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnswerDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/transcribe_answer":
+    post:
+      tags:
+        - Answers and memories
+      operationId: transcribe_answer
+      summary: Transcribe answer
+      x-client-method: api.transcribeAnswer
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                questionId:
+                  type: string
+                force:
+                  type: boolean
+              required:
+                - questionId
+                - force
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnswerDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/transcribe_clip":
+    post:
+      tags:
+        - Answers and memories
+      operationId: transcribe_clip
+      summary: Transcribe clip
+      x-client-method: api.transcribeClip
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/delete_photo":
+    post:
+      tags:
+        - Photos
+      operationId: delete_photo
+      summary: Delete photo
+      x-client-method: api.deletePhoto
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                photoId:
+                  type: string
+              required:
+                - photoId
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/list_photos":
+    post:
+      tags:
+        - Photos
+      operationId: list_photos
+      summary: List photos
+      x-client-method: api.listPhotos
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Photo"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/save_photo":
+    post:
+      tags:
+        - Photos
+      operationId: save_photo
+      summary: Save photo
+      x-client-method: api.savePhoto
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-owner-kind
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-owner-key
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Photo"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/update_photo_caption":
+    post:
+      tags:
+        - Photos
+      operationId: update_photo_caption
+      summary: Update photo caption
+      x-client-method: api.updatePhotoCaption
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                photoId:
+                  type: string
+                caption:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - photoId
+                - caption
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Photo"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/update_photo_date":
+    post:
+      tags:
+        - Photos
+      operationId: update_photo_date
+      summary: Update photo date
+      x-client-method: api.updatePhotoDate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                photoId:
+                  type: string
+                takenOn:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - photoId
+                - takenOn
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Photo"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/create_writing":
+    post:
+      tags:
+        - Writings
+      operationId: create_writing
+      summary: Create writing
+      x-client-method: api.createWriting
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                input:
+                  $ref: "#/components/schemas/WritingInput"
+              required:
+                - input
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/WritingDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/delete_writing":
+    post:
+      tags:
+        - Writings
+      operationId: delete_writing
+      summary: Delete writing
+      x-client-method: api.deleteWriting
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/extract_file":
+    post:
+      tags:
+        - Writings
+      operationId: extract_file
+      summary: Extract file
+      x-client-method: api.extractFile
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-file-name
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ExtractedFile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/import_formats":
+    post:
+      tags:
+        - Writings
+      operationId: import_formats
+      summary: Import formats
+      x-client-method: api.importFormats
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FormatGroup"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/list_writings":
+    post:
+      tags:
+        - Writings
+      operationId: list_writings
+      summary: List writings
+      x-client-method: api.listWritings
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WritingDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/update_writing":
+    post:
+      tags:
+        - Writings
+      operationId: update_writing
+      summary: Update writing
+      x-client-method: api.updateWriting
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                input:
+                  $ref: "#/components/schemas/WritingInput"
+              required:
+                - id
+                - input
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/WritingDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/cancel_voice":
+    post:
+      tags:
+        - Voice clone
+      operationId: cancel_voice
+      summary: Cancel voice
+      x-client-method: api.cancelVoice
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/create_voice_clone_from_entry":
+    post:
+      tags:
+        - Voice clone
+      operationId: create_voice_clone_from_entry
+      summary: Create voice clone from entry
+      x-client-method: api.createVoiceCloneFromEntry
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - answer
+                    - memory
+                key:
+                  type: string
+              required:
+                - kind
+                - key
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/VoiceClone"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/delete_voice_clone":
+    post:
+      tags:
+        - Voice clone
+      operationId: delete_voice_clone
+      summary: Delete voice clone
+      x-client-method: api.deleteVoiceClone
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/delete_voice_sample":
+    post:
+      tags:
+        - Voice clone
+      operationId: delete_voice_sample
+      summary: Delete voice sample
+      x-client-method: api.deleteVoiceSample
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/download_voice_model":
+    post:
+      tags:
+        - Voice clone
+      operationId: download_voice_model
+      summary: Download voice model
+      x-client-method: api.downloadVoiceModel
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/VoiceModelStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/get_voice_clone":
+    post:
+      tags:
+        - Voice clone
+      operationId: get_voice_clone
+      summary: Get voice clone
+      x-client-method: api.getVoiceClone
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/VoiceClone"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/list_voice_samples":
+    post:
+      tags:
+        - Voice clone
+      operationId: list_voice_samples
+      summary: List voice samples
+      x-client-method: api.listVoiceSamples
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VoiceSample"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/save_voice_clone_recording":
+    post:
+      tags:
+        - Voice clone
+      operationId: save_voice_clone_recording
+      summary: Save voice clone recording
+      x-client-method: api.saveVoiceCloneRecording
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-reference-text
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/VoiceClone"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/synthesize_voice":
+    post:
+      tags:
+        - Voice clone
+      operationId: synthesize_voice
+      summary: Synthesize voice
+      x-client-method: api.synthesizeVoice
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+              required:
+                - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/VoiceSample"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/voice_audio_peaks":
+    post:
+      tags:
+        - Voice clone
+      operationId: voice_audio_peaks
+      summary: Voice audio peaks
+      x-client-method: api.voiceAudioPeaks
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                target:
+                  type: string
+                bins:
+                  type: number
+              required:
+                - target
+                - bins
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: number
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/voice_model_status":
+    post:
+      tags:
+        - Voice clone
+      operationId: voice_model_status
+      summary: Voice model status
+      x-client-method: api.voiceModelStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/VoiceModelStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/cancel_face":
+    post:
+      tags:
+        - Face clone
+      operationId: cancel_face
+      summary: Cancel face
+      x-client-method: api.cancelFace
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/create_face_clone":
+    post:
+      tags:
+        - Face clone
+      operationId: create_face_clone
+      summary: Create face clone
+      x-client-method: api.createFaceClone
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-source
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/FaceClone"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/delete_face_clone":
+    post:
+      tags:
+        - Face clone
+      operationId: delete_face_clone
+      summary: Delete face clone
+      x-client-method: api.deleteFaceClone
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/face_expressions":
+    post:
+      tags:
+        - Face clone
+      operationId: face_expressions
+      summary: Face expressions
+      x-client-method: api.faceExpressions
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sampleId:
+                  type: string
+              required:
+                - sampleId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/face_install":
+    post:
+      tags:
+        - Face clone
+      operationId: face_install
+      summary: Face install
+      x-client-method: api.faceInstall
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/FaceStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/face_status":
+    post:
+      tags:
+        - Face clone
+      operationId: face_status
+      summary: Face status
+      x-client-method: api.faceStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/FaceStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/get_face_clone":
+    post:
+      tags:
+        - Face clone
+      operationId: get_face_clone
+      summary: Get face clone
+      x-client-method: api.getFaceClone
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/FaceClone"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/api_connection_clear_key":
+    post:
+      tags:
+        - Chat
+      operationId: api_connection_clear_key
+      summary: Api connection clear key
+      x-client-method: api.apiConnectionClearKey
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+              required:
+                - kind
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiConnection"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/api_connection_delete":
+    post:
+      tags:
+        - Chat
+      operationId: api_connection_delete
+      summary: Api connection delete
+      x-client-method: api.apiConnectionDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+              required:
+                - kind
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiConnection"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/api_connection_save":
+    post:
+      tags:
+        - Chat
+      operationId: api_connection_save
+      summary: Api connection save
+      x-client-method: api.apiConnectionSave
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                key:
+                  type:
+                    - string
+                    - "null"
+                baseUrl:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - kind
+                - key
+                - baseUrl
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiConnection"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/api_connections":
+    post:
+      tags:
+        - Chat
+      operationId: api_connections
+      summary: Api connections
+      x-client-method: api.apiConnections
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiConnection"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/api_gateway_status":
+    post:
+      tags:
+        - Chat
+      operationId: api_gateway_status
+      summary: Api gateway status
+      x-client-method: api.apiGatewayStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GatewayStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/api_models":
+    post:
+      tags:
+        - Chat
+      operationId: api_models
+      summary: Api models
+      x-client-method: api.apiModels
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                refresh:
+                  type: boolean
+              required:
+                - refresh
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiModel"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/api_providers":
+    post:
+      tags:
+        - Chat
+      operationId: api_providers
+      summary: Api providers
+      x-client-method: api.apiProviders
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiProviderInfo"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_attach":
+    post:
+      tags:
+        - Chat
+      operationId: chat_attach
+      summary: Chat attach
+      x-client-method: api.chatAttach
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-session
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-file-name
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-mime
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ChatAttachment"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_create_session":
+    post:
+      tags:
+        - Chat
+      operationId: chat_create_session
+      summary: Create chat session
+      x-client-method: api.createChatSession
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ChatSession"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_delete_session":
+    post:
+      tags:
+        - Chat
+      operationId: chat_delete_session
+      summary: Delete chat session
+      x-client-method: api.deleteChatSession
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sessionId:
+                  type: string
+              required:
+                - sessionId
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_face_track":
+    post:
+      tags:
+        - Chat
+      operationId: chat_face_track
+      summary: Chat face track
+      x-client-method: api.chatFaceTrack
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                messageId:
+                  type: string
+              required:
+                - messageId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_list_sessions":
+    post:
+      tags:
+        - Chat
+      operationId: chat_list_sessions
+      summary: Chat sessions
+      x-client-method: api.chatSessions
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatSession"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_messages":
+    post:
+      tags:
+        - Chat
+      operationId: chat_messages
+      summary: Chat messages
+      x-client-method: api.chatMessages
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sessionId:
+                  type: string
+              required:
+                - sessionId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMessage"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_overview":
+    post:
+      tags:
+        - Chat
+      operationId: chat_overview
+      summary: Chat overview
+      x-client-method: api.chatOverview
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ChatOverview"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_rename_session":
+    post:
+      tags:
+        - Chat
+      operationId: chat_rename_session
+      summary: Rename chat session
+      x-client-method: api.renameChatSession
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sessionId:
+                  type: string
+                title:
+                  type: string
+              required:
+                - sessionId
+                - title
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_retry":
+    post:
+      tags:
+        - Chat
+      operationId: chat_retry
+      summary: Chat retry
+      x-client-method: api.chatRetry
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                messageId:
+                  type: string
+              required:
+                - messageId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ChatMessage"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_send":
+    post:
+      tags:
+        - Chat
+      operationId: chat_send
+      summary: Chat send
+      x-client-method: api.chatSend
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sessionId:
+                  type: string
+                text:
+                  type: string
+                attachments:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - sessionId
+                - text
+                - attachments
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ChatSendResult"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_settings_get":
+    post:
+      tags:
+        - Chat
+      operationId: chat_settings_get
+      summary: Chat settings
+      x-client-method: api.chatSettings
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ChatSettings"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_settings_set":
+    post:
+      tags:
+        - Chat
+      operationId: chat_settings_set
+      summary: Save chat settings
+      x-client-method: api.saveChatSettings
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                settings:
+                  $ref: "#/components/schemas/ChatSettings"
+              required:
+                - settings
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ChatSettings"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_speak":
+    post:
+      tags:
+        - Chat
+      operationId: chat_speak
+      summary: Chat speak
+      x-client-method: api.chatSpeak
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                messageId:
+                  type: string
+              required:
+                - messageId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: object
+                properties:
+                  path:
+                    type: string
+                  durationMs:
+                    type: number
+                required:
+                  - path
+                  - durationMs
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_stop":
+    post:
+      tags:
+        - Chat
+      operationId: chat_stop
+      summary: Chat stop
+      x-client-method: api.chatStop
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sessionId:
+                  type: string
+              required:
+                - sessionId
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/claude_install":
+    post:
+      tags:
+        - Chat
+      operationId: claude_install
+      summary: Claude install
+      x-client-method: api.claudeInstall
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ClaudeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/claude_login":
+    post:
+      tags:
+        - Chat
+      operationId: claude_login
+      summary: Claude login
+      x-client-method: api.claudeLogin
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/claude_login_cancel":
+    post:
+      tags:
+        - Chat
+      operationId: claude_login_cancel
+      summary: Claude login cancel
+      x-client-method: api.claudeLoginCancel
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/claude_logout":
+    post:
+      tags:
+        - Chat
+      operationId: claude_logout
+      summary: Claude logout
+      x-client-method: api.claudeLogout
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ClaudeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/claude_status":
+    post:
+      tags:
+        - Chat
+      operationId: claude_status
+      summary: Claude status
+      x-client-method: api.claudeStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ClaudeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/codex_install":
+    post:
+      tags:
+        - Chat
+      operationId: codex_install
+      summary: Codex install
+      x-client-method: api.codexInstall
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ClaudeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/codex_login":
+    post:
+      tags:
+        - Chat
+      operationId: codex_login
+      summary: Codex login
+      x-client-method: api.codexLogin
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/codex_login_cancel":
+    post:
+      tags:
+        - Chat
+      operationId: codex_login_cancel
+      summary: Codex login cancel
+      x-client-method: api.codexLoginCancel
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/codex_logout":
+    post:
+      tags:
+        - Chat
+      operationId: codex_logout
+      summary: Codex logout
+      x-client-method: api.codexLogout
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ClaudeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/codex_models":
+    post:
+      tags:
+        - Chat
+      operationId: codex_models
+      summary: Codex models
+      x-client-method: api.codexModels
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CodexModel"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/codex_status":
+    post:
+      tags:
+        - Chat
+      operationId: codex_status
+      summary: Codex status
+      x-client-method: api.codexStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ClaudeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_delete":
+    post:
+      tags:
+        - Tools
+      operationId: tools_delete
+      summary: Tools delete
+      x-client-method: api.toolsDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ToolServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_list":
+    post:
+      tags:
+        - Tools
+      operationId: tools_list
+      summary: Tools list
+      x-client-method: api.toolsList
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ToolServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_login":
+    post:
+      tags:
+        - Tools
+      operationId: tools_login
+      summary: Tools login
+      x-client-method: api.toolsLogin
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_login_cancel":
+    post:
+      tags:
+        - Tools
+      operationId: tools_login_cancel
+      summary: Tools login cancel
+      x-client-method: api.toolsLoginCancel
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ToolServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_logout":
+    post:
+      tags:
+        - Tools
+      operationId: tools_logout
+      summary: Tools logout
+      x-client-method: api.toolsLogout
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ToolServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_reconnect":
+    post:
+      tags:
+        - Tools
+      operationId: tools_reconnect
+      summary: Tools reconnect
+      x-client-method: api.toolsReconnect
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ToolServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_save":
+    post:
+      tags:
+        - Tools
+      operationId: tools_save
+      summary: Tools save
+      x-client-method: api.toolsSave
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                input:
+                  $ref: "#/components/schemas/ToolServerInput"
+              required:
+                - input
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ToolServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_set_enabled":
+    post:
+      tags:
+        - Tools
+      operationId: tools_set_enabled
+      summary: Tools set enabled
+      x-client-method: api.toolsSetEnabled
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                enabled:
+                  type: boolean
+              required:
+                - id
+                - enabled
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ToolServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_set_tool":
+    post:
+      tags:
+        - Tools
+      operationId: tools_set_tool
+      summary: Tools set tool
+      x-client-method: api.toolsSetTool
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                tool:
+                  type: string
+                enabled:
+                  type: boolean
+              required:
+                - id
+                - tool
+                - enabled
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ToolServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_test":
+    post:
+      tags:
+        - Tools
+      operationId: tools_test
+      summary: Tools test
+      x-client-method: api.toolsTest
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                input:
+                  $ref: "#/components/schemas/ToolServerInput"
+              required:
+                - input
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ToolTestResult"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_delete":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_delete
+      summary: Experience delete
+      x-client-method: api.experienceDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_get":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_get
+      summary: Experience get
+      x-client-method: api.experienceGet
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ExperienceDetail"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_import_file":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_import_file
+      summary: Experience import file
+      x-client-method: api.experienceImportFile
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                path:
+                  type: string
+                date:
+                  type: string
+                time:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - path
+                - date
+                - time
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_import_text":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_import_text
+      summary: Experience import text
+      x-client-method: api.experienceImportText
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                date:
+                  type: string
+                time:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - text
+                - date
+                - time
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_new_speaker":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_new_speaker
+      summary: Experience new speaker
+      x-client-method: api.experienceNewSpeaker
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_pick_files":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_pick_files
+      summary: Experience pick files
+      x-client-method: api.experiencePickFiles
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PickedFile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_resume":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_resume
+      summary: Experience resume
+      x-client-method: api.experienceResume
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_retry":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_retry
+      summary: Experience retry
+      x-client-method: api.experienceRetry
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_search":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_search
+      summary: Experience search
+      x-client-method: api.experienceSearch
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                query:
+                  type: string
+              required:
+                - query
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_set_speaker":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_set_speaker
+      summary: Experience set speaker
+      x-client-method: api.experienceSetSpeaker
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                key:
+                  type: string
+                name:
+                  type:
+                    - string
+                    - "null"
+                isSelf:
+                  type: boolean
+                remember:
+                  type: boolean
+              required:
+                - id
+                - key
+                - name
+                - isSelf
+                - remember
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ExperienceDetail"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_update_segment":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_update_segment
+      summary: Experience update segment
+      x-client-method: api.experienceUpdateSegment
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                seq:
+                  type: number
+                text:
+                  type:
+                    - string
+                    - "null"
+                speaker:
+                  type:
+                    - string
+                    - "null"
+                clearSpeaker:
+                  type: boolean
+              required:
+                - id
+                - seq
+                - text
+                - speaker
+                - clearSpeaker
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experience_update_when":
+    post:
+      tags:
+        - Experiences
+      operationId: experience_update_when
+      summary: Experience update when
+      x-client-method: api.experienceUpdateWhen
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                date:
+                  type: string
+                time:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - id
+                - date
+                - time
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ExperienceDetail"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/experiences_list":
+    post:
+      tags:
+        - Experiences
+      operationId: experiences_list
+      summary: Experiences list
+      x-client-method: api.experiencesList
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ExperienceList"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/people_list":
+    post:
+      tags:
+        - Experiences
+      operationId: people_list
+      summary: People list
+      x-client-method: api.peopleList
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Person"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/search_retry":
+    post:
+      tags:
+        - Memory index
+      operationId: search_retry
+      summary: Search retry
+      x-client-method: api.searchRetry
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/SearchStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/search_status":
+    post:
+      tags:
+        - Memory index
+      operationId: search_status
+      summary: Search status
+      x-client-method: api.searchStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/SearchStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/brain_stats":
+    post:
+      tags:
+        - Engram and brain
+      operationId: brain_stats
+      summary: Brain stats
+      x-client-method: api.brainStats
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/BrainStats"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engram_cancel":
+    post:
+      tags:
+        - Engram and brain
+      operationId: engram_cancel
+      summary: Engram cancel
+      x-client-method: api.engramCancel
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engram_estimate":
+    post:
+      tags:
+        - Engram and brain
+      operationId: engram_estimate
+      summary: Engram estimate
+      x-client-method: api.engramEstimate
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/EngramEstimate"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engram_export":
+    post:
+      tags:
+        - Engram and brain
+      operationId: engram_export
+      summary: Engram export
+      x-client-method: api.engramExport
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                path:
+                  type: string
+                password:
+                  type: string
+              required:
+                - path
+                - password
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engram_import":
+    post:
+      tags:
+        - Engram and brain
+      operationId: engram_import
+      summary: Engram import
+      x-client-method: api.engramImport
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                path:
+                  type: string
+                password:
+                  type: string
+                mode:
+                  type: string
+                  enum:
+                    - new
+                    - copy
+                    - replace
+              required:
+                - path
+                - password
+                - mode
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engram_inspect":
+    post:
+      tags:
+        - Engram and brain
+      operationId: engram_inspect
+      summary: Engram inspect
+      x-client-method: api.engramInspect
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                path:
+                  type: string
+                password:
+                  type: string
+              required:
+                - path
+                - password
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/EngramPreview"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engram_pick_open":
+    post:
+      tags:
+        - Engram and brain
+      operationId: engram_pick_open
+      summary: Engram pick open
+      x-client-method: api.engramPickOpen
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engram_pick_save":
+    post:
+      tags:
+        - Engram and brain
+      operationId: engram_pick_save
+      summary: Engram pick save
+      x-client-method: api.engramPickSave
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                suggested:
+                  type: string
+              required:
+                - suggested
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engram_reveal":
+    post:
+      tags:
+        - Engram and brain
+      operationId: engram_reveal
+      summary: Engram reveal
+      x-client-method: api.engramReveal
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                path:
+                  type: string
+              required:
+                - path
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engram_verify":
+    post:
+      tags:
+        - Engram and brain
+      operationId: engram_verify
+      summary: Engram verify
+      x-client-method: api.engramVerify
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+              required:
+                - password
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+webhooks:
+  "brain://changed":
+    post:
+      tags:
+        - Engram and brain
+      operationId: event_brain_changed
+      summary: Brain changed
+      x-client-method: api.onBrainChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: "null"
+      responses:
+        "200":
+          description: Events need no response.
+  "chat://message":
+    post:
+      tags:
+        - Chat
+      operationId: event_chat_message
+      summary: Chat message
+      x-client-method: api.onChatMessage
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ChatMessage"
+      responses:
+        "200":
+          description: Events need no response.
+  "chat://session":
+    post:
+      tags:
+        - Chat
+      operationId: event_chat_session
+      summary: Chat session
+      x-client-method: api.onChatSession
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ChatSession"
+      responses:
+        "200":
+          description: Events need no response.
+  "engram://progress":
+    post:
+      tags:
+        - Engram and brain
+      operationId: event_engram_progress
+      summary: Engram progress
+      x-client-method: api.onEngramProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/EngramProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "experience://changed":
+    post:
+      tags:
+        - Experiences
+      operationId: event_experience_changed
+      summary: Experience changed
+      x-client-method: api.onExperienceChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: string
+      responses:
+        "200":
+          description: Events need no response.
+  "experience://progress":
+    post:
+      tags:
+        - Experiences
+      operationId: event_experience_progress
+      summary: Experience progress
+      x-client-method: api.onExperienceProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ExperienceProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "face://install-progress":
+    post:
+      tags:
+        - Face clone
+      operationId: event_face_install_progress
+      summary: Face install progress
+      x-client-method: api.onFaceInstallProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/FaceInstallProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "face://progress":
+    post:
+      tags:
+        - Face clone
+      operationId: event_face_progress
+      summary: Face progress
+      x-client-method: api.onFaceProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/FaceJobProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "memory://progress":
+    post:
+      tags:
+        - Answers and memories
+      operationId: event_memory_progress
+      summary: Memory progress
+      x-client-method: api.onMemoryProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                memoryDate:
+                  type: string
+                percent:
+                  type: number
+              required:
+                - memoryDate
+                - percent
+      responses:
+        "200":
+          description: Events need no response.
+  "model://download-progress":
+    post:
+      tags:
+        - Answers and memories
+      operationId: event_model_download_progress
+      summary: Model progress
+      x-client-method: api.onModelProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/DownloadProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "search://status":
+    post:
+      tags:
+        - Memory index
+      operationId: event_search_status
+      summary: Search status
+      x-client-method: api.onSearchStatus
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/SearchStatus"
+      responses:
+        "200":
+          description: Events need no response.
+  "tools://changed":
+    post:
+      tags:
+        - Tools
+      operationId: event_tools_changed
+      summary: Tools changed
+      x-client-method: api.onToolsChanged
+      requestBody:
+        content:
+          "application/json":
+            schema: {}
+      responses:
+        "200":
+          description: Events need no response.
+  "transcription://progress":
+    post:
+      tags:
+        - Answers and memories
+      operationId: event_transcription_progress
+      summary: Transcription progress
+      x-client-method: api.onTranscriptionProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/TranscriptionProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "voice-model://download-progress":
+    post:
+      tags:
+        - Voice clone
+      operationId: event_voice_model_download_progress
+      summary: Voice model progress
+      x-client-method: api.onVoiceModelProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/DownloadProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "voice://synthesis-progress":
+    post:
+      tags:
+        - Voice clone
+      operationId: event_voice_synthesis_progress
+      summary: Voice synthesis progress
+      x-client-method: api.onVoiceSynthesisProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/SynthesisSegment"
+      responses:
+        "200":
+          description: Events need no response.
+components:
+  schemas:
+    AppError:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - db
+            - io
+            - validation
+            - model
+            - transcription
+            - network
+            - internal
+            - cancelled
+          description: Machine-readable error category.
+        message:
+          type: string
+          description: Human-readable message in the active language.
+    AnswerDto:
+      type: object
+      properties:
+        questionId:
+          type: string
+        hasAudio:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - recorded
+            - transcribed
+            - edited
+        durationMs:
+          type: number
+        rawText:
+          type:
+            - string
+            - "null"
+        editedText:
+          type:
+            - string
+            - "null"
+        transcribedAt:
+          type:
+            - number
+            - "null"
+        editedAt:
+          type:
+            - number
+            - "null"
+        updatedAt:
+          type: number
+        transcriptionMs:
+          type:
+            - number
+            - "null"
+        wordCount:
+          type:
+            - number
+            - "null"
+      required:
+        - questionId
+        - hasAudio
+        - status
+        - durationMs
+        - rawText
+        - editedText
+        - transcribedAt
+        - editedAt
+        - updatedAt
+        - transcriptionMs
+        - wordCount
+    ApiConnection:
+      type: object
+      properties:
+        kind:
+          type: string
+        label:
+          type: string
+        baseUrl:
+          type:
+            - string
+            - "null"
+        hasKey:
+          type: boolean
+        keyHint:
+          type:
+            - string
+            - "null"
+        local:
+          type: boolean
+        createdAt:
+          type: number
+      required:
+        - kind
+        - label
+        - baseUrl
+        - hasKey
+        - keyHint
+        - local
+        - createdAt
+    ApiModel:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        provider:
+          type: string
+        contextLength:
+          type:
+            - number
+            - "null"
+        vision:
+          type: boolean
+        tools:
+          type: boolean
+        efforts:
+          type: array
+          items:
+            type: string
+        defaultEffort:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - name
+        - provider
+        - contextLength
+        - vision
+        - tools
+        - efforts
+        - defaultEffort
+    ApiProviderInfo:
+      type: object
+      properties:
+        kind:
+          type: string
+        label:
+          type: string
+        auth:
+          type: string
+          enum:
+            - key
+            - url
+            - urlkey
+        keyUrl:
+          type:
+            - string
+            - "null"
+        defaultUrl:
+          type:
+            - string
+            - "null"
+        example:
+          type: string
+        local:
+          type: boolean
+      required:
+        - kind
+        - label
+        - auth
+        - keyUrl
+        - defaultUrl
+        - example
+        - local
+    BrainStats:
+      type: object
+      properties:
+        answered:
+          type: object
+          additionalProperties:
+            type: number
+        experienceWords:
+          type: number
+        writingWords:
+          type: number
+        memories:
+          type: number
+        photos:
+          type: number
+        voice:
+          type: boolean
+        face:
+          type: boolean
+        lastExport:
+          type:
+            - number
+            - "null"
+      required:
+        - answered
+        - experienceWords
+        - writingWords
+        - memories
+        - photos
+        - voice
+        - face
+        - lastExport
+    ChatAttachment:
+      type: object
+      properties:
+        mime:
+          type: string
+        bytes:
+          type: number
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - document
+            - image
+        name:
+          type: string
+        chars:
+          type:
+            - number
+            - "null"
+        truncated:
+          type: boolean
+        path:
+          type: string
+      required:
+        - mime
+        - bytes
+        - id
+        - kind
+        - name
+        - chars
+        - truncated
+        - path
+    ChatAttachmentRef:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - document
+            - image
+        name:
+          type: string
+        chars:
+          type:
+            - number
+            - "null"
+        truncated:
+          type: boolean
+        path:
+          type: string
+      required:
+        - id
+        - kind
+        - name
+        - chars
+        - truncated
+        - path
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: string
+        sessionId:
+          type: string
+        seq:
+          type: number
+        role:
+          type: string
+          enum:
+            - user
+            - assistant
+        content:
+          type: object
+          properties:
+            text:
+              type: string
+            attachments:
+              type: array
+              items:
+                $ref: "#/components/schemas/ChatAttachmentRef"
+            blocks:
+              type: array
+              items:
+                oneOf:
+                  - $ref: "#/components/schemas/ChatTextBlock"
+                  - $ref: "#/components/schemas/ChatNoteBlock"
+                  - $ref: "#/components/schemas/ChatToolBlock"
+        status:
+          type: string
+          enum:
+            - done
+            - error
+            - streaming
+            - stopped
+        error:
+          type:
+            - string
+            - "null"
+        model:
+          type:
+            - string
+            - "null"
+        usage:
+          oneOf:
+            - $ref: "#/components/schemas/ChatUsage"
+            - type: "null"
+        audioFile:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+      required:
+        - id
+        - sessionId
+        - seq
+        - role
+        - content
+        - status
+        - error
+        - model
+        - usage
+        - audioFile
+        - createdAt
+        - updatedAt
+    ChatNoteBlock:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - note
+        text:
+          type: string
+      required:
+        - type
+        - text
+    ChatOverview:
+      type: object
+      properties:
+        sessions:
+          type: number
+        messages:
+          type: number
+        latest:
+          oneOf:
+            - $ref: "#/components/schemas/ChatSession"
+            - type: "null"
+      required:
+        - sessions
+        - messages
+        - latest
+    ChatSendResult:
+      type: object
+      properties:
+        session:
+          $ref: "#/components/schemas/ChatSession"
+        user:
+          $ref: "#/components/schemas/ChatMessage"
+        assistant:
+          $ref: "#/components/schemas/ChatMessage"
+      required:
+        - session
+        - user
+        - assistant
+    ChatSession:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+        messageCount:
+          type: number
+        preview:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - title
+        - createdAt
+        - updatedAt
+        - messageCount
+        - preview
+    ChatSettings:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+            - claude
+            - codex
+            - api
+        model:
+          type: string
+        codexModel:
+          type: string
+        apiModel:
+          type: string
+        effort:
+          type: string
+          enum:
+            - low
+            - medium
+            - high
+            - xhigh
+            - max
+        contextTokens:
+          type: number
+        maxTurns:
+          type: number
+        queryCount:
+          type: number
+        retrievalSize:
+          type: number
+        autoSpeak:
+          type: boolean
+      required:
+        - provider
+        - model
+        - codexModel
+        - apiModel
+        - effort
+        - contextTokens
+        - maxTurns
+        - queryCount
+        - retrievalSize
+        - autoSpeak
+    ChatTextBlock:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - text
+        text:
+          type: string
+      required:
+        - type
+        - text
+    ChatToolBlock:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - tool
+        id:
+          type: string
+        name:
+          type: string
+        input: {}
+        status:
+          type: string
+          enum:
+            - done
+            - running
+            - error
+        result:
+          type: string
+      required:
+        - type
+        - id
+        - name
+        - input
+        - status
+    ChatUsage:
+      type: object
+      properties:
+        inputTokens:
+          type: number
+        outputTokens:
+          type: number
+        turns:
+          type: number
+        durationMs:
+          type: number
+      required:
+        - inputTokens
+        - outputTokens
+        - turns
+        - durationMs
+    ClaudeStatus:
+      type: object
+      properties:
+        installed:
+          type: boolean
+        path:
+          type:
+            - string
+            - "null"
+        version:
+          type:
+            - string
+            - "null"
+        loggedIn:
+          type: boolean
+        authMethod:
+          type:
+            - string
+            - "null"
+        account:
+          type:
+            - string
+            - "null"
+        error:
+          type:
+            - string
+            - "null"
+      required:
+        - installed
+        - path
+        - version
+        - loggedIn
+        - authMethod
+        - error
+    CodexModel:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        defaultEffort:
+          type:
+            - string
+            - "null"
+        efforts:
+          type: array
+          items:
+            type: string
+        contextWindow:
+          type:
+            - number
+            - "null"
+      required:
+        - id
+        - name
+        - description
+        - defaultEffort
+        - efforts
+        - contextWindow
+    DownloadProgress:
+      type: object
+      properties:
+        downloadedBytes:
+          type: number
+        totalBytes:
+          type: number
+      required:
+        - downloadedBytes
+        - totalBytes
+    EngramEstimate:
+      type: object
+      properties:
+        bytes:
+          type: number
+        files:
+          type: number
+        lastExport:
+          type:
+            - number
+            - "null"
+      required:
+        - bytes
+        - files
+        - lastExport
+    EngramPreview:
+      type: object
+      properties:
+        name:
+          type: string
+        birthDate:
+          type:
+            - string
+            - "null"
+        exportedAt:
+          type: number
+        appVersion:
+          type: string
+        stats:
+          $ref: "#/components/schemas/EngramStats"
+        fileBytes:
+          type: number
+        conflict:
+          type:
+            - object
+            - "null"
+          properties:
+            profileId:
+              type: string
+            name:
+              type: string
+            canReplace:
+              type: boolean
+          required:
+            - profileId
+            - name
+            - canReplace
+      required:
+        - name
+        - birthDate
+        - exportedAt
+        - appVersion
+        - stats
+        - fileBytes
+        - conflict
+    EngramProgress:
+      type: object
+      properties:
+        op:
+          type: string
+          enum:
+            - export
+            - import
+        phase:
+          type: string
+          enum:
+            - prepare
+            - write
+            - read
+            - finish
+        done:
+          type: number
+        total:
+          type: number
+      required:
+        - op
+        - phase
+        - done
+        - total
+    EngramStats:
+      type: object
+      properties:
+        answers:
+          type: number
+        memories:
+          type: number
+        writings:
+          type: number
+        experiences:
+          type: number
+        photos:
+          type: number
+        chats:
+          type: number
+        voice:
+          type: boolean
+        face:
+          type: boolean
+        bytes:
+          type: number
+        files:
+          type: number
+      required:
+        - answers
+        - memories
+        - writings
+        - experiences
+        - photos
+        - chats
+        - voice
+        - face
+        - bytes
+        - files
+    Experience:
+      type: object
+      properties:
+        id:
+          type: string
+        occurredOn:
+          type: string
+        startTime:
+          type:
+            - string
+            - "null"
+        source:
+          type: string
+          enum:
+            - text
+            - audio
+        sourceName:
+          type:
+            - string
+            - "null"
+        hasAudio:
+          type: boolean
+        durationMs:
+          type: number
+        status:
+          type: string
+          enum:
+            - ready
+            - queued
+            - processing
+            - failed
+        stage:
+          type:
+            - string
+            - "null"
+        processedMs:
+          type: number
+        error:
+          type:
+            - string
+            - "null"
+        wordCount:
+          type: number
+        segmentCount:
+          type: number
+        preview:
+          type:
+            - string
+            - "null"
+        speakers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExperienceSpeaker"
+        photoCount:
+          type: number
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+      required:
+        - id
+        - occurredOn
+        - startTime
+        - source
+        - sourceName
+        - hasAudio
+        - durationMs
+        - status
+        - stage
+        - processedMs
+        - error
+        - wordCount
+        - segmentCount
+        - preview
+        - speakers
+        - photoCount
+        - createdAt
+        - updatedAt
+    ExperienceDetail:
+      type: object
+      properties:
+        experience:
+          $ref: "#/components/schemas/Experience"
+        segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExperienceSegment"
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/Person"
+        audioPath:
+          type:
+            - string
+            - "null"
+      required:
+        - experience
+        - segments
+        - people
+        - audioPath
+    ExperienceList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Experience"
+        progress:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExperienceProgress"
+        modelsReady:
+          type: boolean
+        transcriberReady:
+          type: boolean
+      required:
+        - items
+        - progress
+        - modelsReady
+        - transcriberReady
+    ExperienceProgress:
+      type: object
+      properties:
+        id:
+          type: string
+        stage:
+          type: string
+        processedMs:
+          type: number
+        durationMs:
+          type: number
+        etaMs:
+          type:
+            - number
+            - "null"
+        downloaded:
+          type: number
+        total:
+          type: number
+      required:
+        - id
+        - stage
+        - processedMs
+        - durationMs
+        - etaMs
+        - downloaded
+        - total
+    ExperienceSegment:
+      type: object
+      properties:
+        seq:
+          type: number
+        startMs:
+          type:
+            - number
+            - "null"
+        endMs:
+          type:
+            - number
+            - "null"
+        speaker:
+          type:
+            - string
+            - "null"
+        text:
+          type: string
+      required:
+        - seq
+        - startMs
+        - endMs
+        - speaker
+        - text
+    ExperienceSpeaker:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        label:
+          type:
+            - string
+            - "null"
+        personId:
+          type:
+            - string
+            - "null"
+        isSelf:
+          type: boolean
+        automatic:
+          type: boolean
+        segments:
+          type: number
+        speakMs:
+          type: number
+        hasVoice:
+          type: boolean
+      required:
+        - key
+        - name
+        - label
+        - personId
+        - isSelf
+        - automatic
+        - segments
+        - speakMs
+        - hasVoice
+    ExtractedFile:
+      type: object
+      properties:
+        text:
+          type: string
+        kind:
+          type: string
+          enum:
+            - text
+            - code
+            - document
+        format:
+          type: string
+        fileName:
+          type: string
+      required:
+        - text
+        - kind
+        - format
+        - fileName
+    FaceClone:
+      type: object
+      properties:
+        sourceKind:
+          type: string
+          enum:
+            - camera
+            - upload
+        generationMs:
+          type: number
+        createdAt:
+          type: number
+        packagePath:
+          type: string
+        previewPath:
+          type:
+            - string
+            - "null"
+      required:
+        - sourceKind
+        - generationMs
+        - createdAt
+        - packagePath
+        - previewPath
+    FaceInstallProgress:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum:
+            - download
+            - extract
+            - runtime
+            - done
+        downloadedBytes:
+          type: number
+        totalBytes:
+          type: number
+        detail:
+          type:
+            - string
+            - "null"
+      required:
+        - stage
+        - downloadedBytes
+        - totalBytes
+        - detail
+    FaceJobProgress:
+      type: object
+      properties:
+        job:
+          type: string
+          enum:
+            - avatar
+            - expressions
+        stage:
+          type: string
+        progress:
+          type: number
+      required:
+        - job
+        - stage
+        - progress
+    FaceStatus:
+      type: object
+      properties:
+        ready:
+          type: boolean
+        modelsReady:
+          type: boolean
+        runtimeReady:
+          type: boolean
+        installing:
+          type: boolean
+        engineAvailable:
+          type: boolean
+        downloadedBytes:
+          type: number
+        expectedBytes:
+          type: number
+        requiredBytes:
+          type: number
+        freeBytes:
+          type:
+            - number
+            - "null"
+      required:
+        - ready
+        - modelsReady
+        - runtimeReady
+        - installing
+        - engineAvailable
+        - downloadedBytes
+        - expectedBytes
+        - requiredBytes
+        - freeBytes
+    FormatGroup:
+      type: object
+      properties:
+        label:
+          type: string
+        extensions:
+          type: array
+          items:
+            type: string
+      required:
+        - label
+        - extensions
+    GatewayStatus:
+      type: object
+      properties:
+        installed:
+          type: boolean
+        downloading:
+          type: boolean
+        downloaded:
+          type: number
+        total:
+          type: number
+        running:
+          type: boolean
+        error:
+          type:
+            - string
+            - "null"
+        version:
+          type: string
+      required:
+        - installed
+        - downloading
+        - downloaded
+        - total
+        - running
+        - error
+        - version
+    MemoryDto:
+      type: object
+      properties:
+        memoryDate:
+          type: string
+        hasAudio:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - recorded
+            - transcribed
+            - edited
+        durationMs:
+          type: number
+        rawText:
+          type:
+            - string
+            - "null"
+        editedText:
+          type:
+            - string
+            - "null"
+        transcribedAt:
+          type:
+            - number
+            - "null"
+        editedAt:
+          type:
+            - number
+            - "null"
+        transcriptionMs:
+          type:
+            - number
+            - "null"
+        wordCount:
+          type:
+            - number
+            - "null"
+        updatedAt:
+          type: number
+      required:
+        - memoryDate
+        - hasAudio
+        - status
+        - durationMs
+        - rawText
+        - editedText
+        - transcribedAt
+        - editedAt
+        - transcriptionMs
+        - wordCount
+        - updatedAt
+    ModelStatus:
+      type: object
+      properties:
+        ready:
+          type: boolean
+        downloadedBytes:
+          type: number
+        expectedBytes:
+          type: number
+        downloading:
+          type: boolean
+        requiredBytes:
+          type: number
+        freeBytes:
+          type:
+            - number
+            - "null"
+      required:
+        - ready
+        - downloadedBytes
+        - expectedBytes
+        - downloading
+        - requiredBytes
+        - freeBytes
+    Person:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        hasVoice:
+          type: boolean
+        samples:
+          type: number
+        experiences:
+          type: number
+      required:
+        - id
+        - name
+        - hasVoice
+        - samples
+        - experiences
+    Photo:
+      type: object
+      properties:
+        id:
+          type: string
+        ownerKind:
+          type: string
+          enum:
+            - answer
+            - memory
+            - writing
+            - standalone
+            - experience
+        ownerKey:
+          type: string
+        questionId:
+          type: string
+        caption:
+          type:
+            - string
+            - "null"
+        path:
+          type: string
+        mime:
+          type: string
+        byteSize:
+          type: number
+        position:
+          type: number
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+        takenOn:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - ownerKind
+        - ownerKey
+        - questionId
+        - caption
+        - path
+        - mime
+        - byteSize
+        - position
+        - createdAt
+        - updatedAt
+        - takenOn
+    PhotoIndexStats:
+      type: object
+      properties:
+        total:
+          type: number
+        embedded:
+          type: number
+        captioned:
+          type: number
+      required:
+        - total
+        - embedded
+        - captioned
+    PhotoProgress:
+      type: object
+      properties:
+        phase:
+          type: string
+          enum:
+            - idle
+            - ready
+            - failed
+            - unsupported
+            - installing
+            - embedding
+            - captioning
+        downloadedBytes:
+          type: number
+        totalBytes:
+          type: number
+        done:
+          type: number
+        total:
+          type: number
+        stats:
+          oneOf:
+            - $ref: "#/components/schemas/PhotoIndexStats"
+            - type: "null"
+        error:
+          type:
+            - string
+            - "null"
+      required:
+        - phase
+        - downloadedBytes
+        - totalBytes
+        - done
+        - total
+        - stats
+        - error
+    PickedFile:
+      type: object
+      properties:
+        path:
+          type: string
+        name:
+          type: string
+        bytes:
+          type: number
+        kind:
+          type: string
+          enum:
+            - text
+            - audio
+        date:
+          type:
+            - string
+            - "null"
+        time:
+          type:
+            - string
+            - "null"
+        durationMs:
+          type:
+            - number
+            - "null"
+        conversations:
+          type: number
+        error:
+          type:
+            - string
+            - "null"
+      required:
+        - path
+        - name
+        - bytes
+        - kind
+        - date
+        - time
+        - durationMs
+        - conversations
+        - error
+    Profile:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        createdAt:
+          type: number
+        lastSignedInAt:
+          type:
+            - number
+            - "null"
+        birthDate:
+          type:
+            - string
+            - "null"
+        passwordChangeRequired:
+          type: boolean
+        language:
+          type: string
+      required:
+        - id
+        - displayName
+        - createdAt
+        - lastSignedInAt
+        - birthDate
+        - passwordChangeRequired
+        - language
+    SearchIndexStats:
+      type: object
+      properties:
+        answers:
+          type: number
+        memories:
+          type: number
+        writings:
+          type: number
+        experiences:
+          type: number
+        chunks:
+          type: number
+        tokens:
+          type: number
+      required:
+        - answers
+        - memories
+        - writings
+        - chunks
+        - tokens
+    SearchStatus:
+      type: object
+      properties:
+        phase:
+          type: string
+          enum:
+            - idle
+            - ready
+            - failed
+            - unsupported
+            - installing
+            - starting
+        stage:
+          type:
+            - string
+            - "null"
+        downloadedBytes:
+          type: number
+        totalBytes:
+          type: number
+        error:
+          type:
+            - string
+            - "null"
+        stats:
+          oneOf:
+            - $ref: "#/components/schemas/SearchIndexStats"
+            - type: "null"
+        syncing:
+          type: boolean
+        syncDone:
+          type: number
+        syncTotal:
+          type: number
+        lastSyncAt:
+          type:
+            - number
+            - "null"
+        failedRecords:
+          type: number
+        photos:
+          $ref: "#/components/schemas/PhotoProgress"
+      required:
+        - phase
+        - stage
+        - downloadedBytes
+        - totalBytes
+        - error
+        - stats
+        - syncing
+        - syncDone
+        - syncTotal
+        - lastSyncAt
+        - failedRecords
+        - photos
+    SynthesisSegment:
+      type: object
+      properties:
+        index:
+          type: number
+        total:
+          type: number
+        path:
+          type: string
+        durationMs:
+          type: number
+      required:
+        - index
+        - total
+        - path
+        - durationMs
+    ToolInfo:
+      type: object
+      properties:
+        name:
+          type: string
+        exposed:
+          type: string
+        title:
+          type:
+            - string
+            - "null"
+        description:
+          type: string
+        enabled:
+          type: boolean
+        destructive:
+          type: boolean
+      required:
+        - name
+        - exposed
+        - title
+        - description
+        - enabled
+        - destructive
+    ToolSecretField:
+      type: object
+      properties:
+        key:
+          type: string
+        value:
+          type:
+            - string
+            - "null"
+      required:
+        - key
+        - value
+    ToolServer:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        builtin:
+          type: boolean
+        enabled:
+          type: boolean
+        transport:
+          oneOf:
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - builtin
+              required:
+                - type
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - stdio
+                command:
+                  type: string
+                args:
+                  type: array
+                  items:
+                    type: string
+                cwd:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - type
+                - command
+                - args
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - http
+                url:
+                  type: string
+              required:
+                - type
+                - url
+        envKeys:
+          type: array
+          items:
+            type: string
+        headerKeys:
+          type: array
+          items:
+            type: string
+        state:
+          type: string
+          enum:
+            - error
+            - idle
+            - connecting
+            - ready
+            - auth
+            - authorizing
+        error:
+          type:
+            - string
+            - "null"
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolInfo"
+        signedIn:
+          type: boolean
+      required:
+        - id
+        - name
+        - builtin
+        - enabled
+        - transport
+        - envKeys
+        - headerKeys
+        - state
+        - error
+        - tools
+        - signedIn
+    ToolServerInput:
+      type: object
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+        name:
+          type: string
+        transport:
+          oneOf:
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - stdio
+                command:
+                  type: string
+                args:
+                  type: array
+                  items:
+                    type: string
+                cwd:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - type
+                - command
+                - args
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - http
+                url:
+                  type: string
+              required:
+                - type
+                - url
+        env:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolSecretField"
+        headers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolSecretField"
+      required:
+        - name
+        - transport
+        - env
+        - headers
+    ToolTestResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        needsAuth:
+          type: boolean
+        error:
+          type:
+            - string
+            - "null"
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolInfo"
+      required:
+        - ok
+        - needsAuth
+        - error
+        - tools
+    TranscriptionProgress:
+      type: object
+      properties:
+        questionId:
+          type: string
+        percent:
+          type: number
+      required:
+        - questionId
+        - percent
+    VoiceClone:
+      type: object
+      properties:
+        referenceText:
+          type: string
+        durationMs:
+          type: number
+        sourceKind:
+          type: string
+          enum:
+            - answer
+            - memory
+            - recording
+        sourceKey:
+          type:
+            - string
+            - "null"
+        clipStartMs:
+          type: number
+        sourceDurationMs:
+          type: number
+        createdAt:
+          type: number
+        path:
+          type: string
+      required:
+        - referenceText
+        - durationMs
+        - sourceKind
+        - sourceKey
+        - clipStartMs
+        - sourceDurationMs
+        - createdAt
+        - path
+    VoiceModelStatus:
+      type: object
+      properties:
+        ready:
+          type: boolean
+        downloadedBytes:
+          type: number
+        expectedBytes:
+          type: number
+        downloading:
+          type: boolean
+        runtimeAvailable:
+          type: boolean
+        requiredBytes:
+          type: number
+        freeBytes:
+          type:
+            - number
+            - "null"
+      required:
+        - ready
+        - downloadedBytes
+        - expectedBytes
+        - downloading
+        - runtimeAvailable
+        - requiredBytes
+        - freeBytes
+    VoiceSample:
+      type: object
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        durationMs:
+          type: number
+        createdAt:
+          type: number
+        path:
+          type: string
+      required:
+        - id
+        - text
+        - durationMs
+        - createdAt
+        - path
+    WritingDto:
+      type: object
+      properties:
+        id:
+          type: string
+        category:
+          type: string
+          enum:
+            - eser
+            - mesaj
+            - mektup
+            - sosyal
+            - belge
+            - gorus
+            - not
+            - diger
+        title:
+          type:
+            - string
+            - "null"
+        platform:
+          type:
+            - string
+            - "null"
+        writtenOn:
+          type:
+            - string
+            - "null"
+        body:
+          type: string
+        wordCount:
+          type: number
+        sourceName:
+          type:
+            - string
+            - "null"
+        sourceKind:
+          type:
+            - string
+            - "null"
+          enum:
+            - text
+            - code
+            - document
+        sourceFormat:
+          type:
+            - string
+            - "null"
+        links:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+      required:
+        - id
+        - category
+        - title
+        - platform
+        - writtenOn
+        - body
+        - wordCount
+        - sourceName
+        - sourceKind
+        - sourceFormat
+        - links
+        - createdAt
+        - updatedAt
+    WritingInput:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+            - eser
+            - mesaj
+            - mektup
+            - sosyal
+            - belge
+            - gorus
+            - not
+            - diger
+        title:
+          type:
+            - string
+            - "null"
+        platform:
+          type:
+            - string
+            - "null"
+        writtenOn:
+          type:
+            - string
+            - "null"
+        body:
+          type: string
+        sourceName:
+          type:
+            - string
+            - "null"
+        sourceKind:
+          type:
+            - string
+            - "null"
+          enum:
+            - text
+            - code
+            - document
+        sourceFormat:
+          type:
+            - string
+            - "null"
+        links:
+          type: array
+          items:
+            type: string
+      required:
+        - category
+        - title
+        - platform
+        - writtenOn
+        - body
+        - sourceName
+        - sourceKind
+        - sourceFormat
+        - links

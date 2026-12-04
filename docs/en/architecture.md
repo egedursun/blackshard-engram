@@ -1,0 +1,128 @@
+# Architecture
+
+BlackShard is a [Tauri 2](https://tauri.app) desktop application. A React interface runs in the operating system's webview, a Rust core owns all data and work, and a handful of helper processes run the heavier engines. Nothing listens on the network except a few local services bound to `127.0.0.1`.
+
+```mermaid
+flowchart LR
+    subgraph UI["Interface (React, in the webview)"]
+        Pages["Pages and components"]
+        Client["Typed client<br/>src/lib/api"]
+    end
+    subgraph Core["Rust core (src-tauri)"]
+        Commands["Tauri commands<br/>src/commands"]
+        State["AppState<br/>users, active profile, engines"]
+        DB[("SQLite<br/>profiles.db and blackshard.db")]
+        Files[("Recordings, photos,<br/>voice and face files")]
+    end
+    subgraph Helpers["Helper processes"]
+        OS["OpenSearch node<br/>(memory index)"]
+        MCP["OpenSearch MCP bridge"]
+        A8["audio8-worker<br/>(voice clone)"]
+        Face["Face engine<br/>(Python, LAM)"]
+        Cap["llama-server<br/>(photo captions)"]
+        GW["Bifrost gateway<br/>(API providers)"]
+        CLI["Claude Code / Codex CLI"]
+    end
+    Pages --> Client
+    Client -- "invoke(command)" --> Commands
+    Commands -- "events" --> Client
+    Commands --> State
+    State --> DB
+    State --> Files
+    State --> OS
+    State --> MCP
+    State --> A8
+    State --> Face
+    State --> Cap
+    State --> GW
+    State --> CLI
+```
+
+## Processes
+
+| Process | Started | Purpose |
+|---|---|---|
+| BlackShard (Tauri) | At launch | The webview and the Rust core. |
+| OpenSearch node and Java runtime | After sign-in, once the memory index is installed | Full-text and vector search over everything the user has added. One node serves all users over TLS with a generated password; each user has their own indices, and the core only lets the digital clone search the signed-in user's. |
+| OpenSearch MCP bridge (Python, via uv) | When a chat turn needs memory | Exposes read-only search tools to the chat model. |
+| `audio8-worker` | On first speech generation; unloaded after idle time | Voice cloning and speech synthesis (llama.cpp based). |
+| Face engine (Python, via uv) | On face clone creation or facial animation | LAM 3D head reconstruction and LAM Audio2Expression. CPU only. |
+| `llama-server` | While photos are being described | Runs Qwen3-VL to caption photos for search. |
+| Bifrost gateway | When an API-key or local model connection is used | One OpenAI-compatible endpoint in front of OpenRouter, OpenAI, Anthropic, Gemini, Ollama, vLLM, SGLang and other servers. |
+| Claude Code or Codex CLI | During a chat turn with a subscription provider | Runs the turn with the user's own subscription. |
+
+Every child process is registered with `procs`, watched by a small watchdog that kills it if the app dies, and reaped on exit, cancellation or crash. Whisper (speech recognition) runs inside the core process and is unloaded after five minutes of inactivity.
+
+## Frontend
+
+```
+src/
+├── App.tsx               Root: language, sign-in state, lazy app shell
+├── shell/                App shell, navigation, error boundary, lazy page loading
+├── screens/              The welcome and users screen
+├── pages/                One file or folder per page
+├── components/           Feature components and the UI kit (components/ui)
+├── brain/                The 3D brain: three.js engine, Web Worker, widget, dialog, live state
+├── about/                Built-in introduction, guide, FAQ and About tab
+├── i18n/                 Language registry, runtime and dictionaries
+├── lib/                  API client, formatting, recorder, hooks, background job stores
+└── data/                 Question sets (Turkish and English)
+```
+
+- **Talking to the core.** All calls go through the typed client in `src/lib/api`, which wraps `invoke` and `listen`. Each module there mirrors a feature area. See [IPC API](ipc-api.md).
+- **State.** Server data is loaded by the app shell (`src/shell/app-shell.tsx`) and passed to pages. Cross-page state that must outlive a page, such as speech generation and face creation running in the background, lives in small external stores read with `useSyncExternalStore` (`src/lib/clone-jobs.ts`, `src/brain/live.ts`).
+- **Pages load on demand.** Heavy pages are code-split (`src/shell/lazy-pages.tsx`) and preloaded shortly after sign-in.
+- **Language.** The whole tree remounts when the language changes, so strings are read from the dictionary at render time. See [Internationalization](internationalization.md).
+- **Preview mode.** When the interface runs in a normal browser (`npm run web:dev`), `src/lib/preview.ts` answers every command with mock data. See [Development](development.md#browser-preview).
+
+## Backend
+
+```
+src-tauri/src/
+├── lib.rs              Builder, plugin setup and the command registry
+├── state.rs            AppState: users, the active profile, engines and background workers
+├── commands/           Tauri commands grouped by feature, plus shared helpers
+├── profiles.rs         The users registry (profiles.db)
+├── vault.rs            Password-derived keys and encrypted secrets
+├── user_data.rs        A signed-in user's folders and database connection
+├── db.rs               The per-user database schema and queries
+├── memory.rs           Dated memories
+├── writing.rs          Writings and file text extraction (extract.rs)
+├── photo.rs            Photo storage and validation
+├── audio.rs, transcribe.rs, model.rs    Audio helpers, Whisper and its model download
+├── voice.rs, tts_engine.rs              Voice model, voice sample and the audio8 worker
+├── face.rs             Face engine installation and the face worker
+├── experience/         Conversation import, transcription, speaker separation, people
+├── search/             OpenSearch install and lifecycle, indexing, photo search, MCP bridge
+├── vision/             Photo captioning (llama-server) and image embeddings (SigLIP 2)
+├── chat/               Chat sessions, prompt, providers (Claude, Codex, API) and streaming
+├── tools/              Built-in tools (documents, web) and the user's MCP servers
+├── engram.rs           Encrypted export and import
+├── brain.rs            Statistics for the brain visualization
+├── fetch.rs            Resumable, verified downloads with pause and disk-space checks
+├── procs.rs            Child process registry and watchdog
+├── i18n.rs             Backend languages and message catalogs
+└── error.rs            AppError and how it is sent to the interface
+```
+
+### Lifecycle
+
+1. **Launch.** `AppState::open` opens `profiles.db`, sweeps temporary engram folders and starts background threads (search service, experience worker, Whisper idle reaper).
+2. **Sign-in.** The user's password unlocks their vault. `UserData` opens the user's folder and database, migrations run, orphaned files are swept, the active language is set from the profile, and the search service is told about the new user so it can sync their index.
+3. **Work.** Commands run blocking work on Tauri's blocking pool, never on the async runtime. Long jobs report progress through events.
+4. **Sign-out or user switch.** Running chat turns, logins, tool servers and the experience worker are stopped, and the active user is cleared.
+
+### Events
+
+The core pushes progress and changes to the interface with Tauri events, for example `model://download-progress`, `experience://progress`, `chat://message` and `brain://changed`. The full list, with payload schemas, is in [`docs/api/openapi.yaml`](../api/openapi.yaml) under `webhooks`.
+
+### Errors
+
+Every command returns `Result<T, AppError>`. Errors reach the interface as `{ code, message }`, where `code` is one of `db`, `io`, `validation`, `model`, `transcription`, `network`, `internal` or `cancelled`, and `message` is already translated into the active language.
+
+## Related documents
+
+- [IPC API](ipc-api.md) for commands and events
+- [Data model](data-model.md) for databases, files and indices
+- [AI pipeline](ai-pipeline.md) for models and how the digital clone works
+- [Security](security.md) for the threat model and protections

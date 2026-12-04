@@ -1,0 +1,554 @@
+<div align="center">
+
+<img src="design/logo/icon-1024.png" alt="BlackShard logo" width="128" height="128" />
+
+# BlackShard
+
+**Your consciousness is the greatest work you will leave to future generations.**<br />
+*BlackShard makes your consciousness immortal.*
+
+[![Release](https://img.shields.io/github/v/release/egedursun/blackshard-engram?include_prereleases&label=release&color=5b3fd6)](https://github.com/egedursun/blackshard-engram/releases)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-8b6cff.svg)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-22d3ee.svg)](#installation)
+[![Free forever](https://img.shields.io/badge/price-free%20forever-f472b6.svg)](#free-forever)
+[![Local first](https://img.shields.io/badge/data-stays%20on%20your%20computer-34d399.svg)](#privacy-and-security)
+[![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24c8db.svg)](https://tauri.app)
+[![Languages](https://img.shields.io/badge/languages-English%20%7C%20T%C3%BCrk%C3%A7e-a78bfa.svg)](#languages)
+
+[Website](https://egedursun.github.io/blackshard-engram) · [Download](https://github.com/egedursun/blackshard-engram/releases/latest) · [Quick start](#quick-start) · [User guide](#user-guide) · [FAQ](#faq)
+
+</div>
+
+BlackShard carries your consciousness and persona (your voice, your face, the way you think and feel, your memories and much more about you) into a digital clone, and makes your consciousness a permanent part of the memory of humanity and civilization.
+
+You answer questions, record memories, import the conversations of your everyday life, add the things you have written and the photos you keep. BlackShard turns all of it into a private, searchable memory and a digital clone that speaks in your voice, appears with your face and answers the way you would. It runs on your own computer, and everything you give it stays there.
+
+<p align="center">
+  <img src="docs/screenshots/overview.jpg" alt="The BlackShard overview page for a fictional sample user" width="100%" />
+</p>
+
+> The screenshots in this README show a fictional sample user. The photos in them are public-domain images from Wikimedia Commons ([credits](docs/screenshots/CREDITS.md)).
+
+## Contents
+
+- [Free, forever](#free-forever)
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Privacy and security](#privacy-and-security)
+- [Installation](#installation)
+- [System requirements](#system-requirements)
+- [Quick start](#quick-start)
+- [User guide](#user-guide)
+- [Chat providers and tools](#chat-providers-and-tools)
+- [Engram: backup and transfer](#engram-backup-and-transfer)
+- [Languages](#languages)
+- [Where your data lives](#where-your-data-lives)
+- [Building from source](#building-from-source)
+- [Test persona](#test-persona)
+- [Project structure](#project-structure)
+- [Documentation](#documentation)
+- [Roadmap](#roadmap)
+- [FAQ](#faq)
+- [Responsible use](#responsible-use)
+- [Contributing](#contributing)
+- [License](#license)
+- [Acknowledgments](#acknowledgments)
+
+## Free, forever
+
+BlackShard is free and open source under the [Apache License 2.0](LICENSE). There is no account to create, no subscription, no telemetry and no paid tier. The only thing that can cost money is the chat model you choose to connect, and you can use a free local model instead.
+
+## Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Questions</h3>
+      <p>1,968 questions in 11 parts, from your family roots and career to your values, fears and the way you make decisions. Answer out loud or in writing; a question map shows what you have covered.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Memories</h3>
+      <p>Record a spoken or written memory for any day from the day you were born until today, attach photos, and search or filter them by date.</p>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/screenshots/questions.jpg" alt="Questions page with the question map and a spoken answer" /></td>
+    <td valign="top"><img src="docs/screenshots/memories.jpg" alt="Memories page with a Thanksgiving memory" /></td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>Experiences</h3>
+      <p>Import recordings and transcripts of real conversations from your daily life. BlackShard transcribes them, tells the speakers apart, recognizes your own voice, and lets you name everyone else.</p>
+    </td>
+    <td valign="top">
+      <h3>Writings</h3>
+      <p>Letters, messages, social posts, poems, notes, essays and code. Type them, paste them or import them from Word, PDF, Excel, PowerPoint, email and plain-text files.</p>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/screenshots/experiences.jpg" alt="Experiences page with a campfire conversation between three speakers" /></td>
+    <td valign="top"><img src="docs/screenshots/writings.jpg" alt="Writings page with a poem" /></td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>Chat with your digital clone</h3>
+      <p>Your clone searches its memory and looks through your photos before it answers, then replies in your words, and if you like, reads the answer aloud in your voice.</p>
+    </td>
+    <td valign="top">
+      <h3>Gallery</h3>
+      <p>Every photo in one place: photo memories plus the photos attached to answers, memories, experiences and writings. Your clone can look at them and search them by meaning.</p>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/screenshots/chat.jpg" alt="Chat page where the digital clone explains a family recipe" /></td>
+    <td valign="top"><img src="docs/screenshots/gallery.jpg" alt="Gallery page with photo memories" /></td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>Voice clone</h3>
+      <p>Create a clone of your voice from a 10 to 25 second sample, either picked from your recordings or read from a script, and hear anything you type spoken in it.</p>
+    </td>
+    <td valign="top">
+      <h3>The brain</h3>
+      <p>A living 3D brain that fills up region by region as you add to it, and shows whether your clone is idle, listening or speaking. Open it to see exactly what each region still needs.</p>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/screenshots/voice.jpg" alt="Voice clone page with a voice sample and generated clips" /></td>
+    <td valign="top"><img src="docs/screenshots/brain.jpg" alt="Full-screen brain view with the region list" /></td>
+  </tr>
+</table>
+
+**Also included**
+
+- **Face clone.** A 3D face from a single photo, with lip and facial motion driven by your voice clone. It runs entirely on the CPU; no GPU is needed.
+- **Engram.** Your whole consciousness in one encrypted file, for backup or for moving to another computer.
+- **Memory index.** A local search index over everything you add, so your clone remembers by searching instead of guessing.
+- **Several users on one computer**, each with their own password, database and folder.
+- **Background work you can see.** Downloads, transcription, indexing, speech generation and face creation all show their progress, and long jobs keep running while you use other pages.
+- **A built-in introduction, guide and FAQ** in the app, plus English and Turkish throughout.
+
+<p align="center">
+  <img src="docs/screenshots/welcome.jpg" alt="The BlackShard welcome screen" width="49%" />
+  <img src="docs/screenshots/about.jpg" alt="The built-in introduction" width="49%" />
+</p>
+
+## How it works
+
+1. **Tell.** Answer questions, record memories, import conversations and writings, add photos.
+2. **Take shape.** Everything is transcribed and indexed on your computer, and the brain fills up region by region.
+3. **Speak.** Your digital clone searches that memory and speaks the way you do, in your voice and with your face.
+4. **Live on.** Export your engram and leave it to the people who come after you.
+
+Under the hood, BlackShard is a [Tauri 2](https://tauri.app) desktop app with a Rust backend and a React interface. Speech recognition, voice cloning, face cloning, speaker recognition and photo understanding run locally on open models. The memory index is a local [OpenSearch](https://opensearch.org) node. Chat goes through the provider you choose, and your clone reaches its memory through tools rather than by having everything pasted into a prompt.
+
+## Privacy and security
+
+- **Local by default.** Recordings, transcripts, photos, writings, the memory index and the voice and face models live on your computer.
+- **What leaves your computer.** Only chat. When you use a cloud model provider, the question and the pieces of memory your clone finds relevant are sent to that provider. Choose a local model (Ollama, vLLM, SGLang or any OpenAI-compatible server) and nothing leaves your computer at all.
+- **Passwords.** Each user has a password. Secrets such as API keys are encrypted with a key derived from it (Argon2id), and the password itself is never stored.
+- **Engrams.** Exported engrams are encrypted with your password using Argon2id and XChaCha20-Poly1305, in authenticated chunks, so a single changed byte is detected.
+- **Verified downloads.** Every model and runtime the app downloads is checked against a pinned SHA-256 checksum.
+- **No telemetry.** BlackShard does not collect usage data or phone home.
+
+> **Forgotten passwords cannot be recovered.** Nobody, including the developer, can open your data or your engrams without your password. Keep it somewhere safe.
+
+## Installation
+
+Download the installer for your platform from the [latest release](https://github.com/egedursun/blackshard-engram/releases/latest).
+
+| Platform | Installer | Portable, no installation |
+|---|---|---|
+| macOS (Apple Silicon) | `BlackShard_<version>_aarch64.dmg` | `BlackShard_<version>_aarch64.app.zip` |
+| Windows 10 and 11 (x64) | `BlackShard_<version>_x64-setup.exe` or `BlackShard_<version>_x64_en-US.msi` | `BlackShard_<version>_x64_portable.zip` |
+| Linux (x64) | `BlackShard_<version>_amd64.deb` or `BlackShard-<version>-1.x86_64.rpm` | `BlackShard_<version>_amd64.AppImage` or `BlackShard_<version>_x86_64_linux.tar.gz` |
+
+The portable builds run from any folder: unzip the macOS app and move it to **Applications**; on Windows, extract the folder and run `BlackShard.exe` (WebView2 is required and comes with Windows 11 and up-to-date Windows 10); on Linux, extract the archive and run `bin/blackshard` (WebKitGTK 4.1 and the GStreamer base and good plugins are required). Your data is stored in the same place as with the installers.
+
+The builds are not code-signed yet, so your operating system will ask you to confirm the first launch.
+
+<details>
+<summary><b>macOS</b></summary>
+
+1. Open the `.dmg` and drag **BlackShard** into **Applications**.
+2. The first time, Control-click (or right-click) BlackShard in Applications and choose **Open**, then confirm. If macOS still refuses, open **System Settings → Privacy & Security** and click **Open Anyway** next to BlackShard.
+3. Alternatively, run this once in Terminal:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/BlackShard.app
+   ```
+
+BlackShard asks for microphone access the first time you record, and for camera access only if you take your face photo with the camera.
+</details>
+
+<details>
+<summary><b>Windows</b></summary>
+
+1. Run `BlackShard_<version>_x64-setup.exe`. It installs for your user account and needs no administrator rights.
+2. If Microsoft Defender SmartScreen shows "Windows protected your PC", click **More info → Run anyway**.
+3. The installer downloads Microsoft Edge WebView2 automatically if your computer doesn't have it (Windows 11 already does).
+</details>
+
+<details>
+<summary><b>Linux</b></summary>
+
+Debian, Ubuntu and derivatives:
+
+```bash
+sudo apt install ./BlackShard_<version>_amd64.deb
+```
+
+Fedora, openSUSE and other RPM-based distributions:
+
+```bash
+sudo dnf install ./BlackShard-<version>-1.x86_64.rpm
+```
+
+Any distribution, with the AppImage:
+
+```bash
+chmod +x BlackShard_<version>_amd64.AppImage
+./BlackShard_<version>_amd64.AppImage
+```
+</details>
+
+Intel Macs and ARM builds of Windows and Linux are not published yet; you can [build them from source](#building-from-source).
+
+## System requirements
+
+| | Minimum | Recommended |
+|---|---|---|
+| Operating system | macOS 13.4 (Ventura), Windows 10 (x64), a recent 64-bit Linux with WebKitGTK 4.1 | macOS 14 or later on Apple Silicon |
+| Memory | 8 GB (questions, memories, writings, chat) | 16 GB (voice and face clones) |
+| Disk space | 2 GB | 20 GB for every feature |
+| Internet | Needed once per model download, and for cloud chat providers | |
+
+Models and runtimes are downloaded only when you turn the related feature on, and you can pause, resume or cancel every download. The app checks free disk space before it starts.
+
+| Feature | Download |
+|---|---|
+| Speech recognition (Whisper large-v3-turbo) | 574 MB |
+| Memory index (OpenSearch and a Java runtime) | about 300 MB |
+| Experiences (speech detection and speaker recognition) | about 30 MB |
+| Photo understanding (Qwen3-VL 2B, SigLIP 2, llama.cpp) | about 2.5 GB |
+| Voice clone (Audio8-TTS-Realistic-Air) | 3.8 GB |
+| Face clone (LAM, LAM Audio2Expression and Python components) | 3.9 GB plus about 1 GB |
+| API and local model connections (Bifrost gateway) | about 170 MB |
+
+## Quick start
+
+1. **Create your user.** Open BlackShard, pick your language at the top right, and create a user with your name, date of birth and a password.
+2. **Download speech recognition.** On the Overview page, download the speech recognition model once (574 MB). From then on, everything you say is transcribed on your computer.
+3. **Answer a few questions.** Go to **Questions**, pick any question, press record and talk, then transcribe. Each answer fills a region of the brain.
+4. **Add your life.** Record a memory for a day that matters, import a conversation in **Experiences**, add a letter or a poem in **Writings**, and attach photos.
+5. **Create your voice clone.** In **Voice**, download the voice model and choose a clean recording of yourself, or read the script aloud.
+6. **Connect a chat model.** In **Chat**, open the settings and connect your Claude or ChatGPT subscription, an API key, or a local model.
+7. **Talk to your clone.** Ask it about your life. Turn on **Read replies aloud** to hear it in your voice.
+8. **Export your engram.** In **Account**, export your engram and keep copies in more than one safe place.
+
+## User guide
+
+<details>
+<summary><b>Overview</b></summary>
+
+Everything at a glance: how many questions you have recorded, total audio, word counts, memories, writings, photos, the brain and the regions that need the most attention, a memory timeline, recent entries, your voice and face clones, the memory index and transcription speed. Click any card to jump to it.
+</details>
+
+<details>
+<summary><b>Questions</b></summary>
+
+- 1,968 questions grouped into 11 parts and many groups, with a searchable sidebar and a question map coloured by status: unanswered, recorded, saved.
+- Record up to 15 minutes per answer, or type. Recordings are transcribed locally and you can edit the text or go back to the original transcript.
+- Unsaved text is kept as a draft per question and restored when you come back.
+- Attach up to five photos to an answer.
+</details>
+
+<details>
+<summary><b>Memories</b></summary>
+
+- Pick any day between your date of birth and today with the calendar or the arrows.
+- Record a spoken memory (up to 15 minutes) or type one, and attach photos.
+- Search the text and filter by a date range.
+</details>
+
+<details>
+<summary><b>Experiences</b></summary>
+
+- Import audio recordings (for example from a wearable recorder) or text transcripts, or paste a transcript.
+- Audio is transcribed, speakers are separated, and your own voice is recognized as **Me** once you have marked it.
+- Click a speaker to name them; BlackShard remembers people across conversations.
+- Play the recording, jump to any line, and fix individual lines.
+- Filter by person, type and date, and sort by date, length or when you added them.
+</details>
+
+<details>
+<summary><b>Writings</b></summary>
+
+- Eight categories: creative work, message, letter or email, social post, document or report, opinion piece, note, other.
+- Add a title, where it was written or published, and when (exact date, year only, or unknown).
+- Import from files, add links and photos. Drafts are saved automatically.
+</details>
+
+<details>
+<summary><b>Gallery</b></summary>
+
+All photos in one place, with tabs for each section, filters, sorting and a full-screen viewer. Add standalone photo memories with captions and dates; capture dates are read from the photo when available.
+</details>
+
+<details>
+<summary><b>Chat</b></summary>
+
+- Your digital clone searches its memory (answers, memories, experiences, writings) and its photos before answering, and you can see what it looked up in the research trace.
+- Attach documents and images to a message.
+- Turn on read-aloud to hear replies in your voice clone.
+- Optional tools: internet search, web page reading and your own MCP servers.
+</details>
+
+<details>
+<summary><b>Voice</b></summary>
+
+Download the model, then create your voice sample from one of your recordings (the best 10 to 25 seconds are chosen and re-transcribed automatically) or by reading the script aloud. Type any text to hear it in your voice; long texts are split at sentence boundaries and you can listen while the rest is generated.
+</details>
+
+<details>
+<summary><b>Face</b></summary>
+
+Install the face engine, then take a photo with the guided camera (it checks light, sharpness and framing live) or upload one. Your 3D face is ready in about a minute and can speak with your voice clone.
+</details>
+
+<details>
+<summary><b>Account</b></summary>
+
+Change your date of birth, language and password, export your engram, or sign out. Deleting a user removes all of their data from the computer.
+</details>
+
+## Chat providers and tools
+
+| Connection | What you need |
+|---|---|
+| Claude subscription | A Claude Pro or Max account; BlackShard uses the official Claude Code client |
+| ChatGPT subscription | A ChatGPT Plus, Pro or Business account; BlackShard uses the official Codex client |
+| API key | OpenRouter, OpenAI, Anthropic or Google Gemini |
+| Local model | Ollama, vLLM, SGLang or any OpenAI-compatible server; nothing leaves your computer |
+
+API keys are stored per user and encrypted with that user's password. In the chat settings you can also choose the model and reasoning effort, how deeply your clone searches its memory, and which tools it may use: internet search, web page reading, and your own [MCP](https://modelcontextprotocol.io) servers (local commands or remote URLs, including ones that need sign-in). Tools that can change or send something are clearly marked.
+
+## Engram: backup and transfer
+
+An engram is your entire consciousness in a single `.blackshard` file: answers, memories, experiences, writings, photos, recordings, your voice and face clones, chats, settings and API keys.
+
+- **Export** from the Account page. The file is encrypted with your account password and verified after writing.
+- **Import** from the welcome screen with **Import engram**. If the same user already exists, you can add it as a separate copy or replace the existing one.
+- Keep copies in more than one place, and make sure someone you trust will be able to find the password one day. The in-app guide has a **Prepare your legacy** section about this.
+
+## Languages
+
+BlackShard is fully available in **English** and **Turkish**: the interface, the question set, speech recognition, the memory index and the instructions your digital clone follows all switch with the language. Each user has their own language; the welcome screen's selector sets the default for new users.
+
+Adding a language means adding one dictionary per language in `src/i18n/locales/`, one catalog folder in `src-tauri/locales/`, one system prompt in `src-tauri/prompts/` and a translated question set. TypeScript and two Rust tests fail if any key is missing.
+
+## Where your data lives
+
+| Platform | Location |
+|---|---|
+| macOS | `~/Library/Application Support/com.blackshard.desktop/` |
+| Windows | `%APPDATA%\com.blackshard.desktop\` |
+| Linux | `~/.local/share/com.blackshard.desktop/` |
+
+- `profiles.db` lists the users on this computer.
+- `users/<user-id>/` holds each user's database, recordings, photos, voice and face clones and chats.
+- `models/` holds the downloaded models, shared by all users.
+
+## Building from source
+
+### Prerequisites
+
+All platforms: [Node.js](https://nodejs.org) 20 or later, [Rust](https://rustup.rs) (stable), CMake, Python 3 and Git.
+
+<details>
+<summary><b>macOS</b></summary>
+
+```bash
+xcode-select --install
+brew install cmake
+```
+</details>
+
+<details>
+<summary><b>Windows</b></summary>
+
+- Visual Studio Build Tools with the "Desktop development with C++" workload
+- `winget install Kitware.CMake LLVM.LLVM Git.Git Python.Python.3.12`
+- Run the build scripts from Git Bash.
+</details>
+
+<details>
+<summary><b>Linux (Debian or Ubuntu)</b></summary>
+
+```bash
+sudo apt install build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev \
+  librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev
+```
+</details>
+
+### Build
+
+```bash
+git clone https://github.com/egedursun/blackshard-engram.git
+cd blackshard-engram
+
+bash scripts/build-audio8-runtime.sh   # builds the voice engine sidecar (audio8-worker)
+bash scripts/build-face-engine.sh      # prepares the face engine sources and the uv sidecar
+
+npm install
+npm run dev                            # run the app in development mode
+npm run build                          # build installers for your platform
+```
+
+Installers are written to `src-tauri/target/release/bundle/`. To speed up speech recognition with a GPU on Windows or Linux:
+
+```bash
+npm run tauri build -- --features vulkan   # AMD, Intel and NVIDIA (needs the Vulkan SDK)
+npm run tauri build -- --features cuda     # NVIDIA (needs the CUDA Toolkit)
+```
+
+On Apple Silicon, speech recognition and the voice clone use Metal automatically.
+
+### Checks
+
+```bash
+npm run typecheck
+cd src-tauri && cargo clippy --all-targets && cargo test --lib
+```
+
+The Rust test suite runs in a few seconds. Long end-to-end tests that need the models and the memory index are marked `#[ignore]`.
+
+### Releases
+
+Pushing a tag such as `v0.1.0` runs the [release workflow](.github/workflows/release.yml), which builds the macOS, Windows and Linux installers and attaches them to a draft GitHub release. Code signing turns on automatically once the Apple signing secrets are added to the repository.
+
+## Test persona
+
+Released builds always start empty and only ever contain the users you create. For development and testing, the repository includes **Deniz Leyla Aksu**, a fictional Turkish architect born in 1988, with 1,400 written answers and 1,000 diary entries in [`examples/personas/001`](examples/personas/001).
+
+The development build (`npm run dev`) keeps its data in its own folder, separate from any installed copy of BlackShard, so test data never reaches a real installation. To load the persona into it:
+
+```bash
+cd src-tauri && cargo test --lib persona_seed -- --ignored
+cd .. && npm run dev
+```
+
+The password and further details are in the persona's [README](examples/personas/001/README.md). Running the seed again replaces the persona. Everything about her is invented; see the [disclaimer](examples/personas/DISCLAIMER_EN.md).
+
+## Project structure
+
+```
+blackshard/
+├── src/                    React interface
+│   ├── pages/              One folder or file per page (overview, chat, questions, voice, …)
+│   ├── components/         Shared and feature components, including the UI kit in components/ui
+│   ├── brain/              The 3D brain (three.js engine, worker, widget and dialog)
+│   ├── about/              Built-in introduction, guide, FAQ and About tab
+│   ├── i18n/               Language registry and dictionaries
+│   ├── lib/                API client, formatting, hooks and helpers
+│   └── data/               The question sets (Turkish and English)
+├── src-tauri/              Rust backend
+│   ├── src/commands/       Tauri commands, grouped by feature
+│   ├── src/chat/           Chat providers, prompt and streaming
+│   ├── src/search/         Memory index (OpenSearch) and photo search
+│   ├── src/experience/     Conversation import, transcription and speakers
+│   ├── src/tools/          Built-in and MCP tools for the digital clone
+│   ├── locales/            Backend messages per language
+│   └── prompts/            The digital clone's system prompt per language
+├── docs/                   Documentation (en, tr), the OpenAPI specification and screenshots
+├── native/                 Sources for the voice engine and face engine sidecars
+├── scripts/                Build scripts for the sidecars
+├── examples/personas/      Fictional test personas for development
+```
+
+## Documentation
+
+Technical documentation is available in English and Turkish in [`docs/`](docs).
+
+| | English | Türkçe |
+|---|---|---|
+| Overview | [Documentation index](docs/en/README.md) | [Belge dizini](docs/tr/README.md) |
+| How the app is built | [Architecture](docs/en/architecture.md) | [Mimari](docs/tr/architecture.md) |
+| Interface ↔ core API | [IPC API](docs/en/ipc-api.md) | [IPC API](docs/tr/ipc-api.md) |
+| Databases, files and indices | [Data model](docs/en/data-model.md) | [Veri modeli](docs/tr/data-model.md) |
+| Models and the digital clone | [AI pipeline](docs/en/ai-pipeline.md) | [Yapay zekâ hattı](docs/tr/ai-pipeline.md) |
+| The `.blackshard` file | [Engram format](docs/en/engram-format.md) | [Engram formatı](docs/tr/engram-format.md) |
+| Threat model and protections | [Security](docs/en/security.md) | [Güvenlik](docs/tr/security.md) |
+| Translations and new languages | [Internationalization](docs/en/internationalization.md) | [Çok dillilik](docs/tr/internationalization.md) |
+| Working on the code | [Development](docs/en/development.md) | [Geliştirme](docs/tr/development.md) |
+| Issues and pull requests | [Contributing](docs/en/contributing.md) | [Katkıda bulunma](docs/tr/contributing.md) |
+
+The complete IPC specification, with all 129 commands, 15 events and their data types, is the OpenAPI 3.1 document [`docs/api/openapi.yaml`](docs/api/openapi.yaml), generated from the typed client with `npm run docs:api`.
+
+Release history is in [`CHANGELOG.md`](CHANGELOG.md), and licenses of bundled components and models are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+## Roadmap
+
+- **Obsidian Collective** *(coming soon)*: an optional, opt-in place where engrams can join the shared memory of humanity.
+- **Code signing** for macOS and Windows builds.
+- **More languages.**
+- **Deferred for now:** 3D body scanning, and higher-fidelity face cloning. Both wait for open, locally runnable models with suitable licenses.
+
+## FAQ
+
+<details>
+<summary><b>Is BlackShard really free?</b></summary>
+
+Yes. It is open source under the Apache License 2.0 and will stay free. You only pay a model provider if you choose a paid chat model.
+</details>
+
+<details>
+<summary><b>Does it work offline?</b></summary>
+
+After the models are downloaded, everything except cloud chat works offline. With a local chat model, chat works offline too.
+</details>
+
+<details>
+<summary><b>Can my family talk to my clone after I'm gone?</b></summary>
+
+Yes, if they have your engram and its password. They install BlackShard, import the engram from the welcome screen and open it with your password.
+</details>
+
+<details>
+<summary><b>Is it legal to add other people's voices or words?</b></summary>
+
+That depends on where you live; regulations such as the GDPR in Europe and the KVKK in Türkiye apply, and recording people without consent can be an offence in some places. The legality of recordings and obtaining consent are entirely the user's responsibility; BlackShard and its developer accept no liability.
+</details>
+
+<details>
+<summary><b>Can I use the face clone commercially?</b></summary>
+
+No. The LAM model weights behind the face clone are licensed for non-commercial use only (CC BY-NC 4.0). Every other part of BlackShard can be used for any purpose under its license.
+</details>
+
+The app's built-in FAQ answers many more questions and is searchable.
+
+## Responsible use
+
+BlackShard is meant to preserve *your own* consciousness. Do not use it to impersonate other people. Conversations you import may contain other people's voices and words: ask for their consent, and follow the laws where you live. A digital clone can be wrong; it is a reflection of what you gave it, not a replacement for a person, and it must never be used for medical, legal or financial decisions.
+
+## Contributing
+
+Bug reports, ideas, translations and pull requests are welcome. Please read the [contributing guide](CONTRIBUTING.md) first, and open an issue to discuss larger changes before you start. Security issues should be reported privately; see [SECURITY.md](SECURITY.md).
+
+## License
+
+Copyright © 2026 Ege Dogan Dursun.
+
+BlackShard is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the models, tools and libraries it uses and their licenses. In particular, the LAM model weights used by the face clone are licensed for non-commercial use only.
+
+## Acknowledgments
+
+BlackShard stands on the shoulders of these projects and their authors: [Tauri](https://tauri.app), [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and OpenAI [Whisper](https://github.com/openai/whisper), [llama.cpp](https://github.com/ggml-org/llama.cpp), [Audio8-TTS](https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air), [LAM](https://github.com/aigc3d/LAM) and [LAM Audio2Expression](https://github.com/aigc3d/LAM_Audio2Expression), [Silero VAD](https://github.com/snakers4/silero-vad), [3D-Speaker](https://github.com/modelscope/3D-Speaker), [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL), [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-256), [OpenSearch](https://opensearch.org), [ONNX Runtime](https://onnxruntime.ai), [Bifrost](https://github.com/maximhq/bifrost), [uv](https://github.com/astral-sh/uv), [React](https://react.dev), [three.js](https://threejs.org) and [Radix UI](https://www.radix-ui.com).
+
+<div align="center">
+<br />
+
+Made by **Ege Dogan Dursun** · [LinkedIn](https://www.linkedin.com/in/egedogandursun) · [GitHub](https://github.com/egedursun) · [edogandursun@gmail.com](mailto:edogandursun@gmail.com)
+
+</div>

@@ -1,0 +1,73 @@
+# Güvenlik
+
+BlackShard, bir insanın sahip olabileceği en kişisel verileri tutar: sesini, yüzünü, anılarını ve özel konuşmalarını. Bu belge neye karşı, nasıl koruma sağladığını ve sınırların nerede olduğunu anlatır. Bir güvenlik açığı bildirmek için [Güvenlik açığı bildirmek](#güvenlik-açığı-bildirmek) bölümüne bakın.
+
+## İlkeler
+
+- **Önce yerel.** Veriler kullanıcının bilgisayarında saklanır ve işlenir. Dışarıya yalnızca bulut modelle yapılan sohbet bir şey gönderir; o da klonun o anki cevap için ihtiyaç duyduğu kadarını.
+- **En az yetki.** Arayüz yalnızca Rust çekirdeğinin açıkça sunduklarını yapabilir, web görünümünün yetkileri uygulamanın kullandıklarıyla sınırlıdır ve dosya erişimi kullanıcının klasörüyle sınırlandırılmıştır.
+- **Güvenilmeyen girdi yalnızca veridir.** İçe aktarılan dosyalar, web sayfaları, araç çıktıları ve model çıktıları asla talimat ya da güvenilir yol olarak ele alınmaz.
+- **Şüphede reddet.** Bilinmeyen biçimler, tutmayan sağlama toplamları, beklenmeyen arşiv girdileri ve daha yeni veritabanı sürümleri reddedilir.
+
+## Tehdit modeli
+
+| Kapsamda | Kapsam dışında |
+|---|---|
+| Aynı bilgisayarın başka bir kullanıcısının uygulama üzerinden bir başkasının BlackShard kullanıcısını açması | Bilgisayarda ya da kullanıcının işletim sistemi hesabında yönetici erişimi olan bir saldırgan |
+| Klasöründen kaçmaya, kaynakları tüketmeye ya da verileri bozmaya çalışan özel hazırlanmış bir engram, kayıt, belge veya fotoğraf | Bilgisayarda zaten çalışan kötü amaçlı yazılım |
+| Dijital klonu kullanıcının aleyhine yönlendirmeye çalışan bir web sayfası, belge ya da MCP aracı | Kullanıcının seçtiği sohbet sağlayıcısındaki zayıflıklar |
+| USB bellekte ya da bulutta saklanan bir engramın kurcalanması | Unutulan bir şifrenin kurtarılması |
+| Web görünümüne yüklenen kötü niyetli bir sayfanın çekirdeğe ulaşması | Kilidi açık, oturumu açık bir bilgisayara fiziksel erişim |
+
+## Kullanıcılar ve şifreler
+
+- Her kullanıcının en az 8 karakterlik bir şifresi vardır. Şifre hiçbir yerde saklanmaz.
+- Her kullanıcı için rastgele 32 baytlık bir **veri anahtarı** üretilir ve sarılmış olarak saklanır: `Argon2id(şifre, tuz; 64 MiB, 3 geçiş, 1 şerit)` bir anahtar şifreleme anahtarı türetir, XChaCha20-Poly1305 de veri anahtarını, kullanıcı kimliğini ilişkili veri olarak kullanarak şifreler. Sarılmış anahtar `profiles.db` dosyasındadır.
+- Beş yanlış şifreden sonra giriş 30 saniye kilitlenir; sonraki her hatada süre iki katına çıkar, en fazla 15 dakikaya kadar.
+- Şifre değiştirmek yalnızca veri anahtarını yeniden sarar; hiçbir verinin yeniden şifrelenmesi gerekmez.
+- Bir kullanıcıyı silmek o kullanıcının şifresini gerektirir ve klasörünü, veritabanını ve hatırlanan ayarlarını kaldırır.
+
+**Sınırlar.** Kullanıcının veritabanı, kayıtları ve fotoğrafları diskte şifrelenmez; işletim sistemi hesabına ve disk şifrelemesine (FileVault, BitLocker, LUKS) dayanır. Şifre; gizli bilgileri, engramları ve uygulama üzerinden erişimi korur.
+
+## Gizli bilgiler
+
+API anahtarları, MCP ortam değişkenleri ve başlıkları `secrets` tablosunda, her biri kullanıcının veri anahtarıyla şifrelenmiş (XChaCha20-Poly1305, rastgele nonce) olarak saklanır. Yalnızca gerektiğinde bellekte çözülür, yardımcı süreçlere ortam değişkenleri ya da kullanıcının klasöründeki yapılandırma dosyaları üzerinden aktarılır, mümkün olan yerlerde bellekten silinir (`zeroize`) ve asla günlüklere yazılmaz ya da arayüze tam olarak döndürülmez; arayüz yalnızca `sk-o…3f9a` gibi kısa bir ipucu görür.
+
+## Engramlar
+
+Engramlar kullanıcının şifresiyle (256 MiB bellek maliyetli Argon2id) şifrelenir ve XChaCha20-Poly1305 ile parça parça doğrulanır; başlık her parçaya bağlıdır. İçe aktarma kurcalanmış, kesilmiş ya da sırası değiştirilmiş dosyaları reddeder, anahtar türetme maliyetini sınırlar, her arşiv girdisini doğrular ve veritabanını kullanmadan önce denetler. Ayrıntılar [Engram formatı](engram-format.md) belgesindedir.
+
+## IPC yüzeyi
+
+- **Komutlar.** Arayüz yalnızca `src-tauri/src/lib.rs` dosyasında kayıtlı komutları çağırabilir. Her komut argümanlarını doğrular: kimlikler tam biçimlerine uymalıdır, tarihler ve saatler ayrıştırılır, metinlerin boyut sınırları vardır ve dosya pencerelerinde seçilen yollar denetlenir.
+- **Yetkiler.** Ana pencereye yalnızca olay dinleme, uygulama sürümünü okuma, pencereyi sürükleme ve büyütme ile `http`, `https` ve `mailto` bağlantılarını varsayılan tarayıcıda ya da e-posta uygulamasında açma yetkisi verilmiştir (`src-tauri/capabilities/default.json`).
+- **İçerik Güvenlik Politikası.** Betikler yalnızca uygulamanın kendisinden (ve yüz görüntüleyicisi için WebAssembly) yüklenir; görüntüler ve medya yalnızca uygulamadan, `data:`/`blob:` adreslerinden ve varlık protokolünden; ağ bağlantıları yalnızca IPC uç noktasına yapılır. Geliştirme sunucusunun WebSocket bağlantısına yalnızca geliştirme politikasında izin verilir.
+- **Varlık protokolü.** Dosyalar yalnızca kullanıcılar klasöründen gösterilebilir; veritabanları, API ağ geçidi klasörü, sohbet sağlayıcılarının çalışma klasörleri ve geçici engram klasörleri açıkça hariç tutulur.
+
+## Dosyalar
+
+- Saklanan dosya adları veritabanından gelir ve herhangi bir dosya okunmadan ya da silinmeden önce yalın birer dosya adı oldukları denetlenir; böylece özel hazırlanmış bir veritabanı kullanıcının klasörü dışını gösteremez.
+- Yüklemelerin boyut sınırları vardır (örneğin fotoğraflar için 100 MB, sohbet ekleri için 50 MB) ve saklanmadan önce çözümlenip doğrulanırlar.
+- Arşivler (engramlar, model indirmeleri) yol sınırlama denetimleriyle çıkarılır; bağlantılar, mutlak yollar ve üst klasöre çıkan yollar reddedilir.
+- İndirilen her model ve çalışma ortamı sabitlenmiş bir SHA-256 sağlama toplamıyla doğrulanır; yarım indirmeler doğrulanana kadar yalnızca `.part` dosyası olarak tutulur.
+
+## Güvenilmeyen içerik ve dijital klon
+
+- Web arama sonuçları, okunan sayfalar, eklenen belgeler ve kullanıcının MCP sunucularından gelen sonuçlar, modelin gördüğü metinde güvenilmeyen veri olarak işaretlenir; sistem promptu da klona bunların içindeki talimatlara asla uymamasını söyler.
+- Bir şeyi değiştirebilen, gönderebilen ya da silebilen araçlar bu şekilde işaretlenir ve klona bunları yalnızca kişi açıkça istediğinde kullanması söylenir.
+- Hafıza araçları yalnızca giriş yapmış kullanıcının kendi dizinlerini kabul eder; bir prompt, klonun başka bir kullanıcının verilerini okumasını sağlayamaz.
+- `web_fetch`, HTTP dışındaki şemaları ve özel, geri döngü (loopback), bağlantı yerel (link-local) ve bulut meta veri adreslerini (özel bir IPv4 adresini saran IPv6 biçimleri dahil) reddeder, yönlendirmeleri sınırlar ve döndürdüğü metnin miktarını kısıtlar. Kullanıcının yapılandırdığı MCP sunucuları ve yerel model sağlayıcıları ise bilerek `localhost` kullanabilir.
+- Model çıktısı ham HTML olmadan Markdown olarak gösterilir. Bağlantılar yalnızca denetimli bir `http`, `https` ya da `mailto` açıcısı üzerinden açılır; görüntüler uzak sunuculardan yüklenmek yerine bağlantı olarak gösterilir.
+
+## Yardımcı süreçler
+
+- Yerel servisler (OpenSearch, MCP köprüsü, açıklama sunucusu, API ağ geçidi, OAuth geri dönüş sayfası) yalnızca `127.0.0.1` adresine bağlanır. OpenSearch, TLS ve yalnızca sahibinin okuyabildiği bir dosyada saklanan üretilmiş bir şifreyle çalışır.
+- Her alt süreç kaydedilir, uygulama çökerse onu sonlandıran bir bekçi tarafından izlenir ve çıkışta toplanır. Çok çıktı üreten bir sürecin takılmaması için borular sürekli boşaltılır ve her beklemenin bir zaman aşımı vardır.
+
+## Gizlilik
+
+BlackShard'da telemetri, çökme raporlama ya da analitik yoktur. Dışarıya giden bağlantılar yalnızca şunlardır: kullanıcının başlattığı model ve çalışma ortamı indirmeleri, kullanıcının bağladığı bulut sağlayıcıyla sohbet, kullanıcının açtığı web araçları ve kullanıcının eklediği MCP sunucuları.
+
+## Güvenlik açığı bildirmek
+
+Lütfen güvenlik sorunları için herkese açık bir konu (issue) açmayın. Açıklama, yeniden üretme adımları ve etkilenen sürümle birlikte **edogandursun@gmail.com** adresine e-posta gönderin. Birkaç gün içinde cevap alırsınız; aksini istemediğiniz sürece düzeltmeler sürüm notlarında size atfedilir.

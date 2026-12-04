@@ -1,0 +1,521 @@
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { AudioLines, BookHeart, ScanFace, Images, LayoutDashboard, Loader2, MessageCircleHeart, MessagesSquare, ScrollText, UserRound, Waves } from "lucide-react";
+
+import {
+  api,
+  BackendError,
+  type AnswerDto,
+  type FaceClone,
+  type FaceStatus,
+  type MemoryDto,
+  type ModelStatus,
+  type Photo,
+  type Profile,
+  type VoiceClone,
+  type VoiceModelStatus,
+  type VoiceSample,
+  type WritingDto,
+} from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { registerCloneJobHandlers, useCloneJobs } from "@/lib/clone-jobs";
+import { previewParams } from "@/lib/preview-flag";
+import { Aurora } from "@/components/ambient";
+import { usePersistentState } from "@/lib/use-persistent-state";
+import { useModelDownload } from "@/lib/use-model-download";
+import { useVoiceModelDownload } from "@/lib/use-voice-model";
+import { useFaceInstall } from "@/lib/use-face-install";
+import { ShardAvatar, ShardMark } from "@/components/icons";
+import { MemoryIndexIndicator } from "@/components/memory-index-indicator";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { AccountPage } from "@/pages/account-page";
+import { experienceLabel } from "@/lib/experiences";
+import { PAGE_CONTAINER } from "@/components/layout/page";
+import { ALL_QUESTIONS } from "@/lib/questions";
+import { BrainProvider } from "@/brain/brain-provider";
+import { BrainWidget } from "@/brain/brain-widget";
+import { BrainDialog } from "@/brain/brain-dialog";
+import type { RegionKey } from "@/brain/catalog";
+import { AboutPage, aboutSeenKey } from "@/about/about-page";
+import { Beacon } from "@/about/beacon";
+import { prefs } from "@/lib/utils";
+import { locale, t } from "@/i18n";
+import { writingHeadline } from "@/lib/writings";
+import { ErrorBoundary } from "@/shell/error-boundary";
+import { ChatPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
+
+export type PageKey = "overview" | "chat" | "questions" | "memories" | "experiences" | "writings" | "gallery" | "voice" | "face" | "account" | "about";
+
+const PAGE_KEYS: PageKey[] = ["overview", "chat", "questions", "memories", "experiences", "writings", "gallery", "voice", "face", "account", "about"];
+const isPageKey = (value: unknown): value is PageKey => PAGE_KEYS.includes(value as PageKey);
+
+type NavKey = Exclude<PageKey, "about">;
+
+const NAV: { key: NavKey; icon: typeof LayoutDashboard }[] = [
+  { key: "overview", icon: LayoutDashboard },
+  { key: "chat", icon: MessageCircleHeart },
+  { key: "questions", icon: MessagesSquare },
+  { key: "memories", icon: BookHeart },
+  { key: "experiences", icon: Waves },
+  { key: "writings", icon: ScrollText },
+  { key: "gallery", icon: Images },
+  { key: "voice", icon: AudioLines },
+  { key: "face", icon: ScanFace },
+  { key: "account", icon: UserRound },
+];
+
+interface Props {
+  profile: Profile;
+  onProfileChange: (profile: Profile) => void;
+  onSignedOut: () => void;
+}
+
+export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
+  const requestedPage = previewParams().page;
+  const [storedPage, setPage] = usePersistentState<PageKey>(`blackshard.page.${profile.id}`, "overview", isPageKey);
+  const page: PageKey = storedPage;
+  useEffect(() => {
+    if (PAGE_KEYS.includes(requestedPage as PageKey)) setPage(requestedPage as PageKey);
+  }, []);
+  const [memoryFocus, setMemoryFocus] = useState<string | undefined>(undefined);
+  const [writingFocus, setWritingFocus] = useState<string | undefined>(undefined);
+  const [experienceFocus, setExperienceFocus] = useState<string | undefined>(undefined);
+  const [experienceTitles, setExperienceTitles] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState<Record<string, AnswerDto>>({});
+  const [model, setModel] = useState<ModelStatus | null>(null);
+  const modelDownload = useModelDownload(model, setModel);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [memories, setMemories] = useState<MemoryDto[]>([]);
+  const [writings, setWritings] = useState<WritingDto[]>([]);
+  const [voiceModel, setVoiceModel] = useState<VoiceModelStatus | null>(null);
+  const voiceDownload = useVoiceModelDownload(voiceModel, setVoiceModel);
+  const [voiceClone, setVoiceClone] = useState<VoiceClone | null>(null);
+  const [voiceSamples, setVoiceSamples] = useState<VoiceSample[]>([]);
+  const [faceStatus, setFaceStatus] = useState<FaceStatus | null>(null);
+  const faceInstall = useFaceInstall(faceStatus, setFaceStatus);
+  const [faceClone, setFaceClone] = useState<FaceClone | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [busy, setBusy] = useState(false);
+  const jobs = useCloneJobs();
+
+  useEffect(
+    () =>
+      registerCloneJobHandlers({
+        onSample: (sample) => setVoiceSamples((prev) => [sample, ...prev.filter((s) => s.id !== sample.id)]),
+        onFaceCreated: setFaceClone,
+      }),
+    [],
+  );
+  const [aboutSeen, setAboutSeen] = useState(() => prefs.get(aboutSeenKey(profile.id)) === "1");
+  const markAboutSeen = useCallback(() => setAboutSeen(true), []);
+  const [focusId, setFocusId] = useState<string | undefined>(undefined);
+
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const [list, status, photoList, memoryList, writingList, voiceStatus, clone, samples, faceState, face] = await Promise.all([
+        api.listAnswers(),
+        api.modelStatus(),
+        api.listPhotos(),
+        api.listMemories(),
+        api.listWritings(),
+        api.voiceModelStatus(),
+        api.getVoiceClone(),
+        api.listVoiceSamples(),
+        api.faceStatus(),
+        api.getFaceClone(),
+      ]);
+      setFaceStatus(faceState);
+      setFaceClone(face);
+      setVoiceModel(voiceStatus);
+      setVoiceClone(clone);
+      setVoiceSamples(samples);
+      setAnswers(Object.fromEntries(list.map((a) => [a.questionId, a])));
+      setPhotos(photoList);
+      setMemories(memoryList);
+      setWritings(writingList);
+      setModel(status);
+    } catch (err) {
+      setLoadError(err instanceof BackendError ? err.message : t.shell.loadFailed);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    const id = window.setTimeout(preloadPages, 1500);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  const handleAnswerChange = useCallback((questionId: string, dto: AnswerDto | null) => {
+    setAnswers((prev) => {
+      if (dto) return { ...prev, [questionId]: dto };
+      const next = { ...prev };
+      delete next[questionId];
+      return next;
+    });
+  }, []);
+
+  const handleMemoryChange = useCallback((date: string, dto: MemoryDto | null) => {
+    setMemories((prev) => {
+      const rest = prev.filter((m) => m.memoryDate !== date);
+      return dto ? [...rest, dto] : rest;
+    });
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    const refresh = () =>
+      api
+        .experiencesList()
+        .then((list) => alive && setExperienceTitles(Object.fromEntries(list.items.map((e) => [e.id, experienceLabel(e)]))))
+        .catch(() => undefined);
+    void refresh();
+    const off = api.onExperienceChanged(() => void refresh());
+    void api.experienceResume().catch(() => undefined);
+    return () => {
+      alive = false;
+      void off.then((f) => f());
+    };
+  }, []);
+
+
+  useEffect(() => {
+    document.title = page === "about" ? "BlackShard" : `${t.shell.nav[page]} · BlackShard`;
+  }, [page]);
+
+  useEffect(
+    () => () => {
+      document.title = "BlackShard";
+    },
+    [],
+  );
+
+  const writingTitles = useMemo(
+    () => Object.fromEntries(writings.map((w) => [w.id, writingHeadline(w)])),
+    [writings],
+  );
+
+  const handleWritingSaved = useCallback((writing: WritingDto) => {
+    setWritings((prev) => [writing, ...prev.filter((w) => w.id !== writing.id)]);
+  }, []);
+  const handleWritingRemoved = useCallback((id: string) => {
+    setWritings((prev) => prev.filter((w) => w.id !== id));
+  }, []);
+
+  const handlePhotoAdded = useCallback((photo: Photo) => setPhotos((prev) => [photo, ...prev]), []);
+  const handlePhotoUpdated = useCallback(
+    (photo: Photo) => setPhotos((prev) => prev.map((p) => (p.id === photo.id ? photo : p))),
+    [],
+  );
+  const handlePhotoRemoved = useCallback((photoId: string) => setPhotos((prev) => prev.filter((p) => p.id !== photoId)), []);
+
+  function go(next: PageKey) {
+    if (busy && next !== page) return;
+    setFocusId(undefined);
+    setMemoryFocus(undefined);
+    setWritingFocus(undefined);
+    setExperienceFocus(undefined);
+    setPage(next);
+  }
+
+  function openExperience(id: string) {
+    if (busy) return;
+    setExperienceFocus(id);
+    setPage("experiences");
+  }
+
+  function openQuestion(id: string) {
+    if (busy) return;
+    setFocusId(id);
+    setPage("questions");
+  }
+
+  function openWriting(id: string) {
+    if (busy) return;
+    setWritingFocus(id);
+    setPage("writings");
+  }
+
+  function goToGuide(target: PageKey) {
+    go(target);
+  }
+
+  function goToRegion(region: RegionKey) {
+    if (busy) return;
+    if (region.startsWith("C")) {
+      const next = ALL_QUESTIONS.find((q) => q.partId === region && !answers[q.id]) ?? ALL_QUESTIONS.find((q) => q.partId === region);
+      if (next) openQuestion(next.id);
+      return;
+    }
+    const pages: Record<string, PageKey> = { experiences: "experiences", memories: "memories", writings: "writings", photos: "gallery", voice: "voice", face: "face" };
+    go(pages[region]);
+  }
+
+  function openMemory(date: string) {
+    if (busy) return;
+    setMemoryFocus(date);
+    setPage("memories");
+  }
+
+  if (loading) {
+    return (
+      <div className="grid h-full place-items-center">
+        <Loader2 className="size-6 animate-spin text-brand-cyan" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="grid h-full place-items-center p-8">
+        <div className="w-full max-w-md space-y-4">
+          <Alert tone="destructive" title={t.shell.loadFailedTitle}>{loadError}</Alert>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setLoading(true);
+              void load();
+            }}
+          >
+            {t.common.retry}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
+
+  return (
+    <BrainProvider key={profile.id} onGoTo={goToRegion}>
+    <div className="relative flex h-full">
+      <Aurora />
+
+      <nav
+        aria-label={t.shell.navLabel}
+        className="relative z-20 flex w-[94px] shrink-0 flex-col items-center border-r border-border/60 bg-card/50 pt-[var(--titlebar-inset)] pb-4 backdrop-blur-xl"
+      >
+        <div className="mb-6 shrink-0 [@media(max-height:820px)]:mb-3">
+          <Beacon
+            strength={aboutSeen ? "soft" : "strong"}
+            label={t.shell.whatIs}
+            onClick={() => go("about")}
+            disabled={busy && page !== "about"}
+            className={cn("size-11 rounded-2xl bg-background/60 ring-1 ring-inset", page === "about" ? "ring-brand-violet/50" : "ring-white/10")}
+          >
+            <ShardMark className="h-8 w-auto" />
+          </Beacon>
+        </div>
+
+        <ul className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto px-2 [scrollbar-width:none] [@media(max-height:820px)]:gap-1">
+          {NAV.map((item) => {
+            const active = page === item.key;
+            const locked = busy && !active;
+            const Icon = item.icon;
+            const label = t.shell.nav[item.key];
+            const running = (item.key === "voice" && jobs.synthesis !== null) || (item.key === "face" && jobs.face !== null);
+            const failed = !running && ((item.key === "voice" && jobs.synthesisError !== null) || (item.key === "face" && jobs.faceError !== null));
+            const hint = running ? (item.key === "voice" ? t.shell.jobs.synthesis : t.shell.jobs.face) : failed ? t.shell.jobs.failed : null;
+            return (
+              <li key={item.key} className="w-full">
+                <button
+                  type="button"
+                  onClick={() => go(item.key)}
+                  disabled={locked}
+                  title={locked ? t.shell.lockedWhileRecording : hint ? `${label} · ${hint}` : label}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "group relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:py-1.5",
+                    active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                  )}
+                >
+                  {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />}
+                  <span className="relative">
+                    <Icon className="size-[19px]" aria-hidden="true" />
+                    {running && (
+                      <span className="absolute -top-1 -right-1.5 flex size-2.5" aria-hidden="true">
+                        <span className="absolute inset-0 animate-ping rounded-full bg-brand-cyan/70" />
+                        <span className="relative size-2.5 rounded-full bg-brand-cyan ring-2 ring-card" />
+                      </span>
+                    )}
+                    {failed && <span className="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-destructive ring-2 ring-card" aria-hidden="true" />}
+                  </span>
+                  {hint && <span className="sr-only">{hint}</span>}
+                  <span className="px-1 text-[11px] leading-none font-medium whitespace-nowrap">{label}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />
+
+        <button
+          type="button"
+          onClick={() => go("account")}
+          disabled={busy && page !== "account"}
+          aria-label={t.shell.account}
+          className="mt-1 shrink-0 cursor-pointer rounded-xl p-1 outline-none ring-offset-2 ring-offset-card focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+        >
+          <ShardAvatar seed={profile.id} initial={initial} className="size-10" />
+        </button>
+      </nav>
+
+      <main className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
+          <div className={cn(PAGE_CONTAINER, "flex justify-end pt-12")}>
+            <BrainWidget />
+          </div>
+        </div>
+        <ErrorBoundary resetKey={page}>
+        <Suspense fallback={<PageFallback />}>
+        {page === "chat" && (
+          <ChatPage
+            profileId={profile.id}
+            name={profile.displayName}
+            photos={photos}
+            voiceClone={voiceClone}
+            faceClone={faceClone}
+            faceStatus={faceStatus}
+          />
+        )}
+        {page === "overview" && (
+          <OverviewPage
+            answers={answers}
+            memories={memories}
+            birthDate={profile.birthDate}
+            writings={writings}
+            photos={photos}
+            writingTitles={writingTitles}
+            experienceTitles={experienceTitles}
+            voiceModel={voiceModel}
+            voiceClone={voiceClone}
+            voiceSamples={voiceSamples}
+            faceStatus={faceStatus}
+            faceClone={faceClone}
+            model={model}
+            onOpenQuestion={openQuestion}
+            onOpenMemory={openMemory}
+            onOpenWriting={openWriting}
+            onOpenExperience={openExperience}
+            onNavigate={go}
+            modelDownload={modelDownload}
+            profileId={profile.id}
+          />
+        )}
+        {page === "questions" && (
+          <QuestionsPage
+            profile={profile}
+            answers={answers}
+            modelReady={model?.ready ?? false}
+            initialId={focusId}
+            onAnswerChange={handleAnswerChange}
+            onBusyChange={setBusy}
+            photos={photos}
+            onPhotoAdded={handlePhotoAdded}
+            onPhotoUpdated={handlePhotoUpdated}
+            onPhotoRemoved={handlePhotoRemoved}
+          />
+        )}
+        {page === "memories" && (
+          <MemoriesPage
+            profile={profile}
+            modelReady={model?.ready ?? false}
+            initialDate={memoryFocus}
+            onOpenAccount={() => go("account")}
+            memories={memories}
+            onMemoryChange={handleMemoryChange}
+            photos={photos}
+            onBusyChange={setBusy}
+            onPhotoAdded={handlePhotoAdded}
+            onPhotoUpdated={handlePhotoUpdated}
+            onPhotoRemoved={handlePhotoRemoved}
+          />
+        )}
+        {page === "experiences" && (
+          <ExperiencesPage
+            profile={profile}
+            photos={photos}
+            initialId={experienceFocus}
+            onPhotoAdded={handlePhotoAdded}
+            onPhotoUpdated={handlePhotoUpdated}
+            onPhotoRemoved={handlePhotoRemoved}
+          />
+        )}
+        {page === "writings" && (
+          <WritingsPage
+            profile={profile}
+            writings={writings}
+            initialWritingId={writingFocus}
+            photos={photos}
+            onWritingSaved={handleWritingSaved}
+            onWritingRemoved={handleWritingRemoved}
+            onPhotoAdded={handlePhotoAdded}
+            onPhotoUpdated={handlePhotoUpdated}
+            onPhotoRemoved={handlePhotoRemoved}
+          />
+        )}
+        {page === "gallery" && (
+          <GalleryPage
+            photos={photos}
+            birthDate={profile.birthDate}
+            onPhotoAdded={handlePhotoAdded}
+            onPhotoUpdated={handlePhotoUpdated}
+            onPhotoRemoved={handlePhotoRemoved}
+            onOpenQuestion={openQuestion}
+            onOpenMemory={openMemory}
+            onOpenWriting={openWriting}
+            writingTitles={writingTitles}
+            onOpenExperience={openExperience}
+            experienceTitles={experienceTitles}
+            profileId={profile.id}
+          />
+        )}
+        {page === "voice" && (
+          <VoicePage
+            profileId={profile.id}
+            answers={answers}
+            memories={memories}
+            sttReady={model?.ready ?? false}
+            modelStatus={voiceModel}
+            modelDownload={voiceDownload}
+            clone={voiceClone}
+            samples={voiceSamples}
+            onCloneChange={setVoiceClone}
+            onSamplesChange={setVoiceSamples}
+            onBusyChange={setBusy}
+          />
+        )}
+        {page === "face" && (
+          <FacePage
+            profileId={profile.id}
+            status={faceStatus}
+            install={faceInstall}
+            clone={faceClone}
+            voiceClone={voiceClone}
+            voiceSamples={voiceSamples}
+            onCloneChange={setFaceClone}
+            onVoiceSamplesChange={setVoiceSamples}
+            onBusyChange={setBusy}
+            onOpenVoice={() => go("voice")}
+          />
+        )}
+        {page === "about" && <AboutPage profileId={profile.id} onNavigate={goToGuide} onSeen={markAboutSeen} />}
+        {page === "account" && (
+          <AccountPage profile={profile} onProfileChange={onProfileChange} onSignedOut={onSignedOut} />
+        )}
+        </Suspense>
+        </ErrorBoundary>
+      </main>
+      <BrainDialog />
+    </div>
+    </BrainProvider>
+  );
+}

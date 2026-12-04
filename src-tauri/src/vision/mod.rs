@@ -1,0 +1,255 @@
+mod caption;
+mod embed;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+pub use caption::{prepare as prepare_jpeg, CaptionError, Captioner};
+pub use embed::{from_blob, to_blob, Embedder};
+
+use crate::error::{AppError, AppResult};
+
+pub const EMBED_MODEL: &str = "siglip2-base-patch16-256";
+pub const CAPTION_MODEL: &str = "qwen3-vl-2b-instruct-q4km";
+pub const EMBED_DIM: usize = 768;
+
+#[derive(Clone, Copy)]
+enum Place {
+    File(&'static str),
+    Runtime { zip: bool, variant: &'static str },
+}
+
+struct Asset {
+    id: &'static str,
+    url: &'static str,
+    bytes: u64,
+    sha256: &'static str,
+    place: Place,
+}
+
+static MODELS: [Asset; 5] = [
+    Asset {
+        id: "qwen3-vl-2b-q4km",
+        url: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/Qwen3VL-2B-Instruct-Q4_K_M.gguf",
+        bytes: 1_107_409_952,
+        sha256: "089d75c52f4b7ffc56ba998ffc50aae89fcafc755f9e7208aacca281dca6c2ae",
+        place: Place::File("caption/model.gguf"),
+    },
+    Asset {
+        id: "qwen3-vl-2b-mmproj-q8",
+        url: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf",
+        bytes: 445_053_216,
+        sha256: "f9a68fabba69c3b81e153367b2c7521030b0fa8bb0de400c9599c8e6725f9c82",
+        place: Place::File("caption/mmproj.gguf"),
+    },
+    Asset {
+        id: "siglip2-vision-fp32",
+        url: "https://huggingface.co/onnx-community/siglip2-base-patch16-256-ONNX/resolve/d1114256522a37ffa257a0a58017348ab0058db2/onnx/vision_model.onnx",
+        bytes: 371_992_072,
+        sha256: "f5cb16728a704703f05516ded628397e11dbca4de2eb5db04b0c0bcee988aa7a",
+        place: Place::File("embed/vision.onnx"),
+    },
+    Asset {
+        id: "siglip2-text-fp16",
+        url: "https://huggingface.co/onnx-community/siglip2-base-patch16-256-ONNX/resolve/d1114256522a37ffa257a0a58017348ab0058db2/onnx/text_model_fp16.onnx",
+        bytes: 564_862_230,
+        sha256: "80954edffdc689599e5d5bc6a1738380bc9e8139a18e5c8892485f248b6b4890",
+        place: Place::File("embed/text.onnx"),
+    },
+    Asset {
+        id: "siglip2-tokenizer",
+        url: "https://huggingface.co/onnx-community/siglip2-base-patch16-256-ONNX/resolve/d1114256522a37ffa257a0a58017348ab0058db2/tokenizer.json",
+        bytes: 34_363_039,
+        sha256: "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322",
+        place: Place::File("embed/tokenizer.json"),
+    },
+];
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+static RUNTIMES: &[Asset] = &[Asset {
+    id: "llama-b12971-macos-arm64",
+    url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-macos-arm64.tar.gz",
+    bytes: 17_065_965,
+    sha256: "e9d5007b262ca8d363d7832d4e821a5be2bca89e28a675f4c5f02b55c6e7e3f2",
+    place: Place::Runtime { zip: false, variant: "metal" },
+}];
+
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+static RUNTIMES: &[Asset] = &[Asset {
+    id: "llama-b12971-macos-x64",
+    url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-macos-x64.tar.gz",
+    bytes: 12_778_074,
+    sha256: "5c168cf6cbdfa6f313794d63116f5d3d983da3ed5d43855a6cef3c3e9370c232",
+    place: Place::Runtime { zip: false, variant: "cpu" },
+}];
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+static RUNTIMES: &[Asset] = &[
+    Asset {
+        id: "llama-b12971-linux-vulkan-x64",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-ubuntu-vulkan-x64.tar.gz",
+        bytes: 36_504_629,
+        sha256: "d9de39230b12ccd7b698302b7ff9846c2f0f5f8b72527463b07e067cf1dc44fc",
+        place: Place::Runtime { zip: false, variant: "vulkan" },
+    },
+    Asset {
+        id: "llama-b12971-linux-cpu-x64",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-ubuntu-x64.tar.gz",
+        bytes: 23_770_820,
+        sha256: "2a0c28bcf11fcd21335c6eac7d079e9072e40ca47e05bd67d7908cec28bdc1ab",
+        place: Place::Runtime { zip: false, variant: "cpu" },
+    },
+];
+
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+static RUNTIMES: &[Asset] = &[
+    Asset {
+        id: "llama-b12971-linux-vulkan-arm64",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-ubuntu-vulkan-arm64.tar.gz",
+        bytes: 29_297_857,
+        sha256: "7cf37263ee21cbb3e0fc2a938a815b1c9bc76ac3679a487c97856069d17ff69f",
+        place: Place::Runtime { zip: false, variant: "vulkan" },
+    },
+    Asset {
+        id: "llama-b12971-linux-cpu-arm64",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-ubuntu-arm64.tar.gz",
+        bytes: 19_311_465,
+        sha256: "143c6b6a6522af430474cd10cb3cf3cdf173f7c3fd1cc052190e187cfed6feaf",
+        place: Place::Runtime { zip: false, variant: "cpu" },
+    },
+];
+
+#[cfg(target_os = "windows")]
+static RUNTIMES: &[Asset] = &[
+    Asset {
+        id: "llama-b12971-win-vulkan-x64",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-win-vulkan-x64.zip",
+        bytes: 38_595_282,
+        sha256: "de77a84be64432f8c1f8108b8c42bcaedebaad2ad194b1f07ea29669e1823e58",
+        place: Place::Runtime { zip: true, variant: "vulkan" },
+    },
+    Asset {
+        id: "llama-b12971-win-cpu-x64",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-win-cpu-x64.zip",
+        bytes: 25_598_807,
+        sha256: "d9daaf3bbfdcc69f6dfe10ec47f7eb25b5f525d72e12e365f0dcc82dd71ec832",
+        place: Place::Runtime { zip: true, variant: "cpu" },
+    },
+];
+
+#[cfg(not(any(
+    all(target_os = "macos", any(target_arch = "aarch64", target_arch = "x86_64")),
+    all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")),
+    target_os = "windows"
+)))]
+static RUNTIMES: &[Asset] = &[];
+
+#[derive(Clone, Debug)]
+pub struct Layout {
+    pub root: PathBuf,
+}
+
+impl Layout {
+    pub fn new(models_dir: &Path) -> Self {
+        Self { root: models_dir.join("vision") }
+    }
+
+    fn marker(&self, id: &str) -> PathBuf {
+        self.root.join(format!(".{id}.done"))
+    }
+
+    fn done(&self, id: &str) -> bool {
+        self.marker(id).is_file()
+    }
+
+    pub fn file(&self, rel: &str) -> PathBuf {
+        self.root.join(rel)
+    }
+
+    pub fn runtime_dirs(&self) -> Vec<(String, PathBuf)> {
+        RUNTIMES
+            .iter()
+            .filter_map(|a| match a.place {
+                Place::Runtime { variant, .. } if self.done(a.id) => Some((variant.to_string(), self.root.join("runtime").join(variant))),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+fn assets() -> impl Iterator<Item = &'static Asset> {
+    RUNTIMES.iter().chain(MODELS.iter())
+}
+
+pub fn supported() -> bool {
+    !RUNTIMES.is_empty()
+}
+
+pub fn total_bytes() -> u64 {
+    assets().map(|a| a.bytes).sum()
+}
+
+pub fn downloaded_bytes(layout: &Layout) -> u64 {
+    assets().filter(|a| layout.done(a.id)).map(|a| a.bytes).sum()
+}
+
+pub fn installed(layout: &Layout) -> bool {
+    supported() && assets().all(|a| layout.done(a.id))
+}
+
+pub async fn install(layout: &Layout, progress: &(dyn Fn(&str, u64, u64) + Sync)) -> AppResult<()> {
+    if !supported() {
+        return Err(AppError::Model(crate::t!("core.vision.unsupported_os")));
+    }
+    fs::create_dir_all(&layout.root)?;
+    let client = crate::fetch::client()?;
+    let total = total_bytes();
+    let downloads = layout.root.join("downloads");
+    for asset in assets() {
+        if layout.done(asset.id) {
+            continue;
+        }
+        let base = downloaded_bytes(layout);
+        let report = |received: u64| progress("download", base + received.min(asset.bytes), total);
+        let archive = crate::fetch::download(&client, asset.url, asset.bytes, asset.sha256, &downloads, asset.id, &report)
+            .await
+            .map_err(|e| match e {
+                AppError::Validation(_) => AppError::Model(crate::t!("core.vision.verify_failed")),
+                other => other,
+            })?;
+        progress("extract", base + asset.bytes, total);
+        let root = layout.root.clone();
+        let place = asset.place;
+        let id = asset.id;
+        tauri::async_runtime::spawn_blocking(move || -> AppResult<()> {
+            match place {
+                Place::File(rel) => {
+                    let target = root.join(rel);
+                    if let Some(parent) = target.parent() {
+                        fs::create_dir_all(parent)?;
+                    }
+                    let _ = fs::remove_file(&target);
+                    fs::rename(&archive, &target)?;
+                }
+                Place::Runtime { zip, variant } => {
+                    let staging = root.join(format!("staging-{variant}"));
+                    crate::fetch::extract(&archive, zip, &staging)?;
+                    let inner = crate::fetch::single_child(&staging).unwrap_or_else(|_| staging.clone());
+                    let target = root.join("runtime").join(variant);
+                    let _ = fs::remove_dir_all(&target);
+                    fs::create_dir_all(root.join("runtime"))?;
+                    fs::rename(&inner, &target)?;
+                    let _ = fs::remove_dir_all(&staging);
+                    let _ = fs::remove_file(&archive);
+                }
+            }
+            fs::write(root.join(format!(".{id}.done")), "ok")?;
+            Ok(())
+        })
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))??;
+    }
+    let _ = fs::remove_dir_all(&downloads);
+    progress("done", total, total);
+    Ok(())
+}

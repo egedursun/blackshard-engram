@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "BlackShard uses the microphone to record your spoken answers, memories and voice sample, and to let you talk to your digital clone. Recordings are transcribed only on this computer.";
+"NSCameraUsageDescription" = "BlackShard uses the camera to take the photo for your face clone. The photo is processed only on this computer.";

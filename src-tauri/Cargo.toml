@@ -1,0 +1,112 @@
+[package]
+name = "blackshard"
+description = "BlackShard carries your consciousness into a local, private digital clone."
+authors = ["Ege Dogan Dursun"]
+license = "Apache-2.0"
+repository = "https://github.com/egedursun/blackshard-engram"
+homepage = "https://egedursun.github.io/blackshard-engram"
+edition = "2021"
+rust-version = "1.99"
+
+[lib]
+name = "blackshard_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+rusqlite = { version = "0.32", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["stream", "rustls-tls", "json"] }
+futures-util = "0.3"
+sha2 = "0.10"
+hex = "0.4"
+uuid = { version = "1", features = ["v4"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+xberg = { version = "1.5.5", default-features = false, features = ["tokio-runtime", "simd-utf8", "pdf", "excel", "office", "email", "html", "xml", "iwork", "hwp", "hwpx", "wordperfect", "notebook", "mdx"] }
+chardetng = "0.1"
+tar = "0.4"
+zstd = "0.13"
+exif = { package = "kamadak-exif", version = "0.6" }
+encoding_rs = "0.8"
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+dirs = "7"
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "wav", "pcm", "ogg", "vorbis", "alac", "adpcm", "mkv"] }
+rubato = "0.16"
+rustfft = "6"
+tokio = { version = "1", features = ["sync", "time", "macros", "rt", "net", "process"] }
+tokio-util = "0.7"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+flate2 = "1"
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
+text-splitter = { version = "0.33", features = ["tiktoken-rs"] }
+tiktoken-rs = "0.12"
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "download-binaries", "tls-rustls", "api-22"] }
+ndarray = "0.17"
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
+rmcp = { version = "3.12", default-features = false, features = ["server", "client", "macros", "transport-streamable-http-server", "transport-child-process", "transport-streamable-http-client-reqwest", "auth", "reqwest-tls-no-provider", "base64"] }
+rcgen = "0.14"
+bcrypt = "0.19"
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1", "query"] }
+reqwest13 = { package = "reqwest", version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+http = "1"
+url = "2"
+async-trait = "0.1"
+process-wrap = { version = "11", features = ["tokio1"] }
+dom_smoothie = "0.20"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+iana-time-zone = "0.1"
+argon2 = "0.5"
+chacha20poly1305 = "0.10"
+zeroize = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+whisper-rs = { version = "0.14", features = ["metal"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+whisper-rs = { version = "0.14" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "3.1"
+
+[features]
+default = []
+vulkan = ["whisper-rs/vulkan"]
+cuda = ["whisper-rs/cuda"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true
+
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.dev.package.zstd-sys]
+opt-level = 3
+
+[profile.dev.package.chacha20]
+opt-level = 3
+
+[profile.dev.package.chacha20poly1305]
+opt-level = 3
+
+[profile.dev.package.poly1305]
+opt-level = 3
+
+[profile.dev.package.tar]
+opt-level = 3

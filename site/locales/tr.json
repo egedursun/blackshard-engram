@@ -1,0 +1,371 @@
+{
+  "meta": {
+    "code": "tr",
+    "name": "Türkçe",
+    "locale": "tr_TR",
+    "title": "BlackShard · Bilincini ölümsüzleştir",
+    "description": "BlackShard; sesini, yüzünü, düşünme ve hissetme biçimini ve anılarını kendi bilgisayarında yaşayan bir dijital klona aktarır. Her koşulda ücretsiz."
+  },
+  "a11y": {
+    "skip": "İçeriğe geç",
+    "language": "Dil",
+    "home": "BlackShard ana sayfası",
+    "nav": "Ana menü",
+    "menu": "Menüyü aç"
+  },
+  "nav": {
+    "story": "Hikâye",
+    "keeps": "Neleri saklar",
+    "app": "Uygulama",
+    "free": "Ücretsiz",
+    "collective": "Obsidian Collective",
+    "faq": "SSS",
+    "download": "İndir"
+  },
+  "hero": {
+    "eyebrow": "Her koşulda ücretsiz",
+    "title": "Bilincin, gelecek nesillere bırakacağın en büyük eserdir.",
+    "brandLine": "BlackShard, bilincini ölümsüzleştirir.",
+    "body": "BlackShard; sesini, yüzünü, düşünme ve hissetme biçimini, anılarını ve seni sen yapan daha pek çok şeyi bir dijital klona aktarır. Bilincini insanlığın ve medeniyetin hafızasında kalıcı kılar.",
+    "primary": "BlackShard'ı indir",
+    "secondary": "Hikâyeyi oku",
+    "platforms": "macOS, Windows ve Linux",
+    "trust": {
+      "openSource": "Açık kaynak",
+      "noAccount": "Hesap gerektirmez"
+    },
+    "art": "Obsidyen bir kristal, içinden geçen ışığı renklere ayırıyor"
+  },
+  "facts": {
+    "people": {
+      "value": "100 milyar+",
+      "label": "insan bugüne kadar yaşadı; çok azı geride bir iz bırakabildi"
+    },
+    "years": {
+      "value": "8.000 yıl",
+      "label": "önce, Çatalhöyük'te ilk obsidyen aynalar cilalandı"
+    },
+    "file": {
+      "value": "Tek dosya",
+      "label": "tüm engramını saklar; yalnızca sana ait, taşınabilir ve kalıcı"
+    },
+    "free": {
+      "value": "Ücretsiz",
+      "label": "her koşulda; hesap yok, abonelik yok, ücret yok"
+    }
+  },
+  "story": {
+    "kicker": "Hikâye",
+    "title": "Bir bilincin hikâyesi",
+    "body": "BlackShard'ın var oluş nedeni, altı bölümde.",
+    "chapters": {
+      "lost": {
+        "kicker": "Bölüm I",
+        "title": "Sessizce silinenler",
+        "body": "Bugüne kadar yüz milyardan fazla insan yaşadı. Bunların yalnızca bir avucunun sesi, yüzü ve düşünme biçimi bize ulaşabildi. Geri kalanların dili, bilgeliği, sevme biçimi iz bırakmadan silinip gitti. Medeniyet, her kuşakta kendi kütüphanesini yaktı.",
+        "note": "Bir insan öldüğünde yalnızca bir beden değil, koca bir dünya kaybolur.",
+        "art": "Bir sıra kristal; ilki bütün, sonrakiler giderek kırılıp dağılıyor"
+      },
+      "mirror": {
+        "kicker": "Bölüm II",
+        "title": "İlk ayna",
+        "body": "İnsan kendi yüzünü ilk kez obsidyende gördü: sekiz bin yıl önce Anadolu'da, Çatalhöyük'te, volkanik camdan cilalanmış aynalarda. Obsidyen zamana yenik düşmez; keskin kenarı binlerce yıl körelmez. Her parçası bir volkanın kalbinden kopar ve çağları aşar.",
+        "note": "BlackShard adını buradan alır: siyah, keskin ve zamana meydan okuyan bir obsidyen parçası.",
+        "art": "Fasetli bir insan figürü, karşısındaki obsidyen aynada kendi yüzünü görüyor"
+      },
+      "prism": {
+        "kicker": "Bölüm III",
+        "title": "Her insan, medeniyetin ortak bilincinden bir parçadır",
+        "body": "Sen de öylesin: medeniyetin ortak bilincinden doğmuş, eşi benzeri olmayan bir parça. İçinden geçen ışık sensin; sesin, yüzün, düşünme ve hissetme biçimin, anıların. BlackShard bu ışığın kaybolmasına izin vermez.",
+        "note": "Logodaki kristal ve ondan kırılarak çıkan renkler, bu fikrin simgesidir.",
+        "art": "Logodaki kristal, içinden geçen beyaz ışığı renklere ayırıyor"
+      },
+      "engram": {
+        "kicker": "Bölüm IV",
+        "title": "Engram",
+        "body": "Sinirbilim, bir anının beyinde bıraktığı ize engram der. Senin engramın da bilincinin taşınabilir izidir. Verdiğin her cevap, anlattığın her anı, kaydettiğin her konuşma bu izi derinleştirir ve beynin bölge bölge dolar.",
+        "note": "Uygulamadaki canlı beyin, engramının o anki hâlini gösterir.",
+        "art": "Yandan görünen fasetli bir beyin; şakak lobundan alın lobuna uzanan bir hafıza izi ışıldıyor"
+      },
+      "generations": {
+        "kicker": "Bölüm V",
+        "title": "Kuşaklar boyu",
+        "body": "Torunlarının torunları, bir kararın eşiğinde ya da bir kaybın ardından sana danışabilir ve senin tecrübenle, senin bilgeliğinle, senin sesinle cevap alabilir. Bir ömür boyunca öğrendiklerin, seni hiç tanımamış insanlara yol göstermeye devam eder.",
+        "note": "Işık bir kristalden ötekine geçer; bilgelik de kuşaktan kuşağa.",
+        "art": "Uzaklaştıkça küçülen kristaller; ışık birinden ötekine geçiyor"
+      },
+      "collective": {
+        "kicker": "Bölüm VI",
+        "title": "Obsidian Collective",
+        "body": "Bir gün bilinçler bir araya gelecek. Obsidian Collective, insanlığın ortak hafızası olacak: dileyenlerin engramlarını medeniyetin kalıcı arşivinde buluşturan bir bulut. Katılım tamamen isteğe bağlı olacak; sen istemedikçe engramın bilgisayarından çıkmayacak.",
+        "note": "Medeniyet artık kendi kütüphanesini yakmayacak.",
+        "art": "Küçük kristaller bir araya gelip büyük bir kristal oluşturuyor"
+      }
+    }
+  },
+  "manifesto": {
+    "line1": "Medeniyet, her kuşakta kendi kütüphanesini yaktı.",
+    "line2": "Artık hiçbir hayat sessizce silinmek zorunda değil."
+  },
+  "keeps": {
+    "kicker": "Bilincinin parçaları",
+    "title": "BlackShard neleri saklar?",
+    "body": "Bir insanı o insan yapan ne varsa, tek bir yerde ve birbirine bağlı olarak.",
+    "items": {
+      "voice": {
+        "title": "Sesin",
+        "body": "Tınından konuşma temposuna kadar; ses klonun senin sesinle konuşur."
+      },
+      "face": {
+        "title": "Yüzün",
+        "body": "Tek bir fotoğraftan canlanan ve senin mimiklerinle konuşan bir yüz."
+      },
+      "thinking": {
+        "title": "Düşünme biçimin",
+        "body": "Cevapladığın sorulardan ortaya çıkan değerlerin, kararların ve dünyaya bakışın."
+      },
+      "feeling": {
+        "title": "Hissetme biçimin",
+        "body": "Sevinçlerin, korkuların ve sevdiklerine karşı hissettiklerin."
+      },
+      "memories": {
+        "title": "Anıların",
+        "body": "Hayatının unutulmaz günleri, kendi anlatımınla."
+      },
+      "experiences": {
+        "title": "Yaşantıların",
+        "body": "Gündelik konuşmaların: kiminle neler konuştuğun, olduğu gibi."
+      },
+      "writings": {
+        "title": "Yazdıkların",
+        "body": "Mektuplar, mesajlar, şiirler, notlar; kaleminden çıkan her şey."
+      },
+      "sights": {
+        "title": "Gördüklerin",
+        "body": "Fotoğrafların; klonun onlara bakar ve hatırlar."
+      }
+    }
+  },
+  "app": {
+    "kicker": "BlackShard'ın içinden",
+    "title": "Hayatını anlatabileceğin sakin bir yer",
+    "body": "Her sayfanın tek bir amacı var: gerçekte kim olduğunu geride bırakabilmen.",
+    "demo": "Görüntülerdeki kişi, kurgusal demo personası John Doe'dur.",
+    "tabs": {
+      "overview": {
+        "label": "Genel bakış",
+        "title": "Bilincine tek bakışta",
+        "body": "Engramının ne kadar ilerlediğini, neler anlattığını ve beyninin hangi bölgelerinin hâlâ dolmayı beklediğini gör."
+      },
+      "chat": {
+        "label": "Sohbet",
+        "title": "Dijital klonunla konuş",
+        "body": "Klonun cevap vermeden önce hafızasını ve fotoğraflarını tarar; sonra senin sözlerinle, dilersen senin sesinle cevap verir."
+      },
+      "questions": {
+        "label": "Sorular",
+        "title": "Özüne dokunan sorular",
+        "body": "Köklerinden korkularına, işinden sevdiklerine kadar. Her gün birkaç soruya sesli ya da yazılı cevap ver."
+      },
+      "memories": {
+        "label": "Anılar",
+        "title": "Hayatının her günü",
+        "body": "Doğduğun günden bugüne kadar herhangi bir günü seç ve o gün yaşadıklarını kendi sözlerinle anlat."
+      },
+      "experiences": {
+        "label": "Yaşantılar",
+        "title": "Hayatın, olduğu gibi",
+        "body": "Gündelik hayatındaki konuşmaları ekle; klonun kimlerle ve nasıl konuştuğunu öğrensin."
+      },
+      "writings": {
+        "label": "Yazılar",
+        "title": "Kaleminin izleri",
+        "body": "Mektuplar, mesajlar, şiirler, notlar. Yazdığın her şey klonunun kişiliğine işlenir."
+      },
+      "gallery": {
+        "label": "Galeri",
+        "title": "Gözlerinin gördükleri",
+        "body": "Tüm fotoğrafların tek bir yerde. Klonun onlara bakar, ne anlattıklarını kavrar ve hatırlar."
+      },
+      "voice": {
+        "label": "Ses",
+        "title": "Sesin sonsuza dek yaşasın",
+        "body": "Klonunun senin sesinle konuşması için birkaç saniyelik bir kayıt yeterli."
+      },
+      "brain": {
+        "label": "Beyin",
+        "title": "Seninle dolan bir beyin",
+        "body": "Hayatını anlattıkça canlı bir beyin bölge bölge dolar ve her bölgenin neye ihtiyaç duyduğunu gösterir."
+      }
+    }
+  },
+  "flow": {
+    "kicker": "Nasıl çalışır",
+    "title": "Anlattıkların, ölümsüz bir bilince dönüşür",
+    "steps": {
+      "tell": {
+        "title": "Anlat",
+        "body": "Sorulara cevap ver; anılarını ve yaşantılarını ekle."
+      },
+      "shape": {
+        "title": "Hafızan oluşsun",
+        "body": "Anlattığın her şey bilgisayarındaki hafızaya işlenir; beynin bölge bölge dolar."
+      },
+      "speak": {
+        "title": "Klonun konuşsun",
+        "body": "Dijital klonun hafızasına başvurur ve tıpkı senin gibi konuşur."
+      },
+      "liveOn": {
+        "title": "Kuşaklara kalsın",
+        "body": "Engramın kuşaktan kuşağa aktarılır."
+      }
+    }
+  },
+  "audience": {
+    "kicker": "Kimin için",
+    "title": "Bir gün sana ihtiyaç duyacak herkes için",
+    "body": "Bugün anlattıkların, yarın birilerinin yolunu aydınlatır.",
+    "items": {
+      "descendants": {
+        "title": "Torunların için",
+        "body": "Hiç tanışamayacağın torunların sesini duyabilir; sana sorular sorup senin bilgeliğinle cevap alabilir."
+      },
+      "loved": {
+        "title": "Sevdiklerin için",
+        "body": "Çocukların, eşin, dostların; seni özlediklerinde sesini yeniden duyabilir, ortak anılarınızı seninle birlikte yeniden yaşayabilir."
+      },
+      "self": {
+        "title": "Kendin için",
+        "body": "Hayatını anlatırken kendini yeniden keşfedersin; unuttuğun günler ve içinde tuttuğun düşünceler yeniden gün yüzüne çıkar."
+      },
+      "humanity": {
+        "title": "İnsanlık için",
+        "body": "Hikâyen medeniyetin ortak hafızasında yerini alır; gelecek, bugünün insanlarını senin gözünden tanır."
+      }
+    }
+  },
+  "principles": {
+    "kicker": "İlkeler",
+    "title": "BlackShard'ın dayandığı üç ilke",
+    "items": {
+      "local": {
+        "title": "Senin bilgisayarında",
+        "body": "Sen aksini seçmedikçe her şey kendi bilgisayarında kalır. Sesin, yüzün, fotoğrafların ve hafızan oradan dışarı çıkmaz."
+      },
+      "yours": {
+        "title": "Engramın senindir",
+        "body": "Bilincin, yalnızca senin şifrenle açılan tek bir dosyadır. Onu taşıyabilir, saklayabilir ve dilediğin kişiye bırakabilirsin."
+      },
+      "lasting": {
+        "title": "Kalıcılık",
+        "body": "Bilgeliğin, kişiliğin ve personan senden sonra da yaşar; gelecek kuşaklar seninle konuşmaya devam eder."
+      }
+    }
+  },
+  "free": {
+    "kicker": "Ücretsiz",
+    "title": "Her koşulda ücretsiz",
+    "body": "BlackShard senden karşılığında hiçbir şey istemez. Bilincin bir ürün değil; onu korumak, ne kadar ödeyebileceğine asla bağlı olmamalı.",
+    "price": "₺0",
+    "priceLabel": "Bugün, yarın, her zaman.",
+    "points": {
+      "account": "Hesap açman gerekmez",
+      "subscription": "Abonelik yok",
+      "tier": "Ücretli sürüm yok",
+      "ads": "Reklam ve veri toplama yok"
+    },
+    "noteTitle": "Dürüst bir not",
+    "note": "Klonunla bir bulut yapay zekâ sağlayıcısı üzerinden konuşmayı seçersen o sağlayıcı senden ücret alabilir; bu, seninle sağlayıcı arasındadır. Dilersen modeli kendi bilgisayarında çalıştırabilir ve hiçbir ücret ödemezsin. BlackShard'ın kendi bulutu Obsidian Collective ise yakında geliyor."
+  },
+  "collective": {
+    "badge": "Yakında",
+    "kicker": "Vizyon",
+    "title": "Obsidian Collective",
+    "body": "İnsanlığın ortak hafızası. Dileyenler engramlarını medeniyetin kalıcı arşivine ekleyebilecek; her bilinç diğerlerinin yanında yerini alacak ve hep birlikte medeniyetin hafızasını oluşturacak. Katılım tamamen isteğe bağlı olacak.",
+    "note": "Sen istemedikçe engramın bilgisayarından hiçbir zaman çıkmayacak.",
+    "art": "Küçük kristaller bir araya gelip büyük bir kristal oluşturuyor"
+  },
+  "download": {
+    "kicker": "İndir",
+    "title": "Engramını oluşturmaya bugün başla",
+    "body": "macOS, Windows ve Linux için ücretsiz.",
+    "button": "İndir",
+    "forOs": "{os} için indir",
+    "version": "Sürüm {version}",
+    "detected": "Bu cihaz",
+    "all": "Tüm sürümler",
+    "source": "Kaynak kodu",
+    "platforms": {
+      "mac": {
+        "name": "macOS",
+        "detail": "Apple Silicon"
+      },
+      "windows": {
+        "name": "Windows",
+        "detail": "Windows 10 ve 11"
+      },
+      "linux": {
+        "name": "Linux",
+        "detail": "AppImage, Debian ve RPM"
+      }
+    }
+  },
+  "faq": {
+    "kicker": "Sorular",
+    "title": "Sıkça sorulan sorular",
+    "items": {
+      "what": {
+        "q": "BlackShard nedir?",
+        "a": "BlackShard; sesini, yüzünü, düşünme ve hissetme biçimini, anılarını ve seni sen yapan daha pek çok şeyi kendi bilgisayarında yaşayan bir dijital klona aktaran bir uygulamadır. Böylece senden sonraki kuşaklar seninle konuşmaya devam edebilir."
+      },
+      "free": {
+        "q": "Gerçekten ücretsiz mi?",
+        "a": "Evet, her koşulda. Hesap, abonelik ya da ücretli sürüm yok. Ücret çıkarabilecek tek şey, sohbet için bağlamayı seçebileceğin bir bulut yapay zekâ sağlayıcısıdır; onun yerine kendi bilgisayarında çalışan bir model de kullanabilirsin."
+      },
+      "data": {
+        "q": "Verilerim nerede?",
+        "a": "Hepsi kendi bilgisayarında. Sohbet için bir bulut modeli seçmedikçe hiçbir şey dışarı çıkmaz. Seçersen de yalnızca sorduğun soru ve klonunun bu soruyla ilgili bulduğu hafıza parçaları o sağlayıcıya gönderilir."
+      },
+      "internet": {
+        "q": "İnternet bağlantısı gerekiyor mu?",
+        "a": "Yalnızca ilk kurulumda, özelliklerin ihtiyaç duyduğu modelleri indirmek için. Sonrasında bulut sohbeti dışında her şey internetsiz çalışır."
+      },
+      "engram": {
+        "q": "Engram nedir?",
+        "a": "Bütün bilincinin şifrelenmiş tek bir dosyadaki hâli: cevapların, anıların, yaşantıların, yazıların, fotoğrafların, sesin ve yüzün. Yalnızca senin şifrenle açılır; onu başka bir bilgisayara taşıyabilir ya da dilediğin kişiye bırakabilirsin."
+      },
+      "family": {
+        "q": "Aramızdan ayrıldığımda ailem engramıma nasıl ulaşacak?",
+        "a": "Engramını düzenli olarak dışa aktar, birden fazla güvenli yerde sakla ve şifrenin bir gün güvendiğin birine ulaşmasını sağla. Uygulamadaki rehberde, mirasını hazırlamana yardımcı olacak ayrı bir bölüm de var."
+      },
+      "password": {
+        "q": "Şifremi unutursam ne olur?",
+        "a": "Şifren hiçbir yerde saklanmadığı için kurtarılamaz; geliştirici dahil hiç kimse verilerini şifren olmadan açamaz. Şifreni güvenli bir yerde sakla."
+      },
+      "collective": {
+        "q": "Obsidian Collective nedir?",
+        "a": "İnsanlığın ortak hafızası olacak bir bulut. Dileyenler engramlarını medeniyetin kalıcı arşivine ekleyebilecek; katılım tamamen isteğe bağlı olacak. Şu anda hazırlık aşamasında ve yakında geliyor."
+      }
+    }
+  },
+  "responsible": {
+    "title": "Başkalarının sesi ve sözleri",
+    "body": "Eklediğin konuşmalarda ve yazılarda başka insanların sesi ve sözleri yer alabilir. Bu kayıtların yasalara uygun olması ve gerekli izinlerin alınması tamamen senin sorumluluğundadır. Dijital klon, ona verdiklerinin bir yansımasıdır; hiçbir zaman bir insanın yerini tutmaz."
+  },
+  "closing": {
+    "title": "Gerçekte kim olduğunu geride bırak.",
+    "body": "Sesin, yüzün ve bilgeliğin kendi bilgisayarında saklansın; kuşaktan kuşağa aktarılsın.",
+    "button": "BlackShard'ı indir"
+  },
+  "footer": {
+    "tagline": "Bilincini ölümsüzleştir.",
+    "madeBy": "Ege Dogan Dursun tarafından geliştirildi",
+    "contact": "İletişim",
+    "project": "Proje",
+    "license": "Apache Lisansı 2.0",
+    "free": "Her koşulda ücretsiz",
+    "github": "GitHub",
+    "linkedin": "LinkedIn",
+    "releases": "Sürümler"
+  }
+}

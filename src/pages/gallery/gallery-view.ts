@@ -1,0 +1,192 @@
+import type { Photo } from "@/lib/api";
+import { formatMemoryDate } from "@/lib/format";
+import { QUESTION_BY_ID } from "@/lib/questions";
+import { prefs } from "@/lib/utils";
+import { locale, t } from "@/i18n";
+
+export type TabKey = "all" | "standalone" | "answers" | "memories" | "writings" | "experiences";
+export type CaptionFilter = "any" | "with" | "without";
+export type SortKey = "newest" | "oldest" | "question" | "caption";
+
+export const TABS: { key: TabKey; matches: (p: Photo) => boolean }[] = [
+  { key: "all", matches: () => true },
+  { key: "answers", matches: (p) => p.ownerKind === "answer" },
+  { key: "memories", matches: (p) => p.ownerKind === "memory" },
+  { key: "writings", matches: (p) => p.ownerKind === "writing" },
+  { key: "experiences", matches: (p) => p.ownerKind === "experience" },
+  { key: "standalone", matches: (p) => p.ownerKind === "standalone" },
+];
+
+export const MEMORY_FILTER = "__memories__";
+export const STANDALONE_FILTER = "__standalone__";
+export const WRITING_FILTER = "__writings__";
+export const NO_DATE = "__nodate__";
+export const SORT_KEYS: SortKey[] = ["newest", "oldest", "question", "caption"];
+export const PAGE_SIZES = [12, 24, 48] as const;
+
+const OWNER_FILTERS = [MEMORY_FILTER, WRITING_FILTER, STANDALONE_FILTER];
+
+export interface GalleryView {
+  tab: TabKey;
+  query: string;
+  captionFilter: CaptionFilter;
+  partFilter: string;
+  year: string;
+  sort: SortKey;
+  pageSize: number;
+  page: number;
+}
+
+export interface OwnerTitles {
+  writings: Record<string, string>;
+  experiences: Record<string, string>;
+}
+
+export const DEFAULT_VIEW: GalleryView = {
+  tab: "all",
+  query: "",
+  captionFilter: "any",
+  partFilter: "",
+  year: "",
+  sort: "newest",
+  pageSize: 24,
+  page: 1,
+};
+
+export function loadView(key: string): GalleryView {
+  try {
+    const raw = prefs.get(key);
+    if (!raw) return DEFAULT_VIEW;
+    const v = JSON.parse(raw) as Partial<GalleryView>;
+    return {
+      tab: TABS.some((x) => x.key === v.tab) ? (v.tab as TabKey) : DEFAULT_VIEW.tab,
+      query: typeof v.query === "string" ? v.query : DEFAULT_VIEW.query,
+      captionFilter: ["any", "with", "without"].includes(v.captionFilter as string) ? (v.captionFilter as CaptionFilter) : DEFAULT_VIEW.captionFilter,
+      partFilter: typeof v.partFilter === "string" ? v.partFilter : DEFAULT_VIEW.partFilter,
+      year: typeof v.year === "string" ? v.year : DEFAULT_VIEW.year,
+      sort: SORT_KEYS.some((k) => k === v.sort) ? (v.sort as SortKey) : DEFAULT_VIEW.sort,
+      pageSize: (PAGE_SIZES as readonly number[]).includes(v.pageSize as number) ? (v.pageSize as number) : DEFAULT_VIEW.pageSize,
+      page: Number.isInteger(v.page) && (v.page as number) >= 1 ? (v.page as number) : DEFAULT_VIEW.page,
+    };
+  } catch {
+    return DEFAULT_VIEW;
+  }
+}
+
+export function isYearTab(tab: TabKey): boolean {
+  return tab === "memories" || tab === "standalone";
+}
+
+export function hasPartFilter(tab: TabKey): boolean {
+  return tab === "all" || tab === "answers";
+}
+
+export function effectivePart(view: Pick<GalleryView, "tab" | "partFilter">): string {
+  if (!hasPartFilter(view.tab)) return "";
+  if (view.tab === "answers" && OWNER_FILTERS.includes(view.partFilter)) return "";
+  return view.partFilter;
+}
+
+export function filtersActive(view: GalleryView): boolean {
+  return view.query.trim() !== "" || view.captionFilter !== "any" || effectivePart(view) !== "" || (isYearTab(view.tab) && view.year !== "");
+}
+
+function photoDate(p: Photo): string | null {
+  if (p.ownerKind === "memory") return p.ownerKey;
+  if (p.ownerKind === "standalone") return p.takenOn;
+  return null;
+}
+
+export function yearsOf(photos: Photo[], kind: "memory" | "standalone"): string[] {
+  const years = new Set<string>();
+  for (const p of photos) {
+    if (p.ownerKind !== kind) continue;
+    const date = photoDate(p);
+    if (date) years.add(date.slice(0, 4));
+  }
+  return [...years].sort((a, b) => b.localeCompare(a));
+}
+
+function sourceKey(p: Photo): string {
+  if (p.ownerKind === "standalone") return `0:${p.takenOn ?? "9999"}`;
+  if (p.ownerKind === "memory") return `1:${p.ownerKey}`;
+  if (p.ownerKind === "answer") return `2:${p.ownerKey}`;
+  if (p.ownerKind === "experience") return `4:${p.ownerKey}`;
+  return `3:${p.ownerKey}`;
+}
+
+function compareCaption(a: Photo, b: Photo): number {
+  if (a.caption === null && b.caption === null) return 0;
+  if (a.caption === null) return 1;
+  if (b.caption === null) return -1;
+  return a.caption.localeCompare(b.caption, locale());
+}
+
+function searchText(p: Photo, titles: OwnerTitles): string {
+  switch (p.ownerKind) {
+    case "answer":
+      return `${p.questionId} ${QUESTION_BY_ID.get(p.questionId)?.text ?? ""}`;
+    case "memory":
+      return `${t.gallery.searchTerms.memory} ${p.ownerKey} ${formatMemoryDate(p.ownerKey)}`;
+    case "standalone":
+      return `${t.gallery.searchTerms.standalone} ${p.takenOn ?? t.gallery.searchTerms.undated} ${p.takenOn ? formatMemoryDate(p.takenOn) : ""}`;
+    case "experience":
+      return `${t.gallery.searchTerms.experience} ${titles.experiences[p.ownerKey] ?? ""}`;
+    default:
+      return `${t.gallery.searchTerms.writing} ${titles.writings[p.ownerKey] ?? ""}`;
+  }
+}
+
+export function ownerLabel(p: Photo, titles: OwnerTitles): string {
+  switch (p.ownerKind) {
+    case "answer":
+      return p.questionId;
+    case "memory":
+      return formatMemoryDate(p.ownerKey);
+    case "standalone":
+      return p.takenOn ? formatMemoryDate(p.takenOn) : t.gallery.undated;
+    case "experience":
+      return titles.experiences[p.ownerKey] ?? t.gallery.experience;
+    default:
+      return titles.writings[p.ownerKey] ?? t.gallery.writing;
+  }
+}
+
+function matchesPart(p: Photo, part: string): boolean {
+  if (!part) return true;
+  if (part === STANDALONE_FILTER) return p.ownerKind === "standalone";
+  if (part === MEMORY_FILTER) return p.ownerKind === "memory";
+  if (part === WRITING_FILTER) return p.ownerKind === "writing";
+  return p.ownerKind === "answer" && QUESTION_BY_ID.get(p.questionId)?.partId === part;
+}
+
+function matchesYear(p: Photo, year: string): boolean {
+  if (!year) return true;
+  const date = photoDate(p);
+  return year === NO_DATE ? date === null : Boolean(date?.startsWith(`${year}-`));
+}
+
+export function filterPhotos(photos: Photo[], view: GalleryView, titles: OwnerTitles): Photo[] {
+  const q = view.query.trim().toLocaleLowerCase(locale());
+  const tab = TABS.find((x) => x.key === view.tab) ?? TABS[0];
+  const part = effectivePart(view);
+  const year = isYearTab(view.tab) ? view.year : "";
+  const result = photos.filter((p) => {
+    if (!tab.matches(p)) return false;
+    if (view.captionFilter === "with" && p.caption === null) return false;
+    if (view.captionFilter === "without" && p.caption !== null) return false;
+    if (!matchesYear(p, year) || !matchesPart(p, part)) return false;
+    if (!q) return true;
+    return (p.caption ?? "").toLocaleLowerCase(locale()).includes(q) || searchText(p, titles).toLocaleLowerCase(locale()).includes(q);
+  });
+  switch (view.sort) {
+    case "newest":
+      return result.sort((a, b) => b.createdAt - a.createdAt);
+    case "oldest":
+      return result.sort((a, b) => a.createdAt - b.createdAt);
+    case "question":
+      return result.sort((a, b) => sourceKey(a).localeCompare(sourceKey(b)) || a.position - b.position || a.createdAt - b.createdAt);
+    case "caption":
+      return result.sort(compareCaption);
+  }
+}

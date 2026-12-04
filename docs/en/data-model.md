@@ -1,0 +1,124 @@
+# Data model
+
+Everything BlackShard stores lives in one data folder on the user's computer. There is no server-side copy.
+
+| Platform | Data folder |
+|---|---|
+| macOS | `~/Library/Application Support/com.blackshard.desktop/` |
+| Windows | `%APPDATA%\com.blackshard.desktop\` |
+| Linux | `~/.local/share/com.blackshard.desktop/` |
+
+## Folder layout
+
+```
+com.blackshard.desktop/
+├── profiles.db                The users registry
+├── users/
+│   └── <user-id>/             One folder per user (32 hexadecimal characters)
+│       ├── blackshard.db      The user's database
+│       ├── recordings/        Spoken answers, memories and imported conversations (WAV and originals)
+│       ├── photos/            Photos, stored under random file names
+│       ├── voice/             Voice sample and generated clips (voice/samples)
+│       ├── face/              Face clone package and facial animation tracks (face/expressions)
+│       ├── chat/              Chat attachments and the subscription providers' working folders
+│       └── bifrost/           The API gateway's configuration for this user
+├── models/                    Downloaded models and runtimes, shared by all users
+│   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition
+│   ├── audio8/                Voice clone model
+│   ├── face/                  Face engine models and Python environment
+│   ├── speech/                Speech detection and speaker recognition
+│   ├── vision/                Photo captioning and image embedding models
+│   ├── search/                OpenSearch, its plugins, the Java runtime and the MCP bridge
+│   └── bifrost/               The API gateway binary
+└── search/                    The OpenSearch node's data, configuration and certificates
+```
+
+## The users registry (`profiles.db`)
+
+| Column | Meaning |
+|---|---|
+| `id` | User id, 32 hexadecimal characters. Also the name of the user's folder. |
+| `display_name` | The name shown on the welcome screen. Unique, case-insensitively. |
+| `birth_date` | `YYYY-MM-DD`. Bounds the memory calendar and the clone's age. |
+| `language` | `tr` or `en`. The user's interface and model language. |
+| `created_at`, `last_signed_in_at` | Unix time in milliseconds. |
+| `kdf`, `kdf_salt`, `key_nonce`, `wrapped_key` | The user's data key, wrapped with a key derived from their password. See [Security](security.md#users-and-passwords). |
+| `password_change_required` | Set for users created before passwords were introduced. |
+| `failed_attempts`, `locked_until` | Sign-in throttling after repeated wrong passwords. |
+
+## The user's database (`blackshard.db`)
+
+SQLite with WAL journaling, `synchronous=FULL`, foreign keys on and `trusted_schema` off. All timestamps are Unix time in milliseconds; dates are `YYYY-MM-DD` strings.
+
+### Entries
+
+| Table | Contents |
+|---|---|
+| `answers` | One row per answered question (`question_id` such as `C01-001`): `audio_file`, `duration_ms`, `raw_text` (the transcript), `edited_text` (the user's correction), `transcribed_at`, `edited_at`, `transcription_ms`, `word_count`. |
+| `memories` | One row per day (`memory_date`), with the same audio and text columns as answers. |
+| `writings` | `id`, `category` (`eser`, `mesaj`, `mektup`, `sosyal`, `belge`, `gorus`, `not`, `diger`), `title`, `platform`, `written_on`, `body`, `word_count`, and the source file's `source_name`, `source_kind` and `source_format`. |
+| `writing_links` | Links attached to a writing, in order. |
+| `photos` | `id`, `owner_kind` (`answer`, `memory`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `mime`, `byte_size`, `caption`, `position`, `taken_on`. |
+
+The text a user sees is `edited_text` when it exists and `raw_text` otherwise. The status shown in the interface follows from the columns: no audio and no text means unanswered, audio without text means recorded, and any text means saved.
+
+### Experiences
+
+| Table | Contents |
+|---|---|
+| `experiences` | One imported conversation: `occurred_on`, `start_time`, `source` (`audio` or `text`), `source_name`, `audio_file`, `duration_ms`, processing `status` (`queued`, `processing`, `ready`, `failed`), `stage`, `processed_ms`, `error`, `word_count`. |
+| `experience_segments` | The lines of a conversation: `seq`, `start_ms`, `end_ms`, `speaker`, `text`, and the speaker embedding of that line. |
+| `experience_speakers` | Speakers in a conversation: `speaker` key, `label`, `person_id`, `is_self`, `automatic`, and the speaker's voice centroid. |
+| `people` | People the user has named, with a voiceprint so they are recognized in later conversations. |
+| `self_voice` | The user's own voiceprint, built from the recordings marked as theirs. |
+
+The user's own speaker is stored with `is_self = 1`, never as a word. Labels such as "Me" or "Speaker 2" are produced in the active language when the conversation is read, so existing data stays valid when the language changes.
+
+### Voice and face
+
+| Table | Contents |
+|---|---|
+| `voice_clone` | The voice sample: `reference_text`, `duration_ms`, where it came from (`source_kind`, `source_key`, `clip_start_ms`, `source_duration_ms`). |
+| `voice_samples` | Generated clips: `text`, `file_name`, `duration_ms`. |
+| `face_clone` | The face clone: `source_kind` (camera or upload), `generation_ms`. |
+
+### Chat
+
+| Table | Contents |
+|---|---|
+| `chat_sessions` | `id`, `title`, timestamps. |
+| `chat_messages` | `session_id`, `seq`, `role` (`user` or `assistant`), `content` (JSON: the user's text and attachments, or the assistant's text, note and tool blocks), `status` (`streaming`, `done`, `error`, `stopped`), `error`, `model`, `provider`, `usage`, `audio_file`, and the provider session ids used to resume a conversation. |
+
+### Settings, secrets and index state
+
+| Table | Contents |
+|---|---|
+| `settings` | Key-value settings, such as chat settings and tool servers. |
+| `secrets` | API keys and other secrets, each encrypted with the user's data key (`nonce`, `ciphertext`). |
+| `search_index_state` | For each record in the memory index: its content hash, chunk count and when it was indexed. Lets the index sync only what changed. |
+| `photo_ai` | Per photo: the image embedding, the generated caption, the models that produced them, and failure counts. |
+
+### Migrations
+
+Both databases are versioned with `PRAGMA user_version`. Migrations run in order inside a transaction when a database is opened, and the foreign-key check must pass before they commit. The per-user schema is defined in `src-tauri/src/db.rs`, the registry in `src-tauri/src/profiles.rs`. An engram whose database is newer than the app is refused.
+
+## The memory index
+
+Each user has two OpenSearch indices, reached through aliases so they can be rebuilt without downtime.
+
+| Index | Name | Contents |
+|---|---|---|
+| Text | `bs-text-<user-id>-v<schema>-<language>`, alias `bs-text-<user-id>` | Answers, memories, writings and experiences, split into chunks of about 500 tokens. |
+| Photos | `bs-photos-<user-id>-v<schema>-<language>`, alias `bs-photos-<user-id>` | One document per photo with its captions and a SigLIP 2 image vector. |
+
+**Text fields:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (with `content.exact` and `content.prefix` sub-fields), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
+
+**Photo fields:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`).
+
+Text fields use a language-specific analyzer: Turkish or English stemming and stop words, plus accent folding. The language is part of the index name, so changing a user's language builds a fresh index and removes the old one. Each index stores a guide in its mapping `_meta` that explains every field to the chat model.
+
+## Related documents
+
+- [Engram format](engram-format.md) for the export file
+- [Security](security.md) for how passwords and secrets are protected
+- [AI pipeline](ai-pipeline.md) for how the index is built and searched

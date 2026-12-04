@@ -1,0 +1,32 @@
+export const shell = {
+  nav: {
+    overview: "Genel",
+    chat: "Sohbet",
+    questions: "Sorular",
+    memories: "Anılar",
+    experiences: "Yaşantılar",
+    writings: "Yazıtlar",
+    gallery: "Galeri",
+    voice: "Ses",
+    face: "Yüz",
+    account: "Hesap",
+  },
+  navLabel: "Ana gezinme",
+  whatIs: "BlackShard nedir?",
+  lockedWhileRecording: "Kayıt sürerken sayfa değiştirilemez",
+  jobs: {
+    synthesis: "Konuşma arka planda üretiliyor",
+    face: "Yüz klonu arka planda oluşturuluyor",
+    failed: "Arka plandaki iş tamamlanamadı; ayrıntılar için sayfayı aç",
+  },
+  account: "Hesap",
+  loadFailedTitle: "Veriler yüklenemedi",
+  loadFailed: "Veriler yüklenemedi.",
+  crash: {
+    title: "Bir şeyler ters gitti",
+    body: "Bu ekran beklenmedik bir hatayla karşılaştı. Verilerin güvende; hiçbir şey kaybolmadı.",
+    retry: "Yeniden dene",
+    reload: "Uygulamayı yeniden yükle",
+    details: "Teknik ayrıntılar",
+  },
+};

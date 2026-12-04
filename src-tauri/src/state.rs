@@ -1,0 +1,451 @@
+
+use std::ops::Deref;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+
+use rusqlite::Connection;
+use whisper_rs::WhisperContext;
+
+use crate::error::{AppError, AppResult};
+use crate::model;
+use crate::profiles::{self, Profile};
+use crate::user_data::UserData;
+
+const WHISPER_IDLE: std::time::Duration = std::time::Duration::from_secs(300);
+const WHISPER_CHECK: std::time::Duration = std::time::Duration::from_secs(30);
+
+pub struct Inner {
+    pub registry: Mutex<Connection>,
+    pub users_root: PathBuf,
+    pub models_dir: PathBuf,
+    pub active: RwLock<Option<Arc<UserData>>>,
+    pub whisper: Mutex<Option<Arc<WhisperContext>>>,
+    pub whisper_used: Mutex<std::time::Instant>,
+    pub transcribe_gate: Mutex<()>,
+    pub unlock_gate: Mutex<()>,
+    pub pending: Mutex<Option<String>>,
+    pub downloading: AtomicBool,
+    pub voice_downloading: AtomicBool,
+    pub voice_engine: crate::tts_engine::Engine,
+    pub face_engine: crate::face::Engine,
+    pub face_installing: AtomicBool,
+    pub speech_transfer: Arc<crate::fetch::Transfer>,
+    pub voice_transfer: Arc<crate::fetch::Transfer>,
+    pub face_transfer: Arc<crate::fetch::Transfer>,
+    pub search: crate::search::Service,
+    pub chat: Arc<crate::chat::Chat>,
+    pub tools: crate::tools::Hub,
+    pub experiences: crate::experience::Worker,
+}
+
+#[derive(Clone)]
+pub struct AppState {
+    inner: Arc<Inner>,
+}
+
+impl Deref for AppState {
+    type Target = Inner;
+    fn deref(&self) -> &Inner {
+        &self.inner
+    }
+}
+
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn read<T>(lock: &RwLock<T>) -> RwLockReadGuard<'_, T> {
+    lock.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn write<T>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
+    lock.write().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Inner {
+    pub fn registry_conn(&self) -> AppResult<MutexGuard<'_, Connection>> {
+        Ok(lock(&self.registry))
+    }
+
+    pub fn transcribe_lock(&self) -> MutexGuard<'_, ()> {
+        lock(&self.transcribe_gate)
+    }
+
+    fn try_transcribe_lock(&self, busy: impl FnOnce() -> String) -> AppResult<MutexGuard<'_, ()>> {
+        match self.transcribe_gate.try_lock() {
+            Ok(guard) => Ok(guard),
+            Err(std::sync::TryLockError::Poisoned(poisoned)) => Ok(poisoned.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => Err(AppError::Validation(busy())),
+        }
+    }
+
+    pub fn active_data(&self) -> AppResult<Arc<UserData>> {
+        read(&self.active)
+            .as_ref()
+            .map(Arc::clone)
+            .ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))
+    }
+
+    pub fn active_profile_id(&self) -> AppResult<Option<String>> {
+        Ok(read(&self.active).as_ref().map(|u| u.profile_id.clone()))
+    }
+
+    pub fn list_profiles(&self) -> AppResult<Vec<Profile>> {
+        let conn = self.registry_conn()?;
+        profiles::list(&conn)
+    }
+
+    pub fn create_profile(&self, raw_name: &str, birth_date: &str, password: &str, language: crate::i18n::Lang, now_ms: i64) -> AppResult<Profile> {
+        let name = profiles::normalize_name(raw_name)?;
+        crate::memory::validate_birth_date(birth_date)?;
+        crate::vault::validate_password(password)?;
+        if password == crate::vault::LEGACY_PASSWORD {
+            return Err(AppError::Validation(crate::t!("core.state.public_temp_password")));
+        }
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let sealed = crate::vault::seal_new(&id, password)?;
+        let conn = self.registry_conn()?;
+        profiles::insert(
+            &conn,
+            &profiles::NewProfile { id: &id, display_name: &name, birth_date: Some(birth_date), created_at: now_ms, kdf: crate::vault::KDF, sealed: &sealed, language },
+        )
+    }
+
+    pub fn unlock(&self, profile_id: &str, password: &str, now_ms: i64) -> AppResult<crate::vault::Vault> {
+        let _serial = lock(&self.unlock_gate);
+        let creds = {
+            let conn = self.registry_conn()?;
+            profiles::get(&conn, profile_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))?;
+            profiles::credentials(&conn, profile_id)?.ok_or_else(|| AppError::Internal(crate::t!("core.state.credentials_missing")))?
+        };
+        if let Some(until) = creds.locked_until.filter(|u| *u > now_ms) {
+            return Err(AppError::Validation(profiles::lock_message(until, now_ms)));
+        }
+        match crate::vault::open(profile_id, password, &creds.kdf, &creds.sealed)? {
+            Some(vault) => {
+                let conn = self.registry_conn()?;
+                profiles::clear_failures(&conn, profile_id)?;
+                Ok(vault)
+            }
+            None => {
+                let conn = self.registry_conn()?;
+                Err(AppError::Validation(profiles::record_failure(&conn, profile_id, now_ms)?))
+            }
+        }
+    }
+
+    pub fn change_password(&self, current: &str, next: &str, now_ms: i64) -> AppResult<Profile> {
+        let pending = lock(&self.pending).clone();
+        let profile_id = match self.active_profile_id()? {
+            Some(id) => id,
+            None => pending.clone().ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?,
+        };
+        crate::vault::validate_password(next)?;
+        if next == current {
+            return Err(AppError::Validation(crate::t!("core.state.same_password")));
+        }
+        if next == crate::vault::LEGACY_PASSWORD {
+            return Err(AppError::Validation(crate::t!("core.state.temp_password")));
+        }
+        let vault = self.unlock(&profile_id, current, now_ms)?;
+        let sealed = vault.reseal(next)?;
+        {
+            let conn = self.registry_conn()?;
+            profiles::store_credentials(&conn, &profile_id, &sealed, false)?;
+        }
+        if pending.as_deref() == Some(profile_id.as_str()) {
+            *lock(&self.pending) = None;
+            return self.sign_in(&profile_id, next, now_ms);
+        }
+        let conn = self.registry_conn()?;
+        profiles::get(&conn, &profile_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))
+    }
+
+    pub fn set_profile_language(&self, language: crate::i18n::Lang) -> AppResult<Profile> {
+        let Some(profile_id) = self.active_profile_id()? else {
+            return Err(AppError::Validation(crate::t!("core.profile.select_user")));
+        };
+        let conn = self.registry_conn()?;
+        let previous = profiles::get(&conn, &profile_id)?.map(|p| p.language);
+        profiles::set_language(&conn, &profile_id, language)?;
+        crate::i18n::set(language);
+        if previous.as_deref() != Some(language.code()) {
+            self.search.poke();
+        }
+        profiles::get(&conn, &profile_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))
+    }
+
+    pub fn active_birth_date(&self) -> AppResult<Option<String>> {
+        let Some(profile_id) = self.active_profile_id()? else {
+            return Err(AppError::Validation(crate::t!("core.profile.select_user")));
+        };
+        let conn = self.registry_conn()?;
+        Ok(profiles::get(&conn, &profile_id)?.and_then(|p| p.birth_date))
+    }
+
+    pub fn sign_in(&self, profile_id: &str, password: &str, now_ms: i64) -> AppResult<Profile> {
+        let vault = self.unlock(profile_id, password, now_ms)?;
+        let profile = {
+            let conn = self.registry_conn()?;
+            profiles::get(&conn, profile_id)?
+                .ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))?
+        };
+        if profile.password_change_required {
+            if self.active_profile_id()?.is_some() {
+                self.sign_out()?;
+            }
+            *lock(&self.pending) = Some(profile_id.to_string());
+            return Ok(profile);
+        }
+        *lock(&self.pending) = None;
+        crate::i18n::set(crate::i18n::parse_or_default(&profile.language));
+
+        let mut slot = write(&self.active);
+        if slot.as_ref().is_some_and(|current| current.profile_id == profile_id) {
+            return Ok(profile);
+        }
+        let _gate = self.try_transcribe_lock(|| crate::t!("core.state.busy_switch"))?;
+
+        self.release_profile_work();
+        let data = UserData::open(&self.users_root, profile_id, vault)?;
+        data.sweep_orphan_photos()?;
+        data.sweep_orphan_recordings()?;
+        {
+            let conn = self.registry_conn()?;
+            profiles::touch_sign_in(&conn, profile_id, now_ms)?;
+        }
+        if let Ok(conn) = data.conn() {
+            let _ = crate::chat::store::recover_streaming(&conn);
+        }
+        let data = Arc::new(data);
+        *slot = Some(Arc::clone(&data));
+        self.search.set_active(Some(data));
+        Ok(Profile {
+            last_signed_in_at: Some(now_ms),
+            ..profile
+        })
+    }
+
+    pub fn sign_out(&self) -> AppResult<()> {
+        *lock(&self.pending) = None;
+        let _gate = self.try_transcribe_lock(|| crate::t!("core.state.busy_sign_out"))?;
+        let mut slot = write(&self.active);
+        self.release_profile_work();
+        *slot = None;
+        self.search.set_active(None);
+        Ok(())
+    }
+
+    fn release_profile_work(&self) {
+        self.chat.stop_all();
+        self.chat.claude_login.cancel();
+        self.chat.codex_login.cancel();
+        self.tools.reset();
+        self.experiences.stop();
+        let chat = Arc::clone(&self.chat);
+        tauri::async_runtime::spawn(async move { chat.gateway.stop().await });
+    }
+
+    pub fn delete_profile(&self, profile_id: &str, password: &str, now_ms: i64) -> AppResult<()> {
+        self.unlock(profile_id, password, now_ms)?;
+        let _gate = self.try_transcribe_lock(|| crate::t!("core.state.busy_delete"))?;
+        let user_root = self.users_root.join(profile_id);
+        let engines = rusqlite::Connection::open_with_flags(user_root.join("blackshard.db"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .ok()
+            .and_then(|c| crate::chat::store::all_engine_sessions(&c).ok())
+            .unwrap_or_default();
+        let workdir = user_root.join("chat").join("workspace");
+        if let Some(dir) = crate::chat::engine::claude_transcripts(&workdir) {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+        tauri::async_runtime::spawn(crate::chat::engine::forget(engines, workdir));
+        {
+            let mut pending = lock(&self.pending);
+            if pending.as_deref() == Some(profile_id) {
+                *pending = None;
+            }
+        }
+        let mut slot = write(&self.active);
+        if slot.as_ref().map(|u| u.profile_id.as_str()) == Some(profile_id) {
+            self.release_profile_work();
+            *slot = None;
+            self.search.set_active(None);
+        }
+        drop(slot);
+        let mut removed = UserData::remove_all(&self.users_root, profile_id);
+        for _ in 0..20 {
+            if removed.is_ok() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            removed = UserData::remove_all(&self.users_root, profile_id);
+        }
+        removed?;
+        {
+            let conn = self.registry_conn()?;
+            profiles::delete(&conn, profile_id)?;
+        }
+        self.search.profiles_changed();
+        Ok(())
+    }
+
+    pub fn whisper_context(&self) -> AppResult<Arc<WhisperContext>> {
+        let mut slot = lock(&self.whisper);
+        *lock(&self.whisper_used) = std::time::Instant::now();
+        if let Some(ctx) = slot.as_ref() {
+            return Ok(Arc::clone(ctx));
+        }
+        let status = model::status(&self.models_dir);
+        if !status.ready {
+            return Err(AppError::Model(crate::t!("core.state.model_missing")));
+        }
+        let ctx = Arc::new(crate::transcribe::load(&model::model_path(&self.models_dir))?);
+        *slot = Some(Arc::clone(&ctx));
+        Ok(ctx)
+    }
+}
+
+impl AppState {
+    pub fn open(data_dir: PathBuf) -> AppResult<Self> {
+        let users_root = data_dir.join("users");
+        crate::engram::sweep_temp(&users_root);
+        let models_dir = data_dir.join("models");
+        std::fs::create_dir_all(&users_root)?;
+        std::fs::create_dir_all(&models_dir)?;
+        let registry = profiles::open(&data_dir.join("profiles.db"))?;
+        let state = Self {
+            inner: Arc::new(Inner {
+                registry: Mutex::new(registry),
+                users_root,
+                models_dir,
+                active: RwLock::new(None),
+                whisper: Mutex::new(None),
+                whisper_used: Mutex::new(std::time::Instant::now()),
+                transcribe_gate: Mutex::new(()),
+                unlock_gate: Mutex::new(()),
+                pending: Mutex::new(None),
+                downloading: AtomicBool::new(false),
+                voice_downloading: AtomicBool::new(false),
+                voice_engine: crate::tts_engine::Engine::default(),
+                face_engine: crate::face::Engine::default(),
+                face_installing: AtomicBool::new(false),
+                speech_transfer: Arc::default(),
+                voice_transfer: Arc::default(),
+                face_transfer: Arc::default(),
+                search: crate::search::Service::default(),
+                chat: Arc::new(crate::chat::Chat::default()),
+                tools: crate::tools::Hub::default(),
+                experiences: crate::experience::Worker::default(),
+            }),
+        };
+        let weak = Arc::downgrade(&state.inner);
+        std::thread::spawn(move || loop {
+            std::thread::sleep(WHISPER_CHECK);
+            let Some(inner) = weak.upgrade() else { break };
+            if lock(&inner.whisper_used).elapsed() >= WHISPER_IDLE {
+                let mut slot = lock(&inner.whisper);
+                if slot.as_ref().is_some_and(|ctx| Arc::strong_count(ctx) == 1) {
+                    *slot = None;
+                }
+            }
+        });
+        Ok(state)
+    }
+
+    pub fn clone_inner(&self) -> Arc<Inner> {
+        Arc::clone(&self.inner)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db;
+
+    #[test]
+    fn users_are_isolated_and_deletion_removes_data() {
+        let dir = std::env::temp_dir().join(format!("blackshard-users-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let state = AppState::open(dir.clone()).unwrap();
+
+        assert!(state.active_data().is_err(), "oturum yokken veri erişimi kapalı olmalı");
+
+        assert!(state.create_profile("Ali", "1990-01-01", "kisa", crate::i18n::Lang::Tr, 1).is_err(), "kısa şifre reddedilmeli");
+        let ali = state.create_profile("Ali", "1990-01-01", "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let ayse = state.create_profile("  Ayşe ", "1995-05-05", "ayşenin-şifresi", crate::i18n::Lang::Tr, 2).unwrap();
+        assert_eq!(ayse.display_name, "Ayşe", "ad kırpılmalı");
+        assert!(state.create_profile("ali", "1990-01-01", "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err(), "büyük/küçük harf farkı aynı ad sayılmalı");
+        assert!(state.create_profile("   ", "1990-01-01", "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err());
+        assert!(state.create_profile("Zeynep", "", "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err(), "doğum tarihi zorunlu");
+
+        assert!(state.sign_in(&ali.id, "ayşenin-şifresi", 5).is_err(), "başkasının şifresiyle girilmemeli");
+        assert!(state.active_data().is_err());
+        state.sign_in(&ali.id, "gizli-sifre-1", 10).unwrap();
+        {
+            let data = state.active_data().unwrap();
+            let conn = data.conn().unwrap();
+            db::upsert_recording(&conn, "C01-001", "a.wav", 1000, 1).unwrap();
+        }
+        state.sign_out().unwrap();
+        assert!(state.active_data().is_err());
+
+        state.sign_in(&ayse.id, "ayşenin-şifresi", 20).unwrap();
+        {
+            let data = state.active_data().unwrap();
+            let conn = data.conn().unwrap();
+            assert!(db::list_answers(&conn).unwrap().is_empty(), "Ali'nin verisi Ayşe'ye sızdı");
+        }
+        state.sign_out().unwrap();
+
+        state.sign_in(&ayse.id, "ayşenin-şifresi", 24).unwrap();
+        assert!(state.change_password("yanlis-sifre", "yeni-sifre-99", 25).is_err());
+        state.change_password("ayşenin-şifresi", "yeni-sifre-99", 26).unwrap();
+        state.sign_out().unwrap();
+        assert!(state.sign_in(&ayse.id, "ayşenin-şifresi", 27).is_err(), "eski şifre geçersiz olmalı");
+        state.sign_in(&ayse.id, "yeni-sifre-99", 28).unwrap();
+        state.sign_out().unwrap();
+
+        state.sign_in(&ali.id, "gizli-sifre-1", 30).unwrap();
+        {
+            let data = state.active_data().unwrap();
+            let conn = data.conn().unwrap();
+            assert_eq!(db::list_answers(&conn).unwrap().len(), 1, "çıkıştan sonra veri kayboldu");
+        }
+
+        assert!(state.delete_profile(&ayse.id, "gizli-sifre-1", 31).is_err(), "silme için kendi şifresi gerekmeli");
+        state.delete_profile(&ayse.id, "yeni-sifre-99", 32).unwrap();
+        assert!(!dir.join("users").join(&ayse.id).exists());
+        assert!(state.list_profiles().unwrap().iter().all(|p| p.id != ayse.id));
+        assert_eq!(state.active_profile_id().unwrap().as_deref(), Some(ali.id.as_str()));
+
+        for i in 0..5 {
+            assert!(state.delete_profile(&ali.id, "hatali-sifre", 40 + i).is_err());
+        }
+        let locked = state.delete_profile(&ali.id, "gizli-sifre-1", 50).unwrap_err().to_string();
+        assert!(locked.contains("Çok fazla hatalı deneme"), "{locked}");
+        state.delete_profile(&ali.id, "gizli-sifre-1", 50 + 31_000).unwrap();
+        assert!(state.active_profile_id().unwrap().is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn forced_password_change_blocks_activation() {
+        let dir = std::env::temp_dir().join(format!("blackshard-forced-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let state = AppState::open(dir.clone()).unwrap();
+        let p = state.create_profile("Eski", "1980-01-01", "gecici-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+        state.registry_conn().unwrap().execute("UPDATE profiles SET password_change_required = 1 WHERE id = ?1", [&p.id]).unwrap();
+        let signed = state.sign_in(&p.id, "gecici-sifre-1", 2).unwrap();
+        assert!(signed.password_change_required);
+        assert!(state.active_data().is_err(), "şifre değişmeden profil etkinleşmemeli");
+        assert!(state.create_profile("Yeni", "1990-01-01", crate::vault::LEGACY_PASSWORD, crate::i18n::Lang::Tr, 3).is_err());
+        let changed = state.change_password("gecici-sifre-1", "kalici-sifre-2", 4).unwrap();
+        assert!(!changed.password_change_required);
+        assert!(state.active_data().is_ok());
+        state.sign_out().unwrap();
+        assert!(state.sign_in(&p.id, "gecici-sifre-1", 5).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

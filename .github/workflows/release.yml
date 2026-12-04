@@ -1,0 +1,162 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  MACOSX_DEPLOYMENT_TARGET: "13.4"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            os: macos-14
+            target: aarch64-apple-darwin
+          - name: Linux (x64)
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - name: Windows (x64)
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check that the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.target }}
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev rpm gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+
+      - name: Cache the voice engine build
+        uses: actions/cache@v4
+        with:
+          path: .build/audio8
+          key: audio8-${{ matrix.target }}-${{ hashFiles('scripts/build-audio8-runtime.sh', 'native/audio8-worker/**') }}
+
+      - name: Build the voice engine (audio8-worker)
+        shell: bash
+        env:
+          AUDIO8_TARGET: ${{ matrix.target }}
+        run: bash scripts/build-audio8-runtime.sh
+
+      - name: Prepare the face engine and uv
+        shell: bash
+        env:
+          FACE_TARGET: ${{ matrix.target }}
+        run: bash scripts/build-face-engine.sh
+
+      - name: Enable macOS signing when certificates are configured
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              echo "$name=${!name}" >> "$GITHUB_ENV"
+            done
+          else
+            echo "No Apple certificate configured; building an unsigned app."
+          fi
+
+      - run: npm ci
+
+      - name: Build and upload installers
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: BlackShard ${{ github.ref_name }}
+          releaseBody: See the [changelog](https://github.com/egedursun/blackshard-engram/blob/main/CHANGELOG.md) for what's new and the README for installation steps. Builds are not code-signed yet; the README explains how to open them on each platform.
+          releaseDraft: true
+          prerelease: false
+          args: --target ${{ matrix.target }}
+
+      - name: Package portable builds
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRIPLE: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          RELEASE="src-tauri/target/$TRIPLE/release"
+          OUT="$RUNNER_TEMP/portable"
+          rm -rf "$OUT" && mkdir -p "$OUT"
+          case "$RUNNER_OS" in
+            macOS)
+              FILE="BlackShard_${VERSION}_aarch64.app.zip"
+              ditto -c -k --keepParent "$RELEASE/bundle/macos/BlackShard.app" "$OUT/$FILE"
+              ;;
+            Windows)
+              NAME="BlackShard_${VERSION}_x64_portable"
+              DIR="$OUT/$NAME"
+              mkdir -p "$DIR/licenses"
+              cp "$RELEASE/blackshard.exe" "$DIR/BlackShard.exe"
+              cp "src-tauri/binaries/audio8-worker-$TRIPLE.exe" "$DIR/audio8-worker.exe"
+              cp "src-tauri/binaries/uv-$TRIPLE.exe" "$DIR/uv.exe"
+              cp -R src-tauri/resources/face-engine "$DIR/face-engine"
+              cp -R src-tauri/resources/search "$DIR/search"
+              cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$DIR/licenses/"
+              (cd "$OUT" && 7z a -tzip "$NAME.zip" "$NAME" > /dev/null)
+              FILE="$NAME.zip"
+              ;;
+            Linux)
+              NAME="BlackShard_${VERSION}_x86_64_linux"
+              DIR="$OUT/$NAME"
+              mkdir -p "$DIR/bin" "$DIR/lib/BlackShard/licenses"
+              cp "$RELEASE/blackshard" "$DIR/bin/blackshard"
+              cp "src-tauri/binaries/audio8-worker-$TRIPLE" "$DIR/bin/audio8-worker"
+              cp "src-tauri/binaries/uv-$TRIPLE" "$DIR/bin/uv"
+              chmod 755 "$DIR/bin/"*
+              cp -R src-tauri/resources/face-engine "$DIR/lib/BlackShard/face-engine"
+              cp -R src-tauri/resources/search "$DIR/lib/BlackShard/search"
+              cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$DIR/lib/BlackShard/licenses/"
+              (cd "$OUT" && tar -czf "$NAME.tar.gz" "$NAME")
+              FILE="$NAME.tar.gz"
+              ;;
+          esac
+          gh release upload "$GITHUB_REF_NAME" "$OUT/$FILE" --clobber --repo "$GITHUB_REPOSITORY"

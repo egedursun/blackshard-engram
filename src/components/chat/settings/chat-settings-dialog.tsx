@@ -1,0 +1,244 @@
+import { useEffect, useRef, useState } from "react";
+import { Blocks, Brain, Link2, Loader2, RotateCcw, Search, Volume2 } from "lucide-react";
+
+import { locale, t } from "@/i18n";
+import { api, toBackendError, type ChatSettings, type CodexModel } from "@/lib/api";
+import type { ChatConnections } from "@/lib/use-connections";
+import type { ToolsState } from "@/lib/use-tools";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ApiConnectionsSection, SubscriptionCard } from "@/components/chat/connections/connections-panel";
+import { ErrorNote } from "@/components/chat/shared";
+import { Toggle } from "@/components/chat/toggle";
+import { ToolsPanel } from "@/components/chat/tools/tools-panel";
+import { Field, Stepper } from "./fields";
+import { CLAUDE_MODELS, ModelTab } from "./model-tab";
+
+const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false };
+
+export type SettingsTab = "connection" | "model" | "tools" | "research" | "voice";
+
+const TABS: { key: SettingsTab; icon: typeof Link2 }[] = [
+  { key: "connection", icon: Link2 },
+  { key: "model", icon: Brain },
+  { key: "tools", icon: Blocks },
+  { key: "research", icon: Search },
+  { key: "voice", icon: Volume2 },
+];
+
+function same(a: ChatSettings, b: ChatSettings): boolean {
+  return (Object.keys(DEFAULT_SETTINGS) as (keyof ChatSettings)[]).every((k) => a[k] === b[k]);
+}
+
+export function ChatSettingsDialog({
+  open,
+  onOpenChange,
+  settings,
+  onSaved,
+  connections,
+  tools,
+  initialTab,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  settings: ChatSettings | null;
+  onSaved: (s: ChatSettings) => void;
+  connections: ChatConnections;
+  tools: ToolsState;
+  initialTab?: SettingsTab;
+}) {
+  const [tab, setTab] = useState<SettingsTab>("connection");
+  const [draft, setDraft] = useState<ChatSettings>(settings ?? DEFAULT_SETTINGS);
+  const [custom, setCustom] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [codexModels, setCodexModels] = useState<CodexModel[] | null>(null);
+  const [codexError, setCodexError] = useState<string | null>(null);
+  const codexLoading = useRef(false);
+  const wasOpen = useRef(false);
+  const navRef = useRef<HTMLElement>(null);
+  const { claude, codex, apis } = connections;
+  const L = t.chat.settings;
+
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      const current = settings ?? DEFAULT_SETTINGS;
+      setDraft(current);
+      setCustom(!CLAUDE_MODELS.some((m) => m.id === current.model));
+      setError(null);
+      setCodexError(null);
+      setTab(initialTab ?? (connections.isConnected(current.provider) ? "model" : "connection"));
+    }
+    wasOpen.current = open;
+  }, [open, settings, initialTab, connections]);
+
+  useEffect(() => {
+    if (!open || !codex.connected || codexModels || codexError || codexLoading.current) return;
+    codexLoading.current = true;
+    api
+      .codexModels()
+      .then(setCodexModels)
+      .catch((err) => setCodexError(toBackendError(err).message))
+      .finally(() => {
+        codexLoading.current = false;
+      });
+  }, [open, codex.connected, codexModels, codexError]);
+
+  const { loadModels, models: apiModels, modelsLoading, modelsError, connected: apiConnected } = apis;
+  useEffect(() => {
+    if (open && tab === "model" && draft.provider === "api" && apiConnected && !apiModels && !modelsLoading && !modelsError) {
+      void loadModels(false);
+    }
+  }, [open, tab, draft.provider, apiConnected, apiModels, modelsLoading, modelsError, loadModels]);
+
+  const patch = (p: Partial<ChatSettings>) => setDraft((d) => ({ ...d, ...p }));
+  const dirty = !same(draft, settings ?? DEFAULT_SETTINGS);
+  const providerReady = connections.isConnected(draft.provider);
+  const invalid = draft.provider === "claude" && custom && !draft.model.trim();
+  const appliesLive = tab === "tools" || tab === "connection";
+
+  async function save() {
+    if (invalid) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await api.saveChatSettings({ ...draft, model: draft.model.trim(), codexModel: draft.codexModel.trim(), apiModel: draft.apiModel.trim() });
+      onSaved(saved);
+      onOpenChange(false);
+    } catch (err) {
+      setError(toBackendError(err).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
+      <DialogContent
+        className="max-w-[900px]"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          requestAnimationFrame(() => navRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true }));
+        }}
+      >
+        <div className="grid h-[min(660px,calc(100vh-6rem))] grid-cols-[208px_minmax(0,1fr)]">
+          <nav ref={navRef} className="flex min-h-0 flex-col gap-1 border-r border-border/70 bg-background/30 p-3" aria-label={L.sections} role="tablist" aria-orientation="vertical">
+            <div className="px-2.5 pt-2 pb-4">
+              <DialogTitle>{L.title}</DialogTitle>
+              <DialogDescription className="mt-1 text-[12px]">{L.description}</DialogDescription>
+            </div>
+            {TABS.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  role="tab"
+                  aria-selected={active}
+                  className={cn(
+                    "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                    active ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate text-left">{L.tabs[item.key]}</span>
+                  {item.key === "connection" && connections.ready && <span className={cn("size-1.5 shrink-0 rounded-full", connections.anyConnected ? "bg-success" : "bg-warning")} aria-hidden="true" />}
+                  {item.key === "model" && connections.ready && !providerReady && <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />}
+                  {item.key === "tools" && tools.servers && <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{tools.activeCount}</span>}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="flex min-h-0 flex-col">
+            <div className="flex h-[60px] shrink-0 items-center border-b border-border/70 pr-16 pl-7">
+              <h2 className="truncate text-[15px] font-semibold text-foreground">{tab === "research" ? L.research.title : tab === "voice" ? L.voice.title : L.tabs[tab]}</h2>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-6 scrollbar-thin" role="tabpanel" aria-label={L.tabs[tab]}>
+              {tab === "connection" && (
+                <div className="space-y-7">
+                  <Field title={L.subscriptions} description={L.subscriptionsHint}>
+                    <div className="grid grid-cols-1 gap-2.5">
+                      <SubscriptionCard conn={claude} title="Claude Code" vendor="Claude Code" plan={L.claudeCard.plan} description={L.claudeCard.description} loginLabel={L.claudeCard.login} selected={draft.provider === "claude"} />
+                      <SubscriptionCard conn={codex} title="Codex" vendor="Codex" plan={codex.status?.authMethod === "api_key" ? L.codexCard.apiKeyPlan : L.codexCard.plan} description={L.codexCard.description} loginLabel={L.codexCard.login} selected={draft.provider === "codex"} />
+                    </div>
+                  </Field>
+                  <Field title={L.apiConnections} description={L.apiConnectionsHint}>
+                    <ApiConnectionsSection apis={apis} />
+                  </Field>
+                </div>
+              )}
+
+              {tab === "model" && <ModelTab draft={draft} patch={patch} custom={custom} setCustom={setCustom} connections={connections} codexModels={codexModels} codexError={codexError} onConnect={() => setTab("connection")} />}
+
+              {tab === "tools" && <ToolsPanel tools={tools} />}
+
+              {tab === "research" && (
+                <section className="space-y-3">
+                  <p className="text-[12.5px] leading-5 text-muted-foreground">{L.research.hint}</p>
+                  <div className="grid gap-3">
+                    <Stepper label={L.research.queries.label} hint={L.research.queries.hint} value={draft.queryCount} min={1} max={10} onChange={(queryCount) => patch({ queryCount })} unit="1 – 10" />
+                    <Stepper label={L.research.results.label} hint={L.research.results.hint} value={draft.retrievalSize} min={3} max={50} onChange={(retrievalSize) => patch({ retrievalSize })} unit="3 – 50" />
+                    <Stepper label={L.research.turns.label} hint={L.research.turns.hint} value={draft.maxTurns} min={1} max={100} onChange={(maxTurns) => patch({ maxTurns })} unit="1 – 100" />
+                    <Stepper
+                      label={L.research.context.label}
+                      hint={draft.provider === "codex" ? L.research.context.codexHint : L.research.context.hint}
+                      value={draft.contextTokens}
+                      min={20000}
+                      max={1000000}
+                      step={10000}
+                      onChange={(contextTokens) => patch({ contextTokens })}
+                      unit={L.research.tokenRange((20000).toLocaleString(locale()), (1000000).toLocaleString(locale()))}
+                    />
+                  </div>
+                </section>
+              )}
+
+              {tab === "voice" && (
+                <section className="space-y-3">
+                  <p className="text-[12.5px] leading-5 text-muted-foreground">{L.voice.hint}</p>
+                  <div className="rounded-xl bg-background/40 p-4 ring-1 ring-inset ring-border/60">
+                    <Toggle checked={draft.autoSpeak} onChange={(autoSpeak) => patch({ autoSpeak })} label={L.voice.autoSpeak} description={L.voice.autoSpeakHint} />
+                  </div>
+                </section>
+              )}
+
+              {error && <ErrorNote className="mt-5">{error}</ErrorNote>}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-border/70 px-7 py-4">
+              {appliesLive ? (
+                <p className="min-w-0 text-[12px] text-muted-foreground">{tab === "tools" ? L.toolsApplied : L.connectionsApplied}</p>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setDraft({ ...DEFAULT_SETTINGS, provider: draft.provider, codexModel: draft.codexModel, apiModel: draft.apiModel });
+                    setCustom(false);
+                  }}
+                  disabled={saving}
+                >
+                  <RotateCcw /> {L.defaults}
+                </Button>
+              )}
+              <div className="flex shrink-0 gap-2">
+                <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
+                  {dirty ? t.common.cancel : t.common.close}
+                </Button>
+                {(dirty || !appliesLive) && (
+                  <Button onClick={() => void save()} disabled={saving || !dirty || invalid}>
+                    {saving && <Loader2 className="animate-spin" />} {t.common.save}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

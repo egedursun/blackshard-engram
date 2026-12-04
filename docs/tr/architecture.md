@@ -1,0 +1,128 @@
+# Mimari
+
+BlackShard bir [Tauri 2](https://tauri.app) masaüstü uygulamasıdır. React arayüzü işletim sisteminin web görünümünde (webview) çalışır, tüm veriler ve işler Rust çekirdeğindedir, daha ağır motorları ise birkaç yardımcı süreç çalıştırır. `127.0.0.1` adresine bağlı birkaç yerel servis dışında hiçbir şey ağı dinlemez.
+
+```mermaid
+flowchart LR
+    subgraph UI["Arayüz (React, webview içinde)"]
+        Pages["Sayfalar ve bileşenler"]
+        Client["Tipli istemci<br/>src/lib/api"]
+    end
+    subgraph Core["Rust çekirdeği (src-tauri)"]
+        Commands["Tauri komutları<br/>src/commands"]
+        State["AppState<br/>kullanıcılar, etkin profil, motorlar"]
+        DB[("SQLite<br/>profiles.db ve blackshard.db")]
+        Files[("Kayıtlar, fotoğraflar,<br/>ses ve yüz dosyaları")]
+    end
+    subgraph Helpers["Yardımcı süreçler"]
+        OS["OpenSearch düğümü<br/>(hafıza dizini)"]
+        MCP["OpenSearch MCP köprüsü"]
+        A8["audio8-worker<br/>(ses klonu)"]
+        Face["Yüz motoru<br/>(Python, LAM)"]
+        Cap["llama-server<br/>(fotoğraf açıklamaları)"]
+        GW["Bifrost ağ geçidi<br/>(API sağlayıcıları)"]
+        CLI["Claude Code / Codex CLI"]
+    end
+    Pages --> Client
+    Client -- "invoke(komut)" --> Commands
+    Commands -- "olaylar" --> Client
+    Commands --> State
+    State --> DB
+    State --> Files
+    State --> OS
+    State --> MCP
+    State --> A8
+    State --> Face
+    State --> Cap
+    State --> GW
+    State --> CLI
+```
+
+## Süreçler
+
+| Süreç | Ne zaman başlar | Görevi |
+|---|---|---|
+| BlackShard (Tauri) | Açılışta | Web görünümü ve Rust çekirdeği. |
+| OpenSearch düğümü ve Java çalışma ortamı | Girişten sonra, hafıza dizini kuruluysa | Kullanıcının eklediği her şeyde tam metin ve vektör araması. Tek düğüm, TLS ve üretilmiş bir şifreyle tüm kullanıcılara hizmet verir; her kullanıcının kendi dizinleri vardır ve çekirdek, dijital klonun yalnızca giriş yapmış kullanıcının dizinlerinde arama yapmasına izin verir. |
+| OpenSearch MCP köprüsü (Python, uv ile) | Bir sohbet turu hafızaya ihtiyaç duyduğunda | Sohbet modeline salt okunur arama araçları sunar. |
+| `audio8-worker` | İlk seslendirmede; boşta kalınca kapanır | Ses klonlama ve konuşma sentezi (llama.cpp tabanlı). |
+| Yüz motoru (Python, uv ile) | Yüz klonu oluşturulurken veya yüz animasyonu üretilirken | LAM ile 3B kafa oluşturma ve LAM Audio2Expression. Yalnızca CPU. |
+| `llama-server` | Fotoğraflar açıklanırken | Fotoğrafları arama için açıklayan Qwen3-VL modelini çalıştırır. |
+| Bifrost ağ geçidi | API anahtarı veya yerel model bağlantısı kullanıldığında | OpenRouter, OpenAI, Anthropic, Gemini, Ollama, vLLM, SGLang ve diğer sunucuların önünde tek bir OpenAI uyumlu uç nokta. |
+| Claude Code veya Codex CLI | Abonelik sağlayıcısıyla yapılan bir sohbet turu sırasında | Turu kullanıcının kendi aboneliğiyle çalıştırır. |
+
+Her alt süreç `procs` modülüne kaydedilir; uygulama çökerse onu sonlandıran küçük bir bekçi süreç tarafından izlenir ve çıkışta, iptalde ya da çökmede toplanır. Whisper (konuşma tanıma) çekirdek sürecin içinde çalışır ve beş dakika kullanılmazsa bellekten kaldırılır.
+
+## Arayüz
+
+```
+src/
+├── App.tsx               Kök: dil, oturum durumu, gerektiğinde yüklenen uygulama kabuğu
+├── shell/                Uygulama kabuğu, gezinme, hata ekranı, sayfaların gerektiğinde yüklenmesi
+├── screens/              Karşılama ve kullanıcılar ekranı
+├── pages/                Her sayfa için bir dosya ya da klasör
+├── components/           Özellik bileşenleri ve arayüz kiti (components/ui)
+├── brain/                3B beyin: three.js motoru, Web Worker, küçük görünüm, tam ekran ve canlı durum
+├── about/                Yerleşik tanıtım, kılavuz, SSS ve Hakkında sekmesi
+├── i18n/                 Dil kaydı, çalışma zamanı ve sözlükler
+├── lib/                  API istemcisi, biçimlendirme, kayıt cihazı, kancalar, arka plan iş depoları
+└── data/                 Soru setleri (Türkçe ve İngilizce)
+```
+
+- **Çekirdekle konuşma.** Tüm çağrılar `invoke` ve `listen` işlevlerini saran `src/lib/api` içindeki tipli istemciden geçer. Oradaki her modül bir özellik alanına karşılık gelir. Bkz. [IPC API](ipc-api.md).
+- **Durum.** Sunucu verilerini uygulama kabuğu (`src/shell/app-shell.tsx`) yükler ve sayfalara aktarır. Bir sayfadan uzun yaşaması gereken durum, örneğin arka planda süren seslendirme ve yüz klonu oluşturma, `useSyncExternalStore` ile okunan küçük dış depolarda tutulur (`src/lib/clone-jobs.ts`, `src/brain/live.ts`).
+- **Sayfalar gerektiğinde yüklenir.** Ağır sayfalar ayrı parçalara bölünür (`src/shell/lazy-pages.tsx`) ve girişten kısa süre sonra önceden yüklenir.
+- **Dil.** Dil değişince tüm ağaç yeniden kurulur; bu yüzden metinler sözlükten çizim anında okunur. Bkz. [Çok dillilik](internationalization.md).
+- **Önizleme kipi.** Arayüz normal bir tarayıcıda çalıştığında (`npm run web:dev`) `src/lib/preview.ts` her komuta örnek verilerle cevap verir. Bkz. [Geliştirme](development.md#tarayıcı-önizlemesi).
+
+## Çekirdek
+
+```
+src-tauri/src/
+├── lib.rs              Uygulama kurulumu, eklentiler ve komut kaydı
+├── state.rs            AppState: kullanıcılar, etkin profil, motorlar ve arka plan işçileri
+├── commands/           Özelliğe göre gruplanmış Tauri komutları ve ortak yardımcılar
+├── profiles.rs         Kullanıcı kaydı (profiles.db)
+├── vault.rs            Şifreden türetilen anahtarlar ve şifreli gizli bilgiler
+├── user_data.rs        Giriş yapmış kullanıcının klasörleri ve veritabanı bağlantısı
+├── db.rs               Kullanıcı veritabanının şeması ve sorguları
+├── memory.rs           Tarihli anılar
+├── writing.rs          Yazıtlar ve dosyalardan metin çıkarma (extract.rs)
+├── photo.rs            Fotoğraf saklama ve doğrulama
+├── audio.rs, transcribe.rs, model.rs    Ses yardımcıları, Whisper ve modelinin indirilmesi
+├── voice.rs, tts_engine.rs              Ses modeli, ses örneği ve audio8 işçisi
+├── face.rs             Yüz motoru kurulumu ve yüz işçisi
+├── experience/         Konuşma içe aktarma, metne dönüştürme, konuşmacı ayrımı, kişiler
+├── search/             OpenSearch kurulumu ve yaşam döngüsü, dizinleme, fotoğraf araması, MCP köprüsü
+├── vision/             Fotoğraf açıklama (llama-server) ve görüntü gömmeleri (SigLIP 2)
+├── chat/               Sohbet oturumları, prompt, sağlayıcılar (Claude, Codex, API) ve akış
+├── tools/              Yerleşik araçlar (belgeler, web) ve kullanıcının MCP sunucuları
+├── engram.rs           Şifreli dışa ve içe aktarma
+├── brain.rs            Beyin görselleştirmesi için istatistikler
+├── fetch.rs            Duraklatılabilen, doğrulanan, disk alanı denetimli, kaldığı yerden devam eden indirmeler
+├── procs.rs            Alt süreç kaydı ve bekçi
+├── i18n.rs             Çekirdeğin dilleri ve mesaj katalogları
+└── error.rs            AppError ve arayüze nasıl gönderildiği
+```
+
+### Yaşam döngüsü
+
+1. **Açılış.** `AppState::open`, `profiles.db` dosyasını açar, yarım kalmış engram klasörlerini temizler ve arka plan iş parçacıklarını başlatır (arama servisi, yaşantı işçisi, Whisper'ı boşta kaldırma).
+2. **Giriş.** Kullanıcının şifresi kasasını açar. `UserData` kullanıcının klasörünü ve veritabanını açar, geçişler çalışır, sahipsiz dosyalar temizlenir, etkin dil profilden alınır ve arama servisi dizini eşitleyebilmesi için yeni kullanıcıdan haberdar edilir.
+3. **Çalışma.** Komutlar engelleyici işleri asenkron çalışma zamanında değil, Tauri'nin engelleyici iş havuzunda yürütür. Uzun işler ilerlemelerini olaylarla bildirir.
+4. **Çıkış veya kullanıcı değiştirme.** Süren sohbet turları, girişler, araç sunucuları ve yaşantı işçisi durdurulur, etkin kullanıcı temizlenir.
+
+### Olaylar
+
+Çekirdek, ilerlemeyi ve değişiklikleri arayüze Tauri olaylarıyla iletir; örneğin `model://download-progress`, `experience://progress`, `chat://message` ve `brain://changed`. Yük şemalarıyla birlikte tam liste [`docs/api/openapi.yaml`](../api/openapi.yaml) dosyasında `webhooks` altındadır.
+
+### Hatalar
+
+Her komut `Result<T, AppError>` döndürür. Hatalar arayüze `{ code, message }` olarak ulaşır; `code` şunlardan biridir: `db`, `io`, `validation`, `model`, `transcription`, `network`, `internal` veya `cancelled`. `message` ise zaten etkin dile çevrilmiştir.
+
+## İlgili belgeler
+
+- Komutlar ve olaylar için [IPC API](ipc-api.md)
+- Veritabanları, dosyalar ve dizinler için [Veri modeli](data-model.md)
+- Modeller ve dijital klonun işleyişi için [Yapay zekâ hattı](ai-pipeline.md)
+- Tehdit modeli ve korumalar için [Güvenlik](security.md)

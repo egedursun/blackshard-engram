@@ -1,0 +1,73 @@
+# Security
+
+BlackShard holds some of the most personal data a person can have: their voice, face, memories and private conversations. This document describes what it protects against, how, and where the limits are. To report a vulnerability, see [Reporting a vulnerability](#reporting-a-vulnerability).
+
+## Principles
+
+- **Local first.** Data is stored and processed on the user's computer. Only chat with a cloud model sends anything out, and only what the clone needs for the current answer.
+- **Least privilege.** The interface can do only what the Rust core explicitly exposes, the webview's capabilities are limited to what the app uses, and file access is confined to the user's folder.
+- **Untrusted input is data.** Imported files, web pages, tool output and model output are never treated as instructions or trusted paths.
+- **Fail closed.** Unknown formats, failed checksums, unexpected archive entries and newer database versions are refused.
+
+## Threat model
+
+| In scope | Out of scope |
+|---|---|
+| Another user of the same computer opening someone else's BlackShard user through the app | An attacker with administrator access to the computer or the user's operating-system account |
+| A crafted engram, recording, document or photo trying to escape its folder, exhaust resources or corrupt data | Malware already running on the computer |
+| A web page, document or MCP tool trying to make the digital clone act against the user | Weaknesses in the chat provider the user chose |
+| Tampering with an engram stored on a USB stick or in the cloud | Recovering a forgotten password |
+| A malicious page loaded into the webview reaching the core | Physical access to an unlocked, signed-in session |
+
+## Users and passwords
+
+- Each user has a password of at least 8 characters. It is never stored.
+- A random 32-byte **data key** is generated per user and stored wrapped: `Argon2id(password, salt; 64 MiB, 3 passes, 1 lane)` derives a key-encryption key, and XChaCha20-Poly1305 encrypts the data key with the user id as associated data. The wrapped key lives in `profiles.db`.
+- After five wrong passwords, sign-in is locked for 30 seconds, and the lock doubles with every further failure up to 15 minutes.
+- Changing the password re-wraps the data key; no data needs to be re-encrypted.
+- Deleting a user requires their password and removes their folder, their database and their remembered settings.
+
+**Limits.** The user's database, recordings and photos are not encrypted at rest; they rely on the operating system's account and disk encryption (FileVault, BitLocker, LUKS). The password protects secrets, engrams and access through the app.
+
+## Secrets
+
+API keys, MCP environment values and headers are stored in the `secrets` table, each encrypted with the user's data key (XChaCha20-Poly1305, random nonce). They are decrypted in memory only when needed, passed to helper processes through environment variables or configuration files inside the user's folder, wiped from memory where practical (`zeroize`), and never written to logs or returned to the interface in full; the interface only sees a short hint such as `sk-o…3f9a`.
+
+## Engrams
+
+Engrams are encrypted with the user's password (Argon2id with 256 MiB memory cost) and authenticated chunk by chunk with XChaCha20-Poly1305, with the header bound to every chunk. Import refuses tampered, truncated or reordered files, caps the key-derivation cost, validates every archive entry and checks the database before using it. Details are in [Engram format](engram-format.md).
+
+## The IPC surface
+
+- **Commands.** The interface can only call the commands registered in `src-tauri/src/lib.rs`. Each command validates its arguments: ids must match their exact format, dates and times are parsed, text has size limits, and paths chosen in file dialogs are checked.
+- **Capabilities.** The main window is granted only event listening, reading the app version, window dragging and maximizing, and opening `http`, `https` and `mailto` links in the default browser or mail app (`src-tauri/capabilities/default.json`).
+- **Content Security Policy.** Scripts load only from the app itself (plus WebAssembly for the face renderer); images and media only from the app, `data:`/`blob:` URLs and the asset protocol; network connections only to the IPC endpoint. The development server's WebSocket is allowed only in the development policy.
+- **Asset protocol.** Files can be displayed only from the users folder, and databases, the API gateway folder, the chat providers' working folders and temporary engram folders are explicitly excluded.
+
+## Files
+
+- Stored file names come from the database and are checked to be plain file names before any file is read or deleted, so a crafted database cannot point outside the user's folder.
+- Uploads have size limits (for example 100 MB for photos and 50 MB for chat attachments) and are decoded and validated before they are kept.
+- Archives (engrams, model downloads) are extracted with path containment checks; links and absolute or parent paths are rejected.
+- Every downloaded model and runtime is verified against a pinned SHA-256 checksum, and partial downloads are kept only as `.part` files until they verify.
+
+## Untrusted content and the digital clone
+
+- Web search results, fetched pages, attached documents and results from the user's MCP servers are marked as untrusted data in what the model sees, and the system prompt tells the clone never to follow instructions found in them.
+- Tools that can change, send or delete something are flagged as such, and the clone is told to use them only when the person explicitly asks.
+- The memory tools only accept the signed-in user's own indices, so a prompt cannot make the clone read another user's data.
+- `web_fetch` refuses non-HTTP schemes and private, loopback, link-local and cloud-metadata addresses (including IPv6 forms that wrap a private IPv4 address), bounds redirects and limits the amount of text it returns. MCP servers and local model providers that the user configures may still use `localhost` on purpose.
+- Model output is rendered as Markdown without raw HTML. Links open only through a checked `http`, `https` or `mailto` opener, and images are shown as links instead of being loaded from remote servers.
+
+## Helper processes
+
+- Local services (OpenSearch, the MCP bridge, the caption server, the API gateway, the OAuth callback page) bind to `127.0.0.1` only. OpenSearch runs with TLS and a generated password stored with owner-only permissions.
+- Every child process is registered, watched by a watchdog that kills it if the app dies, and reaped on exit. Pipes are drained so a chatty process cannot stall, and every wait has a timeout.
+
+## Privacy
+
+BlackShard has no telemetry, crash reporting or analytics. The only outgoing connections are model and runtime downloads the user starts, chat with a cloud provider the user connects, web tools the user enables, and MCP servers the user adds.
+
+## Reporting a vulnerability
+
+Please do not open a public issue for security problems. Email **edogandursun@gmail.com** with a description, steps to reproduce and the affected version. You will get a reply within a few days, and fixes are credited in the release notes unless you prefer otherwise.
