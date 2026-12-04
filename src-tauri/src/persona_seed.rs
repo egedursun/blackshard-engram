@@ -157,3 +157,14 @@ fn seed_persona_001() {
     state.sign_out().unwrap();
     println!("seeded {NAME} ({}) into {}: {stored_answers} answers, {stored_memories} memories", profile.id, data_dir.display());
 }
+
+#[test]
+#[ignore]
+fn verify_persona_001_login() {
+    let state = AppState::open(dev_data_dir()).unwrap();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    let profile = state.list_profiles().unwrap().into_iter().find(|p| p.display_name == NAME).expect("persona exists");
+    state.sign_in(&profile.id, PERSONA_PASSWORD, now).expect("persona password works");
+    state.sign_out().unwrap();
+    println!("login ok for {NAME}");
+}
