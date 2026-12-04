@@ -74,6 +74,7 @@
       "deb": {
         "section": "utils",
         "depends": [
+          "libc6 (>= 2.39)",
           "libwebkit2gtk-4.1-0",
           "libgtk-3-0",
           "gstreamer1.0-plugins-base",
@@ -82,6 +83,7 @@
       },
       "rpm": {
         "depends": [
+          "glibc >= 2.39",
           "webkit2gtk4.1",
           "gtk3",
           "gstreamer1-plugins-base",
