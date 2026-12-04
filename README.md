@@ -379,6 +379,7 @@ brew install cmake
 
 - Visual Studio Build Tools with the "Desktop development with C++" workload
 - `winget install Kitware.CMake LLVM.LLVM Git.Git Python.Python.3.12`
+- The static zlib from [vcpkg](https://vcpkg.io): `vcpkg install zlib:x64-windows-static-md`, with `VCPKG_ROOT` set to your vcpkg folder.
 - Run the build scripts from Git Bash.
 </details>
 
