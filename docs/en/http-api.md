@@ -1,0 +1,256 @@
+# OpenAI-compatible API and MCP
+
+BlackShard can open your digital clone to other apps in two ways, from one local server that uses the same address and the same keys:
+
+- **OpenAI-compatible API.** An HTTP API in the OpenAI Chat Completions format. Any OpenAI-compatible client can talk to it: Open WebUI, LibreChat, the official OpenAI SDKs, LangChain, or your own scripts. The clone itself answers, exactly as in the app's chat: same system prompt, same memory, same tools and same model.
+- **MCP server.** A [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`. An AI tool such as Claude Code, Claude Desktop, Cursor, VS Code or Codex connects to the engram, learns who the person is and how to search their memory, and writes the answers with its own model. See [MCP server](#mcp-server).
+
+## Turning it on
+
+1. Open **Chat**, then **Chat settings → API & MCP**.
+2. Turn on **Turn on the server**, and under **Services** choose the **OpenAI-compatible API**, the **MCP server** or both.
+3. Create a key under **Keys** and copy it. A key is shown only once.
+4. Use the addresses shown on the tab: by default `http://127.0.0.1:7731/v1` with the model name `blackshard` for the API, and `http://127.0.0.1:7731/mcp` for MCP. The **How to connect** section has ready-made examples for each client.
+
+The server runs while you are signed in. It stops when you sign out, switch users or close the app, and starts again the next time you sign in with the API turned on.
+
+### Which models can serve the clone
+
+The OpenAI-compatible API works only when the chat model is an **API key** or a **local model** (Chat settings → Model). Claude and ChatGPT **subscriptions** cannot be opened to other apps: their terms allow use only by the subscriber in the official clients. While a subscription is selected, the server stays up but refuses API requests with `409 subscription_provider`, and the tab explains how to fix it. MCP is not affected: there the connected tool's own model writes the answers.
+
+### Settings
+
+| Setting | Default | Notes |
+|---|---|---|
+| Port | `7731` | Any port from 1024 to 65535. |
+| Allow access from your local network | Off | When on, the server also listens on your network address, which the tab shows. Every request still needs a key. Only use it on networks you trust. |
+| OpenAI-compatible API | On | Serves `/v1/models` and `/v1/chat/completions`. |
+| MCP server | On | Serves `/mcp`. |
+| The connected AI | Becomes the person | For MCP: whether the connected AI becomes the person or tells about them. See [Modes](#modes). |
+
+## Authentication
+
+Send the key as a bearer token:
+
+```
+Authorization: Bearer bsk_…
+```
+
+Keys belong to the signed-in user and work for both the API and MCP. Create one per app so you can revoke them independently. BlackShard stores only a SHA-256 fingerprint of each key; revoking a key takes effect on the next request.
+
+Each key can also have:
+
+- **Active for:** 7, 30, 60 or 90 days, 1 year, or no expiry. After that, requests get `401 expired_api_key`. You can extend a key at any time with **Edit**; an expired key can be given a new period the same way.
+- **Request limit:** the most requests per minute, from 1 to 10,000, or unlimited. Over the limit, requests get `429 rate_limit_exceeded` with a `Retry-After` header. The window slides over the last 60 seconds and each key has its own. For the API, every chat completion counts and `/v1/models` doesn't. For MCP, only `tools/call`, `prompts/get` and `resources/read` count; connecting, listing and pings never do.
+
+## Endpoints
+
+### `GET /v1/models`
+
+Returns the single model the server offers.
+
+```json
+{ "object": "list", "data": [{ "id": "blackshard", "object": "model", "created": 1764900000, "owned_by": "blackshard" }] }
+```
+
+### `POST /v1/chat/completions`
+
+Takes an OpenAI Chat Completions request and answers as your digital clone.
+
+```bash
+curl http://127.0.0.1:7731/v1/chat/completions \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "blackshard",
+    "messages": [
+      {"role": "user", "content": "Tell me about your childhood."}
+    ]
+  }'
+```
+
+#### Messages
+
+- `user` and `assistant` messages form the conversation. The last message must come from the user.
+- Content may be a string or an array of parts. Text parts are joined. Image parts must be base64 data URLs (`data:image/png;base64,…`) in JPEG, PNG, WebP or GIF, at most 25 MB each and 10 per message. Remote image URLs are refused.
+- `system`, `developer` and `tool` messages are ignored. The clone always uses its own system prompt and personality.
+- Each request is independent. Conversations held through the API are not saved in the app's chat history.
+
+#### Parameters
+
+| Parameter | Behaviour |
+|---|---|
+| `model` | Any string; `blackshard` is recommended. |
+| `stream` | `true` streams the answer as server-sent events. |
+| `stream_options.include_usage` | Adds a final chunk with token usage. |
+| `tool_choice` | `"none"` turns off web, document and MCP tools for this request; memory stays on. `"auto"`, `"required"` and objects use the tools enabled in the app. |
+| `reasoning_effort` | `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Applied only if the model supports it. |
+| `max_completion_tokens`, `max_tokens` | Caps the length of each model response, up to the app's limit of 8,192 tokens. |
+| `temperature` (0–2), `top_p` (0–1), `presence_penalty` and `frequency_penalty` (−2–2), `seed`, `stop` (up to 4), `logit_bias` | Passed to the model. If the model refuses one of them, the request is retried once without them. |
+| `tools`, `parallel_tool_calls`, `user`, `metadata`, `store` | Ignored. The clone runs its own tools inside BlackShard. |
+| `n` other than 1, `logprobs`, `top_logprobs`, `response_format` other than text | Refused with `400 unsupported_parameter`. |
+
+Tools enabled or disabled under **Chat settings → Tools** apply to API requests too. A request can turn tools off, but it can never turn on a tool that is off in the app.
+
+#### Response
+
+```json
+{
+  "id": "chatcmpl-…",
+  "object": "chat.completion",
+  "created": 1764900000,
+  "model": "blackshard",
+  "choices": [{ "index": 0, "message": { "role": "assistant", "content": "…" }, "logprobs": null, "finish_reason": "stop" }],
+  "usage": { "prompt_tokens": 2310, "completion_tokens": 182, "total_tokens": 2492 }
+}
+```
+
+Usage is the total across every model call the clone made while researching its answer.
+
+#### Streaming
+
+With `"stream": true` the response is `text/event-stream`:
+
+1. A first chunk with `{"role": "assistant", "content": ""}`.
+2. Content chunks with `{"content": "…"}`.
+3. A chunk with an empty delta and `"finish_reason": "stop"`.
+4. With `include_usage`, a chunk with empty `choices` and `usage`.
+5. `data: [DONE]`.
+
+The clone searches its memory before it answers, so the first content can take a few seconds. Comment lines (`: keep-alive`) are sent every 10 seconds in the meantime; OpenAI clients ignore them. If the client disconnects, BlackShard stops the model.
+
+### How the answer is produced
+
+The clone works the same way as in the app: it searches its memory, may look at photos, read documents or use other tools, and then answers. Only the final answer is returned. Notes the model writes between tool calls are not sent to the client.
+
+## MCP server
+
+`POST /mcp` speaks the MCP [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) transport. It is stateless: every request is answered on its own with a JSON body, and no session is needed. Every request needs a key, as above.
+
+### What it offers
+
+| Kind | Name | Contents |
+|---|---|---|
+| Instructions | Sent on `initialize` | The person's identity and how to use the memory, depending on the [mode](#modes). |
+| Tool | `become_persona` | The full identity and the rules for speaking as the person: the same system prompt the app's chat uses. Read-only. |
+| Tools | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Search the written memory (answers, memories, writings, experiences). They work only on the person's own indices. |
+| Tools | `search_photos`, `view_photos` | Find photos by what they show and look at them. |
+| Prompt | `persona` | "Talk to …": the full identity as a message, for clients that support prompts. |
+| Resources | `blackshard://persona`, `blackshard://profile` | The full identity as Markdown, and basic facts as JSON. |
+
+Everything is read-only. The memory tools that could list other users' indices are not offered.
+
+### Modes
+
+- **Becomes the person.** The instructions are the app's full chat prompt with a short introduction: the connected AI speaks in the first person, in the person's voice and from memory, from the start of the conversation.
+- **Tells about the person.** The connected AI stays itself and answers questions about the person in the third person, writes about them and finds their memories and photos. The instructions carry the same research rules as the chat prompt. It becomes the person only when the user asks, by calling `become_persona`.
+
+Clients that don't show server instructions to their model still get everything through `become_persona`, whose description asks the model to call it before speaking as the person.
+
+### Connecting clients
+
+The tab shows each example with your address and the person's name filled in.
+
+- **Claude Code:** `claude mcp add --transport http <name> http://127.0.0.1:7731/mcp --header "Authorization: Bearer YOUR_KEY"`
+- **Cursor** (`~/.cursor/mcp.json`) and **VS Code** (`.vscode/mcp.json`): an HTTP server with `url` and an `Authorization` header.
+- **Claude Desktop and Codex**, which start MCP servers as local commands: the BlackShard app itself acts as the bridge. The command is the BlackShard executable with the argument `mcp`, and two environment variables:
+
+| Variable | Value |
+|---|---|
+| `BLACKSHARD_API_KEY` | A key created on the tab. |
+| `BLACKSHARD_MCP_URL` | Optional; defaults to `http://127.0.0.1:7731/mcp`. |
+
+The bridge reads JSON-RPC messages from standard input and writes the answers to standard output. BlackShard must be open and signed in. If it isn't, or the key is wrong, every request gets a clear JSON-RPC error.
+
+## Errors
+
+Errors use the OpenAI format:
+
+```json
+{ "error": { "message": "…", "type": "invalid_request_error", "param": null, "code": "invalid_api_key" } }
+```
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `message_too_long`, `too_many_images`, `invalid_message`, `invalid_role` | The request body is malformed. |
+| 400 | `invalid_parameter` | A parameter has an invalid value. |
+| 400 | `unsupported_parameter` | The parameter is not supported (see above). |
+| 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_too_large` | An image could not be used. |
+| 401 | `invalid_api_key` | The key is missing, wrong or revoked. |
+| 401 | `expired_api_key` | The key's active period has ended. |
+| 403 | | A browser request came from a site other than this computer (MCP). |
+| 429 | `rate_limit_exceeded` | The key's request limit was reached; `Retry-After` says how many seconds to wait. |
+| 404 | `not_found` | Unknown endpoint. |
+| 409 | `subscription_provider` | The chat model is a subscription; choose an API or local model. |
+| 502 | `model_error` | The model failed or returned an error. In a stream, the error is sent as a final event before `[DONE]`. |
+| 503 | `unavailable` | The owner is signed out, the memory index is not ready, or the model connection is not ready. |
+
+Messages are written in the app's current language.
+
+## Limits
+
+- Up to 4 requests run at the same time; others wait their turn.
+- Request bodies can be up to 64 MB.
+- Messages can be up to 100,000 characters.
+
+## Security
+
+- By default the server listens only on `127.0.0.1`, so only programs on this computer can reach it.
+- Keys are 192-bit random values. Only their SHA-256 fingerprints are stored, in the user's database, and they are compared in constant time. Keys can expire and carry a request limit.
+- The MCP server refuses browser requests from other sites, and accepts only local host names unless local network access is on.
+- The server serves only the signed-in user's clone and stops when that user signs out.
+- Requests cannot change BlackShard's settings, entries or chats; they only produce answers. Tools you have turned on, such as your own MCP servers, can be used by the clone during a request, exactly as in the app's chat. Send `tool_choice: "none"` or turn a tool off in the app to prevent that.
+- With local network access on, anyone on the network who has a key can talk to your clone. Turn it on only on networks you trust, and revoke keys you no longer use.
+
+## Using it from code
+
+### Python
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://127.0.0.1:7731/v1",
+    api_key="YOUR_KEY",
+)
+reply = client.chat.completions.create(
+    model="blackshard",
+    messages=[
+        {"role": "user", "content": "Tell me about your childhood."},
+    ],
+)
+print(reply.choices[0].message.content)
+```
+
+### JavaScript
+
+```js
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "http://127.0.0.1:7731/v1",
+  apiKey: "YOUR_KEY",
+});
+const stream = await client.chat.completions.create({
+  model: "blackshard",
+  stream: true,
+  messages: [{ role: "user", content: "Tell me about your childhood." }],
+});
+for await (const chunk of stream) {
+  process.stdout.write(chunk.choices[0]?.delta?.content ?? "");
+}
+```
+
+### Open WebUI
+
+1. Go to **Admin settings → Connections → OpenAI API** and add a connection.
+2. Enter the base URL from the tab and your key.
+3. Choose **blackshard** in the model picker.
+
+If Open WebUI runs in Docker, use `http://host.docker.internal:7731/v1` as the base URL on macOS and Windows. On Linux, turn on local network access and use the network address the tab shows.
+
+## Related documents
+
+- [Security](security.md)
+- [AI pipeline](ai-pipeline.md)
+- [IPC API](ipc-api.md): the commands the app's interface uses to manage the server (`serve_status`, `serve_configure`, `serve_key_create`, `serve_key_update`, `serve_key_revoke`)

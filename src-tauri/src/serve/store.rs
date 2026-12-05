@@ -1,0 +1,292 @@
+use chacha20poly1305::aead::{rand_core::RngCore, OsRng};
+use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::error::{AppError, AppResult};
+
+const CONFIG_KEY: &str = "serve.config";
+const KEYS_KEY: &str = "serve.keys";
+pub const DEFAULT_PORT: u16 = 7731;
+pub const MAX_KEYS: usize = 50;
+const KEY_PREFIX: &str = "bsk_";
+const MAX_NAME_CHARS: usize = 60;
+pub const MAX_RATE_LIMIT: u32 = 10_000;
+const MINUTE_MS: i64 = 60_000;
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum McpMode {
+    #[default]
+    Persona,
+    Narrator,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Config {
+    pub enabled: bool,
+    pub port: u16,
+    pub lan: bool,
+    pub openai: bool,
+    pub mcp: bool,
+    pub mcp_mode: McpMode,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self { enabled: false, port: DEFAULT_PORT, lan: false, openai: true, mcp: true, mcp_mode: McpMode::Persona }
+    }
+}
+
+impl Config {
+    pub fn validate(self) -> AppResult<Self> {
+        if self.port < 1024 {
+            return Err(AppError::Validation(crate::t!("core.serve.port_range")));
+        }
+        Ok(self)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredKey {
+    id: String,
+    name: String,
+    hash: String,
+    hint: String,
+    created_at: i64,
+    last_used_at: Option<i64>,
+    #[serde(default)]
+    expires_at: Option<i64>,
+    #[serde(default)]
+    rate_limit: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyLimits {
+    pub rate_limit: Option<u32>,
+    pub expires_at: Option<i64>,
+}
+
+impl KeyLimits {
+    fn validate(self, now: i64) -> AppResult<Self> {
+        if self.rate_limit.is_some_and(|r| r == 0 || r > MAX_RATE_LIMIT) {
+            return Err(AppError::Validation(crate::t!("core.serve.rate_limit_range", max = MAX_RATE_LIMIT)));
+        }
+        if self.expires_at.is_some_and(|t| t <= now) {
+            return Err(AppError::Validation(crate::t!("core.serve.expiry_past")));
+        }
+        Ok(self)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyView {
+    pub id: String,
+    pub name: String,
+    pub hint: String,
+    pub created_at: i64,
+    pub last_used_at: Option<i64>,
+    pub expires_at: Option<i64>,
+    pub rate_limit: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Access {
+    Denied,
+    Expired,
+    Granted { id: String, rate_limit: Option<u32> },
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedKey {
+    pub key: KeyView,
+    pub secret: String,
+}
+
+fn hash(secret: &str) -> String {
+    hex::encode(Sha256::digest(secret.as_bytes()))
+}
+
+fn same(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+fn view(k: &StoredKey) -> KeyView {
+    KeyView { id: k.id.clone(), name: k.name.clone(), hint: k.hint.clone(), created_at: k.created_at, last_used_at: k.last_used_at, expires_at: k.expires_at, rate_limit: k.rate_limit }
+}
+
+pub fn load_config(conn: &Connection) -> AppResult<Config> {
+    let raw = crate::db::get_setting(conn, CONFIG_KEY)?;
+    Ok(raw.and_then(|r| serde_json::from_str::<Config>(&r).ok()).and_then(|c| c.validate().ok()).unwrap_or_default())
+}
+
+pub fn save_config(conn: &Connection, config: Config) -> AppResult<Config> {
+    let config = config.validate()?;
+    crate::db::set_setting(conn, CONFIG_KEY, &serde_json::to_string(&config).map_err(|e| AppError::Internal(e.to_string()))?)?;
+    Ok(config)
+}
+
+fn load_keys(conn: &Connection) -> AppResult<Vec<StoredKey>> {
+    let raw = crate::db::get_setting(conn, KEYS_KEY)?;
+    Ok(raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default())
+}
+
+fn save_keys(conn: &Connection, keys: &[StoredKey]) -> AppResult<()> {
+    crate::db::set_setting(conn, KEYS_KEY, &serde_json::to_string(keys).map_err(|e| AppError::Internal(e.to_string()))?)
+}
+
+pub fn list_keys(conn: &Connection) -> AppResult<Vec<KeyView>> {
+    Ok(load_keys(conn)?.iter().map(view).collect())
+}
+
+pub fn create_key(conn: &Connection, name: &str, limits: KeyLimits, now: i64) -> AppResult<CreatedKey> {
+    let limits = limits.validate(now)?;
+    let name: String = name.trim().chars().filter(|c| !c.is_control()).collect();
+    if name.is_empty() {
+        return Err(AppError::Validation(crate::t!("core.serve.key_name_required")));
+    }
+    if name.chars().count() > MAX_NAME_CHARS {
+        return Err(AppError::Validation(crate::t!("core.serve.key_name_too_long", max = MAX_NAME_CHARS)));
+    }
+    let mut keys = load_keys(conn)?;
+    if keys.len() >= MAX_KEYS {
+        return Err(AppError::Validation(crate::t!("core.serve.too_many_keys", max = MAX_KEYS)));
+    }
+    let mut raw = [0u8; 24];
+    OsRng.fill_bytes(&mut raw);
+    let secret = format!("{KEY_PREFIX}{}", hex::encode(raw));
+    let hint = format!("{KEY_PREFIX}…{}", &secret[secret.len() - 4..]);
+    let stored = StoredKey { id: crate::chat::store::new_id(), name, hash: hash(&secret), hint, created_at: now, last_used_at: None, expires_at: limits.expires_at, rate_limit: limits.rate_limit };
+    keys.push(stored.clone());
+    save_keys(conn, &keys)?;
+    Ok(CreatedKey { key: view(&stored), secret })
+}
+
+pub fn update_key(conn: &Connection, id: &str, limits: KeyLimits, now: i64) -> AppResult<KeyView> {
+    let limits = limits.validate(now)?;
+    let mut keys = load_keys(conn)?;
+    let key = keys.iter_mut().find(|k| k.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.serve.key_not_found")))?;
+    key.rate_limit = limits.rate_limit;
+    key.expires_at = limits.expires_at;
+    let updated = view(key);
+    save_keys(conn, &keys)?;
+    Ok(updated)
+}
+
+pub fn revoke_key(conn: &Connection, id: &str) -> AppResult<Vec<KeyView>> {
+    let mut keys = load_keys(conn)?;
+    let before = keys.len();
+    keys.retain(|k| k.id != id);
+    if keys.len() == before {
+        return Err(AppError::Validation(crate::t!("core.serve.key_not_found")));
+    }
+    save_keys(conn, &keys)?;
+    Ok(keys.iter().map(view).collect())
+}
+
+pub fn authorize(conn: &Connection, secret: &str, now: i64) -> AppResult<Access> {
+    if !secret.starts_with(KEY_PREFIX) {
+        return Ok(Access::Denied);
+    }
+    let presented = hash(secret);
+    let mut keys = load_keys(conn)?;
+    let Some(key) = keys.iter_mut().find(|k| same(k.hash.as_bytes(), presented.as_bytes())) else { return Ok(Access::Denied) };
+    if key.expires_at.is_some_and(|t| now >= t) {
+        return Ok(Access::Expired);
+    }
+    let access = Access::Granted { id: key.id.clone(), rate_limit: key.rate_limit };
+    if key.last_used_at.is_none_or(|t| now - t > MINUTE_MS) {
+        key.last_used_at = Some(now);
+        save_keys(conn, &keys)?;
+    }
+    Ok(access)
+}
+
+#[derive(Default)]
+pub struct Limiter(std::sync::Mutex<std::collections::HashMap<String, std::collections::VecDeque<i64>>>);
+
+impl Limiter {
+    pub fn admit(&self, id: &str, limit: u32, cost: usize, now: i64) -> Result<(), u64> {
+        if cost == 0 {
+            return Ok(());
+        }
+        let mut map = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let window = map.entry(id.to_string()).or_default();
+        while window.front().is_some_and(|t| now - t >= MINUTE_MS) {
+            window.pop_front();
+        }
+        if window.len() + cost > limit as usize {
+            let oldest = window.front().copied().unwrap_or(now);
+            return Err(((MINUTE_MS - (now - oldest)).max(0) as u64).div_ceil(1000).max(1));
+        }
+        window.extend(std::iter::repeat_n(now, cost));
+        Ok(())
+    }
+
+    pub fn clear(&self) {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_are_stored_hashed_and_revocable() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)").unwrap();
+        let created = create_key(&conn, "  Open WebUI ", KeyLimits::default(), 1).unwrap();
+        assert!(created.secret.starts_with("bsk_") && created.secret.len() == 52);
+        assert_eq!(created.key.name, "Open WebUI");
+        assert!(!crate::db::get_setting(&conn, KEYS_KEY).unwrap().unwrap().contains(&created.secret), "the secret itself must never be stored");
+        assert_eq!(authorize(&conn, &created.secret, 2).unwrap(), Access::Granted { id: created.key.id.clone(), rate_limit: None });
+        assert_eq!(authorize(&conn, "bsk_000000000000000000000000000000000000000000000000", 2).unwrap(), Access::Denied);
+        assert_eq!(authorize(&conn, "sk-something", 2).unwrap(), Access::Denied);
+        assert_eq!(list_keys(&conn).unwrap()[0].last_used_at, Some(2));
+        revoke_key(&conn, &created.key.id).unwrap();
+        assert_eq!(authorize(&conn, &created.secret, 3).unwrap(), Access::Denied);
+        assert!(create_key(&conn, "   ", KeyLimits::default(), 4).is_err());
+        assert!(save_config(&conn, Config { enabled: true, port: 80, ..Config::default() }).is_err());
+        assert_eq!(load_config(&conn).unwrap(), Config::default());
+        crate::db::set_setting(&conn, CONFIG_KEY, r#"{"enabled":true,"port":7800,"lan":false}"#).unwrap();
+        let old = load_config(&conn).unwrap();
+        assert!(old.enabled && old.port == 7800 && old.openai && old.mcp && old.mcp_mode == McpMode::Persona, "settings saved before MCP existed must keep working");
+    }
+
+    #[test]
+    fn keys_can_expire_and_carry_a_rate_limit() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)").unwrap();
+        assert!(create_key(&conn, "x", KeyLimits { rate_limit: Some(0), expires_at: None }, 10).is_err());
+        assert!(create_key(&conn, "x", KeyLimits { rate_limit: Some(MAX_RATE_LIMIT + 1), expires_at: None }, 10).is_err());
+        assert!(create_key(&conn, "x", KeyLimits { rate_limit: None, expires_at: Some(10) }, 10).is_err());
+        let created = create_key(&conn, "Script", KeyLimits { rate_limit: Some(2), expires_at: Some(1_000) }, 10).unwrap();
+        assert_eq!((created.key.rate_limit, created.key.expires_at), (Some(2), Some(1_000)));
+        assert!(matches!(authorize(&conn, &created.secret, 999).unwrap(), Access::Granted { rate_limit: Some(2), .. }));
+        assert_eq!(authorize(&conn, &created.secret, 1_000).unwrap(), Access::Expired);
+        let updated = update_key(&conn, &created.key.id, KeyLimits { rate_limit: None, expires_at: None }, 2_000).unwrap();
+        assert_eq!((updated.rate_limit, updated.expires_at), (None, None));
+        assert!(matches!(authorize(&conn, &created.secret, 5_000).unwrap(), Access::Granted { rate_limit: None, .. }));
+        assert!(update_key(&conn, "missing", KeyLimits::default(), 1).is_err());
+        crate::db::set_setting(&conn, KEYS_KEY, r#"[{"id":"a","name":"Old","hash":"00","hint":"bsk_…0000","createdAt":1,"lastUsedAt":null}]"#).unwrap();
+        assert_eq!(list_keys(&conn).unwrap()[0].rate_limit, None, "keys saved before limits existed must keep working");
+    }
+
+    #[test]
+    fn the_rate_limiter_uses_a_sliding_minute() {
+        let limiter = Limiter::default();
+        assert!(limiter.admit("k", 2, 1, 0).is_ok());
+        assert!(limiter.admit("k", 2, 1, 10_000).is_ok());
+        assert_eq!(limiter.admit("k", 2, 1, 20_000), Err(40));
+        assert!(limiter.admit("other", 2, 1, 20_000).is_ok(), "limits are per key");
+        assert!(limiter.admit("k", 2, 0, 20_000).is_ok(), "free requests are never limited");
+        assert!(limiter.admit("k", 2, 1, 60_000).is_ok(), "the oldest request left the window");
+        assert!(limiter.admit("k", 2, 3, 200_000).is_err(), "a batch larger than the limit is refused");
+    }
+}

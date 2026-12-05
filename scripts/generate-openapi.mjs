@@ -6,7 +6,7 @@ import ts from "typescript";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API_DIR = join(ROOT, "src/lib/api");
 const OUT = join(ROOT, "docs/api/openapi.yaml");
-const MODULES = ["profiles", "entries", "photos", "writings", "voice", "face", "chat", "tools", "experiences", "search", "engram"];
+const MODULES = ["profiles", "entries", "photos", "writings", "voice", "face", "chat", "tools", "serve", "experiences", "search", "engram"];
 const TAGS = {
   profiles: ["Users", "Users, sign-in, passwords and language."],
   entries: ["Answers and memories", "Recordings, transcription and text for interview answers and dated memories."],
@@ -16,6 +16,7 @@ const TAGS = {
   face: ["Face clone", "Face engine installation, face clone creation and facial animation tracks."],
   chat: ["Chat", "Chat sessions with the digital clone, providers, connections and settings."],
   tools: ["Tools", "Built-in and MCP tool servers the digital clone can use."],
+  serve: ["OpenAI-compatible API", "The local server that offers the digital clone to other apps, and its keys. The HTTP API itself is described in docs/en/http-api.md."],
   experiences: ["Experiences", "Imported conversations, transcription, speakers and people."],
   search: ["Memory index", "Status and maintenance of the local memory index."],
   engram: ["Engram and brain", "Encrypted export and import, brain statistics and model downloads."],

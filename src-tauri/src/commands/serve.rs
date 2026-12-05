@@ -1,0 +1,43 @@
+use tauri::State;
+
+use super::common::now_ms;
+use crate::error::AppResult;
+use crate::serve::{store, Config, CreatedKey, KeyLimits, KeyView, Status};
+use crate::state::AppState;
+
+#[tauri::command]
+pub async fn serve_status(state: State<'_, AppState>) -> AppResult<Status> {
+    state.serve.status(&state)
+}
+
+#[tauri::command]
+pub async fn serve_configure(state: State<'_, AppState>, config: Config) -> AppResult<Status> {
+    let data = state.active_data()?;
+    {
+        let conn = data.conn()?;
+        store::save_config(&conn, config)?;
+    }
+    let _ = state.serve.sync(&state).await;
+    state.serve.status(&state)
+}
+
+#[tauri::command]
+pub async fn serve_key_create(state: State<'_, AppState>, name: String, limits: Option<KeyLimits>) -> AppResult<CreatedKey> {
+    let data = state.active_data()?;
+    let conn = data.conn()?;
+    store::create_key(&conn, &name, limits.unwrap_or_default(), now_ms())
+}
+
+#[tauri::command]
+pub async fn serve_key_update(state: State<'_, AppState>, id: String, limits: KeyLimits) -> AppResult<KeyView> {
+    let data = state.active_data()?;
+    let conn = data.conn()?;
+    store::update_key(&conn, &id, limits, now_ms())
+}
+
+#[tauri::command]
+pub async fn serve_key_revoke(state: State<'_, AppState>, id: String) -> AppResult<Vec<KeyView>> {
+    let data = state.active_data()?;
+    let conn = data.conn()?;
+    store::revoke_key(&conn, &id)
+}

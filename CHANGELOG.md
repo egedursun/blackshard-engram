@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
+### Added
+
+- OpenAI-compatible API that offers your digital clone to other apps (Open WebUI, LibreChat, OpenAI SDKs and others). It supports streaming, images, `tool_choice: "none"`, `reasoning_effort`, `max_tokens` and sampling parameters, and refuses subscriptions, whose terms forbid sharing.
+- MCP server that connects AI tools such as Claude Code, Claude Desktop, Cursor, VS Code and Codex to the engram. The connected AI either becomes the person, with the same prompt as the chat, or tells about them. It offers the identity as instructions, a tool, a prompt and a resource, plus the read-only memory and photo tools. Clients that only start local commands use the app itself as a bridge (`blackshard mcp`).
+- Both are set up in Chat settings → API & MCP: on/off per service, port, optional local network access, revocable keys with an active period and a per-minute request limit, live activity, and ready-made examples for each client. See [OpenAI-compatible API and MCP](docs/en/http-api.md).
+
+### Fixed
+
+- Local OpenAI-compatible servers that need no API key, such as LM Studio, no longer fail with "no keys found".
+- Development builds no longer store weaker password protection under the production label, which could make a correct password fail.
+
 ## [0.1.0] - 2026-12-04
 
 The first public release.
@@ -27,5 +40,6 @@ The first public release.
 - Pausable, resumable model downloads with checksum verification and a free disk space check.
 - Installers for macOS (Apple Silicon), Windows (x64) and Linux (x64).
 
-[Unreleased]: https://github.com/egedursun/blackshard-engram/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/egedursun/blackshard-engram/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/egedursun/blackshard-engram/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/egedursun/blackshard-engram/releases/tag/v0.1.0

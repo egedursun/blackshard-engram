@@ -302,6 +302,7 @@ All photos in one place, with tabs for each section, filters, sorting and a full
 - Attach documents and images to a message.
 - Turn on read-aloud to hear replies in your voice clone.
 - Optional tools: internet search, web page reading and your own MCP servers.
+- Open your clone to other apps and AI tools through an OpenAI-compatible API and an MCP server (Chat settings → API & MCP).
 </details>
 
 <details>
@@ -332,6 +333,15 @@ Change your date of birth, language and password, export your engram, or sign ou
 | Local model | Ollama, vLLM, SGLang or any OpenAI-compatible server; nothing leaves your computer |
 
 API keys are stored per user and encrypted with that user's password. In the chat settings you can also choose the model and reasoning effort, how deeply your clone searches its memory, and which tools it may use: internet search, web page reading, and your own [MCP](https://modelcontextprotocol.io) servers (local commands or remote URLs, including ones that need sign-in). Tools that can change or send something are clearly marked.
+
+### OpenAI-compatible API and MCP
+
+Turn on the local server in **Chat settings → API & MCP**, create a key, and open your clone in two ways:
+
+- **OpenAI-compatible API:** point Open WebUI, LibreChat, the OpenAI SDKs or your own scripts at `http://127.0.0.1:7731/v1` with the model `blackshard`. The clone answers itself with the same memory, tools and model as the chat. It works with API keys and local models, not with subscriptions, whose terms forbid sharing.
+- **MCP server:** connect Claude Code, Claude Desktop, Cursor, VS Code or Codex to `http://127.0.0.1:7731/mcp`. The connected AI either becomes the person, using the same prompt as the chat, or stays itself and tells about them from their memory. Claude Desktop and Codex use the app itself as a bridge (`blackshard mcp`).
+
+Every key can have an active period (7 days to 1 year, or no expiry) and a per-minute request limit. The server is read-only and listens only on your computer unless you allow your local network. See [OpenAI-compatible API and MCP](docs/en/http-api.md).
 
 ## Engram: backup and transfer
 

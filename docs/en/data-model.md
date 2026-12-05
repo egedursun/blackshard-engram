@@ -93,7 +93,7 @@ The user's own speaker is stored with `is_self = 1`, never as a word. Labels suc
 
 | Table | Contents |
 |---|---|
-| `settings` | Key-value settings, such as chat settings and tool servers. |
+| `settings` | Key-value settings, such as chat settings, tool servers and the API server (`serve.config`: on or off, port, local network access, which services run and the MCP mode; `serve.keys`: key names, hints, SHA-256 fingerprints, active periods and request limits, never the keys themselves). |
 | `secrets` | API keys and other secrets, each encrypted with the user's data key (`nonce`, `ciphertext`). |
 | `search_index_state` | For each record in the memory index: its content hash, chunk count and when it was indexed. Lets the index sync only what changed. |
 | `photo_ai` | Per photo: the image embedding, the generated caption, the models that produced them, and failure counts. |

@@ -60,6 +60,13 @@ pub fn system_prompt(lang: Lang) -> &'static str {
     }
 }
 
+pub fn mcp_prompt(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Tr => include_str!("../prompts/mcp.tr.md"),
+        Lang::En => include_str!("../prompts/mcp.en.md"),
+    }
+}
+
 pub fn question_set(lang: Lang) -> &'static str {
     match lang {
         Lang::Tr => include_str!("../../src/data/question_set.json"),

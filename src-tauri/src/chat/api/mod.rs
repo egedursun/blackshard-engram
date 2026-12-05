@@ -8,7 +8,7 @@ use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
 
 pub use gateway::{ApiModel, Endpoint, Gateway, GatewayStatus};
-pub use turn::{map_effort, quick_title, run_turn, TurnSpec};
+pub use turn::{map_effort, quick_title, run_turn, TurnOptions, TurnSpec};
 
 const CONNECTIONS_KEY: &str = "chat.api.connections";
 
@@ -92,10 +92,10 @@ pub fn providers() -> Vec<ProviderInfo> {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Record {
-    kind: String,
-    base_url: Option<String>,
-    created_at: i64,
+pub(super) struct Record {
+    pub(super) kind: String,
+    pub(super) base_url: Option<String>,
+    pub(super) created_at: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -287,6 +287,7 @@ mod tests {
             tools: tools.clone(),
             max_turns: 6,
             context_tokens: 200_000,
+            options: Default::default(),
         };
         let mut events = Vec::new();
         let first = run_turn(spec("Adın ne? Tek cümle.", vec![]), CancellationToken::new(), |e| events.push(e)).await;

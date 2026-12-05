@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Blocks, Brain, Link2, Loader2, RotateCcw, Search, Volume2 } from "lucide-react";
+import { Blocks, Brain, Link2, Loader2, Network, RotateCcw, Search, Volume2 } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, toBackendError, type ChatSettings, type CodexModel } from "@/lib/api";
 import type { ChatConnections } from "@/lib/use-connections";
+import type { ServeState } from "@/lib/use-serve";
 import type { ToolsState } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -14,10 +15,11 @@ import { Toggle } from "@/components/chat/toggle";
 import { ToolsPanel } from "@/components/chat/tools/tools-panel";
 import { Field, Stepper } from "./fields";
 import { CLAUDE_MODELS, ModelTab } from "./model-tab";
+import { ServerTab } from "./server-tab";
 
 const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false };
 
-export type SettingsTab = "connection" | "model" | "tools" | "research" | "voice";
+export type SettingsTab = "connection" | "model" | "tools" | "research" | "voice" | "server";
 
 const TABS: { key: SettingsTab; icon: typeof Link2 }[] = [
   { key: "connection", icon: Link2 },
@@ -25,6 +27,7 @@ const TABS: { key: SettingsTab; icon: typeof Link2 }[] = [
   { key: "tools", icon: Blocks },
   { key: "research", icon: Search },
   { key: "voice", icon: Volume2 },
+  { key: "server", icon: Network },
 ];
 
 function same(a: ChatSettings, b: ChatSettings): boolean {
@@ -38,6 +41,7 @@ export function ChatSettingsDialog({
   onSaved,
   connections,
   tools,
+  serve,
   initialTab,
 }: {
   open: boolean;
@@ -46,6 +50,7 @@ export function ChatSettingsDialog({
   onSaved: (s: ChatSettings) => void;
   connections: ChatConnections;
   tools: ToolsState;
+  serve: ServeState;
   initialTab?: SettingsTab;
 }) {
   const [tab, setTab] = useState<SettingsTab>("connection");
@@ -96,7 +101,8 @@ export function ChatSettingsDialog({
   const dirty = !same(draft, settings ?? DEFAULT_SETTINGS);
   const providerReady = connections.isConnected(draft.provider);
   const invalid = draft.provider === "claude" && custom && !draft.model.trim();
-  const appliesLive = tab === "tools" || tab === "connection";
+  const appliesLive = tab === "tools" || tab === "connection" || tab === "server";
+  const serveStatus = serve.status;
 
   async function save() {
     if (invalid) return;
@@ -148,6 +154,7 @@ export function ChatSettingsDialog({
                   {item.key === "connection" && connections.ready && <span className={cn("size-1.5 shrink-0 rounded-full", connections.anyConnected ? "bg-success" : "bg-warning")} aria-hidden="true" />}
                   {item.key === "model" && connections.ready && !providerReady && <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />}
                   {item.key === "tools" && tools.servers && <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{tools.activeCount}</span>}
+                  {item.key === "server" && serveStatus?.config.enabled && <span className={cn("size-1.5 shrink-0 rounded-full", serveStatus.error ? "bg-destructive" : serveStatus.blocker ? "bg-warning" : serveStatus.running ? "bg-success" : "bg-muted-foreground/60")} aria-hidden="true" />}
                 </button>
               );
             })}
@@ -155,7 +162,7 @@ export function ChatSettingsDialog({
 
           <div className="flex min-h-0 flex-col">
             <div className="flex h-[60px] shrink-0 items-center border-b border-border/70 pr-16 pl-7">
-              <h2 className="truncate text-[15px] font-semibold text-foreground">{tab === "research" ? L.research.title : tab === "voice" ? L.voice.title : L.tabs[tab]}</h2>
+              <h2 className="truncate text-[15px] font-semibold text-foreground">{tab === "research" ? L.research.title : tab === "voice" ? L.voice.title : tab === "server" ? L.server.title : L.tabs[tab]}</h2>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-6 scrollbar-thin" role="tabpanel" aria-label={L.tabs[tab]}>
               {tab === "connection" && (
@@ -175,6 +182,8 @@ export function ChatSettingsDialog({
               {tab === "model" && <ModelTab draft={draft} patch={patch} custom={custom} setCustom={setCustom} connections={connections} codexModels={codexModels} codexError={codexError} onConnect={() => setTab("connection")} />}
 
               {tab === "tools" && <ToolsPanel tools={tools} />}
+
+              {tab === "server" && <ServerTab serve={serve} onChooseModel={() => setTab("model")} />}
 
               {tab === "research" && (
                 <section className="space-y-3">
@@ -211,7 +220,7 @@ export function ChatSettingsDialog({
 
             <div className="flex items-center justify-between gap-3 border-t border-border/70 px-7 py-4">
               {appliesLive ? (
-                <p className="min-w-0 text-[12px] text-muted-foreground">{tab === "tools" ? L.toolsApplied : L.connectionsApplied}</p>
+                <p className="min-w-0 text-[12px] text-muted-foreground">{tab === "tools" ? L.toolsApplied : tab === "server" ? L.server.applied : L.connectionsApplied}</p>
               ) : (
                 <Button
                   variant="ghost"

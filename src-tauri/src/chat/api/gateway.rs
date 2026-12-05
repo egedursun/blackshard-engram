@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use super::{error_message, records, secret_name, spec, ProviderSpec, Record};
+use super::{error_message, records, secret_name, spec, Auth, ProviderSpec, Record};
 use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
 
@@ -104,8 +104,16 @@ fn random_token() -> Zeroizing<String> {
     Zeroizing::new(format!("sk-bf-{}", hex::encode(bytes)))
 }
 
+const KEYLESS_PLACEHOLDER: &str = "no-key";
+
 fn provider_block(spec: &ProviderSpec, record: &Record, has_key: bool) -> Value {
-    let key_value = if has_key { format!("env.{}", env_name(spec.kind)) } else { String::new() };
+    let key_value = if has_key {
+        format!("env.{}", env_name(spec.kind))
+    } else if spec.auth == Auth::UrlKey {
+        KEYLESS_PLACEHOLDER.to_string()
+    } else {
+        String::new()
+    };
     let mut block = json!({ "keys": [{ "name": spec.kind, "value": key_value, "models": ["*"], "weight": 1.0 }] });
     if let Some(url) = &record.base_url {
         block["network_config"] = json!({ "base_url": url, "stream_idle_timeout_in_seconds": 300 });
@@ -341,4 +349,20 @@ fn parse_model(m: &Value) -> Option<ApiModel> {
         efforts,
         id,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keyless_compatible_servers_get_a_placeholder_key() {
+        let record = |kind: &str| Record { kind: kind.into(), base_url: Some("http://127.0.0.1:1234/v1".into()), created_at: 0 };
+        let compatible = provider_block(spec("compatible").unwrap(), &record("compatible"), false);
+        assert_eq!(compatible["keys"][0]["value"], KEYLESS_PLACEHOLDER);
+        let keyed = provider_block(spec("compatible").unwrap(), &record("compatible"), true);
+        assert_eq!(keyed["keys"][0]["value"], "env.BS_KEY_COMPATIBLE");
+        let ollama = provider_block(spec("ollama").unwrap(), &record("ollama"), false);
+        assert_eq!(ollama["keys"][0]["value"], "");
+    }
 }

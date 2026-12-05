@@ -7,6 +7,7 @@ import { faceApi } from "./api/face";
 import { photoApi } from "./api/photos";
 import { profileApi } from "./api/profiles";
 import { searchApi } from "./api/search";
+import { serveApi } from "./api/serve";
 import { toolApi } from "./api/tools";
 import { voiceApi } from "./api/voice";
 import { writingApi } from "./api/writings";
@@ -20,6 +21,7 @@ export type * from "./api/face";
 export type * from "./api/photos";
 export type * from "./api/profiles";
 export type * from "./api/search";
+export type * from "./api/serve";
 export type * from "./api/tools";
 export type * from "./api/voice";
 export type * from "./api/writings";
@@ -35,6 +37,7 @@ export const api = {
   ...toolApi,
   ...experienceApi,
   ...searchApi,
+  ...serveApi,
   ...engramApi,
   openExternal,
 };

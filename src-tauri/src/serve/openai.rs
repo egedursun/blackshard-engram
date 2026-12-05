@@ -1,0 +1,405 @@
+use base64::Engine as _;
+use serde_json::{json, Value};
+
+use crate::chat::engine::TurnEvent;
+
+pub const MODEL_ID: &str = "blackshard";
+pub const MAX_MESSAGE_CHARS: usize = 100_000;
+pub const MAX_IMAGES: usize = 10;
+pub const MAX_IMAGE_BYTES: usize = 25 * 1024 * 1024;
+const STREAM_AFTER_CHARS: usize = 160;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RequestError {
+    pub status: u16,
+    pub kind: &'static str,
+    pub code: &'static str,
+    pub message: String,
+    pub retry_after: Option<u64>,
+}
+
+impl RequestError {
+    pub fn new(status: u16, kind: &'static str, code: &'static str, message: String) -> Self {
+        Self { status, kind, code, message, retry_after: None }
+    }
+
+    pub fn retry_after(mut self, seconds: u64) -> Self {
+        self.retry_after = Some(seconds);
+        self
+    }
+
+    pub fn invalid(code: &'static str, message: String) -> Self {
+        Self::new(400, "invalid_request_error", code, message)
+    }
+
+    pub fn body(&self) -> Value {
+        json!({ "error": { "message": self.message, "type": self.kind, "param": Value::Null, "code": self.code } })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Image {
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Debug, Default)]
+pub struct Options {
+    pub tools_off: bool,
+    pub effort: Option<String>,
+    pub max_tokens: Option<u32>,
+    pub sampling: serde_json::Map<String, Value>,
+}
+
+#[derive(Debug)]
+pub struct Parsed {
+    pub stream: bool,
+    pub include_usage: bool,
+    pub options: Options,
+    pub text: String,
+    pub images: Vec<Image>,
+    pub history: Vec<(String, String)>,
+}
+
+fn content_text(content: &Value) -> Option<String> {
+    match content {
+        Value::String(s) => Some(s.clone()),
+        Value::Array(parts) => Some(
+            parts
+                .iter()
+                .filter(|p| p.get("type").and_then(Value::as_str) == Some("text"))
+                .filter_map(|p| p.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ),
+        Value::Null => Some(String::new()),
+        _ => None,
+    }
+}
+
+fn decode_image(url: &str) -> Result<Image, RequestError> {
+    let rest = url.strip_prefix("data:").ok_or_else(|| RequestError::invalid("unsupported_image_url", crate::t!("core.serve.image_data_url")))?;
+    let (meta, payload) = rest.split_once(',').ok_or_else(|| RequestError::invalid("invalid_image_url", crate::t!("core.serve.image_unreadable")))?;
+    let mime = meta.strip_suffix(";base64").ok_or_else(|| RequestError::invalid("invalid_image_url", crate::t!("core.serve.image_unreadable")))?;
+    if !["image/jpeg", "image/png", "image/webp", "image/gif"].contains(&mime) {
+        return Err(RequestError::invalid("unsupported_image_type", crate::t!("core.serve.image_type")));
+    }
+    if payload.len() > MAX_IMAGE_BYTES / 3 * 4 + 4 {
+        return Err(RequestError::invalid("image_too_large", crate::t!("core.serve.image_too_large")));
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(payload.trim()).map_err(|_| RequestError::invalid("invalid_image_url", crate::t!("core.serve.image_unreadable")))?;
+    Ok(Image { bytes })
+}
+
+fn content_images(content: &Value) -> Result<Vec<Image>, RequestError> {
+    let Value::Array(parts) = content else { return Ok(Vec::new()) };
+    parts
+        .iter()
+        .filter(|p| p.get("type").and_then(Value::as_str) == Some("image_url"))
+        .map(|p| {
+            let url = p.get("image_url").and_then(|u| u.get("url").or(Some(u))).and_then(Value::as_str).unwrap_or("");
+            decode_image(url)
+        })
+        .collect()
+}
+
+fn invalid_param(name: &str) -> RequestError {
+    RequestError::invalid("invalid_parameter", crate::t!("core.serve.param_invalid", param = name))
+}
+
+fn unsupported_param(name: &str) -> RequestError {
+    RequestError::invalid("unsupported_parameter", crate::t!("core.serve.param_unsupported", param = name))
+}
+
+fn number_in(body: &Value, name: &str, min: f64, max: f64) -> Result<Option<Value>, RequestError> {
+    match body.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => match v.as_f64() {
+            Some(n) if n >= min && n <= max => Ok(Some(v.clone())),
+            _ => Err(invalid_param(name)),
+        },
+    }
+}
+
+fn options(body: &Value) -> Result<Options, RequestError> {
+    let mut out = Options::default();
+    match body.get("tool_choice") {
+        None | Some(Value::Null) => {}
+        Some(Value::String(s)) if s == "none" => out.tools_off = true,
+        Some(Value::String(s)) if s == "auto" || s == "required" => {}
+        Some(Value::Object(_)) => {}
+        Some(_) => return Err(invalid_param("tool_choice")),
+    }
+    match body.get("reasoning_effort") {
+        None | Some(Value::Null) => {}
+        Some(Value::String(s)) => {
+            out.effort = Some(match s.as_str() {
+                "minimal" | "low" => "low".to_string(),
+                "medium" | "high" | "xhigh" | "max" => s.clone(),
+                _ => return Err(invalid_param("reasoning_effort")),
+            })
+        }
+        Some(_) => return Err(invalid_param("reasoning_effort")),
+    }
+    for name in ["max_completion_tokens", "max_tokens"] {
+        match body.get(name) {
+            None | Some(Value::Null) => {}
+            Some(v) => match v.as_u64() {
+                Some(n) if (1..=1_000_000).contains(&n) => {
+                    out.max_tokens.get_or_insert(n as u32);
+                }
+                _ => return Err(invalid_param(name)),
+            },
+        }
+    }
+    for (name, min, max) in [("temperature", 0.0, 2.0), ("top_p", 0.0, 1.0), ("presence_penalty", -2.0, 2.0), ("frequency_penalty", -2.0, 2.0)] {
+        if let Some(v) = number_in(body, name, min, max)? {
+            out.sampling.insert(name.to_string(), v);
+        }
+    }
+    match body.get("seed") {
+        None | Some(Value::Null) => {}
+        Some(v) if v.is_i64() || v.is_u64() => {
+            out.sampling.insert("seed".into(), v.clone());
+        }
+        Some(_) => return Err(invalid_param("seed")),
+    }
+    match body.get("stop") {
+        None | Some(Value::Null) => {}
+        Some(Value::String(s)) if !s.is_empty() => {
+            out.sampling.insert("stop".into(), json!([s]));
+        }
+        Some(Value::Array(items)) if !items.is_empty() && items.len() <= 4 && items.iter().all(|i| i.as_str().is_some_and(|s| !s.is_empty())) => {
+            out.sampling.insert("stop".into(), Value::Array(items.clone()));
+        }
+        Some(_) => return Err(invalid_param("stop")),
+    }
+    match body.get("logit_bias") {
+        None | Some(Value::Null) => {}
+        Some(Value::Object(map)) if map.values().all(|v| v.as_f64().is_some_and(|n| (-100.0..=100.0).contains(&n))) => {
+            out.sampling.insert("logit_bias".into(), Value::Object(map.clone()));
+        }
+        Some(_) => return Err(invalid_param("logit_bias")),
+    }
+    if body.get("n").is_some_and(|n| !n.is_null() && n.as_u64() != Some(1)) {
+        return Err(unsupported_param("n"));
+    }
+    if body.get("logprobs").and_then(Value::as_bool).unwrap_or(false) || body.get("top_logprobs").is_some_and(|v| !v.is_null()) {
+        return Err(unsupported_param("logprobs"));
+    }
+    if let Some(format) = body.get("response_format").filter(|v| !v.is_null()) {
+        if format.get("type").and_then(Value::as_str) != Some("text") {
+            return Err(unsupported_param("response_format"));
+        }
+    }
+    Ok(out)
+}
+
+pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
+    let messages = body.get("messages").and_then(Value::as_array).ok_or_else(|| RequestError::invalid("missing_messages", crate::t!("core.serve.messages_required")))?;
+    if let Some(model) = body.get("model") {
+        if !model.is_string() {
+            return Err(RequestError::invalid("invalid_model", crate::t!("core.serve.model_invalid")));
+        }
+    }
+    let stream = body.get("stream").and_then(Value::as_bool).unwrap_or(false);
+    let include_usage = body.get("stream_options").and_then(|o| o.get("include_usage")).and_then(Value::as_bool).unwrap_or(false);
+    let options = options(body)?;
+    let mut turns: Vec<(String, String, Vec<Image>)> = Vec::new();
+    for message in messages {
+        let role = message.get("role").and_then(Value::as_str).ok_or_else(|| RequestError::invalid("invalid_message", crate::t!("core.serve.message_invalid")))?;
+        let content = message.get("content").unwrap_or(&Value::Null);
+        let text = content_text(content).ok_or_else(|| RequestError::invalid("invalid_message", crate::t!("core.serve.message_invalid")))?;
+        match role {
+            "system" | "developer" | "tool" => continue,
+            "user" => turns.push(("user".into(), text, content_images(content)?)),
+            "assistant" => turns.push(("assistant".into(), text, Vec::new())),
+            _ => return Err(RequestError::invalid("invalid_role", crate::t!("core.serve.message_invalid"))),
+        }
+    }
+    let (role, text, images) = turns.pop().ok_or_else(|| RequestError::invalid("missing_messages", crate::t!("core.serve.messages_required")))?;
+    if role != "user" {
+        return Err(RequestError::invalid("last_message_not_user", crate::t!("core.serve.last_not_user")));
+    }
+    let text = text.trim().to_string();
+    if text.is_empty() && images.is_empty() {
+        return Err(RequestError::invalid("empty_message", crate::t!("core.serve.empty_message")));
+    }
+    if text.chars().count() > MAX_MESSAGE_CHARS {
+        return Err(RequestError::invalid("message_too_long", crate::t!("core.serve.message_too_long")));
+    }
+    if images.len() > MAX_IMAGES {
+        return Err(RequestError::invalid("too_many_images", crate::t!("core.serve.too_many_images")));
+    }
+    let history = turns.into_iter().filter(|(_, t, _)| !t.trim().is_empty()).map(|(r, t, _)| (r, t)).collect();
+    Ok(Parsed { stream, include_usage, options, text, images, history })
+}
+
+pub fn usage(outcome: Option<&Value>) -> Value {
+    let input = outcome.and_then(|u| u.get("inputTokens")).and_then(Value::as_u64).unwrap_or(0);
+    let output = outcome.and_then(|u| u.get("outputTokens")).and_then(Value::as_u64).unwrap_or(0);
+    json!({ "prompt_tokens": input, "completion_tokens": output, "total_tokens": input + output })
+}
+
+pub fn completion(id: &str, created: i64, text: &str, usage: Value) -> Value {
+    json!({
+        "id": id,
+        "object": "chat.completion",
+        "created": created,
+        "model": MODEL_ID,
+        "choices": [{ "index": 0, "message": { "role": "assistant", "content": text }, "logprobs": Value::Null, "finish_reason": "stop" }],
+        "usage": usage,
+    })
+}
+
+pub fn chunk(id: &str, created: i64, delta: Value, finish: Option<&str>) -> Value {
+    json!({
+        "id": id,
+        "object": "chat.completion.chunk",
+        "created": created,
+        "model": MODEL_ID,
+        "choices": [{ "index": 0, "delta": delta, "logprobs": Value::Null, "finish_reason": finish }],
+    })
+}
+
+pub fn usage_chunk(id: &str, created: i64, usage: Value) -> Value {
+    json!({ "id": id, "object": "chat.completion.chunk", "created": created, "model": MODEL_ID, "choices": [], "usage": usage })
+}
+
+pub fn models(created: i64) -> Value {
+    json!({ "object": "list", "data": [{ "id": MODEL_ID, "object": "model", "created": created, "owned_by": "blackshard" }] })
+}
+
+#[derive(Default)]
+pub struct Answer {
+    researched: bool,
+    step: String,
+    streaming: bool,
+    finished_step: Option<String>,
+}
+
+impl Answer {
+    pub fn push(&mut self, event: TurnEvent) -> Option<String> {
+        match event {
+            TurnEvent::TextDelta(piece) => {
+                if self.finished_step.take().is_some() {
+                    self.step.clear();
+                    self.streaming = false;
+                }
+                self.step.push_str(&piece);
+                if self.streaming {
+                    return Some(piece);
+                }
+                if self.researched && self.step.chars().count() >= STREAM_AFTER_CHARS {
+                    self.streaming = true;
+                    return Some(self.step.clone());
+                }
+                None
+            }
+            TurnEvent::TextBlock(text) => {
+                let sent = if self.streaming { self.step.clone() } else { String::new() };
+                self.finished_step = Some(text.clone());
+                self.step = text.clone();
+                text.strip_prefix(sent.as_str()).filter(|rest| self.streaming && !rest.is_empty()).map(str::to_string)
+            }
+            TurnEvent::ToolUse { .. } => {
+                self.finished_step = None;
+                self.step.clear();
+                self.streaming = false;
+                None
+            }
+            TurnEvent::ToolResult { .. } => {
+                self.researched = true;
+                None
+            }
+        }
+    }
+
+    pub fn finish(&mut self) -> (String, Option<String>) {
+        let full = self.finished_step.clone().unwrap_or_else(|| self.step.clone());
+        let unsent = if self.streaming { None } else { Some(full.clone()).filter(|t| !t.is_empty()) };
+        (full, unsent)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_openai_messages_and_ignores_client_system_prompts() {
+        let png = base64::engine::general_purpose::STANDARD.encode([137u8, 80, 78, 71]);
+        let body = json!({
+            "model": "blackshard",
+            "stream": true,
+            "messages": [
+                { "role": "system", "content": "You are a helpful assistant." },
+                { "role": "user", "content": "Merhaba" },
+                { "role": "assistant", "content": "Selam!" },
+                { "role": "user", "content": [{ "type": "text", "text": "Bu fotoğraf ne?" }, { "type": "image_url", "image_url": { "url": format!("data:image/png;base64,{png}") } }] }
+            ]
+        });
+        let parsed = parse(&body).unwrap();
+        assert!(parsed.stream);
+        assert_eq!(parsed.text, "Bu fotoğraf ne?");
+        assert_eq!(parsed.images.len(), 1);
+        assert_eq!(parsed.history, vec![("user".to_string(), "Merhaba".to_string()), ("assistant".to_string(), "Selam!".to_string())]);
+
+        assert_eq!(parse(&json!({ "messages": [{ "role": "assistant", "content": "x" }] })).unwrap_err().code, "last_message_not_user");
+        assert_eq!(parse(&json!({ "messages": [] })).unwrap_err().code, "missing_messages");
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "image_url", "image_url": { "url": "https://x.test/a.png" } }] }] })).unwrap_err().code, "unsupported_image_url");
+    }
+
+    #[test]
+    fn honours_the_openai_parameters_it_can_and_rejects_the_rest() {
+        let base = || json!({ "messages": [{ "role": "user", "content": "Merhaba" }] });
+        let with = |key: &str, value: Value| {
+            let mut body = base();
+            body[key] = value;
+            parse(&body)
+        };
+        let o = with("tool_choice", json!("none")).unwrap().options;
+        assert!(o.tools_off);
+        assert!(!with("tool_choice", json!("auto")).unwrap().options.tools_off);
+        assert_eq!(with("reasoning_effort", json!("minimal")).unwrap().options.effort.as_deref(), Some("low"));
+        assert_eq!(with("reasoning_effort", json!("ultra")).unwrap_err().code, "invalid_parameter");
+        assert_eq!(with("max_tokens", json!(300)).unwrap().options.max_tokens, Some(300));
+        assert_eq!(with("max_tokens", json!(0)).unwrap_err().code, "invalid_parameter");
+        let mut both = base();
+        both["max_tokens"] = json!(900);
+        both["max_completion_tokens"] = json!(200);
+        assert_eq!(parse(&both).unwrap().options.max_tokens, Some(200));
+        assert_eq!(with("temperature", json!(0.4)).unwrap().options.sampling["temperature"], json!(0.4));
+        assert_eq!(with("temperature", json!(3)).unwrap_err().code, "invalid_parameter");
+        assert_eq!(with("stop", json!("###")).unwrap().options.sampling["stop"], json!(["###"]));
+        assert_eq!(with("stop", json!(["a", "b", "c", "d", "e"])).unwrap_err().code, "invalid_parameter");
+        assert_eq!(with("n", json!(2)).unwrap_err().code, "unsupported_parameter");
+        assert!(with("n", json!(1)).is_ok());
+        assert_eq!(with("logprobs", json!(true)).unwrap_err().code, "unsupported_parameter");
+        assert_eq!(with("response_format", json!({ "type": "json_object" })).unwrap_err().code, "unsupported_parameter");
+        assert!(with("response_format", json!({ "type": "text" })).is_ok());
+        assert!(with("tools", json!([{ "type": "function", "function": { "name": "x" } }])).is_ok());
+        assert!(with("user", json!("someone")).is_ok());
+    }
+
+    #[test]
+    fn only_the_final_answer_reaches_the_client() {
+        let mut answer = Answer::default();
+        assert_eq!(answer.push(TurnEvent::TextDelta("Bir bakayım.".into())), None);
+        answer.push(TurnEvent::TextBlock("Bir bakayım.".into()));
+        answer.push(TurnEvent::ToolUse { id: "1".into(), name: "MsearchTool".into(), input: json!({}) });
+        answer.push(TurnEvent::ToolResult { id: "1".into(), text: "...".into(), is_error: false });
+        let long = "Annem Bursa'da büyüdü. ".repeat(10);
+        let first = answer.push(TurnEvent::TextDelta(long.clone())).expect("streams once the answer is long enough");
+        assert!(!first.contains("Bir bakayım"));
+        assert_eq!(answer.push(TurnEvent::TextDelta(" Sonra".into())).as_deref(), Some(" Sonra"));
+        assert_eq!(answer.push(TurnEvent::TextBlock(format!("{long} Sonra İstanbul'a taşındı."))).as_deref(), Some(" İstanbul'a taşındı."));
+        let (full, unsent) = answer.finish();
+        assert_eq!(full, format!("{long} Sonra İstanbul'a taşındı."));
+        assert_eq!(unsent, None);
+
+        let mut short = Answer::default();
+        short.push(TurnEvent::TextDelta("Kısa cevap.".into()));
+        short.push(TurnEvent::TextBlock("Kısa cevap.".into()));
+        assert_eq!(short.finish(), ("Kısa cevap.".to_string(), Some("Kısa cevap.".to_string())));
+    }
+}

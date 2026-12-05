@@ -58,6 +58,13 @@ fn needs_research(text: &str) -> bool {
     words >= 4 || (words >= 3 && text.contains('?'))
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct TurnOptions {
+    pub max_output_tokens: Option<u32>,
+    pub sampling: serde_json::Map<String, Value>,
+}
+
+#[derive(Clone)]
 pub struct TurnSpec {
     pub endpoint: Endpoint,
     pub model: String,
@@ -70,6 +77,7 @@ pub struct TurnSpec {
     pub tools: std::sync::Arc<crate::tools::Toolbox>,
     pub max_turns: u32,
     pub context_tokens: u32,
+    pub options: TurnOptions,
 }
 
 struct ToolCall {
@@ -286,7 +294,11 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         steps += 1;
         fit(&mut messages, budget, &mut prompt_index);
-        let mut body = json!({ "model": spec.model, "messages": messages, "stream": true, "stream_options": { "include_usage": true }, "max_tokens": MAX_OUTPUT_TOKENS });
+        let max_tokens = spec.options.max_output_tokens.map(|m| m.min(MAX_OUTPUT_TOKENS)).unwrap_or(MAX_OUTPUT_TOKENS);
+        let mut body = json!({ "model": spec.model, "messages": messages, "stream": true, "stream_options": { "include_usage": true }, "max_tokens": max_tokens });
+        for (key, value) in &spec.options.sampling {
+            body[key] = value.clone();
+        }
         let forcing = force_research && steps == 1;
         if !tool_defs.is_empty() {
             body["tools"] = json!(tool_defs);
@@ -393,6 +405,9 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         ordered.sort_by_key(|(i, _)| *i);
         if ordered.is_empty() && wants_research && !researched && !nudged {
             nudged = true;
+            if !text.is_empty() {
+                on_event(TurnEvent::TextBlock(String::new()));
+            }
             messages.push(json!({ "role": "user", "content": crate::t!("ai.chat.api.search_first") }));
             continue;
         }

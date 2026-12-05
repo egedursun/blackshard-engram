@@ -1,17 +1,37 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, CircleDashed, MessageCircleHeart } from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleDashed, MessageCircleHeart, Network } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api, type ApiConnection, type ChatOverview, type ChatSettings, type SubscriptionStatus, type ToolServer } from "@/lib/api";
+import { api, type ApiConnection, type ChatOverview, type ChatSettings, type ServeStatus, type SubscriptionStatus, type ToolServer } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { PROVIDER_LABEL, sessionTitle } from "@/lib/use-connections";
+import { useServe } from "@/lib/use-serve";
 import { serverName } from "@/lib/use-tools";
 import { formatInteger, formatRelative } from "@/lib/format";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 
+function ApiLine({ status }: { status: ServeStatus }) {
+  const L = t.chat.overview;
+  const { enabled, openai, mcp, port } = status.config;
+  const none = !openai && !mcp;
+  const apiOnly = openai && !mcp && status.blocker !== null;
+  const tone = !enabled ? "off" : status.error ? "error" : !status.running ? "off" : none || apiOnly ? "blocked" : "ok";
+  const services = openai && mcp ? L.apiServices.both : openai ? L.apiServices.openai : L.apiServices.mcp;
+  const text = !enabled ? L.apiOff : status.error ? L.apiError : !status.running ? L.apiOff : none ? L.apiNoService : apiOnly ? L.apiBlocked : L.apiRunning(services, `127.0.0.1:${port}`, t.chat.settings.server.requests(status.requests));
+  return (
+    <div className="flex min-w-0 items-center gap-2 text-[12.5px]">
+      <Network className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className="shrink-0 text-muted-foreground">{L.api}</span>
+      <span className={cn("size-1.5 shrink-0 rounded-full", tone === "ok" ? "bg-success" : tone === "blocked" ? "bg-warning" : tone === "error" ? "bg-destructive" : "bg-muted-foreground/50")} aria-hidden="true" />
+      <span className={cn("min-w-0 truncate", tone === "ok" ? "text-foreground/90" : tone === "off" ? "text-muted-foreground" : "text-foreground/85")}>{text}</span>
+    </div>
+  );
+}
+
 export function ChatOverviewCard({ onOpen }: { onOpen: () => void }) {
   const [overview, setOverview] = useState<ChatOverview | null>(null);
+  const serve = useServe();
   const [tools, setTools] = useState<ToolServer[] | null>(null);
   const [state, setState] = useState<{ claude: SubscriptionStatus | null; codex: SubscriptionStatus | null; apis: ApiConnection[]; settings: ChatSettings | null } | null>(null);
 
@@ -99,6 +119,7 @@ export function ChatOverviewCard({ onOpen }: { onOpen: () => void }) {
             )}
           </div>
         )}
+        {serve.status && <ApiLine status={serve.status} />}
         {overview?.latest ? (
           <button type="button" onClick={onOpen} className="flex w-full cursor-pointer items-start gap-3 rounded-xl bg-background/30 p-3 text-left ring-1 ring-inset ring-border/60 outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring">
             <MessageCircleHeart className="mt-0.5 size-4 shrink-0 text-brand-lavender" />

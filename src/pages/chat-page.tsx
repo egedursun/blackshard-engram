@@ -6,6 +6,7 @@ import { api, type ChatMessage, type ChatSession, type FaceClone, type FaceStatu
 import { formatRelative } from "@/lib/format";
 import { PROVIDER_LABEL, sessionTitle, shortModelName, useChatConnections } from "@/lib/use-connections";
 import { useTools } from "@/lib/use-tools";
+import { useServe } from "@/lib/use-serve";
 import { useSearchStatus } from "@/lib/use-search-status";
 import { cn } from "@/lib/utils";
 import { ChatSettingsDialog, type SettingsTab } from "@/components/chat/settings/chat-settings-dialog";
@@ -53,6 +54,7 @@ export function ChatPage({
   const P = t.chat.page;
   const connections = useChatConnections();
   const tools = useTools();
+  const serve = useServe();
   const search = useSearchStatus();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined);
@@ -293,7 +295,7 @@ export function ChatPage({
         </div>
       </SplitPage>
 
-      <ChatSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onSaved={setSettings} connections={connections} tools={tools} initialTab={settingsTab} />
+      <ChatSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onSaved={setSettings} connections={connections} tools={tools} serve={serve} initialTab={settingsTab} />
 
       <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>

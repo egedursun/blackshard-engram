@@ -1,0 +1,640 @@
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { AlertTriangle, Check, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Trash2 } from "lucide-react";
+
+import { locale, t } from "@/i18n";
+import { toBackendError, type ServeKey, type ServeKeyLimits, type ServeMcpMode, type ServeStatus } from "@/lib/api";
+import { formatInteger, formatRelative } from "@/lib/format";
+import { highlight, type TokenKind } from "@/lib/highlight";
+import type { ServeState } from "@/lib/use-serve";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { ConfirmDeleteDialog } from "@/components/clone/confirm-delete-dialog";
+import { ErrorNote } from "@/components/chat/shared";
+import { Toggle } from "@/components/chat/toggle";
+import { useCopy } from "@/components/chat/use-copy";
+import { Choice, Field } from "./fields";
+
+const DEFAULT_PORT = 7731;
+const DAY = 86_400_000;
+const MAX_RATE = 10_000;
+const VALIDITY = { d7: 7, d30: 30, d60: 60, d90: 90, y1: 365, never: 0 } as const;
+type Validity = keyof typeof VALIDITY;
+const DEFAULT_VALIDITY: Validity = "d90";
+
+const TOKEN_CLASS: Record<TokenKind, string> = {
+  keyword: "text-brand-violet",
+  string: "text-brand-cyan",
+  property: "text-brand-pink",
+  function: "text-brand-lavender",
+  number: "text-brand-pink",
+  punct: "text-muted-foreground",
+  plain: "text-foreground/90",
+};
+
+type UsageKind = "openai" | "mcp";
+type OpenAiSnippet = "curl" | "python" | "javascript";
+type McpClient = "claudeCode" | "claudeDesktop" | "cursor" | "vscode" | "codex";
+const OPENAI_SNIPPETS: OpenAiSnippet[] = ["curl", "python", "javascript"];
+const MCP_CLIENTS: McpClient[] = ["claudeCode", "claudeDesktop", "cursor", "vscode", "codex"];
+const SNIPPET_LABEL: Record<OpenAiSnippet, string> = { curl: "cURL", python: "Python", javascript: "JavaScript" };
+
+function slug(name: string | null): string {
+  const map: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
+  const base = (name ?? "")
+    .toLocaleLowerCase("tr")
+    .replace(/[çğıöşüâîû]/g, (c) => map[c] ?? c)
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  return base || "blackshard";
+}
+
+function CopyButton({ text, className }: { text: string; className?: string }) {
+  const [copied, copy] = useCopy();
+  const L = t.chat.settings.server;
+  return (
+    <Button type="button" variant="ghost" size="sm" className={cn("h-7 shrink-0 gap-1.5 px-2 text-[12px]", className)} onClick={() => copy(text)} aria-label={copied ? L.copied : L.copy}>
+      {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+      {copied ? L.copied : L.copy}
+    </Button>
+  );
+}
+
+function ValueRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg bg-background/50 py-1.5 pr-1.5 pl-3 ring-1 ring-inset ring-border/60">
+      <span className="w-[132px] shrink-0 text-[12px] text-muted-foreground">{label}</span>
+      <code className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-foreground">{value}</code>
+      <CopyButton text={value} />
+    </div>
+  );
+}
+
+function openAiSnippet(kind: OpenAiSnippet, base: string, key: string, prompt: string): string {
+  if (kind === "python") {
+    return [
+      "from openai import OpenAI",
+      "",
+      "client = OpenAI(",
+      `    base_url="${base}",`,
+      `    api_key="${key}",`,
+      ")",
+      "reply = client.chat.completions.create(",
+      '    model="blackshard",',
+      "    messages=[",
+      `        {"role": "user", "content": "${prompt}"},`,
+      "    ],",
+      ")",
+      "print(reply.choices[0].message.content)",
+    ].join("\n");
+  }
+  if (kind === "javascript") {
+    return [
+      'import OpenAI from "openai";',
+      "",
+      "const client = new OpenAI({",
+      `  baseURL: "${base}",`,
+      `  apiKey: "${key}",`,
+      "});",
+      "const reply = await client.chat.completions.create({",
+      '  model: "blackshard",',
+      "  messages: [",
+      `    { role: "user", content: "${prompt}" },`,
+      "  ],",
+      "});",
+      "console.log(reply.choices[0].message.content);",
+    ].join("\n");
+  }
+  return [
+    `curl ${base}/chat/completions \\`,
+    `  -H "Authorization: Bearer ${key}" \\`,
+    '  -H "Content-Type: application/json" \\',
+    "  -d '{",
+    '    "model": "blackshard",',
+    '    "messages": [',
+    `      {"role": "user", "content": "${prompt}"}`,
+    "    ]",
+    "  }'",
+  ].join("\n");
+}
+
+function mcpSnippet(client: McpClient, name: string, url: string, key: string, executable: string): string {
+  const q = (value: string) => JSON.stringify(value);
+  if (client === "claudeCode") {
+    return [`claude mcp add --transport http ${name} \\`, `  ${url} \\`, `  --header "Authorization: Bearer ${key}"`].join("\n");
+  }
+  if (client === "claudeDesktop") {
+    return [
+      "{",
+      '  "mcpServers": {',
+      `    ${q(name)}: {`,
+      `      "command": ${q(executable)},`,
+      '      "args": ["mcp"],',
+      '      "env": {',
+      `        "BLACKSHARD_API_KEY": ${q(key)},`,
+      `        "BLACKSHARD_MCP_URL": ${q(url)}`,
+      "      }",
+      "    }",
+      "  }",
+      "}",
+    ].join("\n");
+  }
+  if (client === "cursor") {
+    return ["{", '  "mcpServers": {', `    ${q(name)}: {`, `      "url": ${q(url)},`, `      "headers": { "Authorization": ${q(`Bearer ${key}`)} }`, "    }", "  }", "}"].join("\n");
+  }
+  if (client === "vscode") {
+    return ["{", '  "servers": {', `    ${q(name)}: {`, '      "type": "http",', `      "url": ${q(url)},`, `      "headers": { "Authorization": ${q(`Bearer ${key}`)} }`, "    }", "  }", "}"].join("\n");
+  }
+  return [`[mcp_servers.${name}]`, `command = ${q(executable)}`, 'args = ["mcp"]', "", `[mcp_servers.${name}.env]`, `BLACKSHARD_API_KEY = ${q(key)}`, `BLACKSHARD_MCP_URL = ${q(url)}`].join("\n");
+}
+
+function Code({ code }: { code: string }) {
+  const tokens = useMemo(() => highlight(code), [code]);
+  return (
+    <pre className="overflow-x-auto px-3.5 py-3 font-mono text-[11.5px] leading-[1.7] text-foreground/90 scrollbar-thin">
+      <code>
+        {tokens.map((token, i) => (
+          <span key={i} className={TOKEN_CLASS[token.kind]}>
+            {token.text}
+          </span>
+        ))}
+      </code>
+    </pre>
+  );
+}
+
+function Tabs<T extends string>({ items, value, onChange, label, render }: { items: T[]; value: T; onChange: (v: T) => void; label: string; render: (v: T) => string }) {
+  return (
+    <div className="flex flex-wrap gap-1" role="tablist" aria-label={label}>
+      {items.map((item) => (
+        <button
+          key={item}
+          type="button"
+          role="tab"
+          aria-selected={value === item}
+          onClick={() => onChange(item)}
+          className={cn(
+            "h-7 cursor-pointer rounded-md px-2.5 text-[12px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+            value === item ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+          )}
+        >
+          {render(item)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function expiresAt(validity: Validity | "keep", current: number | null): number | null {
+  if (validity === "keep") return current;
+  const days = VALIDITY[validity];
+  return days === 0 ? null : Date.now() + days * DAY;
+}
+
+function parseRate(text: string): number | null | undefined {
+  const clean = text.replace(/[\s.,']/g, "");
+  if (clean === "") return null;
+  if (!/^\d+$/.test(clean)) return undefined;
+  const n = Number(clean);
+  return n >= 1 && n <= MAX_RATE ? n : undefined;
+}
+
+function formatDate(ms: number): string {
+  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" }).format(ms);
+}
+
+function Badge({ tone, icon, children, title }: { tone: "muted" | "warning" | "danger" | "brand"; icon: ReactNode; children: ReactNode; title?: string }) {
+  return (
+    <span
+      title={title}
+      className={cn(
+        "inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset",
+        tone === "muted" && "bg-foreground/[0.04] text-muted-foreground ring-border/70",
+        tone === "warning" && "bg-warning/10 text-warning ring-warning/30",
+        tone === "danger" && "bg-destructive/10 text-destructive ring-destructive/30",
+        tone === "brand" && "bg-brand-violet/10 text-brand-lavender ring-brand-violet/30",
+      )}
+    >
+      {icon}
+      {children}
+    </span>
+  );
+}
+
+function ExpiryBadge({ expiresAt: at }: { expiresAt: number | null }) {
+  const L = t.chat.settings.server;
+  const icon = <Timer className="size-3" />;
+  if (at === null) return <Badge tone="muted" icon={icon}>{L.noExpiry}</Badge>;
+  const left = at - Date.now();
+  if (left <= 0) return <Badge tone="danger" icon={icon}>{L.expired}</Badge>;
+  const label = left < DAY ? L.hoursLeft(Math.max(1, Math.ceil(left / 3_600_000))) : L.daysLeft(Math.ceil(left / DAY));
+  return (
+    <Badge tone={left < 7 * DAY ? "warning" : "muted"} icon={icon} title={L.expiresOn(formatDate(at))}>
+      {label}
+    </Badge>
+  );
+}
+
+function LimitFields({ validity, onValidity, rate, onRate, keep, disabled, idPrefix }: { validity: Validity | "keep"; onValidity: (v: Validity | "keep") => void; rate: string; onRate: (v: string) => void; keep: boolean; disabled: boolean; idPrefix: string }) {
+  const L = t.chat.settings.server;
+  const invalid = parseRate(rate) === undefined;
+  return (
+    <div className="space-y-1.5">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="space-y-1" htmlFor={`${idPrefix}-validity`}>
+          <span className="block text-[12px] font-medium text-foreground/85">{L.validity}</span>
+          <Select id={`${idPrefix}-validity`} value={validity} onChange={(e) => onValidity(e.target.value as Validity | "keep")} disabled={disabled}>
+            {keep && <option value="keep">{L.keepValidity}</option>}
+            {(Object.keys(VALIDITY) as Validity[]).map((v) => (
+              <option key={v} value={v}>
+                {L.validityOptions[v]}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="space-y-1" htmlFor={`${idPrefix}-rate`}>
+          <span className="block text-[12px] font-medium text-foreground/85">{L.rateLimit}</span>
+          <div className="relative">
+            <Input id={`${idPrefix}-rate`} inputMode="numeric" value={rate} onChange={(e) => onRate(e.target.value)} placeholder={L.rateLimitPlaceholder} disabled={disabled} aria-invalid={invalid} className="h-9 pr-24 tabular-nums" aria-describedby={`${idPrefix}-rate-hint`} />
+            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] text-muted-foreground">{L.perMinute}</span>
+          </div>
+        </label>
+      </div>
+      <p id={`${idPrefix}-rate-hint`} className={cn("text-[12px] leading-5", invalid ? "text-destructive" : "text-muted-foreground")}>
+        {invalid ? L.rateLimitInvalid : L.rateLimitHint}
+      </p>
+    </div>
+  );
+}
+
+function KeyRow({ item, onRevoke, onSave }: { item: ServeKey; onRevoke: () => void; onSave: (limits: ServeKeyLimits) => Promise<void> }) {
+  const L = t.chat.settings.server;
+  const [editing, setEditing] = useState(false);
+  const [validity, setValidity] = useState<Validity | "keep">("keep");
+  const [rate, setRate] = useState("");
+  const [saving, setSaving] = useState(false);
+  const expired = item.expiresAt !== null && item.expiresAt <= Date.now();
+
+  function open() {
+    setValidity(expired ? DEFAULT_VALIDITY : "keep");
+    setRate(item.rateLimit === null ? "" : String(item.rateLimit));
+    setEditing(true);
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const rateLimit = parseRate(rate);
+    if (rateLimit === undefined || saving) return;
+    setSaving(true);
+    try {
+      await onSave({ rateLimit, expiresAt: expiresAt(validity, item.expiresAt) });
+      setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <li className="px-3.5 py-2.5">
+      <div className="flex items-center gap-3">
+        <KeyRound className={cn("size-4 shrink-0", expired ? "text-muted-foreground/60" : "text-brand-lavender")} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="flex min-w-0 items-baseline gap-2">
+            <span className={cn("truncate text-[13px] font-medium", expired ? "text-muted-foreground" : "text-foreground")}>{item.name}</span>
+            <code className="shrink-0 font-mono text-[11.5px] text-muted-foreground">{item.hint}</code>
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <ExpiryBadge expiresAt={item.expiresAt} />
+            <Badge tone={item.rateLimit === null ? "muted" : "brand"} icon={<Gauge className="size-3" />}>
+              {item.rateLimit === null ? L.unlimited : L.limitBadge(formatInteger(item.rateLimit))}
+            </Badge>
+          </div>
+          <p className="text-[11.5px] leading-4 text-muted-foreground">
+            {L.createdAt(formatRelative(item.createdAt))} · {item.lastUsedAt ? L.lastUsed(formatRelative(item.lastUsedAt)) : L.neverUsed}
+          </p>
+        </div>
+        {!editing && (
+          <div className="flex shrink-0 items-center gap-0.5">
+            <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-foreground" onClick={open}>
+              <Pencil className="size-3.5" /> {L.edit}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-destructive" onClick={onRevoke}>
+              <Trash2 className="size-3.5" /> {L.revoke}
+            </Button>
+          </div>
+        )}
+      </div>
+      {editing && (
+        <form onSubmit={(e) => void save(e)} className="mt-3 space-y-3 rounded-lg bg-background/50 p-3 ring-1 ring-inset ring-border/60">
+          <LimitFields validity={validity} onValidity={setValidity} rate={rate} onRate={setRate} keep={!expired} disabled={saving} idPrefix={`key-${item.id}`} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => setEditing(false)} disabled={saving}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" size="sm" className="h-8" disabled={saving || parseRate(rate) === undefined}>
+              {saving && <Loader2 className="animate-spin" />} {L.save}
+            </Button>
+          </div>
+        </form>
+      )}
+    </li>
+  );
+}
+
+function stateOf(status: ServeStatus) {
+  const L = t.chat.settings.server;
+  const { config } = status;
+  if (!config.enabled) return { tone: "off", label: L.stopped } as const;
+  if (status.error) return { tone: "error", label: t.chat.overview.apiError } as const;
+  if (!status.running) return { tone: "starting", label: L.starting } as const;
+  if (!config.openai && !config.mcp) return { tone: "blocked", label: L.noService } as const;
+  if (config.openai && !config.mcp && status.blocker) return { tone: "blocked", label: L.waiting } as const;
+  return { tone: "ok", label: L.running } as const;
+}
+
+export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChooseModel: () => void }) {
+  const L = t.chat.settings.server;
+  const { status } = serve;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [port, setPort] = useState(String(status?.config.port ?? DEFAULT_PORT));
+  const [name, setName] = useState("");
+  const [validity, setValidity] = useState<Validity | "keep">(DEFAULT_VALIDITY);
+  const [rate, setRate] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [secret, setSecret] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<ServeKey | null>(null);
+  const [usage, setUsage] = useState<UsageKind>("mcp");
+  const [snippet, setSnippet] = useState<OpenAiSnippet>("curl");
+  const [client, setClient] = useState<McpClient>("claudeCode");
+
+  const savedPort = status?.config.port ?? DEFAULT_PORT;
+  useEffect(() => setPort(String(savedPort)), [savedPort]);
+
+  const parsedPort = Number(port);
+  const portValid = /^\d+$/.test(port.trim()) && parsedPort >= 1024 && parsedPort <= 65535;
+  const portChanged = portValid && parsedPort !== savedPort;
+  const base = status?.address ?? `http://127.0.0.1:${savedPort}/v1`;
+  const mcpUrl = status?.mcpAddress ?? `http://127.0.0.1:${savedPort}/mcp`;
+  const serverName = slug(status?.persona ?? null);
+  const code = useMemo(
+    () => (usage === "openai" ? openAiSnippet(snippet, base, L.keyPlaceholder, L.examplePrompt) : mcpSnippet(client, serverName, mcpUrl, L.keyPlaceholder, status?.executable ?? "blackshard")),
+    [usage, snippet, client, base, mcpUrl, serverName, status?.executable, L],
+  );
+
+  async function apply(next: Partial<ServeStatus["config"]>) {
+    if (!status) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await serve.configure({ ...status.config, ...next });
+    } catch (err) {
+      setError(toBackendError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    const rateLimit = parseRate(rate);
+    if (!name.trim() || creating || rateLimit === undefined) return;
+    setCreating(true);
+    setError(null);
+    try {
+      const created = await serve.createKey(name, { rateLimit, expiresAt: expiresAt(validity, null) });
+      setSecret(created.secret);
+      setName("");
+      setRate("");
+      setValidity(DEFAULT_VALIDITY);
+    } catch (err) {
+      setError(toBackendError(err).message);
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function save(item: ServeKey, limits: ServeKeyLimits) {
+    setError(null);
+    try {
+      await serve.updateKey(item.id, limits);
+    } catch (err) {
+      setError(toBackendError(err).message);
+      throw err;
+    }
+  }
+
+  async function revoke(item: ServeKey) {
+    setRevoking(null);
+    setError(null);
+    try {
+      await serve.revokeKey(item.id);
+    } catch (err) {
+      setError(toBackendError(err).message);
+    }
+  }
+
+  if (!status) {
+    return serve.error ? (
+      <ErrorNote>{serve.error}</ErrorNote>
+    ) : (
+      <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+        <Loader2 className="size-3.5 animate-spin" /> {t.chat.connections.loading}
+      </p>
+    );
+  }
+
+  const { config } = status;
+  const enabled = config.enabled;
+  const { tone, label } = stateOf(status);
+  const apiBlocked = enabled && config.openai && status.blocker !== null;
+  const serviceOn = usage === "openai" ? config.openai : config.mcp;
+
+  return (
+    <div className="space-y-7">
+      <p className="text-[12.5px] leading-5 text-muted-foreground">{L.intro}</p>
+
+      <section className="space-y-3 rounded-xl bg-background/40 p-4 ring-1 ring-inset ring-border/60">
+        <div className="flex items-start gap-3">
+          <Toggle checked={enabled} onChange={(next) => void apply({ enabled: next })} disabled={busy} label={L.enable} description={L.enableHint} className="min-w-0 flex-1" />
+          <span
+            className={cn(
+              "mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset",
+              tone === "ok" && "bg-success/10 text-success ring-success/30",
+              tone === "blocked" && "bg-warning/10 text-warning ring-warning/30",
+              tone === "error" && "bg-destructive/10 text-destructive ring-destructive/30",
+              (tone === "off" || tone === "starting") && "bg-foreground/[0.04] text-muted-foreground ring-border/70",
+            )}
+          >
+            {busy ? <Loader2 className="size-3 animate-spin" /> : <span className={cn("size-1.5 rounded-full", tone === "ok" ? "bg-success" : tone === "blocked" ? "bg-warning" : tone === "error" ? "bg-destructive" : "bg-muted-foreground/60")} />}
+            {label}
+          </span>
+        </div>
+        {enabled && status.running && (status.address || status.mcpAddress) && (
+          <div className="space-y-1.5">
+            {status.address && <ValueRow label={L.address} value={status.address} />}
+            {status.mcpAddress && <ValueRow label={L.mcpAddress} value={status.mcpAddress} />}
+            {status.lanAddress && <ValueRow label={L.lanAddress} value={status.lanAddress} />}
+            {status.lanMcpAddress && <ValueRow label={L.lanMcpAddress} value={status.lanMcpAddress} />}
+          </div>
+        )}
+        {status.error && <ErrorNote>{status.error}</ErrorNote>}
+      </section>
+
+      <Field title={L.services}>
+        <div className="divide-y divide-border/60 rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
+          <div className="space-y-3 p-4">
+            <Toggle checked={config.openai} onChange={(openai) => void apply({ openai })} disabled={busy} label={L.openai} description={L.openaiHint} />
+            {config.openai && enabled && status.running && <ValueRow label={L.model} value={status.model} />}
+            {apiBlocked && status.blocker && (
+              <div className="flex items-start gap-3 rounded-lg bg-warning/[0.07] px-3 py-2.5 ring-1 ring-inset ring-warning/25">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
+                <p className="min-w-0 flex-1 text-[12.5px] leading-5 text-foreground/85">{L.blockers[status.blocker]}</p>
+                {status.blocker !== "signed_out" && (
+                  <Button type="button" size="sm" variant="outline" className="h-8 shrink-0" onClick={onChooseModel}>
+                    {L.chooseModel}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="space-y-3 p-4">
+            <Toggle checked={config.mcp} onChange={(mcp) => void apply({ mcp })} disabled={busy} label={L.mcp} description={L.mcpHint} />
+            {config.mcp && (
+              <div className="space-y-2">
+                <p className="text-[12px] font-medium text-foreground/85">{L.mcpMode}</p>
+                <div className="grid gap-2" role="listbox" aria-label={L.mcpMode}>
+                  {(["persona", "narrator"] as ServeMcpMode[]).map((mode) => (
+                    <Choice key={mode} selected={config.mcpMode === mode} onSelect={() => config.mcpMode !== mode && void apply({ mcpMode: mode })} title={L.mcpModes[mode].title} note={L.mcpModes[mode].note} />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </Field>
+
+      <Field title={L.network}>
+        <div className="space-y-2.5 rounded-xl bg-background/40 p-4 ring-1 ring-inset ring-border/60">
+          <form
+            className="space-y-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (portChanged) void apply({ port: parsedPort });
+            }}
+          >
+            <label htmlFor="serve-port" className="block text-[13px] font-medium text-foreground">
+              {L.port}
+            </label>
+            <div className="flex items-center gap-2">
+              <Input id="serve-port" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} disabled={busy} aria-invalid={port.trim() !== "" && !portValid} className="h-9 w-[140px] font-mono tabular-nums" aria-describedby="serve-port-hint" />
+              <Button type="submit" variant="outline" size="sm" className="h-9" disabled={busy || !portChanged}>
+                {L.applyPort}
+              </Button>
+            </div>
+            <p id="serve-port-hint" className="text-[12px] text-muted-foreground">
+              {L.portHint}
+            </p>
+          </form>
+          <div className="border-t border-border/60 pt-3">
+            <Toggle checked={config.lan} onChange={(lan) => void apply({ lan })} disabled={busy} label={L.lan} description={L.lanHint} />
+          </div>
+        </div>
+      </Field>
+
+      <Field title={L.keys} description={L.keysHint}>
+        <div className="space-y-3">
+          <form onSubmit={(e) => void create(e)} className="space-y-3 rounded-xl bg-background/40 p-4 ring-1 ring-inset ring-border/60">
+            <label className="block space-y-1" htmlFor="serve-key-name">
+              <span className="block text-[12px] font-medium text-foreground/85">{L.keyName}</span>
+              <Input id="serve-key-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder={L.keyNamePlaceholder} className="h-9" disabled={creating} />
+            </label>
+            <LimitFields validity={validity} onValidity={setValidity} rate={rate} onRate={setRate} keep={false} disabled={creating} idPrefix="serve-new" />
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" className="h-9" disabled={!name.trim() || creating || parseRate(rate) === undefined}>
+                {creating ? <Loader2 className="animate-spin" /> : <KeyRound />} {L.createKey}
+              </Button>
+            </div>
+          </form>
+          {secret && (
+            <div className="space-y-2.5 rounded-xl bg-brand-violet/[0.08] p-3.5 ring-1 ring-inset ring-brand-violet/35" role="status">
+              <div>
+                <p className="text-[13px] font-semibold text-foreground">{L.newKeyTitle}</p>
+                <p className="text-[12px] text-muted-foreground">{L.newKeyHint}</p>
+              </div>
+              <div className="flex items-center gap-2 rounded-lg bg-background/70 py-1.5 pr-1.5 pl-3 ring-1 ring-inset ring-border/70">
+                <code className="min-w-0 flex-1 font-mono text-[12.5px] break-all text-foreground select-all">{secret}</code>
+                <CopyButton text={secret} />
+              </div>
+              <div className="flex justify-end">
+                <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => setSecret(null)}>
+                  {L.done}
+                </Button>
+              </div>
+            </div>
+          )}
+          {status.keys.length === 0 ? (
+            <p className="rounded-xl bg-background/40 px-3.5 py-3 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/60">{L.noKeys}</p>
+          ) : (
+            <ul className="divide-y divide-border/60 overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
+              {status.keys.map((item) => (
+                <KeyRow key={item.id} item={item} onRevoke={() => setRevoking(item)} onSave={(limits) => save(item, limits)} />
+              ))}
+            </ul>
+          )}
+        </div>
+      </Field>
+
+      <Field title={L.activity} description={L.activityHint}>
+        <p className="rounded-xl bg-background/40 px-3.5 py-3 text-[12.5px] text-foreground/85 ring-1 ring-inset ring-border/60">
+          {status.requests === 0 ? (
+            <span className="text-muted-foreground">{L.noRequests}</span>
+          ) : (
+            <>
+              <span className="font-medium tabular-nums text-foreground">{L.requests(status.requests)}</span>
+              {status.lastRequestAt && <span className="text-muted-foreground"> · {L.lastRequest(formatRelative(status.lastRequestAt))}</span>}
+              {status.active > 0 && <span className="text-brand-cyan"> · {L.activeRequests(status.active)}</span>}
+            </>
+          )}
+        </p>
+      </Field>
+
+      <Field title={L.usage} description={usage === "openai" ? L.usageHint : L.mcpUsageHint(status.persona ?? "BlackShard")}>
+        <div className="space-y-2">
+          <Tabs items={["mcp", "openai"] as UsageKind[]} value={usage} onChange={setUsage} label={L.usage} render={(v) => L.usageKinds[v]} />
+          <div className="overflow-hidden rounded-xl bg-background/60 ring-1 ring-inset ring-border/60">
+            <div className="border-b border-border/60 px-2 py-1.5">
+              {usage === "openai" ? (
+                <Tabs items={OPENAI_SNIPPETS} value={snippet} onChange={setSnippet} label={L.usageKinds.openai} render={(v) => SNIPPET_LABEL[v]} />
+              ) : (
+                <Tabs items={MCP_CLIENTS} value={client} onChange={setClient} label={L.usageKinds.mcp} render={(v) => L.mcpClients[v].label} />
+              )}
+            </div>
+            <div className="flex items-start gap-3 border-b border-border/60 py-1.5 pr-1.5 pl-3.5">
+              <p className="min-w-0 flex-1 py-1 text-[12px] leading-5 text-muted-foreground">{usage === "openai" ? L.openaiClients[snippet] : L.mcpClients[client].hint}</p>
+              <CopyButton text={code} />
+            </div>
+            <Code code={code} />
+          </div>
+          {!serviceOn && <p className="text-[12px] text-warning">{L.serviceOff[usage]}</p>}
+        </div>
+      </Field>
+
+      {error && <ErrorNote>{error}</ErrorNote>}
+
+      <ConfirmDeleteDialog
+        open={revoking !== null}
+        title={L.revokeTitle}
+        body={revoking ? L.revokeBody(revoking.name) : ""}
+        cancelLabel={t.common.cancel}
+        confirmLabel={L.revoke}
+        onCancel={() => setRevoking(null)}
+        onConfirm={() => revoking && void revoke(revoking)}
+      />
+    </div>
+  );
+}

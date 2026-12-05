@@ -17,6 +17,7 @@
     "story": "The story",
     "keeps": "What it keeps",
     "app": "The app",
+    "connect": "Connect",
     "free": "Free",
     "collective": "Obsidian Collective",
     "faq": "FAQ",
@@ -221,6 +222,22 @@
       }
     }
   },
+  "connect": {
+    "kicker": "Wherever you are",
+    "title": "Your clone talks with the AI you already use",
+    "body": "Your consciousness doesn't have to stay inside BlackShard. You decide when to open it to the apps and AI tools you use every day.",
+    "items": {
+      "api": {
+        "title": "OpenAI-compatible API",
+        "body": "Open your clone to any app that speaks to OpenAI: Open WebUI, LibreChat or a program of your own. Wherever it is, it answers with the same memory, the same personality and its own words."
+      },
+      "mcp": {
+        "title": "MCP server",
+        "body": "Connect an AI tool such as Claude, Cursor, VS Code or Codex to your engram. If you like, it becomes you and speaks in your voice; or it stays itself and tells your life, faithful to your memory."
+      }
+    },
+    "note": "Every connection needs a key you create. You decide how long a key stays active, how often it can be used and when it's revoked. Connections only read, and your engram never leaves your computer unless you allow it."
+  },
   "audience": {
     "kicker": "Who it is for",
     "title": "For everyone who will one day need you",
@@ -329,6 +346,14 @@
       "internet": {
         "q": "Do I need an internet connection?",
         "a": "Only the first time, to download what each feature needs. After that, everything except cloud chat works offline."
+      },
+      "connect": {
+        "q": "Can I use my clone in other apps or AI tools?",
+        "a": "Yes. With the OpenAI-compatible API, your clone answers with its own model in Open WebUI, LibreChat or your own programs. With MCP, an AI tool such as Claude, Cursor, VS Code or Codex connects to your engram, and either becomes you or tells your life from your memory. You turn both on in the app's chat settings."
+      },
+      "connectSafe": {
+        "q": "Are these connections safe?",
+        "a": "By default, connections can only be made from your own computer, and every request needs a key you created. You can give each key a period it stays active and a usage limit, and revoke it at any time. Connected tools can't change anything in your engram. If the tool you connect uses a cloud model, your questions and the memories it finds go to that provider."
       },
       "engram": {
         "q": "What is an engram?",

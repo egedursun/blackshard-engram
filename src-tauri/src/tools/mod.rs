@@ -577,7 +577,6 @@ pub struct Toolbox {
 }
 
 impl Toolbox {
-    #[cfg(test)]
     pub fn memory_only(memory: PhotoTools) -> Self {
         Self { memory, scope: None }
     }
@@ -743,7 +742,7 @@ mod tests {
             let info = gateway.models(&data, &PathBuf::from(&models_root), false).await.unwrap().into_iter().find(|m| m.id == model);
             let toolbox = Arc::new(hub.toolbox(PhotoTools::new(Arc::new(NoMemory)), &data, &session));
             for (label, input, prefix, needles) in [("api belge", doc_input(), "doc_", vec!["6.15", "6:15", "230"]), ("api web", web_input(), "web_", vec!["1.560", "1560", "1.074", "1074"])] {
-                let spec = crate::chat::api::TurnSpec { endpoint: endpoint.clone(), model: model.clone(), model_info: info.clone(), effort: "low".into(), system_prompt: prompt.clone(), history: Vec::new(), input, reminder: crate::chat::turn_reminder(), tools: Arc::clone(&toolbox), max_turns: 10, context_tokens: 120_000 };
+                let spec = crate::chat::api::TurnSpec { endpoint: endpoint.clone(), model: model.clone(), model_info: info.clone(), effort: "low".into(), system_prompt: prompt.clone(), history: Vec::new(), input, reminder: crate::chat::turn_reminder(), tools: Arc::clone(&toolbox), max_turns: 10, context_tokens: 120_000, options: Default::default() };
                 let mut events = Vec::new();
                 let outcome = crate::chat::api::run_turn(spec, CancellationToken::new(), |e| events.push(e)).await;
                 let (tools, text) = report(label, &events, &outcome);

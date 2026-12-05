@@ -42,7 +42,7 @@ flowchart LR
 
 | Süreç | Ne zaman başlar | Görevi |
 |---|---|---|
-| BlackShard (Tauri) | Açılışta | Web görünümü ve Rust çekirdeği. |
+| BlackShard (Tauri) | Açılışta | Web görünümü ve Rust çekirdeği. Çekirdek ayrıca isteğe bağlı [OpenAI uyumlu API ve MCP](http-api.md) sunucusunu barındırır; bu sunucu, kullanıcı giriş yapmışken ve onu açtıysa `127.0.0.1:7731` adresinde dinler. Aynı çalıştırılabilir dosya `blackshard mcp` olarak başlatıldığında, yalnızca yerel komut başlatabilen MCP istemcileri için bu sunucuya stdio köprüsü olur. |
 | OpenSearch düğümü ve Java çalışma ortamı | Girişten sonra, hafıza dizini kuruluysa | Kullanıcının eklediği her şeyde tam metin ve vektör araması. Tek düğüm, TLS ve üretilmiş bir şifreyle tüm kullanıcılara hizmet verir; her kullanıcının kendi dizinleri vardır ve çekirdek, dijital klonun yalnızca giriş yapmış kullanıcının dizinlerinde arama yapmasına izin verir. |
 | OpenSearch MCP köprüsü (Python, uv ile) | Bir sohbet turu hafızaya ihtiyaç duyduğunda | Sohbet modeline salt okunur arama araçları sunar. |
 | `audio8-worker` | İlk seslendirmede; boşta kalınca kapanır | Ses klonlama ve konuşma sentezi (llama.cpp tabanlı). |

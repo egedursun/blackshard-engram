@@ -1,0 +1,256 @@
+# OpenAI uyumlu API ve MCP
+
+BlackShard, dijital ikizini aynı adresi ve aynı anahtarları kullanan tek bir yerel sunucu üzerinden başka uygulamalara iki yolla açabilir:
+
+- **OpenAI uyumlu API.** OpenAI Chat Completions biçiminde bir HTTP API. OpenAI ile uyumlu her istemci onunla konuşabilir: Open WebUI, LibreChat, resmi OpenAI SDK'ları, LangChain ya da kendi yazdığın programlar. Cevabı ikizin kendisi verir; uygulamadaki sohbette nasılsa öyle: aynı sistem promptu, aynı hafıza, aynı araçlar ve aynı model.
+- **MCP sunucusu.** `/mcp` adresinde bir [Model Context Protocol](https://modelcontextprotocol.io) sunucusu. Claude Code, Claude Desktop, Cursor, VS Code ya da Codex gibi bir yapay zekâ aracı engrama bağlanır, kişinin kim olduğunu ve hafızasında nasıl arayacağını öğrenir ve cevapları kendi modeliyle yazar. Bkz. [MCP sunucusu](#mcp-sunucusu).
+
+## Açmak
+
+1. **Sohbet** sayfasını, ardından **Sohbet ayarları → API ve MCP** sekmesini aç.
+2. **Sunucuyu aç** düğmesini aç ve **Hizmetler** bölümünden **OpenAI uyumlu API**'yi, **MCP sunucusu**'nu ya da ikisini birden seç.
+3. **Anahtarlar** bölümünden bir anahtar oluştur ve kopyala. Anahtar yalnızca bir kez gösterilir.
+4. Sekmede gösterilen adresleri kullan: API için varsayılan olarak `http://127.0.0.1:7731/v1` ve `blackshard` model adı, MCP için `http://127.0.0.1:7731/mcp`. **Nasıl bağlanılır** bölümünde her istemci için hazır örnekler var.
+
+Sunucu, oturum açık olduğu sürece çalışır. Oturumu kapattığında, kullanıcı değiştirdiğinde ya da uygulamayı kapattığında durur; API açıkken bir sonraki girişinde yeniden başlar.
+
+### İkizi hangi modeller sunabilir
+
+OpenAI uyumlu API yalnızca sohbet modeli bir **API anahtarı** ya da **yerel model** olduğunda çalışır (Sohbet ayarları → Model). Claude ve ChatGPT **abonelikleri** başka uygulamalara açılamaz: kullanım koşulları, aboneliğin yalnızca abone tarafından resmi istemcilerde kullanılmasına izin verir. Abonelik seçiliyken sunucu çalışmaya devam eder ama API isteklerini `409 subscription_provider` hatasıyla reddeder; sekme de bunun nasıl düzeltileceğini anlatır. MCP bundan etkilenmez: orada cevapları bağlanan aracın kendi modeli yazar.
+
+### Ayarlar
+
+| Ayar | Varsayılan | Açıklama |
+|---|---|---|
+| Bağlantı noktası | `7731` | 1024 ile 65535 arasında herhangi bir bağlantı noktası. |
+| Yerel ağdan erişime izin ver | Kapalı | Açıkken sunucu, sekmede gösterilen ağ adresinden de dinler. Her istek yine bir anahtar ister. Yalnızca güvendiğin ağlarda kullan. |
+| OpenAI uyumlu API | Açık | `/v1/models` ve `/v1/chat/completions` uç noktalarını sunar. |
+| MCP sunucusu | Açık | `/mcp` uç noktasını sunar. |
+| Bağlanan yapay zekâ | Kişinin kendisi olur | MCP için: bağlanan yapay zekânın kişinin kendisi mi olacağı, yoksa onu mu anlatacağı. Bkz. [Modlar](#modlar). |
+
+## Kimlik doğrulama
+
+Anahtarı bir bearer token olarak gönder:
+
+```
+Authorization: Bearer bsk_…
+```
+
+Anahtarlar giriş yapmış kullanıcıya aittir ve hem API'de hem MCP'de geçer. Her uygulama için ayrı bir anahtar oluştur, böylece onları birbirinden bağımsız iptal edebilirsin. BlackShard her anahtarın yalnızca SHA-256 parmak izini saklar; iptal edilen bir anahtar bir sonraki istekte geçersiz olur.
+
+Her anahtarın ayrıca şunları olabilir:
+
+- **Geçerlilik süresi:** 7, 30, 60 ya da 90 gün, 1 yıl ya da süresiz. Süre dolunca istekler `401 expired_api_key` alır. Bir anahtarın süresini **Düzenle** ile istediğin an uzatabilirsin; süresi dolmuş bir anahtara da aynı yolla yeni bir süre verebilirsin.
+- **İstek sınırı:** dakikada en fazla istek sayısı; 1 ile 10.000 arası ya da sınırsız. Sınır aşılınca istekler `Retry-After` başlığıyla birlikte `429 rate_limit_exceeded` alır. Pencere son 60 saniye üzerinde kayar ve her anahtarın kendi penceresi vardır. API'de her sohbet cevabı sayılır, `/v1/models` sayılmaz. MCP'de yalnızca `tools/call`, `prompts/get` ve `resources/read` sayılır; bağlanma, listeleme ve ping asla sayılmaz.
+
+## Uç noktalar
+
+### `GET /v1/models`
+
+Sunucunun sunduğu tek modeli döndürür.
+
+```json
+{ "object": "list", "data": [{ "id": "blackshard", "object": "model", "created": 1764900000, "owned_by": "blackshard" }] }
+```
+
+### `POST /v1/chat/completions`
+
+Bir OpenAI Chat Completions isteğini alır ve dijital ikizin olarak cevap verir.
+
+```bash
+curl http://127.0.0.1:7731/v1/chat/completions \
+  -H "Authorization: Bearer ANAHTARIN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "blackshard",
+    "messages": [
+      {"role": "user", "content": "Bana çocukluğunu anlat."}
+    ]
+  }'
+```
+
+#### Mesajlar
+
+- `user` ve `assistant` mesajları konuşmayı oluşturur. Son mesaj kullanıcıdan gelmelidir.
+- İçerik bir metin ya da parçalardan oluşan bir dizi olabilir. Metin parçaları birleştirilir. Görsel parçaları base64 veri adresi (`data:image/png;base64,…`) olmalı; JPEG, PNG, WebP ya da GIF biçiminde, her biri en fazla 25 MB ve mesaj başına en fazla 10 tane. Uzak görsel adresleri reddedilir.
+- `system`, `developer` ve `tool` mesajları yok sayılır. İkiz her zaman kendi sistem promptunu ve kişiliğini kullanır.
+- Her istek bağımsızdır. API üzerinden yapılan konuşmalar uygulamanın sohbet geçmişine kaydedilmez.
+
+#### Parametreler
+
+| Parametre | Davranış |
+|---|---|
+| `model` | Herhangi bir metin; `blackshard` önerilir. |
+| `stream` | `true` olduğunda cevap server-sent events olarak akar. |
+| `stream_options.include_usage` | Sona belirteç kullanımını içeren bir parça ekler. |
+| `tool_choice` | `"none"` o istekte web, belge ve MCP araçlarını kapatır; hafıza açık kalır. `"auto"`, `"required"` ve nesneler uygulamada açık olan araçları kullanır. |
+| `reasoning_effort` | `minimal`, `low`, `medium`, `high`, `xhigh` ya da `max`. Yalnızca model destekliyorsa uygulanır. |
+| `max_completion_tokens`, `max_tokens` | Her model cevabının uzunluğunu, uygulamanın 8.192 belirteçlik sınırına kadar kısıtlar. |
+| `temperature` (0–2), `top_p` (0–1), `presence_penalty` ve `frequency_penalty` (−2–2), `seed`, `stop` (en fazla 4), `logit_bias` | Modele iletilir. Model bunlardan birini reddederse istek bunlar olmadan bir kez daha denenir. |
+| `tools`, `parallel_tool_calls`, `user`, `metadata`, `store` | Yok sayılır. İkiz kendi araçlarını BlackShard'ın içinde çalıştırır. |
+| 1'den farklı `n`, `logprobs`, `top_logprobs`, metin dışı `response_format` | `400 unsupported_parameter` hatasıyla reddedilir. |
+
+**Sohbet ayarları → Araçlar** bölümünde açtığın ya da kapattığın araçlar API istekleri için de geçerlidir. Bir istek araçları kapatabilir, ama uygulamada kapalı olan bir aracı asla açamaz.
+
+#### Cevap
+
+```json
+{
+  "id": "chatcmpl-…",
+  "object": "chat.completion",
+  "created": 1764900000,
+  "model": "blackshard",
+  "choices": [{ "index": 0, "message": { "role": "assistant", "content": "…" }, "logprobs": null, "finish_reason": "stop" }],
+  "usage": { "prompt_tokens": 2310, "completion_tokens": 182, "total_tokens": 2492 }
+}
+```
+
+Kullanım, ikizin cevabını araştırırken yaptığı bütün model çağrılarının toplamıdır.
+
+#### Akış
+
+`"stream": true` ile cevap `text/event-stream` olarak gelir:
+
+1. `{"role": "assistant", "content": ""}` içeren ilk parça.
+2. `{"content": "…"}` içeren metin parçaları.
+3. Boş bir delta ve `"finish_reason": "stop"` içeren parça.
+4. `include_usage` varsa, boş `choices` ve `usage` içeren parça.
+5. `data: [DONE]`.
+
+İkiz cevap vermeden önce hafızasında arar; bu yüzden ilk metnin gelmesi birkaç saniye sürebilir. Bu sırada her 10 saniyede bir yorum satırı (`: keep-alive`) gönderilir; OpenAI istemcileri bunları yok sayar. İstemci bağlantıyı koparırsa BlackShard modeli durdurur.
+
+### Cevap nasıl üretilir
+
+İkiz uygulamadakiyle aynı şekilde çalışır: hafızasında arar, gerekirse fotoğraflara bakar, belgeleri okur ya da diğer araçları kullanır, ardından cevap verir. Yalnızca son cevap döndürülür; modelin araç çağrıları arasında yazdığı notlar istemciye gönderilmez.
+
+## MCP sunucusu
+
+`POST /mcp`, MCP'nin [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) taşıma biçimini konuşur. Durumsuzdur: her istek kendi başına, JSON gövdesiyle cevaplanır ve oturum gerekmez. Her istek, yukarıdaki gibi bir anahtar ister.
+
+### Neler sunar
+
+| Tür | Ad | İçerik |
+|---|---|---|
+| Talimatlar | `initialize` ile gönderilir | [Moda](#modlar) göre kişinin kimliği ve hafızanın nasıl kullanılacağı. |
+| Araç | `become_persona` | Tam kimlik ve kişinin ağzından konuşmanın kuralları: uygulamadaki sohbetin kullandığı sistem promptunun aynısı. Yalnızca okur. |
+| Araçlar | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Yazılı hafızada (cevaplar, anılar, yazılar, yaşantılar) arar. Yalnızca kişinin kendi dizinlerinde çalışır. |
+| Araçlar | `search_photos`, `view_photos` | Fotoğrafları gösterdikleri şeye göre bulur ve onlara bakar. |
+| Prompt | `persona` | "… ile konuş": prompt destekleyen istemciler için tam kimlik, bir mesaj olarak. |
+| Kaynaklar | `blackshard://persona`, `blackshard://profile` | Markdown olarak tam kimlik ve JSON olarak temel bilgiler. |
+
+Her şey yalnızca okunur. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
+
+### Modlar
+
+- **Kişinin kendisi olur.** Talimatlar, uygulamadaki sohbet promptunun tamamı ve kısa bir giriştir: bağlanan yapay zekâ konuşmanın başından itibaren birinci tekil şahısla, kişinin sesiyle ve hatırlayarak konuşur.
+- **Kişiyi anlatır.** Bağlanan yapay zekâ kendisi kalır; kişiyle ilgili soruları üçüncü şahıs olarak cevaplar, onun hakkında yazar, anılarını ve fotoğraflarını bulur. Talimatlar sohbet promptuyla aynı araştırma kurallarını taşır. Kişinin kendisine yalnızca kullanıcı istediğinde, `become_persona` aracını çağırarak dönüşür.
+
+Sunucu talimatlarını modeline göstermeyen istemciler de her şeyi `become_persona` aracıyla alır; aracın açıklaması, kişinin ağzından konuşmadan önce onu çağırmasını ister.
+
+### İstemcileri bağlamak
+
+Sekme her örneği senin adresinle ve kişinin adıyla doldurulmuş olarak gösterir.
+
+- **Claude Code:** `claude mcp add --transport http <ad> http://127.0.0.1:7731/mcp --header "Authorization: Bearer ANAHTARIN"`
+- **Cursor** (`~/.cursor/mcp.json`) ve **VS Code** (`.vscode/mcp.json`): `url` ve bir `Authorization` başlığı içeren bir HTTP sunucusu.
+- MCP sunucularını yerel komut olarak başlatan **Claude Desktop ve Codex**: köprü görevini BlackShard uygulamasının kendisi görür. Komut, `mcp` argümanıyla BlackShard'ın çalıştırılabilir dosyasıdır; iki ortam değişkeni alır:
+
+| Değişken | Değer |
+|---|---|
+| `BLACKSHARD_API_KEY` | Sekmede oluşturulmuş bir anahtar. |
+| `BLACKSHARD_MCP_URL` | İsteğe bağlı; varsayılanı `http://127.0.0.1:7731/mcp`. |
+
+Köprü JSON-RPC mesajlarını standart girdiden okur ve cevapları standart çıktıya yazar. BlackShard açık ve oturum açık olmalıdır. Değilse ya da anahtar yanlışsa her istek açık bir JSON-RPC hatası alır.
+
+## Hatalar
+
+Hatalar OpenAI biçimindedir:
+
+```json
+{ "error": { "message": "…", "type": "invalid_request_error", "param": null, "code": "invalid_api_key" } }
+```
+
+| Durum | `code` | Anlamı |
+|---|---|---|
+| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `message_too_long`, `too_many_images`, `invalid_message`, `invalid_role` | İstek gövdesi hatalı. |
+| 400 | `invalid_parameter` | Bir parametrenin değeri geçersiz. |
+| 400 | `unsupported_parameter` | Parametre desteklenmiyor (yukarıya bak). |
+| 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_too_large` | Bir görsel kullanılamadı. |
+| 401 | `invalid_api_key` | Anahtar eksik, yanlış ya da iptal edilmiş. |
+| 401 | `expired_api_key` | Anahtarın geçerlilik süresi dolmuş. |
+| 403 | | Tarayıcıdan gelen bir istek bu bilgisayar dışındaki bir siteden geldi (MCP). |
+| 429 | `rate_limit_exceeded` | Anahtarın istek sınırına ulaşıldı; `Retry-After` kaç saniye bekleneceğini söyler. |
+| 404 | `not_found` | Bilinmeyen uç nokta. |
+| 409 | `subscription_provider` | Sohbet modeli bir abonelik; bir API ya da yerel model seç. |
+| 502 | `model_error` | Model başarısız oldu ya da hata döndürdü. Akışta hata, `[DONE]` öncesindeki son olay olarak gönderilir. |
+| 503 | `unavailable` | Sahibi oturumu kapatmış, hafıza dizini hazır değil ya da model bağlantısı hazır değil. |
+
+Mesajlar uygulamanın o anki dilinde yazılır.
+
+## Sınırlar
+
+- Aynı anda en fazla 4 istek çalışır; diğerleri sırasını bekler.
+- İstek gövdesi en fazla 64 MB olabilir.
+- Mesajlar en fazla 100.000 karakter olabilir.
+
+## Güvenlik
+
+- Sunucu varsayılan olarak yalnızca `127.0.0.1` adresinde dinler; yani ona yalnızca bu bilgisayardaki programlar ulaşabilir.
+- Anahtarlar 192 bitlik rastgele değerlerdir. Kullanıcının veritabanında yalnızca SHA-256 parmak izleri saklanır ve sabit sürede karşılaştırılır. Anahtarların süresi dolabilir ve bir istek sınırı olabilir.
+- MCP sunucusu başka sitelerden gelen tarayıcı isteklerini reddeder ve yerel ağ erişimi kapalıyken yalnızca yerel ana makine adlarını kabul eder.
+- Sunucu yalnızca giriş yapmış kullanıcının ikizini sunar ve o kullanıcı oturumu kapattığında durur.
+- İstekler BlackShard'ın ayarlarını, girişlerini ya da sohbetlerini değiştiremez; yalnızca cevap üretir. Açtığın araçları (örneğin kendi MCP sunucularını) ikiz bir istek sırasında da, tıpkı uygulamadaki sohbette olduğu gibi kullanabilir. Bunu önlemek için `tool_choice: "none"` gönder ya da aracı uygulamada kapat.
+- Yerel ağ erişimi açıkken ağdaki, anahtarı olan herkes ikizinle konuşabilir. Bunu yalnızca güvendiğin ağlarda aç ve artık kullanmadığın anahtarları iptal et.
+
+## Koddan kullanmak
+
+### Python
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://127.0.0.1:7731/v1",
+    api_key="ANAHTARIN",
+)
+reply = client.chat.completions.create(
+    model="blackshard",
+    messages=[
+        {"role": "user", "content": "Bana çocukluğunu anlat."},
+    ],
+)
+print(reply.choices[0].message.content)
+```
+
+### JavaScript
+
+```js
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "http://127.0.0.1:7731/v1",
+  apiKey: "ANAHTARIN",
+});
+const stream = await client.chat.completions.create({
+  model: "blackshard",
+  stream: true,
+  messages: [{ role: "user", content: "Bana çocukluğunu anlat." }],
+});
+for await (const chunk of stream) {
+  process.stdout.write(chunk.choices[0]?.delta?.content ?? "");
+}
+```
+
+### Open WebUI
+
+1. **Yönetici ayarları → Bağlantılar → OpenAI API** bölümünde yeni bir bağlantı ekle.
+2. Sekmedeki temel adresi ve anahtarını gir.
+3. Model seçicide **blackshard**'ı seç.
+
+Open WebUI Docker içinde çalışıyorsa, macOS ve Windows'ta temel adres olarak `http://host.docker.internal:7731/v1` kullan. Linux'ta yerel ağ erişimini aç ve sekmede gösterilen ağ adresini kullan.
+
+## İlgili belgeler
+
+- [Güvenlik](security.md)
+- [Yapay zekâ hattı](ai-pipeline.md)
+- [IPC API](ipc-api.md): arayüzün sunucuyu yönetmek için kullandığı komutlar (`serve_status`, `serve_configure`, `serve_key_create`, `serve_key_update`, `serve_key_revoke`)

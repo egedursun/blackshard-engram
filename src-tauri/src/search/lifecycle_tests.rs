@@ -262,6 +262,7 @@ fn live_service_lifecycle() {
                         tools: tools.clone(),
                         max_turns: 12,
                         context_tokens: 200_000,
+                        options: Default::default(),
                     };
                     let outcome = crate::chat::api::run_turn(spec, tokio_util::sync::CancellationToken::new(), |e| events.push(e)).await;
                     let used: Vec<String> = events.iter().filter_map(|e| if let crate::chat::TurnEvent::ToolUse { name, .. } = e { Some(name.clone()) } else { None }).collect();

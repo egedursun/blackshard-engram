@@ -42,7 +42,7 @@ flowchart LR
 
 | Process | Started | Purpose |
 |---|---|---|
-| BlackShard (Tauri) | At launch | The webview and the Rust core. |
+| BlackShard (Tauri) | At launch | The webview and the Rust core. The core also hosts the optional [OpenAI-compatible API and MCP](http-api.md) server, which listens on `127.0.0.1:7731` while the user is signed in and has turned it on. Started as `blackshard mcp`, the same executable acts as a stdio bridge to that server for MCP clients that only start local commands. |
 | OpenSearch node and Java runtime | After sign-in, once the memory index is installed | Full-text and vector search over everything the user has added. One node serves all users over TLS with a generated password; each user has their own indices, and the core only lets the digital clone search the signed-in user's. |
 | OpenSearch MCP bridge (Python, via uv) | When a chat turn needs memory | Exposes read-only search tools to the chat model. |
 | `audio8-worker` | On first speech generation; unloaded after idle time | Voice cloning and speech synthesis (llama.cpp based). |

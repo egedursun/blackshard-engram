@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde::Serialize;
-use tauri::{ipc::Request, AppHandle, State};
+use tauri::{ipc::Request, AppHandle, Emitter, State};
 
 use super::common::{blocking, decoded_header, file_in, now_ms, path_string, persona, raw_body, remove_files_in};
 use super::face::{expressions_track, ready_engine};
@@ -75,7 +75,7 @@ fn load_settings(tenant: &Arc<UserData>) -> impl std::future::Future<Output = Ap
     blocking(move || chat::load_settings(&data))
 }
 
-async fn backend_for(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, session: &str) -> AppResult<Backend> {
+pub(crate) async fn backend_for(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, session: &str) -> AppResult<Backend> {
     let memory = || state.search.mcp_url().ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")));
     state.tools.prepare(tenant).await;
     match settings.provider {
@@ -129,9 +129,11 @@ pub async fn chat_settings_get(state: State<'_, AppState>) -> AppResult<ChatSett
 }
 
 #[tauri::command]
-pub async fn chat_settings_set(state: State<'_, AppState>, settings: ChatSettings) -> AppResult<ChatSettings> {
+pub async fn chat_settings_set(app: AppHandle, state: State<'_, AppState>, settings: ChatSettings) -> AppResult<ChatSettings> {
     let tenant = state.active_data()?;
-    blocking(move || chat::save_settings(&tenant, settings)).await
+    let saved = blocking(move || chat::save_settings(&tenant, settings)).await?;
+    let _ = app.emit(crate::serve::STATUS_EVENT, ());
+    Ok(saved)
 }
 
 #[tauri::command]

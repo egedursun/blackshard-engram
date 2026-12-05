@@ -9,6 +9,7 @@ This is the technical documentation for BlackShard. To install and use the app, 
 | [Architecture](architecture.md) | How the interface, the Rust core and the helper processes fit together, and where the code lives. |
 | [IPC API](ipc-api.md) | How the interface calls the core, error codes, events, and how to add a command. The full specification is [`openapi.yaml`](../api/openapi.yaml). |
 | [Data model](data-model.md) | The data folder, both databases, files on disk and the memory index. |
+| [OpenAI-compatible API and MCP](http-api.md) | Opening the digital clone to other apps and AI tools: endpoints, parameters, MCP modes, keys with validity and limits, errors and security. |
 | [AI pipeline](ai-pipeline.md) | Every model, the experience pipeline, the memory index and how a chat turn works. |
 | [Engram format](engram-format.md) | The encrypted `.blackshard` export file, byte by byte. |
 | [Security](security.md) | Threat model, passwords and secrets, the IPC surface, untrusted content, reporting vulnerabilities. |

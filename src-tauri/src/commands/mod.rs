@@ -8,6 +8,7 @@ pub mod memories;
 pub mod photos;
 pub mod providers;
 pub mod search;
+pub mod serve;
 pub mod speech;
 pub mod tools;
 pub mod voice;

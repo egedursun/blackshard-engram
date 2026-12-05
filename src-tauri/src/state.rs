@@ -37,6 +37,7 @@ pub struct Inner {
     pub chat: Arc<crate::chat::Chat>,
     pub tools: crate::tools::Hub,
     pub experiences: crate::experience::Worker,
+    pub serve: crate::serve::Server,
 }
 
 #[derive(Clone)]
@@ -243,6 +244,7 @@ impl Inner {
     }
 
     fn release_profile_work(&self) {
+        self.serve.stop();
         self.chat.stop_all();
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
@@ -342,6 +344,7 @@ impl AppState {
                 chat: Arc::new(crate::chat::Chat::default()),
                 tools: crate::tools::Hub::default(),
                 experiences: crate::experience::Worker::default(),
+                serve: crate::serve::Server::default(),
             }),
         };
         let weak = Arc::downgrade(&state.inner);

@@ -64,6 +64,19 @@ Engramlar kullanıcının şifresiyle (256 MiB bellek maliyetli Argon2id) şifre
 - Yerel servisler (OpenSearch, MCP köprüsü, açıklama sunucusu, API ağ geçidi, OAuth geri dönüş sayfası) yalnızca `127.0.0.1` adresine bağlanır. OpenSearch, TLS ve yalnızca sahibinin okuyabildiği bir dosyada saklanan üretilmiş bir şifreyle çalışır.
 - Her alt süreç kaydedilir, uygulama çökerse onu sonlandıran bir bekçi tarafından izlenir ve çıkışta toplanır. Çok çıktı üreten bir sürecin takılmaması için borular sürekli boşaltılır ve her beklemenin bir zaman aşımı vardır.
 
+## OpenAI uyumlu API ve MCP
+
+Dijital ikizi başka uygulamalara ve yapay zekâ araçlarına açan isteğe bağlı sunucu varsayılan olarak kapalıdır. Açıkken:
+
+- Kullanıcı yerel ağ erişimine açıkça izin vermedikçe yalnızca `127.0.0.1` adresinde dinler; arayüz bu izin için uyarı gösterir.
+- API'ye de MCP'ye de gelen her istek bir anahtar ister. Anahtarlar 192 bitlik rastgele değerlerdir; yalnızca SHA-256 parmak izleri saklanır ve sabit sürede karşılaştırılır. Anahtarlar istenen an iptal edilebilir, süreleri dolabilir ve dakikalık bir istek sınırı taşıyabilir.
+- Yalnızca giriş yapmış kullanıcıyı sunar ve o kullanıcı oturumu kapattığında ya da kullanıcı değiştiğinde durur.
+- API, kullanım koşulları paylaşıma izin vermeyen Claude ve ChatGPT aboneliklerini sunmayı reddeder.
+- MCP yalnızca okur: kimliği ve kişinin kendi dizinleriyle sınırlı hafıza arama araçlarını sunar; diğer kullanıcıların dizinlerini listeleyebilecek araçları asla sunmaz. Başka sitelerden gelen tarayıcı istekleri reddedilir.
+- İstemcinin sistem mesajları yok sayılır; böylece bir istemci ikizin talimatlarını değiştiremez. İstekler araçları kapatabilir, ama kullanıcının kapattığı bir aracı asla açamaz.
+
+Ayrıntılar [OpenAI uyumlu API ve MCP](http-api.md#güvenlik) belgesindedir.
+
 ## Gizlilik
 
 BlackShard'da telemetri, çökme raporlama ya da analitik yoktur. Dışarıya giden bağlantılar yalnızca şunlardır: kullanıcının başlattığı model ve çalışma ortamı indirmeleri, kullanıcının bağladığı bulut sağlayıcıyla sohbet, kullanıcının açtığı web araçları ve kullanıcının eklediği MCP sunucuları.

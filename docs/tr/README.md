@@ -9,6 +9,7 @@ Bu, BlackShard'ın teknik belgeleridir. Uygulamayı kurmak ve kullanmak için [R
 | [Mimari](architecture.md) | Arayüzün, Rust çekirdeğinin ve yardımcı süreçlerin birbirine nasıl bağlandığı ve kodun nerede durduğu. |
 | [IPC API](ipc-api.md) | Arayüzün çekirdeği nasıl çağırdığı, hata kodları, olaylar ve yeni bir komutun nasıl ekleneceği. Tam şartname: [`openapi.yaml`](../api/openapi.yaml). |
 | [Veri modeli](data-model.md) | Veri klasörü, iki veritabanı, diskteki dosyalar ve hafıza dizini. |
+| [OpenAI uyumlu API ve MCP](http-api.md) | Dijital ikizi başka uygulamalara ve yapay zekâ araçlarına açmak: uç noktalar, parametreler, MCP modları, geçerlilik süreli ve sınırlı anahtarlar, hatalar ve güvenlik. |
 | [Yapay zekâ hattı](ai-pipeline.md) | Tüm modeller, yaşantı işleme hattı, hafıza dizini ve bir sohbet turunun işleyişi. |
 | [Engram formatı](engram-format.md) | Şifreli `.blackshard` dışa aktarım dosyası, bayt bayt. |
 | [Güvenlik](security.md) | Tehdit modeli, şifreler ve gizli bilgiler, IPC yüzeyi, güvenilmeyen içerik, güvenlik açığı bildirimi. |

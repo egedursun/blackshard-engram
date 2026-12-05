@@ -17,6 +17,7 @@
     "story": "Hikâye",
     "keeps": "Neleri saklar",
     "app": "Uygulama",
+    "connect": "Bağlan",
     "free": "Ücretsiz",
     "collective": "Obsidian Collective",
     "faq": "SSS",
@@ -221,6 +222,22 @@
       }
     }
   },
+  "connect": {
+    "kicker": "Her yerde seninle",
+    "title": "Klonun, kullandığın yapay zekâlarla da konuşur",
+    "body": "Bilincin yalnızca BlackShard'ın içinde kalmak zorunda değil. Onu, her gün kullandığın uygulamalara ve yapay zekâ araçlarına sen açarsın.",
+    "items": {
+      "api": {
+        "title": "OpenAI uyumlu API",
+        "body": "Klonunu, OpenAI ile konuşabilen her uygulamaya aç: Open WebUI, LibreChat ya da kendi yazdığın bir program. Nerede olursa olsun aynı hafızayla, aynı kişilikle ve kendi sözleriyle cevap verir."
+      },
+      "mcp": {
+        "title": "MCP sunucusu",
+        "body": "Claude, Cursor, VS Code ya da Codex gibi bir yapay zekâ aracını engramına bağla. Dilersen senin kendin olur ve senin ağzından konuşur; dilersen kendisi kalır ve hayatını senin hafızana sadık kalarak anlatır."
+      }
+    },
+    "note": "Her bağlantı senin oluşturduğun bir anahtar ister. Bir anahtarın ne kadar süre geçerli kalacağına, ne sıklıkla kullanılabileceğine ve ne zaman iptal edileceğine sen karar verirsin. Bağlantılar yalnızca okur; engramın sen izin vermedikçe bilgisayarından çıkmaz."
+  },
   "audience": {
     "kicker": "Kimin için",
     "title": "Bir gün sana ihtiyaç duyacak herkes için",
@@ -329,6 +346,14 @@
       "internet": {
         "q": "İnternet bağlantısı gerekiyor mu?",
         "a": "Yalnızca ilk kurulumda, özelliklerin ihtiyaç duyduğu modelleri indirmek için. Sonrasında bulut sohbeti dışında her şey internetsiz çalışır."
+      },
+      "connect": {
+        "q": "Klonumu başka uygulamalarda ya da yapay zekâ araçlarında kullanabilir miyim?",
+        "a": "Evet. OpenAI uyumlu API ile klonun Open WebUI, LibreChat ya da kendi programlarında kendi modeliyle cevap verir. MCP ile Claude, Cursor, VS Code ya da Codex gibi bir yapay zekâ aracı engramına bağlanır; ister senin kendin olur, ister hayatını hafızana dayanarak anlatır. İkisini de uygulamanın sohbet ayarlarından açarsın."
+      },
+      "connectSafe": {
+        "q": "Bu bağlantılar güvenli mi?",
+        "a": "Bağlantılar varsayılan olarak yalnızca kendi bilgisayarından kurulabilir ve her istek senin oluşturduğun bir anahtar ister. Her anahtara bir geçerlilik süresi ve bir kullanım sınırı verebilir, dilediğin an iptal edebilirsin. Bağlanan araçlar engramında hiçbir şeyi değiştiremez. Bağladığın araç bir bulut modeli kullanıyorsa, sorduğun sorular ve bulduğu anılar o sağlayıcıya gider."
       },
       "engram": {
         "q": "Engram nedir?",

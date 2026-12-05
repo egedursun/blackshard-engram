@@ -64,6 +64,19 @@ Engrams are encrypted with the user's password (Argon2id with 256 MiB memory cos
 - Local services (OpenSearch, the MCP bridge, the caption server, the API gateway, the OAuth callback page) bind to `127.0.0.1` only. OpenSearch runs with TLS and a generated password stored with owner-only permissions.
 - Every child process is registered, watched by a watchdog that kills it if the app dies, and reaped on exit. Pipes are drained so a chatty process cannot stall, and every wait has a timeout.
 
+## OpenAI-compatible API and MCP
+
+The optional server that offers the digital clone to other apps and AI tools is off by default. When it is on:
+
+- It listens on `127.0.0.1` unless the user explicitly allows local network access, which the interface warns about.
+- Every request, to the API and to MCP alike, needs a key. Keys are 192-bit random values; only their SHA-256 fingerprints are stored, and they are compared in constant time. Keys can be revoked at any time, can expire, and can carry a per-minute request limit.
+- It serves only the signed-in user and stops when that user signs out or switches users.
+- The API refuses to serve Claude or ChatGPT subscriptions, whose terms do not allow sharing.
+- MCP is read-only: it offers the identity and memory search tools, limited to the person's own indices, and never the tools that could list other users' indices. Browser requests from other sites are refused.
+- Client system messages are ignored, so a client cannot replace the clone's instructions. Requests can turn tools off but never turn on a tool the user has disabled.
+
+Details are in [OpenAI-compatible API and MCP](http-api.md#security).
+
 ## Privacy
 
 BlackShard has no telemetry, crash reporting or analytics. The only outgoing connections are model and runtime downloads the user starts, chat with a cloud provider the user connects, web tools the user enables, and MCP servers the user adds.

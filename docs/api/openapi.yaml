@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: BlackShard IPC API
-  version: "0.1.0"
+  version: "0.2.0"
   summary: Commands and events between the BlackShard interface and its Rust core.
   description: |-
     BlackShard has no network API. Its React interface talks to the Rust core through Tauri IPC: every command below is invoked with `invoke("<command>", args)` from `@tauri-apps/api/core`, which Tauri carries as a POST request to `ipc://localhost/<command>` with a JSON body (or raw bytes for uploads). Argument names are camelCase. Results are JSON; failures reject with an `AppError`. Events are pushed from the core with Tauri's event system and are listed under `webhooks`.
@@ -30,6 +30,8 @@ tags:
     description: Chat sessions with the digital clone, providers, connections and settings.
   - name: Tools
     description: Built-in and MCP tool servers the digital clone can use.
+  - name: OpenAI-compatible API
+    description: The local server that offers the digital clone to other apps, and its keys. The HTTP API itself is described in docs/en/http-api.md.
   - name: Experiences
     description: Imported conversations, transcription, speakers and people.
   - name: Memory index
@@ -2930,6 +2932,158 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/serve_configure":
+    post:
+      tags:
+        - OpenAI-compatible API
+      operationId: serve_configure
+      summary: Serve configure
+      x-client-method: api.serveConfigure
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                config:
+                  $ref: "#/components/schemas/ServeConfig"
+              required:
+                - config
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ServeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/serve_key_create":
+    post:
+      tags:
+        - OpenAI-compatible API
+      operationId: serve_key_create
+      summary: Serve key create
+      x-client-method: api.serveKeyCreate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                limits:
+                  $ref: "#/components/schemas/ServeKeyLimits"
+              required:
+                - name
+                - limits
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ServeCreatedKey"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/serve_key_revoke":
+    post:
+      tags:
+        - OpenAI-compatible API
+      operationId: serve_key_revoke
+      summary: Serve key revoke
+      x-client-method: api.serveKeyRevoke
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ServeKey"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/serve_key_update":
+    post:
+      tags:
+        - OpenAI-compatible API
+      operationId: serve_key_update
+      summary: Serve key update
+      x-client-method: api.serveKeyUpdate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                limits:
+                  $ref: "#/components/schemas/ServeKeyLimits"
+              required:
+                - id
+                - limits
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ServeKey"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/serve_status":
+    post:
+      tags:
+        - OpenAI-compatible API
+      operationId: serve_status
+      summary: Serve status
+      x-client-method: api.serveStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ServeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/experience_delete":
     post:
       tags:
@@ -3847,6 +4001,20 @@ webhooks:
           "application/json":
             schema:
               $ref: "#/components/schemas/SearchStatus"
+      responses:
+        "200":
+          description: Events need no response.
+  "serve://status":
+    post:
+      tags:
+        - OpenAI-compatible API
+      operationId: event_serve_status
+      summary: Serve status
+      x-client-method: api.onServeStatus
+      requestBody:
+        content:
+          "application/json":
+            schema: {}
       responses:
         "200":
           description: Events need no response.
@@ -5297,6 +5465,159 @@ components:
         - lastSyncAt
         - failedRecords
         - photos
+    ServeConfig:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        port:
+          type: number
+        lan:
+          type: boolean
+        openai:
+          type: boolean
+        mcp:
+          type: boolean
+        mcpMode:
+          type: string
+          enum:
+            - persona
+            - narrator
+      required:
+        - enabled
+        - port
+        - lan
+        - openai
+        - mcp
+        - mcpMode
+    ServeCreatedKey:
+      type: object
+      properties:
+        key:
+          $ref: "#/components/schemas/ServeKey"
+        secret:
+          type: string
+      required:
+        - key
+        - secret
+    ServeKey:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        hint:
+          type: string
+        createdAt:
+          type: number
+        lastUsedAt:
+          type:
+            - number
+            - "null"
+        rateLimit:
+          type:
+            - number
+            - "null"
+        expiresAt:
+          type:
+            - number
+            - "null"
+      required:
+        - id
+        - name
+        - hint
+        - createdAt
+        - lastUsedAt
+        - rateLimit
+        - expiresAt
+    ServeKeyLimits:
+      type: object
+      properties:
+        rateLimit:
+          type:
+            - number
+            - "null"
+        expiresAt:
+          type:
+            - number
+            - "null"
+      required:
+        - rateLimit
+        - expiresAt
+    ServeStatus:
+      type: object
+      properties:
+        config:
+          $ref: "#/components/schemas/ServeConfig"
+        running:
+          type: boolean
+        address:
+          type:
+            - string
+            - "null"
+        lanAddress:
+          type:
+            - string
+            - "null"
+        mcpAddress:
+          type:
+            - string
+            - "null"
+        lanMcpAddress:
+          type:
+            - string
+            - "null"
+        executable:
+          type:
+            - string
+            - "null"
+        persona:
+          type:
+            - string
+            - "null"
+        model:
+          type: string
+        blocker:
+          type:
+            - string
+            - "null"
+          enum:
+            - signed_out
+            - subscription
+            - no_api_model
+        error:
+          type:
+            - string
+            - "null"
+        requests:
+          type: number
+        active:
+          type: number
+        lastRequestAt:
+          type:
+            - number
+            - "null"
+        keys:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServeKey"
+      required:
+        - config
+        - running
+        - address
+        - lanAddress
+        - mcpAddress
+        - lanMcpAddress
+        - executable
+        - persona
+        - model
+        - blocker
+        - error
+        - requests
+        - active
+        - lastRequestAt
+        - keys
     SynthesisSegment:
       type: object
       properties:

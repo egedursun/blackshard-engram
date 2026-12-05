@@ -8,7 +8,7 @@ const PHOTO = {
   sea: new URL("./preview-assets/sea.png", import.meta.url).href,
 };
 import { APP_VERSION } from "@/lib/version";
-import type { ApiConnection, ApiModel, ApiProviderInfo, ChatMessage, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
+import type { ApiConnection, ApiModel, ApiProviderInfo, ChatMessage, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
 import { ALL_QUESTIONS } from "@/lib/questions";
 
 
@@ -297,7 +297,8 @@ const previewModels: ApiModel[] = [
   { id: "openrouter/meta-llama/llama-4-maverick", name: "Llama 4 Maverick", provider: "openrouter", contextLength: 1000000, vision: true, tools: true, efforts: [], defaultEffort: null },
   { id: "openrouter/mistralai/mistral-large-3", name: "Mistral Large 3", provider: "openrouter", contextLength: 256000, vision: false, tools: false, efforts: [], defaultEffort: null },
 ];
-let chatSettings: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false };
+const serveReady = new URLSearchParams(window.location.search).get("serve") === "ok";
+let chatSettings: ChatSettings = { provider: serveReady ? "api" : "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: serveReady ? "openrouter/x-ai/grok-4.7" : "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false };
 const chatNow = Date.now();
 let chatSessions: ChatSession[] = [
   { id: "c".repeat(32), title: "Babamın dükkânı", createdAt: chatNow - 3_600_000, updatedAt: chatNow - 60_000, messageCount: 2, preview: "Dükkânın kapandığı gün…" },
@@ -352,6 +353,33 @@ const builtinTools = {
     { name: "web_fetch", exposed: "web_fetch", title: "Sayfayı oku", description: "Opens a public web page or PDF and returns its readable text.", enabled: true, destructive: false },
   ],
 };
+
+let serveConfig: ServeConfig = { enabled: previewParams().page === "chat" && new URLSearchParams(window.location.search).has("serve"), port: 7731, lan: false, openai: true, mcp: true, mcpMode: "persona" };
+let serveKeys: ServeKey[] = [
+  { id: "k".repeat(32), name: "Open WebUI", hint: "bsk_…9f3a", createdAt: NOW - 6 * DAY, lastUsedAt: NOW - 40 * 60_000, rateLimit: 60, expiresAt: NOW + 84 * DAY },
+  { id: "l".repeat(32), name: "Claude Desktop", hint: "bsk_…02c1", createdAt: NOW - 2 * DAY, lastUsedAt: null, rateLimit: null, expiresAt: null },
+  { id: "m".repeat(32), name: "Eski betik", hint: "bsk_…7d10", createdAt: NOW - 40 * DAY, lastUsedAt: NOW - 31 * DAY, rateLimit: 10, expiresAt: NOW - 10 * DAY },
+];
+function serveStatus(): ServeStatus {
+  const blocker = chatSettings.provider !== "api" ? "subscription" : chatSettings.apiModel ? null : "no_api_model";
+  return {
+    config: serveConfig,
+    running: serveConfig.enabled,
+    address: serveConfig.enabled && serveConfig.openai ? `http://127.0.0.1:${serveConfig.port}/v1` : null,
+    lanAddress: serveConfig.enabled && serveConfig.openai && serveConfig.lan ? `http://192.168.1.24:${serveConfig.port}/v1` : null,
+    mcpAddress: serveConfig.enabled && serveConfig.mcp ? `http://127.0.0.1:${serveConfig.port}/mcp` : null,
+    lanMcpAddress: serveConfig.enabled && serveConfig.mcp && serveConfig.lan ? `http://192.168.1.24:${serveConfig.port}/mcp` : null,
+    executable: "/Applications/BlackShard.app/Contents/MacOS/blackshard",
+    persona: "Elif Aksoy",
+    model: "blackshard",
+    blocker,
+    error: null,
+    requests: serveConfig.enabled ? 12 : 0,
+    active: 0,
+    lastRequestAt: serveConfig.enabled ? NOW - 3 * 60_000 : null,
+    keys: serveKeys,
+  };
+}
 
 let toolServers: ToolServer[] = [
   { id: "documents", name: "Belgeler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.documents, signedIn: false },
@@ -631,6 +659,26 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     }
     case "people_list":
       return previewPeople;
+    case "serve_status":
+      return serveStatus();
+    case "serve_configure":
+      serveConfig = args?.config as ServeConfig;
+      return serveStatus();
+    case "serve_key_create": {
+      const secret = `bsk_${Array.from({ length: 48 }, (_, i) => "0123456789abcdef"[(i * 7 + 3) % 16]).join("")}`;
+      const limits = (args?.limits ?? { rateLimit: null, expiresAt: null }) as ServeKeyLimits;
+      const key: ServeKey = { id: String(Date.now()).padStart(32, "0"), name: String(args?.name ?? "").trim(), hint: `bsk_…${secret.slice(-4)}`, createdAt: Date.now(), lastUsedAt: null, ...limits };
+      serveKeys = [...serveKeys, key];
+      return { key, secret };
+    }
+    case "serve_key_update": {
+      const limits = args?.limits as ServeKeyLimits;
+      serveKeys = serveKeys.map((k) => (k.id === args?.id ? { ...k, ...limits } : k));
+      return serveKeys.find((k) => k.id === args?.id);
+    }
+    case "serve_key_revoke":
+      serveKeys = serveKeys.filter((k) => k.id !== args?.id);
+      return serveKeys;
     case "tools_list":
       return toolServers;
     case "tools_test":

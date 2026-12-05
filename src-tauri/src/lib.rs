@@ -25,6 +25,7 @@ mod experience;
 mod brain;
 mod engram;
 mod onnx;
+mod serve;
 mod legacy;
 #[cfg(test)]
 mod persona_seed;
@@ -35,6 +36,14 @@ pub const VERSION: &str = env!("BLACKSHARD_VERSION");
 use tauri::Manager;
 
 use state::AppState;
+
+pub fn mcp_bridge_requested() -> bool {
+    serve::stdio::requested()
+}
+
+pub fn run_mcp_bridge() -> i32 {
+    serve::stdio::run()
+}
 
 pub fn run() {
     legacy::migrate();
@@ -53,6 +62,7 @@ pub fn run() {
             let registry_state = state.clone();
             let lister: search::ProfileLister = std::sync::Arc::new(move || registry_state.list_profiles().ok().map(|p| p.into_iter().map(|p| p.id).collect()));
             state.tools.configure(app.handle().clone(), paths.engine.clone());
+            state.serve.configure(app.handle().clone());
             state.search.start(app.handle().clone(), paths, vision_layout, lister);
             app.manage(state);
             Ok(())
@@ -164,6 +174,11 @@ pub fn run() {
             commands::tools::tools_login,
             commands::tools::tools_login_cancel,
             commands::tools::tools_logout,
+            commands::serve::serve_status,
+            commands::serve::serve_configure,
+            commands::serve::serve_key_create,
+            commands::serve::serve_key_update,
+            commands::serve::serve_key_revoke,
             commands::engram::engram_estimate,
             commands::engram::engram_pick_save,
             commands::engram::engram_pick_open,

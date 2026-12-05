@@ -73,6 +73,10 @@ pub(crate) fn extra_tools(data: &UserData) -> String {
 }
 
 pub fn render_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings) -> AppResult<String> {
+    render_prompt_with(data, persona, settings, true)
+}
+
+fn prompt_values(data: &UserData, persona: &Persona, settings: &ChatSettings, extra: bool) -> AppResult<[(&'static str, String); 13]> {
     let lang = crate::i18n::current();
     let now = Local::now();
     let today = now.date_naive();
@@ -88,7 +92,7 @@ pub fn render_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings
         .unwrap_or_else(|| crate::t!("ai.chat.unknown"));
     let timezone = iana_time_zone::get_timezone().unwrap_or_else(|_| now.format("UTC%:z").to_string());
     let values: [(&str, String); 13] = [
-        ("extra_tools", extra_tools(data)),
+        ("extra_tools", if extra { extra_tools(data) } else { String::new() }),
         ("name", persona.name.clone()),
         ("birth_date", birth.map(long_date).unwrap_or_else(|| crate::t!("ai.chat.unknown"))),
         ("age", age),
@@ -102,9 +106,62 @@ pub fn render_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings
         ("query_count", settings.query_count.to_string()),
         ("retrieval_size", settings.retrieval_size.to_string()),
     ];
-    let mut text = crate::i18n::system_prompt(lang).to_string();
+    Ok(values)
+}
+
+fn fill(template: &str, values: [(&'static str, String); 13]) -> String {
+    let mut text = template.to_string();
     for (key, value) in values {
         text = text.replace(&format!("{{{{{key}}}}}"), &value);
     }
-    Ok(text)
+    text
+}
+
+pub fn render_prompt_with(data: &UserData, persona: &Persona, settings: &ChatSettings, extra: bool) -> AppResult<String> {
+    Ok(fill(crate::i18n::system_prompt(crate::i18n::current()), prompt_values(data, persona, settings, extra)?))
+}
+
+fn splice_identity(prompt: &str, heading: &str, replacement: &str) -> Option<String> {
+    let start = prompt.find(heading)?;
+    let end = start + prompt[start..].find("\n---")? + 1;
+    Some(format!("{}{}{}", &prompt[..start], replacement, &prompt[end..]))
+}
+
+fn mcp_persona_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings) -> AppResult<String> {
+    let lang = crate::i18n::current();
+    let values = prompt_values(data, persona, settings, false)?;
+    let identity = fill(&crate::i18n::t_in(lang, "ai.mcp.who"), values.clone());
+    let template = splice_identity(crate::i18n::system_prompt(lang), &crate::i18n::t_in(lang, "ai.mcp.who_heading"), &identity).unwrap_or_else(|| format!("{identity}{}", crate::i18n::system_prompt(lang)));
+    Ok(fill(&template, values))
+}
+
+pub fn render_mcp_instructions(data: &UserData, persona: &Persona, settings: &ChatSettings, narrator: bool) -> AppResult<String> {
+    if narrator {
+        return Ok(fill(crate::i18n::mcp_prompt(crate::i18n::current()), prompt_values(data, persona, settings, false)?));
+    }
+    Ok(format!("{}\n\n---\n\n{}", crate::t!("ai.mcp.persona_intro", name = persona.name), mcp_persona_prompt(data, persona, settings)?))
+}
+
+pub fn render_mcp_persona(data: &UserData, persona: &Persona, settings: &ChatSettings) -> AppResult<String> {
+    Ok(format!("{}\n\n{}", crate::t!("ai.mcp.become_header", name = persona.name), mcp_persona_prompt(data, persona, settings)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::i18n::{system_prompt, t_in, Lang};
+
+    #[test]
+    fn mcp_replaces_only_the_identity_section_in_every_language() {
+        for lang in [Lang::Tr, Lang::En] {
+            let original = system_prompt(lang);
+            let who = t_in(lang, "ai.mcp.who");
+            let spliced = super::splice_identity(original, &t_in(lang, "ai.mcp.who_heading"), &who).expect("the identity heading must exist in the chat prompt");
+            assert!(spliced.starts_with(&original[..original.find(&t_in(lang, "ai.mcp.who_heading")).unwrap()]));
+            assert!(spliced.contains(&who), "{lang:?}");
+            assert_eq!(spliced.matches("\n---").count(), original.matches("\n---").count(), "{lang:?}: every other section stays");
+            let tail = &original[original.find("\n---").unwrap()..];
+            assert!(spliced.ends_with(tail), "{lang:?}: everything after the identity section is unchanged");
+            assert!(who.contains("{{name}}") && !who.replace("{{name}}", "").contains('{'), "{lang:?}");
+        }
+    }
 }

@@ -1,0 +1,578 @@
+pub mod mcp;
+pub mod openai;
+pub mod stdio;
+pub mod store;
+
+use std::convert::Infallible;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+
+use axum::body::{Body, Bytes};
+use axum::extract::{DefaultBodyLimit, State};
+use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::Router;
+use serde::Serialize;
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, Manager};
+use tokio::sync::{mpsc, oneshot, Semaphore};
+use tokio_util::sync::CancellationToken;
+
+use crate::chat::engine::TurnEvent;
+use crate::chat::{Backend, Provider};
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+use openai::RequestError;
+use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
+use store::{Access, Limiter, McpMode};
+pub use store::{Config, CreatedKey, KeyLimits, KeyView};
+
+pub const STATUS_EVENT: &str = "serve://status";
+const SESSION: &str = "api-server";
+const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
+const MAX_CONCURRENT: usize = 4;
+const IMAGE_SIDE: u32 = 1568;
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Blocker {
+    SignedOut,
+    Subscription,
+    NoApiModel,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub config: Config,
+    pub running: bool,
+    pub address: Option<String>,
+    pub lan_address: Option<String>,
+    pub mcp_address: Option<String>,
+    pub lan_mcp_address: Option<String>,
+    pub executable: Option<String>,
+    pub persona: Option<String>,
+    pub model: &'static str,
+    pub blocker: Option<Blocker>,
+    pub error: Option<String>,
+    pub requests: u64,
+    pub active: u64,
+    pub last_request_at: Option<i64>,
+    pub keys: Vec<KeyView>,
+}
+
+struct Running {
+    owner: String,
+    config: Config,
+    shutdown: Option<oneshot::Sender<()>>,
+    cancel: CancellationToken,
+}
+
+#[derive(Default)]
+struct Stats {
+    requests: AtomicU64,
+    active: AtomicU64,
+    last_request_at: AtomicI64,
+}
+
+#[derive(Default)]
+pub struct Server {
+    running: Mutex<Option<Running>>,
+    error: Mutex<Option<String>>,
+    stats: Arc<Stats>,
+    limiter: Arc<Limiter>,
+    app: OnceLock<AppHandle>,
+    gate: tokio::sync::Mutex<()>,
+}
+
+#[derive(Clone)]
+struct Ctx {
+    app: AppHandle,
+    owner: String,
+    stats: Arc<Stats>,
+    cancel: CancellationToken,
+    slots: Arc<Semaphore>,
+    limiter: Arc<Limiter>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn now_ms() -> i64 {
+    crate::commands::now_ms()
+}
+
+fn lan_ip() -> Option<IpAddr> {
+    let socket = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    socket.connect((Ipv4Addr::new(192, 0, 2, 1), 80)).ok()?;
+    socket.local_addr().ok().map(|a| a.ip()).filter(|ip| !ip.is_loopback() && !ip.is_unspecified())
+}
+
+impl Server {
+    pub fn configure(&self, app: AppHandle) {
+        let _ = self.app.set(app);
+    }
+
+    fn notify(&self) {
+        if let Some(app) = self.app.get() {
+            let _ = app.emit(STATUS_EVENT, ());
+        }
+    }
+
+    pub fn stop(&self) {
+        if let Some(mut running) = lock(&self.running).take() {
+            running.cancel.cancel();
+            if let Some(tx) = running.shutdown.take() {
+                let _ = tx.send(());
+            }
+        }
+        self.stats.active.store(0, Ordering::SeqCst);
+        self.limiter.clear();
+        self.notify();
+    }
+
+    pub async fn sync(&self, state: &AppState) -> AppResult<()> {
+        let _gate = self.gate.lock().await;
+        let owner = state.active_profile_id()?;
+        let config = match &owner {
+            Some(_) => {
+                let data = state.active_data()?;
+                let conn = data.conn()?;
+                store::load_config(&conn)?
+            }
+            None => Config::default(),
+        };
+        let binding = |c: Config| Config { mcp_mode: McpMode::Persona, ..c };
+        let current = lock(&self.running).as_ref().map(|r| (r.owner.clone(), binding(r.config)));
+        let wanted = owner.clone().filter(|_| config.enabled).map(|o| (o, binding(config)));
+        if current == wanted {
+            return Ok(());
+        }
+        self.stop();
+        *lock(&self.error) = None;
+        let Some((owner, config)) = wanted else { return Ok(()) };
+        let ip = if config.lan { IpAddr::V4(Ipv4Addr::UNSPECIFIED) } else { IpAddr::V4(Ipv4Addr::LOCALHOST) };
+        let listener = match tokio::net::TcpListener::bind(SocketAddr::new(ip, config.port)).await {
+            Ok(l) => l,
+            Err(e) => {
+                let message = if e.kind() == std::io::ErrorKind::AddrInUse { crate::t!("core.serve.port_in_use", port = config.port) } else { crate::t!("core.serve.bind_failed", detail = e) };
+                *lock(&self.error) = Some(message.clone());
+                self.notify();
+                return Err(AppError::Validation(message));
+            }
+        };
+        let app = self.app.get().cloned().ok_or_else(|| AppError::Internal(crate::t!("core.serve.not_ready")))?;
+        let cancel = CancellationToken::new();
+        let ctx = Ctx {
+            app: app.clone(),
+            owner: owner.clone(),
+            stats: Arc::clone(&self.stats),
+            cancel: cancel.clone(),
+            slots: Arc::new(Semaphore::new(MAX_CONCURRENT)),
+            limiter: Arc::clone(&self.limiter),
+        };
+        let mut router: Router<Ctx> = Router::new();
+        if config.openai {
+            router = router.route("/v1/models", get(models)).route("/v1/chat/completions", post(completions));
+        }
+        if config.mcp {
+            let persona = mcp::PersonaServer::new(app, owner.clone(), Arc::clone(&self.stats));
+            let mut http = StreamableHttpServerConfig::default()
+                .with_legacy_session_mode(false)
+                .with_json_response(true)
+                .with_cancellation_token(cancel.child_token())
+                .with_max_request_body_bytes(MAX_BODY_BYTES)
+                .with_allowed_origins(MCP_ORIGINS);
+            http = if config.lan { http.disable_allowed_hosts() } else { http.with_allowed_hosts(MCP_HOSTS) };
+            let service = StreamableHttpService::new(move || Ok(persona.clone()), Arc::new(LocalSessionManager::default()), http);
+            let mcp_router = Router::new().route_service("/mcp", service).route_layer(axum::middleware::from_fn_with_state(ctx.clone(), mcp_guard));
+            router = router.merge(mcp_router);
+        }
+        let router = router.fallback(not_found).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(ctx);
+        let (tx, rx) = oneshot::channel::<()>();
+        tauri::async_runtime::spawn(async move {
+            let _ = axum::serve(listener, router).with_graceful_shutdown(async move {
+                let _ = rx.await;
+            }).await;
+        });
+        *lock(&self.running) = Some(Running { owner, config, shutdown: Some(tx), cancel });
+        self.stats.requests.store(0, Ordering::SeqCst);
+        self.stats.last_request_at.store(0, Ordering::SeqCst);
+        self.notify();
+        Ok(())
+    }
+
+    pub fn status(&self, state: &AppState) -> AppResult<Status> {
+        let (config, keys, blocker) = match state.active_data() {
+            Ok(data) => {
+                let conn = data.conn()?;
+                let config = store::load_config(&conn)?;
+                let keys = store::list_keys(&conn)?;
+                drop(conn);
+                let settings = crate::chat::load_settings(&data)?;
+                let blocker = if settings.provider != Provider::Api {
+                    Some(Blocker::Subscription)
+                } else if settings.api_model.trim().is_empty() {
+                    Some(Blocker::NoApiModel)
+                } else {
+                    None
+                };
+                (config, keys, blocker)
+            }
+            Err(_) => (Config::default(), Vec::new(), Some(Blocker::SignedOut)),
+        };
+        let running = lock(&self.running).as_ref().map(|r| r.config);
+        let lan = running.filter(|c| c.lan).and_then(|c| lan_ip().map(|ip| (ip, c.port)));
+        let address = running.filter(|c| c.openai).map(|c| format!("http://127.0.0.1:{}/v1", c.port));
+        let lan_address = running.filter(|c| c.openai).and(lan).map(|(ip, port)| format!("http://{ip}:{port}/v1"));
+        let mcp_address = running.filter(|c| c.mcp).map(|c| format!("http://127.0.0.1:{}/mcp", c.port));
+        let lan_mcp_address = running.filter(|c| c.mcp).and(lan).map(|(ip, port)| format!("http://{ip}:{port}/mcp"));
+        let persona = crate::commands::common::persona(state).ok().map(|p| p.name);
+        let last = self.stats.last_request_at.load(Ordering::SeqCst);
+        Ok(Status {
+            config,
+            running: running.is_some(),
+            address,
+            lan_address,
+            mcp_address,
+            lan_mcp_address,
+            executable: executable(),
+            persona,
+            model: openai::MODEL_ID,
+            blocker,
+            error: lock(&self.error).clone(),
+            requests: self.stats.requests.load(Ordering::SeqCst),
+            active: self.stats.active.load(Ordering::SeqCst),
+            last_request_at: (last > 0).then_some(last),
+            keys,
+        })
+    }
+}
+
+const MCP_HOSTS: [&str; 4] = ["localhost", "127.0.0.1", "::1", "host.docker.internal"];
+const MCP_ORIGINS: [&str; 4] = ["http://localhost:*", "https://localhost:*", "http://127.0.0.1:*", "http://[::1]:*"];
+const METERED: [&str; 3] = ["tools/call", "prompts/get", "resources/read"];
+
+fn executable() -> Option<String> {
+    std::env::var("APPIMAGE").ok().filter(|p| !p.is_empty()).or_else(|| std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned()))
+}
+
+fn mcp_cost(body: &[u8]) -> usize {
+    let metered = |m: &Value| m.get("method").and_then(Value::as_str).is_some_and(|name| METERED.contains(&name));
+    match serde_json::from_slice::<Value>(body) {
+        Ok(Value::Array(items)) => items.iter().filter(|m| metered(m)).count(),
+        Ok(message) => usize::from(metered(&message)),
+        Err(_) => 0,
+    }
+}
+
+async fn mcp_guard(State(ctx): State<Ctx>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let (parts, body) = request.into_parts();
+    let bytes = if parts.method == Method::POST {
+        match axum::body::to_bytes(body, MAX_BODY_BYTES).await {
+            Ok(b) => b,
+            Err(_) => return error_response(&RequestError::invalid("invalid_json", crate::t!("core.serve.invalid_json"))),
+        }
+    } else {
+        Bytes::new()
+    };
+    if let Err(e) = authorize(&ctx, &parts.headers, mcp_cost(&bytes)).await {
+        return error_response(&e);
+    }
+    next.run(axum::extract::Request::from_parts(parts, Body::from(bytes))).await
+}
+
+fn json_response(status: StatusCode, body: &Value) -> Response {
+    (status, [(header::CONTENT_TYPE, "application/json")], body.to_string()).into_response()
+}
+
+fn error_response(e: &RequestError) -> Response {
+    let mut response = json_response(StatusCode::from_u16(e.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR), &e.body());
+    if let Some(seconds) = e.retry_after {
+        if let Ok(value) = HeaderValue::from_str(&seconds.to_string()) {
+            response.headers_mut().insert(header::RETRY_AFTER, value);
+        }
+    }
+    if e.status == 401 {
+        response.headers_mut().insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+    }
+    response
+}
+
+fn unavailable(message: String) -> RequestError {
+    RequestError::new(503, "server_error", "unavailable", message)
+}
+
+async fn not_found() -> Response {
+    error_response(&RequestError::new(404, "invalid_request_error", "not_found", crate::t!("core.serve.not_found")))
+}
+
+async fn authorize(ctx: &Ctx, headers: &HeaderMap, cost: usize) -> Result<Arc<crate::user_data::UserData>, RequestError> {
+    let state = ctx.app.state::<AppState>();
+    let data = state.active_data().map_err(|_| unavailable(crate::t!("core.serve.signed_out")))?;
+    if data.profile_id != ctx.owner {
+        return Err(unavailable(crate::t!("core.serve.signed_out")));
+    }
+    let invalid = || RequestError::new(401, "invalid_request_error", "invalid_api_key", crate::t!("core.serve.invalid_key"));
+    let secret = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer ").or_else(|| v.strip_prefix("bearer ")))
+        .map(|v| v.trim().to_string())
+        .ok_or_else(invalid)?;
+    let tenant = Arc::clone(&data);
+    let access = tauri::async_runtime::spawn_blocking(move || {
+        let conn = tenant.conn()?;
+        store::authorize(&conn, &secret, now_ms())
+    })
+    .await
+    .map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?
+    .map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
+    match access {
+        Access::Denied => Err(invalid()),
+        Access::Expired => Err(RequestError::new(401, "invalid_request_error", "expired_api_key", crate::t!("core.serve.expired_key"))),
+        Access::Granted { id, rate_limit } => {
+            if let Some(limit) = rate_limit {
+                if let Err(seconds) = ctx.limiter.admit(&id, limit, cost, now_ms()) {
+                    return Err(RequestError::new(429, "requests", "rate_limit_exceeded", crate::t!("core.serve.rate_limited", seconds = seconds)).retry_after(seconds));
+                }
+            }
+            Ok(data)
+        }
+    }
+}
+
+async fn models(State(ctx): State<Ctx>, headers: HeaderMap) -> Response {
+    match authorize(&ctx, &headers, 0).await {
+        Ok(_) => json_response(StatusCode::OK, &openai::models(now_ms() / 1000)),
+        Err(e) => error_response(&e),
+    }
+}
+
+struct Prepared {
+    spec: crate::chat::api::TurnSpec,
+    images: Vec<std::path::PathBuf>,
+}
+
+fn store_images(data: &crate::user_data::UserData, images: Vec<openai::Image>) -> Result<Vec<std::path::PathBuf>, RequestError> {
+    let dir = crate::chat::chat_dir(data).join("api-server");
+    std::fs::create_dir_all(&dir).map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
+    let mut paths = Vec::new();
+    for image in images {
+        let decoded = image::load_from_memory(&image.bytes).map_err(|_| RequestError::invalid("invalid_image_url", crate::t!("core.serve.image_unreadable")))?;
+        let decoded = if decoded.width().max(decoded.height()) > IMAGE_SIDE { decoded.resize(IMAGE_SIDE, IMAGE_SIDE, image::imageops::FilterType::Triangle) } else { decoded };
+        let path = dir.join(format!("{}.jpg", crate::chat::store::new_id()));
+        decoded.to_rgb8().save_with_format(&path, image::ImageFormat::Jpeg).map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
+        paths.push(path);
+    }
+    Ok(paths)
+}
+
+async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: openai::Parsed) -> Result<Prepared, RequestError> {
+    let state = ctx.app.state::<AppState>();
+    let settings = crate::chat::load_settings(&data).map_err(|e| unavailable(e.to_string()))?;
+    if settings.provider != Provider::Api {
+        return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
+    }
+    let persona = crate::commands::common::persona(&state).map_err(|e| unavailable(e.to_string()))?;
+    let backend = crate::commands::chat::backend_for(&state, &data, &settings, SESSION).await.map_err(|e| unavailable(e.to_string()))?;
+    let Backend::Api { endpoint, model, info, tools } = backend else {
+        return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
+    };
+    let options = parsed.options;
+    let tools = if options.tools_off {
+        let memory = state.search.memory_tools().ok_or_else(|| unavailable(crate::t!("core.commands.chat.memory_not_ready")))?;
+        Arc::new(crate::tools::Toolbox::memory_only(memory))
+    } else {
+        tools
+    };
+    let system_prompt = crate::chat::render_prompt_with(&data, &persona, &settings, !options.tools_off).map_err(|e| unavailable(e.to_string()))?;
+    let images = store_images(&data, parsed.images)?;
+    let spec = crate::chat::api::TurnSpec {
+        endpoint,
+        model,
+        model_info: info,
+        effort: options.effort.unwrap_or_else(|| settings.effort.clone()),
+        system_prompt,
+        history: parsed.history,
+        input: crate::chat::TurnInput { text: parsed.text, images: images.clone(), history: None },
+        reminder: crate::chat::turn_reminder(),
+        tools,
+        max_turns: settings.max_turns,
+        context_tokens: settings.context_tokens,
+        options: crate::chat::api::TurnOptions { max_output_tokens: options.max_tokens, sampling: options.sampling },
+    };
+    Ok(Prepared { spec, images })
+}
+
+struct Activity(Arc<Stats>, AppHandle);
+
+impl Activity {
+    fn begin(stats: &Arc<Stats>, app: &AppHandle) -> Self {
+        stats.requests.fetch_add(1, Ordering::SeqCst);
+        stats.active.fetch_add(1, Ordering::SeqCst);
+        stats.last_request_at.store(now_ms(), Ordering::SeqCst);
+        let _ = app.emit(STATUS_EVENT, ());
+        Self(Arc::clone(stats), app.clone())
+    }
+}
+
+impl Drop for Activity {
+    fn drop(&mut self) {
+        let mut current = self.0.active.load(Ordering::SeqCst);
+        while current > 0 {
+            match self.0.active.compare_exchange_weak(current, current - 1, Ordering::SeqCst, Ordering::SeqCst) {
+                Ok(_) => break,
+                Err(actual) => current = actual,
+            }
+        }
+        let _ = self.1.emit(STATUS_EVENT, ());
+    }
+}
+
+fn cleanup(images: &[std::path::PathBuf]) {
+    for path in images {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+fn rejects_sampling(error: Option<&str>) -> bool {
+    let Some(error) = error.map(str::to_lowercase) else { return false };
+    let named = ["temperature", "top_p", "presence_penalty", "frequency_penalty", "seed", "logit_bias", "stop"].iter().any(|p| error.contains(p));
+    let rejected = ["unsupported", "not supported", "does not support", "invalid", "not allowed", "unknown parameter", "unrecognized", "cannot both", "only the default", "cannot be used"].iter().any(|w| error.contains(w));
+    named && rejected
+}
+
+fn failure(error: Option<String>) -> RequestError {
+    RequestError::new(502, "server_error", "model_error", error.unwrap_or_else(|| crate::t!("core.serve.model_failed")))
+}
+
+async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) -> Response {
+    let data = match authorize(&ctx, &headers, 1).await {
+        Ok(d) => d,
+        Err(e) => return error_response(&e),
+    };
+    let body: Value = match serde_json::from_slice(&body) {
+        Ok(v) => v,
+        Err(_) => return error_response(&RequestError::invalid("invalid_json", crate::t!("core.serve.invalid_json"))),
+    };
+    let parsed = match openai::parse(&body) {
+        Ok(p) => p,
+        Err(e) => return error_response(&e),
+    };
+    let stream = parsed.stream;
+    let include_usage = parsed.include_usage;
+    let Ok(permit) = Arc::clone(&ctx.slots).acquire_owned().await else {
+        return error_response(&unavailable(crate::t!("core.serve.stopped")));
+    };
+    let activity = Activity::begin(&ctx.stats, &ctx.app);
+    let prepared = match prepare(&ctx, data, parsed).await {
+        Ok(p) => p,
+        Err(e) => return error_response(&e),
+    };
+    let id = format!("chatcmpl-{}", crate::chat::store::new_id());
+    let created = now_ms() / 1000;
+    let token = ctx.cancel.child_token();
+    if !stream {
+        let mut answer: openai::Answer;
+        let images = prepared.images;
+        let mut spec = prepared.spec;
+        let outcome = loop {
+            answer = openai::Answer::default();
+            let outcome = crate::chat::api::run_turn(spec.clone(), token.clone(), |event| {
+                answer.push(event);
+            })
+            .await;
+            if !outcome.ok && !outcome.stopped && !spec.options.sampling.is_empty() && rejects_sampling(outcome.error.as_deref()) {
+                spec.options.sampling.clear();
+                continue;
+            }
+            break outcome;
+        };
+        cleanup(&images);
+        drop(permit);
+        drop(activity);
+        if !outcome.ok {
+            return error_response(&failure(outcome.error));
+        }
+        let (text, _) = answer.finish();
+        return json_response(StatusCode::OK, &openai::completion(&id, created, &text, openai::usage(outcome.usage.as_ref())));
+    }
+    let (tx, rx) = mpsc::unbounded_channel::<Event>();
+    let data_event = |v: Value| Event::default().data(v.to_string());
+    let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "role": "assistant", "content": "" }), None)));
+    tauri::async_runtime::spawn(async move {
+        let _permit = permit;
+        let _activity = activity;
+        let mut answer: openai::Answer;
+        let images = prepared.images;
+        let mut spec = prepared.spec;
+        let outcome = loop {
+            answer = openai::Answer::default();
+            let mut sent = false;
+            let watcher = token.clone();
+            let sender = tx.clone();
+            let chunk_id = id.clone();
+            let outcome = crate::chat::api::run_turn(spec.clone(), token.clone(), |event: TurnEvent| {
+                if let Some(piece) = answer.push(event) {
+                    sent = true;
+                    if sender.send(data_event(openai::chunk(&chunk_id, created, serde_json::json!({ "content": piece }), None))).is_err() {
+                        watcher.cancel();
+                    }
+                }
+            })
+            .await;
+            if !outcome.ok && !outcome.stopped && !sent && !spec.options.sampling.is_empty() && rejects_sampling(outcome.error.as_deref()) {
+                spec.options.sampling.clear();
+                continue;
+            }
+            break outcome;
+        };
+        cleanup(&images);
+        if outcome.ok {
+            if let (_, Some(rest)) = answer.finish() {
+                let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": rest }), None)));
+            }
+            let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({}), Some("stop"))));
+            if include_usage {
+                let _ = tx.send(data_event(openai::usage_chunk(&id, created, openai::usage(outcome.usage.as_ref()))));
+            }
+        } else if !outcome.stopped {
+            let _ = tx.send(data_event(failure(outcome.error).body()));
+        }
+        let _ = tx.send(Event::default().data("[DONE]"));
+    });
+    let events = futures_util::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|e| (Ok::<Event, Infallible>(e), rx)) });
+    Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(10)).text("keep-alive")).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{mcp_cost, rejects_sampling};
+
+    #[test]
+    fn only_mcp_calls_that_do_work_count_against_the_rate_limit() {
+        assert_eq!(mcp_cost(br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#), 0);
+        assert_eq!(mcp_cost(br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#), 0);
+        assert_eq!(mcp_cost(br#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#), 0);
+        assert_eq!(mcp_cost(br#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"x"}}"#), 1);
+        assert_eq!(mcp_cost(br#"[{"id":4,"method":"prompts/get"},{"id":5,"method":"resources/read"},{"id":6,"method":"ping"}]"#), 2);
+        assert_eq!(mcp_cost(b"not json"), 0);
+    }
+
+    #[test]
+    fn recognises_models_that_refuse_sampling_parameters() {
+        assert!(rejects_sampling(Some("Unsupported parameter: 'temperature' is not supported with this model.")));
+        assert!(rejects_sampling(Some("400: top_p is not allowed for reasoning models")));
+        assert!(rejects_sampling(Some("`temperature` and `top_p` cannot both be specified for this model.")));
+        assert!(!rejects_sampling(Some("Rate limit exceeded")));
+        assert!(!rejects_sampling(Some("invalid api key")));
+        assert!(!rejects_sampling(None));
+    }
+}

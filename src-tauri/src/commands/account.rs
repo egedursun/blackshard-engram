@@ -45,14 +45,20 @@ pub async fn sign_in(state: State<'_, AppState>, profile_id: String, password: S
     let password = Zeroizing::new(password);
     validate_profile_id(&profile_id)?;
     let state = state.inner().clone();
-    blocking(move || state.sign_in(&profile_id, &password, now_ms())).await
+    let shared = state.clone();
+    let profile = blocking(move || state.sign_in(&profile_id, &password, now_ms())).await?;
+    let _ = shared.serve.sync(&shared).await;
+    Ok(profile)
 }
 
 #[tauri::command]
 pub async fn change_password(state: State<'_, AppState>, current: String, next: String) -> AppResult<Profile> {
     let (current, next) = (Zeroizing::new(current), Zeroizing::new(next));
     let state = state.inner().clone();
-    blocking(move || state.change_password(&current, &next, now_ms())).await
+    let shared = state.clone();
+    let profile = blocking(move || state.change_password(&current, &next, now_ms())).await?;
+    let _ = shared.serve.sync(&shared).await;
+    Ok(profile)
 }
 
 #[tauri::command]

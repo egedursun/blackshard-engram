@@ -8,6 +8,7 @@ const GITHUB_PROFILE = "https://github.com/egedursun";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const ICONS = {
+  plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
   voice: '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
   face: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/>',
   thinking: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
@@ -55,7 +56,8 @@ const PRINCIPLES = ["local", "yours", "lasting"];
 const FREE_POINTS = ["account", "subscription", "tier", "ads"];
 const FACTS = ["people", "years", "file", "free"];
 const PLATFORMS = ["mac", "windows", "linux"];
-const NAV = ["story", "keeps", "app", "free", "collective", "faq"];
+const NAV = ["story", "keeps", "app", "connect", "free", "collective", "faq"];
+const CONNECT = [["api", "code"], ["mcp", "plug"]];
 const AUDIENCE = [
   ["descendants", "sprout"],
   ["loved", "home"],
@@ -285,6 +287,32 @@ function flow(d) {
   </section>`;
 }
 
+function connect(d) {
+  const s = d.connect;
+  return `<section class="section" id="connect" aria-labelledby="connect-title">
+    <div class="wrap">
+      ${sectionHead(s.kicker, s.title, s.body, "connect-title")}
+      <ul class="grid2">
+        ${CONNECT.map(
+          ([k, ic], i) => `<li class="card audience reveal" data-spot data-hue="${HUES[i % 3]}">
+            ${badge(ic, HUES[i % 3], "lg")}
+            <div>
+              <h3 class="h4">${esc(s.items[k].title)}</h3>
+              <p>${esc(s.items[k].body)}</p>
+            </div>
+          </li>`,
+        ).join("")}
+      </ul>
+      <aside class="responsible reveal">
+        ${badge("shield", "pink")}
+        <div>
+          <p>${esc(s.note)}</p>
+        </div>
+      </aside>
+    </div>
+  </section>`;
+}
+
 function principles(d) {
   const s = d.principles;
   return `<section class="section" aria-labelledby="principles-title">
@@ -508,6 +536,7 @@ export function renderPage(d, languages) {
       ${keeps(d)}
       ${showcase(d)}
       ${flow(d)}
+      ${connect(d)}
       ${audience(d)}
       ${principles(d)}
       ${free(d)}

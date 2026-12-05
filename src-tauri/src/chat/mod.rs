@@ -23,7 +23,7 @@ pub(crate) use attachments::{compose, turn_input};
 pub use engine::{Provider, TurnEvent, TurnInput, TurnOutcome};
 #[cfg(test)]
 pub(crate) use prompt::extra_tools;
-pub use prompt::{render_prompt, Persona};
+pub use prompt::{render_mcp_instructions, render_mcp_persona, render_prompt, render_prompt_with, Persona};
 use crate::error::{AppError, AppResult};
 use crate::i18n::Lang;
 use crate::user_data::UserData;
@@ -434,6 +434,7 @@ async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<Stri
                 tools: Arc::clone(tools),
                 max_turns: rc.settings.max_turns,
                 context_tokens: rc.settings.context_tokens,
+                options: Default::default(),
             };
             api::run_turn(spec, rc.token.clone(), on_event).await
         }
