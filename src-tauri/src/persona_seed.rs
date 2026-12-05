@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::state::AppState;
@@ -99,9 +100,9 @@ fn seed_persona_001() {
         .iter()
         .map(|q| (q["id"].as_str().unwrap().to_string(), q["text"].as_str().unwrap().to_string()))
         .collect();
-    let answers = parse_answers(&std::fs::read_to_string(persona_dir().join("question_answers_1-1400.txt")).unwrap());
+    let answers = parse_answers(&std::fs::read_to_string(persona_dir().join("question_answers_1-1968.txt")).unwrap());
     let memories = parse_memories(&std::fs::read_to_string(persona_dir().join("memories_1-1000.txt")).unwrap());
-    assert_eq!(answers.len(), 1400);
+    assert_eq!(answers.len(), questions.len(), "every question has an answer");
     assert_eq!(memories.len(), 1000);
     for (i, (n, question, body)) in answers.iter().enumerate() {
         assert_eq!(*n, i + 1, "answer numbering");
@@ -119,7 +120,43 @@ fn seed_persona_001() {
     let state = AppState::open(data_dir.clone()).unwrap();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
     if let Some(existing) = state.list_profiles().unwrap().into_iter().find(|p| p.display_name == NAME) {
-        state.delete_profile(&existing.id, PERSONA_PASSWORD, now).unwrap();
+        state.sign_in(&existing.id, PERSONA_PASSWORD, now).unwrap();
+        let data = state.active_data().unwrap();
+        let conn = data.conn().unwrap();
+        let filled = |sql: &str| -> HashSet<String> {
+            let mut stmt = conn.prepare(sql).unwrap();
+            let rows = stmt.query_map([], |r| r.get::<_, String>(0)).unwrap();
+            rows.map(Result::unwrap).collect()
+        };
+        let answered = filled("SELECT question_id FROM answers WHERE trim(COALESCE(edited_text, raw_text, '')) <> ''");
+        let remembered = filled("SELECT memory_date FROM memories WHERE trim(COALESCE(edited_text, raw_text, '')) <> ''");
+        let new_answers: Vec<usize> = (0..answers.len()).filter(|&i| !answered.contains(&questions[i].0)).collect();
+        let new_memories: Vec<&(usize, String, String)> = memories.iter().filter(|m| !remembered.contains(&m.1)).collect();
+        let span = 14 * DAY_MS;
+        let total = (new_answers.len() + new_memories.len()) as i64;
+        let mut step = 0i64;
+        let mut at = || {
+            step += 1;
+            now - span + span * step / (total + 1)
+        };
+        conn.execute_batch("BEGIN").unwrap();
+        for &i in &new_answers {
+            let body = &answers[i].2;
+            db::set_manual_text(&conn, &questions[i].0, body, crate::commands::common::word_count(body), at()).unwrap();
+        }
+        for (_, date, text) in &new_memories {
+            memory::validate_memory_date(date, Some(BIRTH_DATE)).unwrap();
+            memory::set_manual_text(&conn, date, text, crate::commands::common::word_count(text), at()).unwrap();
+        }
+        conn.execute_batch("COMMIT").unwrap();
+        let stored_answers: i64 = conn.query_row("SELECT COUNT(*) FROM answers WHERE trim(COALESCE(edited_text, raw_text, '')) <> ''", [], |r| r.get(0)).unwrap();
+        let stored_memories: i64 = conn.query_row("SELECT COUNT(*) FROM memories WHERE trim(COALESCE(edited_text, raw_text, '')) <> ''", [], |r| r.get(0)).unwrap();
+        assert_eq!(stored_answers as usize, questions.len());
+        assert_eq!(stored_memories, 1000);
+        drop(conn);
+        state.sign_out().unwrap();
+        println!("topped up {NAME}: added {} answers and {} memories; now {stored_answers} answers, {stored_memories} memories", new_answers.len(), new_memories.len());
+        return;
     }
     let span = 240 * DAY_MS;
     let start = now - span;
@@ -151,7 +188,7 @@ fn seed_persona_001() {
     conn.execute_batch("COMMIT").unwrap();
     let stored_answers: i64 = conn.query_row("SELECT COUNT(*) FROM answers WHERE edited_text IS NOT NULL OR raw_text IS NOT NULL", [], |r| r.get(0)).unwrap();
     let stored_memories: i64 = conn.query_row("SELECT COUNT(*) FROM memories WHERE edited_text IS NOT NULL OR raw_text IS NOT NULL", [], |r| r.get(0)).unwrap();
-    assert_eq!(stored_answers, 1400);
+    assert_eq!(stored_answers as usize, questions.len());
     assert_eq!(stored_memories, 1000);
     drop(conn);
     state.sign_out().unwrap();

@@ -75,7 +75,7 @@ cargo test --lib -- --ignored search::lifecycle_tests
 
 `npm run dev`, uygulamayı ayrı bir kimlikle (`com.blackshard.desktop.dev`, bkz. `src-tauri/tauri.dev.conf.json`) çalıştırır. Böylece geliştirme sürümünün kendine ait bir veri klasörü olur ve kurulu bir BlackShard'a asla dokunmaz. Yayımlanan sürümler her zaman boş başlar.
 
-Kurgusal [test personasını](../../examples/personas/001) (1.400 cevap ve 1.000 anı) geliştirme veri klasörüne yüklemek için:
+Kurgusal [test personasını](../../examples/personas/001) (1.968 sorunun tamamına cevap ve 1.000 anı) geliştirme veri klasörüne yüklemek için:
 
 ```bash
 cd src-tauri
@@ -83,7 +83,7 @@ cargo test --lib persona_seed -- --ignored
 BS_DATA_DIR=/tmp/bs cargo test --lib persona_seed -- --ignored   # başka bir klasöre
 ```
 
-Seed, hiçbir şey yazmadan önce her cevabı soru setiyle karşılaştırır; yeniden çalıştırıldığında personayı baştan oluşturur. macOS ve Linux'ta geliştirme klasöründe henüz model yoksa, kurulu kopyanın modelleri yazma anında kopyalanan bir klonla aktarılır; böylece hiçbir şey iki kez indirilmez ve dosya sistemi destekliyorsa ek disk alanı kullanılmaz.
+Seed, hiçbir şey yazmadan önce her cevabı soru setiyle karşılaştırır; yeniden çalıştırıldığında yalnızca eksik cevapları ve anıları ekler, geri kalan her şeyi korur (baştan başlamak için kullanıcıyı uygulamadan sil). macOS ve Linux'ta geliştirme klasöründe henüz model yoksa, kurulu kopyanın modelleri yazma anında kopyalanan bir klonla aktarılır; böylece hiçbir şey iki kez indirilmez ve dosya sistemi destekliyorsa ek disk alanı kullanılmaz.
 
 ## API belgeleri
 

@@ -75,7 +75,7 @@ cargo test --lib -- --ignored search::lifecycle_tests
 
 `npm run dev` runs the app with its own identifier, `com.blackshard.desktop.dev` (see `src-tauri/tauri.dev.conf.json`), so the development build has a data folder of its own and never touches an installed copy of BlackShard. Released builds always start empty.
 
-To load the fictional [test persona](../../examples/personas/001) (1,400 answers and 1,000 memories) into the development data folder:
+To load the fictional [test persona](../../examples/personas/001) (answers to all 1,968 questions and 1,000 memories) into the development data folder:
 
 ```bash
 cd src-tauri
@@ -83,7 +83,7 @@ cargo test --lib persona_seed -- --ignored
 BS_DATA_DIR=/tmp/bs cargo test --lib persona_seed -- --ignored   # into another folder
 ```
 
-The seed checks every answer against the question set before writing anything, and running it again replaces the persona. On macOS and Linux, if the development folder has no models yet, it makes a copy-on-write clone of an installed copy's models, so nothing is downloaded twice and no extra disk space is used where the file system supports it.
+The seed checks every answer against the question set before writing anything, and running it again only adds the answers and memories that are missing, keeping everything else (delete the user in the app to start over). On macOS and Linux, if the development folder has no models yet, it makes a copy-on-write clone of an installed copy's models, so nothing is downloaded twice and no extra disk space is used where the file system supports it.
 
 ## API documentation
 

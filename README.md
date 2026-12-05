@@ -440,7 +440,7 @@ Pushing a tag such as `v0.1.0` runs the [release workflow](.github/workflows/rel
 
 ## Test persona
 
-Released builds always start empty and only ever contain the users you create. For development and testing, the repository includes **Deniz Leyla Aksu**, a fictional Turkish architect born in 1988, with 1,400 written answers and 1,000 diary entries in [`examples/personas/001`](examples/personas/001).
+Released builds always start empty and only ever contain the users you create. For development and testing, the repository includes **Deniz Leyla Aksu**, a fictional Turkish architect born in 1988, with written answers to all 1,968 questions and 1,000 diary entries in [`examples/personas/001`](examples/personas/001).
 
 The development build (`npm run dev`) keeps its data in its own folder, separate from any installed copy of BlackShard, so test data never reaches a real installation. To load the persona into it:
 

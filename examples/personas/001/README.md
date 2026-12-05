@@ -6,7 +6,7 @@
 
 | File · Dosya | Content · İçerik |
 |---|---|
-| `question_answers_1-1400.txt` | Written answers to questions 1–1400 of the Turkish question set · Türkçe soru setinin 1–1400. sorularına yazılı cevaplar |
+| `question_answers_1-1968.txt` | Written answers to all 1,968 questions of the Turkish question set · Türkçe soru setindeki 1.968 sorunun tamamına yazılı cevaplar |
 | `memories_1-1000.txt` | 1,000 diary entries, each on its own day between 1993 and 2026 · 1993 ile 2026 arasında, her biri ayrı bir güne ait 1.000 anı |
 
 ## Loading · Yükleme
@@ -26,4 +26,4 @@ cd .. && npm run dev
 | Password · Şifre | `Deniz-Aksu-1988` |
 | Language · Dil | Türkçe |
 
-Running the seed again replaces the persona. · Seed yeniden çalıştırıldığında persona baştan oluşturulur.
+Running the seed again only adds the answers and memories that are missing and keeps everything else. To start over, delete the user in the app first. · Seed yeniden çalıştırıldığında yalnızca eksik cevaplar ve anılar eklenir, geri kalan her şey korunur. Baştan başlamak için önce kullanıcıyı uygulamadan sil.
