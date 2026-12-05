@@ -397,8 +397,8 @@ function download(d) {
       </ul>
       <p class="dl-meta reveal">
         <span class="version" data-version hidden></span>
-        <a href="${RELEASES_URL}">${esc(s.all)}${icon("arrow")}</a>
-        <a href="${REPO_URL}">${GITHUB_MARK}<span>${esc(s.source)}</span></a>
+        <a href="${RELEASES_URL}" target="_blank" rel="noopener noreferrer">${esc(s.all)}${icon("arrow")}</a>
+        <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">${GITHUB_MARK}<span>${esc(s.source)}</span></a>
       </p>
     </div>
   </section>`;
@@ -455,15 +455,15 @@ function footer(d, languages) {
         </div>
         <div class="footer-col">
           <h3>${esc(f.project)}</h3>
-          <a href="${REPO_URL}">${esc(f.github)}</a>
-          <a href="${RELEASES_URL}">${esc(f.releases)}</a>
-          <a href="${REPO_URL}/blob/main/LICENSE">${esc(f.license)}</a>
+          <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">${esc(f.github)}</a>
+          <a href="${RELEASES_URL}" target="_blank" rel="noopener noreferrer">${esc(f.releases)}</a>
+          <a href="${REPO_URL}/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">${esc(f.license)}</a>
         </div>
         <div class="footer-col">
           <h3>${esc(f.contact)}</h3>
           <a href="mailto:${EMAIL}">${EMAIL}</a>
-          <a href="${LINKEDIN}">${esc(f.linkedin)}</a>
-          <a href="${GITHUB_PROFILE}">github.com/egedursun</a>
+          <a href="${LINKEDIN}" target="_blank" rel="noopener noreferrer">${esc(f.linkedin)}</a>
+          <a href="${GITHUB_PROFILE}" target="_blank" rel="noopener noreferrer">github.com/egedursun</a>
         </div>
       </div>
       <div class="footer-base">
