@@ -67,14 +67,28 @@ pub fn save(data: &UserData, settings: &Settings) -> AppResult<Settings> {
     Ok(clean)
 }
 
+pub const BWRAP_BASE: [&str; 11] = ["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", "/tmp", "/tmp", "--die-with-parent"];
+
 pub fn sandbox_available() -> bool {
-    if cfg!(target_os = "macos") {
-        Path::new("/usr/bin/sandbox-exec").exists()
-    } else if cfg!(target_os = "linux") {
-        which("bwrap").is_some()
-    } else {
-        false
-    }
+    static WORKS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *WORKS.get_or_init(|| {
+        if cfg!(target_os = "macos") {
+            Path::new("/usr/bin/sandbox-exec").exists()
+        } else if cfg!(target_os = "linux") {
+            which("bwrap").is_some_and(|bwrap| {
+                std::process::Command::new(bwrap)
+                    .args(BWRAP_BASE)
+                    .args(["--unshare-net", "/bin/sh", "-c", "exit 0"])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                    .is_ok_and(|s| s.success())
+            })
+        } else {
+            false
+        }
+    })
 }
 
 fn which(program: &str) -> Option<PathBuf> {

@@ -120,7 +120,7 @@ fn command_for(shape: &Shape) -> tokio::process::Command {
             cmd
         } else {
             let mut cmd = tokio::process::Command::new("bwrap");
-            cmd.args(["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", "/tmp", "/tmp", "--die-with-parent"]);
+            cmd.args(super::BWRAP_BASE);
             cmd.arg("--bind").arg(&shape.workspace).arg(&shape.workspace);
             if !shape.network {
                 cmd.arg("--unshare-net");

@@ -39,6 +39,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Linux builds and packages now include the screen capture libraries (PipeWire, Wayland, GBM, EGL and XCB) that the screen tool needs.
+- On Linux systems where the bubblewrap sandbox is installed but not allowed to run, such as Ubuntu 24.04 with its default restrictions, the shell no longer closes on every command; it asks before each command as it does where there is no sandbox.
 - Photos uploaded for the face clone are turned the way the camera held them, so phone photos are no longer read sideways.
 - Leaving a page no longer loses work in progress. A face clone being created keeps its progress and shows the new face when it is done; a chat reply that is still being written shows everything written so far when you come back, and the chat list keeps marking conversations that are still answering; text and attachments you haven't sent stay with their conversation; importing several experiences carries on in the background, with its progress above the list; pasted conversation text waits for you; and text taken from a file into a writing arrives even if you went elsewhere meanwhile.
 - Explaining why a memory matched a search now works for every record, including those whose id ends in a part number such as `#0`.

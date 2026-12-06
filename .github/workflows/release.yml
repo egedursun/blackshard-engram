@@ -86,7 +86,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev rpm gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+          sudo apt-get install -y build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev libpipewire-0.3-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev rpm gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 
       - name: Install Windows dependencies
         if: runner.os == 'Windows'

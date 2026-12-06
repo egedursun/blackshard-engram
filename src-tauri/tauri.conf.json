@@ -78,7 +78,12 @@
           "libwebkit2gtk-4.1-0",
           "libgtk-3-0",
           "gstreamer1.0-plugins-base",
-          "gstreamer1.0-plugins-good"
+          "gstreamer1.0-plugins-good",
+          "libpipewire-0.3-0t64 | libpipewire-0.3-0",
+          "libgbm1",
+          "libegl1",
+          "libwayland-client0",
+          "libxcb1"
         ]
       },
       "rpm": {
@@ -87,7 +92,12 @@
           "webkit2gtk4.1",
           "gtk3",
           "gstreamer1-plugins-base",
-          "gstreamer1-plugins-good"
+          "gstreamer1-plugins-good",
+          "pipewire-libs",
+          "mesa-libgbm",
+          "libglvnd-egl",
+          "libwayland-client",
+          "libxcb"
         ]
       },
       "appimage": {

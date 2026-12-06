@@ -937,7 +937,13 @@ mod tests {
         assert_eq!(std::fs::read_to_string(workspace.join("notlar/liste.md")).unwrap(), "# Market\n- süt\n- ekmek\n- erik");
         let viewed = call("file_view", serde_json::json!({ "path": "notlar", "view_range": [1, 2] })).await;
         assert!(viewed.contains("liste.md"), "{viewed}");
-        let ran = call("shell_run", serde_json::json!({ "command": "wc -l < notlar/liste.md && pwd" })).await;
+        let command = if cfg!(windows) { "pwd" } else { "wc -l < notlar/liste.md && pwd" };
+        if !crate::tools::computer::sandbox_available() {
+            for pattern in ["wc *", "pwd"] {
+                crate::tools::computer::rules::add(&data, crate::tools::computer::rules::Kind::Shell, pattern, 1).unwrap();
+            }
+        }
+        let ran = call("shell_run", serde_json::json!({ "command": command })).await;
         assert!(ran.contains("\\\"exit_code\\\":0") && ran.contains("bs-ws-hub"), "{ran}");
         let outside = dirs::home_dir().unwrap().join(format!("bs-outside-{}.txt", std::process::id()));
         let denied = call("file_create", serde_json::json!({ "path": outside.to_string_lossy(), "file_text": "x" })).await;

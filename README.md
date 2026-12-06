@@ -403,7 +403,8 @@ brew install cmake
 
 ```bash
 sudo apt install build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev \
-  librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev
+  librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev \
+  libpipewire-0.3-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev
 ```
 </details>
 
