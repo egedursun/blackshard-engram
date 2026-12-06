@@ -31,6 +31,23 @@ export interface Passage {
   snippet: string;
 }
 
+export interface AgentHit {
+  id: string;
+  kind: string;
+  day: string | null;
+  person: string | null;
+  text: string | null;
+}
+
+export interface ImageHit {
+  id: string;
+  name: string | null;
+  caption: string | null;
+  person: string | null;
+  day: string | null;
+  score: number | null;
+}
+
 export function parseJson(text: string | undefined): unknown {
   if (!text) return null;
   const start = text.indexOf("{");
@@ -165,10 +182,65 @@ export function fetched(block: ChatToolBlock): { url: string; title: string | nu
   return url ? { url, title: str(parsed?.title), total: typeof parsed?.total_chars === "number" ? parsed.total_chars : null } : null;
 }
 
+function joined(value: unknown): string | null {
+  if (!Array.isArray(value)) return null;
+  const parts = value.filter((v): v is string => typeof v === "string" && v.trim().length > 0).map(clean);
+  return parts.length ? parts.join(" … ") : null;
+}
+
 export function passages(block: ChatToolBlock): Passage[] {
   if (block.name !== "doc_search") return [];
-  const parsed = parseJson(block.result) as { passages?: unknown } | null;
-  return records(parsed?.passages).map((p) => ({ name: str(p.name) ?? "", offset: Number(p.offset) || 0, snippet: str(p.snippet) ?? "" }));
+  const parsed = parseJson(block.result) as { passages?: unknown; results?: unknown } | null;
+  const current = records(parsed?.results).map((p) => ({ name: str(p.name) ?? "", offset: Number(p.offset) || 0, snippet: joined(p.passages) ?? "" }));
+  const legacy = records(parsed?.passages).map((p) => ({ name: str(p.name) ?? "", offset: Number(p.offset) || 0, snippet: str(p.snippet) ?? "" }));
+  return current.length ? current : legacy;
+}
+
+export function agentHits(block: ChatToolBlock): AgentHit[] {
+  if (block.name === "memory_store" || block.name === "memory_update") {
+    const parsed = parseJson(block.result) as { saved?: unknown; updated?: unknown } | null;
+    const record = (block.name === "memory_store" ? parsed?.saved : parsed?.updated) as Record<string, unknown> | undefined;
+    const content = str((block.input as { content?: unknown } | null)?.content);
+    if (!record || record.id == null) return [];
+    return [{ id: String(record.id), kind: String(record.kind ?? "note"), day: str(record.day), person: str(record.with), text: str(record.text) ?? content }];
+  }
+  if (block.name !== "memory_search" && block.name !== "memory_list" && block.name !== "memory_read") return [];
+  const parsed = parseJson(block.result) as { results?: unknown; records?: unknown } | null;
+  const list = block.name === "memory_search" ? records(parsed?.results) : records(parsed?.records);
+  return list
+    .filter((r) => r.id != null)
+    .map((r) => ({
+      id: String(r.id),
+      kind: String(r.kind ?? ""),
+      day: str(r.day),
+      person: str(r.with),
+      text: joined(r.passages) ?? str(r.text) ?? str(r.preview) ?? str(r.name) ?? str(r.opening),
+    }));
+}
+
+function toImage(r: Record<string, unknown>): ImageHit | null {
+  if (r.image_id == null) return null;
+  return { id: String(r.image_id), name: str(r.name), caption: str(r.ai_caption), person: str(r.shown_by) ?? str(r.sent_by), day: str(r.shown_on) ?? str(r.sent_on), score: typeof r.score === "number" ? r.score : null };
+}
+
+export function imageHits(block: ChatToolBlock): ImageHit[] {
+  const out =
+    block.name === "image_search"
+      ? records((parseJson(block.result) as { images?: unknown } | null)?.images).map(toImage)
+      : block.name === "image_view"
+        ? (block.result ?? "")
+            .split("\n")
+            .filter((l) => l.trim().startsWith("{"))
+            .map((l) => {
+              try {
+                return toImage(JSON.parse(l) as Record<string, unknown>);
+              } catch {
+                return null;
+              }
+            })
+        : [];
+  const seen = new Set<string>();
+  return out.filter((p): p is ImageHit => p !== null && !seen.has(p.id) && Boolean(seen.add(p.id)));
 }
 
 export function host(url: string): string {

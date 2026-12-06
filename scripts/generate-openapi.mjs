@@ -6,7 +6,7 @@ import ts from "typescript";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API_DIR = join(ROOT, "src/lib/api");
 const OUT = join(ROOT, "docs/api/openapi.yaml");
-const MODULES = ["profiles", "entries", "photos", "writings", "voice", "face", "chat", "tools", "serve", "experiences", "search", "engram"];
+const MODULES = ["profiles", "entries", "photos", "writings", "voice", "face", "chat", "tools", "serve", "experiences", "search", "engram", "engrave"];
 const TAGS = {
   profiles: ["Users", "Users, sign-in, passwords and language."],
   entries: ["Answers and memories", "Recordings, transcription and text for interview answers and dated memories."],
@@ -20,6 +20,7 @@ const TAGS = {
   experiences: ["Experiences", "Imported conversations, transcription, speakers and people."],
   search: ["Memory index", "Status and maintenance of the local memory index."],
   engram: ["Engram and brain", "Encrypted export and import, brain statistics and model downloads."],
+  engrave: ["Engrave", "Building the identity card that enters every prompt: status, start, resume and cancel."],
 };
 
 const program = ts.createProgram(

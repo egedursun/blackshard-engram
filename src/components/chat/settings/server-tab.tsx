@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, Check, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Trash2, UserRound, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { toBackendError, type ServeKey, type ServeKeyLimits, type ServeMcpMode, type ServeStatus } from "@/lib/api";
@@ -271,7 +271,7 @@ function LimitFields({ validity, onValidity, rate, onRate, keep, disabled, idPre
   );
 }
 
-function KeyRow({ item, onRevoke, onSave }: { item: ServeKey; onRevoke: () => void; onSave: (limits: ServeKeyLimits) => Promise<void> }) {
+function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; onRevoke: () => void; onSave: (limits: ServeKeyLimits) => Promise<void>; onForgetSpeaker: () => void }) {
   const L = t.chat.settings.server;
   const [editing, setEditing] = useState(false);
   const [validity, setValidity] = useState<Validity | "keep">("keep");
@@ -312,6 +312,15 @@ function KeyRow({ item, onRevoke, onSave }: { item: ServeKey; onRevoke: () => vo
             <Badge tone={item.rateLimit === null ? "muted" : "brand"} icon={<Gauge className="size-3" />}>
               {item.rateLimit === null ? L.unlimited : L.limitBadge(formatInteger(item.rateLimit))}
             </Badge>
+            {item.speaker && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-success/10 py-0.5 pr-1 pl-2 text-[11px] font-medium text-success ring-1 ring-inset ring-success/25" title={L.keySpeakerHint}>
+                <UserRound className="size-3" />
+                {L.keySpeaker(item.speaker)}
+                <button type="button" onClick={onForgetSpeaker} aria-label={L.forgetSpeaker(item.speaker)} title={L.forgetSpeaker(item.speaker)} className="grid size-4 cursor-pointer place-items-center rounded-full outline-none transition-colors hover:bg-success/20 focus-visible:ring-2 focus-visible:ring-ring">
+                  <X className="size-3" />
+                </button>
+              </span>
+            )}
           </div>
           <p className="text-[11.5px] leading-4 text-muted-foreground">
             {L.createdAt(formatRelative(item.createdAt))} · {item.lastUsedAt ? L.lastUsed(formatRelative(item.lastUsedAt)) : L.neverUsed}
@@ -582,7 +591,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
           ) : (
             <ul className="divide-y divide-border/60 overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
               {status.keys.map((item) => (
-                <KeyRow key={item.id} item={item} onRevoke={() => setRevoking(item)} onSave={(limits) => save(item, limits)} />
+                <KeyRow key={item.id} item={item} onRevoke={() => setRevoking(item)} onSave={(limits) => save(item, limits)} onForgetSpeaker={() => void serve.forgetSpeaker(item.id).catch(() => undefined)} />
               ))}
             </ul>
           )}

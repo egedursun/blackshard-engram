@@ -26,7 +26,7 @@ export function useTotals(answers: Record<string, AnswerDto>, memories: MemoryDt
     }
     for (const m of memories) {
       add(m);
-      if (oldestMemory === null || m.memoryDate < oldestMemory) oldestMemory = m.memoryDate;
+      if (oldestMemory === null || m.dateFrom < oldestMemory) oldestMemory = m.dateFrom;
     }
     const writingWords = writings.reduce((n, w) => n + w.wordCount, 0);
     const speedRatio = processingMs > 0 && timedAudioMs > 0 ? timedAudioMs / processingMs : 0;

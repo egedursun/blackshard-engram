@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use crate::i18n::{t_in, Lang};
 
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 pub fn text_alias(profile_id: &str) -> String {
     format!("bs-text-{profile_id}")
@@ -17,7 +17,7 @@ pub fn text_index_prefix(profile_id: &str) -> String {
 }
 
 pub fn profile_of_index(index: &str) -> Option<&str> {
-    let rest = index.strip_prefix("bs-text-").or_else(|| index.strip_prefix("bs-photos-"))?;
+    let rest = ["bs-text-", "bs-photos-", "bs-agentmem-", "bs-agentimg-"].iter().find_map(|p| index.strip_prefix(p))?;
     let (profile, version) = rest.split_once("-v")?;
     let number = version.split_once('-').map(|(n, _)| n).unwrap_or(version);
     number.parse::<u32>().ok().map(|_| profile)
@@ -82,21 +82,23 @@ pub fn language_text() -> Value {
 fn guide(lang: Lang) -> Value {
     let language = t_in(lang, "ai.search.language");
     json!({
-        "purpose": format!("Every written record of one person: answers to a biographical interview, dated memories, their own writings (letters, messages, posts, notes, essays) and experiences (transcripts of real conversations from their daily life). The text is {language}; answers, memories and writings are in the first person of the person you embody. One document is one chunk of about 500 tokens."),
+        "purpose": format!("Every written record of one person: answers to a biographical interview, memories of a day or a period of their life, their own writings (letters, messages, posts, notes, essays) and experiences (transcripts of real conversations from their daily life). The text is {language}; answers, memories and writings are in the first person of the person you embody. One document is one chunk of about 500 tokens."),
         "fields": {
-            "kind": "Record type. answer = answer to an interview question; memory = a memory written or spoken for a specific day; writing = something the person wrote (see writing_category); experience = transcript of a real conversation recorded in the person's daily life.",
-            "record_id": "answer: question code such as C01-004; memory: the day as YYYY-MM-DD; writing and experience: 32-character id.",
-            "record_key": "kind:record_id. Filter on it with a chunk_index range to read the chunks before or after a hit, or without the range to read the whole record in order.",
+            "kind": "Record type. answer = answer to an interview question; memory = a memory written or spoken about a day or a period of their life; writing = something the person wrote (see writing_category); experience = transcript of a real conversation recorded in the person's daily life.",
+            "record_id": "answer: question code such as C01-004; memory, writing and experience: 32-character id.",
+            "record_key": "kind:record_id. Filter on it with a chunk_index range to read the chunks before or after a hit. A whole record is read in order 20 chunks at a time (read_whole_record): chunk_index 0 to 19, then 20 to 39 and so on, until chunk_count.",
             "chunk_index / chunk_count": "Position of this chunk inside its record (0-based) and how many chunks the record has.",
             "title": "answer: the interview question; writing: its title; memory: empty.",
             "content": format!("answer, memory, writing: the person's own words. experience: the conversation as lines '[HH:MM] Speaker: words'; lines spoken by '{}' are the person's own words, every other speaker is someone the person was talking with. Search it with content, content.exact and content.prefix together.", t_in(lang, "core.experience.self_label")),
             "section_code / section_title / question_group": "Only for answers: interview part (C01 to C11), its title and the question group.",
             "writing_category": "Only for writings. One of: eser (creative work), mesaj (message), mektup (letter or e-mail), sosyal (social media post), belge (document or report), gorus (opinion piece), not (note), diger (other).",
             "writing_platform / writing_source": "Where the writing was published or which file it came from, if known.",
-            "event_date": "Day the content belongs to: memory day, writing date or the day of the experience (YYYY-MM-DD, or YYYY-01-01 when only the year is known). Empty for answers.",
+            "event_date": "First day the content may belong to (YYYY-MM-DD): the memory's day or the start of its period, the writing date or the day of the experience. Empty for answers.",
+            "event_end": "Last day the content may belong to. Equal to event_date when the exact day is known. To find records of a period, match the overlap: event_date <= period end and event_end >= period start.",
+            "event_precision": "How exactly the person remembers when it happened: day, month, season, year, age (a span of their age, such as 7 to 8 years old) or range (a span of years). Anything but day means the person does not remember the exact date: speak of it as approximately then, never invent a day.",
             "event_time": "Only for experiences: the clock time the conversation started (HH:MM), if known.",
             "participants": "Only for experiences: names of the people the person talked with (keyword values in participants.keyword).",
-            "event_year": "Year of event_date, for quick year filters and aggregations.",
+            "event_year": "Every year from event_date to event_end, for quick year filters and aggregations.",
             "origin": "typed = typed by the person; transcript = transcribed from their voice recording; edited_transcript = transcript corrected by the person; written = imported or written text; recording = experience transcribed from an imported audio recording; imported_transcript = experience imported as text.",
             "updated_at": "Last time the person changed the record (epoch milliseconds)."
         },
@@ -109,13 +111,13 @@ fn guide(lang: Lang) -> Value {
                         "filter": [{ "terms": { "kind": ["answer", "memory", "writing", "experience"] } }]
                     }
                 },
-                "highlight": { "fields": { "content": {}, "content.exact": {}, "content.prefix": {} }, "fragment_size": 220, "number_of_fragments": 2 },
+                "highlight": { "fields": { "content": {} }, "require_field_match": false, "fragment_size": 220, "number_of_fragments": 2 },
                 "_source": { "excludes": ["content"] },
                 "size": 10
             },
-            "read_whole_record": { "query": { "term": { "record_key": "<kind:record_id>" } }, "sort": [{ "chunk_index": "asc" }], "size": 50 },
+            "read_whole_record": { "query": { "bool": { "filter": [{ "term": { "record_key": "<kind:record_id>" } }, { "range": { "chunk_index": { "gte": 0, "lte": 19 } } }] } }, "sort": [{ "chunk_index": "asc" }], "size": 20 },
             "neighbor_chunks": { "query": { "bool": { "filter": [{ "term": { "record_key": "<kind:record_id>" } }, { "range": { "chunk_index": { "gte": "<i-1>", "lte": "<i+1>" } } }] } }, "sort": [{ "chunk_index": "asc" }] },
-            "memories_of_a_period": { "query": { "bool": { "filter": [{ "term": { "kind": "memory" } }, { "range": { "event_date": { "gte": "2015-01-01", "lte": "2015-12-31" } } }] } }, "sort": [{ "event_date": "asc" }] },
+            "memories_of_a_period": { "query": { "bool": { "filter": [{ "term": { "kind": "memory" } }, { "range": { "event_date": { "lte": "2015-12-31" } } }, { "range": { "event_end": { "gte": "2015-01-01" } } }] } }, "sort": [{ "event_date": "asc" }] },
             "conversations_with": { "query": { "bool": { "filter": [{ "term": { "kind": "experience" } }, { "match": { "participants": "<name>" } }] } }, "_source": { "excludes": ["content"] }, "sort": [{ "event_date": "desc" }], "size": 20 },
             "experiences_of_a_period": { "query": { "bool": { "filter": [{ "term": { "kind": "experience" } }, { "range": { "event_date": { "gte": "2026-03-01", "lte": "2026-03-31" } } }] } }, "sort": [{ "event_date": "asc" }, { "event_time": "asc" }] },
             "phrase": { "query": { "match_phrase": { "content.exact": { "query": "<exact words>", "slop": 2 } } } },
@@ -158,7 +160,9 @@ pub fn text_index_body(lang: Lang) -> Value {
                 "writing_category": { "type": "keyword" },
                 "writing_platform": { "type": "keyword" },
                 "writing_source": { "type": "keyword" },
-                "event_date": { "type": "date", "format": "strict_date||strict_year" },
+                "event_date": { "type": "date", "format": "strict_date" },
+                "event_end": { "type": "date", "format": "strict_date" },
+                "event_precision": { "type": "keyword" },
                 "event_year": { "type": "integer" },
                 "event_time": { "type": "keyword" },
                 "participants": { "type": "text", "analyzer": "bs_plain", "fields": { "keyword": { "type": "keyword" } } },

@@ -58,6 +58,7 @@ pub struct Parsed {
     pub text: String,
     pub images: Vec<Image>,
     pub history: Vec<(String, String)>,
+    pub user: Option<String>,
 }
 
 fn content_text(content: &Value) -> Option<String> {
@@ -231,7 +232,12 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
         return Err(RequestError::invalid("too_many_images", crate::t!("core.serve.too_many_images")));
     }
     let history = turns.into_iter().filter(|(_, t, _)| !t.trim().is_empty()).map(|(r, t, _)| (r, t)).collect();
-    Ok(Parsed { stream, include_usage, options, text, images, history })
+    let user = match body.get("user") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => crate::agent::clean_speaker(s),
+        Some(_) => return Err(invalid_param("user")),
+    };
+    Ok(Parsed { stream, include_usage, options, text, images, history, user })
 }
 
 pub fn usage(outcome: Option<&Value>) -> Value {
@@ -378,7 +384,9 @@ mod tests {
         assert_eq!(with("response_format", json!({ "type": "json_object" })).unwrap_err().code, "unsupported_parameter");
         assert!(with("response_format", json!({ "type": "text" })).is_ok());
         assert!(with("tools", json!([{ "type": "function", "function": { "name": "x" } }])).is_ok());
-        assert!(with("user", json!("someone")).is_ok());
+        assert_eq!(with("user", json!("  Ayşe   Yılmaz ")).unwrap().user.as_deref(), Some("Ayşe Yılmaz"));
+        assert_eq!(with("user", json!("   ")).unwrap().user, None);
+        assert_eq!(with("user", json!(42)).unwrap_err().code, "invalid_parameter");
     }
 
     #[test]

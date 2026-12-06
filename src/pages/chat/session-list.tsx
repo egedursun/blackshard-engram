@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, useState } from "react";
-import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Trash2, UserRound } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatSession } from "@/lib/api";
@@ -16,6 +16,7 @@ const SessionItem = memo(function SessionItem({
   running,
   onSelect,
   onRename,
+  onSpeaker,
   onDelete,
 }: {
   session: ChatSession;
@@ -23,16 +24,21 @@ const SessionItem = memo(function SessionItem({
   running: boolean;
   onSelect: (id: string) => void;
   onRename: (id: string, title: string) => void;
+  onSpeaker: (id: string, speaker: string | null) => void;
   onDelete: (session: ChatSession) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [field, setField] = useState<"title" | "speaker">("title");
   const editing = useRef(false);
   const shown = sessionTitle(session.title);
   const P = t.chat.page;
+  const S = P.speaker;
+  const speakerNote = session.speaker ? (session.speakerSource === "agent" ? S.byAgent(session.speaker) : S.byUser(session.speaker)) : null;
 
-  const start = () => {
+  const start = (which: "title" | "speaker") => {
     editing.current = true;
-    setDraft(shown);
+    setField(which);
+    setDraft(which === "title" ? shown : (session.speaker ?? ""));
   };
   const cancel = () => {
     editing.current = false;
@@ -41,8 +47,12 @@ const SessionItem = memo(function SessionItem({
   const commit = () => {
     if (!editing.current) return;
     editing.current = false;
-    const title = draft?.trim() ?? "";
-    if (title && title !== shown) onRename(session.id, title);
+    const value = draft?.trim().replace(/\s+/g, " ") ?? "";
+    if (field === "title") {
+      if (value && value !== shown) onRename(session.id, value);
+    } else if (value !== (session.speaker ?? "")) {
+      onSpeaker(session.id, value || null);
+    }
     setDraft(null);
   };
 
@@ -68,9 +78,10 @@ const SessionItem = memo(function SessionItem({
                 cancel();
               }
             }}
-            maxLength={200}
-            className="h-8 w-full rounded-lg bg-input px-2.5 text-[13px] text-foreground outline-none ring-1 ring-inset ring-brand-violet/50"
-            aria-label={P.chatName}
+            maxLength={field === "title" ? 200 : 80}
+            placeholder={field === "speaker" ? S.inputPlaceholder : undefined}
+            className="h-8 w-full rounded-lg bg-input px-2.5 text-[13px] text-foreground outline-none ring-1 ring-inset ring-brand-violet/50 placeholder:text-muted-foreground/70"
+            aria-label={field === "title" ? P.chatName : S.inputLabel}
           />
         </form>
       ) : (
@@ -78,7 +89,7 @@ const SessionItem = memo(function SessionItem({
           <button
             type="button"
             onClick={() => onSelect(session.id)}
-            className="block w-full cursor-pointer rounded-xl px-3 py-2.5 pr-16 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full cursor-pointer rounded-xl px-3 py-2.5 pr-[5.75rem] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-current={active ? "true" : undefined}
           >
             <span className="flex items-center gap-1.5">
@@ -86,10 +97,22 @@ const SessionItem = memo(function SessionItem({
               <span className="truncate text-[13.5px] font-medium text-foreground/90">{shown}</span>
             </span>
             <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{session.preview ?? P.noMessagesYet}</span>
-            <span className="mt-0.5 block text-[11px] text-muted-foreground/80 tabular-nums">{formatRelative(session.updatedAt)}</span>
+            <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground/80 tabular-nums">
+              <span className="shrink-0">{formatRelative(session.updatedAt)}</span>
+              {session.speaker && (
+                <span className="flex min-w-0 items-center gap-1" title={speakerNote ?? undefined}>
+                  <span aria-hidden="true">·</span>
+                  <UserRound className={cn("size-3 shrink-0", session.speakerSource === "agent" ? "text-muted-foreground/70" : "text-brand-lavender")} />
+                  <span className="truncate">{session.speaker}</span>
+                </span>
+              )}
+            </span>
           </button>
           <div className={cn("absolute top-2 right-2 flex gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100", active && "opacity-100")}>
-            <IconButton label={P.rename} onClick={start}>
+            <IconButton label={speakerNote ?? S.button} onClick={() => start("speaker")}>
+              <UserRound className="size-3.5" />
+            </IconButton>
+            <IconButton label={P.rename} onClick={() => start("title")}>
               <Pencil className="size-3.5" />
             </IconButton>
             <IconButton label={t.common.delete} onClick={() => onDelete(session)}>
@@ -109,6 +132,7 @@ export function SessionList({
   isRunning,
   onSelect,
   onRename,
+  onSpeaker,
   onDelete,
 }: {
   sessions: ChatSession[];
@@ -117,13 +141,14 @@ export function SessionList({
   isRunning: (id: string) => boolean;
   onSelect: (id: string) => void;
   onRename: (id: string, title: string) => void;
+  onSpeaker: (id: string, speaker: string | null) => void;
   onDelete: (session: ChatSession) => void;
 }) {
   const P = t.chat.page;
   const grouped = useMemo(() => {
     const lang = locale();
     const q = query.trim().toLocaleLowerCase(lang);
-    const filtered = q ? sessions.filter((s) => sessionTitle(s.title).toLocaleLowerCase(lang).includes(q) || (s.preview ?? "").toLocaleLowerCase(lang).includes(q)) : sessions;
+    const filtered = q ? sessions.filter((s) => sessionTitle(s.title).toLocaleLowerCase(lang).includes(q) || (s.preview ?? "").toLocaleLowerCase(lang).includes(q) || (s.speaker ?? "").toLocaleLowerCase(lang).includes(q)) : sessions;
     return groupSessions(filtered);
   }, [sessions, query]);
 
@@ -140,7 +165,7 @@ export function SessionList({
               <p className="px-2 pb-1 text-[11px] font-medium text-muted-foreground/80">{label}</p>
               <ul className="space-y-0.5">
                 {items.map((s) => (
-                  <SessionItem key={s.id} session={s} active={s.id === activeId} running={isRunning(s.id)} onSelect={onSelect} onRename={onRename} onDelete={onDelete} />
+                  <SessionItem key={s.id} session={s} active={s.id === activeId} running={isRunning(s.id)} onSelect={onSelect} onRename={onRename} onSpeaker={onSpeaker} onDelete={onDelete} />
                 ))}
               </ul>
             </section>

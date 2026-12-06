@@ -19,6 +19,7 @@
     "app": "The app",
     "connect": "Connect",
     "free": "Free",
+    "memento": "Memento",
     "collective": "Obsidian Collective",
     "faq": "FAQ",
     "download": "Download"
@@ -131,7 +132,7 @@
       },
       "memories": {
         "title": "Your memories",
-        "body": "Particular days of your life, told in your own words."
+        "body": "Days and periods of your life, told in your own words."
       },
       "experiences": {
         "title": "Your experiences",
@@ -171,7 +172,7 @@
       "memories": {
         "label": "Memories",
         "title": "Every day of your life",
-        "body": "Choose any day from the day you were born until today, and tell what happened in your own words."
+        "body": "Tell any memory from the day you were born until today in your own words. If the day has faded, the month, season, year or how old you were is enough."
       },
       "experiences": {
         "label": "Experiences",
@@ -294,6 +295,61 @@
     "noteTitle": "An honest note",
     "note": "If you choose to talk with your clone through a cloud model provider, that provider may charge you for it; that is between you and them. You can also run a model on your own computer and pay nothing at all. Obsidian Collective, BlackShard's own cloud, is coming soon."
   },
+  "memento": {
+    "kicker": "Memento",
+    "title": "Your engram, in the palm of your hand",
+    "body": "Your consciousness is more than a file. Memento brings your engram to you on a single drive cut like a crystal, in a black box traced with light: a keepsake you can hold, keep safe and one day leave to the people you love.",
+    "art": "The black box and crystal-cut flash drive of BlackShard Memento",
+    "caption": "Image for illustration; the box holds a single Memento drive, the Memento card and the user guide.",
+    "points": {
+      "drive": {
+        "title": "A single crystal drive",
+        "body": "Your whole consciousness, encrypted, on a flash drive with a metal cap and a crystal body."
+      },
+      "box": {
+        "title": "A sealed black box",
+        "body": "It holds your drive, your Memento card and the user guide. Light seeps from its edges, and it keeps them safe until they reach you or the people you love."
+      },
+      "heirloom": {
+        "title": "A keepsake for generations",
+        "body": "In a drawer, in a safe or beside a will: a legacy you can hold."
+      }
+    },
+    "noteTitle": "An honest note",
+    "note": "Memento is entirely optional; the app and every feature stay free, always. After you order, we write to you about how to send us your encrypted engram file. No one, us included, can open it without your password; never share your password with anyone.",
+    "order": {
+      "title": "Order your Memento",
+      "price": "$499",
+      "priceLabel": "With its box, card, guide and a single Memento drive",
+      "fields": {
+        "name": "Full name",
+        "email": "Email",
+        "phone": "Phone",
+        "country": "Country",
+        "address": "Shipping address",
+        "message": "Note"
+      },
+      "placeholders": {
+        "address": "Street, building and apartment, postal code, city",
+        "message": "Anything you'd like to tell us"
+      },
+      "optional": "optional",
+      "submit": "Send the order by email",
+      "privacy": "This form sends your details nowhere. A ready-made order email opens in your email app, and you choose whether to send it. We'll write to you by email about payment and delivery.",
+      "sent": {
+        "title": "Your order email is ready",
+        "body": "Once you send the email that opened in your email app, your order reaches us. If nothing opened, copy the order text and send it to:",
+        "copy": "Copy the order text",
+        "copied": "Copied",
+        "again": "Open again"
+      },
+      "mail": {
+        "subject": "BlackShard Memento order",
+        "greeting": "Hello, I'd like to order a BlackShard Memento.",
+        "price": "Price"
+      }
+    }
+  },
   "collective": {
     "badge": "Coming soon",
     "kicker": "Vision",
@@ -337,7 +393,7 @@
       },
       "free": {
         "q": "Is it really free?",
-        "a": "Yes, under every condition. There is no account, no subscription and no paid tier. The only thing that can ever cost money is a cloud model provider you choose to connect for chat, and you can use a model on your own computer instead."
+        "a": "Yes, under every condition. There is no account, no subscription and no paid tier. The only thing that can ever cost money is a cloud model provider you choose to connect for chat, and you can use a model on your own computer instead. If you'd like to keep your engram as a physical keepsake, you can order a Memento separately; it is entirely optional."
       },
       "data": {
         "q": "Where is my data?",

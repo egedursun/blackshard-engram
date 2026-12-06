@@ -19,6 +19,7 @@
     "app": "Uygulama",
     "connect": "Bağlan",
     "free": "Ücretsiz",
+    "memento": "Memento",
     "collective": "Obsidian Collective",
     "faq": "SSS",
     "download": "İndir"
@@ -131,7 +132,7 @@
       },
       "memories": {
         "title": "Anıların",
-        "body": "Hayatının unutulmaz günleri, kendi anlatımınla."
+        "body": "Hayatının unutulmaz günleri ve dönemleri, kendi anlatımınla."
       },
       "experiences": {
         "title": "Yaşantıların",
@@ -171,7 +172,7 @@
       "memories": {
         "label": "Anılar",
         "title": "Hayatının her günü",
-        "body": "Doğduğun günden bugüne kadar herhangi bir günü seç ve o gün yaşadıklarını kendi sözlerinle anlat."
+        "body": "Doğduğun günden bugüne istediğin bir anını kendi sözlerinle anlat. Günü unuttuysan ayı, mevsimi, yılı ya da kaç yaşında olduğunu hatırlaman yeter."
       },
       "experiences": {
         "label": "Yaşantılar",
@@ -294,6 +295,61 @@
     "noteTitle": "Dürüst bir not",
     "note": "Klonunla bir bulut yapay zekâ sağlayıcısı üzerinden konuşmayı seçersen o sağlayıcı senden ücret alabilir; bu, seninle sağlayıcı arasındadır. Dilersen modeli kendi bilgisayarında çalıştırabilir ve hiçbir ücret ödemezsin. BlackShard'ın kendi bulutu Obsidian Collective ise yakında geliyor."
   },
+  "memento": {
+    "kicker": "Memento",
+    "title": "Engramın, avucunda",
+    "body": "Bilincin bir dosyadan fazlasıdır. Memento, engramını yontulmuş bir kristali andıran tek bir bellekte, ışıkla çizilmiş siyah kutusunda sana ulaştırır: dokunabileceğin, saklayabileceğin ve bir gün sevdiklerine bırakabileceğin bir emanet.",
+    "art": "BlackShard Memento'nun siyah kutusu ve kristal kesimli flash belleği",
+    "caption": "Görsel temsilîdir; kutudan tek bir Memento bellek, Memento kartı ve kullanım kılavuzu çıkar.",
+    "points": {
+      "drive": {
+        "title": "Tek bir kristal bellek",
+        "body": "Bütün bilincin, şifreli hâliyle, metal başlıklı ve kristal gövdeli bir flash bellekte."
+      },
+      "box": {
+        "title": "Mühürlü siyah kutusu",
+        "body": "İçinde belleğin, Memento kartın ve kullanım kılavuzun; kenarlarından ışık sızan, onları sana ya da sevdiklerine ulaşana dek koruyan bir kutu."
+      },
+      "heirloom": {
+        "title": "Kuşaklara bir emanet",
+        "body": "Bir çekmecede, bir kasada ya da bir vasiyetin yanında: elle tutulur bir miras."
+      }
+    },
+    "noteTitle": "Dürüst bir not",
+    "note": "Memento tamamen isteğe bağlıdır; uygulama ve bütün özellikleri her koşulda ücretsiz kalır. Siparişinden sonra şifreli engram dosyanı bize nasıl ulaştıracağını yazarız. Biz de dahil hiç kimse onu şifren olmadan açamaz; şifreni hiçbir zaman kimseyle paylaşma.",
+    "order": {
+      "title": "Memento'nu sipariş et",
+      "price": "$499",
+      "priceLabel": "Kutusu, kartı, kılavuzu ve tek Memento belleğiyle",
+      "fields": {
+        "name": "Ad soyad",
+        "email": "E-posta",
+        "phone": "Telefon",
+        "country": "Ülke",
+        "address": "Teslimat adresi",
+        "message": "Not"
+      },
+      "placeholders": {
+        "address": "Mahalle, sokak, bina ve daire, posta kodu, şehir",
+        "message": "Bize iletmek istediğin bir şey varsa"
+      },
+      "optional": "isteğe bağlı",
+      "submit": "Siparişi e-postayla gönder",
+      "privacy": "Bu form bilgilerini hiçbir yere göndermez. E-posta uygulamanda hazır bir sipariş e-postası açılır; göndermeyi sen seçersin. Ödeme ve teslimat ayrıntıları için sana e-postayla yazarız.",
+      "sent": {
+        "title": "Sipariş e-postan hazır",
+        "body": "E-posta uygulamanda açılan e-postayı gönderdiğinde siparişin bize ulaşır. Açılmadıysa sipariş metnini kopyalayıp şu adrese gönder:",
+        "copy": "Sipariş metnini kopyala",
+        "copied": "Kopyalandı",
+        "again": "Yeniden aç"
+      },
+      "mail": {
+        "subject": "BlackShard Memento siparişi",
+        "greeting": "Merhaba, bir BlackShard Memento sipariş etmek istiyorum.",
+        "price": "Fiyat"
+      }
+    }
+  },
   "collective": {
     "badge": "Yakında",
     "kicker": "Vizyon",
@@ -337,7 +393,7 @@
       },
       "free": {
         "q": "Gerçekten ücretsiz mi?",
-        "a": "Evet, her koşulda. Hesap, abonelik ya da ücretli sürüm yok. Ücret çıkarabilecek tek şey, sohbet için bağlamayı seçebileceğin bir bulut yapay zekâ sağlayıcısıdır; onun yerine kendi bilgisayarında çalışan bir model de kullanabilirsin."
+        "a": "Evet, her koşulda. Hesap, abonelik ya da ücretli sürüm yok. Ücret çıkarabilecek tek şey, sohbet için bağlamayı seçebileceğin bir bulut yapay zekâ sağlayıcısıdır; onun yerine kendi bilgisayarında çalışan bir model de kullanabilirsin. Engramını fiziksel bir emanet olarak saklamak istersen Memento'yu ayrıca sipariş edebilirsin; tamamen isteğe bağlıdır."
       },
       "data": {
         "q": "Verilerim nerede?",

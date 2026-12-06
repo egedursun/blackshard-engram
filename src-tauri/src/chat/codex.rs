@@ -182,6 +182,7 @@ pub struct TurnSpec {
     pub model: String,
     pub effort: String,
     pub max_turns: u32,
+    pub context_tokens: u32,
     pub parent: Option<String>,
     pub input: TurnInput,
     pub reminder: String,
@@ -233,6 +234,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         servers.push(("tools", url.as_str()));
     }
     base_args(&mut command, &spec.model, &spec.effort, Some(&spec.system_prompt), &servers);
+    command.args(["-c", &format!("tool_output_token_limit={}", super::tool_output_tokens(spec.context_tokens))]);
     for image in &spec.input.images {
         let mut flag = std::ffi::OsString::from("--image=");
         flag.push(image.as_os_str());
@@ -375,24 +377,27 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     outcome
 }
 
-pub async fn quick_title(exe: &Path, cwd: &Path, model: &str, prompt_file: &Path, first_message: &str) -> Option<String> {
-    let excerpt: String = first_message.chars().take(2000).collect();
+pub async fn quick_complete(exe: &Path, cwd: &Path, model: &str, prompt_file: &Path, input: &str, timeout: Duration) -> Option<String> {
     let mut command = Command::new(exe);
     base_args(&mut command, model, "low", Some(prompt_file), &[]);
     command.args(["--ephemeral", "-"]).current_dir(cwd).env_remove("OPENAI_API_KEY").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     hide(&mut command);
     let mut child = command.spawn().ok()?;
     if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(crate::t!("ai.chat.title_input", text = excerpt).as_bytes()).await;
+        let _ = stdin.write_all(input.as_bytes()).await;
         let _ = stdin.shutdown().await;
     }
-    let output = tokio::time::timeout(Duration::from_secs(60), child.wait_with_output()).await.ok()?.ok()?;
+    let output = tokio::time::timeout(timeout, child.wait_with_output()).await.ok()?.ok()?;
     let text = String::from_utf8_lossy(&output.stdout);
-    let message = text
-        .lines()
+    text.lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
         .filter(|e| e.get("type").and_then(Value::as_str) == Some("item.completed") && e.pointer("/item/type").and_then(Value::as_str) == Some("agent_message"))
         .filter_map(|e| e.pointer("/item/text").and_then(Value::as_str).map(str::to_string))
-        .next_back()?;
+        .next_back()
+}
+
+pub async fn quick_title(exe: &Path, cwd: &Path, model: &str, prompt_file: &Path, first_message: &str) -> Option<String> {
+    let excerpt: String = first_message.chars().take(2000).collect();
+    let message = quick_complete(exe, cwd, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
     super::claude::clean_title(&message)
 }

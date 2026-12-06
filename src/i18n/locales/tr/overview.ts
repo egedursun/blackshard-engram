@@ -6,7 +6,7 @@ export const overview = {
   page: {
     title: "Genel bakış",
     description:
-      "İkizinin beyni, soru cevapların, anıların, yaşantıların, yazıtların, fotoğrafların, hafızan, sohbetlerin, ses ve yüz klonun tek bakışta. Bir öğeye tıklayarak ilgili yere git.",
+      "İkizinin beyni, soru cevapların, anıların, yaşantıların, yazıtların, fotoğrafların, hafızan, sohbetlerin ve ikizinin onlardan hatırladıkları, ses ve yüz klonun tek bakışta. Bir öğeye tıklayarak ilgili yere git.",
   },
   recorded: "kayıtlı soru",
   stats: {
@@ -35,7 +35,7 @@ export const overview = {
     title: "Anılar zaman çizelgesi",
     description: "Doğduğun yıldan bugüne her yıl için kaydettiğin anı sayısı.",
     link: "Anılar",
-    empty: "Henüz anı yok. Anılar sayfasından doğduğun günden bugüne istediğin bir günü kaydet.",
+    empty: "Henüz anı yok. Anılar sayfasından hayatının bir gününü ya da dönemini anlat.",
     listLabel: "Yıllara göre anı sayısı",
     yearEmpty: (year: number) => `${year} · anı yok`,
     yearCount: (year: number, n: number) => `${year} · ${num(n)} anı`,
@@ -43,6 +43,7 @@ export const overview = {
     yearCountLabel: (year: number, n: number) => `${year}, ${num(n)} anı. Son anıya git`,
     caption: (covered: number, total: number) =>
       `${num(total)} yılın ${num(covered)} yılında anı var. Yeşil kısım metni olan anıları, sarı kısım yalnızca sesi olanları gösterir. Bir yıla tıklayarak o yılın son anısına git.`,
+    approximate: (n: number) => `${num(n)} anının günü belli değil; bunlar kapsadıkları her yılda sayılır.`,
   },
   writings: {
     title: "Yazıtlar",
@@ -136,5 +137,34 @@ export const overview = {
     failedRecords: (n: number) => `${num(n)} kayıt dizinlenemedi; bir sonraki eşitlemede yeniden denenecek.`,
     indicatorLabel: (summary: string) => `${summary}. Genel bakışta ayrıntıları gör.`,
     indicatorFailed: "Ayrıntılar ve yeniden deneme için Genel bakış'a git.",
+  },
+  engrave: {
+    title: "Kimlik kartı",
+    idle: "Engrav, bütün kayıtlarını araştırıp dijital ikizinin her konuşmada aklında tuttuğu bir kimlik kartı oluşturur. Sohbet sayfasından başlatabilirsin.",
+    running: "Engrav sürüyor. Kart tamamlandığında sohbete girer.",
+    paused: "Engrav duraklatıldı. Sohbet sayfasından devam ettirebilirsin.",
+    done: "Dijital ikizin bu kartı her konuşmada aklında tutar.",
+    stale: "Kayıtların son Engrav'dan bu yana değişti; güncelleme önerilir.",
+    sections: "Bölüm",
+    filled: "Dolu alan",
+    records: "Kayıt",
+    changes: "Değişiklik",
+    progress: (done: string, total: string, percent: string) => `${total} bölümün ${done} tanesi · ${percent}`,
+    last: (date: string) => `Son Engrav ${date}`,
+    model: (model: string) => `Model: ${model}`,
+    threshold: (n: string) => `${n} değişiklikte güncelleme önerilir`,
+  },
+  agentMemory: {
+    title: "Ajan hafızası",
+    description: "Dijital ikizinin hafızası oluşturulduktan sonra yaşadıkları: konuşma özetleri, kendi kaydettiği anılar, gösterilen belgeler ve görseller. Engram'dan ayrı tutulur, onu değiştirmez.",
+    empty: "Dijital ikizin konuştukça hatırladıkları burada birikir.",
+    off: "Ajan hafızası kapalı; sohbet ayarlarındaki Araçlar sekmesinden açabilirsin.",
+    summaries: "Sohbet özeti",
+    notes: "Kaydettiği anı",
+    documents: "Belge",
+    images: "Görsel",
+    people: (n: number) => plural(n, { one: "Bazı kayıtlar # kişiye özel; yalnızca o kişi konuşurken açılır.", other: "Bazı kayıtlar # kişiye özel; yalnızca o kişiler konuşurken açılır." }),
+    latest: "En son aklında kalan",
+    with: (name: string) => `${name} ile`,
   },
 };

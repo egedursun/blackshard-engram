@@ -17,13 +17,13 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter};
 use tokio_util::sync::CancellationToken;
 
-pub use attachments::{attach, input_for, prepare_turn, session_documents, Attachment};
+pub use attachments::{adopt_legacy, attach, clear_staging, discard, input_for, prepare_turn, resolve_paths, Attachment};
 #[cfg(test)]
 pub(crate) use attachments::{compose, turn_input};
 pub use engine::{Provider, TurnEvent, TurnInput, TurnOutcome};
 #[cfg(test)]
 pub(crate) use prompt::extra_tools;
-pub use prompt::{render_mcp_instructions, render_mcp_persona, render_prompt, render_prompt_with, Persona};
+pub use prompt::{day_bounds, day_label, iso_day, render_engrave_prompt, render_mcp_instructions, render_mcp_persona, render_prompt, render_prompt_with, Persona};
 use crate::error::{AppError, AppResult};
 use crate::i18n::Lang;
 use crate::user_data::UserData;
@@ -33,7 +33,7 @@ pub const SESSION_EVENT: &str = "chat://session";
 const MAX_RESULT_CHARS: usize = 60_000;
 
 pub fn turn_reminder() -> String {
-    crate::t!("ai.chat.turn_reminder")
+    crate::t!("ai.chat.turn_reminder", now = prompt::now_line())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -49,11 +49,24 @@ pub struct ChatSettings {
     pub query_count: u32,
     pub retrieval_size: u32,
     pub auto_speak: bool,
+    pub summary_every: u32,
 }
 
 impl Default for ChatSettings {
     fn default() -> Self {
-        Self { provider: Provider::Claude, model: "claude-haiku-5-5".into(), codex_model: String::new(), api_model: String::new(), effort: "medium".into(), context_tokens: 250_000, max_turns: 24, query_count: 5, retrieval_size: 10, auto_speak: false }
+        Self {
+            provider: Provider::Claude,
+            model: "claude-haiku-5-5".into(),
+            codex_model: String::new(),
+            api_model: String::new(),
+            effort: "medium".into(),
+            context_tokens: 250_000,
+            max_turns: 24,
+            query_count: 5,
+            retrieval_size: 10,
+            auto_speak: false,
+            summary_every: 5,
+        }
     }
 }
 
@@ -86,6 +99,9 @@ impl ChatSettings {
         }
         if !(3..=50).contains(&self.retrieval_size) {
             return Err(AppError::Validation(crate::t!("core.chat.settings.retrieval_size")));
+        }
+        if !(1..=50).contains(&self.summary_every) {
+            return Err(AppError::Validation(crate::t!("core.chat.settings.summary_every")));
         }
         Ok(self)
     }
@@ -157,6 +173,10 @@ impl Chat {
         list
     }
 
+    pub fn is_running(&self, session: &str) -> bool {
+        self.running.lock().map(|r| r.contains_key(session)).unwrap_or(true)
+    }
+
     pub fn stop(&self, session: &str) {
         if let Some((_, token)) = self.running.lock().ok().and_then(|r| r.get(session).cloned()) {
             token.cancel();
@@ -176,10 +196,6 @@ pub fn chat_dir(data: &UserData) -> PathBuf {
     data.recordings_dir.parent().map(|p| p.join("chat")).unwrap_or_else(|| PathBuf::from("chat"))
 }
 
-fn session_dir(data: &UserData, session: &str) -> PathBuf {
-    chat_dir(data).join("sessions").join(session)
-}
-
 
 fn message_text(message: &store::Message) -> String {
     if message.role == "user" {
@@ -194,6 +210,7 @@ fn message_text(message: &store::Message) -> String {
                         let name = x.get("name").and_then(Value::as_str)?;
                         Some(match (x.get("kind").and_then(Value::as_str), x.get("id").and_then(Value::as_str)) {
                             (Some("document"), Some(id)) => format!("{name} [document_id: {id}]"),
+                            (Some("image"), Some(id)) => format!("{name} [image_id: {id}]"),
                             _ => name.to_string(),
                         })
                     })
@@ -372,15 +389,21 @@ fn missing_session(outcome: &TurnOutcome) -> bool {
     }).unwrap_or(false)
 }
 
-struct RunContext<'a> {
-    settings: &'a ChatSettings,
-    prompt: &'a str,
-    prompt_path: &'a Path,
-    workdir: &'a Path,
-    token: CancellationToken,
+pub(crate) fn tool_output_tokens(context_tokens: u32) -> u32 {
+    (context_tokens / 2).max(25_000)
 }
 
-async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<String>, input: TurnInput, history: Vec<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
+pub(crate) struct RunContext<'a> {
+    pub settings: &'a ChatSettings,
+    pub prompt: &'a str,
+    pub prompt_path: &'a Path,
+    pub workdir: &'a Path,
+    pub token: CancellationToken,
+    pub max_turns: u32,
+    pub reminder: String,
+}
+
+pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<String>, input: TurnInput, history: Vec<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
     match backend {
         Backend::Claude { exe, mcp_url, tools_url } => {
             if let Err(e) = std::fs::write(rc.prompt_path, rc.prompt) {
@@ -395,10 +418,10 @@ async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<Stri
                 model: rc.settings.model.clone(),
                 effort: rc.settings.effort.clone(),
                 context_tokens: rc.settings.context_tokens,
-                max_turns: rc.settings.max_turns,
+                max_turns: rc.max_turns,
                 parent,
                 input,
-                reminder: turn_reminder(),
+                reminder: rc.reminder.clone(),
             };
             claude::run_turn(spec, rc.token.clone(), on_event).await
         }
@@ -414,10 +437,11 @@ async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<Stri
                 tools_url: tools_url.clone(),
                 model: model.clone(),
                 effort: effort.clone(),
-                max_turns: rc.settings.max_turns,
+                max_turns: rc.max_turns,
+                context_tokens: rc.settings.context_tokens,
                 parent,
                 input,
-                reminder: turn_reminder(),
+                reminder: rc.reminder.clone(),
             };
             codex::run_turn(spec, rc.token.clone(), on_event).await
         }
@@ -430,9 +454,9 @@ async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<Stri
                 system_prompt: rc.prompt.to_string(),
                 history,
                 input,
-                reminder: turn_reminder(),
+                reminder: rc.reminder.clone(),
                 tools: Arc::clone(tools),
-                max_turns: rc.settings.max_turns,
+                max_turns: rc.max_turns,
                 context_tokens: rc.settings.context_tokens,
                 options: Default::default(),
             };
@@ -447,7 +471,8 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let workdir = chat_dir(&ctx.data).join("workspace");
         let _ = std::fs::create_dir_all(&workdir);
         let prompt_path = chat_dir(&ctx.data).join(format!("system-{}.md", assistant.id));
-        let rendered = render_prompt(&ctx.data, &ctx.persona, &ctx.settings);
+        let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None });
+        let rendered = render_prompt(&ctx.data, &ctx.persona, &ctx.settings, &viewer);
         let mut message = assistant.clone();
         let mut live = Live { blocks: Vec::new(), live_text: None };
         let mut last_emit = Instant::now() - Duration::from_secs(1);
@@ -469,7 +494,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let outcome = match rendered {
             Err(e) => TurnOutcome { error: Some(e.to_string()), ..Default::default() },
             Ok(prompt) => {
-                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone() };
+                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder: turn_reminder() };
                 let first = run_backend(&ctx.backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
                 if !first.ok && !first.stopped && parent.is_some() && missing_session(&first) {
                     if let Some(s) = &first.session {
@@ -527,6 +552,9 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         }
         drop(ctx.guard);
         emit(&ctx.app, &message);
+        if status != "error" {
+            crate::agent::summary::after_turn(&ctx.app, &ctx.data, &session);
+        }
     });
 }
 
@@ -570,6 +598,26 @@ pub fn spawn_title(app: AppHandle, data: Arc<UserData>, backend: TitleBackend, s
             let _ = app.emit(SESSION_EVENT, updated);
         }
     });
+}
+
+const COMPLETE_TIMEOUT: Duration = Duration::from_secs(600);
+const COMPLETE_TOKENS: u32 = 8_000;
+
+pub async fn complete(data: &UserData, backend: &TitleBackend, system: &str, input: &str) -> Option<String> {
+    let (timeout, max_tokens) = (COMPLETE_TIMEOUT, COMPLETE_TOKENS);
+    let workdir = chat_dir(data).join("workspace");
+    let _ = std::fs::create_dir_all(&workdir);
+    match backend {
+        TitleBackend::Claude { exe, model } => claude::quick_complete(exe, &workdir, model, system, input, timeout).await,
+        TitleBackend::Codex { exe, model } => {
+            let prompt = workdir.join(format!("helper-{}.md", store::new_id()));
+            std::fs::write(&prompt, system).ok()?;
+            let text = codex::quick_complete(exe, &workdir, model, &prompt, input, timeout).await;
+            let _ = std::fs::remove_file(&prompt);
+            text
+        }
+        TitleBackend::Api { endpoint, model, info } => api::quick_complete(endpoint, model, info.as_ref(), system, input, max_tokens, timeout).await,
+    }
 }
 
 pub fn speech_text(content: &Value) -> String {

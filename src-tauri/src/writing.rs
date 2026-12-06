@@ -178,8 +178,9 @@ pub fn clean(input: WritingInput, birth: Option<&str>) -> AppResult<Clean> {
     if body.is_empty() {
         return Err(AppError::Validation(crate::t!("core.writing.empty_text")));
     }
-    if body.chars().count() > MAX_BODY_CHARS {
-        return Err(AppError::Validation(crate::t!("core.writing.text_too_long")));
+    let count = body.chars().count();
+    if count > MAX_BODY_CHARS {
+        return Err(AppError::Validation(crate::t!("core.writing.text_too_long", count = count, max = MAX_BODY_CHARS)));
     }
     let source_kind = match input.source_kind {
         Some(kind) if SOURCE_KINDS.contains(&kind.as_str()) => Some(kind),

@@ -75,39 +75,87 @@ fn load_settings(tenant: &Arc<UserData>) -> impl std::future::Future<Output = Ap
     blocking(move || chat::load_settings(&data))
 }
 
-pub(crate) async fn backend_for(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, session: &str) -> AppResult<Backend> {
+pub(crate) async fn backend_for(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: crate::agent::Caller) -> AppResult<Backend> {
+    build_backend(state, tenant, settings, Some(caller)).await
+}
+
+pub(crate) async fn memory_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings) -> AppResult<Backend> {
+    build_backend(state, tenant, settings, None).await
+}
+
+async fn extra_tools_url(state: &AppState, tenant: &Arc<UserData>, caller: Option<&crate::agent::Caller>) -> AppResult<Option<String>> {
+    match caller.and_then(|c| c.session()) {
+        Some(session) => state.tools.endpoint(tenant, session).await,
+        None => Ok(None),
+    }
+}
+
+async fn codex_choice(state: &AppState, exe: &std::path::Path, settings: &ChatSettings) -> AppResult<(String, String)> {
+    let catalog = state.chat.codex_catalog(exe).await;
+    let chosen = if settings.codex_model.is_empty() { catalog.first() } else { catalog.iter().find(|m| m.id == settings.codex_model) };
+    let model = match (&chosen, settings.codex_model.is_empty()) {
+        (Some(m), _) => m.id.clone(),
+        (None, false) => settings.codex_model.clone(),
+        (None, true) => return Err(AppError::Validation(crate::t!("core.commands.chat.codex_no_model"))),
+    };
+    let effort = chosen.and_then(|m| chat::api::map_effort(&settings.effort, &m.efforts)).unwrap_or_else(|| settings.effort.clone());
+    Ok((model, effort))
+}
+
+async fn api_choice(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings) -> AppResult<(chat::api::Endpoint, Option<chat::api::ApiModel>)> {
+    if settings.api_model.is_empty() {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.api_model_first")));
+    }
+    let endpoint = state.chat.gateway.ensure(tenant, &state.models_dir).await?;
+    let info = state.chat.gateway.models(tenant, &state.models_dir, false).await.ok().and_then(|list| list.into_iter().find(|m| m.id == settings.api_model));
+    Ok((endpoint, info))
+}
+
+pub(crate) async fn helper_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings) -> AppResult<chat::TitleBackend> {
+    match settings.provider {
+        Provider::Claude => {
+            let exe = chat::claude::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.claude_missing_hint")))?;
+            Ok(chat::TitleBackend::Claude { exe, model: settings.model.clone() })
+        }
+        Provider::Codex => {
+            let exe = chat::codex::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.codex_missing_hint")))?;
+            let (model, _) = codex_choice(state, &exe, settings).await?;
+            Ok(chat::TitleBackend::Codex { exe, model })
+        }
+        Provider::Api => {
+            let (endpoint, info) = api_choice(state, tenant, settings).await?;
+            Ok(chat::TitleBackend::Api { endpoint, model: settings.api_model.clone(), info })
+        }
+    }
+}
+
+async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: Option<crate::agent::Caller>) -> AppResult<Backend> {
     let memory = || state.search.mcp_url().ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")));
-    state.tools.prepare(tenant).await;
+    if caller.is_some() {
+        state.tools.prepare(tenant).await;
+    }
     match settings.provider {
         Provider::Claude => {
             let exe = chat::claude::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.claude_missing_hint")))?;
             let mcp_url = memory()?;
-            Ok(Backend::Claude { exe, mcp_url, tools_url: state.tools.endpoint(tenant, session).await? })
+            Ok(Backend::Claude { exe, mcp_url, tools_url: extra_tools_url(state, tenant, caller.as_ref()).await? })
         }
         Provider::Codex => {
             let exe = chat::codex::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.codex_missing_hint")))?;
-            let catalog = state.chat.codex_catalog(&exe).await;
-            let chosen = if settings.codex_model.is_empty() { catalog.first() } else { catalog.iter().find(|m| m.id == settings.codex_model) };
-            let model = match (&chosen, settings.codex_model.is_empty()) {
-                (Some(m), _) => m.id.clone(),
-                (None, false) => settings.codex_model.clone(),
-                (None, true) => return Err(AppError::Validation(crate::t!("core.commands.chat.codex_no_model"))),
-            };
-            let effort = chosen.and_then(|m| chat::api::map_effort(&settings.effort, &m.efforts)).unwrap_or_else(|| settings.effort.clone());
+            let (model, effort) = codex_choice(state, &exe, settings).await?;
             let mcp_url = memory()?;
-            Ok(Backend::Codex { exe, mcp_url, tools_url: state.tools.endpoint(tenant, session).await?, model, effort })
+            Ok(Backend::Codex { exe, mcp_url, tools_url: extra_tools_url(state, tenant, caller.as_ref()).await?, model, effort })
         }
         Provider::Api => {
-            if settings.api_model.is_empty() {
-                return Err(AppError::Validation(crate::t!("core.commands.chat.api_model_first")));
-            }
             let tools = state.search.memory_tools().ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")))?;
-            let endpoint = state.chat.gateway.ensure(tenant, &state.models_dir).await?;
-            let info = state.chat.gateway.models(tenant, &state.models_dir, false).await.ok().and_then(|list| list.into_iter().find(|m| m.id == settings.api_model));
+            let (endpoint, info) = api_choice(state, tenant, settings).await?;
             if let Some(m) = info.as_ref().filter(|m| !m.tools) {
                 return Err(AppError::Validation(crate::t!("core.commands.chat.model_no_tools", model = m.name)));
             }
-            let tools = Arc::new(state.tools.toolbox(tools, tenant, session));
+            let tools = Arc::new(match caller {
+                Some(caller) => state.tools.toolbox(tools, tenant, caller),
+                None => crate::tools::Toolbox::memory_only(tools),
+            });
             Ok(Backend::Api { endpoint, model: settings.api_model.clone(), info, tools })
         }
     }
@@ -160,7 +208,36 @@ pub async fn chat_rename_session(state: State<'_, AppState>, session_id: String,
 }
 
 #[tauri::command]
-pub async fn chat_delete_session(state: State<'_, AppState>, session_id: String) -> AppResult<()> {
+pub async fn chat_set_speaker(app: AppHandle, state: State<'_, AppState>, session_id: String, speaker: Option<String>) -> AppResult<store::Session> {
+    valid_session(&session_id)?;
+    if speaker.as_deref().map(|s| s.trim().chars().count() > crate::agent::MAX_SPEAKER).unwrap_or(false) {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.speaker_length", max = crate::agent::MAX_SPEAKER)));
+    }
+    let tenant = state.active_data()?;
+    let (session, changed) = blocking(move || {
+        let conn = tenant.conn()?;
+        let change = crate::agent::set_session_speaker(&conn, &session_id, speaker.as_deref(), true, now_ms())?;
+        let session = store::get_session(&conn, &session_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.session_not_found")))?;
+        Ok((session, change == crate::agent::SpeakerChange::Changed))
+    })
+    .await?;
+    if changed {
+        state.search.agent_changed();
+        let _ = app.emit(chat::SESSION_EVENT, session.clone());
+        let _ = app.emit(crate::agent::CHANGED_EVENT, ());
+    }
+    Ok(session)
+}
+
+#[tauri::command]
+pub async fn chat_discard_attachment(state: State<'_, AppState>, session_id: String, attachment_id: String) -> AppResult<()> {
+    valid_session(&session_id)?;
+    let tenant = state.active_data()?;
+    blocking(move || chat::discard(&tenant, &session_id, &attachment_id)).await
+}
+
+#[tauri::command]
+pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, session_id: String) -> AppResult<()> {
     valid_session(&session_id)?;
     state.chat.stop(&session_id);
     let tenant = state.active_data()?;
@@ -168,16 +245,20 @@ pub async fn chat_delete_session(state: State<'_, AppState>, session_id: String)
         let engines = {
             let conn = tenant.conn()?;
             let engines = store::engine_sessions(&conn, &session_id, 0)?;
+            crate::agent::delete_for_session(&tenant, &conn, &session_id)?;
             store::delete_session(&conn, &session_id)?;
             engines
         };
         let dir = chat::chat_dir(&tenant);
         tauri::async_runtime::spawn(chat::engine::forget(engines, dir.join("workspace")));
-        let _ = fs::remove_dir_all(dir.join("sessions").join(&session_id));
+        chat::clear_staging(&tenant, Some(&session_id));
         let _ = fs::remove_dir_all(dir.join("audio").join(&session_id));
         Ok(())
     })
-    .await
+    .await?;
+    state.search.agent_changed();
+    let _ = app.emit(crate::agent::CHANGED_EVENT, ());
+    Ok(())
 }
 
 #[tauri::command]
@@ -189,6 +270,9 @@ pub async fn chat_messages(state: State<'_, AppState>, session_id: String) -> Ap
         let mut list = store::messages(&*tenant.conn()?, &session_id)?;
         for m in &mut list {
             m.audio_file = m.audio_file.take().and_then(|f| file_in(&dir, &f).ok()).map(|p| path_string(&p));
+            if m.role == "user" {
+                chat::resolve_paths(&tenant, &mut m.content);
+            }
         }
         Ok(list)
     })
@@ -229,12 +313,13 @@ pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: S
     let tenant = state.active_data()?;
     let persona = persona(&state)?;
     let settings = load_settings(&tenant).await?;
-    let backend = backend_for(&state, &tenant, &settings, &session_id).await?;
+    let backend = backend_for(&state, &tenant, &settings, crate::agent::Caller::Chat(session_id.clone())).await?;
     let provider = backend.provider();
     let model_label = backend.model_label(&settings);
     let data = Arc::clone(&tenant);
     let sid = session_id.clone();
     let title_text = text.clone();
+    let attached = !attachments.is_empty();
     let (session, user, assistant, input, history, provisional) = blocking(move || {
         let (stored, input) = chat::prepare_turn(&data, &sid, &text, &attachments)?;
         let conn = data.conn()?;
@@ -254,6 +339,10 @@ pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: S
         Ok((session, user, assistant, input, history, provisional))
     })
     .await?;
+    if attached {
+        state.search.agent_changed();
+        let _ = app.emit(crate::agent::CHANGED_EVENT, ());
+    }
     if let Some(provisional) = provisional {
         let source = if title_text.is_empty() { provisional.clone() } else { title_text };
         chat::spawn_title(app.clone(), Arc::clone(&tenant), chat::title_backend(&backend, &settings), session_id.clone(), source, provisional);
@@ -284,7 +373,7 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
     let guard = state.chat.begin(&target.session_id)?;
     let persona = persona(&state)?;
     let settings = load_settings(&tenant).await?;
-    let backend = backend_for(&state, &tenant, &settings, &target.session_id).await?;
+    let backend = backend_for(&state, &tenant, &settings, crate::agent::Caller::Chat(target.session_id.clone())).await?;
     let provider = backend.provider();
     let model_label = backend.model_label(&settings);
     let data = Arc::clone(&tenant);
@@ -297,6 +386,7 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
         let discarded = store::engine_sessions(&conn, &target.session_id, target.seq)?;
         tauri::async_runtime::spawn(chat::engine::forget(discarded, chat::chat_dir(&data).join("workspace")));
         let audio = store::delete_from(&conn, &target.session_id, target.seq)?;
+        crate::agent::invalidate_summary(&conn, &target.session_id)?;
         remove_files_in(&audio_dir(&data, &target.session_id)?, audio);
         let empty = serde_json::json!({ "blocks": [] });
         let assistant = store::insert_message(&conn, streaming_reply(&target.session_id, parent.as_deref(), &model_label, provider.as_str(), &empty))?;
@@ -360,6 +450,12 @@ pub async fn chat_face_track(app: AppHandle, state: State<'_, AppState>, message
         expressions_track(&app, &inner, &engine_dir, &audio, &audio.with_extension("json"))
     })
     .await
+}
+
+#[tauri::command]
+pub async fn agent_memory_stats(state: State<'_, AppState>) -> AppResult<crate::agent::Stats> {
+    let tenant = state.active_data()?;
+    blocking(move || crate::agent::stats(&*tenant.conn()?)).await
 }
 
 #[tauri::command]

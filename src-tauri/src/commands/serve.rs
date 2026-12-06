@@ -36,6 +36,17 @@ pub async fn serve_key_update(state: State<'_, AppState>, id: String, limits: Ke
 }
 
 #[tauri::command]
+pub async fn serve_key_forget_speaker(app: tauri::AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Vec<KeyView>> {
+    let data = state.active_data()?;
+    let keys = {
+        let conn = data.conn()?;
+        store::set_key_speaker(&conn, &id, None)?
+    };
+    let _ = tauri::Emitter::emit(&app, crate::serve::STATUS_EVENT, ());
+    Ok(keys)
+}
+
+#[tauri::command]
 pub async fn serve_key_revoke(state: State<'_, AppState>, id: String) -> AppResult<Vec<KeyView>> {
     let data = state.active_data()?;
     let conn = data.conn()?;

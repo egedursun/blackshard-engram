@@ -1,20 +1,22 @@
 import { useMemo } from "react";
 
-import { api, type VoiceClone } from "@/lib/api";
-import { formatClock, formatDateTime, formatMemoryDate } from "@/lib/format";
+import { api, type MemoryDto, type VoiceClone } from "@/lib/api";
+import { formatClock, formatDateTime } from "@/lib/format";
+import { memoryLabel } from "@/lib/memory-when";
 import { t } from "@/i18n";
 import { RecordingPlayer } from "@/components/recording-player";
 import { Text } from "@/components/ui/typography";
 
 const TRIM_TOLERANCE_MS = 300;
 
-function sourceDescription(clone: VoiceClone): string {
+function sourceDescription(clone: VoiceClone, memories: MemoryDto[]): string {
+  const memory = clone.sourceKind === "memory" ? memories.find((m) => m.id === clone.sourceKey) : undefined;
   const origin =
     clone.sourceKind === "recording"
       ? t.voice.source.recording
       : clone.sourceKind === "answer"
         ? t.voice.source.answer(clone.sourceKey ?? "")
-        : t.voice.source.memory(clone.sourceKey ? formatMemoryDate(clone.sourceKey) : "");
+        : t.voice.source.memory(memory ? memoryLabel(memory) : "");
   const trimmed = clone.sourceKind !== "recording" && clone.sourceDurationMs > clone.durationMs + TRIM_TOLERANCE_MS;
   const range = trimmed
     ? t.voice.source.range(formatClock(clone.clipStartMs), formatClock(clone.clipStartMs + clone.durationMs), formatClock(clone.sourceDurationMs))
@@ -22,7 +24,7 @@ function sourceDescription(clone: VoiceClone): string {
   return `${origin} · ${range}`;
 }
 
-export function ReferenceSummary({ clone }: { clone: VoiceClone }) {
+export function ReferenceSummary({ clone, memories }: { clone: VoiceClone; memories: MemoryDto[] }) {
   const adapter = useMemo(
     () => ({ recordingFile: async () => clone.path || null, peaks: (bins: number) => api.voiceAudioPeaks("reference", bins) }),
     [clone.path],
@@ -35,7 +37,7 @@ export function ReferenceSummary({ clone }: { clone: VoiceClone }) {
           {clone.referenceText}
         </blockquote>
         <Text variant="caption">
-          {sourceDescription(clone)} · {formatDateTime(clone.createdAt)}
+          {sourceDescription(clone, memories)} · {formatDateTime(clone.createdAt)}
         </Text>
       </div>
     </div>

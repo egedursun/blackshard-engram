@@ -54,7 +54,7 @@ Messages are translated into the active language on the Rust side. The client tu
 | `voice-model://download-progress` | `DownloadProgress` | The voice model is downloading. |
 | `face://install-progress` | `FaceInstallProgress` | The face engine is downloading or installing. |
 | `transcription://progress` | `TranscriptionProgress` | An answer is being transcribed. |
-| `memory://progress` | `{ memoryDate, percent }` | A memory is being transcribed. |
+| `memory://progress` | `{ memoryId, percent }` | A memory is being transcribed. |
 | `experience://progress` | `ExperienceProgress` | A conversation is being processed. |
 | `experience://changed` | experience id | A conversation was added, changed or finished. |
 | `voice://synthesis-progress` | `SynthesisSegment` | A part of a long text has been spoken. |
@@ -65,6 +65,7 @@ Messages are translated into the active language on the Rust side. The client tu
 | `tools://changed` | none | Tool servers changed state. |
 | `brain://changed` | none | Something that affects the brain statistics changed. |
 | `engram://progress` | `EngramProgress` | An engram export or import advanced. |
+| `engrave://status` | `EngraveStatus` | Engrave started, advanced, paused, finished or was cancelled. |
 
 Subscribe with the client's `on…` methods, which return an unsubscribe function:
 

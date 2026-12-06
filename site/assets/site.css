@@ -1617,6 +1617,255 @@ button {
   line-height: 1.7;
 }
 
+.memento-art {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+}
+
+.memento-glow {
+  position: absolute;
+  inset: 8% 6% -6%;
+  z-index: -1;
+  background: radial-gradient(42% 60% at 22% 45%, rgba(244, 114, 182, 0.55), transparent 70%), radial-gradient(42% 60% at 78% 40%, rgba(34, 211, 238, 0.45), transparent 70%), radial-gradient(50% 55% at 50% 80%, rgba(109, 78, 240, 0.55), transparent 70%);
+  filter: blur(70px);
+  opacity: 0.7;
+}
+
+.memento-frame {
+  display: block;
+  padding: 1px;
+  border-radius: 30px;
+  background: linear-gradient(150deg, rgba(249, 168, 212, 0.65), rgba(255, 255, 255, 0.08) 30%, rgba(255, 255, 255, 0.04) 70%, rgba(103, 232, 249, 0.6));
+  box-shadow: 0 50px 120px -50px rgba(0, 0, 0, 0.9);
+}
+
+.memento-frame img {
+  width: 100%;
+  aspect-ratio: 1670 / 941;
+  object-fit: cover;
+  border-radius: 29px;
+  background: #05050a;
+}
+
+.memento-art figcaption {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.memento {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: clamp(28px, 4.5vw, 56px);
+  align-items: start;
+  margin-top: clamp(48px, 6vw, 76px);
+}
+
+.memento-info {
+  display: grid;
+  gap: 14px;
+}
+
+.memento-points {
+  display: grid;
+  gap: 12px;
+}
+
+.memento-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 22px 24px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: linear-gradient(135deg, rgba(var(--hg), 0.07), rgba(255, 255, 255, 0.01) 60%);
+}
+
+.memento-point .h4 {
+  margin-bottom: 6px;
+}
+
+.memento-point p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.68;
+}
+
+.order {
+  position: relative;
+  padding: clamp(26px, 3.6vw, 40px);
+  border-radius: 30px;
+  border: 1px solid transparent;
+  background:
+    radial-gradient(520px 300px at 100% 0%, rgba(244, 114, 182, 0.16), transparent 70%) padding-box,
+    radial-gradient(520px 320px at 0% 100%, rgba(34, 211, 238, 0.12), transparent 70%) padding-box,
+    linear-gradient(180deg, #12121d, #09090f) padding-box,
+    conic-gradient(from var(--a), transparent 0deg, rgba(249, 168, 212, 0.9) 50deg, rgba(167, 139, 250, 0.85) 100deg, transparent 160deg, transparent 200deg, rgba(103, 232, 249, 0.75) 250deg, transparent 310deg) border-box,
+    linear-gradient(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.1)) border-box;
+  box-shadow: 0 60px 140px -70px rgba(219, 39, 119, 0.6);
+  animation: spin 12s linear infinite;
+}
+
+.order-head {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 28px;
+  padding-bottom: 26px;
+  border-bottom: 1px solid var(--line);
+}
+
+.order-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+}
+
+.order-price-v {
+  font-size: clamp(44px, 5vw, 60px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  background: linear-gradient(120deg, #fbb6dc 0%, #c4b5fd 50%, #7deeff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 8px 26px rgba(244, 114, 182, 0.35));
+}
+
+.order-price-l {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 560;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 14px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.field.wide {
+  grid-column: 1 / -1;
+}
+
+.field label {
+  color: #dcd8f2;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.field-opt {
+  color: var(--dim);
+  font-weight: 500;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--line-2);
+  background: rgba(7, 7, 11, 0.62);
+  color: var(--fg);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+
+.field textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
+  color: var(--dim);
+}
+
+.field input:hover,
+.field textarea:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.field input:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.85);
+  background: rgba(10, 10, 16, 0.9);
+  box-shadow: 0 0 0 4px rgba(139, 108, 255, 0.18);
+}
+
+.field input:user-invalid,
+.field textarea:user-invalid {
+  border-color: rgba(244, 114, 182, 0.8);
+}
+
+.order-submit {
+  width: 100%;
+  margin-top: 24px;
+}
+
+.order-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  color: var(--dim);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.order-privacy .i {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--cyan);
+}
+
+.order-sent {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 22px;
+  padding: 22px 24px;
+  border-radius: 20px;
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.09), rgba(16, 185, 129, 0.02));
+  outline: none;
+}
+
+.order-sent[hidden] {
+  display: none;
+}
+
+.order-sent p {
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+.order-sent a {
+  color: var(--violet-soft);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
 .vision {
   display: grid;
   grid-template-columns: 1fr 1.1fr;
@@ -2127,7 +2376,7 @@ button {
   transition: opacity 1s var(--ease) var(--d, 0ms), filter 1s var(--ease) var(--d, 0ms), transform 0.45s var(--ease), box-shadow 0.45s var(--ease);
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1200px) {
   .nav {
     display: none;
   }
@@ -2139,7 +2388,9 @@ button {
   .nav + .topbar-end {
     margin-left: auto;
   }
+}
 
+@media (max-width: 1080px) {
   .grid4 {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -2158,7 +2409,7 @@ button {
   }
 }
 
-@media (min-width: 1081px) {
+@media (min-width: 1201px) {
   .sheet {
     display: none !important;
   }
@@ -2172,7 +2423,8 @@ button {
 
   .chapter,
   .vision,
-  .free {
+  .free,
+  .memento {
     grid-template-columns: 1fr;
   }
 
@@ -2363,6 +2615,33 @@ button {
   .free {
     padding: 28px 20px;
     border-radius: 26px;
+  }
+
+  .memento-frame {
+    border-radius: 20px;
+  }
+
+  .memento-frame img {
+    border-radius: 19px;
+  }
+
+  .order {
+    padding: 26px 18px;
+    border-radius: 24px;
+  }
+
+  .fields {
+    grid-template-columns: 1fr;
+  }
+
+  .memento-point {
+    padding: 20px 18px;
+  }
+
+  .order-submit {
+    height: auto;
+    min-height: 56px;
+    white-space: normal;
   }
 
   .qa summary {

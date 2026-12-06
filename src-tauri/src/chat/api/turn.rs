@@ -461,20 +461,25 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     outcome
 }
 
-pub async fn quick_title(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, first_message: &str) -> Option<String> {
-    let excerpt: String = first_message.chars().take(2000).collect();
+pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, system: &str, input: &str, max_tokens: u32, timeout: Duration) -> Option<String> {
     let mut body = json!({
         "model": model,
-        "messages": [{ "role": "system", "content": crate::chat::claude::title_prompt() }, { "role": "user", "content": crate::t!("ai.chat.title_input", text = excerpt) }],
-        "max_tokens": 2000,
+        "messages": [{ "role": "system", "content": system }, { "role": "user", "content": input }],
+        "max_tokens": max_tokens,
     });
     if let Some(effort) = model_info.and_then(|m| map_effort("low", &m.efforts)) {
         body["reasoning_effort"] = json!(effort);
     }
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(60)).build().ok()?;
+    let client = reqwest::Client::builder().timeout(timeout).build().ok()?;
     let response = client.post(format!("{}/v1/chat/completions", endpoint.base)).header("x-bf-vk", endpoint.vk.as_str()).json(&body).send().await.ok()?;
     let value: Value = response.json().await.ok()?;
-    crate::chat::claude::clean_title(value.pointer("/choices/0/message/content").and_then(Value::as_str)?)
+    value.pointer("/choices/0/message/content").and_then(Value::as_str).map(str::to_string)
+}
+
+pub async fn quick_title(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, first_message: &str) -> Option<String> {
+    let excerpt: String = first_message.chars().take(2000).collect();
+    let raw = quick_complete(endpoint, model, model_info, &crate::chat::claude::title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), 2000, Duration::from_secs(60)).await?;
+    crate::chat::claude::clean_title(&raw)
 }
 
 #[cfg(test)]

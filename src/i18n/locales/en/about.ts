@@ -87,7 +87,7 @@ export const about: Messages["about"] = {
       face: { title: "Your face", body: "A 3D face, brought to life from a single photo, that speaks with expression." },
       thinking: { title: "The way you think", body: "Your values, your choices, your view of the world, drawn from your answers to 1,968 questions." },
       feeling: { title: "The way you feel", body: "Your joys, your fears, what you feel for the people you love." },
-      memories: { title: "Your memories", body: "Particular days of your life, told in your own words." },
+      memories: { title: "Your memories", body: "Days and periods of your life, told in your own words." },
       experiences: { title: "Your experiences", body: "Your everyday conversations: who you spoke with and what was said, just as it happened." },
       writings: { title: "Your writings", body: "Letters, messages, poems, notes; the traces of your pen." },
       sights: { title: "What you have seen", body: "Your photos; your clone looks at them and remembers." },
@@ -176,8 +176,8 @@ export const about: Messages["about"] = {
       },
       memories: {
         title: "Memories",
-        body: "Particular days of your life, told afterwards in your own words.",
-        steps: ["Pick a day on the calendar", "Tell the story of that day aloud or in writing", "Add photos from that day as photo memories"],
+        body: "Days and periods of your life, told afterwards in your own words.",
+        steps: ["Start a new memory; if you don't remember the day, pick the month, season, year or how old you were", "Tell the memory aloud or in writing", "Add photos from that time as photo memories"],
         tip: "Talk about your feelings too; your clone will remember what you felt, not just what happened.",
       },
       experiences: {

@@ -87,7 +87,8 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 | `reasoning_effort` | `minimal`, `low`, `medium`, `high`, `xhigh` ya da `max`. Yalnızca model destekliyorsa uygulanır. |
 | `max_completion_tokens`, `max_tokens` | Her model cevabının uzunluğunu, uygulamanın 8.192 belirteçlik sınırına kadar kısıtlar. |
 | `temperature` (0–2), `top_p` (0–1), `presence_penalty` ve `frequency_penalty` (−2–2), `seed`, `stop` (en fazla 4), `logit_bias` | Modele iletilir. Model bunlardan birini reddederse istek bunlar olmadan bir kez daha denenir. |
-| `tools`, `parallel_tool_calls`, `user`, `metadata`, `store` | Yok sayılır. İkiz kendi araçlarını BlackShard'ın içinde çalıştırır. |
+| `user` | Konuşan kişinin adı. İkizin istekte tuttuğu kayıtlar ona ait olur; yalnızca ona ait ya da anonim kayıtlar görünür. Verilmezse anahtarla birlikte saklanan ad kullanılır (aşağıdaki `speaker_set`); ikisi de yoksa istek anonimdir. |
+| `tools`, `parallel_tool_calls`, `metadata`, `store` | Yok sayılır. İkiz kendi araçlarını BlackShard'ın içinde çalıştırır. |
 | 1'den farklı `n`, `logprobs`, `top_logprobs`, metin dışı `response_format` | `400 unsupported_parameter` hatasıyla reddedilir. |
 
 **Sohbet ayarları → Araçlar** bölümünde açtığın ya da kapattığın araçlar API istekleri için de geçerlidir. Bir istek araçları kapatabilir, ama uygulamada kapalı olan bir aracı asla açamaz.
@@ -132,13 +133,18 @@ Kullanım, ikizin cevabını araştırırken yaptığı bütün model çağrıla
 | Tür | Ad | İçerik |
 |---|---|---|
 | Talimatlar | `initialize` ile gönderilir | [Moda](#modlar) göre kişinin kimliği ve hafızanın nasıl kullanılacağı. |
-| Araç | `become_persona` | Tam kimlik ve kişinin ağzından konuşmanın kuralları: uygulamadaki sohbetin kullandığı sistem promptunun aynısı. Yalnızca okur. |
+| Araç | `become_persona` | Tam kimlik ve kişinin ağzından konuşmanın kuralları: uygulamadaki sohbetin kullandığı sistem promptunun kimlik kartı dahil aynısı. Yalnızca okur. |
+| Araç | `read_instructions` | Yalnızca *kişiyi anlatır* modunda: sunucu talimatlarının kimlik kartı dahil tamamı. Yalnızca okur. |
 | Araçlar | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Yazılı hafızada (cevaplar, anılar, yazılar, yaşantılar) arar. Yalnızca kişinin kendi dizinlerinde çalışır. |
 | Araçlar | `search_photos`, `view_photos` | Fotoğrafları gösterdikleri şeye göre bulur ve onlara bakar. |
+| Araçlar | `memory_search`, `memory_list`, `memory_read` | İkizin engram'dan sonraki ajan hafızasını okur: konuşmalarının özetleri ve kaydettiği anılar. |
+| Araçlar | `memory_store`, `memory_update`, `memory_delete` | Ajan hafızasına anı kaydeder, yeniden yazar ve unutur. Konuşma özetleri ve engram değiştirilemez. |
+| Araç | `speaker_set` | Bu anahtarı kimin kullandığını kaydeder; ikizin o kişiye bağlı anıları görünür olur, yenileri ona ait olur. Ad anahtarla birlikte saklanır, Sohbet ayarları → API ve MCP bölümünde anahtarın kartında görünür ve oradan kaldırılabilir; anahtar iptal edilince unutulur. Aynı ad, o anahtarla gelen ve `user` alanı olmayan API isteklerinde de geçerlidir. |
+| Araçlar | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_view` | İnsanların konuşmalarda ikize gösterdiği belgeleri ve görselleri okur. |
 | Prompt | `persona` | "… ile konuş": prompt destekleyen istemciler için tam kimlik, bir mesaj olarak. |
 | Kaynaklar | `blackshard://persona`, `blackshard://profile` | Markdown olarak tam kimlik ve JSON olarak temel bilgiler. |
 
-Her şey yalnızca okunur. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
+Engram yalnızca okunur; yalnızca ajan hafızası araçları yazar, o da yalnızca ajan hafızasına. Ajan hafızası ve belge araçları **Sohbet ayarları → Araçlar** bölümüne uyar. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
 
 ### Modlar
 
@@ -146,6 +152,8 @@ Her şey yalnızca okunur. Diğer kullanıcıların dizinlerini listeleyebilecek
 - **Kişiyi anlatır.** Bağlanan yapay zekâ kendisi kalır; kişiyle ilgili soruları üçüncü şahıs olarak cevaplar, onun hakkında yazar, anılarını ve fotoğraflarını bulur. Talimatlar sohbet promptuyla aynı araştırma kurallarını taşır. Kişinin kendisine yalnızca kullanıcı istediğinde, `become_persona` aracını çağırarak dönüşür.
 
 Sunucu talimatlarını modeline göstermeyen istemciler de her şeyi `become_persona` aracıyla alır; aracın açıklaması, kişinin ağzından konuşmadan önce onu çağırmasını ister.
+
+Bazı istemciler uzun sunucu talimatlarını kısaltır; örneğin Claude Code yalnızca ilk 2.000 karakter kadarını tutar. Bu yüzden talimatların ilk satırları, onların tamamını döndüren aracın adını verir (`become_persona` ya da `read_instructions`); bir test bu cümlenin iki dilde de ilk 2.000 karakterin içinde kaldığını denetler. Kimlik kartıyla birlikte tam metin on binlerce token tutar. İki araç da `_meta["anthropic/maxResultSizeChars"]` ile Claude Code'dan yer ister; bir istemci sonucu yine de kısaltırsa sınırını yükselt, Claude Code için `MAX_MCP_OUTPUT_TOKENS` ortam değişkeniyle (örneğin `MAX_MCP_OUTPUT_TOKENS=60000`).
 
 ### İstemcileri bağlamak
 
@@ -199,7 +207,7 @@ Mesajlar uygulamanın o anki dilinde yazılır.
 - Anahtarlar 192 bitlik rastgele değerlerdir. Kullanıcının veritabanında yalnızca SHA-256 parmak izleri saklanır ve sabit sürede karşılaştırılır. Anahtarların süresi dolabilir ve bir istek sınırı olabilir.
 - MCP sunucusu başka sitelerden gelen tarayıcı isteklerini reddeder ve yerel ağ erişimi kapalıyken yalnızca yerel ana makine adlarını kabul eder.
 - Sunucu yalnızca giriş yapmış kullanıcının ikizini sunar ve o kullanıcı oturumu kapattığında durur.
-- İstekler BlackShard'ın ayarlarını, girişlerini ya da sohbetlerini değiştiremez; yalnızca cevap üretir. Açtığın araçları (örneğin kendi MCP sunucularını) ikiz bir istek sırasında da, tıpkı uygulamadaki sohbette olduğu gibi kullanabilir. Bunu önlemek için `tool_choice: "none"` gönder ya da aracı uygulamada kapat.
+- İstekler BlackShard'ın ayarlarını, girişlerini ya da sohbetlerini değiştiremez; yalnızca cevap üretir. Tek istisna, ikizin kendi anılarını kaydettiği, yeniden yazdığı ve unuttuğu ajan hafızasıdır; bunu önlemek için Sohbet ayarları → Araçlar bölümünden **Ajan hafızası**nı kapat. Açtığın araçları (örneğin kendi MCP sunucularını) ikiz bir istek sırasında da, tıpkı uygulamadaki sohbette olduğu gibi kullanabilir. Bunu önlemek için `tool_choice: "none"` gönder ya da aracı uygulamada kapat.
 - Yerel ağ erişimi açıkken ağdaki, anahtarı olan herkes ikizinle konuşabilir. Bunu yalnızca güvendiğin ağlarda aç ve artık kullanmadığın anahtarları iptal et.
 
 ## Koddan kullanmak

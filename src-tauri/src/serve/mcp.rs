@@ -4,12 +4,12 @@ use std::time::{Duration, Instant};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock as Content, GetPromptRequestParams, GetPromptResponse, GetPromptResult, Implementation,
     ListPromptsResult, ListResourcesResult, ListToolsResult, PaginatedRequestParams, Prompt, PromptMessage, ReadResourceRequestParams, ReadResourceResponse,
-    ReadResourceResult, Resource, ResourceContents, Role, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
+    MetaObject, ReadResourceResult, Resource, ResourceContents, Role, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use rmcp::{ErrorData, ServerHandler};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use super::store::{self, McpMode};
 use super::{Activity, Stats};
@@ -19,11 +19,16 @@ use crate::state::AppState;
 use crate::user_data::UserData;
 
 pub const BECOME: &str = "become_persona";
+pub const INSTRUCTIONS: &str = "read_instructions";
+const RESULT_CHARS: u32 = 500_000;
 pub const PROMPT: &str = "persona";
 pub const PERSONA_URI: &str = "blackshard://persona";
 pub const PROFILE_URI: &str = "blackshard://profile";
 const HIDDEN: [&str; 1] = ["ListIndexTool"];
 const MEMORY_WAIT: Duration = Duration::from_secs(20);
+
+#[derive(Clone)]
+pub struct ClientKey(pub String);
 
 #[derive(Clone)]
 pub struct PersonaServer {
@@ -50,6 +55,14 @@ pub fn visible(tool: &Tool) -> bool {
 impl PersonaServer {
     pub(super) fn new(app: AppHandle, owner: String, stats: Arc<Stats>) -> Self {
         Self { app, owner, stats }
+    }
+
+    fn client_key(context: &RequestContext<RoleServer>) -> Option<String> {
+        context.extensions.get::<http::request::Parts>().and_then(|p| p.extensions.get::<ClientKey>()).map(|k| k.0.clone())
+    }
+
+    fn data_tools(&self, data: &Arc<UserData>) -> Vec<Tool> {
+        self.app.state::<AppState>().tools.data_catalog(data)
     }
 
     fn scope(&self) -> Result<Scope, ErrorData> {
@@ -88,12 +101,24 @@ impl PersonaServer {
         }
     }
 
-    fn become_tool(name: &str) -> Tool {
+    fn roomy(mut tool: Tool) -> Tool {
+        let mut meta = tool.meta.take().map(|m| m.0).unwrap_or_default();
+        meta.insert("anthropic/maxResultSizeChars".into(), json!(RESULT_CHARS));
+        tool.with_meta(MetaObject(meta))
+    }
+
+    fn text_tool(id: &'static str, description: String) -> Tool {
         let schema = json!({ "type": "object", "properties": {}, "additionalProperties": false });
         let Value::Object(schema) = schema else { unreachable!() };
-        Tool::new(BECOME, crate::t!("ai.mcp.tool_become", name = name), Arc::new(schema))
-            .with_title(crate::t!("ai.mcp.prompt_title", name = name))
-            .with_annotations(ToolAnnotations::new().read_only(true))
+        Self::roomy(Tool::new(id, description, Arc::new(schema)).with_annotations(ToolAnnotations::new().read_only(true)))
+    }
+
+    fn become_tool(name: &str) -> Tool {
+        Self::text_tool(BECOME, crate::t!("ai.mcp.tool_become", name = name)).with_title(crate::t!("ai.mcp.prompt_title", name = name))
+    }
+
+    fn instructions_tool(name: &str) -> Tool {
+        Self::text_tool(INSTRUCTIONS, crate::t!("ai.mcp.tool_instructions", name = name)).with_title(crate::t!("ai.mcp.instructions_title", name = name))
     }
 
     fn profile(&self, s: &Scope) -> Value {
@@ -123,19 +148,44 @@ impl ServerHandler for PersonaServer {
     async fn list_tools(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
         let s = self.scope()?;
         let mut tools = vec![Self::become_tool(&s.persona.name)];
-        if let Some(memory) = self.memory().await {
-            tools.extend(memory.tool_list().into_iter().filter(visible));
+        if s.mode == McpMode::Narrator {
+            tools.push(Self::instructions_tool(&s.persona.name));
         }
+        if let Some(memory) = self.memory().await {
+            tools.extend(memory.tool_list().into_iter().filter(visible).map(Self::roomy));
+        }
+        tools.extend(self.data_tools(&s.data).into_iter().map(Self::roomy));
         Ok(ListToolsResult::with_all_items(tools))
     }
 
-    async fn call_tool(&self, request: CallToolRequestParams, _context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
+    async fn call_tool(&self, request: CallToolRequestParams, context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.to_string();
         let _activity = Activity::begin(&self.stats, &self.app);
         if name == BECOME {
             return Ok(CallToolResult::success(vec![Content::text(self.persona_text()?)]).into());
         }
-        self.scope()?;
+        if name == INSTRUCTIONS {
+            let s = self.scope()?;
+            let text = crate::chat::render_mcp_instructions(&s.data, &s.persona, &s.settings, s.mode == McpMode::Narrator).map_err(internal)?;
+            return Ok(CallToolResult::success(vec![Content::text(text)]).into());
+        }
+        let s = self.scope()?;
+        if self.data_tools(&s.data).iter().any(|t| t.name == name) {
+            let arguments = Value::Object(request.arguments.unwrap_or_default());
+            let hub = self.app.state::<AppState>().tools.clone();
+            let key = Self::client_key(&context);
+            let known = match &key {
+                Some(id) => store::key_speaker(&*s.data.conn().map_err(internal)?, id).map_err(internal)?,
+                None => None,
+            };
+            let cell = crate::agent::SpeakerCell::new(known.clone(), false);
+            let result = hub.call(&s.data, &crate::agent::Caller::Mcp(Arc::clone(&cell)), &name, arguments).await;
+            if let (Some(id), true) = (&key, cell.get() != known) {
+                store::set_key_speaker(&*s.data.conn().map_err(internal)?, id, cell.get().as_deref()).map_err(internal)?;
+                let _ = self.app.emit(super::STATUS_EVENT, ());
+            }
+            return Ok(result.into());
+        }
         if HIDDEN.contains(&name.as_str()) {
             return Err(ErrorData::invalid_params(crate::t!("core.serve.unknown_tool", name = name), None));
         }
@@ -190,5 +240,23 @@ impl ServerHandler for PersonaServer {
             _ => return Err(ErrorData::resource_not_found(crate::t!("core.serve.unknown_resource", uri = uri), None)),
         };
         Ok(ReadResourceResult::new(vec![contents]).into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_tool_that_can_return_a_large_result_asks_clients_for_room_for_all_of_it() {
+        for tool in [PersonaServer::become_tool("Deniz"), PersonaServer::instructions_tool("Deniz")] {
+            let wire = serde_json::to_value(&tool).unwrap();
+            assert_eq!(wire["_meta"]["anthropic/maxResultSizeChars"], json!(RESULT_CHARS), "{}", tool.name);
+            assert_eq!(wire["annotations"]["readOnlyHint"], json!(true), "{}", tool.name);
+        }
+        let Value::Object(meta) = json!({ "kept": 1 }) else { unreachable!() };
+        let search = PersonaServer::roomy(Tool::new("SearchIndexTool", "search", Arc::new(serde_json::Map::new())).with_meta(MetaObject(meta)));
+        let wire = serde_json::to_value(&search).unwrap();
+        assert_eq!((wire["_meta"]["anthropic/maxResultSizeChars"].clone(), wire["_meta"]["kept"].clone()), (json!(RESULT_CHARS), json!(1)), "memory tools get room too and keep their own metadata");
     }
 }

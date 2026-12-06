@@ -20,7 +20,7 @@ com.blackshard.desktop/
 │       ├── photos/            Photos, stored under random file names
 │       ├── voice/             Voice sample and generated clips (voice/samples)
 │       ├── face/              Face clone package and facial animation tracks (face/expressions)
-│       ├── chat/              Chat attachments and the subscription providers' working folders
+│       ├── chat/              Agent memory files (chat/memory), attachments not sent yet (chat/staging) and the subscription providers' working folders
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition
@@ -55,7 +55,7 @@ SQLite with WAL journaling, `synchronous=FULL`, foreign keys on and `trusted_sch
 | Table | Contents |
 |---|---|
 | `answers` | One row per answered question (`question_id` such as `C01-001`): `audio_file`, `duration_ms`, `raw_text` (the transcript), `edited_text` (the user's correction), `transcribed_at`, `edited_at`, `transcription_ms`, `word_count`. |
-| `memories` | One row per day (`memory_date`), with the same audio and text columns as answers. |
+| `memories` | One row per memory (`id`), with the same audio and text columns as answers. When it happened is `date_spec`: a day (`2003-03-14`), a month (`2003-03`), a season (`2003-summer`; `2004-winter` runs from December 2003 to February 2004), a year (`2003`), an age (`age:8` or `age:7-8`) or a span of years (`1995..1998`). `date_from` and `date_to` hold the days it may cover, clipped to the date of birth and today, and are recalculated when the date of birth changes. A day can hold any number of memories. |
 | `writings` | `id`, `category` (`eser`, `mesaj`, `mektup`, `sosyal`, `belge`, `gorus`, `not`, `diger`), `title`, `platform`, `written_on`, `body`, `word_count`, and the source file's `source_name`, `source_kind` and `source_format`. |
 | `writing_links` | Links attached to a writing, in order. |
 | `photos` | `id`, `owner_kind` (`answer`, `memory`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `mime`, `byte_size`, `caption`, `position`, `taken_on`. |
@@ -86,14 +86,26 @@ The user's own speaker is stored with `is_self = 1`, never as a word. Labels suc
 
 | Table | Contents |
 |---|---|
-| `chat_sessions` | `id`, `title`, timestamps. |
+| `chat_sessions` | `id`, `title`, timestamps, and `speaker` with `speaker_source`: who the clone is talking with, set by the person (`user`) or worked out by the clone (`agent`); empty while unknown. |
 | `chat_messages` | `session_id`, `seq`, `role` (`user` or `assistant`), `content` (JSON: the user's text and attachments, or the assistant's text, note and tool blocks), `status` (`streaming`, `done`, `error`, `stopped`), `error`, `model`, `provider`, `usage`, `audio_file`, and the provider session ids used to resume a conversation. |
+
+### Agent memory
+
+What the clone has lived since its identity snapshot, kept apart from the engram records above and never changing them.
+
+| Table | Contents |
+|---|---|
+| `agent_memory` | One row per record: `kind` (`summary`: the automatic summary of a conversation, one per session and read-only; `note`: a memory the clone chose to save; `document` and `image`: what people showed it in chat), `session_id`, `speaker` and its folded `speaker_key` (empty for anonymous records), `source` (`auto`, `chat`, `api` or `mcp`), `title`, `content`, `file_name` (documents and images live in `chat/memory`), `mime`, `byte_size`, `chars`, and for summaries `message_count`, `covered_seq`, `started_at` and `last_message_at`. |
+| `agent_image_ai` | Per chat image: the image embedding, the generated caption, the models that produced them and failure counts (the same columns as `photo_ai`). |
+| `agent_index_state` | Content hash and chunk count of each agent memory record in its indices. |
+
+A record tied to a person is visible only when the clone is talking with that person; anonymous records are visible to everyone. Deleting a chat deletes its summary, documents and images; the memories the clone saved in it stay.
 
 ### Settings, secrets and index state
 
 | Table | Contents |
 |---|---|
-| `settings` | Key-value settings, such as chat settings, tool servers and the API server (`serve.config`: on or off, port, local network access, which services run and the MCP mode; `serve.keys`: key names, hints, SHA-256 fingerprints, active periods and request limits, never the keys themselves). |
+| `settings` | Key-value settings, such as chat settings, tool servers and the API server (`serve.config`: on or off, port, local network access, which services run and the MCP mode; `serve.keys`: key names, hints, SHA-256 fingerprints, active periods and request limits, never the keys themselves; `engrave.*`: the published identity card, its record fingerprints and an Engrave in progress with its finished sections). |
 | `secrets` | API keys and other secrets, each encrypted with the user's data key (`nonce`, `ciphertext`). |
 | `search_index_state` | For each record in the memory index: its content hash, chunk count and when it was indexed. Lets the index sync only what changed. |
 | `photo_ai` | Per photo: the image embedding, the generated caption, the models that produced them, and failure counts. |
@@ -104,16 +116,24 @@ Both databases are versioned with `PRAGMA user_version`. Migrations run in order
 
 ## The memory index
 
-Each user has two OpenSearch indices, reached through aliases so they can be rebuilt without downtime.
+Each user has four OpenSearch indices, reached through aliases so they can be rebuilt without downtime. The first two hold the engram, the other two the agent memory.
 
 | Index | Name | Contents |
 |---|---|---|
 | Text | `bs-text-<user-id>-v<schema>-<language>`, alias `bs-text-<user-id>` | Answers, memories, writings and experiences, split into chunks of about 500 tokens. |
 | Photos | `bs-photos-<user-id>-v<schema>-<language>`, alias `bs-photos-<user-id>` | One document per photo with its captions and a SigLIP 2 image vector. |
+| Agent memory | `bs-agentmem-<user-id>-v<schema>-<language>`, alias `bs-agentmem-<user-id>` | Conversation summaries, saved memories and documents, split into chunks of about 500 tokens. |
+| Agent images | `bs-agentimg-<user-id>-v<schema>-<language>`, alias `bs-agentimg-<user-id>` | One document per chat image with its caption and a SigLIP 2 image vector. |
 
-**Text fields:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (with `content.exact` and `content.prefix` sub-fields), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
+**Text fields:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (with `content.exact` and `content.prefix` sub-fields), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
 
 **Photo fields:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`).
+
+**Agent memory fields:** `kind` (`summary`, `note`, `document`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (the chunk's character offset in its document), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
+
+**Agent image fields:** `image_id`, `name`, `ai_caption`, `speaker`, `speaker_name`, `session_id`, `when`, `embedding` (`knn_vector`).
+
+The engram's search tools work only on its own two indices; the agent memory is reached through its own tools.
 
 Text fields use a language-specific analyzer: Turkish or English stemming and stop words, plus accent folding. The language is part of the index name, so changing a user's language builds a fresh index and removes the old one. Each index stores a guide in its mapping `_meta` that explains every field to the chat model.
 

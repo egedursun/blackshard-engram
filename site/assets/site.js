@@ -350,4 +350,69 @@
       })
       .catch(function () {});
   }
+  var orderForm = document.querySelector("[data-order]");
+  var orderSent = document.querySelector("[data-order-sent]");
+  var order = i18n.order;
+  if (orderForm && orderSent && order) {
+    var orderText = "";
+    var orderUrl = "";
+    var copyLabel = orderSent.querySelector("[data-order-copy-label]");
+
+    function compose() {
+      var lines = [order.greeting, ""];
+      all("[data-field]", orderForm).forEach(function (el) {
+        var value = el.value.trim();
+        if (!value) return;
+        var label = order.fields[el.getAttribute("data-field")];
+        if (el.tagName === "TEXTAREA") lines.push(label + ":", value, "");
+        else lines.push(label + ": " + value);
+      });
+      if (lines[lines.length - 1] !== "") lines.push("");
+      lines.push(order.priceLabel + ": " + order.price);
+      return lines.join("\n");
+    }
+
+    function openMail() {
+      window.location.href = orderUrl;
+    }
+
+    orderForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!orderForm.reportValidity()) return;
+      orderText = compose();
+      orderUrl = "mailto:" + order.email + "?subject=" + encodeURIComponent(order.subject) + "&body=" + encodeURIComponent(orderText.replace(/\n/g, "\r\n"));
+      openMail();
+      orderSent.hidden = false;
+      orderSent.focus({ preventScroll: true });
+      orderSent.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
+    });
+
+    orderSent.querySelector("[data-order-again]").addEventListener("click", openMail);
+
+    orderSent.querySelector("[data-order-copy]").addEventListener("click", function () {
+      var text = "To: " + order.email + "\nSubject: " + order.subject + "\n\n" + orderText;
+      var done = function () {
+        if (!copyLabel) return;
+        copyLabel.textContent = order.copied;
+        setTimeout(function () {
+          copyLabel.textContent = order.copy;
+        }, 2200);
+      };
+      var fallback = function () {
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        try {
+          if (document.execCommand("copy")) done();
+        } catch (err) {}
+        document.body.removeChild(area);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+      else fallback();
+    });
+  }
 })();

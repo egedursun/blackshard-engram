@@ -8,7 +8,7 @@ export const overview: Messages["overview"] = {
   page: {
     title: "Overview",
     description:
-      "Your clone's brain, your answers, memories, experiences, writings, photos, memory index, chats, and voice and face clones at a glance. Click anything to go straight to it.",
+      "Your clone's brain, your answers, memories, experiences, writings, photos, memory index, chats and what your clone remembers from them, and voice and face clones at a glance. Click anything to go straight to it.",
   },
   recorded: "questions recorded",
   stats: {
@@ -37,7 +37,7 @@ export const overview: Messages["overview"] = {
     title: "Memory timeline",
     description: "How many memories you've recorded for each year, from the year you were born to today.",
     link: "Memories",
-    empty: "No memories yet. On the Memories page, record any day from the day you were born until today.",
+    empty: "No memories yet. On the Memories page, tell a day or a period of your life.",
     listLabel: "Memories per year",
     yearEmpty: (year: number) => `${year} · no memories`,
     yearCount: (year: number, n: number) => `${year} · ${plural(n, { one: "# memory", other: "# memories" })}`,
@@ -46,6 +46,7 @@ export const overview: Messages["overview"] = {
       `${year}, ${plural(n, { one: "# memory", other: "# memories" })}. Go to the latest one`,
     caption: (covered: number, total: number) =>
       `You have memories in ${num(covered)} of ${plural(total, { one: "# year", other: "# years" })}. Green shows memories with text; yellow, those with audio only. Click a year to open its latest memory.`,
+    approximate: (n: number) => `${plural(n, { one: "# memory has", other: "# memories have" })} no exact day; each counts in every year it may belong to.`,
   },
   writings: {
     title: "Writings",
@@ -141,5 +142,34 @@ export const overview: Messages["overview"] = {
       `${plural(n, { one: "# entry", other: "# entries" })} couldn't be indexed. They'll be retried on the next sync.`,
     indicatorLabel: (summary: string) => `${summary}. See details on the Overview page.`,
     indicatorFailed: "Go to Overview for details and to try again.",
+  },
+  engrave: {
+    title: "Identity card",
+    idle: "Engrave researches all of your records and builds an identity card your digital twin keeps in mind in every conversation. You can start it from the chat page.",
+    running: "Engrave is in progress. The card enters your chats once it is finished.",
+    paused: "Engrave is paused. You can resume it from the chat page.",
+    done: "Your digital twin keeps this card in mind in every conversation.",
+    stale: "Your records have changed since the last Engrave; an update is recommended.",
+    sections: "Sections",
+    filled: "Filled fields",
+    records: "Records",
+    changes: "Changes",
+    progress: (done: string, total: string, percent: string) => `${done} of ${total} sections · ${percent}`,
+    last: (date: string) => `Last engraved ${date}`,
+    model: (model: string) => `Model: ${model}`,
+    threshold: (n: string) => `An update is recommended at ${n} changes`,
+  },
+  agentMemory: {
+    title: "Agent memory",
+    description: "What your digital clone has lived since its memory was put together: conversation summaries, memories it saved, and the documents and images it was shown. Kept apart from the engram and never changes it.",
+    empty: "What your digital clone remembers from its conversations gathers here.",
+    off: "Agent memory is off; you can turn it on in the Tools tab of chat settings.",
+    summaries: "Conversation summaries",
+    notes: "Saved memories",
+    documents: "Documents",
+    images: "Images",
+    people: (n: number) => plural(n, { one: "Some records are private to # person and open only when they are talking.", other: "Some records are private to # people and open only when they are talking." }),
+    latest: "Most recently remembered",
+    with: (name: string) => `with ${name}`,
   },
 };

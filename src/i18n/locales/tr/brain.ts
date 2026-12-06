@@ -45,7 +45,7 @@ export const brain = {
     hint: {
       questions: "Bu bölümün sorularını cevapla",
       experiences: "Gündelik konuşmalarının kayıtlarını içe aktar",
-      memories: "Hayatından günler seçip anılarını anlat",
+      memories: "Hayatından günleri ve dönemleri anlat",
       writings: "Yazdıklarını, mesajlarını, mektuplarını ekle",
       photos: "Cevaplarına, anılarına ya da galeriye fotoğraf ekle",
       voice: "Kendi sesinden bir ses örneği seç",

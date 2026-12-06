@@ -7,7 +7,7 @@
 | File · Dosya | Content · İçerik |
 |---|---|
 | `question_answers_1-1968.txt` | Written answers to all 1,968 questions of the Turkish question set · Türkçe soru setindeki 1.968 sorunun tamamına yazılı cevaplar |
-| `memories_1-1000.txt` | 1,000 diary entries, each on its own day between 1993 and 2026 · 1993 ile 2026 arasında, her biri ayrı bir güne ait 1.000 anı |
+| `memories_1-1000.txt` | 1,000 memories between 1993 and 2026. Most are dated to a day; some, mostly older ones, only to a month, season, year, age or span of years · 1993 ile 2026 arasında 1.000 anı. Çoğunun günü belli; bir kısmının, çoğu eski olanların, yalnızca ayı, mevsimi, yılı, yaşı ya da yıl aralığı belli |
 
 ## Loading · Yükleme
 
@@ -26,4 +26,4 @@ cd .. && npm run dev
 | Password · Şifre | `Deniz-Aksu-1988` |
 | Language · Dil | Türkçe |
 
-Running the seed again only adds the answers and memories that are missing and keeps everything else. To start over, delete the user in the app first. · Seed yeniden çalıştırıldığında yalnızca eksik cevaplar ve anılar eklenir, geri kalan her şey korunur. Baştan başlamak için önce kullanıcıyı uygulamadan sil.
+Running the seed again only adds the answers and memories that are missing, brings memory dates in line with the file and keeps everything else. To start over, delete the user in the app first. · Seed yeniden çalıştırıldığında yalnızca eksik cevaplar ve anılar eklenir, anı tarihleri dosyayla eşitlenir, geri kalan her şey korunur. Baştan başlamak için önce kullanıcıyı uygulamadan sil.

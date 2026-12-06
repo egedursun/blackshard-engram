@@ -1,0 +1,238 @@
+use std::collections::{BTreeMap, HashSet};
+
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+
+use super::card::{self, Values};
+use super::ledger::Ledger;
+use super::schema;
+use crate::db;
+use crate::error::{AppError, AppResult};
+use crate::i18n::Lang;
+
+const META: &str = "engrave.meta";
+const PARTS: &str = "engrave.parts";
+const BODY: &str = "engrave.body";
+const LEDGER: &str = "engrave.ledger";
+const JOB: &str = "engrave.job";
+const JOB_LEDGER: &str = "engrave.job.ledger";
+const STAGE: &str = "engrave.stage.";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum JobState {
+    Running,
+    Paused,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Job {
+    pub id: String,
+    pub started_at: i64,
+    pub lang: String,
+    pub state: JobState,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Meta {
+    pub version: u32,
+    pub lang: String,
+    pub created_at: i64,
+    pub started_at: i64,
+    pub provider: String,
+    pub model: String,
+    pub records: usize,
+    pub sections: usize,
+    pub fields: usize,
+    pub filled: usize,
+}
+
+fn read<T: DeserializeOwned>(conn: &Connection, key: &str) -> AppResult<Option<T>> {
+    Ok(db::get_setting(conn, key)?.and_then(|raw| serde_json::from_str(&raw).ok()))
+}
+
+fn write<T: Serialize>(conn: &Connection, key: &str, value: &T) -> AppResult<()> {
+    db::set_setting(conn, key, &serde_json::to_string(value).map_err(|e| AppError::Internal(e.to_string()))?)
+}
+
+fn stage_like() -> String {
+    format!("{}%", STAGE.replace('_', "\\_"))
+}
+
+pub fn meta(conn: &Connection) -> AppResult<Option<Meta>> {
+    read(conn, META)
+}
+
+pub fn ledger(conn: &Connection) -> AppResult<Option<Ledger>> {
+    read(conn, LEDGER)
+}
+
+pub fn body(conn: &Connection) -> AppResult<Option<(Lang, String)>> {
+    let Some(meta) = meta(conn)? else { return Ok(None) };
+    let Some(text) = db::get_setting(conn, BODY)? else { return Ok(None) };
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    Ok(Some((crate::i18n::parse_or_default(&meta.lang), text)))
+}
+
+pub fn job(conn: &Connection) -> AppResult<Option<Job>> {
+    read(conn, JOB)
+}
+
+pub fn begin(conn: &Connection, job: &Job, snapshot: &Ledger) -> AppResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("DELETE FROM settings WHERE key LIKE ?1 ESCAPE '\\'", params![stage_like()])?;
+    write(&tx, JOB_LEDGER, snapshot)?;
+    write(&tx, JOB, job)?;
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn set_job(conn: &Connection, job: &Job) -> AppResult<()> {
+    write(conn, JOB, job)
+}
+
+fn fits(key: &str, raw: &str) -> bool {
+    let Some(section) = schema::find(key) else { return false };
+    serde_json::from_str::<Values>(raw).map(|v| v.len() == section.fields.len()).unwrap_or(false)
+}
+
+pub fn staged(conn: &Connection) -> AppResult<HashSet<String>> {
+    let mut stmt = conn.prepare("SELECT key, value FROM settings WHERE key LIKE ?1 ESCAPE '\\'")?;
+    let rows = stmt.query_map(params![stage_like()], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+    Ok(rows.into_iter().filter_map(|(k, raw)| k.strip_prefix(STAGE).filter(|k| fits(k, &raw)).map(str::to_string)).collect())
+}
+
+pub fn stage(conn: &Connection, section: &str, values: &Values) -> AppResult<()> {
+    write(conn, &format!("{STAGE}{section}"), values)
+}
+
+pub fn discard(conn: &Connection) -> AppResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("DELETE FROM settings WHERE key LIKE ?1 ESCAPE '\\'", params![stage_like()])?;
+    tx.execute("DELETE FROM settings WHERE key IN (?1, ?2)", params![JOB, JOB_LEDGER])?;
+    tx.commit()?;
+    Ok(())
+}
+
+pub struct Publish<'a> {
+    pub provider: &'a str,
+    pub model: &'a str,
+    pub now: i64,
+}
+
+pub fn publish(conn: &Connection, publish: Publish<'_>) -> AppResult<Meta> {
+    let job = job(conn)?.ok_or_else(|| AppError::Internal("engrave job missing".into()))?;
+    let sections = schema::sections();
+    let mut parts: BTreeMap<String, Values> = BTreeMap::new();
+    for section in sections {
+        let raw: Option<String> = conn.query_row("SELECT value FROM settings WHERE key = ?1", params![format!("{STAGE}{}", section.key)], |r| r.get(0)).optional()?;
+        let values: Values = raw.and_then(|r| serde_json::from_str(&r).ok()).ok_or_else(|| AppError::Internal(format!("engrave part {} missing", section.key)))?;
+        if values.len() != section.fields.len() {
+            return Err(AppError::Internal(format!("engrave part {} has the wrong shape", section.key)));
+        }
+        parts.insert(section.key.clone(), values);
+    }
+    let lang = crate::i18n::parse_or_default(&job.lang);
+    let snapshot: Ledger = read(conn, JOB_LEDGER)?.unwrap_or_default();
+    let meta = Meta {
+        version: schema::version(),
+        lang: lang.code().to_string(),
+        created_at: publish.now,
+        started_at: job.started_at,
+        provider: publish.provider.to_string(),
+        model: publish.model.to_string(),
+        records: snapshot.len(),
+        sections: sections.len(),
+        fields: sections.iter().map(|s| s.fields.len()).sum(),
+        filled: parts.values().map(|v| card::filled(v)).sum(),
+    };
+    let body = card::render(sections, &parts, lang);
+    let tx = conn.unchecked_transaction()?;
+    write(&tx, PARTS, &parts)?;
+    db::set_setting(&tx, BODY, &body)?;
+    write(&tx, LEDGER, &snapshot)?;
+    write(&tx, META, &meta)?;
+    tx.execute("DELETE FROM settings WHERE key LIKE ?1 ESCAPE '\\'", params![stage_like()])?;
+    tx.execute("DELETE FROM settings WHERE key IN (?1, ?2)", params![JOB, JOB_LEDGER])?;
+    tx.commit()?;
+    Ok(meta)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{json, Value};
+
+    use super::*;
+
+    fn conn() -> (std::path::PathBuf, Connection) {
+        let dir = std::env::temp_dir().join(format!("bs-engrave-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let conn = db::open(&dir.join("t.db")).unwrap();
+        (dir, conn)
+    }
+
+    fn sample_job() -> Job {
+        Job { id: "j".into(), started_at: 5, lang: "tr".into(), state: JobState::Running, error: None }
+    }
+
+    fn fill(conn: &Connection, upto: usize) {
+        for section in schema::sections().iter().take(upto) {
+            let mut values = vec![Value::Null; section.fields.len()];
+            values[0] = json!("x");
+            stage(conn, &section.key, &values).unwrap();
+        }
+    }
+
+    #[test]
+    fn cancelling_discards_every_staged_part_and_never_touches_the_published_card() {
+        let (dir, conn) = conn();
+        assert!(meta(&conn).unwrap().is_none() && body(&conn).unwrap().is_none());
+        let snapshot: Ledger = [("answer:C01-001".to_string(), "p".to_string())].into();
+        begin(&conn, &sample_job(), &snapshot).unwrap();
+        fill(&conn, 3);
+        assert_eq!(staged(&conn).unwrap().len(), 3);
+        stage(&conn, "C01.04", &vec![json!("x"); 99]).unwrap();
+        stage(&conn, "C99.01", &vec![json!("x")]).unwrap();
+        assert_eq!(staged(&conn).unwrap().len(), 3, "a part of another shape or an unknown section is not finished");
+        discard(&conn).unwrap();
+        assert!(job_is_gone(&conn));
+        assert!(staged(&conn).unwrap().is_empty());
+        assert!(meta(&conn).unwrap().is_none() && body(&conn).unwrap().is_none());
+        drop(conn);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn job_is_gone(conn: &Connection) -> bool {
+        job(conn).unwrap().is_none() && db::get_setting(conn, JOB_LEDGER).unwrap().is_none()
+    }
+
+    #[test]
+    fn publishing_needs_every_section_then_replaces_the_card_atomically_and_clears_the_job() {
+        let (dir, conn) = conn();
+        let snapshot: Ledger = [("answer:C01-001".to_string(), "p".to_string()), ("memory:m".to_string(), "q".to_string())].into();
+        begin(&conn, &sample_job(), &snapshot).unwrap();
+        fill(&conn, schema::total() - 1);
+        assert!(publish(&conn, Publish { provider: "claude", model: "m", now: 9 }).is_err());
+        assert!(meta(&conn).unwrap().is_none(), "a partial card is never published");
+        fill(&conn, schema::total());
+        let meta = publish(&conn, Publish { provider: "claude", model: "m", now: 9 }).unwrap();
+        assert_eq!((meta.version, meta.records, meta.sections, meta.filled, meta.started_at, meta.created_at), (schema::version(), 2, schema::total(), schema::total(), 5, 9));
+        assert!(job_is_gone(&conn) && staged(&conn).unwrap().is_empty());
+        let (lang, text) = body(&conn).unwrap().unwrap();
+        assert_eq!(lang, Lang::Tr);
+        assert!(text.starts_with("## Kimlik, Aile Kökeni ve Yaşam Öyküsü"));
+        assert_eq!(ledger(&conn).unwrap().unwrap(), snapshot);
+
+        begin(&conn, &Job { id: "k".into(), ..sample_job() }, &Ledger::new()).unwrap();
+        fill(&conn, 10);
+        discard(&conn).unwrap();
+        assert_eq!(body(&conn).unwrap().unwrap().1, text, "discarding a rebuild keeps the previous card");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

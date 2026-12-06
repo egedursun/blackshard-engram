@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use rmcp::model::{CallToolRequestParams, CallToolResult, Tool};
+use rmcp::model::{CallToolRequestParams, CallToolResult, ContentBlock, Tool};
 use rmcp::service::{RoleClient, RunningService};
 use rmcp::transport::TokioChildProcess;
 use rmcp::ServiceExt;
@@ -108,15 +108,41 @@ impl Bridge {
 
     pub async fn call(&self, params: CallToolRequestParams) -> Result<CallToolResult, String> {
         match tokio::time::timeout(CALL_TIMEOUT, self.client.peer().call_tool(params)).await {
-            Ok(Ok(result)) => Ok(result),
+            Ok(Ok(result)) => Ok(compact(result)),
             Ok(Err(e)) => Err(crate::t!("core.search.bridge_call_failed", detail = e)),
             Err(_) => Err(crate::t!("core.search.bridge_call_timeout")),
         }
     }
 }
 
+fn compact(mut result: CallToolResult) -> CallToolResult {
+    for block in &mut result.content {
+        if let ContentBlock::Text(content) = block {
+            if let Ok(value @ (serde_json::Value::Object(_) | serde_json::Value::Array(_))) = serde_json::from_str::<serde_json::Value>(&content.text) {
+                content.text = value.to_string();
+            }
+        }
+    }
+    result
+}
+
 impl Drop for Bridge {
     fn drop(&mut self) {
         Self::forget(self.pid, &self.pid_file);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_results_reach_the_model_compact_and_unescaped_without_losing_anything() {
+        let raw = "{\n  \"hits\": [{\"_score\": 3.25, \"title\": \"\\u00c7ocukluk \\u015fark\\u0131s\\u0131\", \"z\": 1, \"a\": [true, null]}]\n}";
+        let result = compact(CallToolResult::success(vec![ContentBlock::text(raw), ContentBlock::text("Index mapping for bs-text: not json")]));
+        let texts: Vec<&str> = result.content.iter().filter_map(|c| c.as_text()).map(|t| t.text.as_str()).collect();
+        assert_eq!(texts[0], r#"{"hits":[{"_score":3.25,"title":"Çocukluk şarkısı","z":1,"a":[true,null]}]}"#, "same data, original key order, no escapes or padding");
+        assert_eq!(serde_json::from_str::<serde_json::Value>(texts[0]).unwrap(), serde_json::from_str::<serde_json::Value>(raw).unwrap());
+        assert_eq!(texts[1], "Index mapping for bs-text: not json", "text that isn't JSON is left alone");
     }
 }

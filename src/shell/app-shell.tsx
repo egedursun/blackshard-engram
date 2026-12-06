@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, BookHeart, ScanFace, Images, LayoutDashboard, Loader2, MessageCircleHeart, MessagesSquare, ScrollText, UserRound, Waves } from "lucide-react";
 
 import {
@@ -41,6 +41,7 @@ import { Beacon } from "@/about/beacon";
 import { prefs } from "@/lib/utils";
 import { locale, t } from "@/i18n";
 import { writingHeadline } from "@/lib/writings";
+import { memoryLabel } from "@/lib/memory-when";
 import { ErrorBoundary } from "@/shell/error-boundary";
 import { ChatPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
 
@@ -162,12 +163,26 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     });
   }, []);
 
-  const handleMemoryChange = useCallback((date: string, dto: MemoryDto | null) => {
+  const handleMemoryChange = useCallback((id: string, dto: MemoryDto | null) => {
     setMemories((prev) => {
-      const rest = prev.filter((m) => m.memoryDate !== date);
+      const rest = prev.filter((m) => m.id !== id);
       return dto ? [...rest, dto] : rest;
     });
   }, []);
+
+  const loadedBirth = useRef(profile.birthDate);
+  useEffect(() => {
+    if (loadedBirth.current === profile.birthDate) return;
+    loadedBirth.current = profile.birthDate;
+    let alive = true;
+    api
+      .listMemories()
+      .then((list) => alive && setMemories(list))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [profile.birthDate]);
 
   useEffect(() => {
     let alive = true;
@@ -200,6 +215,11 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   const writingTitles = useMemo(
     () => Object.fromEntries(writings.map((w) => [w.id, writingHeadline(w)])),
     [writings],
+  );
+  const uiLocale = locale();
+  const memoryOwners = useMemo(
+    () => (uiLocale ? Object.fromEntries(memories.map((m) => [m.id, { label: memoryLabel(m), from: m.dateFrom, to: m.dateTo }])) : {}),
+    [memories, uiLocale],
   );
 
   const handleWritingSaved = useCallback((writing: WritingDto) => {
@@ -258,9 +278,9 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     go(pages[region]);
   }
 
-  function openMemory(date: string) {
+  function openMemory(id: string) {
     if (busy) return;
-    setMemoryFocus(date);
+    setMemoryFocus(id);
     setPage("memories");
   }
 
@@ -394,6 +414,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             writings={writings}
             photos={photos}
             writingTitles={writingTitles}
+            memoryOwners={memoryOwners}
             experienceTitles={experienceTitles}
             voiceModel={voiceModel}
             voiceClone={voiceClone}
@@ -428,7 +449,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           <MemoriesPage
             profile={profile}
             modelReady={model?.ready ?? false}
-            initialDate={memoryFocus}
+            initialId={memoryFocus}
             onOpenAccount={() => go("account")}
             memories={memories}
             onMemoryChange={handleMemoryChange}
@@ -473,6 +494,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             onOpenMemory={openMemory}
             onOpenWriting={openWriting}
             writingTitles={writingTitles}
+            memoryOwners={memoryOwners}
             onOpenExperience={openExperience}
             experienceTitles={experienceTitles}
             profileId={profile.id}

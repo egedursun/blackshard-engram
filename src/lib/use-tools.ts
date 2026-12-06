@@ -31,6 +31,7 @@ function builtinToolTitle(name: string): string | undefined {
 }
 
 export function serverName(server: Pick<ToolServer, "id" | "name" | "builtin">): string {
+  if (server.builtin && server.id === "memory") return t.chat.tools.builtin.memory.name;
   if (server.builtin && server.id === "documents") return t.chat.tools.builtin.documents.name;
   if (server.builtin && server.id === "web") return t.chat.tools.builtin.web.name;
   return server.name;

@@ -8,7 +8,7 @@ use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
 
 pub use gateway::{ApiModel, Endpoint, Gateway, GatewayStatus};
-pub use turn::{map_effort, quick_title, run_turn, TurnOptions, TurnSpec};
+pub use turn::{map_effort, quick_complete, quick_title, run_turn, TurnOptions, TurnSpec};
 
 const CONNECTIONS_KEY: &str = "chat.api.connections";
 

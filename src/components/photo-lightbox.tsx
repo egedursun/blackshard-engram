@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Pencil, Trash2, X } f
 
 import { api, toBackendError, type Photo } from "@/lib/api";
 import { formatInteger, formatMemoryDate, todayIso } from "@/lib/format";
+import type { MemoryOwners } from "@/lib/memory-when";
 import { QUESTION_BY_ID } from "@/lib/questions";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -19,9 +20,10 @@ interface Props {
   onIndexChange: (index: number) => void;
   onClose: () => void;
   onOpenQuestion?: (questionId: string) => void;
-  onOpenMemory?: (memoryDate: string) => void;
+  onOpenMemory?: (memoryId: string) => void;
   onOpenWriting?: (id: string) => void;
   writingTitles?: Record<string, string>;
+  memoryOwners?: MemoryOwners;
   onOpenExperience?: (id: string) => void;
   experienceTitles?: Record<string, string>;
   birthDate?: string | null;
@@ -187,6 +189,7 @@ export function PhotoLightbox({
   onOpenMemory,
   onOpenWriting,
   writingTitles,
+  memoryOwners,
   onOpenExperience,
   experienceTitles,
   birthDate = null,
@@ -353,9 +356,9 @@ export function PhotoLightbox({
                   {photo.questionId} · {question.text}
                 </Text>
               )}
-              {isMemory && (
+              {isMemory && memoryOwners?.[photo.ownerKey] && (
                 <Text variant="caption" className="mt-1">
-                  {t.photos.lightbox.memory(formatMemoryDate(photo.ownerKey))}
+                  {t.photos.lightbox.memory(memoryOwners[photo.ownerKey].label)}
                 </Text>
               )}
               {isWriting && (

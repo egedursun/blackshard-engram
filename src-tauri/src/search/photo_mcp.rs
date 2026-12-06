@@ -165,7 +165,7 @@ impl PhotoTools {
                 missing.push(id);
                 continue;
             };
-            let ai_caption = data.conn().ok().and_then(|c| db::get_photo_caption(&c, &row.id, crate::vision::CAPTION_MODEL).ok().flatten());
+            let ai_caption = data.conn().ok().and_then(|c| db::get_photo_caption(&c, db::AiTable::Photos, &row.id, crate::vision::CAPTION_MODEL).ok().flatten());
             let record_key = (row.owner_kind != "standalone").then(|| format!("{}:{}", row.owner_kind, row.owner_key));
             let meta = json!({
                 "photo_id": row.id,
@@ -434,7 +434,8 @@ impl PhotoTools {
 
 const INSTRUCTIONS: &str = "Memory of the person you embody. Text records (interview answers, memories, writings, experiences) live in the OpenSearch index named by the text alias; photos live in the photo alias. \
 Use IndexMappingTool on an alias first: its _meta.guide explains every field and gives ready query recipes. Use SearchIndexTool or MsearchTool for keyword search in the person's own language, \
-search_photos for finding photos by what they show (English description) and view_photos to actually see them.";
+search_photos for finding photos by what they show (English description) and view_photos to actually see them. \
+Searching takes two steps: the recipes.search pattern returns short matching passages and record keys instead of full text, then read_whole_record reads the records you need in full, 20 chunks at a time up to chunk_count.";
 
 impl ServerHandler for PhotoTools {
     fn get_info(&self) -> ServerConfig {

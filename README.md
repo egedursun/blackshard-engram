@@ -68,7 +68,7 @@ BlackShard is free and open source under the [Apache License 2.0](LICENSE). Ther
     </td>
     <td width="50%" valign="top">
       <h3>Memories</h3>
-      <p>Record a spoken or written memory for any day from the day you were born until today, attach photos, and search or filter them by date.</p>
+      <p>Record a spoken or written memory from any time since you were born, even when you only remember the month, season, year or how old you were. Attach photos, and search or filter them by date.</p>
     </td>
   </tr>
   <tr>
@@ -266,9 +266,9 @@ Everything at a glance: how many questions you have recorded, total audio, word 
 <details>
 <summary><b>Memories</b></summary>
 
-- Pick any day between your date of birth and today with the calendar or the arrows.
+- Date a memory to a day, or, when you don't remember it, to a month, season, year, your age or a span of years. A day can hold several memories, and a memory's time can be changed later.
 - Record a spoken memory (up to 15 minutes) or type one, and attach photos.
-- Search the text and filter by a date range.
+- Search the text and filter by a date range; memories with an approximate time show up in every range they may fall into.
 </details>
 
 <details>
@@ -299,7 +299,8 @@ All photos in one place, with tabs for each section, filters, sorting and a full
 <summary><b>Chat</b></summary>
 
 - Your digital clone searches its memory (answers, memories, experiences, writings) and its photos before answering, and you can see what it looked up in the research trace.
-- Attach documents and images to a message.
+- Attach documents and images to a message. They stay with your clone, so it can search a long document or look at an image again in a later conversation.
+- Agent memory: your clone summarizes its conversations and keeps what it judges worth remembering, apart from your engram and never changing it. Tell it who you are (or type your name above the first message) and what you share stays private to you.
 - Turn on read-aloud to hear replies in your voice clone.
 - Optional tools: internet search, web page reading and your own MCP servers.
 - Open your clone to other apps and AI tools through an OpenAI-compatible API and an MCP server (Chat settings → API & MCP).
@@ -332,7 +333,7 @@ Change your date of birth, language and password, export your engram, or sign ou
 | API key | OpenRouter, OpenAI, Anthropic or Google Gemini |
 | Local model | Ollama, vLLM, SGLang or any OpenAI-compatible server; nothing leaves your computer |
 
-API keys are stored per user and encrypted with that user's password. In the chat settings you can also choose the model and reasoning effort, how deeply your clone searches its memory, and which tools it may use: internet search, web page reading, and your own [MCP](https://modelcontextprotocol.io) servers (local commands or remote URLs, including ones that need sign-in). Tools that can change or send something are clearly marked.
+API keys are stored per user and encrypted with that user's password. In the chat settings you can also choose the model and reasoning effort, how deeply your clone searches its memory, and which tools it may use: agent memory, documents and images, internet search, web page reading, and your own [MCP](https://modelcontextprotocol.io) servers (local commands or remote URLs, including ones that need sign-in). Tools that can change or send something are clearly marked.
 
 ### OpenAI-compatible API and MCP
 
@@ -440,7 +441,7 @@ Pushing a tag such as `v0.1.0` runs the [release workflow](.github/workflows/rel
 
 ## Test persona
 
-Released builds always start empty and only ever contain the users you create. For development and testing, the repository includes **Deniz Leyla Aksu**, a fictional Turkish architect born in 1988, with written answers to all 1,968 questions and 1,000 diary entries in [`examples/personas/001`](examples/personas/001).
+Released builds always start empty and only ever contain the users you create. For development and testing, the repository includes **Deniz Leyla Aksu**, a fictional Turkish architect born in 1988, with written answers to all 1,968 questions and 1,000 memories in [`examples/personas/001`](examples/personas/001).
 
 The development build (`npm run dev`) keeps its data in its own folder, separate from any installed copy of BlackShard, so test data never reaches a real installation. To load the persona into it:
 

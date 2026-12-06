@@ -2,6 +2,7 @@ import { Images } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { Photo } from "@/lib/api";
+import type { MemoryOwners } from "@/lib/memory-when";
 import { formatInteger, formatMemoryDate } from "@/lib/format";
 import { PhotoImage } from "@/components/photo-image";
 import { Section } from "@/components/ui/section";
@@ -15,18 +16,19 @@ interface Props {
   total: number;
   stats: PhotoStats;
   writingTitles: Record<string, string>;
+  memoryOwners: MemoryOwners;
   experienceTitles: Record<string, string>;
   onOpenGallery: () => void;
   onOpenPhoto: (photo: Photo) => void;
 }
 
-export function GalleryCard({ total, stats, writingTitles, experienceTitles, onOpenGallery, onOpenPhoto }: Props) {
+export function GalleryCard({ total, stats, writingTitles, memoryOwners, experienceTitles, onOpenGallery, onOpenPhoto }: Props) {
   const g = t.overview.gallery;
   const kinds = t.overview.photoKinds;
 
   function ownerLabel(photo: Photo): string {
     if (photo.ownerKind === "answer") return photo.ownerKey;
-    if (photo.ownerKind === "memory") return formatMemoryDate(photo.ownerKey);
+    if (photo.ownerKind === "memory") return memoryOwners[photo.ownerKey]?.label || kinds.memory;
     if (photo.ownerKind === "standalone") return photo.takenOn ? formatMemoryDate(photo.takenOn) : kinds.standalone;
     if (photo.ownerKind === "experience") return experienceTitles[photo.ownerKey] || kinds.experience;
     return writingTitles[photo.ownerKey] || kinds.writing;

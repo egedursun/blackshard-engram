@@ -1,0 +1,37 @@
+import { call, subscribe } from "./core";
+
+export type EngravePhase = "idle" | "running" | "paused" | "done";
+
+export interface EngraveCard {
+  version: number;
+  lang: string;
+  createdAt: number;
+  startedAt: number;
+  provider: string;
+  model: string;
+  records: number;
+  sections: number;
+  fields: number;
+  filled: number;
+}
+
+export interface EngraveStatus {
+  phase: EngravePhase;
+  done: number;
+  total: number;
+  error: string | null;
+  startedAt: number | null;
+  card: EngraveCard | null;
+  pending: number;
+  threshold: number;
+  stale: boolean;
+  languageChanged: boolean;
+}
+
+export const engraveApi = {
+  engraveStatus: () => call<EngraveStatus>("engrave_status"),
+  engraveStart: () => call<EngraveStatus>("engrave_start"),
+  engraveResume: () => call<EngraveStatus>("engrave_resume"),
+  engraveCancel: () => call<EngraveStatus>("engrave_cancel"),
+  onEngraveStatus: (handler: (s: EngraveStatus) => void) => subscribe<EngraveStatus>("engrave://status", handler),
+};

@@ -7,7 +7,7 @@ use tauri::{ipc::Request, AppHandle, Emitter, State};
 
 use super::common::{
     already_downloading, audio_body, blocking, decoded_header, file_in, new_id, now_ms, path_string, peak_bins, remove_files_in, validate_id,
-    validate_memory_date, validate_question_id, with_whisper, Busy,
+    validate_question_id, with_whisper, Busy,
 };
 use crate::audio;
 use crate::db;
@@ -206,7 +206,7 @@ pub async fn create_voice_clone_from_entry(state: State<'_, AppState>, kind: Str
     let tenant = state.active_data()?;
     match kind.as_str() {
         "answer" => validate_question_id(&key)?,
-        "memory" => validate_memory_date(&key).map_err(|_| AppError::Validation(crate::t!("core.commands.memory.invalid_memory_date")))?,
+        "memory" => validate_id(&key, || crate::t!("core.commands.memory.invalid_id"))?,
         _ => return Err(AppError::Validation(crate::t!("core.commands.voice.invalid_source"))),
     }
     let inner = state.clone_inner();

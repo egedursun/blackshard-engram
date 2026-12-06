@@ -18,11 +18,13 @@ mod search;
 mod fetch;
 mod procs;
 mod vision;
+mod agent;
 mod chat;
 mod vault;
 mod tools;
 mod experience;
 mod brain;
+mod engrave;
 mod engram;
 mod onnx;
 mod serve;
@@ -61,9 +63,10 @@ pub fn run() {
             let vision_layout = vision::Layout::new(&state.models_dir);
             let registry_state = state.clone();
             let lister: search::ProfileLister = std::sync::Arc::new(move || registry_state.list_profiles().ok().map(|p| p.into_iter().map(|p| p.id).collect()));
-            state.tools.configure(app.handle().clone(), paths.engine.clone());
+            state.tools.configure(app.handle().clone(), paths.engine.clone(), state.search.clone());
             state.serve.configure(app.handle().clone());
             state.search.start(app.handle().clone(), paths, vision_layout, lister);
+            state.summaries.start(app.handle().clone());
             app.manage(state);
             Ok(())
         })
@@ -96,6 +99,7 @@ pub fn run() {
             commands::memories::memory_transcribe,
             commands::memories::memory_save_edit,
             commands::memories::memory_save_text,
+            commands::memories::memory_set_when,
             commands::memories::memory_remove_audio,
             commands::memories::memory_delete,
             commands::memories::memory_recording_file,
@@ -138,6 +142,9 @@ pub fn run() {
             commands::chat::chat_create_session,
             commands::chat::chat_rename_session,
             commands::chat::chat_delete_session,
+            commands::chat::chat_set_speaker,
+            commands::chat::chat_discard_attachment,
+            commands::chat::agent_memory_stats,
             commands::chat::chat_messages,
             commands::chat::chat_attach,
             commands::chat::chat_send,
@@ -146,6 +153,10 @@ pub fn run() {
             commands::chat::chat_speak,
             commands::chat::chat_face_track,
             commands::chat::chat_overview,
+            commands::engrave::engrave_status,
+            commands::engrave::engrave_start,
+            commands::engrave::engrave_resume,
+            commands::engrave::engrave_cancel,
             commands::providers::claude_status,
             commands::providers::claude_install,
             commands::providers::claude_login,
@@ -179,6 +190,7 @@ pub fn run() {
             commands::serve::serve_key_create,
             commands::serve::serve_key_update,
             commands::serve::serve_key_revoke,
+            commands::serve::serve_key_forget_speaker,
             commands::engram::engram_estimate,
             commands::engram::engram_pick_save,
             commands::engram::engram_pick_open,
@@ -210,6 +222,7 @@ pub fn run() {
                 if let Some(state) = app.try_state::<AppState>() {
                     state.voice_engine.shutdown();
                     state.face_engine.shutdown();
+                    state.engrave.stop();
                     state.chat.stop_all();
                     state.chat.claude_login.cancel();
                     state.chat.codex_login.cancel();

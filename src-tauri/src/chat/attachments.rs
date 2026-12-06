@@ -1,15 +1,18 @@
 use std::path::{Path, PathBuf};
 
+use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::engine::TurnInput;
-use super::{session_dir, store};
+use super::{chat_dir, store};
+use crate::agent::{self, Kind, Record};
 use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
 
 const MAX_IMAGE_BYTES: usize = 25 * 1024 * 1024;
 const IMAGE_SIDE: u32 = 1568;
+const LEGACY_SETTING: &str = "agent.legacy_attachments";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,15 +27,40 @@ pub struct Attachment {
     pub path: String,
 }
 
-fn attachment_meta_path(dir: &Path, id: &str) -> PathBuf {
+fn staging_root(data: &UserData) -> PathBuf {
+    chat_dir(data).join("staging")
+}
+
+fn staging_dir(data: &UserData, session: &str) -> PathBuf {
+    staging_root(data).join(session)
+}
+
+fn meta_path(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.json"))
+}
+
+fn from_record(data: &UserData, record: &Record) -> Option<Attachment> {
+    if !record.kind.has_file() {
+        return None;
+    }
+    let path = agent::file_path(data, record)?;
+    Some(Attachment {
+        id: record.id.clone(),
+        kind: record.kind.as_str().into(),
+        name: record.title.clone().unwrap_or_default(),
+        mime: record.mime.clone().unwrap_or_default(),
+        bytes: record.byte_size.max(0) as u64,
+        chars: (record.kind == Kind::Document).then_some(record.chars.max(0) as u64),
+        truncated: false,
+        path: path.to_string_lossy().into_owned(),
+    })
 }
 
 pub fn attach(data: &UserData, session: &str, name: &str, mime: &str, bytes: &[u8]) -> AppResult<Attachment> {
     if !store::is_id(session) {
         return Err(AppError::Validation(crate::t!("core.chat.not_found")));
     }
-    let dir = session_dir(data, session);
+    let dir = staging_dir(data, session);
     std::fs::create_dir_all(&dir)?;
     let id = store::new_id();
     let clean_name: String = name.chars().filter(|c| !c.is_control()).take(200).collect();
@@ -70,35 +98,60 @@ pub fn attach(data: &UserData, session: &str, name: &str, mime: &str, bytes: &[u
             path: path.to_string_lossy().into_owned(),
         }
     };
-    std::fs::write(attachment_meta_path(&dir, &id), serde_json::to_vec(&attachment).map_err(|e| AppError::Internal(e.to_string()))?)?;
+    std::fs::write(meta_path(&dir, &id), serde_json::to_vec(&attachment).map_err(|e| AppError::Internal(e.to_string()))?)?;
     Ok(attachment)
+}
+
+fn staged(data: &UserData, session: &str, id: &str) -> Option<Attachment> {
+    let raw = std::fs::read(meta_path(&staging_dir(data, session), id)).ok()?;
+    serde_json::from_slice(&raw).ok()
 }
 
 fn load_attachment(data: &UserData, session: &str, id: &str) -> AppResult<Attachment> {
     if !store::is_id(id) || !store::is_id(session) {
         return Err(AppError::Validation(crate::t!("core.chat.attachment_missing")));
     }
-    let raw = std::fs::read(attachment_meta_path(&session_dir(data, session), id)).map_err(|_| AppError::Validation(crate::t!("core.chat.attachment_missing")))?;
-    serde_json::from_slice(&raw).map_err(|_| AppError::Validation(crate::t!("core.chat.attachment_unreadable")))
+    if let Some(record) = agent::get_any(&*data.conn()?, id)? {
+        return from_record(data, &record).ok_or_else(|| AppError::Validation(crate::t!("core.chat.attachment_missing")));
+    }
+    staged(data, session, id).ok_or_else(|| AppError::Validation(crate::t!("core.chat.attachment_missing")))
 }
 
-pub fn session_documents(data: &UserData, session: &str) -> Vec<Attachment> {
-    if !store::is_id(session) {
-        return Vec::new();
+pub fn discard(data: &UserData, session: &str, id: &str) -> AppResult<()> {
+    if !store::is_id(id) || !store::is_id(session) {
+        return Ok(());
     }
-    let mut docs: Vec<Attachment> = std::fs::read_dir(session_dir(data, session))
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|e| e.path().extension().map(|x| x == "json").unwrap_or(false))
-                .filter_map(|e| std::fs::read(e.path()).ok())
-                .filter_map(|raw| serde_json::from_slice::<Attachment>(&raw).ok())
-                .filter(|a| a.kind == "document")
-                .collect()
-        })
-        .unwrap_or_default();
-    docs.sort_by(|a, b| a.name.cmp(&b.name));
-    docs
+    let dir = staging_dir(data, session);
+    if let Some(a) = staged(data, session, id) {
+        let _ = std::fs::remove_file(&a.path);
+    }
+    let _ = std::fs::remove_file(meta_path(&dir, id));
+    let _ = std::fs::remove_dir(&dir);
+    Ok(())
+}
+
+pub fn clear_staging(data: &UserData, session: Option<&str>) {
+    let target = match session {
+        Some(s) if store::is_id(s) => staging_dir(data, s),
+        Some(_) => return,
+        None => staging_root(data),
+    };
+    let _ = std::fs::remove_dir_all(target);
+}
+
+fn promote(data: &UserData, session: &str, a: &Attachment, now: i64) -> AppResult<Attachment> {
+    let kind = if a.kind == "image" { Kind::Image } else { Kind::Document };
+    let conn = data.conn()?;
+    let record = agent::promote(
+        data,
+        &conn,
+        session,
+        &agent::Staged { id: &a.id, kind, name: &a.name, mime: &a.mime, bytes: a.bytes as i64, chars: a.chars.unwrap_or(0) as i64, path: Path::new(&a.path) },
+        now,
+    )?;
+    drop(conn);
+    let _ = std::fs::remove_file(meta_path(&staging_dir(data, session), &a.id));
+    from_record(data, &record).ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))
 }
 
 fn document_block(a: &Attachment, content: &str, documents_tool: bool) -> String {
@@ -127,8 +180,14 @@ pub(crate) fn compose(text: &str, attachments: &[Attachment], documents_tool: bo
         let content = std::fs::read_to_string(&a.path)?;
         body.push_str(&document_block(a, &content, documents_tool));
     }
+    let images: Vec<&Attachment> = attachments.iter().filter(|a| a.kind == "image").collect();
+    if !images.is_empty() {
+        let ids = images.iter().map(|a| format!("{} [image_id: {}]", a.name, a.id)).collect::<Vec<_>>().join(", ");
+        body.push_str(&crate::t!("ai.chat.image_ids", images = ids));
+        body.push_str("\n\n");
+    }
     body.push_str(text);
-    Ok(TurnInput { text: body, images: attachments.iter().filter(|a| a.kind == "image").map(|a| PathBuf::from(&a.path)).collect(), history: None })
+    Ok(TurnInput { text: body, images: images.iter().map(|a| PathBuf::from(&a.path)).collect(), history: None })
 }
 
 #[cfg(test)]
@@ -136,12 +195,16 @@ pub(crate) fn turn_input(text: &str, attachments: &[Attachment]) -> AppResult<Tu
     compose(text, attachments, false)
 }
 
+fn stored_ref(a: &Attachment) -> Value {
+    json!({ "id": a.id, "kind": a.kind, "name": a.name, "chars": a.chars, "truncated": a.truncated, "path": a.path })
+}
+
 pub fn prepare_turn(data: &UserData, session: &str, text: &str, attachment_ids: &[String]) -> AppResult<(Value, TurnInput)> {
-    let attachments: Vec<Attachment> = attachment_ids.iter().map(|id| load_attachment(data, session, id)).collect::<AppResult<_>>()?;
-    let stored = json!({
-        "text": text,
-        "attachments": attachments.iter().map(|a| json!({ "id": a.id, "kind": a.kind, "name": a.name, "chars": a.chars, "truncated": a.truncated, "path": a.path })).collect::<Vec<_>>(),
-    });
+    let loaded: Vec<Attachment> = attachment_ids.iter().map(|id| load_attachment(data, session, id)).collect::<AppResult<_>>()?;
+    let now = crate::commands::now_ms();
+    let attachments: Vec<Attachment> = loaded.iter().map(|a| promote(data, session, a, now)).collect::<AppResult<_>>()?;
+    let _ = std::fs::remove_dir(staging_dir(data, session));
+    let stored = json!({ "text": text, "attachments": attachments.iter().map(stored_ref).collect::<Vec<_>>() });
     Ok((stored, compose(text, &attachments, crate::tools::registry::documents_enabled(data))?))
 }
 
@@ -154,4 +217,73 @@ pub fn input_for(data: &UserData, session: &str, stored: &Value) -> AppResult<Tu
         .unwrap_or_default();
     let attachments: Vec<Attachment> = ids.iter().filter_map(|id| load_attachment(data, session, id).ok()).collect();
     compose(text, &attachments, crate::tools::registry::documents_enabled(data))
+}
+
+pub fn resolve_paths(data: &UserData, content: &mut Value) {
+    let Some(list) = content.get_mut("attachments").and_then(Value::as_array_mut) else { return };
+    let Ok(conn) = data.conn() else { return };
+    for item in list.iter_mut() {
+        let Some(id) = item.get("id").and_then(Value::as_str).map(str::to_string) else { continue };
+        if let Some(path) = agent::get_any(&conn, &id).ok().flatten().and_then(|r| agent::file_path(data, &r)) {
+            item["path"] = json!(path.to_string_lossy());
+        }
+    }
+}
+
+pub fn adopt_legacy(data: &UserData) -> AppResult<()> {
+    let root = chat_dir(data).join("sessions");
+    if crate::db::get_setting(&*data.conn()?, LEGACY_SETTING)?.is_some() {
+        return Ok(());
+    }
+    if root.is_dir() {
+        let rows: Vec<(String, String, String, i64)> = {
+            let conn = data.conn()?;
+            let mut stmt = conn.prepare("SELECT id, session_id, content, created_at FROM chat_messages WHERE role = 'user' AND content LIKE '%\"attachments\"%'")?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+            rows.collect::<Result<_, _>>()?
+        };
+        for (message, session, raw, created_at) in rows {
+            let Ok(mut content) = serde_json::from_str::<Value>(&raw) else { continue };
+            let mut changed = false;
+            if let Some(list) = content.get_mut("attachments").and_then(Value::as_array_mut) {
+                for item in list.iter_mut() {
+                    let Some(id) = item.get("id").and_then(Value::as_str).map(str::to_string) else { continue };
+                    let existing = agent::get_any(&*data.conn()?, &id)?;
+                    let adopted = match existing {
+                        Some(record) => from_record(data, &record),
+                        None => {
+                            let meta = std::fs::read(root.join(&session).join(format!("{id}.json"))).ok().and_then(|b| serde_json::from_slice::<Attachment>(&b).ok());
+                            match meta.filter(|m| Path::new(&m.path).is_file()) {
+                                Some(m) => {
+                                    let kind = if m.kind == "image" { Kind::Image } else { Kind::Document };
+                                    let conn = data.conn()?;
+                                    let record = agent::promote(
+                                        data,
+                                        &conn,
+                                        &session,
+                                        &agent::Staged { id: &m.id, kind, name: &m.name, mime: &m.mime, bytes: m.bytes as i64, chars: m.chars.unwrap_or(0) as i64, path: Path::new(&m.path) },
+                                        created_at,
+                                    )?;
+                                    from_record(data, &record)
+                                }
+                                None => None,
+                            }
+                        }
+                    };
+                    if let Some(a) = adopted {
+                        if item.get("path").and_then(Value::as_str) != Some(a.path.as_str()) {
+                            item["path"] = json!(a.path);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if changed {
+                data.conn()?.execute("UPDATE chat_messages SET content = ?2 WHERE id = ?1", params![message, content.to_string()])?;
+            }
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+    crate::db::set_setting(&*data.conn()?, LEGACY_SETTING, "1")?;
+    Ok(())
 }

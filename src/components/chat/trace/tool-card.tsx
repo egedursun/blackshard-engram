@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { PhotoImage } from "@/components/photo-image";
 import { openSafe, WEB_ONLY } from "@/components/chat/links";
 import { describe, kindLabel, tone, toolFailure, type ToolDetails } from "@/components/chat/trace/tool-describe";
-import { fetched, host, inputQueries, parseJson, passages, photoHits, readableUrl, searchHits, webHits } from "@/components/chat/trace/tool-results";
+import { agentHits, fetched, host, imageHits, inputQueries, parseJson, passages, photoHits, readableUrl, searchHits, webHits } from "@/components/chat/trace/tool-results";
 
 function Highlighted({ text }: { text: string }) {
   const parts = text.split(/(<em>.*?<\/em>)/g);
@@ -38,6 +38,8 @@ function details(block: ChatToolBlock): ToolDetails {
     web: webHits(block),
     page: fetched(block),
     found: passages(block),
+    recalled: agentHits(block),
+    images: imageHits(block),
   };
 }
 
@@ -54,12 +56,12 @@ function same(a: Props, b: Props): boolean {
 export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) {
   const [open, setOpen] = useState(false);
   const parsed = useMemo(() => details(block), [block]);
-  const { queries, web, page, found, hits } = parsed;
+  const { queries, web, page, found, hits, recalled, images } = parsed;
   const photoList = parsed.photos;
   const { icon, title } = describe(block, parsed, label);
   const failure = block.status === "error" ? toolFailure(block.name, block.result) : null;
   const L = t.chat.toolCard;
-  const hasDetails = block.status !== "running" && (queries.length > 0 || hits.length > 0 || photoList.length > 0 || web.length > 0 || page !== null || found.length > 0 || block.status === "error");
+  const hasDetails = block.status !== "running" && (queries.length > 0 || hits.length > 0 || photoList.length > 0 || web.length > 0 || page !== null || found.length > 0 || recalled.length > 0 || images.length > 0 || block.status === "error");
 
   return (
     <div className="rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
@@ -106,6 +108,41 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
                       <Highlighted text={h.snippet} />
                     </p>
                   )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {recalled.length > 0 && (
+            <ul className="space-y-2">
+              {recalled.slice(0, 12).map((r) => (
+                <li key={r.id} className="rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/50">
+                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                    <span className="rounded bg-success/12 px-1.5 py-px font-medium text-success">{kindLabel(r.kind)}</span>
+                    {r.day && <span className="tabular-nums">{formatMemoryDate(r.day)}</span>}
+                    {r.person && <span className="ml-auto truncate">{r.person}</span>}
+                  </div>
+                  {r.text && <p className="mt-0.5 line-clamp-3 text-[12.5px] leading-5 text-foreground/75">{r.text}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {images.length > 0 && (
+            <ul className="space-y-2">
+              {images.slice(0, 12).map((im) => (
+                <li key={im.id} className="flex items-start gap-2.5 rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/50">
+                  <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-warning/10 text-warning ring-1 ring-inset ring-warning/20">
+                    <ImageIcon className="size-3.5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                      <span className="truncate font-medium text-foreground/85">{im.name ?? L.noCaption}</span>
+                      {im.score !== null && <span className="ml-auto shrink-0 tabular-nums">{Math.round(im.score * 100)}%</span>}
+                    </span>
+                    {im.caption && <span className="mt-0.5 line-clamp-2 block text-[12px] leading-5 text-foreground/70">{im.caption}</span>}
+                    {(im.person || im.day) && (
+                      <span className="mt-0.5 block text-[10.5px] text-muted-foreground tabular-nums">{[im.person ? L.sentBy(im.person) : null, im.day ? formatMemoryDate(im.day) : null].filter(Boolean).join(" · ")}</span>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>

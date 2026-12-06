@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Memories no longer need an exact day. When you don't remember it, date a memory by month, season, year, how old you were or a span of years. The memory index stores the span it may cover, and your digital clone speaks of such memories as an approximate time.
+- A day can now hold more than one memory, and a memory's time can be changed later.
+- Engrave builds an identity card your digital clone keeps in mind in every conversation, the API and MCP included. Started from the chat page, it researches all of your records section by section with the connected model and enters the prompt only once it is complete. Its progress shows on the button, it can be stopped (discarding everything) or resumed, and it suggests an update after enough of your records change. See [The identity card](docs/en/ai-pipeline.md#the-identity-card-engrave).
+- The MCP server's *tells about the person* mode offers `read_instructions`, which returns the full server instructions for clients that cut them short. The tools that return the whole identity ask Claude Code for room for all of it.
+- Agent memory: what your digital clone lives after its engram, kept in separate tables and indices and never mixed into the engram. Each conversation gets one automatic summary in the clone's own voice, rewritten every few replies (5 by default, set under Chat settings → Research) and once the conversation has been quiet for 30 minutes, and the clone saves, updates and forgets memories it judges worth keeping. Its latest conversations enter the chat prompt, and the same tools work in the chat, the API and MCP. It can be turned off under Chat settings → Tools, and the Overview page shows what it holds. See [Agent memory](docs/en/ai-pipeline.md#agent-memory).
+- A conversation can be tied to the person talking: type your name above the first message or later from the chat list, or the clone records it when you introduce yourself. Memories tied to a person open only while the clone is talking with them. Through the API and MCP, the name is saved with the key the app uses and shown on its card, where it can be removed; an API request can also give it in its `user` field.
+- Documents and images sent in chat now stay with the clone instead of a single conversation. Documents are searched with BM25 in the memory engine across every conversation, images are captioned and embedded by the local photo models and can be found and looked at again later, including by API models after the turn they arrived in. Attachments removed before sending are deleted, and attachments of earlier chats move into agent memory once.
+- Memory search now works in two steps: a search returns the matching passages of each hit and the model reads the records it needs in full. Results are sent as compact JSON without escaped letters, so one search with several queries is about three times smaller and fits the tool-output limits of Claude Code and Codex, whose limits the chat also raises.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added

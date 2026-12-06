@@ -42,19 +42,19 @@ export function answerAdapter(questionId: string): EntryAdapter<AnswerDto> {
   };
 }
 
-export function memoryAdapter(memoryDate: string): EntryAdapter<MemoryDto> {
+export function memoryAdapter(memoryId: string, when: () => string): EntryAdapter<MemoryDto> {
   return {
-    save: (samples) => api.memorySaveRecording(memoryDate, samples),
-    transcribe: (force) => api.memoryTranscribe(memoryDate, force),
-    saveEdit: (text) => api.memorySaveEdit(memoryDate, text),
-    saveText: (text) => api.memorySaveText(memoryDate, text),
-    remove: () => api.memoryDelete(memoryDate),
-    removeAudio: () => api.memoryRemoveAudio(memoryDate),
-    recordingFile: () => api.memoryRecordingFile(memoryDate),
-    peaks: (bins) => api.memoryRecordingPeaks(memoryDate, bins),
+    save: (samples) => api.memorySaveRecording(memoryId, when(), samples),
+    transcribe: (force) => api.memoryTranscribe(memoryId, force),
+    saveEdit: (text) => api.memorySaveEdit(memoryId, text),
+    saveText: (text) => api.memorySaveText(memoryId, when(), text),
+    remove: () => api.memoryDelete(memoryId),
+    removeAudio: () => api.memoryRemoveAudio(memoryId),
+    recordingFile: () => api.memoryRecordingFile(memoryId),
+    peaks: (bins) => api.memoryRecordingPeaks(memoryId, bins),
     onProgress: (handler) =>
       api.onMemoryProgress((p) => {
-        if (p.memoryDate === memoryDate) handler(p.percent);
+        if (p.memoryId === memoryId) handler(p.percent);
       }),
   };
 }

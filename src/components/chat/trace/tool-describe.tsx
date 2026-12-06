@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { BookOpenText, Database, Eye, FileSearch, FileText, Globe, ImageIcon, ListTree, Plug, Search } from "lucide-react";
+import { BookHeart, BookOpenText, Database, Eye, FileSearch, FileText, Globe, History, ImageIcon, ListTree, NotebookPen, Plug, Search, Trash2, UserRound } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
 import { formatInteger } from "@/lib/format";
 import type { ToolLabel } from "@/lib/use-tools";
-import { host, type Hit, type Passage, type PhotoHit, type WebHit } from "@/components/chat/trace/tool-results";
+import { host, type AgentHit, type Hit, type ImageHit, type Passage, type PhotoHit, type WebHit } from "@/components/chat/trace/tool-results";
 
 export interface ToolDetails {
   queries: string[];
@@ -14,6 +14,16 @@ export interface ToolDetails {
   web: WebHit[];
   page: { url: string; title: string | null; total: number | null } | null;
   found: Passage[];
+  recalled: AgentHit[];
+  images: ImageHit[];
+}
+
+export function isAgentTool(name: string): boolean {
+  return name.startsWith("memory_") || name === "speaker_set";
+}
+
+export function isDocumentTool(name: string): boolean {
+  return name.startsWith("doc_") || name.startsWith("image_");
 }
 
 export function kindLabel(kind: string): string {
@@ -30,13 +40,14 @@ function serviceParts(name: string, label: ToolLabel | null | undefined): { serv
 
 export function tone(name: string): string {
   if (name === "web_search" || name === "web_fetch") return "bg-brand-cyan/12 text-brand-cyan ring-brand-cyan/25";
-  if (name.startsWith("doc_")) return "bg-warning/10 text-warning ring-warning/25";
+  if (isDocumentTool(name)) return "bg-warning/10 text-warning ring-warning/25";
+  if (isAgentTool(name)) return "bg-success/12 text-success ring-success/25";
   if (name.includes("__")) return "bg-brand-pink/12 text-brand-pink ring-brand-pink/25";
   return "bg-brand-violet/12 text-brand-lavender ring-brand-violet/25";
 }
 
 export function describe(block: ChatToolBlock, details: ToolDetails, label: ToolLabel | null | undefined): { icon: ReactNode; title: string } {
-  const { hits, photos, queries, web, page, found } = details;
+  const { hits, photos, queries, web, page, found, recalled, images } = details;
   const L = t.chat.toolCard;
   const running = block.status === "running";
   const failed = block.status === "error";
@@ -61,6 +72,26 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       const from = Number(input?.offset ?? 0);
       return { icon: <FileText className="size-3.5" />, title: running ? L.docReading : done(L.docRead, from > 0 ? L.fromChar(formatInteger(from)) : null) };
     }
+    case "memory_search":
+      return { icon: <History className="size-3.5" />, title: running ? L.agentSearching : done(L.agentSearched, L.results(recalled.length)) };
+    case "memory_list":
+      return { icon: <BookHeart className="size-3.5" />, title: running ? L.agentListing : done(L.agentListed, recalled.length ? L.records(recalled.length) : null) };
+    case "memory_read":
+      return { icon: <BookOpenText className="size-3.5" />, title: running ? L.agentReading : failed ? L.failed(L.agentReading) : L.agentRead(recalled.length) };
+    case "memory_store":
+      return { icon: <NotebookPen className="size-3.5" />, title: running ? L.storing : done(L.stored) };
+    case "memory_update":
+      return { icon: <NotebookPen className="size-3.5" />, title: running ? L.updatingNote : done(L.updatedNote) };
+    case "memory_delete":
+      return { icon: <Trash2 className="size-3.5" />, title: running ? L.forgetting : done(L.forgot) };
+    case "speaker_set": {
+      const name = typeof (block.input as { name?: unknown } | null)?.name === "string" ? String((block.input as { name: string }).name).trim() : "";
+      return { icon: <UserRound className="size-3.5" />, title: running || !name ? L.speakerSetting : failed ? L.failed(L.speakerSetting) : L.speakerSet(name) };
+    }
+    case "image_search":
+      return { icon: <ImageIcon className="size-3.5" />, title: running ? L.imageSearching : done(L.imageSearched, L.images(images.length)) };
+    case "image_view":
+      return { icon: <Eye className="size-3.5" />, title: running ? L.imageViewing : failed ? L.failed(L.imageViewing) : L.imageViewed(images.length) };
     case "IndexMappingTool":
       return { icon: <ListTree className="size-3.5" />, title: running ? L.mapping : done(L.mapped) };
     case "ListIndexTool":
@@ -105,6 +136,8 @@ export function toolFailure(name: string, raw: string | null | undefined): { sum
     return { summary, detail: text ? text.slice(0, 600) : null };
   }
   if (name.startsWith("doc_")) return { summary: E.docFailed, detail: text ? text.slice(0, 600) : null };
+  if (name.startsWith("image_")) return { summary: E.imageFailed, detail: text ? text.slice(0, 600) : null };
+  if (isAgentTool(name)) return { summary: E.agentFailed, detail: text ? text.slice(0, 600) : null };
   if (name.includes("__")) return { summary: E.serviceFailed, detail: text ? text.slice(0, 600) : null };
   const reason = text.match(/"reason"\s*:\s*"([^"]+)"/)?.[1] ?? null;
   const summary =

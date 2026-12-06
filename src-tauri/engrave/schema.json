@@ -1,0 +1,5316 @@
+{
+ "version": 2,
+ "sections": [
+  {
+   "part": "C01",
+   "title": {
+    "tr": "Kimlik ve aidiyet",
+    "en": "Identity and belonging"
+   },
+   "subgroups": [
+    0,
+    1,
+    2
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C01-001",
+      "C01-002",
+      "C01-003"
+     ],
+     "label": {
+      "tr": "Adlar ve doğum",
+      "en": "Names and birth"
+     },
+     "note": {
+      "tr": "Adlar, Doğum",
+      "en": "Names, Birth"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-004",
+      "C01-005",
+      "C01-006"
+     ],
+     "label": {
+      "tr": "Hitaplar ve eski adlar",
+      "en": "Forms of address and former names"
+     },
+     "note": {
+      "tr": "Hitaplar, Eski adlar ve kendini tanımlamalar",
+      "en": "Forms of address, Former names and self-descriptions"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C01-007",
+      "C01-008",
+      "C01-009"
+     ],
+     "label": {
+      "tr": "Cinsiyet, yönelim ve sınıf",
+      "en": "Gender, orientation and class"
+     },
+     "note": {
+      "tr": "Cinsiyet kimliği, Cinsel yönelim, Toplumsal sınıf",
+      "en": "Gender identity, Sexual orientation, Social class"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-010"
+     ],
+     "label": {
+      "tr": "Yanlış bilinenler",
+      "en": "Common misconceptions"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-011",
+      "C01-012",
+      "C01-013",
+      "C01-014",
+      "C01-015",
+      "C01-016",
+      "C01-017"
+     ],
+     "label": {
+      "tr": "Vatandaşlık, aidiyet ve dinî kimlik",
+      "en": "Citizenship, belonging and religious identity"
+     },
+     "note": {
+      "tr": "Vatandaşlıklar, Kültürel aidiyet, Dinî kimlik, Statüler",
+      "en": "Citizenships, Cultural belonging, Religious identity, Legal statuses"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-018",
+      "C01-019",
+      "C01-020",
+      "C01-021",
+      "C01-022"
+     ],
+     "label": {
+      "tr": "Diller",
+      "en": "Languages"
+     },
+     "note": {
+      "tr": "Diller, Dil kullanımı",
+      "en": "Languages, Language use"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C01",
+   "title": {
+    "tr": "Aile kökeni ve aile üyeleri",
+    "en": "Family roots and members"
+   },
+   "subgroups": [
+    3
+   ],
+   "fields": [
+    {
+     "type": "people",
+     "questions": [
+      "C01-023"
+     ],
+     "label": {
+      "tr": "Çekirdek aile",
+      "en": "Immediate family"
+     },
+     "note": {
+      "tr": "Medeni durum ve çekirdek aile",
+      "en": "Marital status and immediate family"
+     }
+    },
+    {
+     "type": "people",
+     "questions": [
+      "C01-024",
+      "C01-025",
+      "C01-027"
+     ],
+     "label": {
+      "tr": "Ebeveynler ve büyükler",
+      "en": "Parents and grandparents"
+     },
+     "note": {
+      "tr": "Ebeveynler, Büyükanne ve büyükbabalar, Aile büyüklerinin meslek ve eğitimi",
+      "en": "Parents, Grandparents, Elders' occupations and education"
+     }
+    },
+    {
+     "type": "people",
+     "questions": [
+      "C01-026"
+     ],
+     "label": {
+      "tr": "Geniş aile",
+      "en": "Extended family"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C01-028",
+      "C01-029",
+      "C01-030",
+      "C01-031"
+     ],
+     "label": {
+      "tr": "Soy ve göçler",
+      "en": "Ancestry and migrations"
+     },
+     "note": {
+      "tr": "Soy, kökenler ve göçler",
+      "en": "Ancestry, origins and migrations"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C01",
+   "title": {
+    "tr": "Yaşanılan yerler ve hane",
+    "en": "Places lived and household"
+   },
+   "subgroups": [
+    4
+   ],
+   "fields": [
+    {
+     "type": "timeline",
+     "questions": [
+      "C01-032",
+      "C01-033"
+     ],
+     "label": {
+      "tr": "Yaşanılan yerler",
+      "en": "Places lived"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C01-034",
+      "C01-035"
+     ],
+     "label": {
+      "tr": "Hane ve ev",
+      "en": "Household and home"
+     },
+     "note": {
+      "tr": "Hane, Ev ve çevre",
+      "en": "Household, Home and surroundings"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-036"
+     ],
+     "label": {
+      "tr": "Evcil hayvanlar",
+      "en": "Pets"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C01-037"
+     ],
+     "label": {
+      "tr": "Yurt dışı dönemleri",
+      "en": "Years abroad"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C01",
+   "title": {
+    "tr": "Hayat dönemleri ve dönüm noktaları",
+    "en": "Life periods and turning points"
+   },
+   "subgroups": [
+    5,
+    6
+   ],
+   "fields": [
+    {
+     "type": "timeline",
+     "questions": [
+      "C01-038",
+      "C01-039",
+      "C01-049",
+      "C01-050"
+     ],
+     "label": {
+      "tr": "Hayat dönemleri",
+      "en": "Life periods"
+     },
+     "note": {
+      "tr": "Hayat dönemleri, Erken çocukluk, Dönemlerin tipik günü, Güncel dönem",
+      "en": "Life periods, Early childhood, A typical day in each period, Current period"
+     }
+    },
+    {
+     "type": "timeline",
+     "questions": [
+      "C01-040",
+      "C01-041"
+     ],
+     "label": {
+      "tr": "Eğitim",
+      "en": "Education"
+     }
+    },
+    {
+     "type": "timeline",
+     "questions": [
+      "C01-042",
+      "C01-043",
+      "C01-044",
+      "C01-045",
+      "C01-046",
+      "C01-047"
+     ],
+     "label": {
+      "tr": "Kişisel kilometre taşları",
+      "en": "Personal milestones"
+     },
+     "note": {
+      "tr": "Kişilik ve ilgi değişimleri, Bağımsızlık ve ilk gelir, İlişki kronolojisi, Hayatın seyrini değiştiren sağlık olayları, Aile olayları",
+      "en": "Shifts in personality and interests, Independence and first income, Relationship timeline, Health events that changed your course, Family events"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-048"
+     ],
+     "label": {
+      "tr": "Seyahatler",
+      "en": "Travels"
+     }
+    },
+    {
+     "type": "timeline",
+     "questions": [
+      "C01-051",
+      "C01-052",
+      "C01-053",
+      "C01-054"
+     ],
+     "label": {
+      "tr": "Yön değiştiren kararlar",
+      "en": "Decisions that changed direction"
+     },
+     "note": {
+      "tr": "Yön değiştiren kararlar, Gerçekleşmeyen yollar, Hızlı değişim dönemleri",
+      "en": "Decisions that changed your direction, Paths not taken, Periods of rapid change"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-055",
+      "C01-056",
+      "C01-057"
+     ],
+     "label": {
+      "tr": "Kopuşlar, tanıklıklar ve çevreler",
+      "en": "Ruptures, witnessed events and circles"
+     },
+     "note": {
+      "tr": "Kopuşlar ve barışmalar, Tanık olunan tarihsel olaylar, Kurumlar ve çevreler",
+      "en": "Ruptures and reconciliations, Historical events witnessed, Institutions and circles"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-058",
+      "C01-059"
+     ],
+     "label": {
+      "tr": "Değişimler ve en iyi ile en zor dönemler",
+      "en": "Changes and the best and hardest periods"
+     },
+     "note": {
+      "tr": "Kimlik ve görüş değişimleri, En iyi ve en zor dönemler",
+      "en": "Changes in identity and views, Best and hardest periods"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C01",
+   "title": {
+    "tr": "Hafızanın dokusu",
+    "en": "The texture of memory"
+   },
+   "subgroups": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "fields": [
+    {
+     "type": "list",
+     "questions": [
+      "C01-060",
+      "C01-061",
+      "C01-062",
+      "C01-063",
+      "C01-064",
+      "C01-065",
+      "C01-066",
+      "C01-067",
+      "C01-068",
+      "C01-069",
+      "C01-070",
+      "C01-071",
+      "C01-072",
+      "C01-073",
+      "C01-074",
+      "C01-075",
+      "C01-076",
+      "C01-077",
+      "C01-099",
+      "C01-100",
+      "C01-101",
+      "C01-102",
+      "C01-103",
+      "C01-104",
+      "C01-105",
+      "C01-106"
+     ],
+     "label": {
+      "tr": "Belirleyici çocukluk anıları",
+      "en": "Defining childhood memories"
+     },
+     "note": {
+      "tr": "En eski anı, Çocukluk mekânları, Çocukluk eşyaları, Tipik çocukluk günü, Aile sofrası, Anne sahneleri, Baba sahneleri, Büyükler ve yakınlarla sahneler, Arkadaş ve öğretmen sahneleri, Kutlamalar ve tatiller, İlkler, Çocukluğun duygulu anları, Ergenlik sosyal hayatı, Değerli anlar, Gurur anları, İlk yaratıcılık anı, Komik yanlış anlaşılma, Sonradan anlaşılan değer",
+      "en": "Earliest memory, Childhood places, Childhood belongings, A typical childhood day, Family table, Scenes with your mother, Scenes with your father, Scenes with grandparents and relatives, Scenes with friends and teachers, Celebrations and holidays, Firsts, Emotional moments of childhood, Teenage social life, Treasured moments, Proud moments, First creative moment, A funny misunderstanding, Value understood later"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-078",
+      "C01-079",
+      "C01-080",
+      "C01-081",
+      "C01-082",
+      "C01-083",
+      "C01-084",
+      "C01-085",
+      "C01-086",
+      "C01-087",
+      "C01-088",
+      "C01-089"
+     ],
+     "label": {
+      "tr": "Belirleyici yetişkinlik anıları",
+      "en": "Defining adult memories"
+     },
+     "note": {
+      "tr": "Üniversite sahneleri, İş sahneleri, Yurt dışı sahneleri, Seyahat anıları, Partnerle sahneler, Arkadaşlarla anılar, Evcil hayvan anıları, Zor dönem sahneleri, Hayatı değiştiren haber anları, Duygusal doruk anları, Unutulmaz sözler",
+      "en": "University scenes, Work scenes, Scenes from abroad, Travel memories, Scenes with your partner, Memories with friends, Pet memories, Scenes from hard times, Moments of life-changing news, Emotional peaks, Unforgettable words"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-090",
+      "C01-091",
+      "C01-092"
+     ],
+     "label": {
+      "tr": "Anlamlı nesneler ve duyusal tetikleyiciler",
+      "en": "Meaningful objects and sensory triggers"
+     },
+     "note": {
+      "tr": "Anlamlı nesneler, Duyusal tetikleyiciler, Tekrar tekrar gelen sahneler",
+      "en": "Meaningful objects, Sensory triggers, Scenes that keep returning"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-093",
+      "C01-094",
+      "C01-095"
+     ],
+     "label": {
+      "tr": "Belirsiz ve çelişen anılar",
+      "en": "Uncertain and conflicting memories"
+     },
+     "note": {
+      "tr": "Belirsiz anılar, Uyuşmayan anlatılar, Doğrulayan arşivler",
+      "en": "Uncertain memories, Conflicting accounts, Archives that confirm"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C01-096",
+      "C01-097"
+     ],
+     "label": {
+      "tr": "Son bir yıl ve son ay",
+      "en": "The past year and month"
+     },
+     "note": {
+      "tr": "Son bir yıl, Son ay ve son hafta",
+      "en": "The past year, The past month and week"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-098"
+     ],
+     "label": {
+      "tr": "Hatırlamak ve unutmak istenenler",
+      "en": "What you want to remember and forget"
+     },
+     "note": {
+      "tr": "Hatırlamak ve unutmak istenenler",
+      "en": "What you want to remember and to forget"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C01",
+   "title": {
+    "tr": "Çocukluk ve yetiştirilme",
+    "en": "Childhood and upbringing"
+   },
+   "subgroups": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C01-107",
+      "C01-108",
+      "C01-109",
+      "C01-110",
+      "C01-111",
+      "C01-112",
+      "C01-113",
+      "C01-114",
+      "C01-115",
+      "C01-116",
+      "C01-117",
+      "C01-118",
+      "C01-119",
+      "C01-120",
+      "C01-121",
+      "C01-122",
+      "C01-123",
+      "C01-124",
+      "C01-125",
+      "C01-126",
+      "C01-127",
+      "C01-128"
+     ],
+     "label": {
+      "tr": "Aile ortamı ve ebeveynlerle ilişki",
+      "en": "Family atmosphere and parents"
+     },
+     "note": {
+      "tr": "Aile dinamiği ve etkisi, Ebeveynlerle ilişki, Takdir ettiklerin, Güven veren yetişkin, Şefkat, hata ve disiplin, Duygu ve çatışma kültürü, Sevgi ve sınır dersleri, Başarı ve para kültürü, Bağımsızlık ve yakınlık, Sorumluluklar ve çalışma ahlakı, Onay ve özgürlük, Zor konuşmalar ve başkaldırı, Tekrarlamayacakların, Ebeveynliğine etkisi, İyilik örnekleri",
+      "en": "Family dynamics and their effect, Relationship with your parents, What you appreciate, The adult who made you feel safe, Affection, mistakes and discipline, How feelings and conflict were handled, Lessons about love and boundaries, Attitudes to achievement and money, Independence and closeness, Chores and work ethic, Approval and freedom, Hard conversations and rebellion, What you will never repeat, Effect on your parenting, Examples of kindness"
+     }
+    },
+    {
+     "type": "people",
+     "questions": [
+      "C01-129",
+      "C01-130",
+      "C01-131",
+      "C01-132",
+      "C01-133",
+      "C01-134",
+      "C01-135",
+      "C01-136",
+      "C01-137",
+      "C01-138",
+      "C01-139",
+      "C01-140",
+      "C01-141",
+      "C01-142"
+     ],
+     "label": {
+      "tr": "Çocukluğun önemli insanları",
+      "en": "Important people of childhood"
+     },
+     "note": {
+      "tr": "En etkili kişi, Kardeşler ve doğum sırası, Akrabaların rolü, Sorulmamış soru, Çocukluk arkadaşlıkları, Aile içi büyük anlaşmazlık, Öğretmenler ve mentorlar, Rol modeller",
+      "en": "The most influential person, Siblings and birth order, Role of relatives, The question never asked, Childhood friendships, The biggest family disagreement, Teachers and mentors, Role models"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-143",
+      "C01-144",
+      "C01-145",
+      "C01-146",
+      "C01-147",
+      "C01-148",
+      "C01-149",
+      "C01-150",
+      "C01-151",
+      "C01-152",
+      "C01-153",
+      "C01-154"
+     ],
+     "label": {
+      "tr": "Değerler ve gelenekler",
+      "en": "Values and traditions"
+     },
+     "note": {
+      "tr": "Dünya görüşünün kökeni, Aşılanan değerler, Gelenekler, Adalet anlayışının kökeni, Dünya olaylarına tepki, Etkileyen eserler, İlk farkındalıklar, Terk edilen çocukluk inançları",
+      "en": "Roots of your worldview, Values instilled, Traditions, Roots of your sense of justice, Reactions to world events, Influential works, First realisations, Childhood beliefs abandoned"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-155",
+      "C01-156",
+      "C01-157",
+      "C01-158",
+      "C01-159",
+      "C01-160",
+      "C01-161",
+      "C01-162",
+      "C01-163",
+      "C01-164",
+      "C01-165",
+      "C01-166"
+     ],
+     "label": {
+      "tr": "Korkular ve zorluklar",
+      "en": "Fears and hardships"
+     },
+     "note": {
+      "tr": "Çocuklukta başa çıkma, Çocukluk korkuları, Ailevi zorluklar, Zorbalık, Yetişkinlerle yaşananlar, Yatma ritüeli, Taşınmalar ve geçişler",
+      "en": "Coping in childhood, Childhood fears, Family hardships, Bullying, Dealings with adults, Bedtime ritual, Moves and transitions"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C01-167",
+      "C01-168",
+      "C01-169",
+      "C01-170",
+      "C01-171",
+      "C01-172",
+      "C01-173",
+      "C01-174",
+      "C01-175",
+      "C01-176",
+      "C01-177",
+      "C01-178"
+     ],
+     "label": {
+      "tr": "Oyun, okul ve ergenlik",
+      "en": "Play, school and adolescence"
+     },
+     "note": {
+      "tr": "Çocukluk uğraşları, Gruptaki rol, Dersler, Çocukluktan kalan beceriler, Evcil hayvan dersleri, Belirleyici an, Akran baskısı, Güvensizlikler, Bedenle ilişki",
+      "en": "Childhood pastimes, Role in groups, School subjects, Skills kept from childhood, Lessons from pets, A defining moment, Peer pressure, Insecurities, Relationship with your body"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C01-179",
+      "C01-180",
+      "C01-181",
+      "C01-182",
+      "C01-183",
+      "C01-184",
+      "C01-185",
+      "C01-186",
+      "C01-187"
+     ],
+     "label": {
+      "tr": "Hayaller ve bugüne yansıması",
+      "en": "Dreams and how childhood shows today"
+     },
+     "note": {
+      "tr": "Çocukluk hayalleri, Çocuk hâlinin şaşıracağı şey, Başarı tanımının değişimi, Çocukluk hâline tavsiye, Çocukluğun bugüne yansıması",
+      "en": "Childhood dreams, What your child self would be surprised by, How your idea of success changed, Advice to your child self, How childhood shows today"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C02",
+   "title": {
+    "tr": "Görünüm, ses ve beden dili",
+    "en": "Appearance, voice and body language"
+   },
+   "subgroups": [
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C02-001",
+      "C02-002",
+      "C02-003",
+      "C02-004",
+      "C02-005",
+      "C02-006",
+      "C02-007",
+      "C02-008",
+      "C02-009",
+      "C02-010",
+      "C02-011",
+      "C02-012",
+      "C02-013",
+      "C02-014",
+      "C02-015",
+      "C02-016",
+      "C02-017",
+      "C02-018",
+      "C02-019",
+      "C02-020",
+      "C02-021",
+      "C02-022",
+      "C02-023"
+     ],
+     "label": {
+      "tr": "Beden ve yüz",
+      "en": "Body and face"
+     },
+     "note": {
+      "tr": "Beden ölçüleri, Ten, Kilo eğilimi, Vücut kılları, Duruş ve yürüyüş, Saç, Gözler ve yüz kılları, Yüz yapısı, Ayırt edici işaretler, Aileden benzerlik",
+      "en": "Body measurements, Skin, Weight tendency, Body hair, Posture and gait, Hair, Eyes and facial hair, Facial features, Distinguishing marks, Family resemblance"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-024",
+      "C02-025",
+      "C02-026",
+      "C02-027",
+      "C02-028",
+      "C02-029",
+      "C02-030",
+      "C02-031"
+     ],
+     "label": {
+      "tr": "Fiziksel kapasite",
+      "en": "Physical capacity"
+     },
+     "note": {
+      "tr": "El ve ince motor, Fiziksel kapasite, Yön bulma",
+      "en": "Hands and fine motor skills, Physical capacity, Sense of direction"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-032",
+      "C02-033",
+      "C02-034",
+      "C02-035",
+      "C02-036",
+      "C02-037",
+      "C02-038",
+      "C02-039",
+      "C02-040"
+     ],
+     "label": {
+      "tr": "Ses, jestler ve mimikler",
+      "en": "Voice, gestures and expressions"
+     },
+     "note": {
+      "tr": "Ses, Kendi sesine bakış, Jestler ve mimikler, Gülüş, Duyguyla değişen beden dili",
+      "en": "Voice, How you hear your own voice, Gestures and expressions, Laugh, Body language under emotion"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-041",
+      "C02-042",
+      "C02-043",
+      "C02-044",
+      "C02-045",
+      "C02-046",
+      "C02-047",
+      "C02-048",
+      "C02-049"
+     ],
+     "label": {
+      "tr": "Stil ve görünüme bakış",
+      "en": "Style and view of your appearance"
+     },
+     "note": {
+      "tr": "Giyim ve aksesuar, Parfüm, Gözlük ve lens, Görünüme bakış, Algılanan yaş ve yaşla değişim, Estetik müdahaleler",
+      "en": "Clothing and accessories, Fragrance, Glasses and lenses, View of your appearance, Perceived age and ageing, Cosmetic procedures"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C02",
+   "title": {
+    "tr": "Sağlık geçmişi ve durumu",
+    "en": "Health history and condition"
+   },
+   "subgroups": [
+    24,
+    25,
+    26,
+    31
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C02-050",
+      "C02-051",
+      "C02-052",
+      "C02-053",
+      "C02-054",
+      "C02-055",
+      "C02-056",
+      "C02-057",
+      "C02-058",
+      "C02-059",
+      "C02-060"
+     ],
+     "label": {
+      "tr": "Genel sağlık",
+      "en": "Overall health"
+     },
+     "note": {
+      "tr": "Kan grubu, Genel sağlık puanı, Ölçümler, Toleranslar, İyileşme ve hastalanma, Enerji",
+      "en": "Blood type, Overall health score, Measurements, Tolerances, Healing and getting ill, Energy"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C02-061",
+      "C02-063",
+      "C02-064",
+      "C02-068",
+      "C02-069",
+      "C02-070",
+      "C02-071",
+      "C02-072"
+     ],
+     "label": {
+      "tr": "Kronik durumlar, alerjiler ve ilaçlar",
+      "en": "Chronic conditions, allergies and medicines"
+     },
+     "note": {
+      "tr": "Kronik rahatsızlıklar, Kullanılan ilaç ve takviyeler, Geçmişteki önemli ilaçlar, Alerjiler ve intoleranslar, İlaç ve anestezi tepkileri",
+      "en": "Chronic conditions, Current medicines and supplements, Important past medicines, Allergies and intolerances, Reactions to medicines and anaesthesia"
+     }
+    },
+    {
+     "type": "timeline",
+     "questions": [
+      "C02-062",
+      "C02-065",
+      "C02-066",
+      "C02-067",
+      "C02-073",
+      "C02-074",
+      "C02-075",
+      "C02-076",
+      "C02-077",
+      "C02-078",
+      "C02-079"
+     ],
+     "label": {
+      "tr": "Ameliyatlar, yaralanmalar ve geçmiş hastalıklar",
+      "en": "Surgeries, injuries and past illnesses"
+     },
+     "note": {
+      "tr": "Ameliyatlar, yatışlar ve yaralanmalar, Çocukluk hastalıkları ve enfeksiyonlar, Aşılar, Genetik yatkınlıklar, Tetkikler ve takip gereken bulgular, Cihaz ve implantlar, Açıklanamamış belirtiler",
+      "en": "Surgeries, admissions and injuries, Childhood illnesses and infections, Vaccinations, Genetic predispositions, Tests and findings to follow up, Devices and implants, Unexplained symptoms"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C02-080",
+      "C02-081",
+      "C02-082",
+      "C02-083",
+      "C02-084",
+      "C02-085",
+      "C02-086",
+      "C02-087",
+      "C02-088",
+      "C02-089",
+      "C02-090",
+      "C02-091",
+      "C02-092",
+      "C02-093",
+      "C02-094",
+      "C02-095",
+      "C02-096",
+      "C02-097",
+      "C02-098"
+     ],
+     "label": {
+      "tr": "Organ sistemleri ve duyular",
+      "en": "Organ systems and senses"
+     },
+     "note": {
+      "tr": "Görme, işitme, koku ve tat, Ağız ve diş, Cilt, Sindirim, Solunum ve dolaşım, Kas, eklem ve omurga, Baş ağrısı ve nörolojik, Hormonal ve üreme sağlığı, Cinsel sağlık, İç organlar ve üriner sistem, Kan ve bağışıklık",
+      "en": "Sight, hearing, smell and taste, Mouth and teeth, Skin health, Digestion, Breathing and circulation, Muscles, joints and spine, Headaches and neurological, Hormonal and reproductive health, Sexual health, Internal organs and urinary system, Blood and immunity"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C02-132",
+      "C02-133",
+      "C02-134",
+      "C02-135",
+      "C02-136",
+      "C02-137",
+      "C02-138",
+      "C02-139",
+      "C02-140"
+     ],
+     "label": {
+      "tr": "Ailenin sağlık öyküsü",
+      "en": "Family health history"
+     },
+     "note": {
+      "tr": "Ailedeki hastalıklar, Aile büyüklerinin ölüm nedenleri, Genetik testler",
+      "en": "Illnesses in the family, Causes of death of elders, Genetic tests"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C02",
+   "title": {
+    "tr": "Ruh sağlığı",
+    "en": "Mental health"
+   },
+   "subgroups": [
+    27
+   ],
+   "fields": [
+    {
+     "type": "timeline",
+     "questions": [
+      "C02-099",
+      "C02-100",
+      "C02-104",
+      "C02-105",
+      "C02-107",
+      "C02-108"
+     ],
+     "label": {
+      "tr": "Ruh sağlığı geçmişi",
+      "en": "Mental health history"
+     },
+     "note": {
+      "tr": "Başlangıç ve tetikleyiciler, Depresyon, Travmalar, Tedaviler",
+      "en": "Onset and triggers, Depression, Traumas, Treatments"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-101",
+      "C02-102",
+      "C02-103"
+     ],
+     "label": {
+      "tr": "Kaygı ve takıntılar",
+      "en": "Anxiety and obsessions"
+     },
+     "note": {
+      "tr": "Kaygı ve panik, Takıntılı düşünceler",
+      "en": "Anxiety and panic, Obsessive thoughts"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C02-106"
+     ],
+     "label": {
+      "tr": "Fobiler",
+      "en": "Phobias"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C02-109",
+      "C02-110"
+     ],
+     "label": {
+      "tr": "Kötüleşme işaretleri",
+      "en": "Warning signs"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C02",
+   "title": {
+    "tr": "Uyku, beslenme ve alışkanlıklar",
+    "en": "Sleep, food and habits"
+   },
+   "subgroups": [
+    28,
+    29,
+    30
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C02-111",
+      "C02-112",
+      "C02-113",
+      "C02-114",
+      "C02-115"
+     ],
+     "label": {
+      "tr": "Alışkanlıklar ve madde kullanımı",
+      "en": "Habits and substance use"
+     },
+     "note": {
+      "tr": "Genel düzen, Sigara, alkol, kafein, Bağımlılık ve madde geçmişi",
+      "en": "General routine, Smoking, alcohol, caffeine, Addiction and substance history"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-116",
+      "C02-117",
+      "C02-118",
+      "C02-119",
+      "C02-120",
+      "C02-121",
+      "C02-122",
+      "C02-123"
+     ],
+     "label": {
+      "tr": "Uyku",
+      "en": "Sleep"
+     },
+     "note": {
+      "tr": "Kronotip, Uyku kalitesi, Rüya deneyimleri, Uykusuzluk toleransı",
+      "en": "Chronotype, Sleep quality, Dream experiences, Tolerance for sleeplessness"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-124",
+      "C02-125",
+      "C02-126",
+      "C02-127",
+      "C02-128",
+      "C02-129",
+      "C02-130",
+      "C02-131"
+     ],
+     "label": {
+      "tr": "Beslenme",
+      "en": "Eating"
+     },
+     "note": {
+      "tr": "İştah ve açlık, Öğün ve su, Diyet ve kilo geçmişi, Metabolik göstergeler ve eksiklikler",
+      "en": "Appetite and hunger, Meals and water, Diet and weight history, Metabolic markers and deficiencies"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C02",
+   "title": {
+    "tr": "Sağlık tercihleri ve yaşam sonu",
+    "en": "Health preferences and end of life"
+   },
+   "subgroups": [
+    32,
+    33
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C02-141",
+      "C02-142",
+      "C02-143",
+      "C02-144",
+      "C02-145",
+      "C02-146",
+      "C02-147",
+      "C02-148",
+      "C02-149",
+      "C02-150",
+      "C02-151"
+     ],
+     "label": {
+      "tr": "Sağlığa yaklaşım",
+      "en": "Approach to health"
+     },
+     "note": {
+      "tr": "Kontrol ve tahliller, Risk algısı ve sağlık kaygısı, Doktora gitme eşiği ve koruyucu tıp, İlaç disiplini, Hekimlere güven, Hastayken beklenen bakım, Sigorta ve hizmet tercihleri",
+      "en": "Check-ups and lab results, Risk perception and health anxiety, Threshold for seeing a doctor and preventive care, Medication discipline, Trust in doctors, Care you expect when ill, Insurance and care preferences"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-152",
+      "C02-153",
+      "C02-154",
+      "C02-155",
+      "C02-156"
+     ],
+     "label": {
+      "tr": "İleri tıp",
+      "en": "Advanced medicine"
+     },
+     "note": {
+      "tr": "Alternatif ve deneysel tıp, Yaşam uzatma ve kriyoprezervasyon",
+      "en": "Alternative and experimental medicine, Life extension and cryopreservation"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-157",
+      "C02-158",
+      "C02-159",
+      "C02-161"
+     ],
+     "label": {
+      "tr": "Yaşam sonu ve organ bağışı",
+      "en": "End of life and organ donation"
+     },
+     "note": {
+      "tr": "Organ bağışı, Yaşam sonu tercihleri",
+      "en": "Organ donation, End-of-life preferences"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-160",
+      "C02-162"
+     ],
+     "label": {
+      "tr": "Sağlık hedefleri",
+      "en": "Health goals"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C02",
+   "title": {
+    "tr": "Duyular ve ortam",
+    "en": "Senses and surroundings"
+   },
+   "subgroups": [
+    34,
+    35,
+    36,
+    37,
+    38,
+    39
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C02-163",
+      "C02-164",
+      "C02-165",
+      "C02-166",
+      "C02-167"
+     ],
+     "label": {
+      "tr": "Duyusal duyarlılık",
+      "en": "Sensory sensitivity"
+     },
+     "note": {
+      "tr": "Duyarlı olduğun duyular, Hoş ve rahatsız edici duyumlar, İç beden farkındalığı, Mekânsal deneyimler",
+      "en": "Senses you are sensitive to, Pleasant and unpleasant sensations, Inner body awareness, Spatial experiences"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C02-168",
+      "C02-169",
+      "C02-170",
+      "C02-171",
+      "C02-172",
+      "C02-173",
+      "C02-174",
+      "C02-175",
+      "C02-176",
+      "C02-177"
+     ],
+     "label": {
+      "tr": "Koku, tat ve dokunma",
+      "en": "Smell, taste and touch"
+     },
+     "note": {
+      "tr": "Kokular, Tat ve doku, Tüketemediklerin, Dokular ve ten temasları, Fiziksel temas",
+      "en": "Smells, Taste and texture, What you cannot eat, Textures and skin contact, Physical touch"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-178",
+      "C02-179",
+      "C02-180",
+      "C02-181",
+      "C02-182"
+     ],
+     "label": {
+      "tr": "İdeal ortam",
+      "en": "The ideal setting"
+     },
+     "note": {
+      "tr": "İklim ve oda, Uyku ortamı, Işık, Görsel düzen, İdeal mekân",
+      "en": "Climate and room, Sleep environment, Light, Visual order, The ideal space"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-183",
+      "C02-184",
+      "C02-185",
+      "C02-186"
+     ],
+     "label": {
+      "tr": "Sesler ve müzik dinleme",
+      "en": "Sounds and listening"
+     },
+     "note": {
+      "tr": "Sesler ve gürültü, Müzik dinleme tercihleri, İnsan sesinde beğeni",
+      "en": "Sounds and noise, Listening preferences, What you like in a human voice"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C02-187",
+      "C02-188",
+      "C02-189"
+     ],
+     "label": {
+      "tr": "Duyusal tercihlerin kaynağı",
+      "en": "Where sensory preferences come from"
+     },
+     "note": {
+      "tr": "Kişilere ve dönemlere bağlı duyular, Değişim ve kaynak",
+      "en": "Senses tied to people and periods, Change and origin"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C03",
+   "title": {
+    "tr": "İş ve kariyer",
+    "en": "Work and career"
+   },
+   "subgroups": [
+    40,
+    41,
+    42,
+    43
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C03-001",
+      "C03-002",
+      "C03-003",
+      "C03-004",
+      "C03-005"
+     ],
+     "label": {
+      "tr": "Şu anki iş",
+      "en": "Current job"
+     },
+     "note": {
+      "tr": "Şu anki iş, Rol ve yetki, Süren taahhütler",
+      "en": "Current job, Role and authority, Ongoing commitments"
+     }
+    },
+    {
+     "type": "timeline",
+     "questions": [
+      "C03-006",
+      "C03-007",
+      "C03-008",
+      "C03-009",
+      "C03-010",
+      "C03-011",
+      "C03-012",
+      "C03-015",
+      "C03-016",
+      "C03-017"
+     ],
+     "label": {
+      "tr": "Kariyer geçmişi",
+      "en": "Career history"
+     },
+     "note": {
+      "tr": "İş geçmişi, Ek eğitimler, Projeler ve girişimler, Kamuya açık işler, Yolun keşfi, Uyum, başarısızlık ve yeniden kurma",
+      "en": "Work history, Further education, Projects and ventures, Public work, Finding your path, Adapting, failing and rebuilding"
+     }
+    },
+    {
+     "type": "people",
+     "questions": [
+      "C03-013",
+      "C03-014",
+      "C03-018"
+     ],
+     "label": {
+      "tr": "Mentorlar",
+      "en": "Mentors"
+     },
+     "note": {
+      "tr": "Mentorlar ve dersler",
+      "en": "Mentors and lessons"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C03-019",
+      "C03-020",
+      "C03-021",
+      "C03-022",
+      "C03-023",
+      "C03-024",
+      "C03-025",
+      "C03-026",
+      "C03-027",
+      "C03-028",
+      "C03-029"
+     ],
+     "label": {
+      "tr": "Başarılar ve itibar",
+      "en": "Achievements and reputation"
+     },
+     "note": {
+      "tr": "Başarılar, Unvanlar ve iddialar, İtibar ve geri bildirim, Eleştiriyle başa çıkma, Mesleğe dair yanlış kanı, Başarıyı kutlama",
+      "en": "Achievements, Titles and claims, Reputation and feedback, Handling criticism, A misconception about your profession, Celebrating success"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C03-030",
+      "C03-031",
+      "C03-032"
+     ],
+     "label": {
+      "tr": "Güçlü yönler",
+      "en": "Strengths"
+     },
+     "note": {
+      "tr": "Güçlü yönler, En iyi olduğun an",
+      "en": "Strengths, When you are at your best"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C03",
+   "title": {
+    "tr": "Çalışma tarzı ve iş ilişkileri",
+    "en": "Working style and work relationships"
+   },
+   "subgroups": [
+    44,
+    45,
+    46,
+    50,
+    51
+   ],
+   "fields": [
+    {
+     "type": "list",
+     "questions": [
+      "C03-033",
+      "C03-034",
+      "C03-035",
+      "C03-036",
+      "C03-037",
+      "C03-038",
+      "C03-039",
+      "C03-040",
+      "C03-041",
+      "C03-042",
+      "C03-043",
+      "C03-044"
+     ],
+     "label": {
+      "tr": "Liderlik ve çalışma tarzı",
+      "en": "Leadership and working style"
+     },
+     "note": {
+      "tr": "Otorite ve delegasyon, İnsan kararları ve geri bildirim, Çalışma düzeni ve öncelikler, İşbirliği kuralları, Muhataba göre iletişim, Liderlik ve mentorluk",
+      "en": "Authority and delegation, People decisions and feedback, Working style and priorities, Rules for collaboration, Communication by counterpart, Leadership and mentoring"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C03-045",
+      "C03-046",
+      "C03-047",
+      "C03-048",
+      "C03-049",
+      "C03-050",
+      "C03-051",
+      "C03-052"
+     ],
+     "label": {
+      "tr": "İş koşulları ve kariyer kararları",
+      "en": "Working conditions and career decisions"
+     },
+     "note": {
+      "tr": "Pazarlık öncelikleri, Kabul edilebilir koşullar, Ayrılma ve reddetme koşulları, Mesleki risk ölçütleri, Kendi işi ve pozisyonun anlamı",
+      "en": "Negotiation priorities, Acceptable conditions, Conditions for leaving or declining, Criteria for professional risk, Your own business and what your position means"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C03-053",
+      "C03-054",
+      "C03-055",
+      "C03-056",
+      "C03-057",
+      "C03-058",
+      "C03-059",
+      "C03-060",
+      "C03-061",
+      "C03-062",
+      "C03-063"
+     ],
+     "label": {
+      "tr": "İş ilişkileri",
+      "en": "Work relationships"
+     },
+     "note": {
+      "tr": "Anlaşmazlık ve zor kişiler, Otoriteyle ilişki ve iş yeri politikası, Aidiyet ve ekip deneyimleri, Sınırlar ve savunuculuk, Ayrımcılık deneyimleri",
+      "en": "Disagreements and difficult people, Authority and office politics, Belonging and team experiences, Boundaries and advocacy, Experiences of discrimination"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C03-101",
+      "C03-102",
+      "C03-103",
+      "C03-104",
+      "C03-105",
+      "C03-106"
+     ],
+     "label": {
+      "tr": "Denge ve öğrenme",
+      "en": "Balance and learning"
+     },
+     "note": {
+      "tr": "Denge ve sınırlar, Öğrenme ve teknoloji",
+      "en": "Balance and boundaries, Learning and technology"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C03",
+   "title": {
+    "tr": "İşin anlamı ve projeler",
+    "en": "The meaning of work and projects"
+   },
+   "subgroups": [
+    47,
+    48,
+    49,
+    52
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C03-064",
+      "C03-065",
+      "C03-066",
+      "C03-067",
+      "C03-068",
+      "C03-069",
+      "C03-070",
+      "C03-071",
+      "C03-072",
+      "C03-073",
+      "C03-074",
+      "C03-075",
+      "C03-076",
+      "C03-077",
+      "C03-078",
+      "C03-079",
+      "C03-080"
+     ],
+     "label": {
+      "tr": "İşin anlamı",
+      "en": "The meaning of work"
+     },
+     "note": {
+      "tr": "Anlamlı iş, Değerlerle örtüşme, Fedakârlıklar, İş ve kimlik, Tatmin ve fark yaratma anları, Başarı tanımı, Para olmasaydı, Toplumsal amaç",
+      "en": "Meaningful work, Fit with your values, Sacrifices, Work and identity, Moments of fulfilment and impact, Definition of success, If money were no object, Social purpose"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C03-081",
+      "C03-082",
+      "C03-083",
+      "C03-084",
+      "C03-085",
+      "C03-086"
+     ],
+     "label": {
+      "tr": "Etik",
+      "en": "Ethics"
+     },
+     "note": {
+      "tr": "Etik ikilemler, Kariyeri sorgulatan kaygılar, Değerlerin görünür tutulması, Aktivizm ve gönüllülük",
+      "en": "Ethical dilemmas, Concerns that made you question your career, Keeping your values visible, Activism and volunteering"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C03-087",
+      "C03-088",
+      "C03-089",
+      "C03-090",
+      "C03-091",
+      "C03-092",
+      "C03-093",
+      "C03-094",
+      "C03-095",
+      "C03-096",
+      "C03-097",
+      "C03-098",
+      "C03-099",
+      "C03-100"
+     ],
+     "label": {
+      "tr": "Motivasyon ve tükenmişlik",
+      "en": "Motivation and burnout"
+     },
+     "note": {
+      "tr": "Üretkenlik alışkanlıkları, Düşük motivasyon ve monotonluk, İşin geliştirdiği yönler, Tükenmişlik ve baskı, Hırs, Kendinden şüphe",
+      "en": "Productivity habits, Low motivation and monotony, How work makes you grow, Burnout and pressure, Ambition, Self-doubt"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C03-107",
+      "C03-108",
+      "C03-109",
+      "C03-110",
+      "C03-111",
+      "C03-112",
+      "C03-113",
+      "C03-114",
+      "C03-115",
+      "C03-116",
+      "C03-117",
+      "C03-118"
+     ],
+     "label": {
+      "tr": "Güncel projeler ve hedefler",
+      "en": "Current projects and goals"
+     },
+     "note": {
+      "tr": "Güncel projeler, Kariyer hedefleri, Alternatif yollar ve B planı, Mesleki gelecek korkusu, Alana dair umutlar, Emeklilik ve meslekte miras",
+      "en": "Current projects, Career goals, Alternative paths and plan B, Fear about your professional future, Hopes for your field, Retirement and professional legacy"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C03",
+   "title": {
+    "tr": "Para",
+    "en": "Money"
+   },
+   "subgroups": [
+    53,
+    54,
+    55,
+    56,
+    57
+   ],
+   "fields": [
+    {
+     "type": "list",
+     "questions": [
+      "C03-119",
+      "C03-120",
+      "C03-121",
+      "C03-122",
+      "C03-123",
+      "C03-124",
+      "C03-125",
+      "C03-126"
+     ],
+     "label": {
+      "tr": "Mali durum",
+      "en": "Financial situation"
+     },
+     "note": {
+      "tr": "Referans, Gelir, Mali dönüm noktaları, Kişisel ve hane ayrımı, Varlıklar, Borçlar ve yükümlülükler, Net varlık",
+      "en": "Reference, Income, Financial milestones, Personal versus household, Assets, Debts and obligations, Net worth"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C03-127",
+      "C03-128",
+      "C03-129",
+      "C03-130",
+      "C03-131",
+      "C03-132",
+      "C03-133",
+      "C03-134"
+     ],
+     "label": {
+      "tr": "Harcama ve tasarruf",
+      "en": "Spending and saving"
+     },
+     "note": {
+      "tr": "Gider dağılımı, Tasarruf ve rezerv, Harcama tavrı, İkinci el, kiralama, taksit, abonelik",
+      "en": "Spending breakdown, Savings and reserve, Spending attitude, Second-hand, renting, instalments, subscriptions"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C03-135",
+      "C03-136",
+      "C03-137",
+      "C03-138",
+      "C03-139",
+      "C03-140",
+      "C03-141",
+      "C03-142"
+     ],
+     "label": {
+      "tr": "Yatırım ve risk",
+      "en": "Investment and risk"
+     },
+     "note": {
+      "tr": "Yatırım tercihleri, Kayıp toleransı, Takip ve karar biçimi, Spekülasyon sınırları, En iyi ve en kötü mali kararlar, Kriz korunması",
+      "en": "Investment preferences, Loss tolerance, Monitoring and decision style, Limits on speculation, Best and worst financial decisions, Protection against crises"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C03-143",
+      "C03-144",
+      "C03-145",
+      "C03-146",
+      "C03-147"
+     ],
+     "label": {
+      "tr": "Hane parası ve paylaşım",
+      "en": "Household money and sharing"
+     },
+     "note": {
+      "tr": "Sigorta ve güvenceler, Hane içi para yönetimi, Borç verme ve destek sınırları, Bağış, Miras ve varlık planları",
+      "en": "Insurance and safeguards, Money management at home, Limits on lending and support, Giving, Inheritance and asset plans"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C03-148",
+      "C03-149",
+      "C03-150",
+      "C03-151"
+     ],
+     "label": {
+      "tr": "Paranın anlamı",
+      "en": "What money means"
+     },
+     "note": {
+      "tr": "Paranın anlamı, Güvenlik eşiği ve hedefler, Para konusunu kiminle konuşursun",
+      "en": "What money means, Security threshold and goals, Who you talk about money with"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C04",
+   "title": {
+    "tr": "Gündelik hayat",
+    "en": "Daily life"
+   },
+   "subgroups": [
+    58,
+    59,
+    60,
+    61,
+    62,
+    63
+   ],
+   "fields": [
+    {
+     "type": "timeline",
+     "questions": [
+      "C04-001",
+      "C04-002",
+      "C04-003",
+      "C04-004",
+      "C04-005",
+      "C04-006"
+     ],
+     "label": {
+      "tr": "Tipik gün",
+      "en": "A typical day"
+     },
+     "note": {
+      "tr": "İş günü, Hafta sonu, Sabah ve gece alışkanlıkları, Kişisel bakım, Enerji saatleri",
+      "en": "Workday, Weekend, Morning and night habits, Personal care, Energy by time of day"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-007",
+      "C04-008",
+      "C04-009",
+      "C04-010",
+      "C04-011"
+     ],
+     "label": {
+      "tr": "Yeme içme",
+      "en": "Eating and drinking"
+     },
+     "note": {
+      "tr": "Öğünler, İçecekler, Tekrarlayan tüketim ritüelleri",
+      "en": "Meals, Drinks, Recurring consumption rituals"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-012",
+      "C04-013",
+      "C04-014",
+      "C04-015",
+      "C04-016",
+      "C04-017"
+     ],
+     "label": {
+      "tr": "Çalışma ve planlama düzeni",
+      "en": "Working and planning habits"
+     },
+     "note": {
+      "tr": "Ev ve ofis günleri, Zaman dağılımı, Planlama ve araçlar, Randevu ve teslim davranışı, Ertelenen ve unutulan işler",
+      "en": "Home and office days, Time allocation, Planning and tools, Appointments and deadlines, Things you postpone or forget"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-018",
+      "C04-019",
+      "C04-020",
+      "C04-021",
+      "C04-022",
+      "C04-023",
+      "C04-024",
+      "C04-025"
+     ],
+     "label": {
+      "tr": "Ev, sosyal temas ve boş zaman",
+      "en": "Home, social contact and free time"
+     },
+     "note": {
+      "tr": "Düzen ve temizlik, Ev işleri paylaşımı ve organizasyonu, Evcil hayvan bakımı, Görüşme sıklıkları, Hareket ve spor rutini, Boş zamanda yönelişler, Medya tüketimi",
+      "en": "Order and cleaning, Sharing and organising chores, Pet care, How often you see people, Movement and exercise routine, What you turn to when free, Media habits"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C04-026",
+      "C04-027",
+      "C04-028",
+      "C04-029",
+      "C04-030",
+      "C04-031"
+     ],
+     "label": {
+      "tr": "Rutin değişimleri ve alışkanlıklar",
+      "en": "Changes of routine and habits"
+     },
+     "note": {
+      "tr": "Rutinin bozulması, Küçük ritüeller ve batıl alışkanlıklar, Alışkanlık hedefleri, Gerçek ve ideal rutin",
+      "en": "When routines break, Small rituals and superstitions, Habit goals, Real versus ideal routine"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C04",
+   "title": {
+    "tr": "Hobiler ve ilgi alanları",
+    "en": "Hobbies and interests"
+   },
+   "subgroups": [
+    64,
+    65,
+    66,
+    67,
+    68,
+    69
+   ],
+   "fields": [
+    {
+     "type": "list",
+     "questions": [
+      "C04-032",
+      "C04-033",
+      "C04-034",
+      "C04-035",
+      "C04-036",
+      "C04-037",
+      "C04-038",
+      "C04-039",
+      "C04-040",
+      "C04-041",
+      "C04-042",
+      "C04-043",
+      "C04-044",
+      "C04-045"
+     ],
+     "label": {
+      "tr": "Hobiler",
+      "en": "Hobbies"
+     },
+     "note": {
+      "tr": "Güncel hobiler, Hobi geçmişi, Kiminle yapılanlar, Ekipman, beceri ve bütçe, Hitap etmeyenler, Denemek istediklerin, Spor, Video oyunları, Masa, kart ve diğer oyunlar",
+      "en": "Current hobbies, Hobby history, Who you do them with, Gear, skill and budget, What never appealed, What you want to try, Sport, Video games, Board, card and other games"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C04-046",
+      "C04-047",
+      "C04-048",
+      "C04-049",
+      "C04-050",
+      "C04-051",
+      "C04-052",
+      "C04-053",
+      "C04-054"
+     ],
+     "label": {
+      "tr": "Kitaplar, filmler ve müzik",
+      "en": "Books, films and music"
+     },
+     "note": {
+      "tr": "Kitaplar, Filmler ve diziler, Kurmaca karakterler, Dinlenen müzik, Müzik geçmişi ve enstrümanlar, Görsel sanat ve tasarım uğraşları, Kendi eserlerin, Koleksiyonlar",
+      "en": "Books, Films and series, Fictional characters, Music you listen to, Musical background and instruments, Visual arts and design pursuits, Your own works, Collections"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C04-055",
+      "C04-056",
+      "C04-057",
+      "C04-058",
+      "C04-059",
+      "C04-060",
+      "C04-061"
+     ],
+     "label": {
+      "tr": "İlgi alanları ve etkinlikler",
+      "en": "Interests and activities"
+     },
+     "note": {
+      "tr": "Takip edilen konular, İçerik kaynakları, Doğa ve seyahat etkinlikleri, Yeme içme kültürü, Kültür etkinlikleri, Araçlara ilgi, Uygulamalı uğraşlar",
+      "en": "Topics you follow, Content sources, Nature and travel activities, Food and drink culture, Cultural events, Interest in vehicles, Hands-on pursuits"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C04",
+   "title": {
+    "tr": "Zevkler ve estetik",
+    "en": "Tastes and aesthetics"
+   },
+   "subgroups": [
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C04-062",
+      "C04-063",
+      "C04-064",
+      "C04-065",
+      "C04-066",
+      "C04-067"
+     ],
+     "label": {
+      "tr": "Estetik ve tasarım zevki",
+      "en": "Aesthetic and design taste"
+     },
+     "note": {
+      "tr": "Renkler, Estetik akımlar, Biçim, desen ve malzeme, Kalite, lüks ve sadelik, Metin ve arayüz tasarımı, Kurmacada sevilen tema ve motifler",
+      "en": "Colours, Aesthetic movements, Form, pattern and material, Quality, luxury and simplicity, Text and interface design, Themes and motifs you love in fiction"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-068",
+      "C04-069",
+      "C04-070",
+      "C04-071",
+      "C04-072"
+     ],
+     "label": {
+      "tr": "Giyim ve stil",
+      "en": "Clothing and style"
+     },
+     "note": {
+      "tr": "Bağlama göre giyim, Kesim, kumaş, marka, Hedeflenen görünüm, Asla kullanmayacağın stiller, Çekici bulunan insan özellikleri",
+      "en": "Clothing by context, Cuts, fabrics, brands, The look you aim for, Styles you would never wear, Traits you find attractive in people"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-073",
+      "C04-074",
+      "C04-075",
+      "C04-076",
+      "C04-077"
+     ],
+     "label": {
+      "tr": "Ev ve mekân",
+      "en": "Home and places"
+     },
+     "note": {
+      "tr": "Ev dekorasyonu, İdeal ev, Yer ve çevre tercihleri, Mekân atmosferi",
+      "en": "Home decor, The ideal home, Place and surroundings, Atmosphere of places"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C04-078",
+      "C04-079",
+      "C04-080"
+     ],
+     "label": {
+      "tr": "Yemek ve içecek",
+      "en": "Food and drink"
+     },
+     "note": {
+      "tr": "Sevilen yemek ve içecekler, Yenmeyenler, Sunum ve porsiyon",
+      "en": "Favourite foods and drinks, What you do not eat, Presentation and portions"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C04-081",
+      "C04-082",
+      "C04-083",
+      "C04-084",
+      "C04-085",
+      "C04-086",
+      "C04-087",
+      "C04-088"
+     ],
+     "label": {
+      "tr": "Eşyalar, kutlamalar ve seyahat",
+      "en": "Belongings, celebrations and travel"
+     },
+     "note": {
+      "tr": "Hediyeler, Taşıt tercihleri, Günlük eşyalar ve markalar, Zevkini anlatan beş şey, Kutlama atmosferi, Tatil tercihleri, Yeniden gidilecek ve gidilmeyecek yerler",
+      "en": "Gifts, Vehicle preferences, Everyday objects and brands, Five things that express your taste, Celebration atmosphere, Holiday preferences, Places to revisit and to avoid"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-089",
+      "C04-090",
+      "C04-091"
+     ],
+     "label": {
+      "tr": "Zevklerin değişimi",
+      "en": "How tastes changed"
+     },
+     "note": {
+      "tr": "Paylaşılmayan yaygın zevkler, Zevklerin değişimi, Vazgeçilmez ölçütler",
+      "en": "Common tastes you do not share, How your tastes changed, Non-negotiable criteria"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C04",
+   "title": {
+    "tr": "Dijital hayat",
+    "en": "Digital life"
+   },
+   "subgroups": [
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C04-092",
+      "C04-093",
+      "C04-094",
+      "C04-095",
+      "C04-096",
+      "C04-097"
+     ],
+     "label": {
+      "tr": "Cihazlar ve teknoloji",
+      "en": "Devices and technology"
+     },
+     "note": {
+      "tr": "Cihazlar, Teknoloji seçim ölçütleri, Teknoloji geçmişi, Yeni teknolojilere tavır",
+      "en": "Devices, Criteria for choosing technology, Technology history, Attitude to new technology"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-098",
+      "C04-099",
+      "C04-100",
+      "C04-101",
+      "C04-102",
+      "C04-103",
+      "C04-104",
+      "C04-105",
+      "C04-106",
+      "C04-107",
+      "C04-108"
+     ],
+     "label": {
+      "tr": "Uygulamalar ve sosyal medya",
+      "en": "Apps and social media"
+     },
+     "note": {
+      "tr": "Sık kullanılan uygulamalar, Sosyal medya, Kamuya açık dijital kimlikler, Çevrimiçi topluluklar, Dijitalde farklı ifade, Mesajlaşma alışkanlıkları, Kanal tercihi, Dijital arşiv düzeni, Dijital satın alma ve abonelikler, Ekran süresi ve dikkat",
+      "en": "Most-used apps, Social media, Public online identities, Online communities, Expressing yourself differently online, Messaging habits, Choice of channel, Digital archive, Digital purchases and subscriptions, Screen time and attention"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-109",
+      "C04-110",
+      "C04-111",
+      "C04-112",
+      "C04-113",
+      "C04-114",
+      "C04-115",
+      "C04-116",
+      "C04-117",
+      "C04-118"
+     ],
+     "label": {
+      "tr": "Yapay zekâ ve gizlilik",
+      "en": "AI and privacy"
+     },
+     "note": {
+      "tr": "Yapay zekâ kullanımı, Asistandan beklentiler, Veri sınırları, Güvenlik pratikleri, Arşivin kullanımı",
+      "en": "Use of AI, Expectations of an assistant, Data boundaries, Security practices, Use of your archive"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C04",
+   "title": {
+    "tr": "Yaratıcılık",
+    "en": "Creativity"
+   },
+   "subgroups": [
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92
+   ],
+   "fields": [
+    {
+     "type": "list",
+     "questions": [
+      "C04-119",
+      "C04-120",
+      "C04-121",
+      "C04-122",
+      "C04-123",
+      "C04-124",
+      "C04-125",
+      "C04-126",
+      "C04-127",
+      "C04-128",
+      "C04-129",
+      "C04-130"
+     ],
+     "label": {
+      "tr": "Yaratıcı tutkular",
+      "en": "Creative passions"
+     },
+     "note": {
+      "tr": "Yaratıcı tutkular, Tutkunun keşfi ve çocukluktan gelenler, Yaratıcı kimlik ve temalar, Tutkular arası seçim ve birleşim, Kendin için yaratmak, Bekleyen yaratıcı hayaller",
+      "en": "Creative passions, Discovering passion and what childhood gave, Creative identity and themes, Choosing between and combining passions, Creating for yourself, Creative dreams still waiting"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-131",
+      "C04-132",
+      "C04-133",
+      "C04-134",
+      "C04-135",
+      "C04-136",
+      "C04-137",
+      "C04-138",
+      "C04-139",
+      "C04-140",
+      "C04-141",
+      "C04-142",
+      "C04-143"
+     ],
+     "label": {
+      "tr": "İlham ve koşullar",
+      "en": "Inspiration and conditions"
+     },
+     "note": {
+      "tr": "İlham veren kişiler, Kültür, deneyim ve olayların etkisi, Duygu ve yaratıcılık, Yaratıcı koşullar, Ani ilham ve seyahat, Teknoloji ve araçlar",
+      "en": "People who inspire you, Influence of culture, experience and events, Emotion and creativity, Creative conditions, Sudden inspiration and travel, Technology and tools"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-144",
+      "C04-145",
+      "C04-146",
+      "C04-147",
+      "C04-148",
+      "C04-149",
+      "C04-150",
+      "C04-151",
+      "C04-152",
+      "C04-153",
+      "C04-154",
+      "C04-155",
+      "C04-156",
+      "C04-157",
+      "C04-158",
+      "C04-159",
+      "C04-160",
+      "C04-161"
+     ],
+     "label": {
+      "tr": "Yaratıcı süreç",
+      "en": "Creative process"
+     },
+     "note": {
+      "tr": "Akış, Disiplin ve plan, Orta aşama ve bitiş, Mükemmeliyetçilik, Gelişimi izleme ve kutlama, Tıkanma ve geri dönüş, Merak ve yeniye cesaret",
+      "en": "Flow, Discipline and planning, The middle and the finish, Perfectionism, Tracking growth and celebrating, Blocks and coming back, Curiosity and courage to begin"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C04-162",
+      "C04-163",
+      "C04-164",
+      "C04-165",
+      "C04-166",
+      "C04-167",
+      "C04-168",
+      "C04-169",
+      "C04-170",
+      "C04-171",
+      "C04-172",
+      "C04-173",
+      "C04-174",
+      "C04-175"
+     ],
+     "label": {
+      "tr": "Yaratıcı zorluklar",
+      "en": "Creative struggles"
+     },
+     "note": {
+      "tr": "Yaratırken güvensizlikler, Paylaşma ve başarısızlık korkusu, Özgünlük, Eleştiri ve geri bildirim, Dış baskıyla bırakılanlar, Kıyaslama ve kıskançlık, Yanlış anlaşılma ve korunma",
+      "en": "Insecurities while creating, Fear of sharing and failing, Originality, Criticism and feedback, Things dropped under outside pressure, Comparison and envy, Being misunderstood and protecting yourself"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-176",
+      "C04-177",
+      "C04-178",
+      "C04-179",
+      "C04-180",
+      "C04-181",
+      "C04-182",
+      "C04-183",
+      "C04-184",
+      "C04-185",
+      "C04-186",
+      "C04-187",
+      "C04-188"
+     ],
+     "label": {
+      "tr": "Paylaşım ve iş birliği",
+      "en": "Sharing and collaboration"
+     },
+     "note": {
+      "tr": "Takdir anları, Sevdiklerle paylaşım, Eserle hedeflenen etki, Eserlerin geleceği, Yaratıcı iş birlikleri, İş birliği hayalleri, Öğretme ve öğrenme",
+      "en": "Moments of appreciation, Sharing with loved ones, The effect you hope your work has, The future of your work, Creative collaborations, Collaboration dreams, Teaching and learning"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C04-189",
+      "C04-190",
+      "C04-191",
+      "C04-192",
+      "C04-193",
+      "C04-194",
+      "C04-195",
+      "C04-196",
+      "C04-197",
+      "C04-198",
+      "C04-199",
+      "C04-200",
+      "C04-201",
+      "C04-202",
+      "C04-203",
+      "C04-204",
+      "C04-205",
+      "C04-206",
+      "C04-207",
+      "C04-208",
+      "C04-209",
+      "C04-210",
+      "C04-211"
+     ],
+     "label": {
+      "tr": "Yaratıcılık, hayat ve gelişim",
+      "en": "Creativity, life and growth"
+     },
+     "note": {
+      "tr": "Sorumluluklarla denge, Tutkudan para kazanma, Yaratıcılığın işe katılması, Yaratıcı geleceğin planı, Yaratıcılıkla kendini tanıma, Zorluk ve iyileşme, Yaratıcı riskler ve dönüm noktaları, Dayanıklılık dersleri, Büyük sorular ve büyük dürtü, Yaratıcılık görüşü, En iyi tavsiye",
+      "en": "Balance with responsibilities, Earning from passion, Bringing creativity into work, Planning your creative future, Knowing yourself through creativity, Hardship and healing, Creative risks and turning points, Lessons in resilience, Big questions and the urge for something bigger, View of creativity, The best advice"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C05",
+   "title": {
+    "tr": "Duygusal profil",
+    "en": "Emotional profile"
+   },
+   "subgroups": [
+    93,
+    94,
+    95,
+    96,
+    97,
+    98
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C05-001",
+      "C05-002",
+      "C05-003",
+      "C05-004",
+      "C05-005",
+      "C05-006",
+      "C05-007",
+      "C05-008",
+      "C05-009",
+      "C05-010",
+      "C05-011",
+      "C05-012",
+      "C05-013",
+      "C05-014"
+     ],
+     "label": {
+      "tr": "Taban ton ve duygular",
+      "en": "Baseline tone and emotions"
+     },
+     "note": {
+      "tr": "Taban ton ve gün içi seyir, Son ayın duyguları, Duyguyu tanıma, Olumlu duygu ayrımları, Olumsuz duygu ayrımları",
+      "en": "Baseline tone and daily course, Emotions of the past month, Recognising emotions, Distinguishing positive emotions, Distinguishing negative emotions"
+     }
+    },
+    {
+     "type": "rules",
+     "questions": [
+      "C05-015",
+      "C05-016",
+      "C05-017",
+      "C05-018",
+      "C05-019",
+      "C05-020",
+      "C05-021",
+      "C05-022",
+      "C05-023"
+     ],
+     "label": {
+      "tr": "Tetikleyiciler",
+      "en": "Triggers"
+     },
+     "note": {
+      "tr": "Tetikleyiciler, Zamansal seyir, Duygu zincirleri",
+      "en": "Triggers, Course over time, Emotional chains"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C05-024",
+      "C05-025",
+      "C05-026",
+      "C05-027",
+      "C05-028",
+      "C05-029",
+      "C05-030",
+      "C05-031",
+      "C05-032",
+      "C05-033",
+      "C05-034",
+      "C05-035"
+     ],
+     "label": {
+      "tr": "İfade ve empati",
+      "en": "Expression and empathy"
+     },
+     "note": {
+      "tr": "Bedende duygular, İçte yaşanan ve dışa gösterilen, Empati, Dolaylı uyaranlar, Ağlama ve gülme eşiği, Duygu ve muhakeme",
+      "en": "Emotions in the body, Felt inside versus shown outside, Empathy, Indirect stimuli, Threshold for crying and laughing, Emotion and judgement"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C05-036",
+      "C05-037",
+      "C05-038",
+      "C05-039",
+      "C05-040",
+      "C05-041",
+      "C05-042",
+      "C05-043",
+      "C05-044",
+      "C05-045",
+      "C05-046",
+      "C05-047",
+      "C05-048"
+     ],
+     "label": {
+      "tr": "Sakinleşme ve destek",
+      "en": "Calming down and support"
+     },
+     "note": {
+      "tr": "Sakinleşme yolları, Duruma göre ihtiyaç, İyi ve kötü gelen destek, Hissizleşme ve toparlanma, İç cümleler, Sakinleştiren duyular ve ritüeller",
+      "en": "Ways of calming down, Needs by situation, Support that helps and hurts, Going numb and recovering, Inner sentences, Calming senses and rituals"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C05-049",
+      "C05-050",
+      "C05-051",
+      "C05-052",
+      "C05-053",
+      "C05-054",
+      "C05-055",
+      "C05-056"
+     ],
+     "label": {
+      "tr": "Bakış açısı ve mizah",
+      "en": "Perspective and humour"
+     },
+     "note": {
+      "tr": "Bakış açısını koruma, Kabul, Zorlukta mizah, Affetmeyi seçmek",
+      "en": "Keeping perspective, Acceptance, Humour in hardship, Choosing to forgive"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C05-057",
+      "C05-058",
+      "C05-059"
+     ],
+     "label": {
+      "tr": "Duygusal gelişim",
+      "en": "Emotional development"
+     },
+     "note": {
+      "tr": "Duygusal gelişim, Duygusal profili anlatan olaylar, Duygudan emin olunabilen ve olunamayan durumlar",
+      "en": "Emotional development, Events that show your emotional profile, Situations where your feelings can and cannot be known"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C05",
+   "title": {
+    "tr": "Motivasyon",
+    "en": "Motivation"
+   },
+   "subgroups": [
+    99,
+    100,
+    101
+   ],
+   "fields": [
+    {
+     "type": "list",
+     "questions": [
+      "C05-060",
+      "C05-061",
+      "C05-062",
+      "C05-063",
+      "C05-064",
+      "C05-065",
+      "C05-066",
+      "C05-067",
+      "C05-068",
+      "C05-069",
+      "C05-070",
+      "C05-071",
+      "C05-072",
+      "C05-073",
+      "C05-074",
+      "C05-075",
+      "C05-076"
+     ],
+     "label": {
+      "tr": "Temel dürtüler",
+      "en": "Core drives"
+     },
+     "note": {
+      "tr": "Temel dürtüler, Kanıtlama ihtiyacı, Süreç ve sonuç, Zorunluluk olmasaydı, Korku ve arzu, Ödül ve takdir, Eleştiri ve rekabet, Kontrol ve dış baskı, Başkaları için, Sevilmeyen sorumluluklar",
+      "en": "Core drives, Need to prove yourself, Process and outcome, If there were no obligations, Fear and desire, Reward and recognition, Criticism and competition, Control and outside pressure, For others, Responsibilities you dislike"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C05-077",
+      "C05-078",
+      "C05-079",
+      "C05-080",
+      "C05-081",
+      "C05-082",
+      "C05-083",
+      "C05-084",
+      "C05-085",
+      "C05-086",
+      "C05-087",
+      "C05-088",
+      "C05-089",
+      "C05-090",
+      "C05-091",
+      "C05-092",
+      "C05-093"
+     ],
+     "label": {
+      "tr": "Ödül ve hedefler",
+      "en": "Reward and goals"
+     },
+     "note": {
+      "tr": "Ödülün seyri ve tatmin süresi, Yeterlilik eşiği, Risk ve vade, Hedefi yeniden değerlendirme, Fedakârlık sınırları, Hedef çatışmaları, Değişen motivasyonlar, İstek ve eylem uyuşmazlığı, Gösterici kararlar",
+      "en": "How reward unfolds and how long satisfaction lasts, Threshold of enough, Risk and horizon, Re-evaluating a goal, Limits of sacrifice, Conflicting goals, Motivations that changed, Gap between wanting and doing, Revealing decisions"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C05-094",
+      "C05-095",
+      "C05-096",
+      "C05-097",
+      "C05-098",
+      "C05-099",
+      "C05-100",
+      "C05-101",
+      "C05-102",
+      "C05-103",
+      "C05-104"
+     ],
+     "label": {
+      "tr": "Erteleme, haz ve dinlenme",
+      "en": "Procrastination, pleasure and rest"
+     },
+     "note": {
+      "tr": "Monotonluk ve zorluk, Erteleme, Hazlar, Akış etkinlikleri, Durumun ödül tercihine etkisi, Dinlenme ve öz bakım",
+      "en": "Monotony and difficulty, Procrastination, Pleasures, Flow activities, How your state shifts reward preference, Rest and self-care"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C05",
+   "title": {
+    "tr": "Mutluluk ve anlam",
+    "en": "Happiness and meaning"
+   },
+   "subgroups": [
+    102,
+    103,
+    104,
+    105,
+    106
+   ],
+   "fields": [
+    {
+     "type": "list",
+     "questions": [
+      "C05-105",
+      "C05-106",
+      "C05-107",
+      "C05-108",
+      "C05-109",
+      "C05-110",
+      "C05-111",
+      "C05-112",
+      "C05-113",
+      "C05-114",
+      "C05-115",
+      "C05-116",
+      "C05-117",
+      "C05-118",
+      "C05-119",
+      "C05-120",
+      "C05-121",
+      "C05-122",
+      "C05-123",
+      "C05-124",
+      "C05-125",
+      "C05-126",
+      "C05-127",
+      "C05-128",
+      "C05-129",
+      "C05-130",
+      "C05-131",
+      "C05-132",
+      "C05-133",
+      "C05-134",
+      "C05-135",
+      "C05-136"
+     ],
+     "label": {
+      "tr": "Mutluluk kaynakları",
+      "en": "Sources of happiness"
+     },
+     "note": {
+      "tr": "Saf mutluluk ve küçük şeyler, Beklenmedik mutluluklar, Kutlama biçimleri, Mutluluk anıları, Hayvanlar, Yalnızlıkta huzur, Sosyal ve öğrenme kaynaklı iyilik hâli, Oyunculuk ve yenilik, Kalıcı ve geçici mutluluk, Mükemmel gün, Sadelik, Minnettarlık, Hayret anları, Doğa, Merakı korumak, Dünyayla bağlantı",
+      "en": "Pure happiness and small things, Unexpected happiness, Ways of celebrating, Happy memories, Animals, Peace in solitude, Wellbeing from people and learning, Playfulness and novelty, Lasting versus passing happiness, The perfect day, Simplicity, Gratitude, Moments of wonder, Nature, Keeping curiosity alive, Connection with the world"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C05-137",
+      "C05-138",
+      "C05-139",
+      "C05-140",
+      "C05-141",
+      "C05-142",
+      "C05-143",
+      "C05-144",
+      "C05-145",
+      "C05-146",
+      "C05-147",
+      "C05-148",
+      "C05-149",
+      "C05-150",
+      "C05-151"
+     ],
+     "label": {
+      "tr": "Yaşam tatmini ve anlam",
+      "en": "Life satisfaction and meaning"
+     },
+     "note": {
+      "tr": "Tatmin ve anlam tanımı, Mutluluk görüşü, Beklenti ve gerçeklik, Değer bilmek, Yardım etmenin anlamı, Örnek alınan kişi, Hayatı tasarlamak",
+      "en": "Defining fulfilment and meaning, View of happiness, Expectation and reality, Appreciating what you have, The meaning of helping, A role model, Designing your life"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C05-152",
+      "C05-153",
+      "C05-154",
+      "C05-155",
+      "C05-156",
+      "C05-157",
+      "C05-158",
+      "C05-159",
+      "C05-160",
+      "C05-161",
+      "C05-162",
+      "C05-163",
+      "C05-164",
+      "C05-165",
+      "C05-166",
+      "C05-167",
+      "C05-168",
+      "C05-169",
+      "C05-170",
+      "C05-171",
+      "C05-172"
+     ],
+     "label": {
+      "tr": "Farkındalık pratikleri",
+      "en": "Mindfulness practices"
+     },
+     "note": {
+      "tr": "Anda olmak, Pratikler, Gündelik ritüeller, Yavaşlamayı öğreten deneyimler, Dijital dünyada farkındalık, İlişkilerde farkındalık, Gün sonu soruları ve dize",
+      "en": "Being present, Practices, Everyday rituals, Experiences that taught you to slow down, Awareness in the digital world, Awareness in relationships, End-of-day questions and a line of verse"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C06",
+   "title": {
+    "tr": "Aile ilişkileri ve partner",
+    "en": "Family relationships and partner"
+   },
+   "subgroups": [
+    107,
+    108,
+    109
+   ],
+   "fields": [
+    {
+     "type": "people",
+     "questions": [
+      "C06-001",
+      "C06-002",
+      "C06-003",
+      "C06-004"
+     ],
+     "label": {
+      "tr": "Aile ilişkileri",
+      "en": "Family relationships"
+     },
+     "note": {
+      "tr": "Aile üyeleri, Ebeveynlerle bugünkü ilişki, Geniş aile ve partnerin ailesi",
+      "en": "Family members, Relationship with your parents today, Extended family and your partner's family"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C06-005"
+     ],
+     "label": {
+      "tr": "Partner",
+      "en": "Partner"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C06-006",
+      "C06-007",
+      "C06-008",
+      "C06-009",
+      "C06-010",
+      "C06-011"
+     ],
+     "label": {
+      "tr": "Partnerle hayat",
+      "en": "Life with your partner"
+     },
+     "note": {
+      "tr": "İlişkinin kronolojisi, Ev içi düzen, Özel hitaplar, şakalar ve ritüeller, Partnerin gelişimini desteklemek",
+      "en": "Relationship timeline, Arrangements at home, Private names, jokes and rituals, Supporting your partner's growth"
+     }
+    },
+    {
+     "type": "people",
+     "questions": [
+      "C06-012",
+      "C06-013",
+      "C06-014",
+      "C06-015",
+      "C06-016",
+      "C06-017",
+      "C06-018",
+      "C06-019"
+     ],
+     "label": {
+      "tr": "Geçmiş ilişkiler",
+      "en": "Past relationships"
+     },
+     "note": {
+      "tr": "Geçmiş ilişkiler, En derin bağ anı, Geçmişten öğrenilenler, Belirsiz ve karşılıksız durumlar",
+      "en": "Past relationships, The deepest moment of connection, Lessons from the past, Uncertain and unrequited situations"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C06",
+   "title": {
+    "tr": "Arkadaşlar ve sosyal çevre",
+    "en": "Friends and social circle"
+   },
+   "subgroups": [
+    110,
+    111
+   ],
+   "fields": [
+    {
+     "type": "people",
+     "questions": [
+      "C06-020",
+      "C06-021",
+      "C06-022",
+      "C06-023",
+      "C06-024",
+      "C06-025",
+      "C06-026",
+      "C06-027",
+      "C06-028",
+      "C06-029"
+     ],
+     "label": {
+      "tr": "Yakın arkadaşlar",
+      "en": "Close friends"
+     },
+     "note": {
+      "tr": "Yakın arkadaşlar, Arkadaş çevreleri, Arkadaşlığı sürdürme, Sadakat ve beklenti, Arkadaşlıkta tepkiler",
+      "en": "Close friends, Circles of friends, Keeping friendships, Loyalty and expectations, Reactions in friendship"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C06-030",
+      "C06-031",
+      "C06-032",
+      "C06-033",
+      "C06-034",
+      "C06-035",
+      "C06-036",
+      "C06-037",
+      "C06-038",
+      "C06-039",
+      "C06-040",
+      "C06-041"
+     ],
+     "label": {
+      "tr": "Sosyal rol ve alışkanlıklar",
+      "en": "Social role and habits"
+     },
+     "note": {
+      "tr": "Gruplar ve topluluklar, Çevredeki rolün, Sırdaşlar ve danışmanlar, Sosyalleşme biçimi, Mesafe ve paylaşım, Önemli günlerde davranış, Görüş ayrılıkları, Evcil hayvanların karakteri",
+      "en": "Groups and communities, Your role in your circle, Confidants and advisers, How you socialise, Distance and sharing, Behaviour on special days, Disagreements, Your pets' personalities"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C06-042",
+      "C06-043",
+      "C06-044",
+      "C06-045"
+     ],
+     "label": {
+      "tr": "Kaybedilenler ve süren meseleler",
+      "en": "People lost and unresolved matters"
+     },
+     "note": {
+      "tr": "Kaybedilen ve uzaklaşılan kişiler, Süren sorumluluklar ve çözülmemiş meseleler, Başkalarının özel bilgileri",
+      "en": "People lost or estranged, Ongoing responsibilities and unresolved matters, Other people's private information"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C06",
+   "title": {
+    "tr": "Sevgi anlayışı",
+    "en": "Views of love"
+   },
+   "subgroups": [
+    112,
+    113,
+    114,
+    115,
+    116
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C06-046",
+      "C06-047",
+      "C06-048",
+      "C06-049",
+      "C06-050",
+      "C06-051",
+      "C06-052",
+      "C06-053",
+      "C06-054",
+      "C06-055",
+      "C06-056",
+      "C06-057",
+      "C06-058"
+     ],
+     "label": {
+      "tr": "İlişki ve sevgi görüşleri",
+      "en": "Views on relationships and love"
+     },
+     "note": {
+      "tr": "Sağlıklı ilişki, Sevgiye dair inançlar, Affetmek, Tutku ve romantizm, Teknolojinin ilişkilere etkisi, Aranan özellikler",
+      "en": "A healthy relationship, Beliefs about love, Forgiveness, Passion and romance, Technology's effect on relationships, Qualities you look for"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C06-059",
+      "C06-060",
+      "C06-061",
+      "C06-062",
+      "C06-063",
+      "C06-064",
+      "C06-065",
+      "C06-066",
+      "C06-067",
+      "C06-068",
+      "C06-069"
+     ],
+     "label": {
+      "tr": "Duygusal ihtiyaçlar ve sevgi dili",
+      "en": "Emotional needs and love language"
+     },
+     "note": {
+      "tr": "Duygusal ihtiyaçlar, Sevgiyi gösterme ve sevildiğini hissetme, Vermek ve almak, Savunmasızlık, Yalnızlık ve karşılanmayan ihtiyaç",
+      "en": "Emotional needs, Showing love and feeling loved, Giving and receiving, Vulnerability, Loneliness and unmet needs"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C06-070",
+      "C06-071",
+      "C06-072",
+      "C06-073",
+      "C06-074",
+      "C06-075",
+      "C06-076",
+      "C06-077",
+      "C06-078",
+      "C06-079",
+      "C06-080",
+      "C06-081"
+     ],
+     "label": {
+      "tr": "Sınırlar, güven ve sadakat",
+      "en": "Boundaries, trust and loyalty"
+     },
+     "note": {
+      "tr": "Bireysellik ve yakınlık, Kişisel sınırlar, İlişki biçimi ve mahremiyet, Güven ve ikinci şans, Sadakat, Kıskançlık",
+      "en": "Individuality and closeness, Personal boundaries, Relationship form and privacy, Trust and second chances, Loyalty, Jealousy"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C06",
+   "title": {
+    "tr": "Çatışma ve ilişkide davranış",
+    "en": "Conflict and behaviour in relationships"
+   },
+   "subgroups": [
+    117,
+    118,
+    119,
+    120
+   ],
+   "fields": [
+    {
+     "type": "rules",
+     "questions": [
+      "C06-082",
+      "C06-083",
+      "C06-084",
+      "C06-085",
+      "C06-086",
+      "C06-087",
+      "C06-088",
+      "C06-089",
+      "C06-090",
+      "C06-091",
+      "C06-092",
+      "C06-093",
+      "C06-094",
+      "C06-095",
+      "C06-096",
+      "C06-097",
+      "C06-098"
+     ],
+     "label": {
+      "tr": "Çatışmada davranış",
+      "en": "Behaviour in conflict"
+     },
+     "note": {
+      "tr": "Yakınlaştıran iletişim, Anlaşmazlıkta tutum, Çatışmanın değeri, Kırgınlık ve öfke, Beklenti farkları ve mizah, Kültür ve inanç farkları, Üçüncü kişiler ve desteklenmeyen hayaller",
+      "en": "Communication that brings you closer, Stance in disagreements, The value of conflict, Hurt and anger, Mismatched expectations and humour, Cultural and religious differences, Third parties and unsupported dreams"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C06-099",
+      "C06-100",
+      "C06-101",
+      "C06-102",
+      "C06-103"
+     ],
+     "label": {
+      "tr": "Sınanma ve bitirme",
+      "en": "Tests and endings"
+     },
+     "note": {
+      "tr": "Tehlike işaretleri ve bitirme, İlişkileri sınayan değişimler, İlişkilere zaman ayırma",
+      "en": "Warning signs and ending, Changes that tested relationships, Making time for relationships"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C06-104",
+      "C06-105",
+      "C06-106",
+      "C06-107",
+      "C06-108",
+      "C06-109",
+      "C06-110",
+      "C06-111"
+     ],
+     "label": {
+      "tr": "Şefkat ve fedakârlık",
+      "en": "Compassion and sacrifice"
+     },
+     "note": {
+      "tr": "Şefkat ve empati gösterme, Fedakârlıklar ve sert sevgi, Seni değiştiren ilişkiler",
+      "en": "Showing compassion and empathy, Sacrifices and tough love, Relationships that changed you"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C06-112",
+      "C06-113",
+      "C06-114",
+      "C06-115",
+      "C06-116",
+      "C06-117",
+      "C06-118",
+      "C06-119"
+     ],
+     "label": {
+      "tr": "İlişkilerde kendini tanıma",
+      "en": "Self-knowledge in relationships"
+     },
+     "note": {
+      "tr": "İlişkilere zarar veren yanların, En rahat olduğun rol, Açık fikirlilik, Aşkta değişim ve dersler",
+      "en": "Traits that harm your relationships, The role you are most at ease in, Open-mindedness, Change and lessons in love"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C06",
+   "title": {
+    "tr": "İnsanlar hakkındaki kanaatler",
+    "en": "Views about people"
+   },
+   "subgroups": [
+    121,
+    122,
+    123,
+    124
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C06-120",
+      "C06-121",
+      "C06-122",
+      "C06-123",
+      "C06-124",
+      "C06-125",
+      "C06-126",
+      "C06-127",
+      "C06-128",
+      "C06-129",
+      "C06-130",
+      "C06-131",
+      "C06-132",
+      "C06-133",
+      "C06-134",
+      "C06-135",
+      "C06-136",
+      "C06-137",
+      "C06-138",
+      "C06-139",
+      "C06-140",
+      "C06-141",
+      "C06-142",
+      "C06-143",
+      "C06-144",
+      "C06-145",
+      "C06-146"
+     ],
+     "label": {
+      "tr": "İnsanları okuma ve güven",
+      "en": "Reading people and trust"
+     },
+     "note": {
+      "tr": "İlk izlenim, Niyet ve yetkinlik okuma, Statü ve grup dinamikleri, İmayı ve mizahı yorumlama, Seni yanlış anlayabilecekler, Saygı, sevgi, güven ayrımı, Karakter mi koşul mu, Yanlılıklar, Alanlara göre güven, Güveni zedeleyenler ve yeniden kurma",
+      "en": "First impressions, Reading intent and competence, Status and group dynamics, Reading hints and humour, Who might misunderstand you, Respect, affection and trust, Character or circumstance, Biases, Trust by domain, What damages trust and rebuilding it"
+     }
+    },
+    {
+     "type": "people",
+     "questions": [
+      "C06-147",
+      "C06-148",
+      "C06-149",
+      "C06-150",
+      "C06-151",
+      "C06-152",
+      "C06-153",
+      "C06-154",
+      "C06-155",
+      "C06-156",
+      "C06-157",
+      "C06-158",
+      "C06-159",
+      "C06-160"
+     ],
+     "label": {
+      "tr": "Önemli kişiler hakkında kanaatler",
+      "en": "Views about important people"
+     },
+     "note": {
+      "tr": "Ebeveynler hakkında, Partner hakkında, Arkadaşlar hakkında, Geniş aile ve diğer önemli kişiler hakkında, Hayatından çıkanlar hakkında, Kamusal kişiler ve kurmaca karakterler, Kime danışılır, Kişileri tartma ve tahmin etme, Değişen ve güncel olmayan kanaatler, Kişiler hakkındaki yorumlar nasıl sunulur",
+      "en": "About your parents, About your partner, About your friends, About extended family and other important people, About people who left your life, Public figures and fictional characters, Who you ask for advice, Weighing and predicting people, Changed and outdated views, How views about people are presented"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C06",
+   "title": {
+    "tr": "Cinsellik",
+    "en": "Sexuality"
+   },
+   "subgroups": [
+    125,
+    126,
+    127,
+    128
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C06-161",
+      "C06-162",
+      "C06-163",
+      "C06-164",
+      "C06-165",
+      "C06-166",
+      "C06-167",
+      "C06-168"
+     ],
+     "label": {
+      "tr": "Yönelim ve çekim",
+      "en": "Orientation and attraction"
+     },
+     "note": {
+      "tr": "Yönelim, Cinselliğin hayattaki yeri, Çekim",
+      "en": "Orientation, The place of sexuality in your life, Attraction"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C06-169",
+      "C06-170",
+      "C06-171",
+      "C06-172",
+      "C06-173",
+      "C06-174",
+      "C06-175",
+      "C06-176",
+      "C06-177",
+      "C06-178",
+      "C06-179",
+      "C06-180"
+     ],
+     "label": {
+      "tr": "İstek ve yakınlık",
+      "en": "Desire and intimacy"
+     },
+     "note": {
+      "tr": "İstek, Yakınlığın anlamı, Başlatma ve iletişim, Güven, rıza ve sınırlar, Artıran ve azaltanlar",
+      "en": "Desire, The meaning of intimacy, Initiating and talking, Trust, consent and boundaries, What increases or decreases desire"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C06-181",
+      "C06-182",
+      "C06-183",
+      "C06-184",
+      "C06-185",
+      "C06-186",
+      "C06-187"
+     ],
+     "label": {
+      "tr": "Bağlılık ve sadakat",
+      "en": "Commitment and fidelity"
+     },
+     "note": {
+      "tr": "Fanteziler ve kurmaca, Cinsel mizah ve flört sınırları, Bağlılık ve sadakat sınırları",
+      "en": "Fantasies and fiction, Limits on sexual humour and flirting, Commitment and fidelity boundaries"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C06-188",
+      "C06-189",
+      "C06-190",
+      "C06-191",
+      "C06-192",
+      "C06-193",
+      "C06-194",
+      "C06-195",
+      "C06-196",
+      "C06-197",
+      "C06-198",
+      "C06-199"
+     ],
+     "label": {
+      "tr": "Geçmiş, beden ve mahremiyet",
+      "en": "Past, body and privacy"
+     },
+     "note": {
+      "tr": "Geçmişin etkisi ve değişim, Beden imajı, Cinsel sağlık ve çocuk, Görünür sevgi ve çift mahremiyeti, Kiminle konuşulur, Toplumsal beklentiler, Yakınlık sonrası beklentiler, Henüz net olmayanlar",
+      "en": "Effect of the past and change, Body image, Sexual health and children, Visible affection and a couple's privacy, Who you talk to about it, Social expectations, Expectations after intimacy, Not yet clear"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C07",
+   "title": {
+    "tr": "Değerler ve ahlak",
+    "en": "Values and morality"
+   },
+   "subgroups": [
+    129,
+    130,
+    131,
+    132,
+    133
+   ],
+   "fields": [
+    {
+     "type": "list",
+     "questions": [
+      "C07-001",
+      "C07-002",
+      "C07-003",
+      "C07-004",
+      "C07-005",
+      "C07-006",
+      "C07-007",
+      "C07-008",
+      "C07-009",
+      "C07-010",
+      "C07-011",
+      "C07-012",
+      "C07-013",
+      "C07-014"
+     ],
+     "label": {
+      "tr": "Temel değerler ve ilkeler",
+      "en": "Core values and principles"
+     },
+     "note": {
+      "tr": "Temel değerler, Vazgeçilmez ilke ve yol gösterici ilke, Hayat cümlesi, Değer, tercih ve ahlak ayrımı, Değerler ve amaç, başarı, Değerlere uygun yaşamak",
+      "en": "Core values, The principle you never give up and the guiding principle, Your life motto, Values, preferences and morality, Values, purpose and success, Living by your values"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C07-015",
+      "C07-016",
+      "C07-017",
+      "C07-018",
+      "C07-019",
+      "C07-020",
+      "C07-021",
+      "C07-022",
+      "C07-023",
+      "C07-024",
+      "C07-025",
+      "C07-026",
+      "C07-027",
+      "C07-028",
+      "C07-029",
+      "C07-030",
+      "C07-031",
+      "C07-032"
+     ],
+     "label": {
+      "tr": "Ahlaki muhakeme",
+      "en": "Moral reasoning"
+     },
+     "note": {
+      "tr": "Doğru ve yanlışa karar verme, Mantık, sezgi ve tavsiye, Empati ve minnettarlığın rolü, Uzlaşma ve kişisel çıkar, Affetmek ve korunmak, Tarafsızlık, bilim ve özgünlük",
+      "en": "Deciding right and wrong, Logic, intuition and advice, The role of empathy and gratitude, Compromise and self-interest, Forgiving and protecting yourself, Neutrality, science and authenticity"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C07-033",
+      "C07-034",
+      "C07-035",
+      "C07-036",
+      "C07-037",
+      "C07-038",
+      "C07-039",
+      "C07-040",
+      "C07-041",
+      "C07-042",
+      "C07-043",
+      "C07-044",
+      "C07-045",
+      "C07-046",
+      "C07-047",
+      "C07-048",
+      "C07-049",
+      "C07-050"
+     ],
+     "label": {
+      "tr": "Değerlerin kökeni ve değişimi",
+      "en": "Roots and change of values"
+     },
+     "note": {
+      "tr": "Ahlaki pusulanın kökeni, Aileden gelip değiştirilenler, Değerlerin değişimi, Değişime bakış, Sorgulatan olaylar, Gri olanlar ve hoşgörü, Korkuya dayanan inançlar",
+      "en": "Roots of your moral compass, Inherited and changed, How your values changed, View of change, Events that made you question, Grey areas and tolerance, Beliefs rooted in fear"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C07-051",
+      "C07-052",
+      "C07-053",
+      "C07-054",
+      "C07-055",
+      "C07-056",
+      "C07-057",
+      "C07-058",
+      "C07-059",
+      "C07-060",
+      "C07-061",
+      "C07-062",
+      "C07-063",
+      "C07-064",
+      "C07-065",
+      "C07-066",
+      "C07-067",
+      "C07-068",
+      "C07-069"
+     ],
+     "label": {
+      "tr": "Değerleri yaşamak",
+      "en": "Living by your values"
+     },
+     "note": {
+      "tr": "Söz ve davranış uyumu, Zorlandığın değerler, Baskı altında ödün, İlkeyi savunma anları, Dava için fedakârlık ve sınırlar, Barışık olunan alanlar ve iç çelişkiler, Standardın altında kalınca",
+      "en": "Fit between words and actions, Values you struggle with, Compromise under pressure, Standing up for a principle, Sacrifice for a cause and boundaries, Areas at peace and inner contradictions, Falling short of your standards"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C07-070",
+      "C07-071",
+      "C07-072",
+      "C07-073",
+      "C07-074",
+      "C07-075",
+      "C07-076",
+      "C07-077",
+      "C07-078",
+      "C07-079",
+      "C07-080",
+      "C07-081",
+      "C07-082",
+      "C07-083",
+      "C07-084",
+      "C07-085",
+      "C07-086",
+      "C07-087"
+     ],
+     "label": {
+      "tr": "Değerler ve toplum",
+      "en": "Values and society"
+     },
+     "note": {
+      "tr": "Değerler ve yakın ilişkiler, Değer çatışmaları, Farklı değerlere tavır, Örnek olmak, Davalar ve paylaşım, İnancın günlük davranışa etkisi",
+      "en": "Values and close relationships, Value conflicts, Attitude to different values, Leading by example, Causes and sharing, How belief shapes daily conduct"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C07",
+   "title": {
+    "tr": "Siyaset ve dünya görüşü",
+    "en": "Politics and worldview"
+   },
+   "subgroups": [
+    134,
+    135,
+    136,
+    137
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C07-088",
+      "C07-089",
+      "C07-090",
+      "C07-091",
+      "C07-092",
+      "C07-093",
+      "C07-094",
+      "C07-095",
+      "C07-096",
+      "C07-097",
+      "C07-098",
+      "C07-099",
+      "C07-100",
+      "C07-101",
+      "C07-102"
+     ],
+     "label": {
+      "tr": "Siyasi ve ekonomik görüşler",
+      "en": "Political and economic views"
+     },
+     "note": {
+      "tr": "Etiketler, Yönetim ve devlet, Özgürlük, güvenlik ve ifade, Hukuk ve ceza, Güç kullanımı, savaş ve askerlik, Ekonomi, Ülkeler ve dünya düzeni",
+      "en": "Labels, Government and the state, Freedom, security and expression, Law and punishment, Use of force, war and military service, Economy, Countries and world order"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C07-103",
+      "C07-104",
+      "C07-105",
+      "C07-106",
+      "C07-107",
+      "C07-108",
+      "C07-109",
+      "C07-110",
+      "C07-111",
+      "C07-112",
+      "C07-113",
+      "C07-114",
+      "C07-115",
+      "C07-116",
+      "C07-117"
+     ],
+     "label": {
+      "tr": "Toplumsal meseleler",
+      "en": "Social issues"
+     },
+     "note": {
+      "tr": "Eğitim ve sağlık sistemleri, Göç ve ulusal kimlik, Laiklik ve din, Cinsiyet, aile ve bireysel haklar, Hayvan hakları, Eşitlik ve fırsat, Gelenek, kültür ve medya, Riskli davranışlar ve tıbbi özerklik",
+      "en": "Education and health systems, Migration and national identity, Secularism and religion, Gender, family and individual rights, Animal rights, Equality and opportunity, Tradition, culture and media, Risky behaviour and medical autonomy"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C07-118",
+      "C07-119",
+      "C07-120",
+      "C07-121",
+      "C07-122",
+      "C07-123",
+      "C07-124",
+      "C07-125",
+      "C07-126",
+      "C07-127"
+     ],
+     "label": {
+      "tr": "Bilim, teknoloji ve gelecek",
+      "en": "Science, technology and the future"
+     },
+     "note": {
+      "tr": "Çevre ve enerji, Bilim ve otorite, Biyoteknoloji ve yaşam uzatma, Yapay zekâ ve dijital mahremiyet, Tarih ve ilerleme görüşü, Gelecek öngörüleri",
+      "en": "Environment and energy, Science and authority, Biotechnology and life extension, AI and digital privacy, View of history and progress, Predictions about the future"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C07-128",
+      "C07-129",
+      "C07-130"
+     ],
+     "label": {
+      "tr": "Takdir edilen figürler ve öncelikler",
+      "en": "Admired figures and priorities"
+     },
+     "note": {
+      "tr": "Takdir edilen ve eleştirilen figürler, Toplumsal öncelikler",
+      "en": "Figures you admire and criticise, Social priorities"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C07",
+   "title": {
+    "tr": "Kanaatlerin durumu",
+    "en": "The state of your convictions"
+   },
+   "subgroups": [
+    138,
+    139,
+    140,
+    141,
+    142
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C07-131",
+      "C07-132",
+      "C07-133",
+      "C07-134",
+      "C07-135",
+      "C07-136",
+      "C07-137",
+      "C07-138",
+      "C07-139",
+      "C07-140",
+      "C07-141",
+      "C07-142",
+      "C07-143",
+      "C07-144",
+      "C07-145",
+      "C07-146",
+      "C07-147",
+      "C07-148",
+      "C07-149",
+      "C07-150",
+      "C07-151",
+      "C07-152"
+     ],
+     "label": {
+      "tr": "İnsan, zihin ve varoluş üzerine teoriler",
+      "en": "Theories of people, mind and existence"
+     },
+     "note": {
+      "tr": "Temel varsayımlar, İnsan doğası teorileri, Bilinç ve kimlik, Dijital ikiz ve kimlik, Özgür irade ve varoluş, Ölüm ve din üzerine hipotezler, Açıklama modelleri, Kendi kavramların ve özgün fikirlerin",
+      "en": "Basic assumptions, Theories of human nature, Consciousness and identity, Digital twins and identity, Free will and existence, Hypotheses on death and religion, Explanatory models, Your own concepts and original ideas"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C07-156"
+     ],
+     "label": {
+      "tr": "En güçlü kanaatler",
+      "en": "Strongest convictions"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C07-153",
+      "C07-154",
+      "C07-155",
+      "C07-157",
+      "C07-158",
+      "C07-159",
+      "C07-160",
+      "C07-161",
+      "C07-162",
+      "C07-163",
+      "C07-164",
+      "C07-165",
+      "C07-166"
+     ],
+     "label": {
+      "tr": "Kararsızlıklar ve değişen görüşler",
+      "en": "Uncertainties and changed views"
+     },
+     "note": {
+      "tr": "Açık ve özel görüş farkı, Kararlı ve bilgisiz olunan konular, Oluşum hâlindeki görüşler, Karşı çıkılan kabuller, Terk edilen inançlar, Görüş değiştirme biçimi, Bilgi türleri ayrımı",
+      "en": "Public versus private views, Topics you are certain or uninformed about, Views still forming, Common beliefs you reject, Abandoned beliefs, How you change your mind, Telling kinds of knowledge apart"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C07-167",
+      "C07-168",
+      "C07-169",
+      "C07-170"
+     ],
+     "label": {
+      "tr": "Tahmin ve bilmiyorum sınırı",
+      "en": "Where guessing ends"
+     },
+     "note": {
+      "tr": "Doğrulanmamış yorumlar, Düşünce deneyi sayılacaklar, Tahmin ve bilmiyorum sınırı, Eski ve yeni görüşün ayrımı",
+      "en": "Unverified interpretations, What counts as a thought experiment, Where guessing ends and not knowing begins, Telling old and new views apart"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C08",
+   "title": {
+    "tr": "İnanç ve maneviyat",
+    "en": "Faith and spirituality"
+   },
+   "subgroups": [
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C08-001",
+      "C08-002",
+      "C08-003",
+      "C08-004",
+      "C08-005",
+      "C08-006",
+      "C08-007",
+      "C08-008",
+      "C08-009",
+      "C08-010",
+      "C08-011",
+      "C08-012",
+      "C08-013",
+      "C08-014",
+      "C08-015",
+      "C08-016",
+      "C08-017",
+      "C08-018",
+      "C08-019"
+     ],
+     "label": {
+      "tr": "İnanç ve kimlik",
+      "en": "Belief and identity"
+     },
+     "note": {
+      "tr": "İnanç tanımı, Bağlantı ve kutsallık, Bireysel mi toplumsal mı, Dinlere ve bilime bakış, Özgür irade, kader ve teslimiyet, İnancın değişimi, Değiştiren olaylar ve ilişkiler, Sürdürülen ve bırakılan aile gelenekleri, Manevi ihtiyaçların değişimi",
+      "en": "Defining your belief, Connection and the sacred, Personal or collective, View of religions and science, Free will, fate and surrender, How belief changed, Events and relationships that changed it, Family traditions kept and dropped, How spiritual needs changed"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C08-020",
+      "C08-021",
+      "C08-022",
+      "C08-023",
+      "C08-024",
+      "C08-025",
+      "C08-026",
+      "C08-027",
+      "C08-028",
+      "C08-029",
+      "C08-030",
+      "C08-031",
+      "C08-032",
+      "C08-033",
+      "C08-034",
+      "C08-035",
+      "C08-036",
+      "C08-037",
+      "C08-038",
+      "C08-039",
+      "C08-040",
+      "C08-041",
+      "C08-042",
+      "C08-043",
+      "C08-044",
+      "C08-045",
+      "C08-046"
+     ],
+     "label": {
+      "tr": "Pratikler ve deneyimler",
+      "en": "Practices and experiences"
+     },
+     "note": {
+      "tr": "Uygulamalar, Anlamlı ritüeller ve bayramlar, Semboller ve aracılar, Hac, inziva ve seyahat, Şükür, hayret ve sanat, Manevi ve mistik deneyimler, Mucize ve tesadüf, Çağrı ve misyon, Etkileyen kişiler ve metinler, Kutsal metinleri yorumlama",
+      "en": "Practices, Meaningful rituals and holidays, Symbols and intermediaries, Pilgrimage, retreat and travel, Gratitude, wonder and art, Spiritual and mystical experiences, Miracles and coincidence, Calling and mission, Influential people and texts, Interpreting sacred texts"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C08-047",
+      "C08-048",
+      "C08-049",
+      "C08-050",
+      "C08-051",
+      "C08-052",
+      "C08-053",
+      "C08-054",
+      "C08-055",
+      "C08-056",
+      "C08-057",
+      "C08-058",
+      "C08-059",
+      "C08-060",
+      "C08-061",
+      "C08-062",
+      "C08-063"
+     ],
+     "label": {
+      "tr": "Şüphe ve teselli",
+      "en": "Doubt and consolation"
+     },
+     "note": {
+      "tr": "Şüpheler, Krizler ve karanlık dönemler, Saygı, şüphe ve gizem, Kurumlar, travma ve dogma, Acı ve kötülük, Teselli ve ruh sağlığı",
+      "en": "Doubts, Crises and dark periods, Reverence, doubt and mystery, Institutions, trauma and dogma, Suffering and evil, Consolation and mental health"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C08-064",
+      "C08-065",
+      "C08-066",
+      "C08-067",
+      "C08-068",
+      "C08-069",
+      "C08-070",
+      "C08-071",
+      "C08-072",
+      "C08-073",
+      "C08-074",
+      "C08-075",
+      "C08-076",
+      "C08-077",
+      "C08-078",
+      "C08-079",
+      "C08-080",
+      "C08-081",
+      "C08-082",
+      "C08-083",
+      "C08-084"
+     ],
+     "label": {
+      "tr": "Ahlak ve topluluk",
+      "en": "Morality and community"
+     },
+     "note": {
+      "tr": "İnanç ve ahlak, Erdemler, Yardım, canlılar ve dünya meseleleri, İnançla verilen duruşlar, İnanç topluluğu, İnanç anlaşmazlıkları ve sırdaşlar, Farklı inançlarla ilişki, Yanlış kanılar",
+      "en": "Belief and morality, Virtues, Helping, living beings and world issues, Stands taken out of belief, Faith community, Disagreements about belief and confidants, Relating to other faiths, Misconceptions"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C08-085",
+      "C08-086",
+      "C08-087",
+      "C08-088",
+      "C08-089",
+      "C08-090",
+      "C08-091",
+      "C08-092",
+      "C08-093"
+     ],
+     "label": {
+      "tr": "Anlam arayışı",
+      "en": "The search for meaning"
+     },
+     "note": {
+      "tr": "Manevi gelişim, Cevap aranan sorular, Gelenekte sevilen ve zorlanılan, Manevi felsefe tek cümlede",
+      "en": "Spiritual growth, Questions still open, What you love and struggle with in your tradition, Your spiritual philosophy in one sentence"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C08",
+   "title": {
+    "tr": "Ölüm, miras ve yaşlanma",
+    "en": "Death, legacy and ageing"
+   },
+   "subgroups": [
+    153,
+    154,
+    155,
+    156,
+    157,
+    158,
+    159,
+    160,
+    161
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C08-094",
+      "C08-095",
+      "C08-096",
+      "C08-097",
+      "C08-098",
+      "C08-099",
+      "C08-100",
+      "C08-101",
+      "C08-102",
+      "C08-103",
+      "C08-104",
+      "C08-105",
+      "C08-106",
+      "C08-107",
+      "C08-108",
+      "C08-109",
+      "C08-110",
+      "C08-111"
+     ],
+     "label": {
+      "tr": "Ölüm ve ölüm sonrası",
+      "en": "Death and afterlife"
+     },
+     "note": {
+      "tr": "Ölümlülüğün farkına varış, Ölüm düşüncesiyle yaşamak, Bir yıl kalsaydı, Ölüm sonrası inanç, İyi ölüm ve kültürel tutumlar, Ölümü konuşmak ve teselli etmek, Kayıp yıl dönümleri",
+      "en": "Becoming aware of mortality, Living with the thought of death, If one year were left, Belief about the afterlife, A good death and cultural attitudes, Talking about death and consoling, Anniversaries of loss"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C08-112",
+      "C08-113",
+      "C08-114",
+      "C08-115",
+      "C08-116",
+      "C08-117",
+      "C08-118",
+      "C08-119",
+      "C08-120"
+     ],
+     "label": {
+      "tr": "Son dönem hazırlıkları",
+      "en": "Preparing for the end"
+     },
+     "note": {
+      "tr": "Pratik hazırlıklar, Son dönem bakımı ve yük olma, Son döneme dair duygular ve umutlar, Telafi edilecekler ve yapılacaklar",
+      "en": "Practical preparations, End-of-life care and being a burden, Feelings and hopes about the end, Things to make amends for and to do"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C08-121",
+      "C08-122",
+      "C08-123",
+      "C08-124",
+      "C08-125",
+      "C08-126",
+      "C08-127",
+      "C08-128",
+      "C08-129",
+      "C08-130",
+      "C08-131",
+      "C08-132",
+      "C08-133",
+      "C08-134",
+      "C08-135",
+      "C08-136",
+      "C08-137",
+      "C08-138",
+      "C08-139",
+      "C08-140",
+      "C08-141",
+      "C08-142",
+      "C08-143"
+     ],
+     "label": {
+      "tr": "Miras ve aktarım",
+      "en": "Legacy and handing on"
+     },
+     "note": {
+      "tr": "Nasıl hatırlanmak istersin, Miras olacak işler ve eserler, Korunacak eşyalar, Miras düşüncesi gündelikte, Devredilecek roller ve gelenekler, Gelecek nesillere umut, Dijital miras, Aktarılacak değerler ve bilgelik, Aile hikâyeleri ve arşivleme, Kuşaklar içindeki yerin",
+      "en": "How you want to be remembered, Work and creations that will be your legacy, Belongings to keep, Legacy in everyday life, Roles and traditions to hand on, Hope for future generations, Digital legacy, Values and wisdom to pass on, Family stories and archiving, Your place among generations"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C08-144",
+      "C08-145",
+      "C08-146",
+      "C08-147",
+      "C08-148",
+      "C08-149",
+      "C08-150",
+      "C08-151",
+      "C08-152",
+      "C08-153",
+      "C08-154",
+      "C08-155",
+      "C08-156",
+      "C08-157",
+      "C08-158",
+      "C08-159",
+      "C08-160",
+      "C08-161",
+      "C08-162",
+      "C08-163",
+      "C08-164",
+      "C08-165",
+      "C08-166",
+      "C08-167",
+      "C08-168",
+      "C08-169",
+      "C08-170",
+      "C08-171",
+      "C08-172",
+      "C08-173",
+      "C08-174",
+      "C08-175",
+      "C08-176",
+      "C08-177"
+     ],
+     "label": {
+      "tr": "Yaşlanma",
+      "en": "Ageing"
+     },
+     "note": {
+      "tr": "Zarafetle yaşlanmak, Yaşlanma korkuları ve kabul, Yaşlanma belirtileri ve sağlık, Yaşla değişen mizah ve sabır, Rol modeller ve yaşlı bakımı, Orta yaş krizi, Değişen öncelikler, Yaşın şaşırtan ve güzel yanları, Geç öğrenilen dersler ve affedilenler, Gerçekleşmeyenlerle barışmak, İyi yaşanmış hayat, On yıllar ve özlenen dönem, Kapanışlar ve kimlik, İleri yaş planları, Yaşlılara bakış",
+      "en": "Ageing gracefully, Fears of ageing and acceptance, Signs of ageing and health, Humour and patience that change with age, Role models and caring for the elderly, Midlife crisis, Changing priorities, Surprising and beautiful sides of age, Lessons learned late and things forgiven, Making peace with what did not happen, A life well lived, The decades and the period you miss, Endings and identity, Plans for later life, View of older people"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C09",
+   "title": {
+    "tr": "Düşünme biçimi",
+    "en": "Way of thinking"
+   },
+   "subgroups": [
+    162,
+    163,
+    164,
+    165,
+    166,
+    167
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C09-001",
+      "C09-002",
+      "C09-003",
+      "C09-004",
+      "C09-005",
+      "C09-006",
+      "C09-007",
+      "C09-008",
+      "C09-009"
+     ],
+     "label": {
+      "tr": "Zekâ ve zihinsel imgeler",
+      "en": "Intelligence and mental imagery"
+     },
+     "note": {
+      "tr": "Zekâ profili, Düşünmenin malzemesi, İç ses, Zihinsel imgeler",
+      "en": "Intelligence profile, The stuff of thought, Inner voice, Mental imagery"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C09-010",
+      "C09-011",
+      "C09-012",
+      "C09-013",
+      "C09-014",
+      "C09-015",
+      "C09-016",
+      "C09-017"
+     ],
+     "label": {
+      "tr": "Bellek ve öğrenme",
+      "en": "Memory and learning"
+     },
+     "note": {
+      "tr": "Bellek, Dikkat, Öğrenme",
+      "en": "Memory, Attention, Learning"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C09-018",
+      "C09-019",
+      "C09-020",
+      "C09-021",
+      "C09-022",
+      "C09-023",
+      "C09-024",
+      "C09-025",
+      "C09-026",
+      "C09-027",
+      "C09-028",
+      "C09-029",
+      "C09-030"
+     ],
+     "label": {
+      "tr": "Akıl yürütme ve karar",
+      "en": "Reasoning and deciding"
+     },
+     "note": {
+      "tr": "Problem çözme, Belirsizlik ve kanıt, Yanıldığını anlama ve tahmin dili, Karar süreçleri, Risk değerlendirme",
+      "en": "Problem solving, Uncertainty and evidence, Realising you are wrong and the language of guessing, Decision processes, Assessing risk"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C09-031",
+      "C09-032",
+      "C09-033",
+      "C09-034",
+      "C09-035",
+      "C09-036",
+      "C09-037",
+      "C09-038",
+      "C09-039",
+      "C09-040"
+     ],
+     "label": {
+      "tr": "Önyargılar ve öz değerlendirme",
+      "en": "Biases and self-assessment"
+     },
+     "note": {
+      "tr": "İnsanları anlamak, Fikir üretme ve somutlaştırma, Zaman ve yön algısı, Durumun düşünmeye etkisi, Önyargılar ve öz değerlendirme hataları, Karmaşığı aktarma, Muhakemenin iyi ve kötü örnekleri",
+      "en": "Understanding people, Generating and grounding ideas, Sense of time and direction, How your state affects thinking, Biases and self-assessment errors, Explaining the complex, Good and bad examples of your judgement"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C09",
+   "title": {
+    "tr": "Dil ve üslup",
+    "en": "Language and style"
+   },
+   "subgroups": [
+    168,
+    169,
+    170,
+    171,
+    172
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C09-041",
+      "C09-042",
+      "C09-043",
+      "C09-044",
+      "C09-047"
+     ],
+     "label": {
+      "tr": "Konuşma",
+      "en": "Speech"
+     },
+     "note": {
+      "tr": "Kiminle hangi dil, Aksan ve telaffuz, Konuşma ritmi",
+      "en": "Which language with whom, Accent and pronunciation, Rhythm of speech"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C09-045",
+      "C09-046"
+     ],
+     "label": {
+      "tr": "Sık kullanılan sözler",
+      "en": "Words you use often"
+     },
+     "note": {
+      "tr": "Sık kullanılan sözler, Dil karışımı",
+      "en": "Words you use often, Language mixing"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C09-048",
+      "C09-049",
+      "C09-050",
+      "C09-051"
+     ],
+     "label": {
+      "tr": "Yazı üslubu",
+      "en": "Writing style"
+     },
+     "note": {
+      "tr": "Yazı alışkanlıkları, Mesajlaşma, Türe göre yazı, Tipik yazı örnekleri",
+      "en": "Writing habits, Messaging, Writing by genre, Typical writing samples"
+     }
+    },
+    {
+     "type": "rules",
+     "questions": [
+      "C09-052",
+      "C09-053",
+      "C09-054",
+      "C09-055",
+      "C09-056",
+      "C09-057",
+      "C09-058",
+      "C09-059",
+      "C09-060",
+      "C09-061",
+      "C09-062"
+     ],
+     "label": {
+      "tr": "Anlatım ve iletişim",
+      "en": "Explaining and communicating"
+     },
+     "note": {
+      "tr": "Anlatım sırası ve araçları, İstek ve ikna dili, Düzeltme, eleştiri ve ret dili, Eleştirildiğinde ilk söz, Özür, teşekkür ve iltifat ifadeleri, Teselli, motivasyon ve kötü haber, Duyguyu dile getirme",
+      "en": "Order and tools of explanation, Language of requests and persuasion, Language of correcting, criticising and refusing, First words when criticised, Apologies, thanks and compliments, Consoling, motivating and bad news, Putting feelings into words"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C09-063",
+      "C09-064",
+      "C09-065",
+      "C09-066",
+      "C09-067",
+      "C09-068"
+     ],
+     "label": {
+      "tr": "Mizah, hitap ve itici dil",
+      "en": "Humour, address and off-putting language"
+     },
+     "note": {
+      "tr": "Mizah, Rahatsız eden espriler, Küfür ve argo, Hitaplar, İtici bulunan dil, Samimiyeti dilden okuma",
+      "en": "Humour, Jokes that bother you, Swearing and slang, Forms of address, Language you find off-putting, Reading sincerity from language"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C09-069",
+      "C09-070",
+      "C09-071"
+     ],
+     "label": {
+      "tr": "Kendi cümleleri",
+      "en": "Your own sentences"
+     },
+     "note": {
+      "tr": "Aynı isteğin farklı kişilere söylenişi, Tür örnekleri, Taklit edilmesi istenen ve istenmeyen üslup",
+      "en": "The same request to different people, Genre samples, Style to imitate and to avoid"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C09",
+   "title": {
+    "tr": "Davranış ve tepkiler",
+    "en": "Behaviour and reactions"
+   },
+   "subgroups": [
+    173,
+    174,
+    175,
+    176,
+    177
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C09-072",
+      "C09-073",
+      "C09-074",
+      "C09-075"
+     ],
+     "label": {
+      "tr": "Beden dili",
+      "en": "Body language"
+     },
+     "note": {
+      "tr": "Beden dili ve jestler, Kişisel alan ve temas, Mekânda yer seçimi",
+      "en": "Body language and gestures, Personal space and touch, Choosing where to sit"
+     }
+    },
+    {
+     "type": "rules",
+     "questions": [
+      "C09-076",
+      "C09-077",
+      "C09-078",
+      "C09-079",
+      "C09-080",
+      "C09-081",
+      "C09-082",
+      "C09-083",
+      "C09-084",
+      "C09-085"
+     ],
+     "label": {
+      "tr": "Otomatik tepkiler",
+      "en": "Automatic reactions"
+     },
+     "note": {
+      "tr": "Yeni ortama ve insanlara giriş, Bekleme ve plan bozulması, Hata karşısında, Biri sorunla geldiğinde, Belirsiz mesaj ve geciken cevap",
+      "en": "Entering new places and meeting people, Waiting and broken plans, Facing mistakes, When someone comes with a problem, Ambiguous messages and late replies"
+     }
+    },
+    {
+     "type": "rules",
+     "questions": [
+      "C09-086",
+      "C09-087",
+      "C09-088",
+      "C09-089",
+      "C09-090",
+      "C09-091",
+      "C09-092"
+     ],
+     "label": {
+      "tr": "Duygusal ve stres tepkileri",
+      "en": "Emotional and stress reactions"
+     },
+     "note": {
+      "tr": "Haksızlık ve öfke, Kaygı davranışları, Üzüntüde ve mutlulukta görünüş, Utanç, kıskançlık, tiksinti tepkileri, Stresle değişen beden alışkanlıkları",
+      "en": "Injustice and anger, Anxious behaviour, How you look when sad and when happy, Reactions to shame, jealousy and disgust, Bodily habits that change under stress"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C09-093",
+      "C09-094",
+      "C09-095",
+      "C09-096",
+      "C09-097",
+      "C09-098",
+      "C09-099"
+     ],
+     "label": {
+      "tr": "Dürtü ve davranış",
+      "en": "Drive and behaviour"
+     },
+     "note": {
+      "tr": "Başlama ve sürdürme, Mükemmeliyetçilik ve kontrol, Uyarım azalınca, Fırsat ve dürtüsellik, Başarı sonrası",
+      "en": "Starting and keeping going, Perfectionism and control, When stimulation drops, Opportunity and impulsivity, After success"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C09-100",
+      "C09-101",
+      "C09-102",
+      "C09-103"
+     ],
+     "label": {
+      "tr": "Davranışsal öz farkındalık",
+      "en": "Behavioural self-awareness"
+     },
+     "note": {
+      "tr": "Kendini savunmanın sınırı, Değerlerle uyuşmayan davranışlar, Başkalarının fark ettikleri, Yorgunlukta tersine dönen özellikler",
+      "en": "The limit when defending yourself, Behaviour at odds with your values, What others notice, Traits that flip when tired"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C09",
+   "title": {
+    "tr": "Bağlama göre değişim",
+    "en": "Change by context"
+   },
+   "subgroups": [
+    178,
+    179,
+    180,
+    181,
+    182,
+    183
+   ],
+   "fields": [
+    {
+     "type": "rules",
+     "questions": [
+      "C09-104",
+      "C09-105",
+      "C09-106",
+      "C09-107",
+      "C09-108",
+      "C09-109",
+      "C09-110",
+      "C09-111",
+      "C09-112",
+      "C09-113"
+     ],
+     "label": {
+      "tr": "Kişiye ve role göre",
+      "en": "By person and role"
+     },
+     "note": {
+      "tr": "Doğal hâlin, Kişiye göre değişim, Role ve kıdeme göre değişim",
+      "en": "Your natural self, Change by person, Change by role and seniority"
+     }
+    },
+    {
+     "type": "rules",
+     "questions": [
+      "C09-114",
+      "C09-115",
+      "C09-116",
+      "C09-117",
+      "C09-118",
+      "C09-119",
+      "C09-120",
+      "C09-121"
+     ],
+     "label": {
+      "tr": "Ortama ve kanala göre",
+      "en": "By setting and channel"
+     },
+     "note": {
+      "tr": "Grup büyüklüğü, Resmî ve samimi ortam, Kanala göre, Dil ve kültüre göre, Mekâna göre",
+      "en": "Group size, Formal and informal settings, By channel, By language and culture, By place"
+     }
+    },
+    {
+     "type": "rules",
+     "questions": [
+      "C09-122",
+      "C09-123",
+      "C09-124",
+      "C09-125",
+      "C09-126",
+      "C09-127",
+      "C09-128",
+      "C09-129",
+      "C09-130",
+      "C09-131",
+      "C09-132",
+      "C09-133",
+      "C09-134",
+      "C09-135",
+      "C09-136",
+      "C09-137"
+     ],
+     "label": {
+      "tr": "Koşula ve ruh hâline göre",
+      "en": "By circumstance and mood"
+     },
+     "note": {
+      "tr": "Maddi durum ve başarıya göre, Baskı ve strese göre, Bedensel duruma göre, Ruh hâline göre, Zararın kime dokunduğuna göre, Yakınlığa ve niyete göre, Özel ve kamusal konuşma, Tartışmada eğilim",
+      "en": "By money and success, By pressure and stress, By bodily state, By mood, By who gets harmed, By closeness and intent, Private versus public conversations, Tendency in arguments"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C09-138",
+      "C09-139",
+      "C09-140",
+      "C09-141",
+      "C09-142",
+      "C09-143",
+      "C09-144",
+      "C09-145",
+      "C09-146",
+      "C09-147"
+     ],
+     "label": {
+      "tr": "Tutarlılık ve değişmeyenler",
+      "en": "Consistency and what never changes"
+     },
+     "note": {
+      "tr": "Uyum ve yorgunluğu, Geçişler, Açılmanın kolay olduğu bağlamlar, Hiç değişmeyen özellikler, En çok ve en az beğenilen hâlin, Rol çatışması, Uyumun yaşla değişimi",
+      "en": "Adapting and its cost, Transitions, Settings where opening up is easy, Traits that never change, Your best and worst selves, Role conflict, How adapting changed with age"
+     }
+    },
+    {
+     "type": "rules",
+     "questions": [
+      "C09-148",
+      "C09-149"
+     ],
+     "label": {
+      "tr": "Bağlama göre üslup",
+      "en": "Style by context"
+     },
+     "note": {
+      "tr": "Tepkini belirleyen bağlam, Bağlama göre üslup",
+      "en": "Context that shapes your reaction, Style by context"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C09",
+   "title": {
+    "tr": "Hayal dünyası ve rüyalar",
+    "en": "Inner world and dreams"
+   },
+   "subgroups": [
+    184,
+    185,
+    186,
+    187,
+    188,
+    189
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C09-150",
+      "C09-151",
+      "C09-152",
+      "C09-153",
+      "C09-154",
+      "C09-155",
+      "C09-156",
+      "C09-157",
+      "C09-158",
+      "C09-159",
+      "C09-160",
+      "C09-161",
+      "C09-162",
+      "C09-163",
+      "C09-164",
+      "C09-165"
+     ],
+     "label": {
+      "tr": "Gündüz düşleri ve alternatif hayatlar",
+      "en": "Daydreams and alternative lives"
+     },
+     "note": {
+      "tr": "Zihnin kendiliğinden gittiği yerler, Kafada canlandırılan konuşmalar, Hayallerdeki sen, Tekrarlayan hayal mekânları, Alternatif hayatlar, Hayal ve hedef sınırı, Kendi kurgu dünyaların, Hayalin kontrolü ve işlevi",
+      "en": "Where your mind wanders, Conversations replayed in your head, You in your daydreams, Recurring daydream settings, Alternative lives, The line between dream and goal, Your own fictional worlds, Control and purpose of daydreaming"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C09-166",
+      "C09-167",
+      "C09-168",
+      "C09-169",
+      "C09-170",
+      "C09-171",
+      "C09-172",
+      "C09-173",
+      "C09-174"
+     ],
+     "label": {
+      "tr": "Rüyalar",
+      "en": "Dreams"
+     },
+     "note": {
+      "tr": "Rüya temaları, Tekrarlayan rüyalar ve kâbuslar, Lucid rüya, Rüyanın gündüze etkisi ve gündüzün rüyaya, Çocukluktan bugüne devamlılık, Uyku eşiği deneyimleri",
+      "en": "Dream themes, Recurring dreams and nightmares, Lucid dreams, Dreams and waking life affecting each other, Continuity since childhood, Experiences at the edge of sleep"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C09-175",
+      "C09-176",
+      "C09-177",
+      "C09-178",
+      "C09-179",
+      "C09-180"
+     ],
+     "label": {
+      "tr": "Sezgi ve istemsiz düşünceler",
+      "en": "Intuition and intrusive thoughts"
+     },
+     "note": {
+      "tr": "İstemsiz ve tekrarlayan düşünceler, Sezgi ve ani çözümler, Örtük motivasyonlar",
+      "en": "Intrusive and recurring thoughts, Intuition and sudden solutions, Implicit motivations"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C09-181",
+      "C09-182",
+      "C09-183"
+     ],
+     "label": {
+      "tr": "Gerçek sayılmayacaklar",
+      "en": "What not to take as real"
+     },
+     "note": {
+      "tr": "Gerçek sayılmayacak zihinsel içerikler, Hayal dünyasını anlatan örnekler, Rüya ve hayalden çıkarım sınırı",
+      "en": "Mental content not to take as real, Examples of your inner world, Limits on reading into dreams and daydreams"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C10",
+   "title": {
+    "tr": "Gelecek",
+    "en": "The future"
+   },
+   "subgroups": [
+    190,
+    191,
+    192,
+    193,
+    194,
+    195,
+    196,
+    197
+   ],
+   "fields": [
+    {
+     "type": "list",
+     "questions": [
+      "C10-001",
+      "C10-002",
+      "C10-003",
+      "C10-004",
+      "C10-005"
+     ],
+     "label": {
+      "tr": "Hedefler",
+      "en": "Goals"
+     },
+     "note": {
+      "tr": "Zaman ufkuna göre hedefler, Hedeflerin önceliği ve kesinliği, Tamamlanan, bırakılan ve süren hedefler",
+      "en": "Goals by horizon, Priority and certainty of goals, Goals completed, dropped and active"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C10-006",
+      "C10-007",
+      "C10-008",
+      "C10-009",
+      "C10-010",
+      "C10-011",
+      "C10-012",
+      "C10-013"
+     ],
+     "label": {
+      "tr": "Yaşam yeri, aile ve sosyal çevre",
+      "en": "Home, family and social circle"
+     },
+     "note": {
+      "tr": "Gelecekte yaşanacak yer ve ev, Statü ve hareketlilik planları, Partnerle ortak hedefler, Çocuk ve ebeveynlik planları, Ailenin gelecekteki bakımı, Sosyal çevrenin geleceği",
+      "en": "Where and how you want to live, Plans for status and mobility, Shared goals with your partner, Plans for children and parenting, Future care of your family, The future of your social circle"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C10-014",
+      "C10-015",
+      "C10-016",
+      "C10-017",
+      "C10-018",
+      "C10-019"
+     ],
+     "label": {
+      "tr": "Kariyer ve öğrenme hedefleri",
+      "en": "Career and learning goals"
+     },
+     "note": {
+      "tr": "Gelecekteki iş düzeni, Kurulacak ve tamamlanacak işler, Eğitim ve öğrenme hedefleri, Seyahat planları, Kullanılmak istenen teknolojiler",
+      "en": "Future way of working, Things to build and finish, Education and learning goals, Travel plans, Technologies you want to use"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C10-020",
+      "C10-021",
+      "C10-022",
+      "C10-023",
+      "C10-024",
+      "C10-025",
+      "C10-026"
+     ],
+     "label": {
+      "tr": "Maddi, sağlık ve toplumsal hedefler",
+      "en": "Financial, health and social goals"
+     },
+     "note": {
+      "tr": "Maddi hedefler, Sağlık ve yaşam kalitesi hedefleri, Yaşlılık ve son dönem hazırlıkları, Ölüm sonrası düzenlemeler, Toplumsal katkı hedefleri",
+      "en": "Financial goals, Health and quality-of-life goals, Preparations for old age and the end, Arrangements after death, Goals for contributing to society"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C10-027",
+      "C10-028",
+      "C10-029"
+     ],
+     "label": {
+      "tr": "Önkoşullar ve alternatifler",
+      "en": "Preconditions and alternatives"
+     },
+     "note": {
+      "tr": "Önkoşullar, Hedef çatışmasında öncelik, Kabul edilebilir alternatifler",
+      "en": "Preconditions, Priority when goals conflict, Acceptable alternatives"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C10",
+   "title": {
+    "tr": "Durumsal kararlar",
+    "en": "Situational decisions"
+   },
+   "subgroups": [
+    198,
+    199,
+    200,
+    201,
+    202,
+    203,
+    204,
+    205,
+    206
+   ],
+   "fields": [
+    {
+     "type": "rules",
+     "questions": [
+      "C10-030",
+      "C10-031",
+      "C10-032",
+      "C10-033",
+      "C10-034",
+      "C10-035"
+     ],
+     "label": {
+      "tr": "Bilgi ve kanıt karşısında",
+      "en": "Facing information and evidence"
+     },
+     "note": {
+      "tr": "Yanlış bilgi ve uzman itirazı karşısında, Kendi görüşün çürüyünce, Araç başarısız olunca, Bilmediğin kişisel soru",
+      "en": "Facing wrong information and expert objection, When your own view is refuted, When a tool keeps failing, A personal question you cannot answer"
+     }
+    },
+    {
+     "type": "rules",
+     "questions": [
+      "C10-036",
+      "C10-037",
+      "C10-038",
+      "C10-039",
+      "C10-040",
+      "C10-041",
+      "C10-042",
+      "C10-043",
+      "C10-044",
+      "C10-045",
+      "C10-046",
+      "C10-047"
+     ],
+     "label": {
+      "tr": "Yakınlarla",
+      "en": "With people close to you"
+     },
+     "note": {
+      "tr": "Arkadaş durumları, Partner durumları, Aile ve gelenek baskısı, Çocuk durumları, İhanet ve sır",
+      "en": "Situations with friends, Situations with your partner, Family and pressure of tradition, Situations with children, Betrayal and secrets"
+     }
+    },
+    {
+     "type": "rules",
+     "questions": [
+      "C10-048",
+      "C10-049",
+      "C10-050",
+      "C10-051",
+      "C10-052",
+      "C10-053",
+      "C10-054",
+      "C10-055",
+      "C10-056"
+     ],
+     "label": {
+      "tr": "Toplum içinde",
+      "en": "In public"
+     },
+     "note": {
+      "tr": "Aşağılama ve hakaret, Haksız suçlanma ve kamusal eleştiri, Zıt görüşlü dostluk, Yabancıya yardım, Sevilmeyen davet, Hizmet ve alışveriş durumları",
+      "en": "Humiliation and insult, Unfair accusation and public criticism, Friendship across opposing views, Helping a stranger, An invitation you dislike, Service and shopping situations"
+     }
+    },
+    {
+     "type": "rules",
+     "questions": [
+      "C10-057",
+      "C10-058",
+      "C10-059",
+      "C10-060",
+      "C10-061",
+      "C10-062",
+      "C10-063",
+      "C10-064",
+      "C10-065",
+      "C10-066",
+      "C10-067",
+      "C10-068",
+      "C10-069",
+      "C10-070",
+      "C10-071"
+     ],
+     "label": {
+      "tr": "İş, para ve hedefler",
+      "en": "Work, money and goals"
+     },
+     "note": {
+      "tr": "Çalışan durumları, Baskı altında raporlama, Kalite ve zaman, Kendi çözümün kaybedince, Hedef için fedakârlık, Gelir ve anlam, İş ve aile çatışması, Boş zaman ve sınırsız kaynak, Riskli girişim ve şüpheli yatırım, İndirimdeki pahalı ürün, Ani değer kaybı",
+      "en": "Situations with employees, Reporting under pressure, Quality and time, When your own solution loses, Sacrifice for a goal, Income and meaning, Work against family, Free time and unlimited means, Risky venture and doubtful investment, An expensive item on sale, A sudden loss in value"
+     }
+    },
+    {
+     "type": "rules",
+     "questions": [
+      "C10-072",
+      "C10-073",
+      "C10-074",
+      "C10-075",
+      "C10-076",
+      "C10-077",
+      "C10-078",
+      "C10-079",
+      "C10-080",
+      "C10-081",
+      "C10-082",
+      "C10-083",
+      "C10-084",
+      "C10-085"
+     ],
+     "label": {
+      "tr": "Etik, sağlık ve beklenmedik olaylar",
+      "en": "Ethics, health and the unexpected"
+     },
+     "note": {
+      "tr": "Kurallar ve etik, Bağış ve acil yardım, Sağlık kararları, Yeni teknolojiyi benimseme, Beklenmedik olaylar, Geri döndürülemez iki seçenek",
+      "en": "Rules and ethics, Donations and emergency help, Health decisions, Adopting a new technology, Unexpected events, Two irreversible options"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C10-086",
+      "C10-087",
+      "C10-088",
+      "C10-089"
+     ],
+     "label": {
+      "tr": "Kendini tahmin",
+      "en": "Predicting yourself"
+     },
+     "note": {
+      "tr": "Yanlış aktarılmak, Kime hangi özel bilgi, Eski ve yeni görüş çelişkisi, Tahmini en zor üç durum",
+      "en": "Being misrepresented, Which private information to whom, Conflict between old and new views, The three situations hardest to predict"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C10",
+   "title": {
+    "tr": "Nicel eşikler",
+    "en": "Numerical thresholds"
+   },
+   "subgroups": [
+    207,
+    208,
+    209,
+    210,
+    211,
+    212,
+    213,
+    214,
+    215,
+    216
+   ],
+   "fields": [
+    {
+     "type": "distribution",
+     "questions": [
+      "C10-090",
+      "C10-091",
+      "C10-092"
+     ],
+     "label": {
+      "tr": "Değer ağırlıkları",
+      "en": "Value weights"
+     },
+     "note": {
+      "tr": "Hayat ağırlıkları, Karar ağırlıkları, Pazarlığa kapalı ve açık değerler",
+      "en": "Life weights, Decision weights, Values closed and open to trade-off"
+     }
+    },
+    {
+     "type": "range",
+     "questions": [
+      "C10-093",
+      "C10-094",
+      "C10-095",
+      "C10-096",
+      "C10-097",
+      "C10-098",
+      "C10-099",
+      "C10-100",
+      "C10-101",
+      "C10-102",
+      "C10-103",
+      "C10-104"
+     ],
+     "label": {
+      "tr": "Güven ve risk eşikleri",
+      "en": "Confidence and risk thresholds"
+     },
+     "note": {
+      "tr": "Güven eşikleri, Kontrol ve bekleme süresi, Hata toleransı, Kabul edilebilir sağlık riski, Belirtiye göre davranış, Müdahale ve yaşam uzatma değiş tokuşu",
+      "en": "Confidence thresholds, Time spent checking and waiting, Error tolerance, Acceptable health risk, Behaviour by symptom, Trade-offs for treatment and life extension"
+     }
+    },
+    {
+     "type": "range",
+     "questions": [
+      "C10-105",
+      "C10-106",
+      "C10-107",
+      "C10-108",
+      "C10-109",
+      "C10-110",
+      "C10-111",
+      "C10-112",
+      "C10-113",
+      "C10-114",
+      "C10-115"
+     ],
+     "label": {
+      "tr": "Zaman, iş ve kalite eşikleri",
+      "en": "Time, work and quality thresholds"
+     },
+     "note": {
+      "tr": "Seyahat ağırlıkları, Zamanın parası, İdeal zaman dağılımı, Çalışma saati sınırı, İş değiştirme ve gelirden vazgeçme eşikleri, Saatlik ücret, Devretme eşiği, Tamamlanma ve sapma eşikleri, Yaklaşım değiştirme eşiği",
+      "en": "Travel weights, What time is worth, Ideal allocation of time, Limit on working hours, Thresholds for changing jobs and giving up income, Hourly rate, Threshold for delegating, Thresholds for completion and deviation, Threshold for changing approach"
+     }
+    },
+    {
+     "type": "range",
+     "questions": [
+      "C10-116",
+      "C10-117",
+      "C10-118",
+      "C10-119",
+      "C10-120",
+      "C10-121",
+      "C10-122",
+      "C10-123",
+      "C10-124",
+      "C10-125",
+      "C10-126",
+      "C10-127"
+     ],
+     "label": {
+      "tr": "Para ve yardım eşikleri",
+      "en": "Money and giving thresholds"
+     },
+     "note": {
+      "tr": "Bütçe, Kayıp toleransları, Risk ve zaman tercihleri, Girişime ayrılabilecek kaynak, Kaliteye ödenen fark ve karşılaştırma, Maddi yardım sınırları, Bağış oranı, Bakım saati",
+      "en": "Budget, Loss tolerances, Risk and time preferences, Resources for a venture, Premium for quality and comparing, Limits on financial help, Share given away, Hours of care"
+     }
+    },
+    {
+     "type": "range",
+     "questions": [
+      "C10-128",
+      "C10-129",
+      "C10-130",
+      "C10-131",
+      "C10-132",
+      "C10-133",
+      "C10-134",
+      "C10-135",
+      "C10-136",
+      "C10-137",
+      "C10-138"
+     ],
+     "label": {
+      "tr": "İlişki ve konfor eşikleri",
+      "en": "Relationship and comfort thresholds"
+     },
+     "note": {
+      "tr": "Görüşmeden geçen süre, Sosyal etkinlik sınırları, Gecikme ve cevapsızlık toleransı, İkinci şans ve ihlal eşiği, Tartışma ve eleştiri eşiği, Konfor sınırları, Yalnızlık ve monotonluk sınırı, Haz yeterliliği, Gizliliğe harcanacak kaynak",
+      "en": "Time without seeing someone, Limits on social events, Tolerance for lateness and silence, Second chances and the breaking point, Thresholds for arguments and criticism, Comfort limits, Limit for solitude and monotony, Enough pleasure, Resources spent on privacy"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C10-139",
+      "C10-140",
+      "C10-141",
+      "C10-142"
+     ],
+     "label": {
+      "tr": "Eşiklerin güvenilirliği",
+      "en": "How reliable the thresholds are"
+     },
+     "note": {
+      "tr": "Değişen eşikler, Sınanmış ve tahmini eşikler, İstisnalar, Ölçülmemiş eşikte ne yapılmalı",
+      "en": "Thresholds that changed, Tested and estimated thresholds, Exceptions, What to do with an unmeasured threshold"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C11",
+   "title": {
+    "tr": "Zorluklar ve dayanıklılık",
+    "en": "Hardship and resilience"
+   },
+   "subgroups": [
+    217,
+    218,
+    219,
+    220,
+    221,
+    222,
+    223
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C11-001",
+      "C11-002",
+      "C11-003",
+      "C11-004",
+      "C11-005",
+      "C11-006",
+      "C11-007",
+      "C11-008",
+      "C11-009",
+      "C11-010"
+     ],
+     "label": {
+      "tr": "Korku ve cesaret",
+      "en": "Fear and courage"
+     },
+     "note": {
+      "tr": "En büyük korkular, Cesaret anları, Korkuya ve riske bakış",
+      "en": "Greatest fears, Moments of courage, View of fear and risk"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C11-011",
+      "C11-012",
+      "C11-013",
+      "C11-014",
+      "C11-015",
+      "C11-016",
+      "C11-017",
+      "C11-018",
+      "C11-019",
+      "C11-020",
+      "C11-021",
+      "C11-022"
+     ],
+     "label": {
+      "tr": "Başarısızlığa tepki",
+      "en": "Reaction to failure"
+     },
+     "note": {
+      "tr": "Başarısızlığa tepki, Başarısızlıktan öğrenilenler, Toparlanma ve devam etme, Yapamazsın denince, Başarıdan mı başarısızlıktan mı",
+      "en": "Reaction to failure, Lessons from failure, Recovering and persevering, When told you can't, Learning from success or failure"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C11-023",
+      "C11-024",
+      "C11-025",
+      "C11-026",
+      "C11-027",
+      "C11-028",
+      "C11-029",
+      "C11-030",
+      "C11-031",
+      "C11-032",
+      "C11-033",
+      "C11-034"
+     ],
+     "label": {
+      "tr": "Başa çıkma yolları",
+      "en": "Ways of coping"
+     },
+     "note": {
+      "tr": "Başa çıkma yöntemleri, Mizah, öfke ve destek, Kaçınılan yöntemler, Uyarı işaretleri, Kendine söylediklerin",
+      "en": "Coping methods, Humour, anger and support, Methods you avoid, Warning signs, What you tell yourself"
+     }
+    },
+    {
+     "type": "timeline",
+     "questions": [
+      "C11-035",
+      "C11-036",
+      "C11-037",
+      "C11-038",
+      "C11-039",
+      "C11-040",
+      "C11-041",
+      "C11-042",
+      "C11-043",
+      "C11-044",
+      "C11-045",
+      "C11-046",
+      "C11-047",
+      "C11-048",
+      "C11-049",
+      "C11-050"
+     ],
+     "label": {
+      "tr": "Krizler ve kayıplar",
+      "en": "Crises and losses"
+     },
+     "note": {
+      "tr": "Krizler ve dersleri, Ölümlülük ve sağlık tehdidi, Acı türleri ve yas, Biten ilişkiler, ret ve ihanet, Açıldığın zorluk, Suçluluk ve kendini affetme",
+      "en": "Crises and their lessons, Mortality and health threats, Kinds of pain and grief, Endings, rejection and betrayal, A hardship you opened up about, Guilt and self-forgiveness"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C11-051",
+      "C11-052",
+      "C11-053",
+      "C11-054",
+      "C11-055",
+      "C11-056",
+      "C11-057",
+      "C11-058",
+      "C11-059",
+      "C11-060",
+      "C11-061",
+      "C11-062",
+      "C11-063",
+      "C11-064",
+      "C11-065",
+      "C11-066",
+      "C11-067",
+      "C11-068",
+      "C11-069",
+      "C11-070",
+      "C11-071",
+      "C11-072",
+      "C11-073",
+      "C11-074",
+      "C11-075",
+      "C11-076",
+      "C11-077",
+      "C11-078",
+      "C11-079",
+      "C11-080",
+      "C11-081",
+      "C11-082",
+      "C11-083",
+      "C11-084"
+     ],
+     "label": {
+      "tr": "Belirsizlik ve dayanıklılık",
+      "en": "Uncertainty and resilience"
+     },
+     "note": {
+      "tr": "Belirsizlik ve süren zorluklar, Henüz aşılamayan zorluk, Bakış açısı ve kontrol, Kabul ve mücadele, Beklentiler ve anlam, Kendi dayanıklılığına bakış, Dayanıklılık görüşü, Zorluğun ortaya çıkardıkları, Güç ve savunmasızlık, Zorlukta tutunulanlar, Krizden büyümek",
+      "en": "Uncertainty and lasting hardship, A hardship not yet overcome, Perspective and control, Acceptance and struggle, Expectations and meaning, View of your own resilience, View of resilience, What hardship brings out, Strength and vulnerability, What you hold on to in hardship, Growing after a crisis"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C11-085",
+      "C11-086",
+      "C11-087",
+      "C11-088",
+      "C11-089",
+      "C11-090",
+      "C11-091",
+      "C11-092",
+      "C11-093",
+      "C11-094",
+      "C11-095",
+      "C11-096",
+      "C11-097"
+     ],
+     "label": {
+      "tr": "Destek kaynakları",
+      "en": "Sources of support"
+     },
+     "note": {
+      "tr": "Dış destek kaynakları, Yardım istemek, İlham veren kişiler ve hikâyeler, Başkalarına destek, Zorlukla güçlenen ilişkiler, Akılda kalan destek sözleri, Kıyaslama, eleştirmenler ve toksik davranışlar",
+      "en": "Outside support, Asking for help, Inspiring people and stories, Supporting others, Relationships strengthened by hardship, Words of support you remember, Comparison, critics and toxic behaviour"
+     }
+    }
+   ]
+  },
+  {
+   "part": "C11",
+   "title": {
+    "tr": "Benlik ve gelişim",
+    "en": "Self and growth"
+   },
+   "subgroups": [
+    224,
+    225,
+    226,
+    227,
+    228,
+    229,
+    230
+   ],
+   "fields": [
+    {
+     "type": "text",
+     "questions": [
+      "C11-098",
+      "C11-099",
+      "C11-100",
+      "C11-101",
+      "C11-102",
+      "C11-103",
+      "C11-104",
+      "C11-105",
+      "C11-106",
+      "C11-107",
+      "C11-108",
+      "C11-109",
+      "C11-110",
+      "C11-111",
+      "C11-112",
+      "C11-113",
+      "C11-114",
+      "C11-115",
+      "C11-116"
+     ],
+     "label": {
+      "tr": "Özgün benlik",
+      "en": "Authentic self"
+     },
+     "note": {
+      "tr": "Kendin olduğun anlar, Kendine sadık kalmak, İç çatışmalar, Kişilik tipi, Hayran olunan ve yeni keşfedilen özellikler, Değişen ve değişmeyen değerler, Geçmiş hâlinle karşılaşma, Seni en doğru gören kişi",
+      "en": "Moments of being yourself, Staying true to yourself, Inner conflicts, Personality type, Traits you admire and have newly found, Values that changed and stayed, Meeting your past self, The person who sees you most truly"
+     }
+    },
+    {
+     "type": "list",
+     "questions": [
+      "C11-117",
+      "C11-118",
+      "C11-119",
+      "C11-120",
+      "C11-121",
+      "C11-122",
+      "C11-123",
+      "C11-124",
+      "C11-125",
+      "C11-126",
+      "C11-127",
+      "C11-128",
+      "C11-129",
+      "C11-130",
+      "C11-131",
+      "C11-132",
+      "C11-133",
+      "C11-134",
+      "C11-135",
+      "C11-136",
+      "C11-137",
+      "C11-138"
+     ],
+     "label": {
+      "tr": "Öz farkındalık ve kalıplar",
+      "en": "Self-awareness and patterns"
+     },
+     "note": {
+      "tr": "Duygusal ihtiyaçları tanıma, Tetikleyicileri yönetme, Kalıplar ve kör noktalar, Kendine dürüstlük, Sezgi ve iç ses, Sınırlayıcı inançlar, Olumsuz düşünce ve mükemmeliyetçilik, Öz sabotaj ve kıyaslama, Tekrar öğrenilen dersler ve tekrarlanmayacak hatalar",
+      "en": "Recognising emotional needs, Managing triggers, Patterns and blind spots, Honesty with yourself, Intuition and inner voice, Limiting beliefs, Negative thinking and perfectionism, Self-sabotage and comparison, Lessons relearned and mistakes not to repeat"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C11-139",
+      "C11-140",
+      "C11-141",
+      "C11-142",
+      "C11-143",
+      "C11-144",
+      "C11-145",
+      "C11-146",
+      "C11-147",
+      "C11-148",
+      "C11-149",
+      "C11-150",
+      "C11-151",
+      "C11-152",
+      "C11-153",
+      "C11-154"
+     ],
+     "label": {
+      "tr": "Öz şefkat ve öz bakım",
+      "en": "Self-compassion and self-care"
+     },
+     "note": {
+      "tr": "Öz şefkat, Övgü ve onay, Güven ve eleştiriye dayanıklılık, Gurur ve moral kaynakları, Öz bakım pratikleri, Sınır koyma anları",
+      "en": "Self-compassion, Praise and approval, Confidence and resilience to criticism, Sources of pride and morale, Self-care practices, Moments of setting boundaries"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C11-155",
+      "C11-156",
+      "C11-157",
+      "C11-158",
+      "C11-159",
+      "C11-160",
+      "C11-161",
+      "C11-162",
+      "C11-163",
+      "C11-164",
+      "C11-165",
+      "C11-166",
+      "C11-167",
+      "C11-168",
+      "C11-169",
+      "C11-170",
+      "C11-171",
+      "C11-172",
+      "C11-173",
+      "C11-174",
+      "C11-175",
+      "C11-176",
+      "C11-177",
+      "C11-178",
+      "C11-179",
+      "C11-180",
+      "C11-181",
+      "C11-182"
+     ],
+     "label": {
+      "tr": "Geri bildirim ve gelişim",
+      "en": "Feedback and growth"
+     },
+     "note": {
+      "tr": "Geri bildirimi değerlendirme, Etkileyen kitaplar ve kişiler, Değişimi çevreye taşımak, Çevrenin gelişime etkisi, Kendini keşfe bakış, Gelişimin dönüm noktaları, Şu anki dönüşüm, Kabul ve gelişim dengesi, Alışkanlıklar, Gelişimi izleme, Misyon, merak ve akış",
+      "en": "Weighing feedback, Influential books and people, Carrying change to those around you, How your surroundings affect growth, View of self-discovery, Turning points in growth, The current transformation, Balancing acceptance and growth, Habits, Tracking growth, Mission, curiosity and flow"
+     }
+    },
+    {
+     "type": "text",
+     "questions": [
+      "C11-183",
+      "C11-184",
+      "C11-185",
+      "C11-186",
+      "C11-187"
+     ],
+     "label": {
+      "tr": "Amaç ve gelecekteki sen",
+      "en": "Purpose and your future self"
+     },
+     "note": {
+      "tr": "Gerçek tutku ve amaç, Aşılan hayaller, Gelecekteki sen",
+      "en": "True passion and purpose, Dreams outgrown, Your future self"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -87,7 +87,8 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 | `reasoning_effort` | `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Applied only if the model supports it. |
 | `max_completion_tokens`, `max_tokens` | Caps the length of each model response, up to the app's limit of 8,192 tokens. |
 | `temperature` (0–2), `top_p` (0–1), `presence_penalty` and `frequency_penalty` (−2–2), `seed`, `stop` (up to 4), `logit_bias` | Passed to the model. If the model refuses one of them, the request is retried once without them. |
-| `tools`, `parallel_tool_calls`, `user`, `metadata`, `store` | Ignored. The clone runs its own tools inside BlackShard. |
+| `user` | The name of the person talking. Records the clone keeps from the request belong to them, and only records that are theirs or anonymous are visible. Without it, the name saved with the key is used (see `speaker_set` below); with neither, the request is anonymous. |
+| `tools`, `parallel_tool_calls`, `metadata`, `store` | Ignored. The clone runs its own tools inside BlackShard. |
 | `n` other than 1, `logprobs`, `top_logprobs`, `response_format` other than text | Refused with `400 unsupported_parameter`. |
 
 Tools enabled or disabled under **Chat settings → Tools** apply to API requests too. A request can turn tools off, but it can never turn on a tool that is off in the app.
@@ -132,13 +133,18 @@ The clone works the same way as in the app: it searches its memory, may look at 
 | Kind | Name | Contents |
 |---|---|---|
 | Instructions | Sent on `initialize` | The person's identity and how to use the memory, depending on the [mode](#modes). |
-| Tool | `become_persona` | The full identity and the rules for speaking as the person: the same system prompt the app's chat uses. Read-only. |
+| Tool | `become_persona` | The full identity and the rules for speaking as the person: the same system prompt the app's chat uses, identity card included. Read-only. |
+| Tool | `read_instructions` | Only in the *tells about the person* mode: the server instructions in full, identity card included. Read-only. |
 | Tools | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Search the written memory (answers, memories, writings, experiences). They work only on the person's own indices. |
 | Tools | `search_photos`, `view_photos` | Find photos by what they show and look at them. |
+| Tools | `memory_search`, `memory_list`, `memory_read` | Read the clone's agent memory: summaries of its conversations and the memories it saved, after the engram. |
+| Tools | `memory_store`, `memory_update`, `memory_delete` | Save, rewrite and forget memories in the agent memory. Conversation summaries and the engram can't be changed. |
+| Tool | `speaker_set` | Records who is using this key; the clone's memories tied to that person then become visible, and new ones belong to them. The name is saved with the key, shown on its card under Chat settings → API & MCP where it can be removed, and forgotten when the key is revoked. The same name applies to API requests through that key that have no `user` field. |
+| Tools | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_view` | Read the documents and images people showed the clone in its conversations. |
 | Prompt | `persona` | "Talk to …": the full identity as a message, for clients that support prompts. |
 | Resources | `blackshard://persona`, `blackshard://profile` | The full identity as Markdown, and basic facts as JSON. |
 
-Everything is read-only. The memory tools that could list other users' indices are not offered.
+The engram is read-only; only the agent memory tools write, and only to the agent memory. The agent memory and document tools follow **Chat settings → Tools**. The memory tools that could list other users' indices are not offered.
 
 ### Modes
 
@@ -146,6 +152,8 @@ Everything is read-only. The memory tools that could list other users' indices a
 - **Tells about the person.** The connected AI stays itself and answers questions about the person in the third person, writes about them and finds their memories and photos. The instructions carry the same research rules as the chat prompt. It becomes the person only when the user asks, by calling `become_persona`.
 
 Clients that don't show server instructions to their model still get everything through `become_persona`, whose description asks the model to call it before speaking as the person.
+
+Some clients cut long server instructions short; Claude Code, for example, keeps only about the first 2,000 characters. The first lines of the instructions therefore name the tool that returns them in full (`become_persona` or `read_instructions`), and a test keeps that sentence inside the first 2,000 characters in both languages. With an identity card, the full text runs to tens of thousands of tokens. Both tools ask Claude Code for room through `_meta["anthropic/maxResultSizeChars"]`; if a client still cuts the result short, raise its limit, for Claude Code with the `MAX_MCP_OUTPUT_TOKENS` environment variable (for example `MAX_MCP_OUTPUT_TOKENS=60000`).
 
 ### Connecting clients
 
@@ -199,7 +207,7 @@ Messages are written in the app's current language.
 - Keys are 192-bit random values. Only their SHA-256 fingerprints are stored, in the user's database, and they are compared in constant time. Keys can expire and carry a request limit.
 - The MCP server refuses browser requests from other sites, and accepts only local host names unless local network access is on.
 - The server serves only the signed-in user's clone and stops when that user signs out.
-- Requests cannot change BlackShard's settings, entries or chats; they only produce answers. Tools you have turned on, such as your own MCP servers, can be used by the clone during a request, exactly as in the app's chat. Send `tool_choice: "none"` or turn a tool off in the app to prevent that.
+- Requests cannot change BlackShard's settings, entries or chats; they only produce answers. The one exception is the agent memory, where the clone saves, rewrites and forgets its own memories; turn **Agent memory** off under Chat settings → Tools to prevent that. Tools you have turned on, such as your own MCP servers, can be used by the clone during a request, exactly as in the app's chat. Send `tool_choice: "none"` or turn a tool off in the app to prevent that.
 - With local network access on, anyone on the network who has a key can talk to your clone. Turn it on only on networks you trust, and revoke keys you no longer use.
 
 ## Using it from code

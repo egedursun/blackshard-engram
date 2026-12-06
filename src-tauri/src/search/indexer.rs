@@ -67,13 +67,19 @@ fn origin(transcribed_at: Option<i64>, edited: bool) -> &'static str {
     }
 }
 
-fn event_date(value: &str) -> Option<(String, i64)> {
-    let year: i64 = value.get(0..4)?.parse().ok()?;
+fn written_span(value: &str) -> Option<(String, String, &'static str)> {
     match value.len() {
-        10 => Some((value.to_string(), year)),
-        4 => Some((format!("{value}-01-01"), year)),
+        10 if crate::memory::is_valid_date(value) => Some((value.to_string(), value.to_string(), "day")),
+        4 if value.bytes().all(|b| b.is_ascii_digit()) => Some((format!("{value}-01-01"), format!("{value}-12-31"), "year")),
         _ => None,
     }
+}
+
+fn insert_event(meta: &mut Map<String, Value>, from: &str, to: &str, precision: &str) {
+    meta.insert("event_date".into(), json!(from));
+    meta.insert("event_end".into(), json!(to));
+    meta.insert("event_year".into(), json!(crate::memory::years_between(from, to)));
+    meta.insert("event_precision".into(), json!(precision));
 }
 
 pub fn collect(data: &UserData, lang: Lang) -> AppResult<Vec<Record>> {
@@ -101,13 +107,10 @@ pub fn collect(data: &UserData, lang: Lang) -> AppResult<Vec<Record>> {
             continue;
         }
         let mut meta = Map::new();
-        if let Some((date, year)) = event_date(&row.memory_date) {
-            meta.insert("event_date".into(), json!(date));
-            meta.insert("event_year".into(), json!(year));
-        }
+        insert_event(&mut meta, &row.date_from, &row.date_to, crate::memory::precision_of(&row.date_spec).as_str());
         meta.insert("origin".into(), json!(origin(row.transcribed_at, row.edited_text.is_some())));
         meta.insert("updated_at".into(), json!(row.updated_at));
-        out.push(finish(lang, "memory", row.memory_date.clone(), meta, text));
+        out.push(finish(lang, "memory", row.id.clone(), meta, text));
     }
     for row in crate::writing::list(&conn)? {
         let text = row.body.trim().to_string();
@@ -125,9 +128,8 @@ pub fn collect(data: &UserData, lang: Lang) -> AppResult<Vec<Record>> {
         if let Some(source) = row.source_name.as_deref() {
             meta.insert("writing_source".into(), json!(source));
         }
-        if let Some((date, year)) = row.written_on.as_deref().and_then(event_date) {
-            meta.insert("event_date".into(), json!(date));
-            meta.insert("event_year".into(), json!(year));
+        if let Some((from, to, precision)) = row.written_on.as_deref().and_then(written_span) {
+            insert_event(&mut meta, &from, &to, precision);
         }
         meta.insert("origin".into(), json!("written"));
         meta.insert("updated_at".into(), json!(row.updated_at));
@@ -138,9 +140,8 @@ pub fn collect(data: &UserData, lang: Lang) -> AppResult<Vec<Record>> {
             continue;
         }
         let mut meta = Map::new();
-        if let Some((date, year)) = event_date(&row.occurred_on) {
-            meta.insert("event_date".into(), json!(date));
-            meta.insert("event_year".into(), json!(year));
+        if let Some((from, to, precision)) = written_span(&row.occurred_on) {
+            insert_event(&mut meta, &from, &to, precision);
         }
         if let Some(time) = &row.start_time {
             meta.insert("event_time".into(), json!(time));
@@ -360,7 +361,7 @@ async fn ensure_index(client: &Client, data: &UserData, lang: Lang) -> AppResult
     let free = client.alias_targets(&alias).await?.into_iter().all(|t| t == target);
     client.create_index(&target, free.then_some(alias.as_str()), lang).await?;
     let conn = data.conn()?;
-    db::clear_index_state(&conn, false)?;
+    db::clear_index_state(&conn, db::IndexState::Engram, false)?;
     db::set_setting(&conn, INDEX_SETTING, &target)?;
     Ok(target)
 }
@@ -387,7 +388,7 @@ pub async fn sync(client: &Client, data: &Arc<UserData>, progress: &(dyn Fn(usiz
     let source = Arc::clone(data);
     let (records, state) = tokio::task::spawn_blocking(move || -> AppResult<_> {
         let records = collect(&source, lang)?;
-        let state = db::load_index_state(&*source.conn()?)?;
+        let state: HashMap<String, db::IndexedRecord> = db::load_index_state(&*source.conn()?, db::IndexState::Engram)?.into_iter().filter(|(key, _)| !key.starts_with("photo:")).collect();
         Ok((records, state))
     })
     .await
@@ -465,7 +466,7 @@ pub async fn sync(client: &Client, data: &Arc<UserData>, progress: &(dyn Fn(usiz
             if bad.contains(key) {
                 failed += 1;
             } else {
-                db::forget_indexed(&conn, key)?;
+                db::forget_indexed(&conn, db::IndexState::Engram, key)?;
             }
         }
     }
@@ -502,7 +503,7 @@ async fn flush(client: &Client, lines: &mut String, pending: &mut Vec<(String, S
             failures += 1;
             continue;
         }
-        db::record_indexed(&conn, &key, &hash, count as i64, now)?;
+        db::record_indexed(&conn, db::IndexState::Engram, &key, &hash, count as i64, now)?;
     }
     Ok((failures, bad))
 }

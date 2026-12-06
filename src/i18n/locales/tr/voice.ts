@@ -40,7 +40,7 @@ export const voice = {
   source: {
     recording: "Metin okunarak kaydedildi",
     answer: (id: string) => `${id} sorusunun cevabından alındı`,
-    memory: (date: string) => `${date} tarihli anıdan alındı`,
+    memory: (when: string) => (when ? `Anından alındı (${when})` : "Anılarından birinden alındı"),
     range: (start: string, end: string, total: string) => `kaydın ${start}–${end} aralığı kullanıldı (toplam ${total})`,
   },
   errors: {

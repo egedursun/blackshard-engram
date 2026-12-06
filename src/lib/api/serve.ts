@@ -22,6 +22,7 @@ export interface ServeKey extends ServeKeyLimits {
   hint: string;
   createdAt: number;
   lastUsedAt: number | null;
+  speaker: string | null;
 }
 
 export interface ServeCreatedKey {
@@ -55,5 +56,6 @@ export const serveApi = {
   serveKeyCreate: (name: string, limits: ServeKeyLimits) => call<ServeCreatedKey>("serve_key_create", { name, limits }),
   serveKeyUpdate: (id: string, limits: ServeKeyLimits) => call<ServeKey>("serve_key_update", { id, limits }),
   serveKeyRevoke: (id: string) => call<ServeKey[]>("serve_key_revoke", { id }),
+  serveKeyForgetSpeaker: (id: string) => call<ServeKey[]>("serve_key_forget_speaker", { id }),
   onServeStatus: (handler: () => void) => subscribe<unknown>("serve://status", () => handler()),
 };

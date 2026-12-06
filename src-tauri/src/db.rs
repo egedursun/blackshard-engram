@@ -481,6 +481,91 @@ const MIGRATIONS: &[(i64, &str)] = &[
     );
     ",
 ),
+(
+    21,
+    "
+    CREATE TABLE memories_v3 (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        date_spec       TEXT    NOT NULL CHECK (length(date_spec) BETWEEN 4 AND 24),
+        date_from       TEXT    NOT NULL CHECK (length(date_from) = 10 AND date_from GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        date_to         TEXT    NOT NULL CHECK (length(date_to) = 10 AND date_to GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date_to >= date_from),
+        audio_file      TEXT,
+        duration_ms     INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+        raw_text        TEXT,
+        edited_text     TEXT,
+        transcribed_at  INTEGER,
+        edited_at       INTEGER,
+        transcription_ms INTEGER,
+        word_count      INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        CHECK (edited_text IS NULL OR raw_text IS NOT NULL),
+        CHECK (transcribed_at IS NULL OR raw_text IS NOT NULL),
+        CHECK (audio_file IS NOT NULL OR raw_text IS NOT NULL)
+    );
+    INSERT INTO memories_v3 (id, date_spec, date_from, date_to, audio_file, duration_ms, raw_text, edited_text,
+            transcribed_at, edited_at, transcription_ms, word_count, created_at, updated_at)
+        SELECT lower(hex(randomblob(16))), memory_date, memory_date, memory_date, audio_file, duration_ms, raw_text, edited_text,
+            transcribed_at, edited_at, transcription_ms, word_count, created_at, updated_at FROM memories;
+    DELETE FROM photos WHERE owner_kind = 'memory' AND owner_key NOT IN (SELECT date_spec FROM memories_v3);
+    UPDATE photos SET owner_key = (SELECT id FROM memories_v3 WHERE date_spec = photos.owner_key) WHERE owner_kind = 'memory';
+    UPDATE voice_clone SET source_key = (SELECT id FROM memories_v3 WHERE date_spec = voice_clone.source_key) WHERE source_kind = 'memory';
+    DROP TABLE memories;
+    ALTER TABLE memories_v3 RENAME TO memories;
+    CREATE INDEX idx_memories_when ON memories(date_from, date_to);
+    ",
+),
+(
+    22,
+    "
+    ALTER TABLE chat_sessions ADD COLUMN speaker TEXT CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80);
+    ALTER TABLE chat_sessions ADD COLUMN speaker_source TEXT CHECK (speaker_source IS NULL OR speaker_source IN ('user', 'agent'));
+    CREATE TABLE agent_memory (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        kind            TEXT    NOT NULL CHECK (kind IN ('summary', 'note', 'document', 'image')),
+        session_id      TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker         TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key     TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source          TEXT    NOT NULL CHECK (source IN ('auto', 'chat', 'api', 'mcp')),
+        title           TEXT    CHECK (title IS NULL OR length(title) <= 200),
+        content         TEXT    NOT NULL,
+        file_name       TEXT    UNIQUE,
+        mime            TEXT,
+        byte_size       INTEGER NOT NULL DEFAULT 0 CHECK (byte_size >= 0),
+        chars           INTEGER NOT NULL DEFAULT 0 CHECK (chars >= 0),
+        message_count   INTEGER NOT NULL DEFAULT 0 CHECK (message_count >= 0),
+        covered_seq     INTEGER NOT NULL DEFAULT 0,
+        started_at      INTEGER,
+        last_message_at INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL)),
+        CHECK (kind IN ('document', 'image') OR length(content) BETWEEN 1 AND 20000),
+        CHECK (kind NOT IN ('document', 'image') OR file_name IS NOT NULL)
+    );
+    CREATE UNIQUE INDEX idx_agent_memory_summary ON agent_memory(session_id) WHERE kind = 'summary';
+    CREATE INDEX idx_agent_memory_kind ON agent_memory(kind, updated_at);
+    CREATE INDEX idx_agent_memory_session ON agent_memory(session_id);
+    CREATE TABLE agent_image_ai (
+        photo_id       TEXT    PRIMARY KEY NOT NULL REFERENCES agent_memory(id) ON DELETE CASCADE,
+        embed_model    TEXT,
+        embedding      BLOB    CHECK (embedding IS NULL OR length(embedding) = 3072),
+        embedded_at    INTEGER,
+        caption_model  TEXT,
+        ai_caption     TEXT    CHECK (ai_caption IS NULL OR length(ai_caption) BETWEEN 1 AND 4000),
+        captioned_at   INTEGER,
+        failures       INTEGER NOT NULL DEFAULT 0,
+        last_error     TEXT,
+        embed_failures INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE agent_index_state (
+        record_key    TEXT    PRIMARY KEY NOT NULL CHECK (length(record_key) BETWEEN 3 AND 64),
+        content_hash  TEXT    NOT NULL CHECK (length(content_hash) = 64),
+        chunk_count   INTEGER NOT NULL CHECK (chunk_count >= 1),
+        indexed_at    INTEGER NOT NULL
+    );
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
@@ -796,7 +881,7 @@ pub fn insert_photo(conn: &Connection, file: &PhotoFile<'_>, owner_kind: &str, o
            AND EXISTS (
              SELECT 1 FROM answers WHERE ?2 = 'answer' AND question_id = ?3
              UNION ALL
-             SELECT 1 FROM memories WHERE ?2 = 'memory' AND memory_date = ?3
+             SELECT 1 FROM memories WHERE ?2 = 'memory' AND id = ?3
              UNION ALL
              SELECT 1 FROM writings WHERE ?2 = 'writing' AND id = ?3
              UNION ALL
@@ -874,32 +959,54 @@ pub struct IndexedRecord {
     pub chunk_count: i64,
 }
 
-pub fn load_index_state(conn: &Connection) -> AppResult<std::collections::HashMap<String, IndexedRecord>> {
-    let mut stmt = conn.prepare("SELECT record_key, content_hash, chunk_count FROM search_index_state")?;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IndexState {
+    Engram,
+    Agent,
+}
+
+impl IndexState {
+    fn table(self) -> &'static str {
+        match self {
+            IndexState::Engram => "search_index_state",
+            IndexState::Agent => "agent_index_state",
+        }
+    }
+
+    fn image_prefix(self) -> &'static str {
+        match self {
+            IndexState::Engram => "photo:%",
+            IndexState::Agent => "image:%",
+        }
+    }
+}
+
+pub fn load_index_state(conn: &Connection, state: IndexState) -> AppResult<std::collections::HashMap<String, IndexedRecord>> {
+    let mut stmt = conn.prepare(&format!("SELECT record_key, content_hash, chunk_count FROM {}", state.table()))?;
     let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, IndexedRecord { content_hash: r.get(1)?, chunk_count: r.get(2)? })))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-pub fn record_indexed(conn: &Connection, key: &str, hash: &str, chunks: i64, now_ms: i64) -> AppResult<()> {
+pub fn record_indexed(conn: &Connection, state: IndexState, key: &str, hash: &str, chunks: i64, now_ms: i64) -> AppResult<()> {
     conn.execute(
-        "INSERT INTO search_index_state (record_key, content_hash, chunk_count, indexed_at) VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT(record_key) DO UPDATE SET content_hash = excluded.content_hash, chunk_count = excluded.chunk_count, indexed_at = excluded.indexed_at",
+        &format!(
+            "INSERT INTO {} (record_key, content_hash, chunk_count, indexed_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(record_key) DO UPDATE SET content_hash = excluded.content_hash, chunk_count = excluded.chunk_count, indexed_at = excluded.indexed_at",
+            state.table()
+        ),
         params![key, hash, chunks, now_ms],
     )?;
     Ok(())
 }
 
-pub fn forget_indexed(conn: &Connection, key: &str) -> AppResult<()> {
-    conn.execute("DELETE FROM search_index_state WHERE record_key = ?1", params![key])?;
+pub fn forget_indexed(conn: &Connection, state: IndexState, key: &str) -> AppResult<()> {
+    conn.execute(&format!("DELETE FROM {} WHERE record_key = ?1", state.table()), params![key])?;
     Ok(())
 }
 
-pub fn clear_index_state(conn: &Connection, photos: bool) -> AppResult<()> {
-    if photos {
-        conn.execute("DELETE FROM search_index_state WHERE record_key LIKE 'photo:%'", [])?;
-    } else {
-        conn.execute("DELETE FROM search_index_state WHERE record_key NOT LIKE 'photo:%'", [])?;
-    }
+pub fn clear_index_state(conn: &Connection, state: IndexState, images: bool) -> AppResult<()> {
+    let op = if images { "LIKE" } else { "NOT LIKE" };
+    conn.execute(&format!("DELETE FROM {} WHERE record_key {op} ?1", state.table()), params![state.image_prefix()])?;
     Ok(())
 }
 
@@ -913,8 +1020,23 @@ pub struct PhotoAi {
     pub embed_failures: i64,
 }
 
-pub fn load_photo_ai(conn: &Connection) -> AppResult<std::collections::HashMap<String, PhotoAi>> {
-    let mut stmt = conn.prepare("SELECT photo_id, embed_model, embedding, caption_model, ai_caption, failures, embed_failures FROM photo_ai")?;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AiTable {
+    Photos,
+    Agent,
+}
+
+impl AiTable {
+    fn name(self) -> &'static str {
+        match self {
+            AiTable::Photos => "photo_ai",
+            AiTable::Agent => "agent_image_ai",
+        }
+    }
+}
+
+pub fn load_photo_ai(conn: &Connection, table: AiTable) -> AppResult<std::collections::HashMap<String, PhotoAi>> {
+    let mut stmt = conn.prepare(&format!("SELECT photo_id, embed_model, embedding, caption_model, ai_caption, failures, embed_failures FROM {}", table.name()))?;
     let rows = stmt.query_map([], |r| {
         Ok((
             r.get::<_, String>(0)?,
@@ -931,46 +1053,58 @@ pub fn load_photo_ai(conn: &Connection) -> AppResult<std::collections::HashMap<S
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-pub fn get_photo_caption(conn: &Connection, photo_id: &str, model: &str) -> AppResult<Option<String>> {
+pub fn get_photo_caption(conn: &Connection, table: AiTable, photo_id: &str, model: &str) -> AppResult<Option<String>> {
     Ok(conn
-        .query_row("SELECT ai_caption FROM photo_ai WHERE photo_id = ?1 AND caption_model = ?2", params![photo_id, model], |r| r.get(0))
+        .query_row(&format!("SELECT ai_caption FROM {} WHERE photo_id = ?1 AND caption_model = ?2", table.name()), params![photo_id, model], |r| r.get(0))
         .optional()?
         .flatten())
 }
 
-pub fn save_photo_embedding(conn: &Connection, photo_id: &str, model: &str, blob: &[u8], now_ms: i64) -> AppResult<()> {
+pub fn save_photo_embedding(conn: &Connection, table: AiTable, photo_id: &str, model: &str, blob: &[u8], now_ms: i64) -> AppResult<()> {
     conn.execute(
-        "INSERT INTO photo_ai (photo_id, embed_model, embedding, embedded_at) VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT(photo_id) DO UPDATE SET embed_model = excluded.embed_model, embedding = excluded.embedding,
-           embedded_at = excluded.embedded_at, embed_failures = 0",
+        &format!(
+            "INSERT INTO {} (photo_id, embed_model, embedding, embedded_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(photo_id) DO UPDATE SET embed_model = excluded.embed_model, embedding = excluded.embedding,
+               embedded_at = excluded.embedded_at, embed_failures = 0",
+            table.name()
+        ),
         params![photo_id, model, blob, now_ms],
     )?;
     Ok(())
 }
 
-pub fn save_photo_caption(conn: &Connection, photo_id: &str, model: &str, caption: &str, now_ms: i64) -> AppResult<()> {
+pub fn save_photo_caption(conn: &Connection, table: AiTable, photo_id: &str, model: &str, caption: &str, now_ms: i64) -> AppResult<()> {
     conn.execute(
-        "INSERT INTO photo_ai (photo_id, caption_model, ai_caption, captioned_at) VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT(photo_id) DO UPDATE SET caption_model = excluded.caption_model, ai_caption = excluded.ai_caption,
-           captioned_at = excluded.captioned_at, failures = 0, last_error = NULL",
+        &format!(
+            "INSERT INTO {} (photo_id, caption_model, ai_caption, captioned_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(photo_id) DO UPDATE SET caption_model = excluded.caption_model, ai_caption = excluded.ai_caption,
+               captioned_at = excluded.captioned_at, failures = 0, last_error = NULL",
+            table.name()
+        ),
         params![photo_id, model, caption, now_ms],
     )?;
     Ok(())
 }
 
-pub fn record_caption_failure(conn: &Connection, photo_id: &str, error: &str) -> AppResult<()> {
+pub fn record_caption_failure(conn: &Connection, table: AiTable, photo_id: &str, error: &str) -> AppResult<()> {
     conn.execute(
-        "INSERT INTO photo_ai (photo_id, failures, last_error) VALUES (?1, 1, ?2)
-         ON CONFLICT(photo_id) DO UPDATE SET failures = failures + 1, last_error = excluded.last_error",
+        &format!(
+            "INSERT INTO {} (photo_id, failures, last_error) VALUES (?1, 1, ?2)
+             ON CONFLICT(photo_id) DO UPDATE SET failures = failures + 1, last_error = excluded.last_error",
+            table.name()
+        ),
         params![photo_id, error],
     )?;
     Ok(())
 }
 
-pub fn record_embed_failure(conn: &Connection, photo_id: &str, error: &str) -> AppResult<()> {
+pub fn record_embed_failure(conn: &Connection, table: AiTable, photo_id: &str, error: &str) -> AppResult<()> {
     conn.execute(
-        "INSERT INTO photo_ai (photo_id, embed_failures, last_error) VALUES (?1, 1, ?2)
-         ON CONFLICT(photo_id) DO UPDATE SET embed_failures = embed_failures + 1, last_error = excluded.last_error",
+        &format!(
+            "INSERT INTO {} (photo_id, embed_failures, last_error) VALUES (?1, 1, ?2)
+             ON CONFLICT(photo_id) DO UPDATE SET embed_failures = embed_failures + 1, last_error = excluded.last_error",
+            table.name()
+        ),
         params![photo_id, error],
     )?;
     Ok(())
@@ -1036,8 +1170,11 @@ mod tests {
         assert!(insert_photo(&conn, &file(0, "x.jpg"), "answer", "C09-999", 5, 8).is_err());
         assert!(insert_photo(&conn, &file(1, "y.jpg"), "answer", "C01-002", 5, 8).is_ok());
 
-        memory::set_manual_text(&conn, "2020-05-05", "anı", 1, 9).unwrap();
-        assert!(insert_photo(&conn, &file(2, "z.jpg"), "memory", "2020-05-05", 5, 9).is_ok());
+        let memory_id = "e".repeat(32);
+        let when = memory::resolve("2020-05", Some("1990-01-01")).unwrap();
+        memory::set_manual_text(&conn, &memory_id, &when, "anı", 1, 9).unwrap();
+        assert!(insert_photo(&conn, &file(2, "z.jpg"), "memory", "2020-05", 5, 9).is_err());
+        assert!(insert_photo(&conn, &file(2, "z.jpg"), "memory", &memory_id, 5, 9).is_ok());
         let standalone = insert_standalone_photo(&conn, &file(3, "s.jpg"), Some("Deniz"), Some("2019-07-01"), 10).unwrap();
         assert_eq!(standalone.owner_kind, "standalone");
         assert_eq!(standalone.owner_key, "d".repeat(32));
@@ -1049,4 +1186,33 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    #[test]
+    fn day_keyed_memories_move_to_ids_with_their_links() {
+        let dir = std::env::temp_dir().join(format!("bs-db-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let conn = connect(&dir.join("t.db")).unwrap();
+        let before: Vec<(i64, &str)> = MIGRATIONS.iter().copied().filter(|m| m.0 <= 20).collect();
+        migrate(&conn, &before).unwrap();
+        conn.execute_batch(
+            "INSERT INTO memories (memory_date, audio_file, duration_ms, raw_text, created_at, updated_at) VALUES ('2015-03-12', 'm.wav', 5, 'deniz', 1, 2);
+             INSERT INTO memories (memory_date, audio_file, duration_ms, raw_text, created_at, updated_at) VALUES ('2016-01-01', NULL, 0, 'yılbaşı', 3, 4);
+             INSERT INTO photos (id, owner_kind, owner_key, file_name, mime, byte_size, position, created_at, updated_at)
+               VALUES ('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'memory', '2015-03-12', 'a.jpg', 'image/jpeg', 1, 0, 1, 1),
+                      ('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'memory', '1999-09-09', 'b.jpg', 'image/jpeg', 1, 0, 1, 1);
+             INSERT INTO voice_clone (id, reference_text, duration_ms, source_kind, source_key, created_at) VALUES (1, 'ses', 10, 'memory', '2015-03-12', 1);",
+        )
+        .unwrap();
+        migrate(&conn, MIGRATIONS).unwrap();
+        let rows = memory::list_memories(&conn).unwrap();
+        assert_eq!(rows.len(), 2);
+        let first = rows.iter().find(|m| m.date_spec == "2015-03-12").unwrap();
+        assert_eq!((first.date_from.as_str(), first.date_to.as_str(), first.raw_text.as_deref()), ("2015-03-12", "2015-03-12", Some("deniz")));
+        assert!(crate::profiles::is_valid_id(&first.id));
+        let owners: Vec<String> = list_photos(&conn).unwrap().into_iter().map(|p| p.owner_key).collect();
+        assert_eq!(owners, vec![first.id.clone()], "fotoğraf yeni kimliğe bağlanmalı, sahipsiz olan düşmeli");
+        let source: Option<String> = conn.query_row("SELECT source_key FROM voice_clone", [], |r| r.get(0)).unwrap();
+        assert_eq!(source.as_deref(), Some(first.id.as_str()));
+        drop(conn);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

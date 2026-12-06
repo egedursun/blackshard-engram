@@ -93,7 +93,7 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     api
-      .onChatSession((updated) => setSessions((list) => list.map((s) => (s.id === updated.id ? { ...s, title: updated.title } : s))))
+      .onChatSession((updated) => setSessions((list) => list.map((s) => (s.id === updated.id ? { ...s, ...updated } : s))))
       .then((fn) => {
         if (cancelled) fn();
         else unlisten = fn;
@@ -199,6 +199,25 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
     [fail, refreshSessions],
   );
 
+  const setSpeaker = useCallback(
+    async (id: string | null, speaker: string | null): Promise<boolean> => {
+      const sid = id ?? (await createSession());
+      if (!sid) return false;
+      const name = speaker?.trim().replace(/\s+/g, " ") || null;
+      setSessions((list) => list.map((s) => (s.id === sid ? { ...s, speaker: name, speakerSource: name ? "user" : null } : s)));
+      try {
+        const updated = await api.setChatSpeaker(sid, name);
+        setSessions((list) => list.map((s) => (s.id === sid ? { ...s, ...updated } : s)));
+        return true;
+      } catch (err) {
+        fail(err);
+        void refreshSessions();
+        return false;
+      }
+    },
+    [createSession, fail, refreshSessions],
+  );
+
   const remove = useCallback(
     async (target: ChatSession) => {
       try {
@@ -234,6 +253,7 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
     retry,
     stop,
     rename,
+    setSpeaker,
     remove,
     setAudioFile,
   };

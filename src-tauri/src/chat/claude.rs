@@ -91,13 +91,12 @@ pub fn title_prompt() -> String {
     crate::t!("ai.chat.title_prompt")
 }
 
-pub async fn quick_title(exe: &Path, cwd: &Path, model: &str, first_message: &str) -> Option<String> {
-    let excerpt: String = first_message.chars().take(2000).collect();
+pub async fn quick_complete(exe: &Path, cwd: &Path, model: &str, system: &str, input: &str, timeout: Duration) -> Option<String> {
     let mut command = Command::new(exe);
     command
         .args(["-p", "--output-format", "json", "--model", model, "--effort", "low", "--max-turns", "1"])
         .args(["--tools", "", "--strict-mcp-config", "--setting-sources", "local", "--no-session-persistence"])
-        .args(["--system-prompt", &title_prompt()])
+        .args(["--system-prompt", system])
         .current_dir(cwd)
         .env_remove("ANTHROPIC_API_KEY")
         .stdin(Stdio::piped())
@@ -107,15 +106,21 @@ pub async fn quick_title(exe: &Path, cwd: &Path, model: &str, first_message: &st
     hide(&mut command);
     let mut child = command.spawn().ok()?;
     if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(crate::t!("ai.chat.title_input", text = excerpt).as_bytes()).await;
+        let _ = stdin.write_all(input.as_bytes()).await;
         let _ = stdin.shutdown().await;
     }
-    let output = tokio::time::timeout(Duration::from_secs(60), child.wait_with_output()).await.ok()?.ok()?;
+    let output = tokio::time::timeout(timeout, child.wait_with_output()).await.ok()?.ok()?;
     let parsed: Value = serde_json::from_slice(&output.stdout).ok()?;
     if parsed.get("is_error").and_then(Value::as_bool).unwrap_or(false) {
         return None;
     }
-    clean_title(parsed.get("result").and_then(Value::as_str)?)
+    parsed.get("result").and_then(Value::as_str).map(str::to_string)
+}
+
+pub async fn quick_title(exe: &Path, cwd: &Path, model: &str, first_message: &str) -> Option<String> {
+    let excerpt: String = first_message.chars().take(2000).collect();
+    let raw = quick_complete(exe, cwd, model, &title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
+    clean_title(&raw)
 }
 
 pub fn clean_title(raw: &str) -> Option<String> {
@@ -215,6 +220,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     command
         .current_dir(&spec.cwd)
         .env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")
+        .env("MAX_MCP_OUTPUT_TOKENS", super::tool_output_tokens(spec.context_tokens).to_string())
         .env_remove("ANTHROPIC_API_KEY")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

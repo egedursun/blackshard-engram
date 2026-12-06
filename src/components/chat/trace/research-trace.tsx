@@ -6,6 +6,7 @@ import type { ChatNoteBlock, ChatToolBlock, Photo } from "@/lib/api";
 import type { ToolLabel } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
 import { ToolCard } from "@/components/chat/trace/tool-card";
+import { isAgentTool, isDocumentTool } from "@/components/chat/trace/tool-describe";
 
 export function ResearchTrace({ blocks: all, photos, live, labelFor }: { blocks: (ChatToolBlock | ChatNoteBlock)[]; photos: Map<string, Photo>; live: boolean; labelFor?: (name: string) => ToolLabel | null }) {
   const [open, setOpen] = useState(false);
@@ -17,12 +18,14 @@ export function ResearchTrace({ blocks: all, photos, live, labelFor }: { blocks:
   const searches = blocks.filter((b) => b.name === "SearchIndexTool" || b.name === "MsearchTool").length;
   const looked = blocks.filter((b) => b.name === "view_photos" || b.name === "search_photos").length;
   const webSteps = blocks.filter((b) => b.name === "web_search" || b.name === "web_fetch").length;
-  const docSteps = blocks.filter((b) => b.name.startsWith("doc_")).length;
+  const docSteps = blocks.filter((b) => isDocumentTool(b.name)).length;
+  const agentSteps = blocks.filter((b) => isAgentTool(b.name)).length;
   const serviceSteps = blocks.filter((b) => b.name.includes("__")).length;
-  const memorySteps = blocks.length - webSteps - docSteps - serviceSteps;
-  const summary = [searches > 0 ? L.searches(searches) : null, looked > 0 ? L.photoSteps(looked) : null, docSteps > 0 ? L.docSteps(docSteps) : null, webSteps > 0 ? L.webSteps(webSteps) : null, serviceSteps > 0 ? L.serviceSteps(serviceSteps) : null].filter(Boolean).join(" · ");
+  const memorySteps = blocks.length - webSteps - docSteps - serviceSteps - agentSteps;
+  const summary = [searches > 0 ? L.searches(searches) : null, looked > 0 ? L.photoSteps(looked) : null, agentSteps > 0 ? L.agentSteps(agentSteps) : null, docSteps > 0 ? L.docSteps(docSteps) : null, webSteps > 0 ? L.webSteps(webSteps) : null, serviceSteps > 0 ? L.serviceSteps(serviceSteps) : null].filter(Boolean).join(" · ");
   const runningService = running && running.name.includes("__") ? labelFor?.(running.name) : null;
-  const doneTitle = memorySteps === 0 && webSteps > 0 && docSteps === 0 && serviceSteps === 0 ? L.doneWeb : memorySteps === 0 && docSteps > 0 && webSteps === 0 && serviceSteps === 0 ? L.doneDoc : memorySteps > 0 && webSteps + docSteps + serviceSteps === 0 ? L.doneMemory : L.done;
+  const only = (count: number) => count > 0 && count === blocks.length;
+  const doneTitle = only(webSteps) ? L.doneWeb : only(docSteps) ? L.doneDoc : only(memorySteps) ? L.doneMemory : only(agentSteps) ? L.doneAgent : L.done;
   const title = running ? (liveTitle[running.name] ?? (runningService ? L.usingService(runningService.server) : L.researching)) : live ? t.chat.page.recalling : doneTitle;
   const detail = [L.steps(blocks.length), summary, failed > 0 ? L.errors(failed) : ""].filter(Boolean).join(" · ");
 

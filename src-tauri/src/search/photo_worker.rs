@@ -55,6 +55,12 @@ impl Service {
         }
     }
 
+    async fn sync_images(&self, client: &indexer::Client, data: &Arc<UserData>) -> AppResult<photos::PhotoStats> {
+        let stats = photos::sync(client, data).await?;
+        crate::agent::images::sync(client, data).await?;
+        Ok(stats)
+    }
+
     fn same_profile(&self, profile: &str) -> bool {
         !self.stopping() && self.active_profile().as_deref() == Some(profile) && self.alive()
     }
@@ -74,14 +80,14 @@ impl Service {
             }
         };
         if work.embed.is_empty() && work.caption.is_empty() {
-            let stats = photos::sync(client, data).await?;
+            let stats = self.sync_images(client, data).await?;
             if keep_going() {
                 self.update_photos(ready(stats));
             }
             return Ok(());
         }
         if !crate::vision::supported() {
-            let stats = photos::sync(client, data).await?;
+            let stats = self.sync_images(client, data).await?;
             self.update_photos(|p| {
                 p.phase = PhotoPhase::Unsupported;
                 p.stats = Some(stats);
@@ -136,7 +142,7 @@ impl Service {
             if !keep_going() {
                 return Ok(());
             }
-            let stats = photos::sync(client, data).await?;
+            let stats = self.sync_images(client, data).await?;
             self.update_photos(|p| p.stats = Some(stats));
         }
         if !work.caption.is_empty() {
@@ -163,7 +169,7 @@ impl Service {
                 }
                 finished += batch.len();
                 if keep_going() {
-                    match photos::sync(client, data).await {
+                    match self.sync_images(client, data).await {
                         Ok(stats) => self.update_photos(|p| p.stats = Some(stats)),
                         Err(e) => {
                             outcome = Err(e);
@@ -178,7 +184,7 @@ impl Service {
                 return Ok(());
             }
         }
-        let stats = photos::sync(client, data).await?;
+        let stats = self.sync_images(client, data).await?;
         if keep_going() {
             self.update_photos(ready(stats));
         }

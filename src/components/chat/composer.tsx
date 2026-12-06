@@ -30,6 +30,13 @@ function revoke(list: Pending[]) {
   list.forEach((x) => x.preview && URL.revokeObjectURL(x.preview));
 }
 
+function discard(sessionId: string | null, list: Pending[]) {
+  if (!sessionId) return;
+  list.forEach((x) => {
+    if (x.status === "ready" && x.attachment) api.discardChatAttachment(sessionId, x.attachment.id).catch(() => undefined);
+  });
+}
+
 function sizeError(file: File): string | null {
   const image = file.type.startsWith("image/");
   if (image && file.size > MAX_IMAGE_BYTES) return t.chat.composer.imageTooLarge;
@@ -100,6 +107,7 @@ export function Composer({
     () => () => {
       setOrbSource("composer", 0);
       void recorderRef.current?.cancel();
+      discard(previousSession.current, pendingRef.current);
       revoke(pendingRef.current);
     },
     [],
@@ -109,6 +117,7 @@ export function Composer({
     const previous = previousSession.current;
     previousSession.current = sessionId;
     if (previous === null) return;
+    discard(previous, pendingRef.current);
     setPending((p) => {
       revoke(p);
       return [];
@@ -161,6 +170,7 @@ export function Composer({
   }
 
   function remove(key: string) {
+    discard(sessionId, pendingRef.current.filter((x) => x.key === key));
     setPending((p) => {
       revoke(p.filter((x) => x.key === key));
       return p.filter((x) => x.key !== key);

@@ -13,6 +13,27 @@ pub struct Session {
     pub updated_at: i64,
     pub message_count: i64,
     pub preview: Option<String>,
+    pub speaker: Option<String>,
+    pub speaker_source: Option<String>,
+}
+
+const SESSION_COLUMNS: &str = "s.id, s.title, s.created_at, s.updated_at,
+    (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id),
+    (SELECT m.content FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq DESC LIMIT 1),
+    s.speaker, s.speaker_source";
+
+fn map_session(r: &rusqlite::Row<'_>) -> rusqlite::Result<Session> {
+    let content: Option<String> = r.get(5)?;
+    Ok(Session {
+        id: r.get(0)?,
+        title: r.get(1)?,
+        created_at: r.get(2)?,
+        updated_at: r.get(3)?,
+        message_count: r.get(4)?,
+        preview: parse(content).and_then(|v| preview_of(&v)),
+        speaker: r.get(6)?,
+        speaker_source: r.get(7)?,
+    })
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -69,23 +90,8 @@ pub fn new_id() -> String {
 }
 
 pub fn list_sessions(conn: &Connection) -> AppResult<Vec<Session>> {
-    let mut stmt = conn.prepare(
-        "SELECT s.id, s.title, s.created_at, s.updated_at,
-                (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id),
-                (SELECT m.content FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq DESC LIMIT 1)
-         FROM chat_sessions s ORDER BY s.updated_at DESC",
-    )?;
-    let rows = stmt.query_map([], |r| {
-        let content: Option<String> = r.get(5)?;
-        Ok(Session {
-            id: r.get(0)?,
-            title: r.get(1)?,
-            created_at: r.get(2)?,
-            updated_at: r.get(3)?,
-            message_count: r.get(4)?,
-            preview: parse(content).and_then(|v| preview_of(&v)),
-        })
-    })?;
+    let mut stmt = conn.prepare(&format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s ORDER BY s.updated_at DESC"))?;
+    let rows = stmt.query_map([], map_session)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -104,26 +110,13 @@ pub fn preview_of(content: &Value) -> Option<String> {
 }
 
 pub fn get_session(conn: &Connection, id: &str) -> AppResult<Option<Session>> {
-    let row = conn
-        .query_row(
-            "SELECT s.id, s.title, s.created_at, s.updated_at,
-                    (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id),
-                    (SELECT m.content FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq DESC LIMIT 1)
-             FROM chat_sessions s WHERE s.id = ?1",
-            params![id],
-            |r| {
-                let content: Option<String> = r.get(5)?;
-                Ok(Session { id: r.get(0)?, title: r.get(1)?, created_at: r.get(2)?, updated_at: r.get(3)?, message_count: r.get(4)?, preview: parse(content).and_then(|v| preview_of(&v)) })
-            },
-        )
-        .optional()?;
-    Ok(row)
+    Ok(conn.query_row(&format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s WHERE s.id = ?1"), params![id], map_session).optional()?)
 }
 
 pub fn create_session(conn: &Connection, title: &str, now: i64) -> AppResult<Session> {
     let id = new_id();
     conn.execute("INSERT INTO chat_sessions (id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)", params![id, title, now])?;
-    Ok(Session { id, title: title.into(), created_at: now, updated_at: now, message_count: 0, preview: None })
+    Ok(Session { id, title: title.into(), created_at: now, updated_at: now, message_count: 0, preview: None, speaker: None, speaker_source: None })
 }
 
 pub fn rename_session(conn: &Connection, id: &str, title: &str, now: i64) -> AppResult<()> {

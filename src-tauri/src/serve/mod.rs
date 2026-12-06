@@ -33,7 +33,6 @@ use store::{Access, Limiter, McpMode};
 pub use store::{Config, CreatedKey, KeyLimits, KeyView};
 
 pub const STATUS_EVENT: &str = "serve://status";
-const SESSION: &str = "api-server";
 const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
 const MAX_CONCURRENT: usize = 4;
 const IMAGE_SIDE: u32 = 1568;
@@ -273,7 +272,7 @@ fn mcp_cost(body: &[u8]) -> usize {
 }
 
 async fn mcp_guard(State(ctx): State<Ctx>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
-    let (parts, body) = request.into_parts();
+    let (mut parts, body) = request.into_parts();
     let bytes = if parts.method == Method::POST {
         match axum::body::to_bytes(body, MAX_BODY_BYTES).await {
             Ok(b) => b,
@@ -282,8 +281,11 @@ async fn mcp_guard(State(ctx): State<Ctx>, request: axum::extract::Request, next
     } else {
         Bytes::new()
     };
-    if let Err(e) = authorize(&ctx, &parts.headers, mcp_cost(&bytes)).await {
-        return error_response(&e);
+    match authorize(&ctx, &parts.headers, mcp_cost(&bytes)).await {
+        Ok((_, key)) => {
+            parts.extensions.insert(mcp::ClientKey(key));
+        }
+        Err(e) => return error_response(&e),
     }
     next.run(axum::extract::Request::from_parts(parts, Body::from(bytes))).await
 }
@@ -313,7 +315,7 @@ async fn not_found() -> Response {
     error_response(&RequestError::new(404, "invalid_request_error", "not_found", crate::t!("core.serve.not_found")))
 }
 
-async fn authorize(ctx: &Ctx, headers: &HeaderMap, cost: usize) -> Result<Arc<crate::user_data::UserData>, RequestError> {
+async fn authorize(ctx: &Ctx, headers: &HeaderMap, cost: usize) -> Result<(Arc<crate::user_data::UserData>, String), RequestError> {
     let state = ctx.app.state::<AppState>();
     let data = state.active_data().map_err(|_| unavailable(crate::t!("core.serve.signed_out")))?;
     if data.profile_id != ctx.owner {
@@ -343,7 +345,7 @@ async fn authorize(ctx: &Ctx, headers: &HeaderMap, cost: usize) -> Result<Arc<cr
                     return Err(RequestError::new(429, "requests", "rate_limit_exceeded", crate::t!("core.serve.rate_limited", seconds = seconds)).retry_after(seconds));
                 }
             }
-            Ok(data)
+            Ok((data, id))
         }
     }
 }
@@ -358,6 +360,29 @@ async fn models(State(ctx): State<Ctx>, headers: HeaderMap) -> Response {
 struct Prepared {
     spec: crate::chat::api::TurnSpec,
     images: Vec<std::path::PathBuf>,
+    keep: Option<KeySpeaker>,
+}
+
+struct KeySpeaker {
+    data: Arc<crate::user_data::UserData>,
+    key: String,
+    known: Option<String>,
+    cell: Arc<crate::agent::SpeakerCell>,
+    app: AppHandle,
+}
+
+impl KeySpeaker {
+    fn persist(&self) {
+        let now = self.cell.get();
+        if now == self.known {
+            return;
+        }
+        if let Ok(conn) = self.data.conn() {
+            if store::set_key_speaker(&conn, &self.key, now.as_deref()).is_ok() {
+                let _ = self.app.emit(STATUS_EVENT, ());
+            }
+        }
+    }
 }
 
 fn store_images(data: &crate::user_data::UserData, images: Vec<openai::Image>) -> Result<Vec<std::path::PathBuf>, RequestError> {
@@ -374,14 +399,24 @@ fn store_images(data: &crate::user_data::UserData, images: Vec<openai::Image>) -
     Ok(paths)
 }
 
-async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: openai::Parsed) -> Result<Prepared, RequestError> {
+async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: openai::Parsed, key: &str) -> Result<Prepared, RequestError> {
     let state = ctx.app.state::<AppState>();
     let settings = crate::chat::load_settings(&data).map_err(|e| unavailable(e.to_string()))?;
     if settings.provider != Provider::Api {
         return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
     }
     let persona = crate::commands::common::persona(&state).map_err(|e| unavailable(e.to_string()))?;
-    let backend = crate::commands::chat::backend_for(&state, &data, &settings, SESSION).await.map_err(|e| unavailable(e.to_string()))?;
+    let (speaker, keep) = match parsed.user.clone() {
+        Some(user) => (crate::agent::SpeakerCell::new(Some(user), true), None),
+        None => {
+            let known = data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(|e| unavailable(e.to_string()))?;
+            let cell = crate::agent::SpeakerCell::new(known.clone(), false);
+            let keep = KeySpeaker { data: Arc::clone(&data), key: key.to_string(), known, cell: Arc::clone(&cell), app: ctx.app.clone() };
+            (cell, Some(keep))
+        }
+    };
+    let caller = crate::agent::Caller::Api(std::sync::Arc::clone(&speaker));
+    let backend = crate::commands::chat::backend_for(&state, &data, &settings, caller).await.map_err(|e| unavailable(e.to_string()))?;
     let Backend::Api { endpoint, model, info, tools } = backend else {
         return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
     };
@@ -392,7 +427,8 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
     } else {
         tools
     };
-    let system_prompt = crate::chat::render_prompt_with(&data, &persona, &settings, !options.tools_off).map_err(|e| unavailable(e.to_string()))?;
+    let viewer = crate::agent::Viewer { session: None, speaker: speaker.get() };
+    let system_prompt = crate::chat::render_prompt_with(&data, &persona, &settings, !options.tools_off, &viewer).map_err(|e| unavailable(e.to_string()))?;
     let images = store_images(&data, parsed.images)?;
     let spec = crate::chat::api::TurnSpec {
         endpoint,
@@ -408,7 +444,7 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
         context_tokens: settings.context_tokens,
         options: crate::chat::api::TurnOptions { max_output_tokens: options.max_tokens, sampling: options.sampling },
     };
-    Ok(Prepared { spec, images })
+    Ok(Prepared { spec, images, keep })
 }
 
 struct Activity(Arc<Stats>, AppHandle);
@@ -454,8 +490,8 @@ fn failure(error: Option<String>) -> RequestError {
 }
 
 async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) -> Response {
-    let data = match authorize(&ctx, &headers, 1).await {
-        Ok(d) => d,
+    let (data, key) = match authorize(&ctx, &headers, 1).await {
+        Ok(found) => found,
         Err(e) => return error_response(&e),
     };
     let body: Value = match serde_json::from_slice(&body) {
@@ -472,7 +508,7 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
         return error_response(&unavailable(crate::t!("core.serve.stopped")));
     };
     let activity = Activity::begin(&ctx.stats, &ctx.app);
-    let prepared = match prepare(&ctx, data, parsed).await {
+    let prepared = match prepare(&ctx, data, parsed, &key).await {
         Ok(p) => p,
         Err(e) => return error_response(&e),
     };
@@ -482,6 +518,7 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
     if !stream {
         let mut answer: openai::Answer;
         let images = prepared.images;
+        let keep = prepared.keep;
         let mut spec = prepared.spec;
         let outcome = loop {
             answer = openai::Answer::default();
@@ -496,6 +533,9 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
             break outcome;
         };
         cleanup(&images);
+        if let Some(keep) = &keep {
+            keep.persist();
+        }
         drop(permit);
         drop(activity);
         if !outcome.ok {
@@ -512,6 +552,7 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
         let _activity = activity;
         let mut answer: openai::Answer;
         let images = prepared.images;
+        let keep = prepared.keep;
         let mut spec = prepared.spec;
         let outcome = loop {
             answer = openai::Answer::default();
@@ -535,6 +576,9 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
             break outcome;
         };
         cleanup(&images);
+        if let Some(keep) = &keep {
+            keep.persist();
+        }
         if outcome.ok {
             if let (_, Some(rest)) = answer.finish() {
                 let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": rest }), None)));

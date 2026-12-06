@@ -35,9 +35,11 @@ pub struct Inner {
     pub face_transfer: Arc<crate::fetch::Transfer>,
     pub search: crate::search::Service,
     pub chat: Arc<crate::chat::Chat>,
+    pub engrave: crate::engrave::Engraver,
     pub tools: crate::tools::Hub,
     pub experiences: crate::experience::Worker,
     pub serve: crate::serve::Server,
+    pub summaries: crate::agent::summary::Summarizer,
 }
 
 #[derive(Clone)]
@@ -224,6 +226,11 @@ impl Inner {
         if let Ok(conn) = data.conn() {
             let _ = crate::chat::store::recover_streaming(&conn);
         }
+        let _ = crate::chat::adopt_legacy(&data);
+        crate::chat::clear_staging(&data, None);
+        if let Ok(conn) = data.conn() {
+            let _ = crate::agent::sweep_orphan_files(&data, &conn);
+        }
         let data = Arc::new(data);
         *slot = Some(Arc::clone(&data));
         self.search.set_active(Some(data));
@@ -244,11 +251,13 @@ impl Inner {
     }
 
     fn release_profile_work(&self) {
+        self.engrave.stop();
         self.serve.stop();
         self.chat.stop_all();
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
         self.tools.reset();
+        self.summaries.reset();
         self.experiences.stop();
         let chat = Arc::clone(&self.chat);
         tauri::async_runtime::spawn(async move { chat.gateway.stop().await });
@@ -342,9 +351,11 @@ impl AppState {
                 face_transfer: Arc::default(),
                 search: crate::search::Service::default(),
                 chat: Arc::new(crate::chat::Chat::default()),
+                engrave: crate::engrave::Engraver::default(),
                 tools: crate::tools::Hub::default(),
                 experiences: crate::experience::Worker::default(),
                 serve: crate::serve::Server::default(),
+                summaries: crate::agent::summary::Summarizer::default(),
             }),
         };
         let weak = Arc::downgrade(&state.inner);

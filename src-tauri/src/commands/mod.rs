@@ -3,6 +3,7 @@ pub mod answers;
 pub mod chat;
 pub(crate) mod common;
 pub mod engram;
+pub mod engrave;
 pub mod face;
 pub mod memories;
 pub mod photos;

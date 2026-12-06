@@ -20,7 +20,7 @@ com.blackshard.desktop/
 │       ├── photos/            Rastgele adlarla saklanan fotoğraflar
 │       ├── voice/             Ses örneği ve üretilen klipler (voice/samples)
 │       ├── face/              Yüz klonu paketi ve yüz animasyon izleri (face/expressions)
-│       ├── chat/              Sohbet ekleri ve abonelik sağlayıcılarının çalışma klasörleri
+│       ├── chat/              Ajan hafızası dosyaları (chat/memory), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
 ├── models/                    İndirilen modeller ve çalışma ortamları; tüm kullanıcılar için ortak
 │   ├── ggml-large-v3-turbo-q5_0.bin   Konuşma tanıma
@@ -55,7 +55,7 @@ WAL günlüklü, `synchronous=FULL`, yabancı anahtarları açık ve `trusted_sc
 | Tablo | İçerik |
 |---|---|
 | `answers` | Cevaplanan her soru için bir satır (`C01-001` gibi bir `question_id`): `audio_file`, `duration_ms`, `raw_text` (döküm), `edited_text` (kullanıcının düzeltmesi), `transcribed_at`, `edited_at`, `transcription_ms`, `word_count`. |
-| `memories` | Her gün için bir satır (`memory_date`); cevaplarla aynı ses ve metin sütunları. |
+| `memories` | Her anı için bir satır (`id`); cevaplarla aynı ses ve metin sütunları. Ne zaman olduğu `date_spec` içindedir: bir gün (`2003-03-14`), bir ay (`2003-03`), bir mevsim (`2003-summer`; `2004-winter` Aralık 2003'ten Şubat 2004'e kadardır), bir yıl (`2003`), bir yaş (`age:8` ya da `age:7-8`) veya bir yıl aralığı (`1995..1998`). `date_from` ve `date_to` anının kapsayabileceği günleri tutar; doğum tarihi ve bugünle kırpılır, doğum tarihi değişince yeniden hesaplanır. Bir güne istenildiği kadar anı eklenebilir. |
 | `writings` | `id`, `category` (`eser`, `mesaj`, `mektup`, `sosyal`, `belge`, `gorus`, `not`, `diger`), `title`, `platform`, `written_on`, `body`, `word_count` ve kaynak dosyanın `source_name`, `source_kind`, `source_format` bilgileri. |
 | `writing_links` | Bir yazıta eklenen bağlantılar, sırasıyla. |
 | `photos` | `id`, `owner_kind` (`answer`, `memory`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `mime`, `byte_size`, `caption`, `position`, `taken_on`. |
@@ -86,14 +86,26 @@ Kullanıcının kendi konuşmacısı bir kelimeyle değil, `is_self = 1` ile sak
 
 | Tablo | İçerik |
 |---|---|
-| `chat_sessions` | `id`, `title`, zaman damgaları. |
+| `chat_sessions` | `id`, `title`, zaman damgaları ve `speaker` ile `speaker_source`: klonun kiminle konuştuğu; kişinin kendisi girdiyse `user`, klon konuşmadan çıkardıysa `agent`; bilinmiyorsa boş. |
 | `chat_messages` | `session_id`, `seq`, `role` (`user` ya da `assistant`), `content` (JSON: kullanıcının metni ve ekleri ya da asistanın metin, not ve araç blokları), `status` (`streaming`, `done`, `error`, `stopped`), `error`, `model`, `provider`, `usage`, `audio_file` ve bir konuşmayı sürdürmek için kullanılan sağlayıcı oturum kimlikleri. |
+
+### Ajan hafızası
+
+Klonun kimlik anlık görüntüsünden sonra yaşadıkları; yukarıdaki engram kayıtlarından ayrı tutulur ve onları asla değiştirmez.
+
+| Tablo | İçerik |
+|---|---|
+| `agent_memory` | Her kayıt için bir satır: `kind` (`summary`: bir konuşmanın otomatik özeti, oturum başına bir tane ve salt okunur; `note`: klonun kaydetmeye karar verdiği bir anı; `document` ve `image`: sohbette ona gösterilenler), `session_id`, `speaker` ve harfleri katlanmış `speaker_key` (anonim kayıtlarda boş), `source` (`auto`, `chat`, `api` ya da `mcp`), `title`, `content`, `file_name` (belgeler ve görseller `chat/memory` içinde durur), `mime`, `byte_size`, `chars`; özetlerde ayrıca `message_count`, `covered_seq`, `started_at` ve `last_message_at`. |
+| `agent_image_ai` | Her sohbet görseli için görüntü gömmesi, üretilen açıklama, bunları üreten modeller ve hata sayıları (`photo_ai` ile aynı sütunlar). |
+| `agent_index_state` | Her ajan hafızası kaydının dizinlerdeki içerik özeti ve parça sayısı. |
+
+Bir kişiye bağlı kayıt yalnızca klon o kişiyle konuşurken görünür; anonim kayıtlar herkese görünür. Bir sohbet silinince özeti, belgeleri ve görselleri de silinir; klonun o sohbette kaydettiği anılar kalır.
 
 ### Ayarlar, gizli bilgiler ve dizin durumu
 
 | Tablo | İçerik |
 |---|---|
-| `settings` | Sohbet ayarları, araç sunucuları ve API sunucusu gibi anahtar-değer ayarları (`serve.config`: açık mı, bağlantı noktası, yerel ağ erişimi, hangi hizmetlerin çalıştığı ve MCP modu; `serve.keys`: anahtar adları, ipuçları, SHA-256 parmak izleri, geçerlilik süreleri ve istek sınırları; anahtarların kendisi asla saklanmaz). |
+| `settings` | Sohbet ayarları, araç sunucuları ve API sunucusu gibi anahtar-değer ayarları (`serve.config`: açık mı, bağlantı noktası, yerel ağ erişimi, hangi hizmetlerin çalıştığı ve MCP modu; `serve.keys`: anahtar adları, ipuçları, SHA-256 parmak izleri, geçerlilik süreleri ve istek sınırları; anahtarların kendisi asla saklanmaz; `engrave.*`: yayımlanmış kimlik kartı, kayıt parmak izleri ve sürmekte olan bir Engrav ile tamamlanan bölümleri). |
 | `secrets` | API anahtarları ve diğer gizli bilgiler; her biri kullanıcının veri anahtarıyla şifrelenmiş (`nonce`, `ciphertext`). |
 | `search_index_state` | Hafıza dizinindeki her kayıt için içerik özeti, parça sayısı ve dizinlenme zamanı. Dizinin yalnızca değişenleri eşitlemesini sağlar. |
 | `photo_ai` | Her fotoğraf için görüntü gömmesi, üretilen açıklama, bunları üreten modeller ve hata sayıları. |
@@ -104,16 +116,24 @@ Kullanıcının kendi konuşmacısı bir kelimeyle değil, `is_self = 1` ile sak
 
 ## Hafıza dizini
 
-Her kullanıcının iki OpenSearch dizini vardır; kesinti olmadan yeniden kurulabilmeleri için takma adlar (alias) üzerinden kullanılırlar.
+Her kullanıcının dört OpenSearch dizini vardır; kesinti olmadan yeniden kurulabilmeleri için takma adlar (alias) üzerinden kullanılırlar. İlk ikisi engram'ı, diğer ikisi ajan hafızasını tutar.
 
 | Dizin | Ad | İçerik |
 |---|---|---|
 | Metin | `bs-text-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-text-<kullanıcı-kimliği>` | Yaklaşık 500 belirteçlik parçalara bölünmüş cevaplar, anılar, yazıtlar ve yaşantılar. |
 | Fotoğraflar | `bs-photos-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-photos-<kullanıcı-kimliği>` | Her fotoğraf için açıklamalarını ve SigLIP 2 görüntü vektörünü içeren bir belge. |
+| Ajan hafızası | `bs-agentmem-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-agentmem-<kullanıcı-kimliği>` | Yaklaşık 500 belirteçlik parçalara bölünmüş konuşma özetleri, kaydedilen anılar ve belgeler. |
+| Ajan görselleri | `bs-agentimg-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-agentimg-<kullanıcı-kimliği>` | Her sohbet görseli için açıklamasını ve SigLIP 2 görüntü vektörünü içeren bir belge. |
 
-**Metin alanları:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (`content.exact` ve `content.prefix` alt alanlarıyla), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
+**Metin alanları:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (`content.exact` ve `content.prefix` alt alanlarıyla), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
 
 **Fotoğraf alanları:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`).
+
+**Ajan hafızası alanları:** `kind` (`summary`, `note`, `document`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (parçanın belgesindeki karakter konumu), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
+
+**Ajan görseli alanları:** `image_id`, `name`, `ai_caption`, `speaker`, `speaker_name`, `session_id`, `when`, `embedding` (`knn_vector`).
+
+Engram'ın arama araçları yalnızca kendi iki dizininde çalışır; ajan hafızasına kendi araçlarıyla ulaşılır.
 
 Metin alanları dile özgü bir çözümleyici kullanır: Türkçe ya da İngilizce kök bulma ve durak kelimeleri ile aksan katlama. Dil dizin adının bir parçasıdır; bu yüzden kullanıcının dili değişince yeni bir dizin kurulur ve eskisi silinir. Her dizin, eşleme `_meta` alanında her alanı sohbet modeline açıklayan bir kılavuz taşır.
 

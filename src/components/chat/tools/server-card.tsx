@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, ExternalLink, FileText, Globe, Loader2, LogIn, LogOut, Pencil, Plug, RefreshCw, ShieldAlert, Trash2, X } from "lucide-react";
+import { AlertTriangle, BookHeart, CheckCircle2, ChevronDown, ExternalLink, FileText, Globe, Loader2, LogIn, LogOut, Pencil, Plug, RefreshCw, ShieldAlert, Trash2, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { toBackendError, type ToolInfo, type ToolServer } from "@/lib/api";
@@ -14,6 +14,7 @@ type BuiltinMeta = { icon: typeof FileText; description: string; notReady: strin
 
 function builtinMeta(id: string): BuiltinMeta | null {
   const B = t.chat.tools.builtin;
+  if (id === "memory") return { icon: BookHeart, description: B.memory.description, notReady: null, tools: B.memory.tools };
   if (id === "documents") return { icon: FileText, description: B.documents.description, notReady: null, tools: B.documents.tools };
   if (id === "web") return { icon: Globe, description: B.web.description, notReady: B.web.notReady, tools: B.web.tools };
   return null;
@@ -124,7 +125,7 @@ export function ServerCard({ server, tools, onEdit }: { server: ToolServer; tool
     <div className={cn("min-w-0 rounded-xl bg-background/40 ring-1 ring-inset transition-colors", server.enabled && server.state === "ready" ? "ring-border/70" : "ring-border/50")}>
       <div className={cn("flex items-center gap-3 p-3.5 transition-opacity", !server.enabled && "[&>*:not(:last-child)]:opacity-55")}>
         {server.builtin ? (
-          <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br ring-1 ring-inset ring-white/10", server.id === "web" ? "from-brand-cyan/25 to-success/15 text-brand-cyan" : "from-brand-violet/30 to-brand-cyan/20 text-brand-lavender")}>
+          <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br ring-1 ring-inset ring-white/10", server.id === "web" ? "from-brand-cyan/25 to-success/15 text-brand-cyan" : server.id === "memory" ? "from-success/25 to-brand-violet/15 text-success" : "from-brand-violet/30 to-brand-cyan/20 text-brand-lavender")}>
             <Icon className="size-[18px]" />
           </span>
         ) : (

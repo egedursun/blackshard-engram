@@ -2,7 +2,8 @@ import { useMemo } from "react";
 
 import { t } from "@/i18n";
 import type { AnswerDto, AnswerStatus, MemoryDto, WritingDto } from "@/lib/api";
-import { formatClock, formatMemoryDate } from "@/lib/format";
+import { formatClock } from "@/lib/format";
+import { memoryLabel } from "@/lib/memory-when";
 import { QUESTION_BY_ID } from "@/lib/questions";
 import { CATEGORY_BY_KEY, writingHeadline } from "@/lib/writings";
 import { cn } from "@/lib/utils";
@@ -29,7 +30,7 @@ interface Props {
   memories: MemoryDto[];
   writings: WritingDto[];
   onOpenQuestion: (id: string) => void;
-  onOpenMemory: (date: string) => void;
+  onOpenMemory: (id: string) => void;
   onOpenWriting: (id: string) => void;
 }
 
@@ -58,10 +59,10 @@ export function RecentCard({ answers, memories, writings, onOpenQuestion, onOpen
       updatedAt: a.updatedAt,
     }));
     const fromMemories = newest(memories).map<RecentItem>((m) => ({
-      key: `m-${m.memoryDate}`,
+      key: `m-${m.id}`,
       kind: "memory",
-      target: m.memoryDate,
-      label: formatMemoryDate(m.memoryDate),
+      target: m.id,
+      label: memoryLabel(m),
       text: m.editedText ?? m.rawText ?? r.noText,
       status: m.status,
       meta: m.hasAudio ? formatClock(m.durationMs) : r.textOnly,

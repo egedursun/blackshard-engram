@@ -47,7 +47,7 @@ export const brain: Messages["brain"] = {
     hint: {
       questions: "Answer the questions in this part",
       experiences: "Import recordings of your everyday conversations",
-      memories: "Pick days from your life and tell their story",
+      memories: "Tell the days and periods of your life",
       writings: "Add the things you've written: messages, letters and more",
       photos: "Add photos to your answers, your memories or the gallery",
       voice: "Choose a sample of your own voice",

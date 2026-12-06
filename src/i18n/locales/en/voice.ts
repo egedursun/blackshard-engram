@@ -44,7 +44,7 @@ export const voice: Messages["voice"] = {
   source: {
     recording: "Recorded by reading a script",
     answer: (id: string) => `Taken from your answer to question ${id}`,
-    memory: (date: string) => `Taken from your memory of ${date}`,
+    memory: (when: string) => (when ? `Taken from your memory (${when})` : "Taken from one of your memories"),
     range: (start: string, end: string, total: string) => `used ${start}–${end} of the recording (${total} total)`,
   },
   errors: {

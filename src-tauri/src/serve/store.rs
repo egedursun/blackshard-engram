@@ -61,6 +61,8 @@ struct StoredKey {
     expires_at: Option<i64>,
     #[serde(default)]
     rate_limit: Option<u32>,
+    #[serde(default)]
+    speaker: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -92,6 +94,7 @@ pub struct KeyView {
     pub last_used_at: Option<i64>,
     pub expires_at: Option<i64>,
     pub rate_limit: Option<u32>,
+    pub speaker: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,7 +120,7 @@ fn same(a: &[u8], b: &[u8]) -> bool {
 }
 
 fn view(k: &StoredKey) -> KeyView {
-    KeyView { id: k.id.clone(), name: k.name.clone(), hint: k.hint.clone(), created_at: k.created_at, last_used_at: k.last_used_at, expires_at: k.expires_at, rate_limit: k.rate_limit }
+    KeyView { id: k.id.clone(), name: k.name.clone(), hint: k.hint.clone(), created_at: k.created_at, last_used_at: k.last_used_at, expires_at: k.expires_at, rate_limit: k.rate_limit, speaker: k.speaker.clone() }
 }
 
 pub fn load_config(conn: &Connection) -> AppResult<Config> {
@@ -161,7 +164,7 @@ pub fn create_key(conn: &Connection, name: &str, limits: KeyLimits, now: i64) ->
     OsRng.fill_bytes(&mut raw);
     let secret = format!("{KEY_PREFIX}{}", hex::encode(raw));
     let hint = format!("{KEY_PREFIX}…{}", &secret[secret.len() - 4..]);
-    let stored = StoredKey { id: crate::chat::store::new_id(), name, hash: hash(&secret), hint, created_at: now, last_used_at: None, expires_at: limits.expires_at, rate_limit: limits.rate_limit };
+    let stored = StoredKey { id: crate::chat::store::new_id(), name, hash: hash(&secret), hint, created_at: now, last_used_at: None, expires_at: limits.expires_at, rate_limit: limits.rate_limit, speaker: None };
     keys.push(stored.clone());
     save_keys(conn, &keys)?;
     Ok(CreatedKey { key: view(&stored), secret })
@@ -186,6 +189,21 @@ pub fn revoke_key(conn: &Connection, id: &str) -> AppResult<Vec<KeyView>> {
         return Err(AppError::Validation(crate::t!("core.serve.key_not_found")));
     }
     save_keys(conn, &keys)?;
+    Ok(keys.iter().map(view).collect())
+}
+
+pub fn key_speaker(conn: &Connection, id: &str) -> AppResult<Option<String>> {
+    Ok(load_keys(conn)?.into_iter().find(|k| k.id == id).and_then(|k| k.speaker))
+}
+
+pub fn set_key_speaker(conn: &Connection, id: &str, speaker: Option<&str>) -> AppResult<Vec<KeyView>> {
+    let mut keys = load_keys(conn)?;
+    let key = keys.iter_mut().find(|k| k.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.serve.key_not_found")))?;
+    let wanted = speaker.and_then(crate::agent::clean_speaker);
+    if key.speaker != wanted {
+        key.speaker = wanted;
+        save_keys(conn, &keys)?;
+    }
     Ok(keys.iter().map(view).collect())
 }
 
@@ -249,7 +267,15 @@ mod tests {
         assert_eq!(authorize(&conn, "bsk_000000000000000000000000000000000000000000000000", 2).unwrap(), Access::Denied);
         assert_eq!(authorize(&conn, "sk-something", 2).unwrap(), Access::Denied);
         assert_eq!(list_keys(&conn).unwrap()[0].last_used_at, Some(2));
+        assert_eq!(key_speaker(&conn, &created.key.id).unwrap(), None);
+        let listed = set_key_speaker(&conn, &created.key.id, Some("  Ayşe   Yılmaz ")).unwrap();
+        assert_eq!(listed[0].speaker.as_deref(), Some("Ayşe Yılmaz"), "the person using a key is remembered with it");
+        assert_eq!(key_speaker(&conn, &created.key.id).unwrap().as_deref(), Some("Ayşe Yılmaz"));
+        set_key_speaker(&conn, &created.key.id, None).unwrap();
+        assert_eq!(key_speaker(&conn, &created.key.id).unwrap(), None);
+        set_key_speaker(&conn, &created.key.id, Some("Mehmet")).unwrap();
         revoke_key(&conn, &created.key.id).unwrap();
+        assert_eq!(key_speaker(&conn, &created.key.id).unwrap(), None, "revoking a key forgets who used it");
         assert_eq!(authorize(&conn, &created.secret, 3).unwrap(), Access::Denied);
         assert!(create_key(&conn, "   ", KeyLimits::default(), 4).is_err());
         assert!(save_config(&conn, Config { enabled: true, port: 80, ..Config::default() }).is_err());

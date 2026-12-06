@@ -39,19 +39,17 @@
     },
     "profile": {
       "invalid_id": "Invalid user ID.",
-      "birth_after_memory": "Your birth date can't be later than your earliest memory.",
+      "birth_after_memory": "With this date of birth, some memories would fall before your birth or at an age you haven't reached yet.",
       "unreadable": "The user couldn't be read."
     },
     "memory": {
-      "invalid_date": "Invalid date.",
       "text_exists": "This memory already has text. Edit it to continue.",
-      "not_found_for_date": "No memory found for this date.",
       "unreadable": "The memory couldn't be read.",
-      "missing_date": "The memory date is missing.",
+      "missing_date": "The new memory needs a date or period.",
       "saved_unreadable": "The memory was saved but couldn't be read back.",
       "retranscribe_confirm": "This memory has edited text. Transcribing it again will discard your edits, so please confirm first.",
-      "invalid_memory_date": "Invalid memory date.",
-      "not_found": "Memory not found."
+      "not_found": "Memory not found.",
+      "invalid_id": "Invalid memory id."
     },
     "photo": {
       "invalid_id": "Invalid photo ID.",
@@ -62,7 +60,7 @@
       "invalid_entry_id": "Invalid entry ID.",
       "invalid_owner": "Invalid photo owner.",
       "answer_missing": "To add a photo, first add a recording or text to this question.",
-      "memory_missing": "To add a photo, first add a recording or text for this day.",
+      "memory_missing": "To add a photo, first add a recording or text to this memory.",
       "experience_missing": "This experience couldn't be found.",
       "writing_missing": "Save the writing before adding images."
     },
@@ -125,7 +123,8 @@
       "face_speak_first": "Have the reply read aloud first.",
       "model_no_tools": "{model} doesn't support tool use. Choose a model that does, so your digital clone can search its memory.",
       "default_file_name": "file",
-      "attachments_title": "Attachments: {names}"
+      "attachments_title": "Attachments: {names}",
+      "speaker_length": "A name can be at most {max} characters."
     }
   },
   "face": {
@@ -179,7 +178,7 @@
     "date_before_1900": "The date it was written can't be before 1900.",
     "invalid_category": "Invalid category.",
     "empty_text": "The text can't be empty.",
-    "text_too_long": "The text is too long.",
+    "text_too_long": "The text is too long ({count} characters); a writing can hold up to {max} characters. You can split it and add it in parts.",
     "invalid_source": "Invalid source type.",
     "label_file_name": "File name",
     "label_file_format": "File format",
@@ -230,9 +229,9 @@
   "memory": {
     "needs_transcript": "Transcribe this memory before editing it.",
     "invalid_date": "Invalid date.",
-    "future_date": "You can't add a memory for a future date.",
+    "future_date": "You can't add a memory for a time that hasn't come yet.",
     "birth_date_required": "To save a memory, first enter your date of birth on the Account page.",
-    "before_birth": "You can't add a memory dated before your date of birth.",
+    "before_birth": "You can't add a memory for a time before you were born.",
     "invalid_birth_date": "Invalid date of birth.",
     "birth_before_1900": "Your date of birth can't be before 1900.",
     "birth_in_future": "Your date of birth can't be in the future."
@@ -321,7 +320,8 @@
       "context": "Context size must be between 20,000 and 1,000,000 tokens.",
       "max_turns": "The turn limit must be between 1 and 100.",
       "query_count": "The number of parallel queries must be between 1 and 10.",
-      "retrieval_size": "The number of results must be between 3 and 50."
+      "retrieval_size": "The number of results must be between 3 and 50.",
+      "summary_every": "Summaries can be written every 1 to 50 replies."
     },
     "state_unreadable": "Couldn't read the chat state.",
     "busy": "A reply is still coming in this chat. Wait for it to finish or stop it.",
@@ -499,7 +499,8 @@
     "name_length": "Give the server a name between 1 and 60 characters.",
     "name_taken": "A tool server with this name already exists.",
     "too_many_servers": "You can add up to {max} tool servers.",
-    "builtin_undeletable": "Built-in tools can't be deleted, but you can turn them off."
+    "builtin_undeletable": "Built-in tools can't be deleted, but you can turn them off.",
+    "memory_name": "Agent memory"
   },
   "remote": {
     "command_missing": "\"{command}\" wasn't found on this computer. Make sure the program it needs (e.g. Node.js, uv, Docker) is installed.",
@@ -531,7 +532,9 @@
   "documents": {
     "outline_title": "Document outline",
     "search_title": "Search document",
-    "read_title": "Read document"
+    "read_title": "Read document",
+    "image_search_title": "Search images",
+    "image_view_title": "Look at images"
   },
   "web": {
     "search_title": "Search the web",
@@ -601,8 +604,7 @@
     "too_large": "Files can be up to 50 MB.",
     "no_extension": "Couldn't tell what kind of file this is. Choose a file with an extension.",
     "unsupported": ".{ext} files aren't supported. Choose a document, spreadsheet, presentation, email, text or code file.",
-    "no_text": "No readable text was found in the file. It may be a scanned document or contain only images.",
-    "too_long": "The file's text is too long ({count} characters); up to {max} characters can be read. You can split the file and add it in parts."
+    "no_text": "No readable text was found in the file. It may be a scanned document or contain only images."
   },
   "vision": {
     "unsupported_os": "Visual memory components aren't available for this operating system.",
@@ -666,5 +668,28 @@
     "unknown_resource": "Unknown resource: {uri}",
     "unknown_tool": "Unknown tool: {name}",
     "memory_starting": "The memory is still starting. Try again in a few seconds."
+  },
+  "engrave": {
+    "model_unavailable": "The model can't be reached. Check your connection and resume.",
+    "no_answer": "The model gave no answer.",
+    "unreadable_answer": "The model's answer couldn't be read.",
+    "section_failed": "The \"{section}\" section couldn't be completed after several attempts: {detail}",
+    "incomplete": "Some sections couldn't be completed.",
+    "already_running": "Engrave is already running.",
+    "nothing_to_resume": "There is no Engrave to resume."
+  },
+  "agent": {
+    "not_saved": "The record was saved but couldn't be read back.",
+    "summary_empty": "The conversation summary came back empty.",
+    "search_starting": "Memory search is starting; try again in a few seconds.",
+    "tools": {
+      "search": "Search conversation memory",
+      "list": "List conversation memory",
+      "read": "Read conversation memory",
+      "store": "Remember",
+      "update": "Update a memory",
+      "delete": "Forget a memory",
+      "speaker": "Note who is talking"
+    }
   }
 }

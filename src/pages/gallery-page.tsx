@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ImageOff, ImagePlus, RotateCcw } from "lucide-react";
 
 import type { Photo } from "@/lib/api";
+import type { MemoryOwners } from "@/lib/memory-when";
 import { formatInteger } from "@/lib/format";
 import { cn, prefs } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -25,9 +26,10 @@ interface Props {
   onPhotoUpdated: (photo: Photo) => void;
   onPhotoRemoved: (photoId: string) => void;
   onOpenQuestion: (id: string) => void;
-  onOpenMemory: (memoryDate: string) => void;
+  onOpenMemory: (id: string) => void;
   onOpenWriting: (id: string) => void;
   writingTitles: Record<string, string>;
+  memoryOwners: MemoryOwners;
   onOpenExperience: (id: string) => void;
   experienceTitles: Record<string, string>;
   profileId: string;
@@ -48,6 +50,7 @@ export function GalleryPage({
   onOpenMemory,
   onOpenWriting,
   writingTitles,
+  memoryOwners,
   onOpenExperience,
   experienceTitles,
   profileId,
@@ -56,7 +59,7 @@ export function GalleryPage({
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.gallery`);
   const [view, setView] = useState<GalleryView>(() => loadView(storageKey));
   const [adding, setAdding] = useState(false);
-  const titles = useMemo(() => ({ writings: writingTitles, experiences: experienceTitles }), [writingTitles, experienceTitles]);
+  const titles = useMemo(() => ({ writings: writingTitles, experiences: experienceTitles, memories: memoryOwners }), [writingTitles, experienceTitles, memoryOwners]);
   const [lightbox, setLightbox] = useState<LightboxState | null>(() => {
     const param = isPreview ? new URLSearchParams(window.location.search).get("lightbox") : null;
     return param === null ? null : { ids: filterPhotos(photos, view, titles).map((p) => p.id), index: Number(param) };
@@ -71,7 +74,7 @@ export function GalleryPage({
     for (const p of photos) for (const x of TABS) if (x.matches(p)) out[x.key] += 1;
     return out;
   }, [photos]);
-  const years = useMemo(() => (view.tab === "standalone" ? yearsOf(photos, "standalone") : yearsOf(photos, "memory")), [photos, view.tab]);
+  const years = useMemo(() => yearsOf(photos, view.tab === "standalone" ? "standalone" : "memory", titles), [photos, view.tab, titles]);
   const filtered = useMemo(() => filterPhotos(photos, view, titles), [photos, view, titles]);
   const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
 
@@ -170,6 +173,7 @@ export function GalleryPage({
         onOpenMemory={closeThen(onOpenMemory)}
         onOpenWriting={closeThen(onOpenWriting)}
         writingTitles={writingTitles}
+        memoryOwners={memoryOwners}
         onOpenExperience={closeThen(onOpenExperience)}
         experienceTitles={experienceTitles}
         birthDate={birthDate}

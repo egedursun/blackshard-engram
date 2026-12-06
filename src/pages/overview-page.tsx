@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { t } from "@/i18n";
+import type { MemoryOwners } from "@/lib/memory-when";
 import type { AnswerDto, FaceClone, FaceStatus, MemoryDto, ModelStatus, Photo, VoiceClone, VoiceModelStatus, VoiceSample, WritingDto } from "@/lib/api";
 import type { PageKey } from "@/shell/app-shell";
 import { ALL_QUESTIONS } from "@/lib/questions";
@@ -17,6 +18,8 @@ import { Page } from "@/components/layout/page";
 import { Section } from "@/components/ui/section";
 
 import { FaceCard, SpeedCard, VoiceCard } from "./overview/clone-cards";
+import { AgentMemoryCard } from "./overview/agent-memory-card";
+import { EngraveOverviewCard } from "./overview/engrave-card";
 import { GalleryCard } from "./overview/gallery-card";
 import { MemoryTimeline } from "./overview/memory-timeline";
 import { OverviewHero } from "./overview/overview-hero";
@@ -34,6 +37,7 @@ interface Props {
   writings: WritingDto[];
   photos: Photo[];
   writingTitles: Record<string, string>;
+  memoryOwners: MemoryOwners;
   experienceTitles: Record<string, string>;
   voiceModel: VoiceModelStatus | null;
   voiceClone: VoiceClone | null;
@@ -42,7 +46,7 @@ interface Props {
   faceClone: FaceClone | null;
   model: ModelStatus | null;
   onOpenQuestion: (id: string) => void;
-  onOpenMemory: (date: string) => void;
+  onOpenMemory: (id: string) => void;
   onOpenWriting: (id: string) => void;
   onOpenExperience: (id: string) => void;
   onNavigate: (page: PageKey) => void;
@@ -56,6 +60,7 @@ export function OverviewPage({
   writings,
   photos,
   writingTitles,
+  memoryOwners,
   experienceTitles,
   voiceModel,
   voiceClone,
@@ -128,6 +133,7 @@ export function OverviewPage({
         total={photos.length}
         stats={photoStats}
         writingTitles={writingTitles}
+        memoryOwners={memoryOwners}
         experienceTitles={experienceTitles}
         onOpenGallery={() => onNavigate("gallery")}
         onOpenPhoto={openPhoto}
@@ -141,6 +147,11 @@ export function OverviewPage({
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <MemoryIndexCard status={search.status} onRetry={search.retry} />
         <ChatOverviewCard onOpen={() => onNavigate("chat")} />
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <EngraveOverviewCard onOpen={() => onNavigate("chat")} />
+        <AgentMemoryCard onOpen={() => onNavigate("chat")} />
       </div>
 
       <div className="grid items-start gap-6 md:grid-cols-2 lg:grid-cols-3">

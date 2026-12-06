@@ -129,6 +129,7 @@ struct Shared {
     embedder: Mutex<Option<Arc<crate::vision::Embedder>>>,
     photo_mcp: Mutex<Option<photo_mcp::Running>>,
     photo_backoff: Mutex<Option<(Instant, u32)>>,
+    agent_sync: tokio::sync::Mutex<()>,
 }
 
 #[derive(Clone, Default)]
@@ -304,6 +305,22 @@ impl Service {
     pub fn poke(&self) {
         self.0.notify.notify_one();
         self.brain_changed();
+    }
+
+    pub fn agent_changed(&self) {
+        self.0.notify.notify_one();
+        self.0.photo_notify.notify_one();
+        self.brain_changed();
+    }
+
+    pub async fn sync_agent(&self) -> AppResult<()> {
+        if self.status().phase != Phase::Ready {
+            return Err(AppError::Validation(crate::t!("core.agent.search_starting")));
+        }
+        let data = self.active_data().ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
+        let client = self.client().ok_or_else(|| AppError::Validation(crate::t!("core.agent.search_starting")))?;
+        let _guard = self.0.agent_sync.lock().await;
+        crate::agent::index::sync(&client, &data).await.map(|_| ())
     }
 
     pub fn brain_changed(&self) {
@@ -515,16 +532,24 @@ impl Service {
                 });
             };
             let outcome = indexer::sync(&client, &data, &reporter).await;
+            let agent_outcome = {
+                let _guard = self.0.agent_sync.lock().await;
+                crate::agent::index::sync(&client, &data).await
+            };
             let still_active = self.active_profile().as_deref() == Some(profile.as_str());
+            if let (Err(e), true) = (&agent_outcome, still_active) {
+                self.update(|s| s.error = Some(e.to_string()));
+            }
             match outcome {
                 Ok(o) => {
+                    let agent_error = agent_outcome.as_ref().err().map(|e| e.to_string());
                     self.update(|s| {
                         s.syncing = false;
                         if still_active {
                             s.stats = Some(o.stats);
                             s.last_sync_at = Some(now_ms());
                             s.failed_records = o.failed;
-                            s.error = None;
+                            s.error = agent_error;
                         }
                     });
                     self.0.photo_notify.notify_one();

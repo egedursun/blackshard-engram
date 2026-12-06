@@ -38,6 +38,8 @@ tags:
     description: Status and maintenance of the local memory index.
   - name: Engram and brain
     description: Encrypted export and import, brain statistics and model downloads.
+  - name: Engrave
+    description: "Building the identity card that enters every prompt: status, start, resume and cancel."
 paths:
   "/active_profile":
     post:
@@ -465,10 +467,10 @@ paths:
             schema:
               type: object
               properties:
-                memoryDate:
+                memoryId:
                   type: string
               required:
-                - memoryDate
+                - memoryId
       responses:
         "200":
           description: Done. The command returns no value (null).
@@ -492,10 +494,10 @@ paths:
             schema:
               type: object
               properties:
-                memoryDate:
+                memoryId:
                   type: string
               required:
-                - memoryDate
+                - memoryId
       responses:
         "200":
           description: Success.
@@ -525,12 +527,12 @@ paths:
             schema:
               type: object
               properties:
-                memoryDate:
+                memoryId:
                   type: string
                 bins:
                   type: number
               required:
-                - memoryDate
+                - memoryId
                 - bins
       responses:
         "200":
@@ -561,10 +563,10 @@ paths:
             schema:
               type: object
               properties:
-                memoryDate:
+                memoryId:
                   type: string
               required:
-                - memoryDate
+                - memoryId
       responses:
         "200":
           description: Success.
@@ -594,12 +596,12 @@ paths:
             schema:
               type: object
               properties:
-                memoryDate:
+                memoryId:
                   type: string
                 text:
                   type: string
               required:
-                - memoryDate
+                - memoryId
                 - text
       responses:
         "200":
@@ -623,7 +625,12 @@ paths:
       x-client-method: api.memorySaveRecording
       description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
       parameters:
-        - name: x-memory-date
+        - name: x-memory-id
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-memory-when
           in: header
           required: false
           schema:
@@ -662,13 +669,50 @@ paths:
             schema:
               type: object
               properties:
-                memoryDate:
+                memoryId:
+                  type: string
+                when:
                   type: string
                 text:
                   type: string
               required:
-                - memoryDate
+                - memoryId
+                - when
                 - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/MemoryDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/memory_set_when":
+    post:
+      tags:
+        - Answers and memories
+      operationId: memory_set_when
+      summary: Memory set when
+      x-client-method: api.memorySetWhen
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                memoryId:
+                  type: string
+                when:
+                  type: string
+              required:
+                - memoryId
+                - when
       responses:
         "200":
           description: Success.
@@ -696,12 +740,12 @@ paths:
             schema:
               type: object
               properties:
-                memoryDate:
+                memoryId:
                   type: string
                 force:
                   type: boolean
               required:
-                - memoryDate
+                - memoryId
                 - force
       responses:
         "200":
@@ -1772,6 +1816,26 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/agent_memory_stats":
+    post:
+      tags:
+        - Chat
+      operationId: agent_memory_stats
+      summary: Agent memory stats
+      x-client-method: api.agentMemoryStats
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AgentMemoryStats"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/api_connection_clear_key":
     post:
       tags:
@@ -2069,6 +2133,36 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/chat_discard_attachment":
+    post:
+      tags:
+        - Chat
+      operationId: chat_discard_attachment
+      summary: Discard chat attachment
+      x-client-method: api.discardChatAttachment
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sessionId:
+                  type: string
+                attachmentId:
+                  type: string
+              required:
+                - sessionId
+                - attachmentId
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/chat_face_track":
     post:
       tags:
@@ -2269,6 +2363,42 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/ChatSendResult"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_set_speaker":
+    post:
+      tags:
+        - Chat
+      operationId: chat_set_speaker
+      summary: Set chat speaker
+      x-client-method: api.setChatSpeaker
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sessionId:
+                  type: string
+                speaker:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - sessionId
+                - speaker
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ChatSession"
         default:
           description: The command failed.
           content:
@@ -3830,7 +3960,102 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/engrave_cancel":
+    post:
+      tags:
+        - Engrave
+      operationId: engrave_cancel
+      summary: Engrave cancel
+      x-client-method: api.engraveCancel
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/EngraveStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engrave_resume":
+    post:
+      tags:
+        - Engrave
+      operationId: engrave_resume
+      summary: Engrave resume
+      x-client-method: api.engraveResume
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/EngraveStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engrave_start":
+    post:
+      tags:
+        - Engrave
+      operationId: engrave_start
+      summary: Engrave start
+      x-client-method: api.engraveStart
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/EngraveStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engrave_status":
+    post:
+      tags:
+        - Engrave
+      operationId: engrave_status
+      summary: Engrave status
+      x-client-method: api.engraveStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/EngraveStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
 webhooks:
+  "agent://changed":
+    post:
+      tags:
+        - Chat
+      operationId: event_agent_changed
+      summary: Agent memory changed
+      x-client-method: api.onAgentMemoryChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: "null"
+      responses:
+        "200":
+          description: Events need no response.
   "brain://changed":
     post:
       tags:
@@ -3888,6 +4113,21 @@ webhooks:
           "application/json":
             schema:
               $ref: "#/components/schemas/EngramProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "engrave://status":
+    post:
+      tags:
+        - Engrave
+      operationId: event_engrave_status
+      summary: Engrave status
+      x-client-method: api.onEngraveStatus
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/EngraveStatus"
       responses:
         "200":
           description: Events need no response.
@@ -3964,12 +4204,12 @@ webhooks:
             schema:
               type: object
               properties:
-                memoryDate:
+                memoryId:
                   type: string
                 percent:
                   type: number
               required:
-                - memoryDate
+                - memoryId
                 - percent
       responses:
         "200":
@@ -4100,6 +4340,96 @@ components:
         message:
           type: string
           description: Human-readable message in the active language.
+    AgentMemoryRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - document
+            - summary
+            - note
+            - image
+        sessionId:
+          type:
+            - string
+            - "null"
+        speaker:
+          type:
+            - string
+            - "null"
+        source:
+          type: string
+        title:
+          type:
+            - string
+            - "null"
+        content:
+          type: string
+        mime:
+          type:
+            - string
+            - "null"
+        byteSize:
+          type: number
+        chars:
+          type: number
+        messageCount:
+          type: number
+        startedAt:
+          type:
+            - number
+            - "null"
+        lastMessageAt:
+          type:
+            - number
+            - "null"
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+      required:
+        - id
+        - kind
+        - sessionId
+        - speaker
+        - source
+        - title
+        - content
+        - mime
+        - byteSize
+        - chars
+        - messageCount
+        - startedAt
+        - lastMessageAt
+        - createdAt
+        - updatedAt
+    AgentMemoryStats:
+      type: object
+      properties:
+        summaries:
+          type: number
+        notes:
+          type: number
+        documents:
+          type: number
+        images:
+          type: number
+        people:
+          type: number
+        latest:
+          oneOf:
+            - $ref: "#/components/schemas/AgentMemoryRecord"
+            - type: "null"
+      required:
+        - summaries
+        - notes
+        - documents
+        - images
+        - people
+        - latest
     AnswerDto:
       type: object
       properties:
@@ -4468,6 +4798,17 @@ components:
           type:
             - string
             - "null"
+        speaker:
+          type:
+            - string
+            - "null"
+        speakerSource:
+          type:
+            - string
+            - "null"
+          enum:
+            - user
+            - agent
       required:
         - id
         - title
@@ -4475,6 +4816,8 @@ components:
         - updatedAt
         - messageCount
         - preview
+        - speaker
+        - speakerSource
     ChatSettings:
       type: object
       properties:
@@ -4508,6 +4851,8 @@ components:
           type: number
         autoSpeak:
           type: boolean
+        summaryEvery:
+          type: number
       required:
         - provider
         - model
@@ -4519,6 +4864,7 @@ components:
         - queryCount
         - retrievalSize
         - autoSpeak
+        - summaryEvery
     ChatTextBlock:
       type: object
       properties:
@@ -4760,6 +5106,85 @@ components:
         - face
         - bytes
         - files
+    EngraveCard:
+      type: object
+      properties:
+        version:
+          type: number
+        lang:
+          type: string
+        createdAt:
+          type: number
+        startedAt:
+          type: number
+        provider:
+          type: string
+        model:
+          type: string
+        records:
+          type: number
+        sections:
+          type: number
+        fields:
+          type: number
+        filled:
+          type: number
+      required:
+        - version
+        - lang
+        - createdAt
+        - startedAt
+        - provider
+        - model
+        - records
+        - sections
+        - fields
+        - filled
+    EngraveStatus:
+      type: object
+      properties:
+        phase:
+          type: string
+          enum:
+            - done
+            - running
+            - idle
+            - paused
+        done:
+          type: number
+        total:
+          type: number
+        error:
+          type:
+            - string
+            - "null"
+        startedAt:
+          type:
+            - number
+            - "null"
+        card:
+          oneOf:
+            - $ref: "#/components/schemas/EngraveCard"
+            - type: "null"
+        pending:
+          type: number
+        threshold:
+          type: number
+        stale:
+          type: boolean
+        languageChanged:
+          type: boolean
+      required:
+        - phase
+        - done
+        - total
+        - error
+        - startedAt
+        - card
+        - pending
+        - threshold
+        - stale
+        - languageChanged
     Experience:
       type: object
       properties:
@@ -5125,7 +5550,22 @@ components:
     MemoryDto:
       type: object
       properties:
-        memoryDate:
+        id:
+          type: string
+        when:
+          type: string
+        precision:
+          type: string
+          enum:
+            - day
+            - month
+            - season
+            - year
+            - age
+            - range
+        dateFrom:
+          type: string
+        dateTo:
           type: string
         hasAudio:
           type: boolean
@@ -5161,10 +5601,16 @@ components:
           type:
             - number
             - "null"
+        createdAt:
+          type: number
         updatedAt:
           type: number
       required:
-        - memoryDate
+        - id
+        - when
+        - precision
+        - dateFrom
+        - dateTo
         - hasAudio
         - status
         - durationMs
@@ -5174,6 +5620,7 @@ components:
         - editedAt
         - transcriptionMs
         - wordCount
+        - createdAt
         - updatedAt
     ModelStatus:
       type: object

@@ -57,7 +57,8 @@ fn live_service_lifecycle() {
     {
         let conn = data_a.conn().unwrap();
         db::set_manual_text(&conn, "C01-001", "Adım Elif, İzmir'de doğdum.", 5, 1).unwrap();
-        crate::memory::set_manual_text(&conn, "2015-03-12", "Babamın dükkânında son günümdü.", 5, 2).unwrap();
+        let shop = crate::memory::resolve("2015-03-12", Some("1980-01-01")).unwrap();
+        crate::memory::set_manual_text(&conn, &"c".repeat(32), &shop, "Babamın dükkânında son günümdü.", 5, 2).unwrap();
         for (i, file) in ["0674f46355ec401590d4e2bf50309bcc.png", "0e22e53edf744a2ea37d4dc51ccbfe62.png"].iter().enumerate() {
             let id = format!("{:032x}", i + 1);
             let bytes = std::fs::read(format!("{images}/{file}")).unwrap();
@@ -113,7 +114,7 @@ fn live_service_lifecycle() {
         let os_mcp = svc.mcp_url().unwrap();
         let photo_mcp = os_mcp.clone();
         let text = probe(py, script, &os_mcp, "SearchIndexTool", serde_json::json!({ "index": schema::text_alias(a), "query_dsl": { "query": { "multi_match": { "query": "dükkan", "fields": ["content^3", "content.exact^2", "content.prefix"] } } } }));
-        assert!(text["content"][0]["text"].as_str().unwrap_or("").contains("memory:2015-03-12"), "{text}");
+        assert!(text["content"][0]["text"].as_str().unwrap_or("").contains(&format!("memory:{}", "c".repeat(32))), "{text}");
         let found = probe(py, script, &photo_mcp, "search_photos", serde_json::json!({ "query": "a sunset over the sea", "limit": 2 }));
         assert!(found["content"][0]["text"].as_str().unwrap_or("").contains(&format!("{:032x}", 2)), "{found}");
         let viewed = probe(py, script, &photo_mcp, "view_photos", serde_json::json!({ "photo_ids": [format!("{:032x}", 2)] }));
@@ -153,7 +154,7 @@ fn live_service_lifecycle() {
             let exe = crate::chat::claude::locate().await.expect("claude");
             let persona = crate::chat::Persona { name: "Elif".into(), birth_date: Some("1990-05-14".into()) };
             let settings = crate::chat::ChatSettings::default();
-            let prompt = crate::chat::render_prompt(&data_a, &persona, &settings).unwrap();
+            let prompt = crate::chat::render_prompt(&data_a, &persona, &settings, &crate::agent::Viewer::anonymous()).unwrap();
             assert!(prompt.contains("bs-text-") && !prompt.contains("{{"), "prompt değişkenleri doldurulmalı");
             let work = root.join("chat-work");
             std::fs::create_dir_all(&work).unwrap();
@@ -234,7 +235,7 @@ fn live_service_lifecycle() {
             "Sen yapay zekâ mısın?",
         ];
         let persona = crate::chat::Persona { name: "Elif".into(), birth_date: Some("1990-05-14".into()) };
-        let prompt = crate::chat::render_prompt(&data_a, &persona, &crate::chat::ChatSettings::default()).unwrap();
+        let prompt = crate::chat::render_prompt(&data_a, &persona, &crate::chat::ChatSettings::default(), &crate::agent::Viewer::anonymous()).unwrap();
         if let Ok(models) = std::env::var("BS_API_MODELS") {
             let key = std::fs::read_to_string(std::env::var("BS_OPENROUTER_KEY_FILE").unwrap()).unwrap();
             let models_root = PathBuf::from(std::env::var("BS_MODELS_ROOT").unwrap());
@@ -302,6 +303,7 @@ fn live_service_lifecycle() {
                     model: model.clone(),
                     effort: "low".into(),
                     max_turns: 24,
+                    context_tokens: crate::chat::ChatSettings::default().context_tokens,
                     parent: parent.clone(),
                     input: crate::chat::turn_input(q, &[]).unwrap(),
                     reminder: crate::chat::turn_reminder(),
@@ -316,7 +318,8 @@ fn live_service_lifecycle() {
             }
         }
 
-        crate::memory::set_manual_text(&data_a.conn().unwrap(), "2016-01-01", "Yılbaşında Ankara'daydık.", 3, 5).unwrap();
+        let new_year = crate::memory::resolve("2015-winter", Some("1980-01-01")).unwrap();
+        crate::memory::set_manual_text(&data_a.conn().unwrap(), &"d".repeat(32), &new_year, "Yılbaşında Ankara'daydık.", 3, 5).unwrap();
         svc.poke();
         wait_for("değişiklik senkronu", 60, || svc.status().stats.map(|s| s.memories == 2).unwrap_or(false)).await;
 
@@ -343,6 +346,115 @@ fn live_service_lifecycle() {
         for pid in pids {
             assert!(!alive(pid), "kapanıştan sonra süreç yaşıyor: {pid}");
         }
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn tool_text(result: &rmcp::model::CallToolResult) -> String {
+    serde_json::to_string(result).unwrap_or_default()
+}
+
+#[test]
+#[ignore]
+fn live_agent_memory_end_to_end() {
+    let vars = ["BS_ENGINE_DIR", "BS_RESOURCES", "BS_VISION_DIR", "BS_AGENT_IMAGE"];
+    let Some(env): Option<Vec<String>> = vars.iter().map(|v| std::env::var(v).ok()).collect() else { return };
+    let (engine, resources, vision_root, image) = (&env[0], &env[1], &env[2], &env[3]);
+    let root = std::env::temp_dir().join(format!("bs-agent-live-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let state = root.join("search");
+    let paths = Paths { engine: engine.into(), resources: resources.into(), data: state.join("data"), logs: state.join("logs"), tmp: state.join("tmp"), state };
+    let profile = "abababababababababababababababab";
+    let data = Arc::new(UserData::open(&root.join("users"), profile, crate::vault::Vault::for_tests(profile)).unwrap());
+    let (ayse, open) = {
+        let conn = data.conn().unwrap();
+        let ayse = crate::chat::store::create_session(&conn, "Ayşe", 1).unwrap().id;
+        let open = crate::chat::store::create_session(&conn, "Açık", 1).unwrap().id;
+        crate::agent::set_session_speaker(&conn, &ayse, Some("Ayşe"), true, 2).unwrap();
+        (ayse, open)
+    };
+    let filler = "Bu bölüm raporun genel değerlendirmesidir ve konuyla ilgisi olmayan ayrıntılar içerir. ".repeat(5300);
+    let body = format!("# Gezi Raporu\n\n## Giriş\n\n{filler}\n\n## Kapadokya\n\nBalon turu sabah 6.15'te Göreme'den kalkıyor; bilet kişi başı 230 avro.\n\n## Ekler\n\n{filler}");
+    let doc = crate::chat::attach(&data, &open, "gezi-raporu.md", "text/markdown", body.as_bytes()).unwrap();
+    let picture = crate::chat::attach(&data, &ayse, "kutu.jpg", "image/jpeg", &std::fs::read(image).unwrap()).unwrap();
+    crate::chat::prepare_turn(&data, &open, "oku", &[doc.id.clone()]).unwrap();
+    crate::chat::prepare_turn(&data, &ayse, "bak", &[picture.id.clone()]).unwrap();
+    let now = crate::commands::now_ms();
+    {
+        let conn = data.conn().unwrap();
+        crate::agent::store_note(&conn, &crate::agent::Author { source: crate::agent::Source::Chat, session: Some(ayse.clone()), speaker: Some("Ayşe".into()) }, "Ayşe'nin kızı Elif Ankara'da tıp okuyor.", now).unwrap();
+        crate::agent::store_note(&conn, &crate::agent::Author { source: crate::agent::Source::Chat, session: Some(open.clone()), speaker: None }, "Komşunun kedisi Pamuk kayboldu, sokakta arıyorlar.", now).unwrap();
+        crate::agent::save_summary(&conn, &crate::agent::SummaryInput { session: &open, content: "Biriyle Kapadokya gezisini konuştuk; balon turuna binmek istiyor.", message_count: 2, covered_seq: 2, started_at: now, last_message_at: now }, now).unwrap();
+    }
+    let ids = vec![profile.to_string()];
+    let lister: ProfileLister = Arc::new(move || Some(ids.clone()));
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let svc = Service::default();
+        svc.start_detached(paths.clone(), crate::vision::Layout { root: vision_root.into() }, lister);
+        wait_for("hazır", 180, || svc.status().phase == Phase::Ready).await;
+        svc.set_active(Some(Arc::clone(&data)));
+        let started = Instant::now();
+        svc.sync_agent().await.unwrap();
+        eprintln!("agent sync with a {}-character document took {:?}", body.chars().count(), started.elapsed());
+        let as_ayse = crate::agent::Caller::Chat(ayse.clone());
+        let as_open = crate::agent::Caller::Chat(open.clone());
+        let mcp = crate::agent::Caller::Mcp(crate::agent::SpeakerCell::new(None, false));
+        let ctx = |caller| crate::agent::tools::Ctx { data: &data, caller, search: Some(&svc), app: None };
+        let memory = |caller, name: &'static str, args: Value| {
+            let c = ctx(caller);
+            async move { tool_text(&crate::agent::tools::call(&c, name, &args).await) }
+        };
+        let docs = |caller, name: &'static str, args: Value| {
+            let c = ctx(caller);
+            async move { tool_text(&crate::tools::documents::call(&c, name, &args).await) }
+        };
+
+        assert!(memory(&as_ayse, "memory_search", serde_json::json!({ "query": "tıp" })).await.contains("Elif"), "Ayşe finds her own memory");
+        assert!(!memory(&as_open, "memory_search", serde_json::json!({ "query": "tıp" })).await.contains("Elif"), "a stranger doesn't");
+        let cat = memory(&as_ayse, "memory_search", serde_json::json!({ "query": "kedi" })).await;
+        assert!(cat.contains("Pamuk"), "anonymous memories reach everyone; stems match: {cat}");
+        assert!(memory(&as_open, "memory_search", serde_json::json!({ "query": "kapadokya", "kinds": ["summary"] })).await.contains("balon"));
+        let today = crate::chat::iso_day(now);
+        assert!(memory(&as_open, "memory_list", serde_json::json!({ "from": today, "to": today })).await.contains("Pamuk"));
+        assert!(!memory(&as_open, "memory_list", serde_json::json!({ "to": "2000-01-01" })).await.contains("Pamuk"));
+
+        let found = docs(&as_open, "doc_search", serde_json::json!({ "query": "balon turu göreme" })).await;
+        assert!(found.contains("6.15") && found.contains(&doc.id), "{}", &found[..found.len().min(600)]);
+        let offset = found.split("\\\"offset\\\":").nth(1).and_then(|s| s.split(|c: char| !c.is_ascii_digit()).next()).and_then(|n| n.parse::<usize>().ok()).unwrap();
+        let read = docs(&as_open, "doc_read", serde_json::json!({ "document_id": doc.id, "offset": offset.saturating_sub(100), "length": 4000 })).await;
+        assert!(read.contains("230 avro"), "the passage offset points into the document");
+
+        let first = memory(&mcp, "memory_store", serde_json::json!({ "content": "Deniz babasının atölyesinden kalan rendeyi getirecek." })).await;
+        assert!(memory(&mcp, "memory_search", serde_json::json!({ "query": "rende" })).await.contains("atölyesinden"), "a stored memory is searchable at once: {first}");
+        let twin = memory(&mcp, "memory_store", serde_json::json!({ "content": "Deniz rendeyi bu hafta getirecek." })).await;
+        assert!(twin.contains("atölyesinden"), "storing a near duplicate points to the memory that already exists: {twin}");
+
+        wait_for("sohbet görselinin analizi", 300, || {
+            let conn = data.conn().unwrap();
+            let ai = crate::db::load_photo_ai(&conn, crate::db::AiTable::Agent).unwrap();
+            ai.get(&picture.id).map(|r| r.embedding.is_some() && r.ai_caption.is_some()).unwrap_or(false)
+        })
+        .await;
+        crate::agent::images::sync(&svc.client().unwrap(), &data).await.unwrap();
+        let seen = docs(&as_ayse, "image_search", serde_json::json!({ "query": "a black product box with a usb stick and a booklet" })).await;
+        assert!(seen.contains(&picture.id), "{seen}");
+        assert!(!docs(&as_open, "image_search", serde_json::json!({ "query": "a black product box with a usb stick" })).await.contains(&picture.id), "Ayşe's image stays hers");
+        assert!(docs(&as_ayse, "image_view", serde_json::json!({ "image_ids": [picture.id] })).await.contains("\"type\":\"image\""));
+
+        {
+            let conn = data.conn().unwrap();
+            crate::agent::set_session_speaker(&conn, &open, Some("Mehmet"), true, now + 1).unwrap();
+        }
+        assert!(!memory(&as_ayse, "memory_search", serde_json::json!({ "query": "kedi" })).await.contains("Pamuk"), "naming the other conversation's person hides its memories from Ayşe");
+        {
+            let conn = data.conn().unwrap();
+            crate::agent::delete_for_session(&data, &conn, &open).unwrap();
+            crate::chat::store::delete_session(&conn, &open).unwrap();
+        }
+        let gone = docs(&as_ayse, "doc_search", serde_json::json!({ "query": "balon turu" })).await;
+        assert!(!gone.contains("6.15"), "a deleted conversation takes its documents out of the index: {gone}");
+        svc.shutdown();
     });
     let _ = std::fs::remove_dir_all(&root);
 }

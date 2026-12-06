@@ -1,6 +1,7 @@
 import { openExternal } from "./api/core";
 import { chatApi } from "./api/chat";
 import { engramApi } from "./api/engram";
+import { engraveApi } from "./api/engrave";
 import { entryApi } from "./api/entries";
 import { experienceApi } from "./api/experiences";
 import { faceApi } from "./api/face";
@@ -15,6 +16,7 @@ import { writingApi } from "./api/writings";
 export { BackendError, convertFileSrc, fileUrl, toBackendError } from "./api/core";
 export type * from "./api/chat";
 export type * from "./api/engram";
+export type * from "./api/engrave";
 export type * from "./api/entries";
 export type * from "./api/experiences";
 export type * from "./api/face";
@@ -39,5 +41,6 @@ export const api = {
   ...searchApi,
   ...serveApi,
   ...engramApi,
+  ...engraveApi,
   openExternal,
 };

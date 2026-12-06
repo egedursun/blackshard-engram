@@ -38,6 +38,12 @@ const ICONS = {
   monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
   sprout: '<path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>',
   home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  usb: '<circle cx="10" cy="7" r="1"/><circle cx="4" cy="20" r="1"/><path d="M4.7 19.3 19 5"/><path d="m21 3-3 1 2 2Z"/><path d="M9.26 7.68 5 12l2 5"/><path d="m10 14 5 2 3.5-3.5"/><path d="m18 12 1-1 1 1-1 1Z"/>',
+  box: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/>',
+  gem: '<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
 };
 
@@ -56,7 +62,16 @@ const PRINCIPLES = ["local", "yours", "lasting"];
 const FREE_POINTS = ["account", "subscription", "tier", "ads"];
 const FACTS = ["people", "years", "file", "free"];
 const PLATFORMS = ["mac", "windows", "linux"];
-const NAV = ["story", "keeps", "app", "connect", "free", "collective", "faq"];
+const NAV = ["story", "keeps", "app", "connect", "free", "memento", "collective", "faq"];
+const MEMENTO_POINTS = [["drive", "usb"], ["box", "box"], ["heirloom", "gem"]];
+const ORDER_FIELDS = [
+  { key: "name", type: "text", autocomplete: "name", required: true, max: 120 },
+  { key: "email", type: "email", autocomplete: "email", required: true, max: 160 },
+  { key: "phone", type: "tel", autocomplete: "tel", required: false, max: 40 },
+  { key: "country", type: "text", autocomplete: "country-name", required: true, max: 80 },
+  { key: "address", type: "textarea", autocomplete: "street-address", required: true, max: 320, rows: 3, wide: true },
+  { key: "message", type: "textarea", autocomplete: "off", required: false, max: 400, rows: 3, wide: true },
+];
 const CONNECT = [["api", "code"], ["mcp", "plug"]];
 const AUDIENCE = [
   ["descendants", "sprout"],
@@ -359,6 +374,71 @@ function free(d) {
   </section>`;
 }
 
+function orderField(s, f) {
+  const label = s.fields[f.key];
+  const placeholder = s.placeholders[f.key] ? ` placeholder="${esc(s.placeholders[f.key])}"` : "";
+  const common = `id="order-${f.key}" name="${esc(label)}" data-field="${f.key}" autocomplete="${f.autocomplete}" maxlength="${f.max}"${f.required ? " required" : ""}${placeholder}`;
+  const control = f.type === "textarea" ? `<textarea ${common} rows="${f.rows}"></textarea>` : `<input ${common} type="${f.type}"${f.type === "email" ? ' spellcheck="false"' : ""} />`;
+  return `<div class="field${f.wide ? " wide" : ""}">
+    <label for="order-${f.key}">${esc(label)}${f.required ? "" : ` <span class="field-opt">${esc(s.optional)}</span>`}</label>
+    ${control}
+  </div>`;
+}
+
+function memento(d) {
+  const s = d.memento;
+  const o = s.order;
+  return `<section class="section" id="memento" aria-labelledby="memento-title">
+    <div class="wrap">
+      ${sectionHead(s.kicker, s.title, s.body, "memento-title")}
+      <figure class="memento-art reveal">
+        <span class="memento-glow" aria-hidden="true"></span>
+        <span class="memento-frame"><img src="../assets/memento.jpg" alt="${esc(s.art)}" width="1670" height="941" loading="lazy" decoding="async" /></span>
+        <figcaption class="fine">${esc(s.caption)}</figcaption>
+      </figure>
+      <div class="memento">
+        <div class="memento-info">
+          <ul class="memento-points">
+            ${MEMENTO_POINTS.map(
+              ([k, ic], i) => `<li class="memento-point reveal" data-hue="${HUES[i % 3]}">
+                ${badge(ic, HUES[i % 3])}
+                <div>
+                  <h3 class="h4">${esc(s.points[k].title)}</h3>
+                  <p>${esc(s.points[k].body)}</p>
+                </div>
+              </li>`,
+            ).join("")}
+          </ul>
+          <aside class="free-note reveal">
+            <h3 class="h4">${icon("info")}<span>${esc(s.noteTitle)}</span></h3>
+            <p>${esc(s.note)}</p>
+          </aside>
+        </div>
+        <div class="order reveal" id="order">
+          <div class="order-head">
+            <h3 class="h3">${esc(o.title)}</h3>
+            <p class="order-price"><span class="order-price-v">${esc(o.price)}</span><span class="order-price-l">${esc(o.priceLabel)}</span></p>
+          </div>
+          <form class="order-form" data-order action="mailto:${EMAIL}?subject=${encodeURIComponent(o.mail.subject)}" method="post" enctype="text/plain">
+            <div class="fields">${ORDER_FIELDS.map((f) => orderField(o, f)).join("")}</div>
+            <button type="submit" class="btn btn-primary btn-lg order-submit">${icon("mail")}<span>${esc(o.submit)}</span></button>
+            <p class="order-privacy">${icon("lock")}<span>${esc(o.privacy)}</span></p>
+          </form>
+          <div class="order-sent" data-order-sent role="status" tabindex="-1" hidden>
+            <span class="check">${icon("check")}</span>
+            <h4 class="h4">${esc(o.sent.title)}</h4>
+            <p>${esc(o.sent.body)} <a href="mailto:${EMAIL}" data-order-mail>${EMAIL}</a></p>
+            <div class="order-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-order-copy>${icon("copy")}<span data-order-copy-label>${esc(o.sent.copy)}</span></button>
+              <button type="button" class="btn btn-ghost btn-sm" data-order-again>${icon("mail")}<span>${esc(o.sent.again)}</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
 function collective(d) {
   const s = d.collective;
   return `<section class="section" id="collective" aria-labelledby="collective-title">
@@ -483,6 +563,16 @@ export function renderPage(d, languages) {
     forOs: d.download.forOs,
     version: d.download.version,
     os: Object.fromEntries(PLATFORMS.map((k) => [k, d.download.platforms[k].name])),
+    order: {
+      email: EMAIL,
+      subject: d.memento.order.mail.subject,
+      greeting: d.memento.order.mail.greeting,
+      priceLabel: d.memento.order.mail.price,
+      price: d.memento.order.price,
+      fields: d.memento.order.fields,
+      copy: d.memento.order.sent.copy,
+      copied: d.memento.order.sent.copied,
+    },
   };
   return `<!doctype html>
 <html lang="${d.meta.code}">
@@ -540,6 +630,7 @@ export function renderPage(d, languages) {
       ${audience(d)}
       ${principles(d)}
       ${free(d)}
+      ${memento(d)}
       ${collective(d)}
       ${download(d)}
       ${faq(d)}

@@ -1,4 +1,4 @@
-use tauri::State;
+use tauri::{AppHandle, State};
 use zeroize::Zeroizing;
 
 use super::common::{blocking, now_ms, validate_id};
@@ -41,23 +41,25 @@ pub async fn set_profile_language(state: State<'_, AppState>, language: String) 
 }
 
 #[tauri::command]
-pub async fn sign_in(state: State<'_, AppState>, profile_id: String, password: String) -> AppResult<Profile> {
+pub async fn sign_in(app: AppHandle, state: State<'_, AppState>, profile_id: String, password: String) -> AppResult<Profile> {
     let password = Zeroizing::new(password);
     validate_profile_id(&profile_id)?;
     let state = state.inner().clone();
     let shared = state.clone();
     let profile = blocking(move || state.sign_in(&profile_id, &password, now_ms())).await?;
     let _ = shared.serve.sync(&shared).await;
+    crate::engrave::resume_pending(&app, &shared);
     Ok(profile)
 }
 
 #[tauri::command]
-pub async fn change_password(state: State<'_, AppState>, current: String, next: String) -> AppResult<Profile> {
+pub async fn change_password(app: AppHandle, state: State<'_, AppState>, current: String, next: String) -> AppResult<Profile> {
     let (current, next) = (Zeroizing::new(current), Zeroizing::new(next));
     let state = state.inner().clone();
     let shared = state.clone();
     let profile = blocking(move || state.change_password(&current, &next, now_ms())).await?;
     let _ = shared.serve.sync(&shared).await;
+    crate::engrave::resume_pending(&app, &shared);
     Ok(profile)
 }
 
@@ -92,17 +94,16 @@ pub async fn update_birth_date(state: State<'_, AppState>, date: String) -> AppR
     let profile_id = state.active_profile_id()?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
     let tenant = state.active_data()?;
     let state = state.inner().clone();
-    blocking(move || {
-        let earliest = {
-            let conn = tenant.conn()?;
-            memory::earliest_date(&conn)?
-        };
-        if earliest.is_some_and(|earliest| earliest < date) {
-            return Err(AppError::Validation(crate::t!("core.commands.profile.birth_after_memory")));
-        }
-        let conn = state.registry_conn()?;
-        profiles::set_birth_date(&conn, &profile_id, &date)?;
-        profiles::get(&conn, &profile_id)?.ok_or_else(|| AppError::Internal(crate::t!("core.commands.profile.unreadable")))
+    let search = state.search.clone();
+    let profile = blocking(move || {
+        let memories = tenant.conn()?;
+        memory::check_birth(&memories, &date)?;
+        let registry = state.registry_conn()?;
+        profiles::set_birth_date(&registry, &profile_id, &date)?;
+        memory::refresh_ranges(&memories, &date)?;
+        profiles::get(&registry, &profile_id)?.ok_or_else(|| AppError::Internal(crate::t!("core.commands.profile.unreadable")))
     })
-    .await
+    .await;
+    search.poke();
+    profile
 }

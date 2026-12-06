@@ -15,10 +15,11 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use tokio_util::sync::CancellationToken;
 
+use crate::agent::Caller;
 use crate::error::{AppError, AppResult};
 use crate::search::photo_mcp::PhotoTools;
 use crate::user_data::UserData;
-use registry::{ServerEntry, ServerInput, Transport, DOCUMENTS, WEB};
+use registry::{ServerEntry, ServerInput, Transport, DOCUMENTS, MEMORY, WEB};
 use remote::{Failure, Remote};
 
 pub const CHANGED_EVENT: &str = "tools://changed";
@@ -87,8 +88,9 @@ pub struct TestResult {
     pub tools: Vec<ToolView>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 enum Owner {
+    Memory,
     Documents,
     Web,
     Remote(String),
@@ -111,6 +113,7 @@ struct Inner {
     server: tokio::sync::Mutex<Option<server::Running>>,
     web: web::Web,
     app: OnceLock<AppHandle>,
+    search: OnceLock<crate::search::Service>,
     generation: AtomicU64,
 }
 
@@ -147,10 +150,12 @@ fn tool_view(tool: &Tool, exposed: String, enabled: bool) -> ToolView {
 }
 
 impl Hub {
-    pub fn configure(&self, app: AppHandle, engine: PathBuf) {
+    pub fn configure(&self, app: AppHandle, engine: PathBuf, search: crate::search::Service) {
         let _ = self.0.app.set(app);
+        let _ = self.0.search.set(search);
         self.0.web.set_engine(engine);
     }
+
 
     fn changed(&self) {
         if let Some(app) = self.0.app.get() {
@@ -301,6 +306,7 @@ impl Hub {
         let mut views = Vec::new();
         for entry in entries {
             let (state, error, tools) = match entry.id.as_str() {
+                MEMORY => (State::Ready, None, crate::agent::tools::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 DOCUMENTS => (State::Ready, None, documents::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 WEB => {
                     let ready = self.0.web.search_ready();
@@ -341,6 +347,11 @@ impl Hub {
         let mut slugs: Vec<String> = Vec::new();
         for entry in entries.iter().filter(|e| e.enabled) {
             match entry.id.as_str() {
+                MEMORY => {
+                    for tool in crate::agent::tools::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
+                        out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Memory });
+                    }
+                }
                 DOCUMENTS => {
                     for tool in documents::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
                         out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Documents });
@@ -371,18 +382,23 @@ impl Hub {
         out
     }
 
-    pub async fn call(&self, data: &Arc<UserData>, session: &str, name: &str, arguments: serde_json::Value) -> CallToolResult {
+    fn search(&self) -> Option<crate::search::Service> {
+        self.0.search.get().cloned()
+    }
+
+    pub fn data_catalog(&self, data: &Arc<UserData>) -> Vec<Tool> {
+        self.catalog(data).into_iter().filter(|e| matches!(e.owner, Owner::Memory | Owner::Documents)).map(|e| e.tool).collect()
+    }
+
+    pub async fn call(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
         let Some(exposed) = self.catalog(data).into_iter().find(|e| e.tool.name == name) else {
             return CallToolResult::error(vec![Content::text(format!("Unknown or disabled tool: {name}"))]);
         };
+        let search = self.search();
+        let ctx = crate::agent::tools::Ctx { data, caller, search: search.as_ref(), app: self.0.app.get() };
         match exposed.owner {
-            Owner::Documents => {
-                let data = Arc::clone(data);
-                let session = session.to_string();
-                tauri::async_runtime::spawn_blocking(move || documents::call(&data, &session, &exposed.original, &arguments))
-                    .await
-                    .unwrap_or_else(|_| CallToolResult::error(vec![Content::text("The document tool failed.")]))
-            }
+            Owner::Memory => crate::agent::tools::call(&ctx, &exposed.original, &arguments).await,
+            Owner::Documents => documents::call(&ctx, &exposed.original, &arguments).await,
             Owner::Web => self.0.web.call(&exposed.original, &arguments).await,
             Owner::Remote(id) => {
                 let Some(remote) = self.remote(&id) else {
@@ -412,10 +428,10 @@ impl Hub {
         Ok(slot.as_ref().map(|r| r.url(session)))
     }
 
-    pub fn toolbox(&self, memory: PhotoTools, data: &Arc<UserData>, session: &str) -> Toolbox {
+    pub fn toolbox(&self, memory: PhotoTools, data: &Arc<UserData>, caller: Caller) -> Toolbox {
         self.bind(data);
         let catalog = self.catalog(data);
-        Toolbox { memory, scope: Some(Scope { hub: self.clone(), data: Arc::clone(data), session: session.to_string(), catalog }) }
+        Toolbox { memory, scope: Some(Scope { hub: self.clone(), data: Arc::clone(data), caller, catalog }) }
     }
 
     pub fn save(&self, data: &Arc<UserData>, input: &ServerInput, now: i64) -> AppResult<ServerView> {
@@ -567,7 +583,7 @@ impl Hub {
 struct Scope {
     hub: Hub,
     data: Arc<UserData>,
-    session: String,
+    caller: Caller,
     catalog: Vec<Exposed>,
 }
 
@@ -592,7 +608,7 @@ impl Toolbox {
     pub async fn invoke(&self, name: &str, arguments: serde_json::Value) -> CallToolResult {
         if let Some(scope) = &self.scope {
             if scope.catalog.iter().any(|e| e.tool.name == name) {
-                return scope.hub.call(&scope.data, &scope.session, name, arguments).await;
+                return scope.hub.call(&scope.data, &scope.caller, name, arguments).await;
             }
         }
         self.memory.invoke(name, arguments).await
@@ -614,42 +630,74 @@ mod tests {
         crate::chat::attach(data, session, "rapor.txt", "text/plain", text.as_bytes()).unwrap().id
     }
 
+    async fn call(client: &rmcp::service::RunningService<rmcp::RoleClient, ()>, name: &str, arguments: serde_json::Value) -> String {
+        let params: rmcp::model::CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": name, "arguments": arguments })).unwrap();
+        serde_json::to_string(&client.peer().call_tool(params).await.unwrap()).unwrap()
+    }
+
+    fn saved_id(text: &str) -> String {
+        let start = text.find("\\\"id\\\":\\\"").expect("an id is returned") + 9;
+        text[start..start + 32].to_string()
+    }
+
     #[tokio::test(flavor = "multi_thread")]
-    async fn session_server_serves_documents() {
+    async fn session_server_serves_agent_memory_and_documents_to_the_right_person() {
         use rmcp::ServiceExt;
         remote::crypto();
         let data = temp_data("server");
-        let session = crate::chat::store::new_id();
+        let (session, other) = {
+            let conn = data.conn().unwrap();
+            (crate::chat::store::create_session(&conn, "A", 1).unwrap().id, crate::chat::store::create_session(&conn, "B", 1).unwrap().id)
+        };
         let mut body = String::from("# Giriş\n\nBu rapor uzun bir belge.\n\n");
         for i in 0..800 {
             body.push_str(&format!("## Bölüm {i}\n\nSıradan bir paragraf, numara {i}.\n\n"));
         }
         body.push_str("## Sonuç\n\nAnnemle Kapadokya'ya gittiğimiz yaz unutulmazdı.\n");
+        let unsent = attach_doc(&data, &session, "gönderilmeyen taslak");
+        crate::chat::discard(&data, &session, &unsent).unwrap();
+        assert!(crate::chat::prepare_turn(&data, &session, "oku", std::slice::from_ref(&unsent)).is_err(), "a discarded attachment is gone");
         let id = attach_doc(&data, &session, &body);
+        let (stored, _) = crate::chat::prepare_turn(&data, &session, "oku", std::slice::from_ref(&id)).unwrap();
+        assert!(stored["attachments"][0]["path"].as_str().unwrap().contains("memory"), "a sent attachment lives in agent memory");
+
         let hub = Hub::default();
         let url = hub.endpoint(&data, &session).await.unwrap().expect("araçlar açık olmalı");
         let client = ().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(url.clone())).await.unwrap();
-        let tools = client.list_all_tools().await.unwrap();
-        let names: Vec<String> = tools.iter().map(|t| t.name.to_string()).collect();
-        assert!(names.contains(&"doc_read".to_string()) && names.contains(&"web_fetch".to_string()), "{names:?}");
+        let names: Vec<String> = client.list_all_tools().await.unwrap().iter().map(|t| t.name.to_string()).collect();
+        for tool in ["doc_read", "image_view", "web_fetch", "memory_store", "memory_search", "memory_list", "memory_read", "memory_update", "memory_delete", "speaker_set"] {
+            assert!(names.contains(&tool.to_string()), "{tool} missing from {names:?}");
+        }
         assert!(!names.contains(&"web_search".to_string()), "arama kurulu değilken listelenmemeli");
-        let params: rmcp::model::CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": "doc_search", "arguments": { "query": "kapadokya anne" } })).unwrap();
-        let found = client.peer().call_tool(params).await.unwrap();
-        let text = serde_json::to_string(&found).unwrap();
-        assert!(text.contains("Kapadokya") && text.contains(&id), "{text}");
-        let params: rmcp::model::CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": "doc_outline", "arguments": { "document_id": id } })).unwrap();
-        let outline = serde_json::to_string(&client.peer().call_tool(params).await.unwrap()).unwrap();
+        let outline = call(&client, "doc_outline", serde_json::json!({ "document_id": id })).await;
         assert!(outline.contains("Sonuç"), "{}", &outline[..outline.len().min(400)]);
-        let other = url.replace(&session, &crate::chat::store::new_id());
-        let stranger = ().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(other)).await.unwrap();
-        let params: rmcp::model::CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": "doc_read", "arguments": { "document_id": id } })).unwrap();
-        let denied = serde_json::to_string(&stranger.peer().call_tool(params).await.unwrap()).unwrap();
-        assert!(denied.contains("No documents") && !denied.contains("Kapadokya"), "{denied}");
+        let stranger = ().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(url.replace(&session, &other))).await.unwrap();
+        assert!(call(&stranger, "doc_read", serde_json::json!({ "document_id": id })).await.contains("uzun bir belge"), "anonymous documents follow the clone into other conversations");
+
+        assert!(call(&client, "speaker_set", serde_json::json!({ "name": "Ayşe" })).await.contains("Ayşe"));
+        let saved = call(&client, "memory_store", serde_json::json!({ "content": "Ayşe'nin kızı Elif Ankara'da tıp okuyor." })).await;
+        let note = saved_id(&saved);
+        assert!(call(&client, "memory_read", serde_json::json!({ "ids": [note] })).await.contains("tıp okuyor"));
+        let hidden = call(&stranger, "memory_read", serde_json::json!({ "ids": [note] })).await;
+        assert!(!hidden.contains("tıp okuyor"), "{hidden}");
+        assert!(!call(&stranger, "doc_read", serde_json::json!({ "document_id": id })).await.contains("uzun bir belge"), "Ayşe's document stays hers once she is known");
+        let listed = call(&client, "memory_list", serde_json::json!({ "kinds": ["document", "note"] })).await;
+        assert!(listed.contains(&id) && listed.contains(&note), "{listed}");
+        assert!(call(&client, "memory_update", serde_json::json!({ "id": note, "content": "Elif artık İzmir'de." })).await.contains("İzmir"));
+        let summary = {
+            let conn = data.conn().unwrap();
+            crate::agent::save_summary(&conn, &crate::agent::SummaryInput { session: &session, content: "Ayşe ile konuştuk.", message_count: 2, covered_seq: 2, started_at: 1, last_message_at: 2 }, 3).unwrap().id
+        };
+        assert!(call(&client, "memory_delete", serde_json::json!({ "id": summary })).await.contains("read-only"));
+        assert!(call(&client, "memory_delete", serde_json::json!({ "id": note })).await.contains("forgotten"));
+        assert!(call(&client, "doc_search", serde_json::json!({ "query": "kapadokya" })).await.contains("not available"), "search needs the memory engine");
+
         let bad = url.replace("/s/", "/x/");
         assert!(().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(bad)).await.is_err());
         registry::set_enabled(&data, DOCUMENTS, false).unwrap();
+        registry::set_enabled(&data, MEMORY, false).unwrap();
         let names: Vec<String> = client.list_all_tools().await.unwrap().iter().map(|t| t.name.to_string()).collect();
-        assert!(!names.iter().any(|n| n.starts_with("doc_")), "{names:?}");
+        assert!(!names.iter().any(|n| n.starts_with("doc_") || n.starts_with("memory_") || n.starts_with("image_")), "{names:?}");
         let input = crate::chat::input_for(&data, &session, &serde_json::json!({ "text": "oku", "attachments": [{ "id": id }] })).unwrap();
         assert!(!input.text.contains("mode=\"tools\"") && input.text.contains("Annemle"));
         registry::set_enabled(&data, DOCUMENTS, true).unwrap();
@@ -726,7 +774,7 @@ mod tests {
         if let Ok(model) = std::env::var("BS_CODEX_MODEL") {
             let exe = crate::chat::codex::locate().await.expect("codex");
             for (label, input, prefix, needles) in [("codex belge", doc_input(), "doc_", vec!["6.15", "6:15", "230"]), ("codex web", web_input(), "web_", vec!["1.560", "1560", "1.074", "1074"])] {
-                let spec = crate::chat::codex::TurnSpec { exe: exe.clone(), cwd: root.clone(), system_prompt: prompt_path.clone(), mcp_url: "http://127.0.0.1:9/mcp".into(), tools_url: Some(url.clone()), model: model.clone(), effort: "low".into(), max_turns: 12, parent: None, input, reminder: crate::chat::turn_reminder() };
+                let spec = crate::chat::codex::TurnSpec { exe: exe.clone(), cwd: root.clone(), system_prompt: prompt_path.clone(), mcp_url: "http://127.0.0.1:9/mcp".into(), tools_url: Some(url.clone()), model: model.clone(), effort: "low".into(), max_turns: 12, context_tokens: crate::chat::ChatSettings::default().context_tokens, parent: None, input, reminder: crate::chat::turn_reminder() };
                 let mut events = Vec::new();
                 let outcome = crate::chat::codex::run_turn(spec, CancellationToken::new(), |e| events.push(e)).await;
                 let (tools, text) = report(label, &events, &outcome);
@@ -740,7 +788,7 @@ mod tests {
             let gateway = crate::chat::api::Gateway::default();
             let endpoint = gateway.ensure(&data, &PathBuf::from(&models_root)).await.unwrap();
             let info = gateway.models(&data, &PathBuf::from(&models_root), false).await.unwrap().into_iter().find(|m| m.id == model);
-            let toolbox = Arc::new(hub.toolbox(PhotoTools::new(Arc::new(NoMemory)), &data, &session));
+            let toolbox = Arc::new(hub.toolbox(PhotoTools::new(Arc::new(NoMemory)), &data, Caller::Chat(session.clone())));
             for (label, input, prefix, needles) in [("api belge", doc_input(), "doc_", vec!["6.15", "6:15", "230"]), ("api web", web_input(), "web_", vec!["1.560", "1560", "1.074", "1074"])] {
                 let spec = crate::chat::api::TurnSpec { endpoint: endpoint.clone(), model: model.clone(), model_info: info.clone(), effort: "low".into(), system_prompt: prompt.clone(), history: Vec::new(), input, reminder: crate::chat::turn_reminder(), tools: Arc::clone(&toolbox), max_turns: 10, context_tokens: 120_000, options: Default::default() };
                 let mut events = Vec::new();
@@ -768,7 +816,7 @@ mod tests {
         let catalog = hub.catalog(&data);
         let echo = catalog.iter().find(|e| e.original == "echo").map(|e| e.tool.name.to_string()).expect("echo aracı");
         assert_eq!(echo, "everything__echo");
-        let result = hub.call(&data, &session, &echo, serde_json::json!({ "message": "merhaba" })).await;
+        let result = hub.call(&data, &Caller::Chat(session.clone()), &echo, serde_json::json!({ "message": "merhaba" })).await;
         assert!(serde_json::to_string(&result).unwrap().contains("merhaba"));
         registry::set_tool(&data, &view.id, "echo", false).unwrap();
         assert!(!hub.catalog(&data).iter().any(|e| e.original == "echo"));

@@ -34,7 +34,7 @@ fn session_of(context: &RequestContext<RoleServer>) -> Option<String> {
     crate::chat::store::is_id(id).then(|| id.to_string())
 }
 
-const INSTRUCTIONS: &str = "Extra tools for this conversation: reading documents the person attached, the public web, and any services the person connected.";
+const INSTRUCTIONS: &str = "Extra tools for this conversation: your memory of earlier conversations, the documents and images people showed you, the public web, and any services the person connected.";
 
 impl ServerHandler for Handler {
     fn get_info(&self) -> ServerConfig {
@@ -59,7 +59,7 @@ impl ServerHandler for Handler {
             return Ok(CallToolResult::error(vec![Content::text("No profile is signed in.")]).into());
         };
         let arguments = request.arguments.map(serde_json::Value::Object).unwrap_or_else(|| serde_json::json!({}));
-        Ok(self.hub.call(&data, &session, &request.name, arguments).await.into())
+        Ok(self.hub.call(&data, &crate::agent::Caller::Chat(session), &request.name, arguments).await.into())
     }
 }
 

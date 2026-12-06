@@ -8,9 +8,11 @@ import { PROVIDER_LABEL, sessionTitle, shortModelName, useChatConnections } from
 import { useTools } from "@/lib/use-tools";
 import { useServe } from "@/lib/use-serve";
 import { useSearchStatus } from "@/lib/use-search-status";
+import { useEngrave } from "@/lib/use-engrave";
 import { cn } from "@/lib/utils";
 import { ChatSettingsDialog, type SettingsTab } from "@/components/chat/settings/chat-settings-dialog";
 import { ConnectGuide } from "@/components/chat/connect-guide";
+import { EngraveControl } from "@/components/chat/engrave-control";
 import { Composer } from "@/components/chat/composer";
 import { Toggle } from "@/components/chat/toggle";
 import { SplitPage } from "@/components/layout/page";
@@ -68,6 +70,7 @@ export function ChatPage({
   const scroll = useStickToBottom(chat.running || chat.sending);
   pin.current = scroll.pin;
   const { settings, setSettings, settingsRef, codexNames, update } = useChatSettings({ codexConnected: connections.codex.connected, onError: chat.fail });
+  const engrave = useEngrave({ onError: chat.fail });
   const faceReady = Boolean(faceClone && faceStatus?.ready);
   const voice = useSpeech({ faceReady, onAudio: chat.setAudioFile });
   const { speech, speak, stop: stopSpeech } = voice;
@@ -165,7 +168,7 @@ export function ChatPage({
         <MessageSquarePlus /> {P.newChat}
       </Button>
       <SearchField value={query} onChange={setQuery} placeholder={P.searchChats} label={P.searchChats} />
-      <SessionList sessions={chat.sessions} query={query} activeId={activeId} isRunning={isRunning} onSelect={chat.setActiveId} onRename={chat.rename} onDelete={setDeleting} />
+      <SessionList sessions={chat.sessions} query={query} activeId={activeId} isRunning={isRunning} onSelect={chat.setActiveId} onRename={chat.rename} onSpeaker={(id, speaker) => void chat.setSpeaker(id, speaker)} onDelete={setDeleting} />
     </>
   );
 
@@ -177,10 +180,11 @@ export function ChatPage({
             <div className="min-w-0 flex-1">
               <p className="truncate text-[14px] font-semibold text-foreground">{activeSession ? sessionTitle(activeSession.title) : P.newChat}</p>
               <p className="truncate text-[11.5px] text-muted-foreground tabular-nums">
-                {activeSession && activeSession.messageCount > 0 ? `${P.messageCount(activeSession.messageCount)} · ${formatRelative(activeSession.updatedAt)}` : P.noMessagesYet}
+                {activeSession && activeSession.messageCount > 0 ? [P.messageCount(activeSession.messageCount), formatRelative(activeSession.updatedAt), activeSession.speaker].filter(Boolean).join(" · ") : P.noMessagesYet}
               </p>
             </div>
             {voiceClone && settings && <Toggle checked={settings.autoSpeak} onChange={(v) => void update({ autoSpeak: v })} label={P.autoSpeak} className="shrink-0 items-center whitespace-nowrap" />}
+            <EngraveControl engrave={engrave} disabledReason={disabledReason} />
             <button
               type="button"
               onClick={() => openSettings(connected ? undefined : "connection")}
@@ -205,7 +209,16 @@ export function ChatPage({
                   <Loader2 className="size-5 animate-spin text-muted-foreground" />
                 </div>
               ) : messages.length === 0 ? (
-                <EmptyState profileId={profileId} name={name} initial={initial} memoryReady={memoryReady} disabled={disabledReason !== null || sending} onPick={(s) => void chat.send(s, [])} />
+                <EmptyState
+                  profileId={profileId}
+                  name={name}
+                  initial={initial}
+                  memoryReady={memoryReady}
+                  disabled={disabledReason !== null || sending}
+                  speaker={activeSession?.speaker ?? null}
+                  onSpeaker={(speaker) => chat.setSpeaker(activeId, speaker)}
+                  onPick={(s) => void chat.send(s, [])}
+                />
               ) : (
                 <ol className="space-y-7">
                   {messages.map((m) =>

@@ -141,14 +141,6 @@ pub fn validate_question_id(id: &str) -> AppResult<()> {
     }
 }
 
-pub fn validate_memory_date(date: &str) -> AppResult<()> {
-    if crate::memory::is_valid_date(date) {
-        Ok(())
-    } else {
-        Err(AppError::Validation(crate::t!("core.commands.memory.invalid_date")))
-    }
-}
-
 pub fn validate_id(id: &str, invalid: impl FnOnce() -> String) -> AppResult<()> {
     if crate::profiles::is_valid_id(id) {
         Ok(())

@@ -84,7 +84,7 @@ export const about = {
       face: { title: "Yüzün", body: "Tek bir fotoğraftan canlanan, mimikleriyle konuşan 3B yüz." },
       thinking: { title: "Düşünme biçimin", body: "Değerlerin, kararların, dünyaya bakışın; 1.968 sorunun cevaplarında." },
       feeling: { title: "Hissetme biçimin", body: "Sevinçlerin, korkuların, sevdiklerine dair hissettiklerin." },
-      memories: { title: "Anıların", body: "Hayatının belirli günleri, senin anlatımınla." },
+      memories: { title: "Anıların", body: "Hayatının günleri ve dönemleri, senin anlatımınla." },
       experiences: { title: "Yaşantıların", body: "Gündelik konuşmaların; kimle ne konuştuğun, olduğu gibi." },
       writings: { title: "Yazdıkların", body: "Mektuplar, mesajlar, şiirler, notlar; kalemin izleri." },
       sights: { title: "Gördüklerin", body: "Fotoğrafların; ikizin onlara bakıp hatırlar." },
@@ -173,8 +173,8 @@ export const about = {
       },
       memories: {
         title: "Anılar",
-        body: "Hayatının belirli günleri, sonradan senin anlatımınla.",
-        steps: ["Takvimden bir gün seç", "O günü sesli ya da yazılı anlat", "O güne ait fotoğrafları foto anı olarak ekle"],
+        body: "Hayatının günleri ve dönemleri, sonradan senin anlatımınla.",
+        steps: ["Yeni bir anı başlat; günü hatırlamıyorsan ayı, mevsimi, yılı ya da o zamanki yaşını seç", "O anıyı sesli ya da yazılı anlat", "O zamana ait fotoğrafları foto anı olarak ekle"],
         tip: "Duygularını da anlat; klonun neler hissettiğini de hatırlar.",
       },
       experiences: {

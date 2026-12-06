@@ -1,5 +1,6 @@
 import type { Photo } from "@/lib/api";
 import { formatMemoryDate } from "@/lib/format";
+import { memoryYears, type MemoryOwners } from "@/lib/memory-when";
 import { QUESTION_BY_ID } from "@/lib/questions";
 import { prefs } from "@/lib/utils";
 import { locale, t } from "@/i18n";
@@ -40,6 +41,7 @@ export interface GalleryView {
 export interface OwnerTitles {
   writings: Record<string, string>;
   experiences: Record<string, string>;
+  memories: MemoryOwners;
 }
 
 export const DEFAULT_VIEW: GalleryView = {
@@ -91,25 +93,25 @@ export function filtersActive(view: GalleryView): boolean {
   return view.query.trim() !== "" || view.captionFilter !== "any" || effectivePart(view) !== "" || (isYearTab(view.tab) && view.year !== "");
 }
 
-function photoDate(p: Photo): string | null {
-  if (p.ownerKind === "memory") return p.ownerKey;
-  if (p.ownerKind === "standalone") return p.takenOn;
-  return null;
+function photoYears(p: Photo, titles: OwnerTitles): string[] {
+  if (p.ownerKind === "standalone") return p.takenOn ? [p.takenOn.slice(0, 4)] : [];
+  if (p.ownerKind !== "memory") return [];
+  const span = titles.memories[p.ownerKey];
+  return span ? memoryYears({ dateFrom: span.from, dateTo: span.to }).map(String) : [];
 }
 
-export function yearsOf(photos: Photo[], kind: "memory" | "standalone"): string[] {
+export function yearsOf(photos: Photo[], kind: "memory" | "standalone", titles: OwnerTitles): string[] {
   const years = new Set<string>();
   for (const p of photos) {
     if (p.ownerKind !== kind) continue;
-    const date = photoDate(p);
-    if (date) years.add(date.slice(0, 4));
+    for (const y of photoYears(p, titles)) years.add(y);
   }
   return [...years].sort((a, b) => b.localeCompare(a));
 }
 
-function sourceKey(p: Photo): string {
+function sourceKey(p: Photo, titles: OwnerTitles): string {
   if (p.ownerKind === "standalone") return `0:${p.takenOn ?? "9999"}`;
-  if (p.ownerKind === "memory") return `1:${p.ownerKey}`;
+  if (p.ownerKind === "memory") return `1:${titles.memories[p.ownerKey]?.from ?? "9999"}:${titles.memories[p.ownerKey]?.to ?? ""}:${p.ownerKey}`;
   if (p.ownerKind === "answer") return `2:${p.ownerKey}`;
   if (p.ownerKind === "experience") return `4:${p.ownerKey}`;
   return `3:${p.ownerKey}`;
@@ -127,7 +129,7 @@ function searchText(p: Photo, titles: OwnerTitles): string {
     case "answer":
       return `${p.questionId} ${QUESTION_BY_ID.get(p.questionId)?.text ?? ""}`;
     case "memory":
-      return `${t.gallery.searchTerms.memory} ${p.ownerKey} ${formatMemoryDate(p.ownerKey)}`;
+      return `${t.gallery.searchTerms.memory} ${titles.memories[p.ownerKey]?.label ?? ""} ${titles.memories[p.ownerKey]?.from ?? ""}`;
     case "standalone":
       return `${t.gallery.searchTerms.standalone} ${p.takenOn ?? t.gallery.searchTerms.undated} ${p.takenOn ? formatMemoryDate(p.takenOn) : ""}`;
     case "experience":
@@ -142,7 +144,7 @@ export function ownerLabel(p: Photo, titles: OwnerTitles): string {
     case "answer":
       return p.questionId;
     case "memory":
-      return formatMemoryDate(p.ownerKey);
+      return titles.memories[p.ownerKey]?.label ?? t.gallery.searchTerms.memory;
     case "standalone":
       return p.takenOn ? formatMemoryDate(p.takenOn) : t.gallery.undated;
     case "experience":
@@ -160,10 +162,10 @@ function matchesPart(p: Photo, part: string): boolean {
   return p.ownerKind === "answer" && QUESTION_BY_ID.get(p.questionId)?.partId === part;
 }
 
-function matchesYear(p: Photo, year: string): boolean {
+function matchesYear(p: Photo, year: string, titles: OwnerTitles): boolean {
   if (!year) return true;
-  const date = photoDate(p);
-  return year === NO_DATE ? date === null : Boolean(date?.startsWith(`${year}-`));
+  const years = photoYears(p, titles);
+  return year === NO_DATE ? years.length === 0 : years.includes(year);
 }
 
 export function filterPhotos(photos: Photo[], view: GalleryView, titles: OwnerTitles): Photo[] {
@@ -175,7 +177,7 @@ export function filterPhotos(photos: Photo[], view: GalleryView, titles: OwnerTi
     if (!tab.matches(p)) return false;
     if (view.captionFilter === "with" && p.caption === null) return false;
     if (view.captionFilter === "without" && p.caption !== null) return false;
-    if (!matchesYear(p, year) || !matchesPart(p, part)) return false;
+    if (!matchesYear(p, year, titles) || !matchesPart(p, part)) return false;
     if (!q) return true;
     return (p.caption ?? "").toLocaleLowerCase(locale()).includes(q) || searchText(p, titles).toLocaleLowerCase(locale()).includes(q);
   });
@@ -185,7 +187,7 @@ export function filterPhotos(photos: Photo[], view: GalleryView, titles: OwnerTi
     case "oldest":
       return result.sort((a, b) => a.createdAt - b.createdAt);
     case "question":
-      return result.sort((a, b) => sourceKey(a).localeCompare(sourceKey(b)) || a.position - b.position || a.createdAt - b.createdAt);
+      return result.sort((a, b) => sourceKey(a, titles).localeCompare(sourceKey(b, titles)) || a.position - b.position || a.createdAt - b.createdAt);
     case "caption":
       return result.sort(compareCaption);
   }

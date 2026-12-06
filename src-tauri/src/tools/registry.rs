@@ -7,8 +7,10 @@ use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
 
 pub const SETTING: &str = "chat.tools";
+pub const MEMORY: &str = "memory";
 pub const DOCUMENTS: &str = "documents";
 pub const WEB: &str = "web";
+pub const BUILTINS: [&str; 3] = [MEMORY, DOCUMENTS, WEB];
 const MAX_SERVERS: usize = 40;
 const MAX_PAIRS: usize = 32;
 
@@ -85,7 +87,11 @@ pub struct ServerInput {
 fn builtin_entry(id: &str) -> ServerEntry {
     ServerEntry {
         id: id.into(),
-        name: if id == DOCUMENTS { crate::t!("core.registry.documents_name") } else { "Web".into() },
+        name: match id {
+            MEMORY => crate::t!("core.registry.memory_name"),
+            DOCUMENTS => crate::t!("core.registry.documents_name"),
+            _ => "Web".into(),
+        },
         enabled: true,
         transport: Transport::Builtin,
         disabled_tools: Vec::new(),
@@ -98,8 +104,8 @@ fn builtin_entry(id: &str) -> ServerEntry {
 pub fn load(data: &UserData) -> AppResult<Vec<ServerEntry>> {
     let raw = db::get_setting(&*data.conn()?, SETTING)?;
     let mut entries: Vec<ServerEntry> = raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default();
-    entries.retain(|e| !e.builtin() || e.id == DOCUMENTS || e.id == WEB);
-    for (index, id) in [DOCUMENTS, WEB].into_iter().enumerate() {
+    entries.retain(|e| !e.builtin() || BUILTINS.contains(&e.id.as_str()));
+    for (index, id) in BUILTINS.into_iter().enumerate() {
         match entries.iter().position(|e| e.id == id) {
             Some(pos) => {
                 let mut entry = entries.remove(pos);
@@ -123,8 +129,20 @@ pub fn find(data: &UserData, id: &str) -> AppResult<ServerEntry> {
     load(data)?.into_iter().find(|e| e.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.registry.server_not_found")))
 }
 
+fn builtin_tool_on(data: &UserData, id: &str, tool: &str) -> bool {
+    load(data).ok().and_then(|list| list.into_iter().find(|e| e.id == id)).map(|e| e.enabled && e.tool_enabled(tool)).unwrap_or(true)
+}
+
 pub fn documents_enabled(data: &UserData) -> bool {
-    load(data).ok().and_then(|list| list.into_iter().find(|e| e.id == DOCUMENTS)).map(|e| e.enabled && e.tool_enabled("doc_read")).unwrap_or(true)
+    builtin_tool_on(data, DOCUMENTS, "doc_read")
+}
+
+pub fn images_enabled(data: &UserData) -> bool {
+    builtin_tool_on(data, DOCUMENTS, "image_view")
+}
+
+pub fn agent_memory_enabled(data: &UserData) -> bool {
+    load(data).ok().and_then(|list| list.into_iter().find(|e| e.id == MEMORY)).map(|e| e.enabled).unwrap_or(true)
 }
 
 fn secret_name(id: &str) -> String {

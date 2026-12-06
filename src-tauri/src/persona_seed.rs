@@ -51,16 +51,46 @@ fn parse_answers(text: &str) -> Vec<(usize, String, String)> {
         .collect()
 }
 
+fn memory_spec(raw: &str) -> String {
+    let raw = raw.trim().replace('–', "-");
+    let pair = |s: &str| s.split_once('-').map(|(a, b)| (a.trim().to_string(), b.trim().to_string())).unwrap_or_else(|| panic!("aralık: {raw}"));
+    if let Some(ages) = raw.strip_suffix(" yaşlarında") {
+        let (a, b) = pair(ages);
+        return format!("age:{a}-{b}");
+    }
+    if let Some(age) = raw.strip_suffix(" yaşında") {
+        return format!("age:{age}");
+    }
+    if let Some(years) = raw.strip_suffix(" arası") {
+        let (a, b) = pair(years);
+        return format!("{a}..{b}");
+    }
+    if let Some(years) = raw.strip_suffix(" kışı") {
+        let (_, b) = pair(years);
+        return format!("{b}-winter");
+    }
+    for (suffix, season) in [(" ilkbaharı", "spring"), (" yazı", "summer"), (" sonbaharı", "autumn")] {
+        if let Some(year) = raw.strip_suffix(suffix) {
+            return format!("{year}-{season}");
+        }
+    }
+    let parts: Vec<&str> = raw.split('.').collect();
+    match parts.as_slice() {
+        [d, m, y] => format!("{y}-{m}-{d}"),
+        [m, y] => format!("{y}-{m}"),
+        [y] => y.to_string(),
+        _ => panic!("anı tarihi: {raw}"),
+    }
+}
+
 fn parse_memories(text: &str) -> Vec<(usize, String, String)> {
     let mut out: Vec<(usize, String, String)> = Vec::new();
     let mut lines = text.lines().peekable();
     while let Some(line) = lines.next() {
         if let Some(number) = line.strip_prefix("Anı No: ") {
             let date_line = lines.next().expect("memory date line");
-            let raw = date_line.strip_prefix("Anı tarihi: ").expect("memory date prefix").trim();
-            let (d, rest) = raw.split_once('.').expect("day");
-            let (m, y) = rest.split_once('.').expect("month");
-            out.push((number.trim().parse().expect("memory number"), format!("{y}-{m}-{d}"), String::new()));
+            let raw = date_line.strip_prefix("Anı tarihi: ").expect("memory date prefix");
+            out.push((number.trim().parse().expect("memory number"), memory_spec(raw), String::new()));
             continue;
         }
         if let Some(last) = out.last_mut() {
@@ -109,10 +139,12 @@ fn seed_persona_001() {
         assert_eq!(normalize(question), normalize(&questions[i].1), "question {n} does not match {}", questions[i].0);
         assert!(!body.is_empty() && body.chars().count() <= crate::commands::common::MAX_EDIT_CHARS);
     }
-    let mut dates: Vec<&str> = memories.iter().map(|m| m.1.as_str()).collect();
-    dates.sort_unstable();
-    dates.dedup();
-    assert_eq!(dates.len(), memories.len(), "memory dates must be unique");
+    let whens: Vec<memory::When> = memories.iter().map(|(n, spec, _)| memory::resolve(spec, Some(BIRTH_DATE)).unwrap_or_else(|e| panic!("memory {n} ({spec}): {e:?}"))).collect();
+    assert!(whens.iter().filter(|w| w.precision != memory::Precision::Day).count() >= 50, "eski anıların bir kısmı belirsiz tarihli olmalı");
+    let mut texts: Vec<&str> = memories.iter().map(|m| m.2.as_str()).collect();
+    texts.sort_unstable();
+    texts.dedup();
+    assert_eq!(texts.len(), memories.len(), "memory texts must be unique");
 
     let data_dir = dev_data_dir();
     #[cfg(unix)]
@@ -129,9 +161,16 @@ fn seed_persona_001() {
             rows.map(Result::unwrap).collect()
         };
         let answered = filled("SELECT question_id FROM answers WHERE trim(COALESCE(edited_text, raw_text, '')) <> ''");
-        let remembered = filled("SELECT memory_date FROM memories WHERE trim(COALESCE(edited_text, raw_text, '')) <> ''");
+        let remembered: std::collections::HashMap<String, (String, String)> = {
+            let mut stmt = conn.prepare("SELECT COALESCE(edited_text, raw_text), id, date_spec FROM memories WHERE trim(COALESCE(edited_text, raw_text, '')) <> ''").unwrap();
+            let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get::<_, String>(1)?, r.get::<_, String>(2)?)))).unwrap();
+            rows.map(Result::unwrap).collect()
+        };
         let new_answers: Vec<usize> = (0..answers.len()).filter(|&i| !answered.contains(&questions[i].0)).collect();
-        let new_memories: Vec<&(usize, String, String)> = memories.iter().filter(|m| !remembered.contains(&m.1)).collect();
+        let new_memories: Vec<usize> = (0..memories.len()).filter(|&i| !remembered.contains_key(&memories[i].2)).collect();
+        let redated: Vec<(String, usize)> = (0..memories.len())
+            .filter_map(|i| remembered.get(&memories[i].2).filter(|(_, spec)| *spec != whens[i].spec).map(|(id, _)| (id.clone(), i)))
+            .collect();
         let span = 14 * DAY_MS;
         let total = (new_answers.len() + new_memories.len()) as i64;
         let mut step = 0i64;
@@ -144,9 +183,12 @@ fn seed_persona_001() {
             let body = &answers[i].2;
             db::set_manual_text(&conn, &questions[i].0, body, crate::commands::common::word_count(body), at()).unwrap();
         }
-        for (_, date, text) in &new_memories {
-            memory::validate_memory_date(date, Some(BIRTH_DATE)).unwrap();
-            memory::set_manual_text(&conn, date, text, crate::commands::common::word_count(text), at()).unwrap();
+        for &i in &new_memories {
+            let text = &memories[i].2;
+            memory::set_manual_text(&conn, &crate::commands::common::new_id(), &whens[i], text, crate::commands::common::word_count(text), at()).unwrap();
+        }
+        for (id, i) in &redated {
+            memory::set_when(&conn, id, &whens[*i], now).unwrap();
         }
         conn.execute_batch("COMMIT").unwrap();
         let stored_answers: i64 = conn.query_row("SELECT COUNT(*) FROM answers WHERE trim(COALESCE(edited_text, raw_text, '')) <> ''", [], |r| r.get(0)).unwrap();
@@ -155,7 +197,12 @@ fn seed_persona_001() {
         assert_eq!(stored_memories, 1000);
         drop(conn);
         state.sign_out().unwrap();
-        println!("topped up {NAME}: added {} answers and {} memories; now {stored_answers} answers, {stored_memories} memories", new_answers.len(), new_memories.len());
+        println!(
+            "topped up {NAME}: added {} answers and {} memories, re-dated {} memories; now {stored_answers} answers, {stored_memories} memories",
+            new_answers.len(),
+            new_memories.len(),
+            redated.len()
+        );
         return;
     }
     let span = 240 * DAY_MS;
@@ -171,19 +218,20 @@ fn seed_persona_001() {
         step += 1;
         start + span * step / (total + 1) + (step * 7_919 % 3_600_000)
     };
-    let mut memory_iter = memories.iter();
+    let mut memory_iter = memories.iter().zip(&whens);
+    let add_memory = |conn: &rusqlite::Connection, text: &str, when: &memory::When, at: i64| {
+        memory::set_manual_text(conn, &crate::commands::common::new_id(), when, text, crate::commands::common::word_count(text), at).unwrap();
+    };
     for (i, (_, _, body)) in answers.iter().enumerate() {
         db::set_manual_text(&conn, &questions[i].0, body, crate::commands::common::word_count(body), at()).unwrap();
         if i % 7 < 5 {
-            if let Some((_, date, text)) = memory_iter.next() {
-                memory::validate_memory_date(date, Some(BIRTH_DATE)).unwrap();
-                memory::set_manual_text(&conn, date, text, crate::commands::common::word_count(text), at()).unwrap();
+            if let Some(((_, _, text), when)) = memory_iter.next() {
+                add_memory(&conn, text, when, at());
             }
         }
     }
-    for (_, date, text) in memory_iter {
-        memory::validate_memory_date(date, Some(BIRTH_DATE)).unwrap();
-        memory::set_manual_text(&conn, date, text, crate::commands::common::word_count(text), at()).unwrap();
+    for ((_, _, text), when) in memory_iter {
+        add_memory(&conn, text, when, at());
     }
     conn.execute_batch("COMMIT").unwrap();
     let stored_answers: i64 = conn.query_row("SELECT COUNT(*) FROM answers WHERE edited_text IS NOT NULL OR raw_text IS NOT NULL", [], |r| r.get(0)).unwrap();

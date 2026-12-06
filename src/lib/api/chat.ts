@@ -13,6 +13,7 @@ export interface ChatSettings {
   queryCount: number;
   retrievalSize: number;
   autoSpeak: boolean;
+  summaryEvery: number;
 }
 
 export interface ClaudeStatus {
@@ -84,6 +85,37 @@ export interface ChatSession {
   updatedAt: number;
   messageCount: number;
   preview: string | null;
+  speaker: string | null;
+  speakerSource: "user" | "agent" | null;
+}
+
+export type AgentMemoryKind = "summary" | "note" | "document" | "image";
+
+export interface AgentMemoryRecord {
+  id: string;
+  kind: AgentMemoryKind;
+  sessionId: string | null;
+  speaker: string | null;
+  source: string;
+  title: string | null;
+  content: string;
+  mime: string | null;
+  byteSize: number;
+  chars: number;
+  messageCount: number;
+  startedAt: number | null;
+  lastMessageAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AgentMemoryStats {
+  summaries: number;
+  notes: number;
+  documents: number;
+  images: number;
+  people: number;
+  latest: AgentMemoryRecord | null;
 }
 
 export interface ChatAttachmentRef {
@@ -183,6 +215,10 @@ export const chatApi = {
   createChatSession: () => call<ChatSession>("chat_create_session"),
   renameChatSession: (sessionId: string, title: string) => call<void>("chat_rename_session", { sessionId, title }),
   deleteChatSession: (sessionId: string) => call<void>("chat_delete_session", { sessionId }),
+  setChatSpeaker: (sessionId: string, speaker: string | null) => call<ChatSession>("chat_set_speaker", { sessionId, speaker }),
+  discardChatAttachment: (sessionId: string, attachmentId: string) => call<void>("chat_discard_attachment", { sessionId, attachmentId }),
+  agentMemoryStats: () => call<AgentMemoryStats>("agent_memory_stats"),
+  onAgentMemoryChanged: (handler: () => void) => subscribe<null>("agent://changed", () => handler()),
   chatMessages: (sessionId: string) => call<ChatMessage[]>("chat_messages", { sessionId }),
   chatAttach: (sessionId: string, file: File) =>
     upload<ChatAttachment>("chat_attach", () => blobBytes(file), {

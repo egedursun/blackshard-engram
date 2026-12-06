@@ -67,6 +67,13 @@ pub fn mcp_prompt(lang: Lang) -> &'static str {
     }
 }
 
+pub fn engrave_prompt(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Tr => include_str!("../prompts/engrave.tr.md"),
+        Lang::En => include_str!("../prompts/engrave.en.md"),
+    }
+}
+
 pub fn question_set(lang: Lang) -> &'static str {
     match lang {
         Lang::Tr => include_str!("../../src/data/question_set.json"),
@@ -152,6 +159,16 @@ macro_rules! t {
     };
 }
 
+#[macro_export]
+macro_rules! tf_in {
+    ($lang:expr, $key:literal, $($name:ident = $value:expr),+ $(,)?) => {
+        {
+            let text: String = $crate::i18n::tf_in($lang, $key, &[$((stringify!($name), &$value as &dyn std::fmt::Display)),+]);
+            text
+        }
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -205,7 +222,7 @@ mod tests {
                     continue;
                 }
                 let text = std::fs::read_to_string(&path).unwrap();
-                for marker in ["t!(\"", "i18n::t(\"", "i18n::tf(\"", "i18n::t_in(", "i18n::tf_in("] {
+                for marker in ["t!(\"", "i18n::t(\"", "i18n::tf(\"", "i18n::t_in(", "i18n::tf_in(", "tf_in!("] {
                     let mut rest = text.as_str();
                     while let Some(pos) = rest.find(marker) {
                         let standalone = !rest[..pos].ends_with(|c: char| c.is_alphanumeric() || c == '_');

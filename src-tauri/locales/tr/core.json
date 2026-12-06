@@ -39,19 +39,17 @@
     },
     "profile": {
       "invalid_id": "Geçersiz kullanıcı kimliği.",
-      "birth_after_memory": "Doğum tarihi, mevcut en eski anıdan sonra olamaz.",
+      "birth_after_memory": "Bu doğum tarihiyle bazı anıların zamanı doğumdan önceye ya da henüz yaşanmamış bir yaşa düşüyor.",
       "unreadable": "Kullanıcı okunamadı."
     },
     "memory": {
-      "invalid_date": "Geçersiz tarih.",
       "text_exists": "Bu anının metni zaten var; düzenleyerek devam et.",
-      "not_found_for_date": "Bu tarih için anı bulunamadı.",
       "unreadable": "Anı okunamadı.",
-      "missing_date": "Anı tarihi eksik.",
+      "missing_date": "Yeni anının ne zaman olduğu belirtilmedi.",
       "saved_unreadable": "Anı kaydedildi ama okunamadı.",
       "retranscribe_confirm": "Bu anının düzenlenmiş metni var. Yeniden dönüştürmek düzenlemeyi siler; önce onaylaman gerekiyor.",
-      "invalid_memory_date": "Geçersiz anı tarihi.",
-      "not_found": "Anı bulunamadı."
+      "not_found": "Anı bulunamadı.",
+      "invalid_id": "Geçersiz anı kimliği."
     },
     "photo": {
       "invalid_id": "Geçersiz fotoğraf kimliği.",
@@ -62,7 +60,7 @@
       "invalid_entry_id": "Geçersiz kayıt kimliği.",
       "invalid_owner": "Geçersiz fotoğraf sahibi.",
       "answer_missing": "Fotoğraf eklemek için önce bu soruya ses kaydı ya da metin ekle.",
-      "memory_missing": "Fotoğraf eklemek için önce bu güne ses kaydı ya da metin ekle.",
+      "memory_missing": "Fotoğraf eklemek için önce bu anıya ses kaydı ya da metin ekle.",
       "experience_missing": "Bu yaşantı bulunamadı.",
       "writing_missing": "Görsel eklemek için önce yazıtı kaydet."
     },
@@ -125,7 +123,8 @@
       "face_speak_first": "Önce yanıtı seslendir.",
       "model_no_tools": "{model} araç kullanmayı desteklemiyor; dijital ikizin hafızasında arama yapabilmesi için araç destekleyen bir model seç.",
       "default_file_name": "dosya",
-      "attachments_title": "Ekler: {names}"
+      "attachments_title": "Ekler: {names}",
+      "speaker_length": "Ad en fazla {max} karakter olabilir."
     }
   },
   "face": {
@@ -179,7 +178,7 @@
     "date_before_1900": "Yazıldığı tarih 1900'den önce olamaz.",
     "invalid_category": "Geçersiz kategori.",
     "empty_text": "Metin boş olamaz.",
-    "text_too_long": "Metin çok uzun.",
+    "text_too_long": "Metin çok uzun ({count} karakter); bir yazıt en fazla {max} karakter olabilir. Bölerek ekleyebilirsin.",
     "invalid_source": "Geçersiz kaynak türü.",
     "label_file_name": "Dosya adı",
     "label_file_format": "Dosya biçimi",
@@ -230,9 +229,9 @@
   "memory": {
     "needs_transcript": "Düzenlemeden önce bu anı metne dönüştürülmelidir.",
     "invalid_date": "Geçersiz tarih.",
-    "future_date": "Gelecek bir tarihe anı eklenemez.",
+    "future_date": "Henüz gelmemiş bir zamana anı eklenemez.",
     "birth_date_required": "Anı kaydetmek için önce Hesap sayfasından doğum tarihini gir.",
-    "before_birth": "Doğum tarihinden önceki bir tarihe anı eklenemez.",
+    "before_birth": "Doğumundan önceki bir zamana anı eklenemez.",
     "invalid_birth_date": "Geçersiz doğum tarihi.",
     "birth_before_1900": "Doğum tarihi 1900'den önce olamaz.",
     "birth_in_future": "Doğum tarihi bugünden sonra olamaz."
@@ -321,7 +320,8 @@
       "context": "Bağlam boyutu 20.000 ile 1.000.000 token arasında olmalı.",
       "max_turns": "Tur sınırı 1 ile 100 arasında olmalı.",
       "query_count": "Bağımsız sorgu sayısı 1 ile 10 arasında olmalı.",
-      "retrieval_size": "Sonuç sayısı 3 ile 50 arasında olmalı."
+      "retrieval_size": "Sonuç sayısı 3 ile 50 arasında olmalı.",
+      "summary_every": "Özet her 1 ile 50 cevap arasında bir yazılabilir."
     },
     "state_unreadable": "Sohbet durumu okunamadı.",
     "busy": "Bu sohbette yanıt sürüyor; bitmesini bekle ya da durdur.",
@@ -499,7 +499,8 @@
     "name_length": "Sunucuya 1-60 karakterlik bir ad ver.",
     "name_taken": "Bu adla bir araç sunucusu zaten var.",
     "too_many_servers": "En fazla {max} araç sunucusu eklenebilir.",
-    "builtin_undeletable": "Yerleşik araçlar silinemez; istersen kapatabilirsin."
+    "builtin_undeletable": "Yerleşik araçlar silinemez; istersen kapatabilirsin.",
+    "memory_name": "Ajan hafızası"
   },
   "remote": {
     "command_missing": "\"{command}\" bu bilgisayarda bulunamadı. Gerekli programın (ör. Node.js, uv, Docker) kurulu olduğundan emin ol.",
@@ -531,7 +532,9 @@
   "documents": {
     "outline_title": "Belge haritası",
     "search_title": "Belgede ara",
-    "read_title": "Belgeyi oku"
+    "read_title": "Belgeyi oku",
+    "image_search_title": "Görsellerde ara",
+    "image_view_title": "Görsellere bak"
   },
   "web": {
     "search_title": "İnternette ara",
@@ -601,8 +604,7 @@
     "too_large": "Dosya en fazla 50 MB olabilir.",
     "no_extension": "Dosya türü anlaşılamadı. Uzantısı olan bir dosya seç.",
     "unsupported": ".{ext} dosyaları desteklenmiyor. Belge, tablo, sunum, e-posta, metin ya da kod dosyası seç.",
-    "no_text": "Dosyada okunabilir metin bulunamadı. Taranmış bir belge ya da yalnızca görsel içeriyor olabilir.",
-    "too_long": "Dosyadaki metin çok uzun ({count} karakter); en fazla {max} karakter okunabilir. Dosyayı bölerek ekleyebilirsin."
+    "no_text": "Dosyada okunabilir metin bulunamadı. Taranmış bir belge ya da yalnızca görsel içeriyor olabilir."
   },
   "vision": {
     "unsupported_os": "Bu işletim sistemi için görsel hafıza bileşenleri yok.",
@@ -666,5 +668,28 @@
     "unknown_resource": "Bilinmeyen kaynak: {uri}",
     "unknown_tool": "Bilinmeyen araç: {name}",
     "memory_starting": "Hafıza hâlâ başlıyor. Birkaç saniye sonra yeniden dene."
+  },
+  "engrave": {
+    "model_unavailable": "Modele ulaşılamıyor. Bağlantını kontrol edip devam ettir.",
+    "no_answer": "Model bir cevap vermedi.",
+    "unreadable_answer": "Modelin cevabı okunamadı.",
+    "section_failed": "\"{section}\" bölümü birkaç denemeye rağmen tamamlanamadı: {detail}",
+    "incomplete": "Bazı bölümler tamamlanamadı.",
+    "already_running": "Engrav zaten sürüyor.",
+    "nothing_to_resume": "Devam ettirilecek bir Engrav yok."
+  },
+  "agent": {
+    "not_saved": "Kayıt kaydedildi ama geri okunamadı.",
+    "summary_empty": "Sohbet özeti boş döndü.",
+    "search_starting": "Hafıza araması başlıyor; birkaç saniye sonra yeniden dene.",
+    "tools": {
+      "search": "Sohbet hafızasında ara",
+      "list": "Sohbet hafızasını listele",
+      "read": "Sohbet hafızasını oku",
+      "store": "Hatırla",
+      "update": "Bir anıyı güncelle",
+      "delete": "Bir anıyı unut",
+      "speaker": "Kiminle konuşulduğunu not et"
+    }
   }
 }

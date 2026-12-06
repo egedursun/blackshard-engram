@@ -2,7 +2,7 @@ import { memo, useMemo } from "react";
 
 import { locale, t } from "@/i18n";
 import type { MemoryDto } from "@/lib/api";
-import { formatMemoryDate } from "@/lib/format";
+import { spanContext, whenLabel } from "@/lib/memory-when";
 import { cn } from "@/lib/utils";
 import { DraftBadge } from "@/components/draft-badge";
 import { STATUS_STYLE } from "@/components/question-sidebar";
@@ -18,20 +18,25 @@ function previewText(m: MemoryDto): string {
 interface RowProps {
   memory: MemoryDto;
   weekday: Intl.DateTimeFormat;
+  birthDate: string | null;
   active: boolean;
   disabled: boolean;
   draft: boolean;
-  onSelect: (date: string) => void;
+  onSelect: (id: string) => void;
 }
 
-const MemoryRow = memo(function MemoryRow({ memory, weekday, active, disabled, draft, onSelect }: RowProps) {
+const MemoryRow = memo(function MemoryRow({ memory, weekday, birthDate, active, disabled, draft, onSelect }: RowProps) {
   const style = STATUS_STYLE[memory.status];
   const preview = previewText(memory);
+  const exact = memory.precision === "day";
+  const detail = exact
+    ? weekday.format(parseDay(memory.dateFrom))
+    : [t.memories.page.approximate, spanContext(memory.when, { from: memory.dateFrom, to: memory.dateTo }, birthDate)].filter(Boolean).join(" · ");
   return (
     <li>
       <button
         type="button"
-        onClick={() => onSelect(memory.memoryDate)}
+        onClick={() => onSelect(memory.id)}
         disabled={disabled}
         aria-current={active ? "true" : undefined}
         className={cn(
@@ -41,13 +46,16 @@ const MemoryRow = memo(function MemoryRow({ memory, weekday, active, disabled, d
       >
         {active && <span className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />}
         <span className="flex items-center justify-between gap-2">
-          <span className="text-[14px] font-medium text-foreground tabular-nums">{formatMemoryDate(memory.memoryDate)}</span>
+          <span className="min-w-0 truncate text-[14px] font-medium text-foreground tabular-nums">{whenLabel(memory.when)}</span>
           <span className="flex shrink-0 items-center gap-2">
             {draft && <DraftBadge className="-my-1" />}
             <span className={cn("block size-2 rounded-full", style.dot)} aria-label={style.label} />
           </span>
         </span>
-        <span className="text-[12px] text-muted-foreground">{weekday.format(parseDay(memory.memoryDate))}</span>
+        <span className={cn("flex items-center gap-1.5 text-[12px]", exact ? "text-muted-foreground" : "text-brand-lavender/90")}>
+          {!exact && <span className="size-1.5 shrink-0 rounded-full border border-current" aria-hidden="true" />}
+          <span className="truncate">{detail}</span>
+        </span>
         {preview && (
           <span className={cn("line-clamp-2 text-[13px] leading-5 break-words", active ? "text-foreground/85" : "text-muted-foreground")}>{preview}</span>
         )}
@@ -58,30 +66,33 @@ const MemoryRow = memo(function MemoryRow({ memory, weekday, active, disabled, d
 
 export function MemoryList({
   memories,
-  selectedDate,
+  selectedId,
+  birthDate,
   busy,
   drafts,
   onSelect,
 }: {
   memories: MemoryDto[];
-  selectedDate: string;
+  selectedId: string;
+  birthDate: string | null;
   busy: boolean;
   drafts: ReadonlySet<string>;
-  onSelect: (date: string) => void;
+  onSelect: (id: string) => void;
 }) {
   const weekday = useMemo(() => new Intl.DateTimeFormat(locale(), { weekday: "long" }), []);
   return (
     <ul className="flex flex-col gap-0.5">
       {memories.map((m) => {
-        const active = m.memoryDate === selectedDate;
+        const active = m.id === selectedId;
         return (
           <MemoryRow
-            key={m.memoryDate}
+            key={m.id}
             memory={m}
             weekday={weekday}
+            birthDate={birthDate}
             active={active}
             disabled={busy && !active}
-            draft={drafts.has(m.memoryDate)}
+            draft={drafts.has(m.id)}
             onSelect={onSelect}
           />
         );

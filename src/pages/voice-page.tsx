@@ -173,7 +173,7 @@ export function VoicePage({
           }
         >
           {clone && !editing ? (
-            <ReferenceSummary clone={clone} />
+            <ReferenceSummary clone={clone} memories={memories} />
           ) : (
             <ReferenceEditor candidates={candidates} sttReady={sttReady} onSaved={finishClone} onBusyChange={setEditorBusy} />
           )}

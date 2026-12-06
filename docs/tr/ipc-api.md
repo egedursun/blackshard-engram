@@ -54,7 +54,7 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | `voice-model://download-progress` | `DownloadProgress` | Ses modeli iniyor. |
 | `face://install-progress` | `FaceInstallProgress` | Yüz motoru iniyor ya da kuruluyor. |
 | `transcription://progress` | `TranscriptionProgress` | Bir cevap metne dönüştürülüyor. |
-| `memory://progress` | `{ memoryDate, percent }` | Bir anı metne dönüştürülüyor. |
+| `memory://progress` | `{ memoryId, percent }` | Bir anı metne dönüştürülüyor. |
 | `experience://progress` | `ExperienceProgress` | Bir konuşma işleniyor. |
 | `experience://changed` | yaşantı kimliği | Bir konuşma eklendi, değişti ya da işlenmesi bitti. |
 | `voice://synthesis-progress` | `SynthesisSegment` | Uzun bir metnin bir bölümü seslendirildi. |
@@ -65,6 +65,7 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | `tools://changed` | yok | Araç sunucularının durumu değişti. |
 | `brain://changed` | yok | Beyin istatistiklerini etkileyen bir şey değişti. |
 | `engram://progress` | `EngramProgress` | Bir engram dışa ya da içe aktarımı ilerledi. |
+| `engrave://status` | `EngraveStatus` | Engrav başladı, ilerledi, duraklatıldı, bitti ya da iptal edildi. |
 
 İstemcinin `on…` yöntemleriyle abone olunur; bu yöntemler aboneliği bitiren bir işlev döndürür:
 

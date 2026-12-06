@@ -21,6 +21,21 @@ pub fn token_count(text: &str) -> usize {
     BPE.encode_ordinary(text).len()
 }
 
+pub fn split_indexed(text: &str) -> Vec<(usize, Chunk)> {
+    let mut out = Vec::new();
+    let mut byte_at = 0usize;
+    let mut char_at = 0usize;
+    for (byte, piece) in SPLITTER.chunk_indices(text) {
+        if piece.trim().is_empty() || byte < byte_at {
+            continue;
+        }
+        char_at += text[byte_at..byte].chars().count();
+        byte_at = byte;
+        out.push((char_at, Chunk { text: piece.to_string(), tokens: token_count(piece) }));
+    }
+    out
+}
+
 pub fn split(text: &str) -> Vec<Chunk> {
     let text = text.trim();
     if text.is_empty() {

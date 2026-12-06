@@ -4,7 +4,7 @@ use std::path::Path;
 use serde::Serialize;
 use tauri::{ipc::Request, State};
 
-use super::common::{blocking, decoded_header, header, new_id, now_ms, path_string, poking, raw_body, remove_files_in, validate_id, validate_memory_date, validate_question_id};
+use super::common::{blocking, decoded_header, header, new_id, now_ms, path_string, poking, raw_body, remove_files_in, validate_id, validate_question_id};
 use crate::db::{self, PhotoFile, PhotoRow};
 use crate::error::{AppError, AppResult};
 use crate::photo;
@@ -63,7 +63,7 @@ fn photo_body(request: &Request<'_>) -> AppResult<Vec<u8>> {
 fn validate_owner(kind: &str, key: &str) -> AppResult<()> {
     match kind {
         "answer" => validate_question_id(key),
-        "memory" => validate_memory_date(key).map_err(|_| AppError::Validation(crate::t!("core.commands.memory.invalid_memory_date"))),
+        "memory" => validate_id(key, || crate::t!("core.commands.memory.invalid_id")),
         "writing" | "experience" => validate_id(key, || crate::t!("core.commands.photo.invalid_entry_id")),
         _ => Err(AppError::Validation(crate::t!("core.commands.photo.invalid_owner"))),
     }

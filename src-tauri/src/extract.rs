@@ -3,7 +3,6 @@ use std::panic::{self, AssertUnwindSafe};
 use serde::Serialize;
 
 use crate::error::{AppError, AppResult};
-use crate::writing::MAX_BODY_CHARS;
 
 pub const MAX_IMPORT_BYTES: usize = 50 * 1024 * 1024;
 
@@ -345,9 +344,6 @@ pub fn extract(file_name: &str, bytes: &[u8]) -> AppResult<Extracted> {
             SourceKind::Document => crate::t!("core.extract.no_text"),
             _ => crate::t!("core.extract.empty"),
         }));
-    }
-    if meaningful.chars().count() > MAX_BODY_CHARS {
-        return Err(AppError::Validation(crate::t!("core.extract.too_long", count = meaningful.chars().count(), max = MAX_BODY_CHARS)));
     }
     let base = file_name.rsplit(['/', '\\']).next().unwrap_or(file_name);
     Ok(Extracted { text: meaningful, kind, format, file_name: base.chars().take(255).collect() })

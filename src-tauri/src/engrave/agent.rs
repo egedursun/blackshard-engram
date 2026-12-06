@@ -1,0 +1,164 @@
+use std::collections::HashMap;
+
+use rusqlite::Connection;
+
+use super::schema::Section;
+use crate::error::AppResult;
+use crate::i18n::Lang;
+
+pub fn answers(conn: &Connection) -> AppResult<HashMap<String, String>> {
+    Ok(crate::db::list_answers(conn)?
+        .into_iter()
+        .filter_map(|row| {
+            let text = row.edited_text.or(row.raw_text).unwrap_or_default().trim().to_string();
+            (!text.is_empty()).then_some((row.question_id, text))
+        })
+        .collect())
+}
+
+fn field_line(index: usize, field: &super::schema::Field, lang: Lang) -> String {
+    let kind = crate::i18n::t_in(lang, &format!("ai.engrave.kinds.{}", field.kind.key()));
+    let questions = field.questions.join(", ");
+    let note = field.note.as_ref().map(|n| format!(" — {}", n.get(lang))).unwrap_or_default();
+    let fed = if questions.is_empty() { String::new() } else { crate::tf_in!(lang, "ai.engrave.task.fed_by", questions = questions) };
+    format!("`{}` **{}** · `{kind}`{note}{fed}", super::card::key(index), field.label.get(lang))
+}
+
+fn fields(section: &Section, lang: Lang) -> String {
+    section.fields.iter().enumerate().map(|(i, f)| field_line(i, f, lang)).collect::<Vec<_>>().join("\n")
+}
+
+pub fn task(section: &Section, answers: &HashMap<String, String>, lang: Lang) -> String {
+    let missing = crate::i18n::t_in(lang, "ai.engrave.task.unanswered");
+    let questions = section
+        .subgroups
+        .iter()
+        .map(|subgroup| {
+            let asked = subgroup
+                .questions
+                .iter()
+                .map(|q| {
+                    let answer = answers.get(&q.id).map(String::as_str).unwrap_or(&missing);
+                    crate::tf_in!(lang, "ai.engrave.task.question", id = q.id, question = q.text[lang.index()], answer = answer)
+                })
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            format!("#### {}\n\n{asked}", subgroup.title[lang.index()])
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let skeleton = format!("{{{}}}", (0..section.fields.len()).map(|i| format!("\"{}\": …", super::card::key(i))).collect::<Vec<_>>().join(", "));
+    crate::tf_in!(lang, "ai.engrave.task.body", part = section.part_title(lang), section = section.title(lang), fields = fields(section, lang), questions = questions, skeleton = skeleton)
+}
+
+pub fn shorten_task(section: &Section, values: &[serde_json::Value], long: &[usize], lang: Lang) -> String {
+    let answer = serde_json::to_string_pretty(&super::card::keyed(values)).unwrap_or_default();
+    let keys = long.iter().map(|n| super::card::key(n - 1)).collect::<Vec<_>>().join(", ");
+    crate::tf_in!(
+        lang,
+        "ai.engrave.task.shorten",
+        part = section.part_title(lang),
+        section = section.title(lang),
+        fields = fields(section, lang),
+        keys = keys,
+        text_words = super::card::TEXT_WORDS,
+        items = super::card::MAX_ITEMS,
+        wide = super::card::WIDE_ITEMS,
+        item_words = super::card::ITEM_WORDS,
+        answer = answer
+    )
+}
+
+pub fn retry_note(lang: Lang, problem: &super::card::ParseError) -> String {
+    match problem {
+        super::card::ParseError::NotJson => crate::i18n::t_in(lang, "ai.engrave.task.retry_json"),
+        super::card::ParseError::Missing(keys) => crate::tf_in!(lang, "ai.engrave.task.retry_missing", keys = keys.iter().map(|n| super::card::key(n - 1)).collect::<Vec<_>>().join(", ")),
+    }
+}
+
+#[derive(Default)]
+pub struct Answer {
+    blocks: Vec<String>,
+    deltas: String,
+}
+
+impl Answer {
+    pub fn apply(&mut self, event: crate::chat::TurnEvent) {
+        match event {
+            crate::chat::TurnEvent::TextDelta(delta) => self.deltas.push_str(&delta),
+            crate::chat::TurnEvent::TextBlock(text) => {
+                self.deltas.clear();
+                if !text.trim().is_empty() {
+                    self.blocks.push(text);
+                }
+            }
+            crate::chat::TurnEvent::ToolUse { .. } => {
+                self.blocks.clear();
+                self.deltas.clear();
+            }
+            crate::chat::TurnEvent::ToolResult { .. } => {}
+        }
+    }
+
+    pub fn text(&self) -> String {
+        if self.blocks.is_empty() {
+            self.deltas.clone()
+        } else {
+            self.blocks.join("\n")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::super::schema;
+    use super::*;
+    use crate::chat::TurnEvent;
+
+    #[test]
+    fn the_task_lists_every_field_with_its_questions_and_every_answer_of_every_subgroup_in_the_requested_language() {
+        let section = schema::find("C01.01").unwrap();
+        let mut answers = HashMap::new();
+        answers.insert("C01-001".to_string(), "Benim tam adım Deniz Leyla Aksu.".to_string());
+        let tr = task(section, &answers, Lang::Tr);
+        assert!(tr.contains("## Kimlik ve aidiyet") && tr.contains("Kimlik, Aile Kökeni ve Yaşam Öyküsü"));
+        assert!(tr.contains("#### Kimlik ve isim") && tr.contains("#### Diller"), "questions are grouped by their subgroup: {tr}");
+        assert!(tr.contains("`f1` **Adlar ve doğum** · `metin`") && tr.contains("C01-001, C01-002, C01-003"), "{tr}");
+        assert!(tr.contains("**Soru C01-005:**") && !tr.contains("**Soru 5:**"), "questions carry their full id so they can't be mistaken for field keys");
+        assert!(tr.contains("Benim tam adım Deniz Leyla Aksu."));
+        assert!(tr.contains(&crate::i18n::t_in(Lang::Tr, "ai.engrave.task.unanswered")));
+        assert!(tr.contains("\"f6\": …") && !tr.contains("\"f7\""));
+        for question in section.subgroups.iter().flat_map(|s| &s.questions) {
+            assert!(tr.contains(&question.text[0]), "{}", question.id);
+        }
+        let en = task(section, &answers, Lang::En);
+        assert!(en.contains("`f1` **Names and birth** · `text`") && en.contains("## Identity and belonging"), "{en}");
+        assert!(["{part}", "{section}", "{fields}", "{questions}", "{skeleton}", "{id}", "{answer}"].iter().all(|p| !en.contains(p)), "every placeholder is filled: {en}");
+    }
+
+    #[test]
+    fn the_shortening_task_names_the_long_fields_and_carries_the_whole_previous_answer() {
+        let section = schema::find("C05.01").unwrap();
+        let mut values = vec![serde_json::Value::Null; section.fields.len()];
+        values[3] = json!(["Kısa bir yürüyüşe çıkarsın."]);
+        for lang in Lang::ALL {
+            let text = shorten_task(section, &values, &[1, 4], lang);
+            assert!(text.contains("f1, f4") && text.contains("Kısa bir yürüyüşe çıkarsın.") && text.contains("\"f6\": null"), "{text}");
+            assert!(["{part}", "{section}", "{fields}", "{keys}", "{text_words}", "{items}", "{wide}", "{item_words}", "{answer}"].iter().all(|p| !text.contains(p)), "{text}");
+        }
+    }
+
+    #[test]
+    fn only_the_text_after_the_last_tool_call_is_the_answer() {
+        let mut answer = Answer::default();
+        answer.apply(TurnEvent::TextBlock("Önce bakayım.".into()));
+        answer.apply(TurnEvent::ToolUse { id: "1".into(), name: "MsearchTool".into(), input: json!({}) });
+        answer.apply(TurnEvent::ToolResult { id: "1".into(), text: "…".into(), is_error: false });
+        answer.apply(TurnEvent::TextDelta("{\"1\":".into()));
+        assert_eq!(answer.text(), "{\"1\":");
+        answer.apply(TurnEvent::TextBlock("{\"1\": \"a\"}".into()));
+        assert_eq!(answer.text(), "{\"1\": \"a\"}");
+    }
+}

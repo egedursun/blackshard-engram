@@ -16,8 +16,14 @@ export interface AnswerDto {
   wordCount: number | null;
 }
 
+export type MemoryPrecision = "day" | "month" | "season" | "year" | "age" | "range";
+
 export interface MemoryDto {
-  memoryDate: string;
+  id: string;
+  when: string;
+  precision: MemoryPrecision;
+  dateFrom: string;
+  dateTo: string;
   hasAudio: boolean;
   status: AnswerStatus;
   durationMs: number;
@@ -27,6 +33,7 @@ export interface MemoryDto {
   editedAt: number | null;
   transcriptionMs: number | null;
   wordCount: number | null;
+  createdAt: number;
   updatedAt: number;
 }
 
@@ -68,17 +75,18 @@ export const entryApi = {
   recordingPeaks: (questionId: string, bins: number) => call<number[]>("recording_peaks", { questionId, bins }),
 
   listMemories: () => call<MemoryDto[]>("list_memories"),
-  memorySaveRecording: (date: string, samples: Float32Array) =>
-    upload<MemoryDto>("memory_save_recording", () => pcmBytes(samples), { headers: { "x-memory-date": date }, preview: { date } }),
-  memorySaveText: (memoryDate: string, text: string) => call<MemoryDto>("memory_save_text", { memoryDate, text }),
-  memoryTranscribe: (memoryDate: string, force: boolean) => call<MemoryDto>("memory_transcribe", { memoryDate, force }),
-  memorySaveEdit: (memoryDate: string, text: string) => call<MemoryDto>("memory_save_edit", { memoryDate, text }),
-  memoryDelete: (memoryDate: string) => call<void>("memory_delete", { memoryDate }),
-  memoryRemoveAudio: (memoryDate: string) => call<MemoryDto | null>("memory_remove_audio", { memoryDate }),
-  memoryRecordingFile: (memoryDate: string) => call<string | null>("memory_recording_file", { memoryDate }),
-  memoryRecordingPeaks: (memoryDate: string, bins: number) => call<number[]>("memory_recording_peaks", { memoryDate, bins }),
-  onMemoryProgress: (handler: (p: { memoryDate: string; percent: number }) => void) =>
-    subscribe<{ memoryDate: string; percent: number }>("memory://progress", handler),
+  memorySaveRecording: (memoryId: string, when: string, samples: Float32Array) =>
+    upload<MemoryDto>("memory_save_recording", () => pcmBytes(samples), { headers: { "x-memory-id": memoryId, "x-memory-when": when }, preview: { memoryId, when } }),
+  memorySaveText: (memoryId: string, when: string, text: string) => call<MemoryDto>("memory_save_text", { memoryId, when, text }),
+  memorySetWhen: (memoryId: string, when: string) => call<MemoryDto>("memory_set_when", { memoryId, when }),
+  memoryTranscribe: (memoryId: string, force: boolean) => call<MemoryDto>("memory_transcribe", { memoryId, force }),
+  memorySaveEdit: (memoryId: string, text: string) => call<MemoryDto>("memory_save_edit", { memoryId, text }),
+  memoryDelete: (memoryId: string) => call<void>("memory_delete", { memoryId }),
+  memoryRemoveAudio: (memoryId: string) => call<MemoryDto | null>("memory_remove_audio", { memoryId }),
+  memoryRecordingFile: (memoryId: string) => call<string | null>("memory_recording_file", { memoryId }),
+  memoryRecordingPeaks: (memoryId: string, bins: number) => call<number[]>("memory_recording_peaks", { memoryId, bins }),
+  onMemoryProgress: (handler: (p: { memoryId: string; percent: number }) => void) =>
+    subscribe<{ memoryId: string; percent: number }>("memory://progress", handler),
 
   transcribeClip: (samples: Float32Array) => upload<string>("transcribe_clip", () => pcmBytes(samples), { preview: {} }),
 };

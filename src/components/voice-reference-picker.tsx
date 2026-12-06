@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, BookHeart, Check, Loader2, MessagesSquare, Pause, Play, RotateCcw, SearchX } from "lucide-react";
 
 import { api, convertFileSrc, type AnswerDto, type MemoryDto } from "@/lib/api";
-import { formatClock, formatInteger, formatMemoryDate } from "@/lib/format";
+import { formatClock, formatInteger } from "@/lib/format";
+import { memoryLabel } from "@/lib/memory-when";
 import { isPreview } from "@/lib/preview-flag";
 import { QUESTION_BY_ID } from "@/lib/questions";
 import { cn } from "@/lib/utils";
@@ -77,10 +78,10 @@ export function buildCandidates(answers: Record<string, AnswerDto>, memories: Me
   for (const m of memories) {
     if (!m.hasAudio) continue;
     list.push({
-      id: `memory:${m.memoryDate}`,
+      id: `memory:${m.id}`,
       kind: "memory",
-      key: m.memoryDate,
-      label: formatMemoryDate(m.memoryDate),
+      key: m.id,
+      label: memoryLabel(m),
       context: null,
       text: m.editedText ?? m.rawText,
       durationMs: m.durationMs,
