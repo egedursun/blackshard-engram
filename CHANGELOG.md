@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Added
 
 - The clone can look at its own face with `see_own_face`: the real photo its face was made from and its profile photo, so it can say what it looks like. It works in the app, for helpers, over MCP and through the OpenAI-compatible API.
@@ -83,6 +85,7 @@ The first public release.
 - Pausable, resumable model downloads with checksum verification and a free disk space check.
 - Installers for macOS (Apple Silicon), Windows (x64) and Linux (x64).
 
-[Unreleased]: https://github.com/egedursun/blackshard-engram/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/egedursun/blackshard-engram/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/egedursun/blackshard-engram/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/egedursun/blackshard-engram/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/egedursun/blackshard-engram/releases/tag/v0.1.0
