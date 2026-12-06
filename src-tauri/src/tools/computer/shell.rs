@@ -86,6 +86,7 @@ fn quote(path: &Path) -> String {
     format!("\"{}\"", path.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\""))
 }
 
+#[cfg(not(windows))]
 fn seatbelt(shape: &Shape) -> String {
     let temp = std::env::temp_dir();
     let mut profile = format!(
@@ -102,6 +103,7 @@ fn seatbelt(shape: &Shape) -> String {
 fn command_for(shape: &Shape) -> tokio::process::Command {
     #[cfg(windows)]
     {
+        let _ = shape;
         let mut cmd = tokio::process::Command::new("powershell.exe");
         cmd.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "-"]);
         cmd
