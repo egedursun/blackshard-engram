@@ -1,0 +1,221 @@
+use serde::{Deserialize, Serialize};
+
+use crate::error::{AppError, AppResult};
+use crate::user_data::UserData;
+
+const SETTING: &str = "computer.rules";
+const APPS: &str = "computer.apps";
+const MAX_RULES: usize = 200;
+
+pub const BLOCKED_DEFAULT: [&str; 26] = [
+    "1Password", "Bitwarden", "LastPass", "Dashlane", "KeePassXC", "Enpass", "Keeper", "Keychain Access", "Anahtar Zinciri Erişimi", "Passwords", "Parolalar",
+    "Coinbase", "Binance", "Kraken", "Exodus", "Ledger Live", "MetaMask", "Trust Wallet", "Robinhood", "Trader Workstation", "Interactive Brokers", "eToro", "Webull", "Revolut", "Wise", "PayPal",
+];
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    Shell,
+    Read,
+    Write,
+    App,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Rule {
+    pub id: String,
+    pub kind: Kind,
+    pub pattern: String,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Apps {
+    pub blocked: Vec<String>,
+}
+
+impl Default for Apps {
+    fn default() -> Self {
+        Self { blocked: BLOCKED_DEFAULT.iter().map(|s| s.to_string()).collect() }
+    }
+}
+
+pub fn load(data: &UserData) -> AppResult<Vec<Rule>> {
+    let raw = crate::db::get_setting(&*data.conn()?, SETTING)?;
+    Ok(raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default())
+}
+
+fn store(data: &UserData, rules: &[Rule]) -> AppResult<()> {
+    let text = serde_json::to_string(rules).map_err(|e| AppError::Internal(e.to_string()))?;
+    crate::db::set_setting(&*data.conn()?, SETTING, &text)
+}
+
+pub fn add(data: &UserData, kind: Kind, pattern: &str, now: i64) -> AppResult<Vec<Rule>> {
+    let pattern: String = pattern.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(500).collect();
+    if pattern.is_empty() || pattern == "*" || pattern == "**" || pattern == "/**" {
+        return Err(AppError::Validation(crate::t!("core.computer.rule_too_wide")));
+    }
+    let mut rules = load(data)?;
+    if !rules.iter().any(|r| r.kind == kind && r.pattern == pattern) {
+        if rules.len() >= MAX_RULES {
+            return Err(AppError::Validation(crate::t!("core.computer.rule_limit", max = MAX_RULES)));
+        }
+        rules.push(Rule { id: crate::chat::store::new_id(), kind, pattern, created_at: now });
+        store(data, &rules)?;
+    }
+    Ok(rules)
+}
+
+pub fn remove(data: &UserData, id: &str) -> AppResult<Vec<Rule>> {
+    let mut rules = load(data)?;
+    rules.retain(|r| r.id != id);
+    store(data, &rules)?;
+    Ok(rules)
+}
+
+pub fn apps(data: &UserData) -> AppResult<Apps> {
+    let raw = crate::db::get_setting(&*data.conn()?, APPS)?;
+    Ok(raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default())
+}
+
+pub fn save_apps(data: &UserData, apps: &Apps) -> AppResult<Apps> {
+    let mut clean: Vec<String> = Vec::new();
+    for name in &apps.blocked {
+        let name = name.trim().to_string();
+        if !name.is_empty() && !clean.iter().any(|c| c.eq_ignore_ascii_case(&name)) {
+            clean.push(name);
+        }
+    }
+    let saved = Apps { blocked: clean };
+    let text = serde_json::to_string(&saved).map_err(|e| AppError::Internal(e.to_string()))?;
+    crate::db::set_setting(&*data.conn()?, APPS, &text)?;
+    Ok(saved)
+}
+
+pub fn blocked(apps: &Apps, app: &str) -> bool {
+    let name = app.trim().to_lowercase();
+    apps.blocked.iter().any(|b| {
+        let b = b.trim().to_lowercase();
+        !b.is_empty() && (name == b || name.starts_with(&format!("{b} ")))
+    })
+}
+
+fn glob(pattern: &str, text: &str, slash_bounded: bool) -> bool {
+    fn go(p: &[char], t: &[char], bounded: bool) -> bool {
+        match p.split_first() {
+            None => t.is_empty(),
+            Some(('*', rest)) => {
+                let (deep, rest) = match rest.split_first() {
+                    Some(('*', r)) => (true, r),
+                    _ => (!bounded, rest),
+                };
+                (0..=t.len()).any(|i| (deep || !t[..i].contains(&'/')) && go(rest, &t[i..], bounded))
+            }
+            Some((c, rest)) => t.first() == Some(c) && go(rest, &t[1..], bounded),
+        }
+    }
+    let p: Vec<char> = pattern.chars().collect();
+    let t: Vec<char> = text.chars().collect();
+    go(&p, &t, slash_bounded)
+}
+
+pub fn parts(command: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut quote: Option<char> = None;
+    let chars: Vec<char> = command.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => {}
+            None if c == '\'' || c == '"' => quote = Some(c),
+            None if c == ';' || c == '\n' || c == '|' || c == '&' || (c == '$' && chars.get(i + 1) == Some(&'(')) || c == '`' => {
+                out.push(std::mem::take(&mut current));
+                while i + 1 < chars.len() && matches!(chars[i + 1], '&' | '|') {
+                    i += 1;
+                }
+                i += 1;
+                continue;
+            }
+            None => {}
+        }
+        current.push(c);
+        i += 1;
+    }
+    out.push(current);
+    out.into_iter().map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|p| !p.is_empty()).collect()
+}
+
+pub fn allows(rules: &[Rule], kind: Kind, subject: &str) -> bool {
+    let of_kind: Vec<&Rule> = rules.iter().filter(|r| r.kind == kind).collect();
+    if of_kind.is_empty() {
+        return false;
+    }
+    match kind {
+        Kind::Shell => {
+            let pieces = parts(subject);
+            !pieces.is_empty() && pieces.iter().all(|piece| of_kind.iter().any(|r| glob(&r.pattern, piece, false)))
+        }
+        Kind::Read | Kind::Write => of_kind.iter().any(|r| glob(&r.pattern, subject, true)),
+        Kind::App => of_kind.iter().any(|r| r.pattern.eq_ignore_ascii_case(subject.trim())),
+    }
+}
+
+pub fn suggest(kind: Kind, subject: &str) -> Option<String> {
+    match kind {
+        Kind::Shell => {
+            let pieces = parts(subject);
+            let first = pieces.first()?;
+            let words: Vec<&str> = first.split(' ').collect();
+            let lead = words.first()?;
+            if pieces.len() > 1 || lead.contains('/') || matches!(*lead, "rm" | "sudo" | "sh" | "bash" | "zsh" | "eval" | "curl" | "wget" | "dd" | "chmod" | "chown") {
+                return None;
+            }
+            let tool_with_sub = matches!(*lead, "git" | "npm" | "npx" | "pnpm" | "yarn" | "cargo" | "brew" | "pip" | "pip3" | "docker" | "uv" | "go");
+            match (tool_with_sub, words.get(1)) {
+                (true, Some(sub)) if !sub.starts_with('-') => Some(format!("{lead} {sub} *")),
+                _ => Some(format!("{lead} *")),
+            }
+        }
+        Kind::Read | Kind::Write => {
+            let path = std::path::Path::new(subject);
+            let parent = path.parent()?.to_string_lossy().into_owned();
+            (parent.len() > 1).then(|| format!("{parent}/**"))
+        }
+        Kind::App => Some(subject.trim().to_string()).filter(|s| !s.is_empty()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rule(kind: Kind, pattern: &str) -> Rule {
+        Rule { id: "x".into(), kind, pattern: pattern.into(), created_at: 0 }
+    }
+
+    #[test]
+    fn rules_allow_only_what_they_name() {
+        let rules = vec![rule(Kind::Shell, "git status *"), rule(Kind::Shell, "git status"), rule(Kind::Shell, "ls *"), rule(Kind::Write, "/Users/elif/Notlar/**"), rule(Kind::App, "Notes")];
+        assert!(allows(&rules, Kind::Shell, "git status --short"));
+        assert!(allows(&rules, Kind::Shell, "ls -la && git status"));
+        assert!(!allows(&rules, Kind::Shell, "git status && rm -rf ~"), "every part of a command must be allowed");
+        assert!(!allows(&rules, Kind::Shell, "ls $(rm -rf ~)"));
+        assert!(!allows(&rules, Kind::Shell, "git push"));
+        assert!(allows(&rules, Kind::Write, "/Users/elif/Notlar/2026/aralik.md"));
+        assert!(!allows(&rules, Kind::Write, "/Users/elif/Notlar-eski/a.md"));
+        assert!(!allows(&rules, Kind::Read, "/Users/elif/Notlar/a.md"), "a write rule doesn't grant reading other kinds");
+        assert!(allows(&rules, Kind::App, "notes"));
+        assert_eq!(suggest(Kind::Shell, "git log --oneline").as_deref(), Some("git log *"));
+        assert_eq!(suggest(Kind::Shell, "python3 hesapla.py"), Some("python3 *".into()));
+        assert_eq!(suggest(Kind::Shell, "rm -rf eski"), None);
+        assert_eq!(suggest(Kind::Shell, "ls && rm x"), None);
+        assert_eq!(suggest(Kind::Write, "/Users/elif/Notlar/a.md").as_deref(), Some("/Users/elif/Notlar/**"));
+        let apps = Apps::default();
+        assert!(blocked(&apps, "1Password 7") && blocked(&apps, "Keychain Access") && !blocked(&apps, "Notes") && !blocked(&apps, "Wiser"));
+    }
+}

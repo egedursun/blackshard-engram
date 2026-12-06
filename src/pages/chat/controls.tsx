@@ -4,22 +4,24 @@ import { Check, Copy } from "lucide-react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useCopy } from "@/components/chat/use-copy";
+import { Tip } from "@/components/ui/tip";
 
-export function IconButton({ label, onClick, children, active, disabled }: { label: string; onClick: () => void; children: ReactNode; active?: boolean; disabled?: boolean }) {
+export function IconButton({ label, onClick, children, active, disabled, tone }: { label: string; onClick: () => void; children: ReactNode; active?: boolean; disabled?: boolean; tone?: "danger" }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      className={cn(
-        "grid size-7 cursor-pointer place-items-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
-        active ? "bg-brand-violet/15 text-brand-lavender" : "text-muted-foreground hover:bg-accent hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
+    <Tip content={label}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        disabled={disabled}
+        className={cn(
+          "grid size-7 cursor-pointer place-items-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+          active ? "bg-brand-violet/15 text-brand-lavender" : tone === "danger" ? "text-muted-foreground hover:bg-destructive/10 hover:text-destructive" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+        )}
+      >
+        {children}
+      </button>
+    </Tip>
   );
 }
 

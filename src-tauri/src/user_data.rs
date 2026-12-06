@@ -10,12 +10,46 @@ use crate::db;
 use crate::error::{AppError, AppResult};
 use crate::profiles;
 
+thread_local! {
+    static HELD: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub struct Conn<'a> {
+    guard: MutexGuard<'a, Connection>,
+    key: usize,
+}
+
+impl std::ops::Deref for Conn<'_> {
+    type Target = Connection;
+    fn deref(&self) -> &Connection {
+        &self.guard
+    }
+}
+
+impl std::ops::DerefMut for Conn<'_> {
+    fn deref_mut(&mut self) -> &mut Connection {
+        &mut self.guard
+    }
+}
+
+impl Drop for Conn<'_> {
+    fn drop(&mut self) {
+        HELD.with(|held| {
+            let mut held = held.borrow_mut();
+            if let Some(i) = held.iter().rposition(|k| *k == self.key) {
+                held.remove(i);
+            }
+        });
+    }
+}
+
 pub struct UserData {
     pub profile_id: String,
     pub recordings_dir: PathBuf,
     pub photos_dir: PathBuf,
     pub voice_dir: PathBuf,
     pub face_dir: PathBuf,
+    pub profile_dir: PathBuf,
     pub vault: crate::vault::Vault,
     db: Mutex<Connection>,
 }
@@ -34,6 +68,8 @@ impl UserData {
         fs::create_dir_all(voice_dir.join("samples"))?;
         let face_dir = root.join("face");
         fs::create_dir_all(face_dir.join("expressions"))?;
+        let profile_dir = root.join("profile");
+        fs::create_dir_all(&profile_dir)?;
         let conn = db::open(&root.join("blackshard.db"))?;
         Ok(Self {
             profile_id: profile_id.to_string(),
@@ -41,13 +77,21 @@ impl UserData {
             photos_dir,
             voice_dir,
             face_dir,
+            profile_dir,
             vault,
             db: Mutex::new(conn),
         })
     }
 
-    pub fn conn(&self) -> AppResult<MutexGuard<'_, Connection>> {
-        Ok(crate::state::lock(&self.db))
+    pub fn conn(&self) -> AppResult<Conn<'_>> {
+        let key = &self.db as *const Mutex<Connection> as usize;
+        if HELD.with(|held| held.borrow().contains(&key)) {
+            debug_assert!(false, "the database connection is already held on this thread; taking it again would deadlock");
+            return Err(AppError::Internal(crate::t!("core.db.busy")));
+        }
+        let guard = crate::state::lock(&self.db);
+        HELD.with(|held| held.borrow_mut().push(key));
+        Ok(Conn { guard, key })
     }
 
     pub fn sweep_orphan_photos(&self) -> AppResult<()> {

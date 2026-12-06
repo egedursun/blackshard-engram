@@ -1,5 +1,8 @@
 pub mod account;
 pub mod answers;
+pub mod artifacts;
+pub mod automation;
+pub mod data;
 pub mod chat;
 pub(crate) mod common;
 pub mod engram;
@@ -7,6 +10,7 @@ pub mod engrave;
 pub mod face;
 pub mod memories;
 pub mod photos;
+pub mod profile_photo;
 pub mod providers;
 pub mod search;
 pub mod serve;

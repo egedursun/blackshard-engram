@@ -27,7 +27,7 @@ BlackShard, bir insanın sahip olabileceği en kişisel verileri tutar: sesini, 
 - Şifre değiştirmek yalnızca veri anahtarını yeniden sarar; hiçbir verinin yeniden şifrelenmesi gerekmez.
 - Bir kullanıcıyı silmek o kullanıcının şifresini gerektirir ve klasörünü, veritabanını ve hatırlanan ayarlarını kaldırır.
 
-**Sınırlar.** Kullanıcının veritabanı, kayıtları ve fotoğrafları diskte şifrelenmez; işletim sistemi hesabına ve disk şifrelemesine (FileVault, BitLocker, LUKS) dayanır. Şifre; gizli bilgileri, engramları ve uygulama üzerinden erişimi korur.
+**Sınırlar.** Kullanıcının veritabanı, kayıtları ve profil fotoğrafı dahil fotoğrafları diskte şifrelenmez; işletim sistemi hesabına ve disk şifrelemesine (FileVault, BitLocker, LUKS) dayanır. Şifre; gizli bilgileri, engramları ve uygulama üzerinden erişimi korur.
 
 ## Gizli bilgiler
 
@@ -58,6 +58,17 @@ Engramlar kullanıcının şifresiyle (256 MiB bellek maliyetli Argon2id) şifre
 - Hafıza araçları yalnızca giriş yapmış kullanıcının kendi dizinlerini kabul eder; bir prompt, klonun başka bir kullanıcının verilerini okumasını sağlayamaz.
 - `web_fetch`, HTTP dışındaki şemaları ve özel, geri döngü (loopback), bağlantı yerel (link-local) ve bulut meta veri adreslerini (özel bir IPv4 adresini saran IPv6 biçimleri dahil) reddeder, yönlendirmeleri sınırlar ve döndürdüğü metnin miktarını kısıtlar. Kullanıcının yapılandırdığı MCP sunucuları ve yerel model sağlayıcıları ise bilerek `localhost` kullanabilir.
 - Model çıktısı ham HTML olmadan Markdown olarak gösterilir. Bağlantılar yalnızca denetimli bir `http`, `https` ya da `mailto` açıcısı üzerinden açılır; görüntüler uzak sunuculardan yüklenmek yerine bağlantı olarak gösterilir.
+
+## Bilgisayar araçları
+
+- Kabuk, dosya ve ekran araçları kişi açana kadar kapalıdır ve yalnızca uygulamanın kendi sohbetlerinde sunulur; API ya da MCP üzerinden asla sunulmaz.
+- Varsayılan modda kabuk, yalnızca çalışma ve geçici klasörlere yazabilen ve kişi izin vermedikçe ağa çıkamayan bir korumalı alanda (macOS'ta Seatbelt, Linux'ta bubblewrap) çalışır. Çalışma klasörü dışında bir şeyi değiştirmek ve korumalı alanın olmadığı yerde her komut kişinin iznini bekler; okumak, korumalı alanda olduğu gibi serbesttir. Tam erişim ikisini de kaldırır ve öyle işaretlenir.
+- İzin istekleri tam komutu, yolu ya da uygulamayı ve soran yardımcıyı gösterir, tek bir konuşmaya bağlıdır ve tur durdurulunca biter; *bu sohbette hep izin ver* yalnızca o konuşma için geçerlidir ve konuşma silinince ya da kullanıcı oturumu kapatınca unutulur. Kalıcı kurallar yalnızca kişi *Her zaman izin ver* dediğinde ya da kendisi eklediğinde kaydedilir, ayarlarda listelenir, her şeye izin verecek kalıpları reddeder ve bir komuta ancak her parçası (`&&`, `;`, `|`, `$(…)`, ters tırnak) bir kurala uyuyorsa izin verir.
+- Claude Code ve Codex kendi ayarları, kuralları ya da talimat dosyaları olmadan çalışır; çalışma klasöründeki bir `CLAUDE.md`, `CLAUDE.local.md` ya da `AGENTS.md` asla klonun talimatlarına yüklenmez. Claude Code oturum açmış hesabın e-posta adresini her konuşmaya ekler ve bunu kapatan bir ayarı yoktur; bu yüzden BlackShard ona uygulamanın veri klasörüne yazdığı küçük bir mod verir (`--plugin-dir`). Bu mod, Claude Code'un ekleyeceği bütün bağlam bloklarını, e-posta da dahil, model görmeden çıkarır. Mod, bu tür modları çalıştıran Claude Code 2.1.317 ve sonrasıyla kullanılır; daha eski sürümlerde klona eklenen bu tür ayrıntıları yok sayması söylenir.
+- Ekranda tıklamak ya da yazmak her uygulama için ayrıca sorar; engelli listesindeki uygulamalar (varsayılan olarak parola yöneticileri ve bankacılık, yatırım ve kripto uygulamaları) tam erişimde bile asla kullanılamaz.
+- Kabuklar ve arka plan komutları her konuşma ve her yardımcı için ayrıdır, her alt süreç gibi bekçiye kaydedilir ve konuşma silinince ya da kullanıcı oturumu kapatınca durdurulur. Yardımcılar ekranı kullanamaz, soru soramaz ve yeni yardımcı başlatamaz.
+- Tetikleyici web adresleri 256 bitlik rastgele bir token taşır ve yalnızca `POST` kabul eder; tetikleyicinin kendi prompt'uyla bir konuşma başlatır ve istek gövdesini bilgi olarak işaretlenmiş bir olay olarak iletir.
+- Klonun verilerini **Hesap → Dijital ikizin verileri** bölümünden silmek (hafıza, sohbetler, yapıtlar, görevler, tetikleyiciler ya da hepsi) onay ister, geri alınamaz ve Engram'a asla dokunmaz.
 
 ## Yardımcı süreçler
 

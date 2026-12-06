@@ -116,7 +116,17 @@ fn provider_block(spec: &ProviderSpec, record: &Record, has_key: bool) -> Value 
     };
     let mut block = json!({ "keys": [{ "name": spec.kind, "value": key_value, "models": ["*"], "weight": 1.0 }] });
     if let Some(url) = &record.base_url {
-        block["network_config"] = json!({ "base_url": url, "stream_idle_timeout_in_seconds": 300 });
+        let base = url.trim_end_matches('/');
+        let base = base.strip_suffix("/v1").unwrap_or(base);
+        block["network_config"] = json!({ "base_url": base, "stream_idle_timeout_in_seconds": 300, "allow_private_network": spec.local });
+        if let Some(field) = match spec.kind {
+            "ollama" => Some("ollama_key_config"),
+            "sgl" => Some("sgl_key_config"),
+            "vllm" => Some("vllm_key_config"),
+            _ => None,
+        } {
+            block["keys"][0][field] = json!({ "url": base });
+        }
     }
     if spec.kind == "compatible" {
         block["custom_provider_config"] = json!({ "base_provider_type": "openai" });
@@ -360,6 +370,12 @@ mod tests {
         let record = |kind: &str| Record { kind: kind.into(), base_url: Some("http://127.0.0.1:1234/v1".into()), created_at: 0 };
         let compatible = provider_block(spec("compatible").unwrap(), &record("compatible"), false);
         assert_eq!(compatible["keys"][0]["value"], KEYLESS_PLACEHOLDER);
+        assert_eq!(compatible["network_config"]["base_url"], "http://127.0.0.1:1234", "the gateway adds /v1 itself, so an address ending in /v1 is not doubled");
+        assert_eq!(compatible["network_config"]["allow_private_network"], true, "a server on another computer at home is reachable");
+        let ollama = provider_block(spec("ollama").unwrap(), &Record { kind: "ollama".into(), base_url: Some("http://192.168.1.20:11434/".into()), created_at: 0 }, false);
+        assert_eq!(ollama["keys"][0]["ollama_key_config"]["url"], "http://192.168.1.20:11434", "self-hosted servers take their address on the key");
+        let plain = provider_block(spec("vllm").unwrap(), &Record { kind: "vllm".into(), base_url: Some("http://127.0.0.1:8000".into()), created_at: 0 }, false);
+        assert_eq!(plain["network_config"]["base_url"], "http://127.0.0.1:8000");
         let keyed = provider_block(spec("compatible").unwrap(), &record("compatible"), true);
         assert_eq!(keyed["keys"][0]["value"], "env.BS_KEY_COMPATIBLE");
         let ollama = provider_block(spec("ollama").unwrap(), &record("ollama"), false);

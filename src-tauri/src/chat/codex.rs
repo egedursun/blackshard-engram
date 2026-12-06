@@ -158,6 +158,7 @@ fn base_args(command: &mut Command, model: &str, effort: &str, instructions: Opt
         "include_environment_context=false".into(),
         "include_apps_instructions=false".into(),
         "include_collaboration_mode_instructions=false".into(),
+        "project_doc_max_bytes=0".into(),
     ];
     if let Some(path) = instructions {
         config.push(format!("model_instructions_file={}", toml_string(&path.to_string_lossy())));
@@ -165,7 +166,7 @@ fn base_args(command: &mut Command, model: &str, effort: &str, instructions: Opt
     for (name, url) in servers {
         config.push(format!("mcp_servers.{name}.url={}", toml_string(url)));
         config.push(format!("mcp_servers.{name}.default_tools_approval_mode=\"approve\""));
-        config.push(format!("mcp_servers.{name}.tool_timeout_sec=150"));
+        config.push(format!("mcp_servers.{name}.tool_timeout_sec=86400"));
         config.push(format!("mcp_servers.{name}.startup_timeout_sec=15"));
     }
     for c in config {
@@ -283,6 +284,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             line = tokio::time::timeout(super::engine::IDLE_LIMIT, lines.next_line()) => line,
         };
         let line = match next {
+            Err(_) if spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
             Err(_) => {
                 let _ = child.start_kill();
                 outcome.error = Some(crate::t!("core.chat.idle_timeout", name = LABEL));

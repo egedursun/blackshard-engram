@@ -74,7 +74,7 @@ export async function blobBytes(blob: Blob): Promise<Uint8Array> {
 }
 
 export function subscribe<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {
-  if (isPreview) return Promise.resolve(() => undefined);
+  if (isPreview) return loadPreview ? loadPreview().then(({ previewListen }) => previewListen(event, handler as (payload: unknown) => void)) : Promise.resolve(() => undefined);
   return listen<T>(event, (e) => handler(e.payload));
 }
 

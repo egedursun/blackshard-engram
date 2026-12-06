@@ -90,7 +90,7 @@ impl PersonaServer {
         loop {
             let tools = self.app.state::<AppState>().search.memory_tools();
             if let Some(tools) = &tools {
-                if tools.tool_list().len() > 2 {
+                if tools.bridged() {
                     return Some(tools.clone());
                 }
             }

@@ -20,6 +20,7 @@ com.blackshard.desktop/
 │       ├── photos/            Rastgele adlarla saklanan fotoğraflar
 │       ├── voice/             Ses örneği ve üretilen klipler (voice/samples)
 │       ├── face/              Yüz klonu paketi ve yüz animasyon izleri (face/expressions)
+│       ├── profile/           Profil fotoğrafı (profile/photo.jpg)
 │       ├── chat/              Ajan hafızası dosyaları (chat/memory), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
 ├── models/                    İndirilen modeller ve çalışma ortamları; tüm kullanıcılar için ortak
@@ -80,7 +81,7 @@ Kullanıcının kendi konuşmacısı bir kelimeyle değil, `is_self = 1` ile sak
 |---|---|
 | `voice_clone` | Ses örneği: `reference_text`, `duration_ms` ve kaynağı (`source_kind`, `source_key`, `clip_start_ms`, `source_duration_ms`). |
 | `voice_samples` | Üretilen klipler: `text`, `file_name`, `duration_ms`. |
-| `face_clone` | Yüz klonu: `source_kind` (kamera ya da yükleme), `generation_ms`. |
+| `face_clone` | Yüz klonu: `source_kind` (kamera, yükleme ya da profil fotoğrafı), `generation_ms`. |
 
 ### Sohbet
 
@@ -97,15 +98,28 @@ Klonun kimlik anlık görüntüsünden sonra yaşadıkları; yukarıdaki engram 
 |---|---|
 | `agent_memory` | Her kayıt için bir satır: `kind` (`summary`: bir konuşmanın otomatik özeti, oturum başına bir tane ve salt okunur; `note`: klonun kaydetmeye karar verdiği bir anı; `document` ve `image`: sohbette ona gösterilenler), `session_id`, `speaker` ve harfleri katlanmış `speaker_key` (anonim kayıtlarda boş), `source` (`auto`, `chat`, `api` ya da `mcp`), `title`, `content`, `file_name` (belgeler ve görseller `chat/memory` içinde durur), `mime`, `byte_size`, `chars`; özetlerde ayrıca `message_count`, `covered_seq`, `started_at` ve `last_message_at`. |
 | `agent_image_ai` | Her sohbet görseli için görüntü gömmesi, üretilen açıklama, bunları üreten modeller ve hata sayıları (`photo_ai` ile aynı sütunlar). |
-| `agent_index_state` | Her ajan hafızası kaydının dizinlerdeki içerik özeti ve parça sayısı. |
+| `agent_index_state` | Her ajan hafızası kaydının ve yapıtın dizinlerdeki içerik özeti ve parça sayısı. |
+| `artifacts` | Klonun yazdığı her yapıt için bir satır: `kind` (`document`, `code`, `html`, `svg`), `language` (kod için), `title`, güncel `version` ile `chars` ve `lines`, `session_id` (sohbet silinince boşaltılır), `speaker` ve `speaker_key`, `source` (`chat`, `api` ya da `mcp`). |
+| `artifact_versions` | Her yapıtın her sürümü: zstd ile sıkıştırılmış `content`, onu oluşturan işlem (`create`, `rewrite`, `replace`, `insert`, kişinin yaptığı `edit`, `restore`) ve onu yazan asistan mesajının `message_id` değeri; yeniden üretilen bir cevabın sürümlerini geri almak için kullanılır. |
 
-Bir kişiye bağlı kayıt yalnızca klon o kişiyle konuşurken görünür; anonim kayıtlar herkese görünür. Bir sohbet silinince özeti, belgeleri ve görselleri de silinir; klonun o sohbette kaydettiği anılar kalır.
+Bir kişiye bağlı kayıt yalnızca klon o kişiyle konuşurken görünür; anonim kayıtlar herkese görünür. Bir sohbet silinince özeti, belgeleri ve görselleri de silinir; klonun o sohbette kaydettiği anılar ve yazdığı yapıtlar kalır.
+
+### Görevler ve tetikleyiciler
+
+| Tablo | İçerik |
+|---|---|
+| `agent_tasks` | Klonun tuttuğu görevler: `title`, `details`, `status` (`open`, `in_progress`, `done`, `cancelled`), `due` (bir gün ya da yerel bir saat), `session_id`, `speaker` ve `speaker_key`, `source`. |
+| `agent_task_notes` | Bir görevin geçmişi: klonun ilerledikçe eklediği numaralı notlar. |
+| `agent_triggers` | Kendiliğinden bir konuşma başlatan işler: `name`, `kind` (`at`, `cron`, `webhook`, `folder`), `spec` (zamanı, düzeni ya da klasörü), `prompt`, `enabled`, `token` (web adresinin gizli kısmı), çalışmaların gittiği konuşma, `next_run_at`, `last_run_at`, `last_status`, `last_error` ve `runs`. |
+| `agent_trigger_runs` | Bir tetikleyicinin her çalışması: neden başladığı (`schedule`, `missed`, `manual`, `webhook`, `folder`), `status` (`running`, `done`, `error`, `skipped`), hata, konuşması, ne zaman yapılması gerektiği, başlama ve bitiş zamanı. Tetikleyici başına son 200 çalışma tutulur. |
+| `agent_helper_runs` | `agent_run` ile başlatılan yardımcılar: çalışma ve sıra numarası, konuşma, başlık, verilen görev, `status` (`running`, `done`, `error`, `stopped`), adım sayısı, o anki araç, kaydedilen adımlar (`blocks`, JSON), rapor ve raporun konuşmaya teslim edilip edilmediği. Konuşmasıyla birlikte silinir. |
+| `agent_file_checkpoints` | Dosya araçlarının değiştirdiği dosyaların önceki içeriği, konuşma ve zamana göre; geri dönerken geri konabilsin diye (20 MB'tan büyük dosyalar tutulmaz). Konuşmasıyla birlikte silinir. |
 
 ### Ayarlar, gizli bilgiler ve dizin durumu
 
 | Tablo | İçerik |
 |---|---|
-| `settings` | Sohbet ayarları, araç sunucuları ve API sunucusu gibi anahtar-değer ayarları (`serve.config`: açık mı, bağlantı noktası, yerel ağ erişimi, hangi hizmetlerin çalıştığı ve MCP modu; `serve.keys`: anahtar adları, ipuçları, SHA-256 parmak izleri, geçerlilik süreleri ve istek sınırları; anahtarların kendisi asla saklanmaz; `engrave.*`: yayımlanmış kimlik kartı, kayıt parmak izleri ve sürmekte olan bir Engrav ile tamamlanan bölümleri). |
+| `settings` | Sohbet ayarları, araç sunucuları ve API sunucusu gibi anahtar-değer ayarları (`computer`: kabuk ve dosya araçlarının çalışma klasörü, izin modu ve ağ erişimi; `computer.rules`: komutlar, dosya yolları ve uygulamalar için kalıcı izin kuralları; `computer.apps`: ekran kontrolünde engellenen uygulamalar; `proactive`: klonun önce yazıp yazmayacağı, ne sıklıkla düşüneceği (bir sayı ve birimi: dakika, saat, gün, hafta ya da ay), sessiz saatleri, kendiliğinden yazdığı konuşmalar (anonim kullanıcı için bir tane, her kişi için ayrı bir tane) ve kontrollerinin durumu; `notifications`: kişinin hangi bildirimleri istediği; `serve.config`: açık mı, bağlantı noktası, yerel ağ erişimi, hangi hizmetlerin çalıştığı ve MCP modu; `serve.keys`: anahtar adları, ipuçları, SHA-256 parmak izleri, geçerlilik süreleri ve istek sınırları; anahtarların kendisi asla saklanmaz; `engrave.*`: yayımlanmış kimlik kartı, kayıt parmak izleri ve sürmekte olan bir Engrav ile tamamlanan bölümleri; `profile_photo`: profil fotoğrafının boyutu, avatar için kare kırpma alanı (fotoğrafın oranı olarak), ışık ve netlik ölçümleri, kameradan mı dosyadan mı geldiği ve son değişme zamanı). |
 | `secrets` | API anahtarları ve diğer gizli bilgiler; her biri kullanıcının veri anahtarıyla şifrelenmiş (`nonce`, `ciphertext`). |
 | `search_index_state` | Hafıza dizinindeki her kayıt için içerik özeti, parça sayısı ve dizinlenme zamanı. Dizinin yalnızca değişenleri eşitlemesini sağlar. |
 | `photo_ai` | Her fotoğraf için görüntü gömmesi, üretilen açıklama, bunları üreten modeller ve hata sayıları. |
@@ -122,14 +136,14 @@ Her kullanıcının dört OpenSearch dizini vardır; kesinti olmadan yeniden kur
 |---|---|---|
 | Metin | `bs-text-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-text-<kullanıcı-kimliği>` | Yaklaşık 500 belirteçlik parçalara bölünmüş cevaplar, anılar, yazıtlar ve yaşantılar. |
 | Fotoğraflar | `bs-photos-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-photos-<kullanıcı-kimliği>` | Her fotoğraf için açıklamalarını ve SigLIP 2 görüntü vektörünü içeren bir belge. |
-| Ajan hafızası | `bs-agentmem-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-agentmem-<kullanıcı-kimliği>` | Yaklaşık 500 belirteçlik parçalara bölünmüş konuşma özetleri, kaydedilen anılar ve belgeler. |
+| Ajan hafızası | `bs-agentmem-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-agentmem-<kullanıcı-kimliği>` | Yaklaşık 500 belirteçlik parçalara bölünmüş konuşma özetleri, kaydedilen anılar, belgeler ve yapıtlar. |
 | Ajan görselleri | `bs-agentimg-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-agentimg-<kullanıcı-kimliği>` | Her sohbet görseli için açıklamasını ve SigLIP 2 görüntü vektörünü içeren bir belge. |
 
 **Metin alanları:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (`content.exact` ve `content.prefix` alt alanlarıyla), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
 
 **Fotoğraf alanları:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`).
 
-**Ajan hafızası alanları:** `kind` (`summary`, `note`, `document`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (parçanın belgesindeki karakter konumu), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
+**Ajan hafızası alanları:** `kind` (`summary`, `note`, `document`, `artifact`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (parçanın belgesindeki karakter konumu), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
 
 **Ajan görseli alanları:** `image_id`, `name`, `ai_caption`, `speaker`, `speaker_name`, `session_id`, `when`, `embedding` (`knn_vector`).
 

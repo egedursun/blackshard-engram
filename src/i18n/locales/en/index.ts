@@ -15,6 +15,7 @@ import { writings } from "./writings";
 import { gallery } from "./gallery";
 import { photos } from "./photos";
 import { chat } from "./chat";
+import { automation } from "./automation";
 import { voice } from "./voice";
 import { face } from "./face";
 import { about } from "./about";
@@ -36,6 +37,7 @@ export const en: Messages = {
   gallery,
   photos,
   chat,
+  automation,
   voice,
   face,
   about,

@@ -1,0 +1,305 @@
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+
+use base64::Engine;
+use rmcp::model::{CallToolResult, ContentBlock as Content, Tool};
+use serde_json::{json, Value};
+
+use super::{annotations, expand, fail, inside, ok, schema, Ctx, Mode, Settings};
+use crate::tools::approval::Scope;
+use crate::tools::text::{self, EditError};
+
+pub const VIEW: &str = "file_view";
+pub const CREATE: &str = "file_create";
+pub const REPLACE: &str = "file_str_replace";
+pub const INSERT: &str = "file_insert";
+const LIST_DEPTH: usize = 2;
+const IMAGE_EDGE: u32 = 1568;
+const IMAGE_EXTS: [&str; 7] = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff"];
+
+pub fn tools() -> Vec<Tool> {
+    let path = json!({ "type": "string", "description": "Path to the file. Relative paths start in your workspace folder; ~ is the home folder." });
+    vec![
+        Tool::new(
+            VIEW,
+            "Reads a file on the person's computer with line numbers, or lists a folder two levels deep. Pictures are shown to you as images, and PDFs, Word, Excel and other documents as their text. Pass view_range [start, end] to read only those lines (-1 as end reads to the end); long files are shown in parts and the result says where to continue.",
+            schema(json!({ "type": "object", "properties": { "path": path, "view_range": { "type": "array", "items": { "type": "integer" }, "description": "[start, end] line numbers, 1-based." } }, "required": ["path"] })),
+        )
+        .with_title(crate::t!("core.computer.tools.file_view"))
+        .with_annotations(annotations(true, false)),
+        Tool::new(
+            CREATE,
+            "Writes a text file with the given content, replacing it if it exists and creating missing folders. Use it for new files or to rewrite a file entirely; change part of a file with file_str_replace.",
+            schema(json!({ "type": "object", "properties": { "path": path, "file_text": { "type": "string", "description": "The whole content." } }, "required": ["path", "file_text"] })),
+        )
+        .with_title(crate::t!("core.computer.tools.file_create"))
+        .with_annotations(annotations(false, true)),
+        Tool::new(
+            REPLACE,
+            "Changes part of a text file by replacing old_str with new_str. old_str must match the file exactly, including spaces and line breaks, and appear only once; view the lines first and copy them.",
+            schema(json!({ "type": "object", "properties": { "path": path, "old_str": { "type": "string", "description": "The exact text to replace." }, "new_str": { "type": "string", "description": "The text to put in its place; empty removes it." } }, "required": ["path", "old_str", "new_str"] })),
+        )
+        .with_title(crate::t!("core.computer.tools.file_str_replace"))
+        .with_annotations(annotations(false, true)),
+        Tool::new(
+            INSERT,
+            "Adds text to a text file after the given line (0 adds it at the beginning, the last line number at the end).",
+            schema(json!({ "type": "object", "properties": { "path": path, "insert_line": { "type": "integer", "description": "The line after which the text goes." }, "new_str": { "type": "string", "description": "The text to add." } }, "required": ["path", "insert_line", "new_str"] })),
+        )
+        .with_title(crate::t!("core.computer.tools.file_insert"))
+        .with_annotations(annotations(false, true)),
+    ]
+}
+
+fn extension(path: &Path) -> String {
+    path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
+}
+
+fn listing(root: &Path) -> String {
+    fn walk(dir: &Path, depth: usize, prefix: &str, out: &mut Vec<String>) {
+        let Ok(read) = std::fs::read_dir(dir) else { return };
+        let mut entries: Vec<_> = read.flatten().filter(|e| !e.file_name().to_string_lossy().starts_with('.')).collect();
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+            if is_dir {
+                out.push(format!("{prefix}{name}/"));
+                if depth < LIST_DEPTH {
+                    walk(&entry.path(), depth + 1, &format!("{prefix}  "), out);
+                }
+            } else {
+                let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                out.push(format!("{prefix}{name} ({size} bytes)"));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, 1, "", &mut out);
+    if out.is_empty() {
+        "(empty folder)".into()
+    } else {
+        out.join("\n")
+    }
+}
+
+fn image(path: &Path) -> Result<CallToolResult, String> {
+    let picture = image::open(path).map_err(|e| format!("This picture can't be read: {e}"))?;
+    let (width, height) = (picture.width(), picture.height());
+    let fitted = if width.max(height) > IMAGE_EDGE { picture.resize(IMAGE_EDGE, IMAGE_EDGE, image::imageops::FilterType::Triangle) } else { picture };
+    let mut bytes = Vec::new();
+    fitted.to_rgb8().write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::Jpeg).map_err(|e| e.to_string())?;
+    let meta = json!({ "path": path, "kind": "image", "width": width, "height": height });
+    Ok(CallToolResult::success(vec![Content::text(meta.to_string()), Content::image(base64::engine::general_purpose::STANDARD.encode(bytes), "image/jpeg")]))
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct Format {
+    crlf: bool,
+    bom: bool,
+    utf8: bool,
+}
+
+enum Body {
+    Text { text: String, format: Format },
+    Document(String),
+    Binary(u64),
+}
+
+fn read_body(path: &Path) -> Result<Body, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("{} can't be read: {e}", path.display()))?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let looks_binary = bytes.iter().take(8000).any(|b| *b == 0);
+    if !looks_binary {
+        if let Ok(text) = crate::extract::decode_text(&bytes) {
+            let bom = bytes.starts_with(&[0xEF, 0xBB, 0xBF]);
+            let format = Format { crlf: bytes.windows(2).any(|w| w == b"\r\n"), bom, utf8: std::str::from_utf8(if bom { &bytes[3..] } else { &bytes }).is_ok() };
+            return Ok(Body::Text { text, format });
+        }
+    }
+    match crate::extract::extract(&name, &bytes) {
+        Ok(found) if !found.text.trim().is_empty() => Ok(Body::Document(found.text)),
+        _ => Ok(Body::Binary(bytes.len() as u64)),
+    }
+}
+
+fn write(path: &Path, text: &str, format: Format) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("The folder can't be created: {e}"))?;
+    }
+    let lines = if format.crlf { text.replace("\r\n", "\n").replace('\n', "\r\n") } else { text.to_string() };
+    let body = if format.bom { format!("\u{feff}{lines}") } else { lines };
+    let temp = path.with_file_name(format!(".{}.blackshard-{}", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), crate::chat::store::new_id()));
+    std::fs::write(&temp, body).map_err(|e| format!("{} can't be written: {e}", path.display()))?;
+    std::fs::rename(&temp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&temp);
+        format!("{} can't be written: {e}", path.display())
+    })
+}
+
+fn edit_message(e: EditError, path: &Path) -> String {
+    match e {
+        EditError::Empty => "old_str must not be empty; use file_insert to add text.".into(),
+        EditError::NotFound => format!("old_str was not found in {}. It must match exactly, including spaces and line breaks. View the lines with file_view and copy them exactly.", path.display()),
+        EditError::Ambiguous { count, lines } => format!("old_str appears {count} times (starting on lines {}). Include more surrounding text so it matches only one place.", lines.iter().map(usize::to_string).collect::<Vec<_>>().join(", ")),
+        EditError::PastEnd { total } | EditError::OutOfRange { total } => format!("That line is past the end; {} has {total} lines.", path.display()),
+    }
+}
+
+async fn allow_write(ctx: &Ctx<'_>, settings: &Settings, tool: &str, path: &Path) -> Result<(), String> {
+    let needs = match settings.mode {
+        Mode::Full => false,
+        Mode::Workspace => !inside(&settings.workspace(), path),
+        Mode::Ask => true,
+    };
+    if needs {
+        ctx.permit(Scope::Write, tool, &path.to_string_lossy(), None).await?;
+    }
+    Ok(())
+}
+
+async fn allow_read(ctx: &Ctx<'_>, settings: &Settings, path: &Path) -> Result<(), String> {
+    if settings.mode == Mode::Ask && !inside(&settings.workspace(), path) {
+        ctx.permit(Scope::Read, VIEW, &path.to_string_lossy(), None).await?;
+    }
+    Ok(())
+}
+
+fn editable(path: &Path) -> Result<(String, Format), String> {
+    if path.is_dir() {
+        return Err(format!("{} is a folder.", path.display()));
+    }
+    if !path.exists() {
+        return Err(format!("{} doesn't exist. Create it with file_create.", path.display()));
+    }
+    match read_body(path)? {
+        Body::Text { format, .. } if !format.utf8 => Err(format!("{} uses an older text encoding, so editing it in place could damage its letters. Use shell_run with iconv, or rewrite it as UTF-8 with file_create if the person agrees.", path.display())),
+        Body::Text { text, format } => Ok((text, format)),
+        Body::Document(_) | Body::Binary(_) => Err(format!("{} is not a plain text file, so it can't be edited in place. Use shell_run with a program that understands its format.", path.display())),
+    }
+}
+
+fn remember(ctx: &Ctx<'_>, path: &Path) {
+    if let (Some(session), Ok(conn)) = (ctx.session(), ctx.data.conn()) {
+        let _ = super::checkpoints::save(&conn, session, path, crate::commands::now_ms());
+    }
+}
+
+pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) -> CallToolResult {
+    let Some(raw) = args.get("path").and_then(Value::as_str).filter(|p| !p.trim().is_empty()) else { return fail("path is required.") };
+    let path: PathBuf = expand(raw, &settings.workspace());
+    match name {
+        VIEW => {
+            if let Err(e) = allow_read(ctx, settings, &path).await {
+                return fail(e);
+            }
+            if path.is_dir() {
+                let (list, cut) = text::clip(&listing(&path), text::VIEW_CHARS);
+                return ok(json!({ "path": path, "kind": "folder", "entries": list, "note": cut.then_some("The listing was cut; view a subfolder to see more.") }));
+            }
+            if !path.exists() {
+                return fail(format!("{} doesn't exist.", path.display()));
+            }
+            if IMAGE_EXTS.contains(&extension(&path).as_str()) {
+                return image(&path).unwrap_or_else(fail);
+            }
+            let body = match read_body(&path) {
+                Ok(b) => b,
+                Err(e) => return fail(e),
+            };
+            let (content, kind) = match body {
+                Body::Text { text, .. } => (text, "text"),
+                Body::Document(text) => (text, "document"),
+                Body::Binary(size) => return ok(json!({ "path": path, "kind": "binary", "bytes": size, "note": "This file is not text. Inspect or convert it with shell_run." })),
+            };
+            match text::view(&content, text::view_range(args)) {
+                Ok(view) => {
+                    let mut result = json!({ "path": path, "kind": kind, "lines": view.lines_label(), "text": view.text });
+                    if kind == "document" {
+                        result["note"] = json!("This is the text taken out of the document; it can't be edited in place.");
+                    }
+                    if let Some(note) = view.cut_note() {
+                        result["note"] = json!(note);
+                    }
+                    if let Some(next) = view.continue_note() {
+                        result["continue"] = json!(next);
+                    }
+                    ok(result)
+                }
+                Err(_) => fail(format!("view_range is outside the file; it has {} lines.", text::line_count(&content))),
+            }
+        }
+        CREATE => {
+            let Some(content) = args.get("file_text").and_then(Value::as_str) else { return fail("file_text is required.") };
+            if path.is_dir() {
+                return fail(format!("{} is a folder.", path.display()));
+            }
+            if let Err(e) = allow_write(ctx, settings, CREATE, &path).await {
+                return fail(e);
+            }
+            let existed = path.exists();
+            remember(ctx, &path);
+            let format = match read_body(&path) {
+                Ok(Body::Text { format, .. }) if existed => Format { utf8: true, ..format },
+                _ => Format { utf8: true, ..Format::default() },
+            };
+            match write(&path, content, format) {
+                Ok(()) => ok(json!({ "path": path, "created": !existed, "lines": text::line_count(content) })),
+                Err(e) => fail(e),
+            }
+        }
+        REPLACE | INSERT => {
+            let (current, format) = match editable(&path) {
+                Ok(v) => v,
+                Err(e) => return fail(e),
+            };
+            let done = if name == REPLACE {
+                let (Some(old), Some(new)) = (args.get("old_str").and_then(Value::as_str), args.get("new_str").and_then(Value::as_str)) else { return fail("old_str and new_str are required.") };
+                text::replace(&current, old, new)
+            } else {
+                let Some(after) = crate::agent::tools::number(args, "insert_line") else { return fail("insert_line is required: the line after which the text goes (0 for the beginning).") };
+                let Some(new) = args.get("new_str").and_then(Value::as_str) else { return fail("new_str is required.") };
+                text::insert(&current, after, new)
+            };
+            let done = match done {
+                Ok(d) => d,
+                Err(e) => return fail(edit_message(e, &path)),
+            };
+            if let Err(e) = allow_write(ctx, settings, name, &path).await {
+                return fail(e);
+            }
+            remember(ctx, &path);
+            match write(&path, &done.text, format) {
+                Ok(()) => ok(json!({ "path": path, "changed_lines": format!("{}-{}", done.first_line, done.last_line), "around": text::around(&done.text, done.first_line, done.last_line) })),
+                Err(e) => fail(e),
+            }
+        }
+        _ => fail(format!("Unknown tool: {name}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_keep_their_line_endings_and_folders_list_two_levels() {
+        let root = std::env::temp_dir().join(format!("bs-files-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("a/b/c")).unwrap();
+        std::fs::write(root.join("a/b/c/derin.txt"), "x").unwrap();
+        std::fs::write(root.join("a/not.txt"), "x").unwrap();
+        let list = listing(&root);
+        assert!(list.contains("a/") && list.contains("not.txt") && list.contains("b/") && !list.contains("derin.txt"), "{list}");
+        let windows = root.join("win.txt");
+        std::fs::write(&windows, "bir\r\niki\r\n").unwrap();
+        let (text_body, format) = editable(&windows).unwrap();
+        assert!(format.crlf && text_body == "bir\niki\n");
+        let done = text::replace(&text_body, "iki", "üç").unwrap();
+        write(&windows, &done.text, format).unwrap();
+        assert_eq!(std::fs::read_to_string(&windows).unwrap(), "bir\r\nüç\r\n");
+        let legacy = root.join("eski.txt");
+        std::fs::write(&legacy, [b'g', 0xFC, b'z', b'e', b'l']).unwrap();
+        assert!(editable(&legacy).unwrap_err().contains("encoding"), "a non-UTF-8 file is not silently re-encoded");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use tauri::{AppHandle, State};
 
 use super::common::{blocking, now_ms};
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use crate::tools::{registry::ServerInput, Hub, ServerView, TestResult};
 use crate::user_data::UserData;
@@ -75,3 +75,200 @@ pub async fn tools_login_cancel(state: State<'_, AppState>, id: String) -> AppRe
 pub async fn tools_logout(state: State<'_, AppState>, id: String) -> AppResult<Vec<ServerView>> {
     change_and_list(&state, move |hub, tenant| hub.logout(tenant, &id)).await
 }
+
+#[tauri::command]
+pub fn tools_approvals(state: State<'_, AppState>) -> Vec<crate::tools::approval::Request> {
+    state.tools.approvals().pending()
+}
+
+#[tauri::command]
+pub async fn tools_approval_decide(state: State<'_, AppState>, id: String, choice: crate::tools::approval::Choice, pattern: Option<String>) -> AppResult<bool> {
+    use crate::tools::approval::{Choice, Scope};
+    use crate::tools::computer::rules;
+    if choice == Choice::Always {
+        let request = state.tools.approvals().pending().into_iter().find(|r| r.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.approvals.gone")))?;
+        let kind = match request.scope {
+            Scope::Shell => rules::Kind::Shell,
+            Scope::Read => rules::Kind::Read,
+            Scope::Write => rules::Kind::Write,
+            Scope::App => rules::Kind::App,
+            Scope::Screen => return Err(AppError::Validation(crate::t!("core.approvals.gone"))),
+        };
+        let pattern = pattern.or(request.suggestion).ok_or_else(|| AppError::Validation(crate::t!("core.computer.rule_too_wide")))?;
+        let data = state.active_data()?;
+        blocking(move || rules::add(&data, kind, &pattern, now_ms()).map(|_| ())).await?;
+    }
+    Ok(state.tools.approvals().decide(&id, choice))
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Permissions {
+    pub rules: Vec<crate::tools::computer::rules::Rule>,
+    pub apps: crate::tools::computer::rules::Apps,
+    pub blocked_default: Vec<String>,
+}
+
+fn permissions_of(data: &crate::user_data::UserData) -> AppResult<Permissions> {
+    use crate::tools::computer::rules;
+    Ok(Permissions { rules: rules::load(data)?, apps: rules::apps(data)?, blocked_default: rules::BLOCKED_DEFAULT.iter().map(|s| s.to_string()).collect() })
+}
+
+#[tauri::command]
+pub async fn permissions_get(state: State<'_, AppState>) -> AppResult<Permissions> {
+    let data = state.active_data()?;
+    blocking(move || permissions_of(&data)).await
+}
+
+#[tauri::command]
+pub async fn permission_rule_add(state: State<'_, AppState>, kind: crate::tools::computer::rules::Kind, pattern: String) -> AppResult<Permissions> {
+    let data = state.active_data()?;
+    blocking(move || {
+        crate::tools::computer::rules::add(&data, kind, &pattern, now_ms())?;
+        permissions_of(&data)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn permission_rule_remove(state: State<'_, AppState>, id: String) -> AppResult<Permissions> {
+    let data = state.active_data()?;
+    blocking(move || {
+        crate::tools::computer::rules::remove(&data, &id)?;
+        permissions_of(&data)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn blocked_apps_save(state: State<'_, AppState>, blocked: Vec<String>) -> AppResult<Permissions> {
+    let data = state.active_data()?;
+    blocking(move || {
+        crate::tools::computer::rules::save_apps(&data, &crate::tools::computer::rules::Apps { blocked })?;
+        permissions_of(&data)
+    })
+    .await
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobOutput {
+    pub job: crate::tools::computer::jobs::JobView,
+    pub output: String,
+    pub offset: u64,
+}
+
+#[tauri::command]
+pub async fn helpers_list(state: State<'_, AppState>, session_id: String) -> AppResult<Vec<crate::agent::subagents::HelperView>> {
+    let data = state.active_data()?;
+    super::common::blocking(move || crate::agent::subagents::of_session(&*data.conn()?, &session_id)).await
+}
+
+#[tauri::command]
+pub async fn helpers_of_run(state: State<'_, AppState>, run_id: String) -> AppResult<Vec<crate::agent::subagents::HelperView>> {
+    let data = state.active_data()?;
+    super::common::blocking(move || crate::agent::subagents::of_run(&*data.conn()?, &run_id)).await
+}
+
+#[tauri::command]
+pub async fn helper_transcript(state: State<'_, AppState>, run_id: String, index: usize) -> AppResult<Option<crate::agent::subagents::Transcript>> {
+    let data = state.active_data()?;
+    super::common::blocking(move || crate::agent::subagents::transcript(&*data.conn()?, &run_id, index)).await
+}
+
+#[tauri::command]
+pub fn helper_stop(run_id: String, index: Option<usize>) -> usize {
+    crate::agent::subagents::stop(&run_id, index)
+}
+
+#[tauri::command]
+pub fn helper_message(run_id: String, index: usize, text: String) -> bool {
+    crate::agent::subagents::message(&run_id, index, &text)
+}
+
+#[tauri::command]
+pub fn shell_jobs(state: State<'_, AppState>, session_id: String) -> Vec<crate::tools::computer::jobs::JobView> {
+    state.tools.jobs().list(&session_id)
+}
+
+#[tauri::command]
+pub fn shell_job_output(state: State<'_, AppState>, id: String, since: Option<u64>) -> Option<JobOutput> {
+    state.tools.jobs().read(&id, since.unwrap_or(0)).map(|(output, offset, job)| JobOutput { job, output, offset })
+}
+
+#[tauri::command]
+pub fn shell_job_stop(state: State<'_, AppState>, id: String) -> bool {
+    state.tools.jobs().stop(&id)
+}
+
+#[tauri::command]
+pub fn chat_questions(state: State<'_, AppState>) -> Vec<crate::tools::question::Question> {
+    state.tools.questions().pending()
+}
+
+#[tauri::command]
+pub fn chat_question_answer(state: State<'_, AppState>, id: String, answer: crate::tools::question::Answer) -> bool {
+    state.tools.questions().answer(&id, answer)
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComputerStatus {
+    pub settings: crate::tools::computer::Settings,
+    pub sandbox: bool,
+    pub access: crate::tools::computer::screen::Access,
+}
+
+fn status_of(tenant: &UserData) -> AppResult<ComputerStatus> {
+    Ok(ComputerStatus { settings: crate::tools::computer::load(tenant)?, sandbox: crate::tools::computer::sandbox_available(), access: crate::tools::computer::screen::access() })
+}
+
+#[tauri::command]
+pub async fn computer_status(state: State<'_, AppState>) -> AppResult<ComputerStatus> {
+    let tenant = state.active_data()?;
+    blocking(move || status_of(&tenant)).await
+}
+
+#[tauri::command]
+pub async fn computer_save(app: AppHandle, state: State<'_, AppState>, settings: crate::tools::computer::Settings) -> AppResult<ComputerStatus> {
+    let tenant = state.active_data()?;
+    let status = blocking(move || {
+        crate::tools::computer::save(&tenant, &settings)?;
+        status_of(&tenant)
+    })
+    .await?;
+    let _ = tauri::Emitter::emit(&app, crate::tools::CHANGED_EVENT, ());
+    Ok(status)
+}
+
+#[tauri::command]
+pub async fn computer_request_access(kind: String) -> AppResult<crate::tools::computer::screen::Access> {
+    blocking(move || {
+        crate::tools::computer::screen::request_access();
+        #[cfg(target_os = "macos")]
+        {
+            let pane = if kind == "input" { "Privacy_Accessibility" } else { "Privacy_ScreenCapture" };
+            let _ = std::process::Command::new("open").arg(format!("x-apple.systempreferences:com.apple.preference.security?{pane}")).spawn();
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = kind;
+        Ok(crate::tools::computer::screen::access())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn pick_folder(app: AppHandle, start: Option<String>) -> AppResult<Option<String>> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        let mut dialog = app.dialog().file();
+        if let Some(dir) = start.filter(|s| std::path::Path::new(s).is_dir()) {
+            dialog = dialog.set_directory(dir);
+        }
+        dialog.blocking_pick_folder()
+    })
+    .await
+    .map_err(|e| crate::error::AppError::Internal(e.to_string()))?;
+    Ok(picked.and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
+}
+

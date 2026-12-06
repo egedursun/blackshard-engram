@@ -62,8 +62,67 @@ impl TurnInput {
 pub enum TurnEvent {
     TextDelta(String),
     TextBlock(String),
+    ToolStart { id: String, name: String },
+    ToolInput { id: String, delta: String },
     ToolUse { id: String, name: String, input: Value },
     ToolResult { id: String, text: String, is_error: bool },
+}
+
+pub fn partial_json(raw: &str) -> Option<Value> {
+    let mut closers: Vec<char> = Vec::new();
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut string_start = 0usize;
+    for (i, c) in raw.char_indices() {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match c {
+            '"' => {
+                in_string = true;
+                string_start = i;
+            }
+            '{' => closers.push('}'),
+            '[' => closers.push(']'),
+            '}' | ']' => {
+                closers.pop();
+            }
+            _ => {}
+        }
+    }
+    let mut text = raw.to_string();
+    if in_string {
+        if escaped {
+            text.pop();
+        }
+        if let Some(at) = text.rfind("\\u").filter(|at| *at > string_start && text.len() - at < 6) {
+            text.truncate(at);
+        }
+        text.push('"');
+    }
+    let trimmed = text.trim_end();
+    let mut text = trimmed.to_string();
+    if text.ends_with(',') {
+        text.pop();
+    } else if text.ends_with(':') {
+        text.push_str("null");
+    } else if closers.last() == Some(&'}') && text.ends_with('"') {
+        let before = text[..text.len() - 1].rfind('"').map(|q| text[..q].trim_end().to_string()).unwrap_or_default();
+        if before.ends_with('{') || before.ends_with(',') {
+            text.push_str(":null");
+        }
+    }
+    for closer in closers.iter().rev() {
+        text.push(*closer);
+    }
+    serde_json::from_str(&text).ok()
 }
 
 #[derive(Debug, Clone, Default)]
@@ -293,7 +352,7 @@ fn safe_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 80 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-pub async fn forget(sessions: Vec<(String, String)>, workdir: PathBuf) {
+pub async fn forget(sessions: Vec<(String, String)>, workdirs: Vec<PathBuf>) {
     let mut codex_ids = Vec::new();
     for (provider, id) in sessions {
         if !safe_id(&id) {
@@ -301,7 +360,7 @@ pub async fn forget(sessions: Vec<(String, String)>, workdir: PathBuf) {
         }
         match provider.as_str() {
             "claude" => {
-                if let Some(dir) = claude_transcripts(&workdir) {
+                for dir in workdirs.iter().filter_map(|w| claude_transcripts(w)) {
                     let _ = std::fs::remove_file(dir.join(format!("{id}.jsonl")));
                     let _ = std::fs::remove_dir_all(dir.join(&id));
                 }

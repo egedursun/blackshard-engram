@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, BookHeart, CheckCircle2, ChevronDown, ExternalLink, FileText, Globe, Loader2, LogIn, LogOut, Pencil, Plug, RefreshCw, ShieldAlert, Trash2, X } from "lucide-react";
+import { AlarmClock, AlertTriangle, BookHeart, ListChecks, MessagesSquare, MonitorSmartphone, SquareTerminal, Users, CheckCircle2, ChevronDown, ExternalLink, FileText, Globe, Loader2, LogIn, LogOut, PenLine, Pencil, Plug, RefreshCw, ShieldAlert, Trash2, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { toBackendError, type ToolInfo, type ToolServer } from "@/lib/api";
@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { openSafe, WEB_ONLY } from "@/components/chat/links";
 import { ErrorNote, Monogram } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
+import { ScreenAccess, SystemSettings } from "@/components/chat/tools/computer-settings";
+import { AppRules, CommandRules } from "@/components/chat/tools/permission-rules";
 
 type BuiltinMeta = { icon: typeof FileText; description: string; notReady: string | null; tools: Record<string, { title: string; note: string }> };
 
@@ -16,6 +18,13 @@ function builtinMeta(id: string): BuiltinMeta | null {
   const B = t.chat.tools.builtin;
   if (id === "memory") return { icon: BookHeart, description: B.memory.description, notReady: null, tools: B.memory.tools };
   if (id === "documents") return { icon: FileText, description: B.documents.description, notReady: null, tools: B.documents.tools };
+  if (id === "artifacts") return { icon: PenLine, description: B.artifacts.description, notReady: null, tools: B.artifacts.tools };
+  if (id === "conversation") return { icon: MessagesSquare, description: B.conversation.description, notReady: null, tools: B.conversation.tools };
+  if (id === "system") return { icon: SquareTerminal, description: B.system.description, notReady: null, tools: B.system.tools };
+  if (id === "screen") return { icon: MonitorSmartphone, description: B.screen.description, notReady: null, tools: B.screen.tools };
+  if (id === "tasks") return { icon: ListChecks, description: B.tasks.description, notReady: null, tools: B.tasks.tools };
+  if (id === "triggers") return { icon: AlarmClock, description: B.triggers.description, notReady: null, tools: B.triggers.tools };
+  if (id === "agents") return { icon: Users, description: B.agents.description, notReady: null, tools: B.agents.tools };
   if (id === "web") return { icon: Globe, description: B.web.description, notReady: B.web.notReady, tools: B.web.tools };
   return null;
 }
@@ -174,6 +183,18 @@ export function ServerCard({ server, tools, onEdit }: { server: ToolServer; tool
           {server.builtin ? <p className="rounded-lg bg-warning/[0.07] px-3 py-2 text-[12px] leading-5 text-warning ring-1 ring-inset ring-warning/25">{(server.state === "error" && meta?.notReady) || server.error}</p> : <ErrorNote>{server.error}</ErrorNote>}
         </div>
       )}
+
+      {server.builtin && server.enabled && (server.id === "system" || server.id === "screen") && <div className="px-3.5 pb-3">{server.id === "system" ? (
+            <div className="space-y-2.5">
+              <SystemSettings />
+              <CommandRules />
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <ScreenAccess />
+              <AppRules />
+            </div>
+          )}</div>}
 
       {server.enabled && server.state === "auth" && !server.builtin && (
         <div className="mx-3.5 mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-warning/[0.06] px-3 py-2 ring-1 ring-inset ring-warning/20">

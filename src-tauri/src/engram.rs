@@ -867,6 +867,9 @@ mod tests {
             crate::db::insert_standalone_photo(&conn, &file, Some("Bodrum"), Some("2019-08-14"), 3).unwrap();
             fs::create_dir_all(data.voice_dir.join("samples")).unwrap();
             fs::write(data.voice_dir.join("reference.wav"), vec![7u8; CHUNK + 333]).unwrap();
+            fs::write(crate::profile_photo::path(&data), b"jpeg-bytes").unwrap();
+            let meta = r#"{"width":800,"height":600,"crop":{"x":0.1,"y":0,"width":0.75,"height":1},"quality":null,"source":"upload","updatedAt":3}"#;
+            crate::db::set_setting(&conn, "profile_photo", meta).unwrap();
         }
         let file = dir.join("elif.blackshard");
         assert!(export(&state, &file, "yanlış-şifre-9", &|_| {}).is_err());
@@ -881,6 +884,8 @@ mod tests {
         assert_eq!(copy.display_name, "Elif Aksoy (2)");
         state.sign_in(&copy.id, password, 4).unwrap();
         let data = state.active_data().unwrap();
+        assert_eq!(crate::profile_photo::get(&data).unwrap().map(|m| (m.width, m.crop.width)), Some((800, 0.75)), "the profile photo travels with the engram");
+        assert_eq!(fs::read(crate::profile_photo::path(&data)).unwrap(), b"jpeg-bytes");
         let conn = data.conn().unwrap();
         let text: String = conn.query_row("SELECT COALESCE(edited_text, raw_text) FROM answers WHERE question_id = 'C01-001'", [], |r| r.get(0)).unwrap();
         assert_eq!(text, "Adım Elif.");

@@ -199,13 +199,57 @@ fn stored_ref(a: &Attachment) -> Value {
     json!({ "id": a.id, "kind": a.kind, "name": a.name, "chars": a.chars, "truncated": a.truncated, "path": a.path })
 }
 
-pub fn prepare_turn(data: &UserData, session: &str, text: &str, attachment_ids: &[String]) -> AppResult<(Value, TurnInput)> {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Focus {
+    pub id: String,
+    pub version: Option<i64>,
+    #[serde(default)]
+    pub selection: String,
+}
+
+fn focus_value(data: &UserData, focus: &Focus) -> AppResult<Value> {
+    let artifact = crate::agent::artifacts::get_any(&*data.conn()?, &focus.id)?.ok_or_else(|| AppError::Validation(crate::t!("core.artifacts.not_found")))?;
+    Ok(json!({ "id": artifact.id, "title": artifact.title, "version": focus.version.unwrap_or(artifact.version), "selection": focus.selection }))
+}
+
+fn focus_block(stored: &Value) -> Option<String> {
+    let focus = stored.get("artifact")?;
+    let id = focus.get("id")?.as_str()?;
+    let title = focus.get("title").and_then(Value::as_str).unwrap_or("");
+    let version = focus.get("version").and_then(Value::as_i64).unwrap_or(0);
+    let selection = focus.get("selection").and_then(Value::as_str).unwrap_or("").trim();
+    Some(if selection.is_empty() {
+        crate::t!("ai.chat.artifact_focus", title = title, id = id, version = version)
+    } else {
+        crate::t!("ai.chat.artifact_selection", title = title, id = id, version = version, selection = selection)
+    })
+}
+
+fn with_focus(data: &UserData, session: &str, mut input: TurnInput, stored: &Value) -> TurnInput {
+    if let Some(block) = focus_block(stored) {
+        input.text = format!("{block}\n\n{}", input.text);
+    }
+    let edited = data.conn().ok().and_then(|c| crate::agent::artifacts::edited_by_person(&c, session).ok()).unwrap_or_default();
+    if !edited.is_empty() {
+        let titles = edited.iter().map(|(id, title)| format!("«{title}» (artifact_id: {id})")).collect::<Vec<_>>().join(", ");
+        input.text = format!("{}\n\n{}", crate::t!("ai.chat.artifact_edited", titles = titles), input.text);
+    }
+    input
+}
+
+pub fn prepare_turn(data: &UserData, session: &str, text: &str, attachment_ids: &[String], focus: Option<&Focus>) -> AppResult<(Value, TurnInput)> {
     let loaded: Vec<Attachment> = attachment_ids.iter().map(|id| load_attachment(data, session, id)).collect::<AppResult<_>>()?;
+    let focused = focus.map(|f| focus_value(data, f)).transpose()?;
     let now = crate::commands::now_ms();
     let attachments: Vec<Attachment> = loaded.iter().map(|a| promote(data, session, a, now)).collect::<AppResult<_>>()?;
     let _ = std::fs::remove_dir(staging_dir(data, session));
-    let stored = json!({ "text": text, "attachments": attachments.iter().map(stored_ref).collect::<Vec<_>>() });
-    Ok((stored, compose(text, &attachments, crate::tools::registry::documents_enabled(data))?))
+    let mut stored = json!({ "text": text, "attachments": attachments.iter().map(stored_ref).collect::<Vec<_>>() });
+    if let Some(f) = focused {
+        stored["artifact"] = f;
+    }
+    let input = compose(text, &attachments, crate::tools::registry::documents_enabled(data))?;
+    Ok((stored.clone(), with_focus(data, session, input, &stored)))
 }
 
 pub fn input_for(data: &UserData, session: &str, stored: &Value) -> AppResult<TurnInput> {
@@ -216,7 +260,7 @@ pub fn input_for(data: &UserData, session: &str, stored: &Value) -> AppResult<Tu
         .map(|a| a.iter().filter_map(|x| x.get("id").and_then(Value::as_str).map(str::to_string)).collect())
         .unwrap_or_default();
     let attachments: Vec<Attachment> = ids.iter().filter_map(|id| load_attachment(data, session, id).ok()).collect();
-    compose(text, &attachments, crate::tools::registry::documents_enabled(data))
+    Ok(with_focus(data, session, compose(text, &attachments, crate::tools::registry::documents_enabled(data))?, stored))
 }
 
 pub fn resolve_paths(data: &UserData, content: &mut Value) {

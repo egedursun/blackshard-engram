@@ -88,15 +88,22 @@ export function Checks({ items }: { items: CheckItem[] }) {
 
 export function FaceGuide() {
   const g = t.face.capture.guide;
-  const items = [
-    { ok: true, text: g.frontal },
-    { ok: true, text: g.light },
-    { ok: true, text: g.framing },
-    { ok: true, text: g.expression },
-    { ok: false, text: g.cover },
-    { ok: false, text: g.backlight },
-    { ok: false, text: g.angle },
-  ];
+  return (
+    <PhotoGuide
+      items={[
+        { ok: true, text: g.frontal },
+        { ok: true, text: g.light },
+        { ok: true, text: g.framing },
+        { ok: true, text: g.expression },
+        { ok: false, text: g.cover },
+        { ok: false, text: g.backlight },
+        { ok: false, text: g.angle },
+      ]}
+    />
+  );
+}
+
+export function PhotoGuide({ items }: { items: { ok: boolean; text: string }[] }) {
   return (
     <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
       {items.map((item) => (

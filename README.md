@@ -301,6 +301,10 @@ All photos in one place, with tabs for each section, filters, sorting and a full
 - Your digital clone searches its memory (answers, memories, experiences, writings) and its photos before answering, and you can see what it looked up in the research trace.
 - Attach documents and images to a message. They stay with your clone, so it can search a long document or look at an image again in a later conversation.
 - Agent memory: your clone summarizes its conversations and keeps what it judges worth remembering, apart from your engram and never changing it. Tell it who you are (or type your name above the first message) and what you share stays private to you.
+- Artifacts: ask for a letter, a story, a list or a program and your clone writes it beside the chat. It changes only what you ask for, keeps every version, and lets you select a part and ask for a change right there.
+- Let your clone work on your computer: run commands, read and edit files and, if you allow it, use the screen. It works freely in a sandboxed workspace folder and asks before anything else.
+- Tasks and triggers: your clone keeps track of promises over time and can start work by itself on a schedule, from a web address or when files change in a folder. Turn on writing first and it reaches out on its own when it has something to say.
+- Read, correct and forget what your clone remembers, or start over from your Engram, from your account.
 - Turn on read-aloud to hear replies in your voice clone.
 - Optional tools: internet search, web page reading and your own MCP servers.
 - Open your clone to other apps and AI tools through an OpenAI-compatible API and an MCP server (Chat settings → API & MCP).
@@ -315,13 +319,13 @@ Download the model, then create your voice sample from one of your recordings (t
 <details>
 <summary><b>Face</b></summary>
 
-Install the face engine, then take a photo with the guided camera (it checks light, sharpness and framing live) or upload one. Your 3D face is ready in about a minute and can speak with your voice clone.
+Install the face engine, then take a photo with the guided camera (it checks light, sharpness and framing live), upload one or use your profile photo. Your 3D face is ready in about a minute and can speak with your voice clone.
 </details>
 
 <details>
 <summary><b>Account</b></summary>
 
-Change your date of birth, language and password, export your engram, or sign out. Deleting a user removes all of their data from the computer.
+Add a profile photo and crop it for your avatar, change your date of birth, language and password, export your engram, or sign out. Deleting a user removes all of their data from the computer.
 </details>
 
 ## Chat providers and tools
@@ -333,7 +337,7 @@ Change your date of birth, language and password, export your engram, or sign ou
 | API key | OpenRouter, OpenAI, Anthropic or Google Gemini |
 | Local model | Ollama, vLLM, SGLang or any OpenAI-compatible server; nothing leaves your computer |
 
-API keys are stored per user and encrypted with that user's password. In the chat settings you can also choose the model and reasoning effort, how deeply your clone searches its memory, and which tools it may use: agent memory, documents and images, internet search, web page reading, and your own [MCP](https://modelcontextprotocol.io) servers (local commands or remote URLs, including ones that need sign-in). Tools that can change or send something are clearly marked.
+API keys are stored per user and encrypted with that user's password. In the chat settings you can also choose the model and reasoning effort, how deeply your clone searches its memory, and which tools it may use: agent memory, documents and images, artifacts, asking with choices and staying silent, tasks, triggers, helpers working in the background, the shell and files, screen control, internet search, web page reading, and your own [MCP](https://modelcontextprotocol.io) servers (local commands or remote URLs, including ones that need sign-in). Tools that can change or send something are clearly marked.
 
 ### OpenAI-compatible API and MCP
 
@@ -346,7 +350,7 @@ Every key can have an active period (7 days to 1 year, or no expiry) and a per-m
 
 ## Engram: backup and transfer
 
-An engram is your entire consciousness in a single `.blackshard` file: answers, memories, experiences, writings, photos, recordings, your voice and face clones, chats, settings and API keys.
+An engram is your entire consciousness in a single `.blackshard` file: answers, memories, experiences, writings, photos, your profile photo, recordings, your voice and face clones, chats, settings and API keys.
 
 - **Export** from the Account page. The file is encrypted with your account password and verified after writing.
 - **Import** from the welcome screen with **Import engram**. If the same user already exists, you can add it as a separate copy or replace the existing one.

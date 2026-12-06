@@ -1,4 +1,6 @@
 import { openExternal } from "./api/core";
+import { artifactApi } from "./api/artifacts";
+import { automationApi } from "./api/automation";
 import { chatApi } from "./api/chat";
 import { engramApi } from "./api/engram";
 import { engraveApi } from "./api/engrave";
@@ -7,6 +9,7 @@ import { experienceApi } from "./api/experiences";
 import { faceApi } from "./api/face";
 import { photoApi } from "./api/photos";
 import { profileApi } from "./api/profiles";
+import { profilePhotoApi } from "./api/profile-photo";
 import { searchApi } from "./api/search";
 import { serveApi } from "./api/serve";
 import { toolApi } from "./api/tools";
@@ -14,6 +17,8 @@ import { voiceApi } from "./api/voice";
 import { writingApi } from "./api/writings";
 
 export { BackendError, convertFileSrc, fileUrl, toBackendError } from "./api/core";
+export type * from "./api/artifacts";
+export type * from "./api/automation";
 export type * from "./api/chat";
 export type * from "./api/engram";
 export type * from "./api/engrave";
@@ -22,6 +27,7 @@ export type * from "./api/experiences";
 export type * from "./api/face";
 export type * from "./api/photos";
 export type * from "./api/profiles";
+export type * from "./api/profile-photo";
 export type * from "./api/search";
 export type * from "./api/serve";
 export type * from "./api/tools";
@@ -30,12 +36,15 @@ export type * from "./api/writings";
 
 export const api = {
   ...profileApi,
+  ...profilePhotoApi,
   ...entryApi,
   ...photoApi,
   ...writingApi,
   ...voiceApi,
   ...faceApi,
   ...chatApi,
+  ...artifactApi,
+  ...automationApi,
   ...toolApi,
   ...experienceApi,
   ...searchApi,

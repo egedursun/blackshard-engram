@@ -75,8 +75,8 @@ export const REGION_POINTS: Record<RegionKey, number> = Object.fromEntries(REGIO
 export const TOTAL_POINTS = REGIONS.reduce((s, r) => s + REGION_POINTS[r.key], 0);
 
 export const LIFE_CAPS = {
-  experienceWords: 432_000,
-  writingWords: 40_000,
-  memories: 100,
-  photos: 300,
+  experienceWords: 10_000_000,
+  writingWords: 2_000_000,
+  memories: 5_000,
+  photos: 5_000,
 };

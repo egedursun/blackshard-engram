@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, toBackendError, type ChatMessage, type ChatSession } from "@/lib/api";
+import { api, toBackendError, type ArtifactFocus, type ChatMessage, type ChatSession, type RewindMode, type Rewound } from "@/lib/api";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { mergeMessages, upsertMessage } from "./helpers";
+import { forgetDraft } from "@/components/chat/composer-drafts";
 
 export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string; onTurnDone: (message: ChatMessage) => void; onReveal: () => void }) {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
@@ -31,6 +32,20 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
   useEffect(() => {
     void refreshSessions();
   }, [refreshSessions]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .chatRunning()
+      .then((ids) => {
+        if (cancelled || ids.length === 0) return;
+        setStreaming((set) => new Set([...set, ...ids]));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (activeId && sessions.length > 0 && !sessions.some((s) => s.id === activeId)) setActiveId(null);
@@ -131,7 +146,7 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
   runningRef.current = running;
 
   const send = useCallback(
-    async (text: string, attachments: string[]): Promise<boolean> => {
+    async (text: string, attachments: string[], artifact?: ArtifactFocus): Promise<boolean> => {
       if (busy.current || runningRef.current) return false;
       busy.current = true;
       setSending(true);
@@ -140,7 +155,7 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
         if (!sid) return false;
         setError(null);
         hooks.current.onReveal();
-        const result = await api.chatSend(sid, text, attachments);
+        const result = await api.chatSend(sid, text, attachments, artifact);
         if (activeRef.current === sid) {
           setMessages((list) => {
             const own = list.filter((m) => m.sessionId === sid);
@@ -162,13 +177,13 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
   );
 
   const retry = useCallback(
-    async (message: ChatMessage) => {
+    async (message: ChatMessage, restoreFiles = true) => {
       if (busy.current || runningRef.current) return;
       busy.current = true;
       setError(null);
       hooks.current.onReveal();
       try {
-        const fresh = await api.chatRetry(message.id);
+        const fresh = await api.chatRetry(message.id, restoreFiles);
         if (activeRef.current !== message.sessionId) return;
         setMessages((list) => {
           const local = list.find((m) => m.id === fresh.id);
@@ -176,6 +191,27 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
         });
       } catch (err) {
         fail(err);
+      } finally {
+        busy.current = false;
+      }
+    },
+    [fail],
+  );
+
+  const rewind = useCallback(
+    async (message: ChatMessage, mode: RewindMode): Promise<Rewound | null> => {
+      if (busy.current || runningRef.current) return null;
+      busy.current = true;
+      setError(null);
+      try {
+        const done = await api.chatRewind(message.id, mode);
+        if (mode !== "files" && activeRef.current === message.sessionId) {
+          setMessages((list) => list.filter((m) => m.sessionId !== message.sessionId || m.seq < message.seq));
+        }
+        return done;
+      } catch (err) {
+        fail(err);
+        return null;
       } finally {
         busy.current = false;
       }
@@ -222,6 +258,7 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
     async (target: ChatSession) => {
       try {
         await api.deleteChatSession(target.id);
+        forgetDraft(target.id);
         setSessions((list) => list.filter((s) => s.id !== target.id));
         if (activeRef.current === target.id) setActiveId(null);
       } catch (err) {
@@ -251,6 +288,7 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
     newChat,
     send,
     retry,
+    rewind,
     stop,
     rename,
     setSpeaker,

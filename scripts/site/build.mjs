@@ -36,7 +36,7 @@ if (problems.length) {
 }
 
 const languages = dictionaries
-  .map((d) => ({ code: d.meta.code, name: d.meta.name }))
+  .map((d) => ({ code: d.meta.code, name: d.meta.name, title: d.meta.title, description: d.meta.description }))
   .sort((a, b) => (a.code === DEFAULT_LANGUAGE ? -1 : b.code === DEFAULT_LANGUAGE ? 1 : a.name.localeCompare(b.name)));
 
 rmSync(OUT, { recursive: true, force: true });

@@ -119,16 +119,7 @@ impl Service {
                 return Ok(());
             }
         }
-        if self.embedder().is_none() {
-            let l = layout.clone();
-            let loaded = tauri::async_runtime::spawn_blocking(move || crate::vision::Embedder::load(&l))
-                .await
-                .map_err(|e| AppError::Internal(e.to_string()))??;
-            if let Ok(mut slot) = self.0.embedder.lock() {
-                *slot = Some(Arc::new(loaded));
-            }
-        }
-        let embedder = self.embedder().ok_or_else(|| AppError::Internal(crate::t!("core.search.embedder_missing")))?;
+        let embedder = self.ready_embedder().await.map_err(AppError::Model)?;
         if !work.embed.is_empty() {
             let total = work.embed.len();
             self.update_photos(|p| {

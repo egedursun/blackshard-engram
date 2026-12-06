@@ -242,8 +242,8 @@ mod tests {
         fn client(&self) -> Option<crate::search::indexer::Client> {
             None
         }
-        fn embedder(&self) -> Option<std::sync::Arc<crate::vision::Embedder>> {
-            None
+        fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<std::sync::Arc<crate::vision::Embedder>, String>> + Send + '_>> {
+            Box::pin(async { Err("no image model in tests".to_string()) })
         }
         fn bridge(&self) -> Option<std::sync::Arc<crate::search::bridge::Bridge>> {
             None

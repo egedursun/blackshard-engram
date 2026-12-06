@@ -176,7 +176,7 @@ impl Server {
             slots: Arc::new(Semaphore::new(MAX_CONCURRENT)),
             limiter: Arc::clone(&self.limiter),
         };
-        let mut router: Router<Ctx> = Router::new();
+        let mut router: Router<Ctx> = Router::new().route("/hooks/{token}", post(hook));
         if config.openai {
             router = router.route("/v1/models", get(models)).route("/v1/chat/completions", post(completions));
         }
@@ -205,6 +205,15 @@ impl Server {
         self.stats.last_request_at.store(0, Ordering::SeqCst);
         self.notify();
         Ok(())
+    }
+
+    pub fn webhook_base(&self, _state: &AppState) -> Option<String> {
+        if lock(&self.running).as_ref().is_some_and(|r| r.config.lan) {
+            if let Some(ip) = lan_ip() {
+                return lock(&self.running).as_ref().map(|r| format!("http://{ip}:{}", r.config.port));
+            }
+        }
+        lock(&self.running).as_ref().map(|r| format!("http://127.0.0.1:{}", r.config.port))
     }
 
     pub fn status(&self, state: &AppState) -> AppResult<Status> {
@@ -427,7 +436,7 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
     } else {
         tools
     };
-    let viewer = crate::agent::Viewer { session: None, speaker: speaker.get() };
+    let viewer = crate::agent::Viewer { session: None, speaker: speaker.get(), present: false, replies: true };
     let system_prompt = crate::chat::render_prompt_with(&data, &persona, &settings, !options.tools_off, &viewer).map_err(|e| unavailable(e.to_string()))?;
     let images = store_images(&data, parsed.images)?;
     let spec = crate::chat::api::TurnSpec {
@@ -487,6 +496,18 @@ fn rejects_sampling(error: Option<&str>) -> bool {
 
 fn failure(error: Option<String>) -> RequestError {
     RequestError::new(502, "server_error", "model_error", error.unwrap_or_else(|| crate::t!("core.serve.model_failed")))
+}
+
+async fn hook(State(ctx): State<Ctx>, axum::extract::Path(token): axum::extract::Path<String>, body: Bytes) -> Response {
+    if token.len() != 64 || !token.chars().all(|c| c.is_ascii_hexdigit()) {
+        return not_found().await;
+    }
+    let text: String = String::from_utf8_lossy(&body).chars().take(20_000).collect();
+    match crate::agent::triggers::fire_webhook(&ctx.app, &token, text).await {
+        Ok(true) => json_response(StatusCode::ACCEPTED, &serde_json::json!({ "accepted": true })),
+        Ok(false) => not_found().await,
+        Err(e) => error_response(&unavailable(e.to_string())),
+    }
 }
 
 async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) -> Response {

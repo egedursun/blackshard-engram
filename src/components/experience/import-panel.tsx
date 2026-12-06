@@ -1,7 +1,7 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo } from "react";
 import { AlertTriangle, ArrowLeft, AudioLines, Check, ClipboardPaste, FileText, Loader2, X } from "lucide-react";
 
-import { api, toBackendError, type PickedFile } from "@/lib/api";
+import { patchPaste, patchRow, runImport, savePaste, stopImport, type FileSession, type PasteSession } from "@/lib/experience-import";
 import { durationLabel, todayIso } from "@/lib/experiences";
 import { formatBytes } from "@/lib/format";
 import { t } from "@/i18n";
@@ -24,13 +24,6 @@ function TimeField({ value, onChange, disabled, label }: { value: string; onChan
   );
 }
 
-interface Row extends PickedFile {
-  pickedDate: string;
-  pickedTime: string;
-  state: "idle" | "saving" | "done" | "error";
-  message: string | null;
-}
-
 function PrivacyNote() {
   return (
     <p className="flex items-start gap-2 text-[11.5px] leading-4 text-muted-foreground">
@@ -40,72 +33,15 @@ function PrivacyNote() {
   );
 }
 
-function uniqueByPath(files: PickedFile[]): PickedFile[] {
-  const seen = new Set<string>();
-  return files.filter((f) => !seen.has(f.path) && Boolean(seen.add(f.path)));
-}
-
-export function FileImport({
-  files,
-  knownSources,
-  birthDate,
-  onBack,
-  onDone,
-}: {
-  files: PickedFile[];
-  knownSources: ReadonlySet<string>;
-  birthDate: string | null;
-  onBack: () => void;
-  onDone: (ids: string[]) => void;
-}) {
-  const [rows, setRows] = useState<Row[]>(() => uniqueByPath(files).map((f) => ({ ...f, pickedDate: f.date ?? todayIso(), pickedTime: f.time ?? "", state: "idle", message: null })));
-  const [duplicates] = useState(() => new Set(files.filter((f) => knownSources.has(f.name)).map((f) => f.path)));
-  const [busy, setBusy] = useState(false);
-  const [stopping, setStopping] = useState(false);
-  const stopRef = useRef(false);
-  const created = useRef<string[]>([]);
-  const running = useRef(false);
-  const mounted = useRef(true);
+export function FileImport({ session, birthDate, onBack, onDone }: { session: FileSession; birthDate: string | null; onBack: () => void; onDone: (ids: string[]) => void }) {
+  const { rows, duplicates, running: busy, stopping, created } = session;
   const ready = rows.filter((r) => !r.error && r.state !== "done");
   const audioCount = rows.filter((r) => r.kind === "audio" && !r.error).length;
   const max = todayIso();
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
-  const patch = (path: string, p: Partial<Row>) => setRows((list) => list.map((r) => (r.path === path ? { ...r, ...p } : r)));
-
-  async function start() {
-    if (running.current) return;
-    running.current = true;
-    setBusy(true);
-    stopRef.current = false;
-    let failed = 0;
-    for (const row of ready) {
-      if (stopRef.current || !mounted.current) break;
-      patch(row.path, { state: "saving", message: null });
-      try {
-        const ids = await api.experienceImportFile(row.path, row.pickedDate, row.pickedTime || null);
-        created.current.push(...ids);
-        patch(row.path, { state: "done" });
-      } catch (err) {
-        failed += 1;
-        patch(row.path, { state: "error", message: toBackendError(err).message });
-      }
-    }
-    running.current = false;
-    if (!mounted.current) return;
-    setBusy(false);
-    setStopping(false);
-    if (created.current.length > 0 && failed === 0 && !stopRef.current) onDone(created.current);
-  }
+  const patch = patchRow;
 
   function back() {
-    if (created.current.length > 0) onDone(created.current);
+    if (created.length > 0) onDone(created);
     else onBack();
   }
 
@@ -170,10 +106,7 @@ export function FileImport({
         {busy ? (
           <Button
             variant="ghost"
-            onClick={() => {
-              stopRef.current = true;
-              setStopping(true);
-            }}
+            onClick={stopImport}
             disabled={stopping}
           >
             {t.experiences.importPanel.stopRemaining}
@@ -183,7 +116,7 @@ export function FileImport({
             {rows.some((r) => r.state === "done") ? t.common.close : t.common.cancel}
           </Button>
         )}
-        <Button onClick={() => void start()} disabled={busy || ready.length === 0}>
+        <Button onClick={() => void runImport()} disabled={busy || ready.length === 0}>
           {busy ? <Loader2 className="animate-spin" /> : <Check />} {ready.length > 1 ? t.experiences.importPanel.importN(ready.length) : t.experiences.importPanel.import}
         </Button>
       </div>
@@ -191,34 +124,14 @@ export function FileImport({
   );
 }
 
-export function PasteImport({ birthDate, onBack, onDone }: { birthDate: string | null; onBack: () => void; onDone: (id: string) => void }) {
-  const [text, setText] = useState("");
-  const [date, setDate] = useState(todayIso());
-  const [time, setTime] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export function PasteImport({ session, birthDate, onBack }: { session: PasteSession; birthDate: string | null; onBack: () => void }) {
+  const { text, date, time, saving: busy, error } = session;
   const deferred = useDeferredValue(text);
   const stats = useMemo(() => {
     const lines = deferred.split("\n").filter((l) => l.trim());
     const tagged = lines.filter((l) => /^[\p{L}][\p{L} .'-]{0,30}:\s+\S/u.test(l.trim())).length;
     return { words: deferred.split(/\s+/).filter(Boolean).length, dialogue: lines.length >= 2 && tagged / lines.length >= 0.6 };
   }, [deferred]);
-
-  const saving = useRef(false);
-
-  async function save() {
-    if (saving.current) return;
-    saving.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      onDone(await api.experienceImportText(text, date, time || null));
-    } catch (err) {
-      setError(toBackendError(err).message);
-      setBusy(false);
-      saving.current = false;
-    }
-  }
 
   return (
     <div className="space-y-5">
@@ -232,11 +145,11 @@ export function PasteImport({ birthDate, onBack, onDone }: { birthDate: string |
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <DateField label={t.experiences.importPanel.date} value={date} onChange={setDate} min={birthDate ?? undefined} max={todayIso()} disabled={busy} size="sm" />
-        <TimeField label={t.experiences.importPanel.startTime} value={time} onChange={setTime} disabled={busy} />
+        <DateField label={t.experiences.importPanel.date} value={date} onChange={(v) => patchPaste({ date: v })} min={birthDate ?? undefined} max={todayIso()} disabled={busy} size="sm" />
+        <TimeField label={t.experiences.importPanel.startTime} value={time} onChange={(v) => patchPaste({ time: v })} disabled={busy} />
         <span className="text-[12px] text-muted-foreground">{t.experiences.importPanel.timeOptional}</span>
       </div>
-      <Textarea value={text} onChange={(e) => setText(e.target.value)} disabled={busy} rows={14} placeholder={t.experiences.importPanel.pastePlaceholder} className="min-h-72 text-[14px] leading-6" aria-label={t.experiences.importPanel.pasteLabel} />
+      <Textarea value={text} onChange={(e) => patchPaste({ text: e.target.value })} disabled={busy} rows={14} placeholder={t.experiences.importPanel.pastePlaceholder} className="min-h-72 text-[14px] leading-6" aria-label={t.experiences.importPanel.pasteLabel} />
       <div className="flex items-center justify-between gap-3 text-[12px] text-muted-foreground">
         <span className="tabular-nums">{t.experiences.importPanel.words(stats.words)}</span>
         {text.trim() && <span className={cn("inline-flex items-center gap-1.5", stats.dialogue ? "text-success" : "")}>{stats.dialogue ? <Check className="size-3.5" /> : <ClipboardPaste className="size-3.5" />}{stats.dialogue ? t.experiences.importPanel.speakersFound : t.experiences.importPanel.noSpeakers}</span>}
@@ -247,7 +160,7 @@ export function PasteImport({ birthDate, onBack, onDone }: { birthDate: string |
         <Button variant="ghost" onClick={onBack} disabled={busy}>
           <X /> {t.common.cancel}
         </Button>
-        <Button onClick={() => void save()} disabled={busy || !text.trim() || !date}>
+        <Button onClick={() => void savePaste()} disabled={busy || !text.trim() || !date}>
           {busy ? <Loader2 className="animate-spin" /> : <Check />} {t.common.add}
         </Button>
       </div>

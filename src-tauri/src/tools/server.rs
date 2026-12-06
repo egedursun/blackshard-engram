@@ -26,12 +26,18 @@ struct Handler {
     hub: Hub,
 }
 
-fn session_of(context: &RequestContext<RoleServer>) -> Option<String> {
+fn caller_of(context: &RequestContext<RoleServer>) -> Option<crate::agent::Caller> {
     let parts = context.extensions.get::<http::request::Parts>()?;
     let segments: Vec<&str> = parts.uri.path().split('/').filter(|s| !s.is_empty()).collect();
     let pos = segments.iter().position(|s| *s == "s")?;
     let id = segments.get(pos + 1)?;
-    crate::chat::store::is_id(id).then(|| id.to_string())
+    if !crate::chat::store::is_id(id) {
+        return None;
+    }
+    match (segments.get(pos + 2), segments.get(pos + 3)) {
+        (Some(&"a"), Some(lane)) if lane.len() <= 24 && lane.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') => Some(crate::agent::Caller::Agent(id.to_string(), lane.to_string())),
+        _ => Some(crate::agent::Caller::Chat(id.to_string())),
+    }
 }
 
 const INSTRUCTIONS: &str = "Extra tools for this conversation: your memory of earlier conversations, the documents and images people showed you, the public web, and any services the person connected.";
@@ -43,23 +49,23 @@ impl ServerHandler for Handler {
             .with_instructions(INSTRUCTIONS)
     }
 
-    async fn list_tools(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
-        let tools = match self.hub.bound() {
-            Some(data) => self.hub.catalog(&data).into_iter().map(|e| e.tool).collect(),
-            None => Vec::new(),
+    async fn list_tools(&self, _request: Option<PaginatedRequestParams>, context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
+        let tools = match (self.hub.bound(), caller_of(&context)) {
+            (Some(data), Some(caller)) => self.hub.catalog_for(&data, &caller).into_iter().map(|e| e.tool).collect(),
+            _ => Vec::new(),
         };
         Ok(ListToolsResult::with_all_items(tools))
     }
 
     async fn call_tool(&self, request: CallToolRequestParams, context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
-        let Some(session) = session_of(&context) else {
+        let Some(caller) = caller_of(&context) else {
             return Ok(CallToolResult::error(vec![Content::text("Unknown conversation.")]).into());
         };
         let Some(data) = self.hub.bound() else {
             return Ok(CallToolResult::error(vec![Content::text("No profile is signed in.")]).into());
         };
         let arguments = request.arguments.map(serde_json::Value::Object).unwrap_or_else(|| serde_json::json!({}));
-        Ok(self.hub.call(&data, &crate::agent::Caller::Chat(session), &request.name, arguments).await.into())
+        Ok(self.hub.call(&data, &caller, &request.name, arguments).await.into())
     }
 }
 
@@ -73,7 +79,7 @@ pub async fn serve(hub: Hub) -> std::io::Result<Running> {
         OsRng.fill_bytes(&mut bytes);
         hex::encode(bytes)
     };
-    let router = axum::Router::new().route_service(&format!("/{secret}/s/{{session}}/mcp"), http);
+    let router = axum::Router::new().route_service(&format!("/{secret}/s/{{session}}/mcp"), http.clone()).route_service(&format!("/{secret}/s/{{session}}/a/{{lane}}/mcp"), http);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let port = listener.local_addr()?.port();
     tauri::async_runtime::spawn(async move {

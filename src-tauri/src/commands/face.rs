@@ -114,16 +114,27 @@ pub async fn create_face_clone(app: AppHandle, state: State<'_, AppState>, reque
     let tenant = state.active_data()?;
     let source_kind = match header(&request, "x-source").as_deref() {
         Some("camera") => "camera",
+        Some("profile") => "profile",
         _ => "upload",
     };
-    let bytes = raw_body(&request, || crate::t!("core.commands.photo.raw_body"))?;
-    if bytes.len() > MAX_SOURCE_BYTES {
+    let body = if source_kind == "profile" { None } else { Some(raw_body(&request, || crate::t!("core.commands.photo.raw_body"))?) };
+    if body.as_ref().is_some_and(|b| b.len() > MAX_SOURCE_BYTES) {
         return Err(AppError::Validation(crate::t!("core.commands.face.photo_too_large")));
     }
     let inner = state.clone_inner();
     let engine_dir = ready_engine(&app, &inner)?;
     blocking(move || {
-        let decoded = image::load_from_memory(&bytes).map_err(|_| AppError::Validation(crate::t!("core.commands.face.photo_unreadable")))?;
+        let bytes = match body {
+            Some(bytes) => bytes,
+            None => {
+                let photo = crate::profile_photo::path(&tenant);
+                if crate::profile_photo::get(&tenant)?.is_none() {
+                    return Err(AppError::Validation(crate::t!("core.profile_photo.missing")));
+                }
+                fs::read(&photo)?
+            }
+        };
+        let (decoded, _) = crate::photo::decode_oriented(&bytes).map_err(|_| AppError::Validation(crate::t!("core.commands.face.photo_unreadable")))?;
         if decoded.width() < MIN_SOURCE_EDGE || decoded.height() < MIN_SOURCE_EDGE {
             return Err(AppError::Validation(crate::t!("core.commands.face.photo_too_small", min = MIN_SOURCE_EDGE)));
         }

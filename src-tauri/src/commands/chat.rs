@@ -84,8 +84,8 @@ pub(crate) async fn memory_backend(state: &AppState, tenant: &Arc<UserData>, set
 }
 
 async fn extra_tools_url(state: &AppState, tenant: &Arc<UserData>, caller: Option<&crate::agent::Caller>) -> AppResult<Option<String>> {
-    match caller.and_then(|c| c.session()) {
-        Some(session) => state.tools.endpoint(tenant, session).await,
+    match caller {
+        Some(caller) => state.tools.endpoint_for(tenant, caller).await,
         None => Ok(None),
     }
 }
@@ -191,6 +191,12 @@ pub async fn chat_list_sessions(state: State<'_, AppState>) -> AppResult<Vec<sto
 }
 
 #[tauri::command]
+pub fn chat_running(state: State<'_, AppState>) -> AppResult<Vec<String>> {
+    state.active_data()?;
+    Ok(state.chat.running_sessions())
+}
+
+#[tauri::command]
 pub async fn chat_create_session(state: State<'_, AppState>) -> AppResult<store::Session> {
     let tenant = state.active_data()?;
     blocking(move || store::create_session(&*tenant.conn()?, &chat::default_title(), now_ms())).await
@@ -240,6 +246,7 @@ pub async fn chat_discard_attachment(state: State<'_, AppState>, session_id: Str
 pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, session_id: String) -> AppResult<()> {
     valid_session(&session_id)?;
     state.chat.stop(&session_id);
+    state.tools.end_session(&session_id);
     let tenant = state.active_data()?;
     blocking(move || {
         let engines = {
@@ -250,7 +257,7 @@ pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, ses
             engines
         };
         let dir = chat::chat_dir(&tenant);
-        tauri::async_runtime::spawn(chat::engine::forget(engines, dir.join("workspace")));
+        tauri::async_runtime::spawn(chat::engine::forget(engines, chat::transcript_dirs(&tenant)));
         chat::clear_staging(&tenant, Some(&session_id));
         let _ = fs::remove_dir_all(dir.join("audio").join(&session_id));
         Ok(())
@@ -265,10 +272,16 @@ pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, ses
 pub async fn chat_messages(state: State<'_, AppState>, session_id: String) -> AppResult<Vec<store::Message>> {
     valid_session(&session_id)?;
     let tenant = state.active_data()?;
+    let chat = std::sync::Arc::clone(&state.chat);
     blocking(move || {
         let dir = audio_dir(&tenant, &session_id)?;
         let mut list = store::messages(&*tenant.conn()?, &session_id)?;
         for m in &mut list {
+            if m.status == "streaming" {
+                if let Some(content) = chat.live(&m.id) {
+                    m.content = content;
+                }
+            }
             m.audio_file = m.audio_file.take().and_then(|f| file_in(&dir, &f).ok()).map(|p| path_string(&p));
             if m.role == "user" {
                 chat::resolve_paths(&tenant, &mut m.content);
@@ -297,7 +310,12 @@ pub async fn chat_attach(state: State<'_, AppState>, request: Request<'_>) -> Ap
 }
 
 #[tauri::command]
-pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: String, text: String, attachments: Vec<String>) -> AppResult<ChatSendResult> {
+pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>) -> AppResult<ChatSendResult> {
+    send(&app, &state, session_id, text, attachments, artifact, None).await
+}
+
+pub(crate) async fn send(app: &AppHandle, state: &AppState, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>) -> AppResult<ChatSendResult> {
+    let app = app.clone();
     valid_session(&session_id)?;
     let text = text.trim().to_string();
     if text.is_empty() && attachments.is_empty() {
@@ -311,9 +329,9 @@ pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: S
     }
     let guard = state.chat.begin(&session_id)?;
     let tenant = state.active_data()?;
-    let persona = persona(&state)?;
+    let persona = persona(state)?;
     let settings = load_settings(&tenant).await?;
-    let backend = backend_for(&state, &tenant, &settings, crate::agent::Caller::Chat(session_id.clone())).await?;
+    let backend = backend_for(state, &tenant, &settings, crate::agent::Caller::Chat(session_id.clone())).await?;
     let provider = backend.provider();
     let model_label = backend.model_label(&settings);
     let data = Arc::clone(&tenant);
@@ -321,7 +339,11 @@ pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: S
     let title_text = text.clone();
     let attached = !attachments.is_empty();
     let (session, user, assistant, input, history, provisional) = blocking(move || {
-        let (stored, input) = chat::prepare_turn(&data, &sid, &text, &attachments)?;
+        let (mut stored, mut input) = chat::prepare_turn(&data, &sid, &text, &attachments, artifact.as_ref())?;
+        if let Some(origin) = origin {
+            input.text = format!("{}\n\n{}", chat::origin_note(&origin), input.text);
+            stored["origin"] = origin;
+        }
         let conn = data.conn()?;
         let session = store::get_session(&conn, &sid)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.session_not_found")))?;
         let mut provisional = None;
@@ -352,7 +374,7 @@ pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: S
 }
 
 #[tauri::command]
-pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: String) -> AppResult<store::Message> {
+pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: String, restore_files: Option<bool>) -> AppResult<store::Message> {
     valid_message(&message_id)?;
     let tenant = state.active_data()?;
     let data = Arc::clone(&tenant);
@@ -378,23 +400,121 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
     let model_label = backend.model_label(&settings);
     let data = Arc::clone(&tenant);
     let session_id = target.session_id.clone();
+    let emitter = app.clone();
     let (assistant, input, history) = blocking(move || {
         let input = chat::input_for(&data, &target.session_id, &user.content)?;
+        let transcripts = chat::transcript_dirs(&data);
         let conn = data.conn()?;
         let parent = store::resumable_session(&conn, &target.session_id, provider.as_str(), Some(target.seq))?;
         let history = chat::history(&conn, &target.session_id, user.seq)?;
         let discarded = store::engine_sessions(&conn, &target.session_id, target.seq)?;
-        tauri::async_runtime::spawn(chat::engine::forget(discarded, chat::chat_dir(&data).join("workspace")));
+        tauri::async_runtime::spawn(chat::engine::forget(discarded, transcripts));
+        if restore_files.unwrap_or(true) {
+            crate::tools::computer::checkpoints::restore(&conn, &target.session_id, target.created_at)?;
+        } else {
+            crate::tools::computer::checkpoints::discard(&conn, &target.session_id, target.created_at)?;
+        }
+        let dropped: Vec<String> = store::messages(&conn, &target.session_id)?.into_iter().filter(|m| m.seq >= target.seq).map(|m| m.id).collect();
         let audio = store::delete_from(&conn, &target.session_id, target.seq)?;
         crate::agent::invalidate_summary(&conn, &target.session_id)?;
+        let reverted = crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())?;
+        if !reverted.is_empty() {
+            let _ = emitter.emit(crate::agent::CHANGED_EVENT, ());
+        }
+        for change in reverted {
+            let _ = emitter.emit(crate::agent::artifacts::CHANGED_EVENT, change);
+        }
         remove_files_in(&audio_dir(&data, &target.session_id)?, audio);
         let empty = serde_json::json!({ "blocks": [] });
         let assistant = store::insert_message(&conn, streaming_reply(&target.session_id, parent.as_deref(), &model_label, provider.as_str(), &empty))?;
         Ok((assistant, input, history))
     })
     .await?;
+    state.search.agent_changed();
     chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard }, session_id, assistant.clone(), input, history);
     Ok(assistant)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RewindPreview {
+    pub files: Vec<String>,
+    pub messages: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rewound {
+    pub text: String,
+    pub restored: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, serde::Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum RewindMode {
+    Both,
+    Chat,
+    Files,
+}
+
+#[tauri::command]
+pub async fn chat_rewind_preview(state: State<'_, AppState>, message_id: String) -> AppResult<RewindPreview> {
+    valid_message(&message_id)?;
+    let tenant = state.active_data()?;
+    blocking(move || {
+        let conn = tenant.conn()?;
+        let target = store::get_message(&conn, &message_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.message_not_found")))?;
+        let files = crate::tools::computer::checkpoints::changed_since(&conn, &target.session_id, target.created_at)?;
+        let messages = store::messages(&conn, &target.session_id)?.into_iter().filter(|m| m.seq >= target.seq).count();
+        Ok(RewindPreview { files, messages })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn chat_rewind(app: AppHandle, state: State<'_, AppState>, message_id: String, mode: RewindMode) -> AppResult<Rewound> {
+    valid_message(&message_id)?;
+    let tenant = state.active_data()?;
+    let session = blocking({
+        let tenant = Arc::clone(&tenant);
+        let id = message_id.clone();
+        move || store::get_message(&*tenant.conn()?, &id)?.map(|m| m.session_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.message_not_found")))
+    })
+    .await?;
+    if state.chat.is_running(&session) {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.rewind_running")));
+    }
+    let emitter = app.clone();
+    let rewound = blocking(move || {
+        let transcripts = chat::transcript_dirs(&tenant);
+        let conn = tenant.conn()?;
+        let target = store::get_message(&conn, &message_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.message_not_found")))?;
+        if target.role != "user" {
+            return Err(AppError::Validation(crate::t!("core.commands.chat.rewind_only_questions")));
+        }
+        let restored = if mode != RewindMode::Chat { crate::tools::computer::checkpoints::restore(&conn, &target.session_id, target.created_at)? } else { Vec::new() };
+        if mode != RewindMode::Files {
+            crate::tools::computer::checkpoints::discard(&conn, &target.session_id, target.created_at)?;
+            let discarded = store::engine_sessions(&conn, &target.session_id, target.seq)?;
+            tauri::async_runtime::spawn(chat::engine::forget(discarded, transcripts));
+            let dropped: Vec<String> = store::messages(&conn, &target.session_id)?.into_iter().filter(|m| m.seq >= target.seq).map(|m| m.id).collect();
+            let audio = store::delete_from(&conn, &target.session_id, target.seq)?;
+            crate::agent::invalidate_summary(&conn, &target.session_id)?;
+            for change in crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())? {
+                let _ = emitter.emit(crate::agent::artifacts::CHANGED_EVENT, change);
+            }
+            remove_files_in(&audio_dir(&tenant, &target.session_id)?, audio);
+            if let Ok(Some(session)) = store::get_session(&conn, &target.session_id) {
+                let _ = emitter.emit(chat::SESSION_EVENT, session);
+            }
+        }
+        let text = target.content.get("text").and_then(serde_json::Value::as_str).unwrap_or("").to_string();
+        Ok(Rewound { text, restored })
+    })
+    .await?;
+    state.search.agent_changed();
+    let _ = app.emit(crate::agent::CHANGED_EVENT, ());
+    Ok(rewound)
 }
 
 #[tauri::command]

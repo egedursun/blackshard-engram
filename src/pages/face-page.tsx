@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import { RefreshCw, Trash2, X } from "lucide-react";
 
 import { api, convertFileSrc, toBackendError, type FaceClone, type FaceStatus, type VoiceClone, type VoiceSample } from "@/lib/api";
-import { acknowledgeFace, useCloneJobs } from "@/lib/clone-jobs";
+import { acknowledgeFace, clearFaceError, useCloneJobs } from "@/lib/clone-jobs";
 import { prefs } from "@/lib/utils";
 import { formatDateTime } from "@/lib/format";
 import { isPreview } from "@/lib/preview-flag";
@@ -33,6 +33,7 @@ interface Props {
   onVoiceSamplesChange: Dispatch<SetStateAction<VoiceSample[]>>;
   onBusyChange: (busy: boolean) => void;
   onOpenVoice: () => void;
+  onOpenAccount: () => void;
 }
 
 export function FacePage({
@@ -46,6 +47,7 @@ export function FacePage({
   onVoiceSamplesChange,
   onBusyChange,
   onOpenVoice,
+  onOpenAccount,
 }: Props) {
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.face`);
   useExclusivePlayback();
@@ -58,7 +60,9 @@ export function FacePage({
 
   const ready = status?.ready === true;
   const busy = speakBusy || deleting;
-  const finishedFaceAt = useCloneJobs().finishedFaceAt;
+  const jobs = useCloneJobs();
+  const finishedFaceAt = jobs.finishedFaceAt;
+  const creating = jobs.face !== null;
   const spokenKey = `blackshard.face.spoken.${profileId}`;
   const [spokenFor, setSpokenFor] = useState(() => prefs.get(spokenKey));
   const spoken = clone !== null && spokenFor === String(clone.createdAt);
@@ -68,7 +72,7 @@ export function FacePage({
     prefs.set(spokenKey, value);
     setSpokenFor(value);
   }, [clone, spokenKey]);
-  const showClone = clone !== null && !editing;
+  const showClone = clone !== null && !editing && !creating && !jobs.faceError;
 
   useEffect(() => {
     onBusyChange(busy);
@@ -140,12 +144,13 @@ export function FacePage({
                   <RefreshCw /> {t.face.section.recreate}
                 </Button>
               </>
-            ) : clone ? (
+            ) : clone && !creating ? (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => {
                   setError(null);
+                  clearFaceError();
                   setEditing(false);
                 }}
                 disabled={busy}
@@ -157,7 +162,7 @@ export function FacePage({
         >
           {showClone ? (
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-              <FaceAvatar packagePath={clone.packagePath} version={clone.createdAt} driver={driver} className="aspect-[4/5] max-h-[640px] w-full" />
+              <FaceAvatar key={clone.createdAt} packagePath={clone.packagePath} version={clone.createdAt} driver={driver} className="aspect-[4/5] max-h-[640px] w-full" />
               <div className="min-w-0 space-y-4">
                 {previewUrl && (
                   <div className="space-y-2">
@@ -166,14 +171,14 @@ export function FacePage({
                   </div>
                 )}
                 <Text variant="caption">
-                  {clone.sourceKind === "camera" ? t.face.section.fromCamera : t.face.section.fromUpload} · {formatDateTime(clone.createdAt)} ·{" "}
+                  {clone.sourceKind === "camera" ? t.face.section.fromCamera : clone.sourceKind === "profile" ? t.face.section.fromProfile : t.face.section.fromUpload} · {formatDateTime(clone.createdAt)} ·{" "}
                   {t.face.section.createdIn(Math.round(clone.generationMs / 1000))}
                 </Text>
                 <Text variant="small">{t.face.section.viewHint}</Text>
               </div>
             </div>
           ) : (
-            <CreatePanel ready={ready} />
+            <CreatePanel ready={ready} profileId={profileId} onOpenAccount={onOpenAccount} />
           )}
         </Section>
 

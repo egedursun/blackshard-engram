@@ -20,6 +20,7 @@ com.blackshard.desktop/
 │       ├── photos/            Photos, stored under random file names
 │       ├── voice/             Voice sample and generated clips (voice/samples)
 │       ├── face/              Face clone package and facial animation tracks (face/expressions)
+│       ├── profile/           Profile photo (profile/photo.jpg)
 │       ├── chat/              Agent memory files (chat/memory), attachments not sent yet (chat/staging) and the subscription providers' working folders
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
@@ -80,7 +81,7 @@ The user's own speaker is stored with `is_self = 1`, never as a word. Labels suc
 |---|---|
 | `voice_clone` | The voice sample: `reference_text`, `duration_ms`, where it came from (`source_kind`, `source_key`, `clip_start_ms`, `source_duration_ms`). |
 | `voice_samples` | Generated clips: `text`, `file_name`, `duration_ms`. |
-| `face_clone` | The face clone: `source_kind` (camera or upload), `generation_ms`. |
+| `face_clone` | The face clone: `source_kind` (camera, upload or profile photo), `generation_ms`. |
 
 ### Chat
 
@@ -97,15 +98,28 @@ What the clone has lived since its identity snapshot, kept apart from the engram
 |---|---|
 | `agent_memory` | One row per record: `kind` (`summary`: the automatic summary of a conversation, one per session and read-only; `note`: a memory the clone chose to save; `document` and `image`: what people showed it in chat), `session_id`, `speaker` and its folded `speaker_key` (empty for anonymous records), `source` (`auto`, `chat`, `api` or `mcp`), `title`, `content`, `file_name` (documents and images live in `chat/memory`), `mime`, `byte_size`, `chars`, and for summaries `message_count`, `covered_seq`, `started_at` and `last_message_at`. |
 | `agent_image_ai` | Per chat image: the image embedding, the generated caption, the models that produced them and failure counts (the same columns as `photo_ai`). |
-| `agent_index_state` | Content hash and chunk count of each agent memory record in its indices. |
+| `agent_index_state` | Content hash and chunk count of each agent memory record and artifact in its indices. |
+| `artifacts` | One row per artifact the clone wrote: `kind` (`document`, `code`, `html`, `svg`), `language` (for code), `title`, the current `version` with its `chars` and `lines`, `session_id` (cleared when the chat is deleted), `speaker` and `speaker_key`, and `source` (`chat`, `api` or `mcp`). |
+| `artifact_versions` | Every version of every artifact: its zstd-compressed `content`, the operation that made it (`create`, `rewrite`, `replace`, `insert`, `edit` by the person, `restore`) and the assistant `message_id` that wrote it, used to take a regenerated reply's versions back. |
 
-A record tied to a person is visible only when the clone is talking with that person; anonymous records are visible to everyone. Deleting a chat deletes its summary, documents and images; the memories the clone saved in it stay.
+A record tied to a person is visible only when the clone is talking with that person; anonymous records are visible to everyone. Deleting a chat deletes its summary, documents and images; the memories the clone saved in it and the artifacts it wrote stay.
+
+### Tasks and triggers
+
+| Table | Contents |
+|---|---|
+| `agent_tasks` | Tasks the clone keeps: `title`, `details`, `status` (`open`, `in_progress`, `done`, `cancelled`), `due` (a day or a local time), `session_id`, `speaker` and `speaker_key`, `source`. |
+| `agent_task_notes` | The history of a task: numbered notes the clone added as it went. |
+| `agent_triggers` | Work that starts a conversation by itself: `name`, `kind` (`at`, `cron`, `webhook`, `folder`), `spec` (its time, schedule or folder), `prompt`, `enabled`, `token` (the secret part of a webhook address), the conversation its runs go to, `next_run_at`, `last_run_at`, `last_status`, `last_error` and `runs`. |
+| `agent_trigger_runs` | Every run of a trigger: why it started (`schedule`, `missed`, `manual`, `webhook`, `folder`), `status` (`running`, `done`, `error`, `skipped`), the error, its conversation, when it was due, started and finished. The last 200 per trigger are kept. |
+| `agent_helper_runs` | Helpers started with `agent_run`: the run and index, conversation, title, the brief, `status` (`running`, `done`, `error`, `stopped`), steps, the current tool, the saved steps (`blocks`, JSON), the report and whether the report was handed back to the conversation. Removed with their conversation. |
+| `agent_file_checkpoints` | The earlier content of files the file tools changed, per conversation and time, so going back can restore them (files over 20 MB are not kept). Removed with their conversation. |
 
 ### Settings, secrets and index state
 
 | Table | Contents |
 |---|---|
-| `settings` | Key-value settings, such as chat settings, tool servers and the API server (`serve.config`: on or off, port, local network access, which services run and the MCP mode; `serve.keys`: key names, hints, SHA-256 fingerprints, active periods and request limits, never the keys themselves; `engrave.*`: the published identity card, its record fingerprints and an Engrave in progress with its finished sections). |
+| `settings` | Key-value settings, such as chat settings, tool servers and the API server (`computer`: the workspace folder, permission mode and network access of the shell and file tools; `computer.rules`: lasting permission rules for commands, file paths and apps; `computer.apps`: apps blocked from screen control; `proactive`: whether the clone writes first and how often (a number with a unit: minutes, hours, days, weeks or months), its quiet hours, the conversations it writes first in (one for the unnamed user and one for each person) and the state of its check-ins; `notifications`: which notifications the person wants; `serve.config`: on or off, port, local network access, which services run and the MCP mode; `serve.keys`: key names, hints, SHA-256 fingerprints, active periods and request limits, never the keys themselves; `engrave.*`: the published identity card, its record fingerprints and an Engrave in progress with its finished sections; `profile_photo`: the profile photo's size, its square avatar crop as fractions of the photo, its light and sharpness readings, whether it came from the camera or a file, and when it last changed). |
 | `secrets` | API keys and other secrets, each encrypted with the user's data key (`nonce`, `ciphertext`). |
 | `search_index_state` | For each record in the memory index: its content hash, chunk count and when it was indexed. Lets the index sync only what changed. |
 | `photo_ai` | Per photo: the image embedding, the generated caption, the models that produced them, and failure counts. |
@@ -122,14 +136,14 @@ Each user has four OpenSearch indices, reached through aliases so they can be re
 |---|---|---|
 | Text | `bs-text-<user-id>-v<schema>-<language>`, alias `bs-text-<user-id>` | Answers, memories, writings and experiences, split into chunks of about 500 tokens. |
 | Photos | `bs-photos-<user-id>-v<schema>-<language>`, alias `bs-photos-<user-id>` | One document per photo with its captions and a SigLIP 2 image vector. |
-| Agent memory | `bs-agentmem-<user-id>-v<schema>-<language>`, alias `bs-agentmem-<user-id>` | Conversation summaries, saved memories and documents, split into chunks of about 500 tokens. |
+| Agent memory | `bs-agentmem-<user-id>-v<schema>-<language>`, alias `bs-agentmem-<user-id>` | Conversation summaries, saved memories, documents and artifacts, split into chunks of about 500 tokens. |
 | Agent images | `bs-agentimg-<user-id>-v<schema>-<language>`, alias `bs-agentimg-<user-id>` | One document per chat image with its caption and a SigLIP 2 image vector. |
 
 **Text fields:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (with `content.exact` and `content.prefix` sub-fields), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
 
 **Photo fields:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`).
 
-**Agent memory fields:** `kind` (`summary`, `note`, `document`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (the chunk's character offset in its document), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
+**Agent memory fields:** `kind` (`summary`, `note`, `document`, `artifact`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (the chunk's character offset in its document), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
 
 **Agent image fields:** `image_id`, `name`, `ai_caption`, `speaker`, `speaker_name`, `session_id`, `when`, `embedding` (`knn_vector`).
 

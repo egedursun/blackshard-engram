@@ -124,7 +124,9 @@
       "model_no_tools": "{model} doesn't support tool use. Choose a model that does, so your digital clone can search its memory.",
       "default_file_name": "file",
       "attachments_title": "Attachments: {names}",
-      "speaker_length": "A name can be at most {max} characters."
+      "speaker_length": "A name can be at most {max} characters.",
+      "rewind_running": "Stop the reply first, then go back.",
+      "rewind_only_questions": "You can only go back to a message you wrote."
     }
   },
   "face": {
@@ -208,7 +210,8 @@
     "only_photo_memory_dates": "Only photo memories can have their date changed.",
     "date_saved_unreadable": "The date was saved but the photo couldn't be read back.",
     "photo_not_found": "Photo not found.",
-    "caption_saved_unreadable": "The caption was saved but the photo couldn't be read back."
+    "caption_saved_unreadable": "The caption was saved but the photo couldn't be read back.",
+    "busy": "The database is busy with another step; try again in a moment."
   },
   "profiles": {
     "locked_minutes": "Too many incorrect attempts. Try again in {minutes} min.",
@@ -395,7 +398,8 @@
       "response_cut": "The model's reply was cut off. Try again."
     },
     "run_failed": "Couldn't run {name}: {detail}",
-    "install_error": "Couldn't install {name}.\n{detail}"
+    "install_error": "Couldn't install {name}.\n{detail}",
+    "silent_preview": "Stayed silent"
   },
   "experience": {
     "audio_unreadable": "Couldn't read the audio file: {detail}",
@@ -500,7 +504,14 @@
     "name_taken": "A tool server with this name already exists.",
     "too_many_servers": "You can add up to {max} tool servers.",
     "builtin_undeletable": "Built-in tools can't be deleted, but you can turn them off.",
-    "memory_name": "Agent memory"
+    "memory_name": "Agent memory",
+    "artifacts_name": "Artifacts",
+    "system_name": "Shell and files",
+    "screen_name": "Screen control",
+    "tasks_name": "Tasks",
+    "triggers_name": "Triggers",
+    "agents_name": "Helpers",
+    "conversation_name": "Conversation"
   },
   "remote": {
     "command_missing": "\"{command}\" wasn't found on this computer. Make sure the program it needs (e.g. Node.js, uv, Docker) is installed.",
@@ -690,6 +701,99 @@
       "update": "Update a memory",
       "delete": "Forget a memory",
       "speaker": "Note who is talking"
+    },
+    "not_found": "That memory no longer exists.",
+    "read_only": "Documents and images can only be deleted, not edited.",
+    "edit_length": "Write between 1 and {max} characters."
+  },
+  "artifacts": {
+    "not_found": "That piece of writing no longer exists.",
+    "version_missing": "That version doesn't exist.",
+    "tools": {
+      "create": "Write",
+      "view": "Read what it wrote",
+      "replace": "Change part of it",
+      "insert": "Add to it",
+      "list": "Find what it wrote"
     }
+  },
+  "computer": {
+    "workspace_absolute": "Choose a full folder path for the workspace.",
+    "workspace_unusable": "This folder can't be used: {detail}",
+    "tools": {
+      "shell_run": "Run a command",
+      "file_view": "Read a file",
+      "file_create": "Write a file",
+      "file_str_replace": "Change part of a file",
+      "file_insert": "Add to a file",
+      "computer": "Use the screen",
+      "shell_output": "Read background output",
+      "shell_stop": "Stop a background command"
+    },
+    "rule_too_wide": "That rule would allow everything; name what to allow, such as git status *.",
+    "rule_limit": "There can be at most {max} rules."
+  },
+  "tasks": {
+    "not_found": "This task no longer exists.",
+    "tools": {
+      "create": "Add a task",
+      "update": "Update a task",
+      "list": "See tasks"
+    }
+  },
+  "triggers": {
+    "not_found": "This trigger no longer exists.",
+    "passed": "That time has already passed; choose a later one.",
+    "busy": "The previous run was still going, so this one was skipped.",
+    "failed": "It couldn't start: {detail}",
+    "run_failed": "The run ended with an error.",
+    "tools": {
+      "create": "Set up a trigger",
+      "list": "See triggers",
+      "delete": "Remove a trigger",
+      "update": "Change a trigger"
+    },
+    "closed": "BlackShard was closed at this time.",
+    "skipped_note": "Skipped: {detail}"
+  },
+  "subagents": {
+    "tools": {
+      "run": "Work in parallel",
+      "wait": "Wait for helpers",
+      "stop": "Stop helpers"
+    },
+    "no_report": "The helper finished without a report.",
+    "stopped": "The helper was stopped.",
+    "finished": "Your helpers finished ({count})."
+  },
+  "approvals": {
+    "waiting": "Your digital clone is waiting for your permission to continue.",
+    "gone": "That request is no longer waiting."
+  },
+  "conversation": {
+    "tools": {
+      "ask": "Ask with choices",
+      "silent": "Stay silent",
+      "proactive": "Change writing first",
+      "reach": "Send a message first"
+    }
+  },
+  "questions": {
+    "waiting": "Your digital clone is asking you something."
+  },
+  "proactive": {
+    "session_title": "Reaching out",
+    "invalid": "Choose a valid interval and quiet hours between 0 and 23.",
+    "failed": "The check-in didn't finish.",
+    "session_title_for": "Reaching out · {name}"
+  },
+  "profile_photo": {
+    "too_large": "The photo can be at most 40 MB.",
+    "unsupported": "This photo format isn't supported. Choose a JPEG, PNG or WebP photo; export iPhone photos (HEIC) as JPEG first.",
+    "unreadable": "The photo couldn't be read. The file may be damaged.",
+    "too_small": "The photo is too small ({width}×{height}). Its short side must be at least {min} pixels.",
+    "invalid_crop": "The crop area isn't valid. Crop the photo again.",
+    "missing": "No profile photo was found. Add one on the Account page.",
+    "save_failed": "The profile photo couldn't be saved."
   }
 }

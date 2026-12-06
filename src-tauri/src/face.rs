@@ -1,5 +1,5 @@
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -23,7 +23,7 @@ const IDLE_SHUTDOWN: Duration = Duration::from_secs(600);
 
 #[derive(Clone, Copy)]
 enum Placement {
-    Extract(&'static str),
+    Extract { into: &'static str, files: &'static [(&'static str, u64)] },
     File(&'static str),
 }
 
@@ -48,28 +48,107 @@ const ASSETS: &[Asset] = &[
         name: "LAM_audio2exp_assets.tar",
         bytes: 32_798_496,
         sha256: "f5759f080ec1352d454d88d5a32f09c0fc8aeaf50b9ac1fd9c34a4acd82acfa1",
-        placement: Placement::Extract("a2e"),
+        placement: Placement::Extract { into: "a2e", files: &[
+            ("assets/images/logo.jpeg", 36_452),
+            ("assets/images/snapshot.png", 2_126_974),
+            ("assets/images/teaser.jpg", 669_222),
+            ("assets/sample_audio/BarackObama_english.wav", 511_862),
+            ("assets/sample_audio/FangXiao_japanese.wav", 1_875_500),
+            ("assets/sample_audio/HillaryClinton_english.wav", 307_272),
+            ("assets/sample_audio/LiBai_TTS_chinese.wav", 1_034_206),
+            ("assets/sample_audio/LinJing_TTS_chinese.wav", 195_885),
+            ("assets/sample_audio/Nangyanwen_chinese.wav", 2_852_382),
+            ("assets/sample_audio/XitongShi_japanese.wav", 1_834_244),
+            ("assets/sample_input/barbara.jpg", 317_612),
+            ("assets/sample_input/james.png", 1_386_543),
+            ("assets/sample_input/messi.png", 2_988_228),
+            ("assets/sample_input/status.png", 1_030_321),
+            ("assets/sample_input/vfhq_case1.png", 474_736),
+            ("assets/sample_lam/barbara/arkitWithBSData/animation.glb", 2_221_524),
+            ("assets/sample_lam/barbara/arkitWithBSData/bsData.json", 794_679),
+            ("assets/sample_lam/barbara/arkitWithBSData/offset.ply", 1_361_640),
+            ("assets/sample_lam/barbara/arkitWithBSData/skin.glb", 3_612_156),
+            ("assets/sample_lam/barbara/arkitWithBSData/vertex_order.json", 209_090),
+            ("assets/sample_lam/james/arkitWithBSData/animation.glb", 2_221_524),
+            ("assets/sample_lam/james/arkitWithBSData/bsData.json", 394_932),
+            ("assets/sample_lam/james/arkitWithBSData/offset.ply", 1_361_639),
+            ("assets/sample_lam/james/arkitWithBSData/skin.glb", 3_612_156),
+            ("assets/sample_lam/james/arkitWithBSData/vertex_order.json", 209_090),
+            ("assets/sample_lam/status/arkitWithBSData/animation.glb", 2_221_524),
+            ("assets/sample_lam/status/arkitWithBSData/bsData.json", 302_653),
+            ("assets/sample_lam/status/arkitWithBSData/offset.ply", 1_361_639),
+            ("assets/sample_lam/status/arkitWithBSData/skin.glb", 3_612_156),
+            ("assets/sample_lam/status/arkitWithBSData/vertex_order.json", 209_090),
+            ("assets/sample_lam/vfhq_case1/arkitWithBSData/animation.glb", 2_221_524),
+            ("assets/sample_lam/vfhq_case1/arkitWithBSData/bsData.json", 395_002),
+            ("assets/sample_lam/vfhq_case1/arkitWithBSData/offset.ply", 1_361_639),
+            ("assets/sample_lam/vfhq_case1/arkitWithBSData/skin.glb", 3_587_228),
+            ("assets/sample_lam/vfhq_case1/arkitWithBSData/vertex_order.json", 209_090),
+        ] },
     },
     Asset {
         url: "https://huggingface.co/3DAIGC/LAM-assets/resolve/284d3198e8a89cefba386ef83cb5f19034ff3910/LAM_human_model.tar",
         name: "LAM_human_model.tar",
         bytes: 122_787_840,
         sha256: "f8a1e10301937ac9d6169bf46d1bb9a1e73725a31e380f67d5fca3f12f92ef24",
-        placement: Placement::Extract("lam"),
+        placement: Placement::Extract { into: "lam", files: &[
+            ("pretrained_models/human_model_files/flame_assets/shoulder_mesh.obj", 186_178),
+            ("pretrained_models/human_model_files/flame_assets/teeth_jawopen_offset.npy", 1_568),
+            ("pretrained_models/human_model_files/flame_assets/flame_arkit_bs.npy", 6_268_832),
+            ("pretrained_models/human_model_files/flame_assets/pred_expression.json", 1_428_097),
+            ("pretrained_models/human_model_files/flame_assets/flame/flame2023.pkl", 53_023_716),
+            ("pretrained_models/human_model_files/flame_assets/flame/flame_arkit_bs.npy", 6_268_832),
+            ("pretrained_models/human_model_files/flame_assets/flame/FLAME_masks.pkl", 215_062),
+            ("pretrained_models/human_model_files/flame_assets/flame/landmark_embedding_with_eyes.npy", 32_187),
+            ("pretrained_models/human_model_files/flame_assets/flame/teeth_blendshape.json", 46_121),
+            ("pretrained_models/human_model_files/flame_assets/flame/oral_jawopen0p5.obj", 18_099),
+            ("pretrained_models/human_model_files/flame_assets/flame/head_template_mesh.obj", 563_358),
+            ("pretrained_models/human_model_files/flame_vhap/flame2023.pkl", 53_023_716),
+            ("pretrained_models/human_model_files/flame_vhap/FLAME_masks.pkl", 215_062),
+            ("pretrained_models/human_model_files/flame_vhap/landmark_embedding_with_eyes.npy", 32_187),
+            ("pretrained_models/human_model_files/flame_vhap/tex_mean_painted.png", 487_031),
+            ("pretrained_models/human_model_files/flame_vhap/head_template_mesh.obj", 583_480),
+            ("pretrained_models/human_model_files/flame_vhap/uv_masks.npz", 376_790),
+        ] },
     },
     Asset {
         url: "https://huggingface.co/3DAIGC/LAM_audio2exp/resolve/0fe5f4dbb283ec7d9c01688681e6e4b6ac314858/LAM_audio2exp_streaming.tar",
         name: "LAM_audio2exp_streaming.tar",
         bytes: 373_377_643,
         sha256: "0877f419b1b7b6856479b743b71625ad478f97434404e91288f9f0d6d516b97a",
-        placement: Placement::Extract("a2e"),
+        placement: Placement::Extract { into: "a2e", files: &[
+            ("pretrained_models/lam_audio2exp_streaming.tar", 408_538_564),
+        ] },
     },
     Asset {
         url: "https://huggingface.co/3DAIGC/LAM-assets/resolve/284d3198e8a89cefba386ef83cb5f19034ff3910/thirdparty_models.tar",
         name: "thirdparty_models.tar",
         bytes: 969_072_640,
         sha256: "2ac5eba7c1abca0ab6c682ad900ddb8819b713506043b04874599c82572931c8",
-        placement: Placement::Extract("lam"),
+        placement: Placement::Extract { into: "lam", files: &[
+            ("model_zoo/flame_tracking_models/matting/stylematte_synth.pt", 140_040_541),
+            ("model_zoo/flame_tracking_models/FaceBoxesV2.pth", 4_153_573),
+            ("model_zoo/flame_tracking_models/68_keypoints_model.pkl", 245_650_943),
+            ("model_zoo/flame_tracking_models/vgghead/lmks_2d.pt", 39_273_976),
+            ("model_zoo/flame_tracking_models/vgghead/vgg_heads_l.trcd", 417_153_502),
+            ("model_zoo/human_parametric_models/flame_assets/shoulder_mesh.obj", 186_178),
+            ("model_zoo/human_parametric_models/flame_assets/teeth_jawopen_offset.npy", 1_568),
+            ("model_zoo/human_parametric_models/flame_assets/flame_arkit_bs.npy", 6_268_832),
+            ("model_zoo/human_parametric_models/flame_assets/pred_expression.json", 1_428_097),
+            ("model_zoo/human_parametric_models/flame_assets/flame/flame2023.pkl", 53_023_716),
+            ("model_zoo/human_parametric_models/flame_assets/flame/flame_arkit_bs.npy", 6_268_832),
+            ("model_zoo/human_parametric_models/flame_assets/flame/FLAME_masks.pkl", 215_062),
+            ("model_zoo/human_parametric_models/flame_assets/flame/landmark_embedding_with_eyes.npy", 32_187),
+            ("model_zoo/human_parametric_models/flame_assets/flame/teeth_blendshape.json", 46_121),
+            ("model_zoo/human_parametric_models/flame_assets/flame/oral_jawopen0p5.obj", 18_099),
+            ("model_zoo/human_parametric_models/flame_assets/flame/head_template_mesh.obj", 563_358),
+            ("model_zoo/human_parametric_models/flame_vhap/flame2023.pkl", 53_023_716),
+            ("model_zoo/human_parametric_models/flame_vhap/FLAME_masks.pkl", 215_062),
+            ("model_zoo/human_parametric_models/flame_vhap/landmark_embedding_with_eyes.npy", 32_187),
+            ("model_zoo/human_parametric_models/flame_vhap/tex_mean_painted.png", 487_031),
+            ("model_zoo/human_parametric_models/flame_vhap/head_template_mesh.obj", 583_480),
+            ("model_zoo/human_parametric_models/flame_vhap/uv_masks.npz", 376_790),
+        ] },
     },
     Asset {
         url: "https://huggingface.co/3DAIGC/LAM-20K/resolve/a710cd3c40c86ffe3fc572e895ed12f3ead47289/model.safetensors",
@@ -140,8 +219,19 @@ fn marker(dir: &Path, name: &str) -> PathBuf {
     dir.join(format!(".{name}.done"))
 }
 
+fn has_file(path: &Path, bytes: u64) -> bool {
+    fs::metadata(path).map(|m| m.is_file() && m.len() == bytes).unwrap_or(false)
+}
+
+fn placed(l: &Layout, asset: &Asset) -> bool {
+    match asset.placement {
+        Placement::File(rel) => has_file(&l.root.join(rel), asset.bytes),
+        Placement::Extract { into, files } => files.iter().all(|(rel, bytes)| has_file(&l.root.join(into).join(rel), *bytes)),
+    }
+}
+
 fn asset_done(l: &Layout, asset: &Asset) -> bool {
-    marker(&l.base, asset.name).is_file()
+    marker(&l.base, asset.name).is_file() && placed(l, asset)
 }
 
 pub fn engine_dir(app: &AppHandle) -> Option<PathBuf> {
@@ -195,7 +285,7 @@ fn required_bytes(l: &Layout, runtime_ready: bool) -> u64 {
         .map(|a| {
             let remaining = a.bytes - crate::fetch::partial_len(&l.downloads, a.name).min(a.bytes);
             match a.placement {
-                Placement::Extract(_) => remaining + a.bytes,
+                Placement::Extract { .. } => remaining + a.bytes,
                 Placement::File(_) => remaining,
             }
         })
@@ -235,7 +325,10 @@ fn emit_install(app: &AppHandle, stage: &str, done: u64, total: u64, detail: Opt
 
 fn extract_tar(archive: &Path, into: &Path) -> AppResult<()> {
     fs::create_dir_all(into)?;
-    let mut tar = tar::Archive::new(File::open(archive)?);
+    let mut magic = [0u8; 2];
+    let gzipped = File::open(archive)?.read_exact(&mut magic).is_ok() && magic == [0x1f, 0x8b];
+    let reader: Box<dyn Read> = if gzipped { Box::new(flate2::read::GzDecoder::new(File::open(archive)?)) } else { Box::new(File::open(archive)?) };
+    let mut tar = tar::Archive::new(reader);
     for entry in tar.entries()? {
         let mut entry = entry?;
         let path = entry.path()?.into_owned();
@@ -262,6 +355,8 @@ fn copy_tree(from: &Path, to: &Path) -> AppResult<()> {
     Ok(())
 }
 
+const SOURCE_DIRS: [&str; 8] = ["lam", "vhap", "external", "configs", "tools", "models", "utils", "engines"];
+
 pub fn sync_sources(engine: &Path, l: &Layout) -> AppResult<()> {
     let stamp = format!("{ENGINE_VERSION}:{}", requirements_hash(engine));
     let current = fs::read_to_string(marker(&l.base, "sources")).unwrap_or_default();
@@ -270,7 +365,7 @@ pub fn sync_sources(engine: &Path, l: &Layout) -> AppResult<()> {
         return Ok(());
     }
     for part in ["lam", "a2e"] {
-        for sub in ["lam", "vhap", "external", "configs", "tools", "models", "utils", "engines"] {
+        for sub in SOURCE_DIRS {
             let src = engine.join(part).join(sub);
             if src.is_dir() {
                 let dst = l.root.join(part).join(sub);
@@ -356,8 +451,8 @@ pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: std::sync::A
         let placement = asset.placement;
         tauri::async_runtime::spawn_blocking(move || -> AppResult<()> {
             match placement {
-                Placement::Extract(sub) => {
-                    extract_tar(&path, &root.join(sub))?;
+                Placement::Extract { into, .. } => {
+                    extract_tar(&path, &root.join(into))?;
                     let _ = fs::remove_file(&path);
                 }
                 Placement::File(rel) => {
@@ -669,4 +764,93 @@ pub fn set_clone(conn: &Connection, row: &CloneRow) -> AppResult<()> {
 pub fn clear_clone(conn: &Connection) -> AppResult<()> {
     conn.execute("DELETE FROM face_clone", [])?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_layout(tag: &str) -> Layout {
+        let dir = std::env::temp_dir().join(format!("bs-face-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        layout(&dir)
+    }
+
+    fn place(path: &Path, bytes: u64) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        File::create(path).unwrap().set_len(bytes).unwrap();
+    }
+
+    fn place_asset(l: &Layout, asset: &Asset) {
+        match asset.placement {
+            Placement::File(rel) => place(&l.root.join(rel), asset.bytes),
+            Placement::Extract { into, files } => {
+                for (rel, bytes) in files {
+                    place(&l.root.join(into).join(rel), *bytes);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_model_counts_as_installed_only_while_every_file_it_placed_is_on_disk() {
+        let l = temp_layout("assets");
+        fs::create_dir_all(&l.base).unwrap();
+        for asset in ASSETS {
+            fs::write(marker(&l.base, asset.name), "ok").unwrap();
+            assert!(!asset_done(&l, asset), "{}: a marker without its files is not an installed model", asset.name);
+            place_asset(&l, asset);
+            assert!(asset_done(&l, asset), "{}", asset.name);
+        }
+        let tracking = l.root.join("lam/model_zoo/flame_tracking_models/68_keypoints_model.pkl");
+        fs::remove_file(&tracking).unwrap();
+        assert!(!ASSETS.iter().all(|a| asset_done(&l, a)), "a missing file sends the model back to download");
+        place(&tracking, 1);
+        assert!(!ASSETS.iter().all(|a| asset_done(&l, a)), "a truncated file sends the model back to download");
+        let weights = ASSETS.iter().find(|a| matches!(a.placement, Placement::File(_)) && a.bytes > 1_000_000).unwrap();
+        let Placement::File(rel) = weights.placement else { unreachable!() };
+        fs::remove_file(l.root.join(rel)).unwrap();
+        assert!(!asset_done(&l, weights));
+        let _ = fs::remove_dir_all(&l.base);
+    }
+
+    #[test]
+    fn model_files_never_live_where_engine_sources_are_replaced() {
+        for asset in ASSETS {
+            if let Placement::Extract { into, files } = asset.placement {
+                assert!(!files.is_empty(), "{}", asset.name);
+                for (rel, _) in files {
+                    let top = rel.split('/').next().unwrap();
+                    assert!(!SOURCE_DIRS.contains(&top), "{into}/{rel} would be wiped when the engine sources update");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn plain_and_gzipped_archives_both_unpack_and_skip_macos_metadata() {
+        let l = temp_layout("tar");
+        fs::create_dir_all(&l.base).unwrap();
+        let mut builder = tar::Builder::new(Vec::new());
+        for (name, body) in [("assets/sample/skin.glb", b"glb".as_slice()), ("assets/sample/._skin.glb", b"x".as_slice())] {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(body.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder.append_data(&mut header, name, body).unwrap();
+        }
+        let plain = builder.into_inner().unwrap();
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        gz.write_all(&plain).unwrap();
+        let gzipped = gz.finish().unwrap();
+        for (tag, bytes) in [("plain", plain), ("gzip", gzipped)] {
+            let archive = l.base.join(format!("{tag}.tar"));
+            fs::write(&archive, bytes).unwrap();
+            let into = l.root.join(tag);
+            extract_tar(&archive, &into).unwrap();
+            assert_eq!(fs::read(into.join("assets/sample/skin.glb")).unwrap(), b"glb", "{tag}");
+            assert!(!into.join("assets/sample/._skin.glb").exists(), "{tag}");
+        }
+        let _ = fs::remove_dir_all(&l.base);
+    }
 }

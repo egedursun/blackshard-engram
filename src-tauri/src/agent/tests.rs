@@ -17,7 +17,7 @@ fn author(session: Option<&str>, speaker: Option<&str>) -> Author {
 }
 
 fn viewer(speaker: Option<&str>) -> Viewer {
-    Viewer { session: None, speaker: speaker.map(str::to_string) }
+    Viewer { session: None, speaker: speaker.map(str::to_string), present: false, replies: false }
 }
 
 fn turn(conn: &Connection, session: &str, text: &str, reply: &str, at: i64) -> i64 {
@@ -146,4 +146,128 @@ fn listing_filters_by_kind_and_day_newest_first() {
     assert_eq!(march[0].id, newer.id);
     let (none, total) = list(&conn, &viewer(None), &Filter { kinds: vec![Kind::Summary], limit: 10, ..Default::default() }).unwrap();
     assert!(none.is_empty() && total == 0);
+}
+
+#[test]
+fn artifacts_are_edited_in_place_versioned_rolled_back_and_private_to_their_person() {
+    use super::artifacts::{self, NewArtifact};
+    let data = temp_data("artifacts");
+    let conn = data.conn().unwrap();
+    let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
+    set_session_speaker(&conn, &session, Some("Ayşe"), true, 1).unwrap();
+    let letter = "Sevgili Elif,\n\nBugün bahçede erik ağacı çiçek açtı.\nSeni çok özledim.\n\nAnneannen";
+    let author = Author { source: Source::Chat, session: Some(session.clone()), speaker: Some("Ayşe".into()) };
+    let made = artifacts::create(&conn, &author, &NewArtifact { kind: "document", language: None, title: "Elif'e mektup", content: letter }, Some(&"m".repeat(32)), 2).unwrap();
+    assert_eq!((made.version, made.lines, made.kind.as_str()), (1, 6, "document"));
+    assert_eq!(artifacts::content(&conn, &made.id, None).unwrap(), letter, "content survives compression unchanged");
+    assert!(artifacts::get(&conn, &viewer(None), &made.id).unwrap().is_none(), "a stranger can't open Ayşe's piece");
+    let ayse = viewer(Some("ayse"));
+
+    assert!(artifacts::str_replace(&conn, &ayse, &made.id, "kiraz ağacı", "x", None, 3).unwrap_err().to_string().contains("not found"));
+    let twice = artifacts::create(&conn, &author, &NewArtifact { kind: "document", language: None, title: "Tekrar", content: "a\nb\na" }, None, 3).unwrap();
+    assert!(artifacts::str_replace(&conn, &ayse, &twice.id, "a", "c", None, 3).unwrap_err().to_string().contains("lines 1, 3"), "an ambiguous match names its lines");
+    let replaced = artifacts::str_replace(&conn, &ayse, &made.id, "erik ağacı çiçek açtı.", "erik ağacı çiçek açtı,\narılar geldi.", Some(&"n".repeat(32)), 4).unwrap();
+    assert_eq!((replaced.artifact.version, replaced.first_line, replaced.last_line), (2, 3, 4));
+    let inserted = artifacts::insert(&conn, &ayse, &made.id, 7, "Not: Kediyi besle.", None, 5).unwrap();
+    assert_eq!((inserted.first_line, inserted.artifact.lines), (8, 8));
+    assert!(artifacts::content(&conn, &made.id, None).unwrap().ends_with("Anneannen\nNot: Kediyi besle."));
+    assert!(artifacts::insert(&conn, &ayse, &made.id, 99, "x", None, 5).is_err());
+    let at_start = artifacts::insert(&conn, &ayse, &twice.id, 0, "başlık", None, 5).unwrap();
+    assert_eq!(artifacts::content(&conn, &at_start.artifact.id, None).unwrap(), "başlık\na\nb\na");
+
+    assert_eq!(artifacts::edit(&conn, &made.id, &artifacts::content(&conn, &made.id, None).unwrap(), 6).unwrap().version, 3, "saving unchanged text makes no version");
+    let restored = artifacts::restore(&conn, &made.id, 1, 7).unwrap();
+    assert_eq!((restored.version, artifacts::content(&conn, &made.id, None).unwrap()), (4, letter.to_string()), "restoring adds a version with the old text");
+    assert_eq!(artifacts::versions(&conn, &made.id).unwrap().iter().map(|v| v.op.as_str()).collect::<Vec<_>>(), vec!["create", "replace", "insert", "restore"]);
+
+    let reverted = artifacts::rollback_messages(&conn, &["n".repeat(32)], 8).unwrap();
+    assert_eq!(reverted[0].version, 4, "a regenerated reply takes back only its own versions; later ones stay current");
+    assert_eq!(artifacts::versions(&conn, &made.id).unwrap().iter().map(|v| v.version).collect::<Vec<_>>(), vec![1, 3, 4]);
+    let gone = artifacts::rollback_messages(&conn, &["m".repeat(32)], 9).unwrap();
+    assert_eq!(gone[0].version, 4, "the piece stays while other versions exist");
+    let fresh = artifacts::create(&conn, &author, &NewArtifact { kind: "code", language: Some("Python"), title: "Hesap", content: "print(1)" }, Some(&"p".repeat(32)), 10).unwrap();
+    assert_eq!(fresh.language.as_deref(), Some("python"));
+    let removed = artifacts::rollback_messages(&conn, &["p".repeat(32)], 11).unwrap();
+    assert_eq!(removed[0].version, 0);
+    assert!(artifacts::get_any(&conn, &fresh.id).unwrap().is_none(), "a piece created only by the regenerated reply disappears");
+
+    let search = |q: &str| artifacts::list(&conn, None, &artifacts::Filter { query: Some(q.into()), limit: Some(10), ..Default::default() }).unwrap().1;
+    assert_eq!((search("ELİF MEKTUP"), search("SEVGİLİ elif"), search("kiraz")), (1, 1, 0), "the library search folds Turkish letters and looks inside the text");
+    set_session_speaker(&conn, &session, None, true, 12).unwrap();
+    assert!(artifacts::get(&conn, &viewer(None), &made.id).unwrap().is_some(), "clearing the name makes the session's pieces anonymous too");
+    assert!(artifacts::create(&conn, &author, &NewArtifact { kind: "poster", language: None, title: "x", content: "" }, None, 13).is_err());
+    assert!(artifacts::create(&conn, &author, &NewArtifact { kind: "document", language: None, title: "  ", content: "" }, None, 13).is_err());
+}
+
+#[test]
+fn the_model_hears_once_that_the_person_edited_what_it_wrote() {
+    use super::artifacts::{self, NewArtifact};
+    let data = temp_data("artifact-edits");
+    let conn = data.conn().unwrap();
+    let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
+    let reply = |now: i64| store::insert_message(&conn, store::NewMessage { session_id: &session, role: "assistant", content: &serde_json::json!({ "blocks": [] }), status: "done", parent_session: None, model: None, provider: None, now }).unwrap();
+    let author = Author { source: Source::Chat, session: Some(session.clone()), speaker: None };
+    let made = artifacts::create(&conn, &author, &NewArtifact { kind: "document", language: None, title: "Liste", content: "a\nb" }, None, 10).unwrap();
+    reply(20);
+    assert!(artifacts::edited_by_person(&conn, &session).unwrap().is_empty(), "its own writing needs no notice");
+    artifacts::edit(&conn, &made.id, "a\nb\nc", 30).unwrap();
+    assert_eq!(artifacts::edited_by_person(&conn, &session).unwrap(), vec![(made.id.clone(), "Liste".to_string())]);
+    reply(40);
+    assert!(artifacts::edited_by_person(&conn, &session).unwrap().is_empty(), "the notice is given once");
+}
+
+#[test]
+fn tasks_stay_open_across_conversations_privately_and_keep_their_history() {
+    use super::tasks::{self, Change, Filter, NewTask};
+    let data = temp_data("tasks");
+    let conn = data.conn().unwrap();
+    let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
+    set_session_speaker(&conn, &session, Some("Ayşe"), true, 1).unwrap();
+    let author = Author { source: Source::Chat, session: Some(session.clone()), speaker: Some("Ayşe".into()) };
+    let task = tasks::create(&conn, &author, &NewTask { title: "Torunun doğum günü hediyesini bul", details: "", due: Some("2026-12-20"), status: None }, 2).unwrap();
+    assert!(tasks::create(&conn, &author, &NewTask { title: "x", details: "", due: Some("yarın"), status: None }, 2).is_err());
+    let ayse = viewer(Some("ayse"));
+    assert!(tasks::digest(&conn, &ayse).unwrap().contains("hediyesini bul"));
+    assert!(tasks::digest(&conn, &viewer(None)).unwrap().is_empty(), "a stranger doesn't see Ayşe's tasks");
+    tasks::update(&conn, Some(&ayse), &task.id, &Change { status: Some("in_progress"), note: Some("Kitapçıya baktım"), ..Default::default() }, 3).unwrap();
+    tasks::update(&conn, Some(&ayse), &task.id, &Change { status: Some("done"), note: Some("Aldım"), ..Default::default() }, 4).unwrap();
+    assert_eq!(tasks::notes(&conn, &task.id).unwrap().iter().map(|n| n.text.as_str()).collect::<Vec<_>>(), vec!["Kitapçıya baktım", "Aldım"]);
+    assert!(tasks::digest(&conn, &ayse).unwrap().is_empty(), "a finished task leaves the prompt");
+    assert_eq!(tasks::list(&conn, None, &Filter { statuses: vec!["done".into()], query: Some("HEDİYE".into()), limit: None }).unwrap().len(), 1);
+}
+
+#[test]
+fn triggers_compute_their_next_run_and_are_found_by_their_secret() {
+    use super::triggers::{self, NewTrigger};
+    let data = temp_data("triggers");
+    let conn = data.conn().unwrap();
+    let now = crate::commands::now_ms();
+    let cron = triggers::create(&conn, &NewTrigger { name: "Sabah özeti", kind: "cron", spec: serde_json::json!({ "cron": "0 9 * * *" }), prompt: "Günün planını hazırla", speaker: None }, now).unwrap();
+    assert!(cron.next_run_at.unwrap() > now);
+    assert!(triggers::create(&conn, &NewTrigger { name: "Geçmiş", kind: "at", spec: serde_json::json!({ "at": "2020-01-01 10:00" }), prompt: "x", speaker: None }, now).is_err());
+    let hook = triggers::create(&conn, &NewTrigger { name: "Kapı zili", kind: "webhook", spec: serde_json::json!({}), prompt: "Kim geldi bak", speaker: None }, now).unwrap();
+    assert_eq!(hook.token.len(), 64);
+    assert_eq!(triggers::by_token(&conn, &hook.token).unwrap().unwrap().id, hook.id);
+    assert!(triggers::by_token(&conn, &cron.token).unwrap().is_none(), "only webhook triggers answer to an address");
+    let off = triggers::set_enabled(&conn, &cron.id, false, now).unwrap();
+    assert!(!off.enabled && off.next_run_at.is_none());
+    assert_eq!(triggers::count(&conn).unwrap().0, 1);
+}
+
+#[test]
+fn after_a_silence_the_next_turn_starts_from_the_saved_history() {
+    let data = temp_data("silence");
+    let conn = data.conn().unwrap();
+    let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
+    let reply = |text: &str, content: serde_json::Value, engine: &str, at: i64| {
+        store::insert_message(&conn, store::NewMessage { session_id: &session, role: "user", content: &json!({ "text": text }), status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap();
+        let m = store::insert_message(&conn, store::NewMessage { session_id: &session, role: "assistant", content: &json!({ "blocks": [] }), status: "streaming", parent_session: None, model: None, provider: Some("claude"), now: at }).unwrap();
+        store::finish_message(&conn, &m.id, store::Finish { content: &content, status: "done", error: None, engine_session: Some(engine), usage: None, now: at }).unwrap();
+    };
+    reply("Merhaba", json!({ "blocks": [{ "type": "text", "text": "Selam." }] }), "engine-1", 2);
+    assert_eq!(store::resumable_session(&conn, &session, "claude", None).unwrap().as_deref(), Some("engine-1"));
+    reply("Buna cevap verme.", json!({ "blocks": [], "silent": true }), "engine-2", 3);
+    assert_eq!(store::resumable_session(&conn, &session, "claude", None).unwrap(), None, "words written before going silent stay out of the next turn");
+    let history = crate::chat::history(&conn, &session, i64::MAX).unwrap();
+    assert_eq!(history.last().map(|(_, t)| t.as_str()), Some(crate::t!("ai.chat.silent").as_str()));
 }

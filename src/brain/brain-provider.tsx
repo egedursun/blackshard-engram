@@ -1,24 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { api, type BrainStats, type ChatMessage } from "@/lib/api";
 
+import { BrainContext, type BrainContextValue } from "./brain-context";
 import type { RegionKey } from "./catalog";
-import { computeFill, type BrainFill } from "./fill";
+import { computeFill } from "./fill";
 import { clearOrbSources, setOrbSource, useBrainActivity } from "./live";
 
-interface BrainContextValue {
-  fill: BrainFill;
-  loaded: boolean;
-  lastExport: number | null;
-  open: boolean;
-  focus: RegionKey | null;
-  openBrain: (focus?: RegionKey | null) => void;
-  closeBrain: () => void;
-  setFocus: (focus: RegionKey | null) => void;
-  goTo: (region: RegionKey) => void;
-}
-
-const BrainContext = createContext<BrainContextValue | null>(null);
 
 function speaking(m: ChatMessage): boolean {
   if (m.content.text?.trim()) return true;

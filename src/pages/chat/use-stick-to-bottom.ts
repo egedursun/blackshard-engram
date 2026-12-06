@@ -8,6 +8,7 @@ export function useStickToBottom(following: boolean) {
   const stick = useRef(true);
   const pinnedUntil = useRef(0);
   const follow = useRef(following);
+  if (follow.current && !following) pinnedUntil.current = Math.max(pinnedUntil.current, performance.now() + 800);
   follow.current = following;
   const [atBottom, setAtBottom] = useState(true);
 

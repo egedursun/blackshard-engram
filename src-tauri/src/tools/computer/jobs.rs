@@ -1,0 +1,244 @@
+use std::collections::HashMap;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use process_wrap::tokio::{ChildWrapper, CommandWrap};
+use rmcp::model::{CallToolResult, Tool};
+use serde::Serialize;
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter};
+use tokio::io::AsyncWriteExt;
+
+use super::{annotations, fail, ok, schema, Ctx};
+
+pub const OUTPUT: &str = "shell_output";
+pub const STOP: &str = "shell_stop";
+pub const EVENT: &str = "shell://job";
+const MAX_PER_SESSION: usize = 8;
+const READ_CHARS: usize = 30_000;
+const MAX_WAIT: u64 = 600;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobView {
+    pub id: String,
+    pub session_id: String,
+    pub command: String,
+    pub cwd: String,
+    pub status: &'static str,
+    pub exit_code: Option<i64>,
+    pub started_at: i64,
+    pub finished_at: Option<i64>,
+    pub bytes: u64,
+}
+
+struct Job {
+    view: Mutex<JobView>,
+    log: PathBuf,
+    pid: Option<u32>,
+    kill: tokio_util::sync::CancellationToken,
+}
+
+#[derive(Default)]
+pub struct Jobs {
+    all: Mutex<HashMap<String, Arc<Job>>>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn size(path: &PathBuf) -> u64 {
+    std::fs::metadata(path).map(|m| m.len()).unwrap_or(0)
+}
+
+impl Jobs {
+    fn get(&self, id: &str) -> Option<Arc<Job>> {
+        lock(&self.all).get(id.trim()).cloned()
+    }
+
+    fn snapshot(job: &Job) -> JobView {
+        let mut view = lock(&job.view).clone();
+        view.bytes = size(&job.log);
+        view
+    }
+
+    pub fn list(&self, session: &str) -> Vec<JobView> {
+        let mut out: Vec<JobView> = lock(&self.all).values().filter(|j| lock(&j.view).session_id == session).map(|j| Self::snapshot(j)).collect();
+        out.sort_by_key(|j| j.started_at);
+        out
+    }
+
+    pub fn view(&self, id: &str) -> Option<JobView> {
+        self.get(id).map(|j| Self::snapshot(&j))
+    }
+
+    pub fn read(&self, id: &str, since: u64) -> Option<(String, u64, JobView)> {
+        let job = self.get(id)?;
+        let total = size(&job.log);
+        let from = since.min(total);
+        let mut text = String::new();
+        if let Ok(mut file) = std::fs::File::open(&job.log) {
+            let start = from.max(total.saturating_sub((READ_CHARS * 4) as u64));
+            if file.seek(SeekFrom::Start(start)).is_ok() {
+                let mut bytes = Vec::new();
+                let _ = file.take(total - start).read_to_end(&mut bytes);
+                text = String::from_utf8_lossy(&bytes).into_owned();
+            }
+        }
+        let (clipped, _) = crate::tools::text::clip(&text, READ_CHARS);
+        Some((clipped, total, Self::snapshot(&job)))
+    }
+
+    pub fn stop(&self, id: &str) -> bool {
+        let Some(job) = self.get(id) else { return false };
+        let running = lock(&job.view).status == "running";
+        if running {
+            job.kill.cancel();
+        }
+        running
+    }
+
+    pub fn close(&self, session: &str) {
+        let mut all = lock(&self.all);
+        for job in all.values() {
+            let view = lock(&job.view);
+            if view.session_id == session || view.session_id.starts_with(&format!("{session}:")) {
+                job.kill.cancel();
+            }
+        }
+        all.retain(|_, j| lock(&j.view).session_id != session);
+    }
+
+    pub fn close_all(&self) {
+        let mut all = lock(&self.all);
+        for job in all.values() {
+            job.kill.cancel();
+        }
+        all.clear();
+    }
+
+    pub fn start(&self, app: Option<&AppHandle>, session: &str, command: &str, mut cmd: tokio::process::Command, cwd: PathBuf, log_dir: PathBuf) -> Result<JobView, String> {
+        let running = lock(&self.all).values().filter(|j| {
+            let v = lock(&j.view);
+            v.session_id == session && v.status == "running"
+        }).count();
+        if running >= MAX_PER_SESSION {
+            return Err(format!("{MAX_PER_SESSION} background commands are already running in this conversation; stop one with shell_stop first."));
+        }
+        std::fs::create_dir_all(&log_dir).map_err(|e| e.to_string())?;
+        let id = crate::chat::store::new_id()[..12].to_string();
+        let log = log_dir.join(format!("{id}.log"));
+        let file = std::fs::File::create(&log).map_err(|e| e.to_string())?;
+        let err = file.try_clone().map_err(|e| e.to_string())?;
+        cmd.current_dir(&cwd).env("TERM", "dumb").env("PAGER", "cat").env("NO_COLOR", "1").stdin(Stdio::piped()).stdout(Stdio::from(file)).stderr(Stdio::from(err));
+        let mut wrap = CommandWrap::from(cmd);
+        #[cfg(unix)]
+        wrap.wrap(process_wrap::tokio::ProcessGroup::leader());
+        #[cfg(windows)]
+        {
+            wrap.wrap(process_wrap::tokio::CreationFlags(0x0800_0000));
+            wrap.wrap(process_wrap::tokio::JobObject);
+        }
+        wrap.wrap(process_wrap::tokio::KillOnDrop);
+        let mut child: Box<dyn ChildWrapper> = wrap.spawn().map_err(|e| format!("The command could not start: {e}"))?;
+        let pid = child.id();
+        if let Some(pid) = pid {
+            crate::procs::register(pid);
+        }
+        let mut stdin = child.stdin().take().ok_or("The command has no input.")?;
+        let script = command.to_string();
+        let view = JobView { id: id.clone(), session_id: session.to_string(), command: command.to_string(), cwd: cwd.to_string_lossy().into_owned(), status: "running", exit_code: None, started_at: crate::commands::now_ms(), finished_at: None, bytes: 0 };
+        let job = Arc::new(Job { view: Mutex::new(view.clone()), log, pid, kill: tokio_util::sync::CancellationToken::new() });
+        lock(&self.all).insert(id.clone(), Arc::clone(&job));
+        let app = app.cloned();
+        if let Some(app) = &app {
+            let _ = app.emit(EVENT, &view);
+        }
+        tokio::spawn(async move {
+            let _ = stdin.write_all(script.as_bytes()).await;
+            let _ = stdin.write_all(b"\n").await;
+            drop(stdin);
+            let (status, code) = tokio::select! {
+                done = child.wait() => ("exited", done.ok().and_then(|s| s.code()).map(i64::from)),
+                _ = job.kill.cancelled() => ("stopped", None),
+            };
+            let (status, code) = if status == "stopped" {
+                let _ = Box::into_pin(child.kill()).await;
+                (status, code)
+            } else {
+                (status, code)
+            };
+            if let Some(pid) = job.pid {
+                crate::procs::unregister(pid);
+            }
+            let finished = {
+                let mut view = lock(&job.view);
+                view.status = status;
+                view.exit_code = code;
+                view.finished_at = Some(crate::commands::now_ms());
+                view.bytes = size(&job.log);
+                view.clone()
+            };
+            if let Some(app) = &app {
+                let _ = app.emit(EVENT, &finished);
+            }
+        });
+        Ok(view)
+    }
+}
+
+pub fn tools() -> Vec<Tool> {
+    vec![
+        Tool::new(
+            OUTPUT,
+            "Reads what a background command (started with shell_run and background: true) has printed, and whether it is still running. Pass since from the previous call to get only new output, and wait to block up to that many seconds until new output appears or the command ends.",
+            schema(json!({ "type": "object", "properties": {
+                "job_id": { "type": "string" },
+                "since": { "type": "integer", "description": "The offset returned by the previous call; 0 or leave out for everything." },
+                "wait": { "type": "integer", "description": "Seconds to wait for new output or for the command to end, 0 to 600. Default 0." }
+            }, "required": ["job_id"] })),
+        )
+        .with_title(crate::t!("core.computer.tools.shell_output"))
+        .with_annotations(annotations(true, false)),
+        Tool::new(STOP, "Stops a background command and everything it started.", schema(json!({ "type": "object", "properties": { "job_id": { "type": "string" } }, "required": ["job_id"] })))
+            .with_title(crate::t!("core.computer.tools.shell_stop"))
+            .with_annotations(annotations(false, true)),
+    ]
+}
+
+fn owned(ctx: &Ctx<'_>, id: &str) -> Option<JobView> {
+    let view = ctx.machine.jobs.view(id)?;
+    let session = ctx.session()?;
+    (view.session_id == session).then_some(view)
+}
+
+pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+    let id = args.get("job_id").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    if owned(ctx, &id).is_none() {
+        return fail(format!("No background command with id {id} in this conversation."));
+    }
+    match name {
+        STOP => {
+            let stopped = ctx.machine.jobs.stop(&id);
+            ok(json!({ "job_id": id, "stopped": stopped, "note": if stopped { "Stopped." } else { "It had already finished." } }))
+        }
+        _ => {
+            let since = args.get("since").and_then(Value::as_u64).unwrap_or(0);
+            let wait = Duration::from_secs(args.get("wait").and_then(Value::as_u64).unwrap_or(0).min(MAX_WAIT));
+            let cancel = ctx.cancel();
+            let deadline = tokio::time::Instant::now() + wait;
+            loop {
+                let Some((text, offset, view)) = ctx.machine.jobs.read(&id, since) else { return fail("The command is gone.") };
+                let done = view.status != "running";
+                if !text.is_empty() || done || tokio::time::Instant::now() >= deadline || cancel.is_cancelled() {
+                    return ok(json!({ "job_id": id, "status": view.status, "exit_code": view.exit_code, "output": text, "since": offset }));
+                }
+                tokio::time::sleep(Duration::from_millis(300)).await;
+            }
+        }
+    }
+}

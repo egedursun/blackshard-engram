@@ -9,8 +9,15 @@ use crate::user_data::UserData;
 pub const SETTING: &str = "chat.tools";
 pub const MEMORY: &str = "memory";
 pub const DOCUMENTS: &str = "documents";
+pub const ARTIFACTS: &str = "artifacts";
+pub const SYSTEM: &str = "system";
+pub const SCREEN: &str = "screen";
+pub const TASKS: &str = "tasks";
+pub const TRIGGERS: &str = "triggers";
+pub const AGENTS: &str = "agents";
 pub const WEB: &str = "web";
-pub const BUILTINS: [&str; 3] = [MEMORY, DOCUMENTS, WEB];
+pub const CONVERSATION: &str = "conversation";
+pub const BUILTINS: [&str; 10] = [MEMORY, DOCUMENTS, ARTIFACTS, CONVERSATION, TASKS, TRIGGERS, AGENTS, SYSTEM, SCREEN, WEB];
 const MAX_SERVERS: usize = 40;
 const MAX_PAIRS: usize = 32;
 
@@ -90,9 +97,16 @@ fn builtin_entry(id: &str) -> ServerEntry {
         name: match id {
             MEMORY => crate::t!("core.registry.memory_name"),
             DOCUMENTS => crate::t!("core.registry.documents_name"),
+            ARTIFACTS => crate::t!("core.registry.artifacts_name"),
+            SYSTEM => crate::t!("core.registry.system_name"),
+            SCREEN => crate::t!("core.registry.screen_name"),
+            CONVERSATION => crate::t!("core.registry.conversation_name"),
+            TASKS => crate::t!("core.registry.tasks_name"),
+            TRIGGERS => crate::t!("core.registry.triggers_name"),
+            AGENTS => crate::t!("core.registry.agents_name"),
             _ => "Web".into(),
         },
-        enabled: true,
+        enabled: !matches!(id, SYSTEM | SCREEN),
         transport: Transport::Builtin,
         disabled_tools: Vec::new(),
         env_keys: Vec::new(),
@@ -129,6 +143,10 @@ pub fn find(data: &UserData, id: &str) -> AppResult<ServerEntry> {
     load(data)?.into_iter().find(|e| e.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.registry.server_not_found")))
 }
 
+pub fn conversation_tool_on(data: &UserData, tool: &str) -> bool {
+    builtin_tool_on(data, CONVERSATION, tool)
+}
+
 fn builtin_tool_on(data: &UserData, id: &str, tool: &str) -> bool {
     load(data).ok().and_then(|list| list.into_iter().find(|e| e.id == id)).map(|e| e.enabled && e.tool_enabled(tool)).unwrap_or(true)
 }
@@ -139,6 +157,14 @@ pub fn documents_enabled(data: &UserData) -> bool {
 
 pub fn images_enabled(data: &UserData) -> bool {
     builtin_tool_on(data, DOCUMENTS, "image_view")
+}
+
+pub fn artifacts_enabled(data: &UserData) -> bool {
+    builtin_tool_on(data, ARTIFACTS, "artifact_create")
+}
+
+pub fn enabled(data: &UserData, id: &str) -> bool {
+    load(data).ok().and_then(|list| list.into_iter().find(|e| e.id == id)).map(|e| e.enabled).unwrap_or(false)
 }
 
 pub fn agent_memory_enabled(data: &UserData) -> bool {

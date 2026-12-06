@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, useState } from "react";
-import { Loader2, Pencil, Trash2, UserRound } from "lucide-react";
+import { Hand, Loader2, Pencil, Trash2, UserRound } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatSession } from "@/lib/api";
@@ -14,6 +14,7 @@ const SessionItem = memo(function SessionItem({
   session,
   active,
   running,
+  waiting,
   onSelect,
   onRename,
   onSpeaker,
@@ -22,6 +23,7 @@ const SessionItem = memo(function SessionItem({
   session: ChatSession;
   active: boolean;
   running: boolean;
+  waiting: boolean;
   onSelect: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onSpeaker: (id: string, speaker: string | null) => void;
@@ -93,7 +95,7 @@ const SessionItem = memo(function SessionItem({
             aria-current={active ? "true" : undefined}
           >
             <span className="flex items-center gap-1.5">
-              {running && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" />}
+              {waiting ? <Hand className="size-3 shrink-0 text-brand-lavender" aria-label={t.chat.approvals.waiting(1)} /> : running && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" />}
               <span className="truncate text-[13.5px] font-medium text-foreground/90">{shown}</span>
             </span>
             <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{session.preview ?? P.noMessagesYet}</span>
@@ -130,6 +132,7 @@ export function SessionList({
   query,
   activeId,
   isRunning,
+  isWaiting,
   onSelect,
   onRename,
   onSpeaker,
@@ -139,6 +142,7 @@ export function SessionList({
   query: string;
   activeId: string | null;
   isRunning: (id: string) => boolean;
+  isWaiting: (id: string) => boolean;
   onSelect: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onSpeaker: (id: string, speaker: string | null) => void;
@@ -165,7 +169,7 @@ export function SessionList({
               <p className="px-2 pb-1 text-[11px] font-medium text-muted-foreground/80">{label}</p>
               <ul className="space-y-0.5">
                 {items.map((s) => (
-                  <SessionItem key={s.id} session={s} active={s.id === activeId} running={isRunning(s.id)} onSelect={onSelect} onRename={onRename} onSpeaker={onSpeaker} onDelete={onDelete} />
+                  <SessionItem key={s.id} session={s} active={s.id === activeId} running={isRunning(s.id)} waiting={isWaiting(s.id)} onSelect={onSelect} onRename={onRename} onSpeaker={onSpeaker} onDelete={onDelete} />
                 ))}
               </ul>
             </section>

@@ -2,6 +2,7 @@ export const shell = {
   nav: {
     overview: "Genel",
     chat: "Sohbet",
+    automation: "Görevler",
     questions: "Sorular",
     memories: "Anılar",
     experiences: "Yaşantılar",
@@ -10,6 +11,11 @@ export const shell = {
     voice: "Ses",
     face: "Yüz",
     account: "Hesap",
+  },
+  engram: {
+    label: "Engram",
+    hint: "Bu sayfalar Engram'ını oluşturur: dijital ikizin seni buradaki kayıtlardan tanır, doldurdukça sana daha çok benzer. Tıklayınca beynini gösterir.",
+    filled: (p: string) => `${p} dolu`,
   },
   navLabel: "Ana gezinme",
   whatIs: "BlackShard nedir?",

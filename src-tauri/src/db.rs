@@ -566,6 +566,145 @@ const MIGRATIONS: &[(i64, &str)] = &[
     );
     ",
 ),
+(
+    23,
+    "
+    CREATE TABLE artifacts (
+        id           TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        session_id   TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker      TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key  TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source       TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp')),
+        kind         TEXT    NOT NULL CHECK (kind IN ('document', 'code', 'html', 'svg')),
+        language     TEXT    CHECK (language IS NULL OR length(language) BETWEEN 1 AND 40),
+        title        TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+        version      INTEGER NOT NULL CHECK (version >= 1),
+        chars        INTEGER NOT NULL DEFAULT 0 CHECK (chars >= 0),
+        lines        INTEGER NOT NULL DEFAULT 0 CHECK (lines >= 0),
+        created_at   INTEGER NOT NULL,
+        updated_at   INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    CREATE INDEX idx_artifacts_updated ON artifacts(updated_at);
+    CREATE INDEX idx_artifacts_session ON artifacts(session_id);
+    CREATE TABLE artifact_versions (
+        artifact_id  TEXT    NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE,
+        version      INTEGER NOT NULL CHECK (version >= 1),
+        content      BLOB    NOT NULL,
+        op           TEXT    NOT NULL CHECK (op IN ('create', 'rewrite', 'replace', 'insert', 'edit', 'restore')),
+        message_id   TEXT,
+        created_at   INTEGER NOT NULL,
+        PRIMARY KEY (artifact_id, version)
+    );
+    CREATE INDEX idx_artifact_versions_message ON artifact_versions(message_id);
+    ",
+),
+(
+    24,
+    "
+    CREATE TABLE agent_tasks (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        title       TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+        details     TEXT    NOT NULL DEFAULT '',
+        status      TEXT    NOT NULL CHECK (status IN ('open', 'in_progress', 'done', 'cancelled')),
+        due         TEXT    CHECK (due IS NULL OR length(due) IN (10, 16)),
+        session_id  TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker     TEXT,
+        speaker_key TEXT,
+        source      TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp')),
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    CREATE INDEX idx_agent_tasks_status ON agent_tasks(status, updated_at);
+    CREATE TABLE agent_task_notes (
+        task_id     TEXT    NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,
+        seq         INTEGER NOT NULL,
+        text        TEXT    NOT NULL CHECK (length(text) >= 1),
+        created_at  INTEGER NOT NULL,
+        PRIMARY KEY (task_id, seq)
+    );
+    CREATE TABLE agent_triggers (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        name        TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+        kind        TEXT    NOT NULL CHECK (kind IN ('at', 'cron', 'webhook', 'folder')),
+        spec        TEXT    NOT NULL,
+        prompt      TEXT    NOT NULL CHECK (length(prompt) >= 1),
+        enabled     INTEGER NOT NULL DEFAULT 1,
+        token       TEXT    NOT NULL,
+        session_id  TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker     TEXT,
+        speaker_key TEXT,
+        next_run_at INTEGER,
+        last_run_at INTEGER,
+        last_status TEXT    CHECK (last_status IS NULL OR last_status IN ('running', 'done', 'error', 'skipped')),
+        last_error  TEXT,
+        runs        INTEGER NOT NULL DEFAULT 0,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    CREATE INDEX idx_agent_triggers_next ON agent_triggers(enabled, next_run_at);
+    ",
+),
+(
+    25,
+    "
+    CREATE TABLE agent_trigger_runs (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        trigger_id  TEXT    NOT NULL REFERENCES agent_triggers(id) ON DELETE CASCADE,
+        reason      TEXT    NOT NULL CHECK (reason IN ('schedule', 'missed', 'manual', 'webhook', 'folder')),
+        status      TEXT    NOT NULL CHECK (status IN ('running', 'done', 'error', 'skipped')),
+        error       TEXT,
+        session_id  TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        due_at      INTEGER,
+        started_at  INTEGER NOT NULL,
+        finished_at INTEGER
+    );
+    CREATE INDEX idx_agent_trigger_runs ON agent_trigger_runs(trigger_id, started_at);
+    CREATE TABLE agent_helper_runs (
+        run_id      TEXT    NOT NULL,
+        idx         INTEGER NOT NULL CHECK (idx >= 0),
+        session_id  TEXT    NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+        title       TEXT    NOT NULL,
+        prompt      TEXT    NOT NULL,
+        status      TEXT    NOT NULL CHECK (status IN ('running', 'done', 'error', 'stopped')),
+        steps       INTEGER NOT NULL DEFAULT 0,
+        tool        TEXT,
+        blocks      TEXT    NOT NULL DEFAULT '[]',
+        report      TEXT,
+        engine      TEXT,
+        delivered   INTEGER NOT NULL DEFAULT 0,
+        started_at  INTEGER NOT NULL,
+        finished_at INTEGER,
+        PRIMARY KEY (run_id, idx)
+    );
+    CREATE INDEX idx_agent_helper_runs_session ON agent_helper_runs(session_id, started_at);
+    CREATE TABLE agent_file_checkpoints (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id  TEXT    NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+        path        TEXT    NOT NULL,
+        existed     INTEGER NOT NULL CHECK (existed IN (0, 1)),
+        content     BLOB,
+        created_at  INTEGER NOT NULL
+    );
+    CREATE INDEX idx_agent_file_checkpoints ON agent_file_checkpoints(session_id, created_at);
+    ",
+),
+(
+    26,
+    "
+    CREATE TABLE face_clone_v2 (
+        id            INTEGER PRIMARY KEY CHECK (id = 1),
+        source_kind   TEXT    NOT NULL CHECK (source_kind IN ('camera', 'upload', 'profile')),
+        generation_ms INTEGER NOT NULL CHECK (generation_ms >= 0),
+        created_at    INTEGER NOT NULL
+    );
+    INSERT INTO face_clone_v2 (id, source_kind, generation_ms, created_at) SELECT id, source_kind, generation_ms, created_at FROM face_clone;
+    DROP TABLE face_clone;
+    ALTER TABLE face_clone_v2 RENAME TO face_clone;
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
@@ -1132,6 +1271,25 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("bs-db-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&dir).unwrap();
         (open(&dir.join("t.db")).unwrap(), dir)
+    }
+
+    #[test]
+    fn a_face_clone_from_the_profile_photo_is_stored_and_an_older_clone_survives_the_upgrade() {
+        let dir = std::env::temp_dir().join(format!("bs-db-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let conn = connect(&dir.join("t.db")).unwrap();
+        let before = MIGRATIONS.iter().position(|m| m.0 == 26).unwrap();
+        migrate(&conn, &MIGRATIONS[..before]).unwrap();
+        crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "camera".into(), generation_ms: 61_000, created_at: 7 }).unwrap();
+        assert!(crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "profile".into(), generation_ms: 1, created_at: 8 }).is_err());
+        migrate(&conn, MIGRATIONS).unwrap();
+        let kept = crate::face::get_clone(&conn).unwrap().unwrap();
+        assert_eq!((kept.source_kind.as_str(), kept.generation_ms, kept.created_at), ("camera", 61_000, 7));
+        crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "profile".into(), generation_ms: 58_000, created_at: 9 }).unwrap();
+        assert_eq!(crate::face::get_clone(&conn).unwrap().map(|r| r.source_kind), Some("profile".into()));
+        assert!(crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "elsewhere".into(), generation_ms: 1, created_at: 10 }).is_err());
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ClipboardPaste, FolderOpen, Loader2, RotateCcw, SlidersHorizontal, Waves } from "lucide-react";
+import { AlertTriangle, ChevronDown, ClipboardPaste, FolderOpen, Loader2, RotateCcw, SlidersHorizontal, Waves } from "lucide-react";
 
-import { api, toBackendError, type Experience, type Photo, type PickedFile, type Profile } from "@/lib/api";
+import { api, toBackendError, type Experience, type Photo, type Profile } from "@/lib/api";
+import { closeImport, leaveImport, openFiles, openPaste, showImport, takeImported, useExperienceImport, type ImportSession } from "@/lib/experience-import";
 import { durationLabel, experienceMonth, experienceShortDate, experienceWeekday, speakerName, todayIso, useExperiences } from "@/lib/experiences";
 import { formatInteger } from "@/lib/format";
 import { locale, t } from "@/i18n";
@@ -21,7 +22,6 @@ import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 
-type Mode = { type: "view" } | { type: "files"; files: PickedFile[] } | { type: "paste" };
 
 type SortKey = "newest" | "oldest" | "added" | "longest";
 type KindKey = "" | "audio" | "text";
@@ -59,6 +59,31 @@ function size(e: Experience): number {
   return e.source === "audio" ? e.durationMs : e.wordCount * 400;
 }
 
+function ImportStatus({ session }: { session: ImportSession }) {
+  const copy = t.experiences.page;
+  const running = session.kind === "files" ? session.running : session.saving;
+  const label =
+    session.kind === "paste"
+      ? copy.pasteDraft
+      : session.running
+        ? copy.importRunning(session.rows.filter((r) => r.state === "done" || r.state === "error").length, session.rows.filter((r) => !r.error).length)
+        : session.failed > 0
+          ? copy.importFailed(session.failed)
+          : copy.importWaiting;
+  const Icon = running ? Loader2 : session.kind === "paste" ? ClipboardPaste : AlertTriangle;
+  return (
+    <button
+      type="button"
+      onClick={showImport}
+      className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl bg-brand-violet/[0.06] px-3 py-2.5 text-left outline-none ring-1 ring-inset ring-brand-violet/25 transition-colors hover:bg-brand-violet/[0.1] focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Icon className={cn("size-4 shrink-0", running ? "animate-spin text-brand-cyan" : session.kind === "files" && session.failed > 0 ? "text-warning" : "text-brand-lavender")} />
+      <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/90 tabular-nums">{label}</span>
+      <span className="shrink-0 text-[12px] font-medium text-brand-lavender">{copy.importShow}</span>
+    </button>
+  );
+}
+
 interface Props {
   profile: Profile;
   photos: Photo[];
@@ -74,7 +99,9 @@ export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPh
   const items = useMemo(() => (state.items ?? []).filter((e) => !removed.has(e.id)), [state.items, removed]);
   const listRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profile.id}.experiences`);
   const [selectedId, setSelectedId] = usePersistentState<string>(`blackshard.experiences.selected.${profile.id}`, "", (v): v is string => typeof v === "string");
-  const [mode, setMode] = useState<Mode>({ type: "view" });
+  const importing = useExperienceImport();
+  const session = importing.session?.shown ? importing.session : null;
+  const background = importing.session && !importing.session.shown ? importing.session : null;
   const [view, setView] = usePersistentState<ViewState>(`blackshard.experiences.view.${profile.id}`, DEFAULT_VIEW, isView);
   const query = view.query;
   const patchView = (patch: Partial<ViewState>) => setView({ ...view, ...patch });
@@ -86,7 +113,7 @@ export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPh
   useEffect(() => {
     if (initialId) {
       setSelectedId(initialId);
-      setMode({ type: "view" });
+      leaveImport();
     }
   }, [initialId, setSelectedId]);
 
@@ -146,7 +173,7 @@ export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPh
   const filterCount = (view.from || view.to ? 1 : 0) + (view.person ? 1 : 0) + (view.kind ? 1 : 0);
   const filtersActive = query.trim() !== "" || filterCount > 0;
   const [filtersOpen, setFiltersOpen] = useState(filterCount > 0);
-  const paged = usePaged(filtered, PAGE_SIZE, mode.type === "view" ? filtered.findIndex((e) => e.id === selectedId) : -1, JSON.stringify(view));
+  const paged = usePaged(filtered, PAGE_SIZE, !session ? filtered.findIndex((e) => e.id === selectedId) : -1, JSON.stringify(view));
   const grouped = view.sort === "newest" || view.sort === "oldest";
 
   const groups = useMemo(() => {
@@ -167,7 +194,7 @@ export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPh
   const select = useCallback(
     (id: string) => {
       setSelectedId(id);
-      setMode({ type: "view" });
+      leaveImport();
     },
     [setSelectedId],
   );
@@ -188,7 +215,7 @@ export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPh
     setPickError(null);
     try {
       const files = await api.experiencePickFiles();
-      if (files.length > 0) setMode({ type: "files", files });
+      if (files.length > 0) openFiles(files, knownSources);
     } catch (err) {
       setPickError(toBackendError(err).message);
     } finally {
@@ -196,11 +223,19 @@ export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPh
     }
   }
 
-  const finishImport = async (ids: string[]) => {
-    await state.refresh();
-    if (ids[0]) setSelectedId(ids[0]);
-    setMode({ type: "view" });
-  };
+  const finishImport = useCallback(
+    async (ids: string[]) => {
+      closeImport();
+      await refresh();
+      if (ids[0]) setSelectedId(ids[0]);
+    },
+    [refresh, setSelectedId],
+  );
+
+  useEffect(() => {
+    const ids = importing.imported ? takeImported() : null;
+    if (ids) void finishImport(ids);
+  }, [importing.imported, finishImport]);
 
   const today = todayIso();
 
@@ -210,18 +245,19 @@ export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPh
     <SplitPage
       title={t.experiences.page.title}
       description={t.experiences.page.description}
-      mainKey={mode.type === "view" ? `view-${selectedId}` : mode.type}
+      mainKey={session ? session.kind : `view-${selectedId}`}
       aside={
         <>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <Button onClick={() => void pick()} disabled={picking} variant={items.length === 0 ? "secondary" : "default"} className="justify-start">
               {picking ? <Loader2 className="animate-spin" /> : <FolderOpen />} {t.experiences.page.import}
             </Button>
-            <Button variant="outline" size="icon" onClick={() => setMode({ type: "paste" })} aria-label={t.experiences.page.pasteAria} title={t.experiences.page.pasteTitle}>
+            <Button variant="outline" size="icon" onClick={openPaste} aria-label={t.experiences.page.pasteAria} title={t.experiences.page.pasteTitle}>
               <ClipboardPaste />
             </Button>
           </div>
           {pickError && items.length > 0 && <p className="text-[12px] text-destructive">{pickError}</p>}
+          {background && <ImportStatus session={background} />}
 
           <div className="space-y-2.5">
             <SearchField value={query} onChange={(v) => patchView({ query: v })} placeholder={t.experiences.page.searchPlaceholder} label={t.experiences.page.searchLabel} />
@@ -316,7 +352,7 @@ export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPh
                     <ul className="flex flex-col gap-0.5">
                       {g.items.map((e) => (
                         <li key={e.id}>
-                          <ExperienceListItem experience={e} progress={state.progress.get(e.id)} active={mode.type === "view" && e.id === selectedId} onSelect={select} />
+                          <ExperienceListItem experience={e} progress={state.progress.get(e.id)} active={!session && e.id === selectedId} onSelect={select} />
                         </li>
                       ))}
                     </ul>
@@ -341,10 +377,10 @@ export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPh
         </>
       }
     >
-      {mode.type === "files" ? (
-        <FileImport files={mode.files} knownSources={knownSources} birthDate={profile.birthDate} onBack={() => setMode({ type: "view" })} onDone={(ids) => void finishImport(ids)} />
-      ) : mode.type === "paste" ? (
-        <PasteImport birthDate={profile.birthDate} onBack={() => setMode({ type: "view" })} onDone={(id) => void finishImport([id])} />
+      {session?.kind === "files" ? (
+        <FileImport session={session} birthDate={profile.birthDate} onBack={closeImport} onDone={(ids) => void finishImport(ids)} />
+      ) : session?.kind === "paste" ? (
+        <PasteImport session={session} birthDate={profile.birthDate} onBack={closeImport} />
       ) : selected ? (
         <ExperienceView
           key={selected.id}
@@ -359,7 +395,7 @@ export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPh
           onPhotoRemoved={onPhotoRemoved}
         />
       ) : loaded ? (
-        <ExperienceEmptyState onFiles={() => void pick()} onPaste={() => setMode({ type: "paste" })} busy={picking} error={pickError} />
+        <ExperienceEmptyState onFiles={() => void pick()} onPaste={openPaste} busy={picking} error={pickError} />
       ) : null}
     </SplitPage>
   );

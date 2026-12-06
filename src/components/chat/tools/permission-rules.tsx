@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Ban, FilePen, FileSearch, Plus, ShieldCheck, SquareTerminal, X, type LucideIcon } from "lucide-react";
+
+import { t } from "@/i18n";
+import { api, toBackendError, type Permissions, type RuleKind } from "@/lib/api";
+import { formatInteger } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/chat/shared";
+import { Button } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
+import { SearchField } from "@/components/ui/search-field";
+
+const PAGE = 8;
+const KIND_ICON: Record<RuleKind, LucideIcon> = { shell: SquareTerminal, read: FileSearch, write: FilePen, app: ShieldCheck };
+
+type Tone = "allow" | "block";
+
+const TONE: Record<Tone, { badge: string; row: string; card: string }> = {
+  allow: {
+    badge: "bg-success/10 text-success ring-success/25",
+    row: "text-success",
+    card: "ring-success/20",
+  },
+  block: {
+    badge: "bg-destructive/10 text-destructive ring-destructive/25",
+    row: "text-destructive/85",
+    card: "ring-destructive/20",
+  },
+};
+
+type Item = { key: string; label: string; tag?: string; icon?: LucideIcon; mono?: boolean };
+
+function usePermissions() {
+  const [data, setData] = useState<Permissions | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const run = useCallback((fn: () => Promise<Permissions>) => {
+    fn()
+      .then((next) => {
+        setData(next);
+        setError(null);
+      })
+      .catch((err) => setError(toBackendError(err).message));
+  }, []);
+  useEffect(() => run(api.permissions), [run]);
+  return { data, error, run };
+}
+
+function AddRow({ placeholder, label, mono, onAdd }: { placeholder: string; label: string; mono?: boolean; onAdd: (value: string) => void }) {
+  const [value, setValue] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const clean = value.trim();
+    if (!clean) return;
+    onAdd(clean);
+    setValue("");
+  };
+  return (
+    <form onSubmit={submit} className="flex items-center gap-2 border-t border-border/50 px-3 py-2.5">
+      <input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        spellCheck={false}
+        className={cn(
+          "h-8 min-w-0 flex-1 rounded-md bg-background/70 px-2.5 text-[12.5px] text-foreground ring-1 ring-inset ring-border/60 outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          mono && "font-mono text-[12px]",
+        )}
+      />
+      <Button size="sm" variant="outline" type="submit" disabled={!value.trim()}>
+        <Plus /> {label}
+      </Button>
+    </form>
+  );
+}
+
+function RuleCard({
+  tone,
+  icon: Icon,
+  title,
+  hint,
+  items,
+  empty,
+  search,
+  noMatch,
+  removeLabel,
+  onRemove,
+  add,
+  footer,
+}: {
+  tone: Tone;
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  items: Item[];
+  empty: string;
+  search: string;
+  noMatch: string;
+  removeLabel: string;
+  onRemove: (key: string) => void;
+  add: { placeholder: string; label: string; mono?: boolean; onAdd: (value: string) => void };
+  footer?: React.ReactNode;
+}) {
+  const style = TONE[tone];
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const shown = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase();
+    return q ? items.filter((i) => i.label.toLocaleLowerCase().includes(q) || i.tag?.toLocaleLowerCase().includes(q)) : items;
+  }, [items, query]);
+  const pageCount = Math.max(1, Math.ceil(shown.length / PAGE));
+  const current = Math.min(page, pageCount);
+  const visible = shown.slice((current - 1) * PAGE, current * PAGE);
+
+  useEffect(() => setPage(1), [query]);
+
+  return (
+    <section className={cn("overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset", style.card)} aria-label={title}>
+      <header className="flex items-start gap-3 px-3.5 pt-3 pb-2.5">
+        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset", style.badge)}>
+          <Icon className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h4 className="text-[13px] font-semibold text-foreground">{title}</h4>
+            <span className={cn("rounded-full px-1.5 py-px text-[10.5px] font-medium tabular-nums ring-1 ring-inset", style.badge)}>{formatInteger(items.length)}</span>
+          </div>
+          <p className="mt-0.5 text-[11.5px] leading-5 text-muted-foreground">{hint}</p>
+        </div>
+      </header>
+      {items.length > 0 && (
+        <div className="px-3 pb-2">
+          <SearchField value={query} onChange={setQuery} placeholder={search} label={search} inputClassName="h-8 text-[12.5px]" />
+        </div>
+      )}
+      {items.length === 0 ? (
+        <p className="mx-3 mb-3 rounded-lg bg-background/40 px-3 py-3 text-center text-[12px] text-muted-foreground ring-1 ring-inset ring-border/40">{empty}</p>
+      ) : shown.length === 0 ? (
+        <p className="mx-3 mb-3 rounded-lg bg-background/40 px-3 py-3 text-center text-[12px] text-muted-foreground ring-1 ring-inset ring-border/40">{noMatch}</p>
+      ) : (
+        <ul className="mx-3 mb-2 divide-y divide-border/40 overflow-hidden rounded-lg bg-background/50 ring-1 ring-inset ring-border/50">
+          {visible.map((item) => {
+            const RowIcon = item.icon ?? Icon;
+            return (
+              <li key={item.key} className="group flex h-9 items-center gap-2.5 pr-1 pl-3">
+                <RowIcon className={cn("size-3.5 shrink-0", style.row)} />
+                <span className={cn("min-w-0 flex-1 truncate text-[12.5px] text-foreground/90", item.mono && "font-mono text-[12px]")} title={item.label}>
+                  {item.label}
+                </span>
+                {item.tag && <span className="shrink-0 rounded-md bg-accent/60 px-1.5 py-px text-[10.5px] text-muted-foreground">{item.tag}</span>}
+                <button
+                  type="button"
+                  aria-label={`${removeLabel}: ${item.label}`}
+                  title={removeLabel}
+                  onClick={() => onRemove(item.key)}
+                  className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-60 outline-none transition-opacity group-hover:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {pageCount > 1 && <Pagination page={current} pageCount={pageCount} onPageChange={setPage} className="mb-2 scale-90" />}
+      <AddRow {...add} />
+      {footer && <div className="border-t border-border/50 px-3.5 py-2">{footer}</div>}
+    </section>
+  );
+}
+
+export function CommandRules() {
+  const L = t.chat.tools.rules;
+  const { data, error, run } = usePermissions();
+  const items: Item[] = (data?.rules.filter((r) => r.kind !== "app") ?? []).map((rule) => ({ key: rule.id, label: rule.pattern, tag: L.kinds[rule.kind], icon: KIND_ICON[rule.kind], mono: true }));
+  return (
+    <div className="space-y-2">
+      <RuleCard
+        tone="allow"
+        icon={ShieldCheck}
+        title={L.title}
+        hint={L.hint}
+        items={items}
+        empty={L.empty}
+        search={L.search}
+        noMatch={L.noMatch}
+        removeLabel={L.remove}
+        onRemove={(id) => run(() => api.permissionRuleRemove(id))}
+        add={{ placeholder: L.placeholder, label: L.add, mono: true, onAdd: (pattern) => run(() => api.permissionRuleAdd("shell", pattern)) }}
+      />
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </div>
+  );
+}
+
+export function AppRules() {
+  const L = t.chat.tools.apps;
+  const { data, error, run } = usePermissions();
+  const allowed: Item[] = (data?.rules.filter((r) => r.kind === "app") ?? []).map((rule) => ({ key: rule.id, label: rule.pattern }));
+  const blocked = data?.apps.blocked ?? [];
+  const missingDefaults = data ? data.blockedDefault.filter((d) => !blocked.some((b) => b.toLowerCase() === d.toLowerCase())) : [];
+  return (
+    <div className="space-y-2.5">
+      <RuleCard
+        tone="allow"
+        icon={ShieldCheck}
+        title={L.allowedTitle}
+        hint={L.allowedHint}
+        items={allowed}
+        empty={L.allowedEmpty}
+        search={L.searchAllowed}
+        noMatch={L.noMatch}
+        removeLabel={L.remove}
+        onRemove={(id) => run(() => api.permissionRuleRemove(id))}
+        add={{ placeholder: L.appPlaceholder, label: L.allow, onAdd: (name) => run(() => api.permissionRuleAdd("app", name)) }}
+      />
+      <RuleCard
+        tone="block"
+        icon={Ban}
+        title={L.blockedTitle}
+        hint={L.blockedHint}
+        items={blocked.map((name) => ({ key: name, label: name }))}
+        empty={L.blockedEmpty}
+        search={L.searchBlocked}
+        noMatch={L.noMatch}
+        removeLabel={L.unblock}
+        onRemove={(name) => run(() => api.blockedAppsSave(blocked.filter((b) => b !== name)))}
+        add={{ placeholder: L.appPlaceholder, label: L.block, onAdd: (name) => run(() => api.blockedAppsSave([...blocked, name])) }}
+        footer={
+          missingDefaults.length > 0 ? (
+            <button type="button" onClick={() => run(() => api.blockedAppsSave([...blocked, ...missingDefaults]))} className="cursor-pointer text-[11.5px] text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:underline">
+              {L.restoreDefaults(missingDefaults.length)}
+            </button>
+          ) : undefined
+        }
+      />
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </div>
+  );
+}

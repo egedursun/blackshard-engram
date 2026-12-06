@@ -4,7 +4,7 @@ import { AlertTriangle, Check, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Tr
 import { locale, t } from "@/i18n";
 import { toBackendError, type ServeKey, type ServeKeyLimits, type ServeMcpMode, type ServeStatus } from "@/lib/api";
 import { formatInteger, formatRelative } from "@/lib/format";
-import { highlight, type TokenKind } from "@/lib/highlight";
+import { HighlightedCode } from "@/components/chat/highlighted-code";
 import type { ServeState } from "@/lib/use-serve";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -23,15 +23,7 @@ const VALIDITY = { d7: 7, d30: 30, d60: 60, d90: 90, y1: 365, never: 0 } as cons
 type Validity = keyof typeof VALIDITY;
 const DEFAULT_VALIDITY: Validity = "d90";
 
-const TOKEN_CLASS: Record<TokenKind, string> = {
-  keyword: "text-brand-violet",
-  string: "text-brand-cyan",
-  property: "text-brand-pink",
-  function: "text-brand-lavender",
-  number: "text-brand-pink",
-  punct: "text-muted-foreground",
-  plain: "text-foreground/90",
-};
+const SNIPPET_LANG: Record<OpenAiSnippet | McpClient, string> = { curl: "bash", python: "python", javascript: "javascript", claudeCode: "bash", claudeDesktop: "json", cursor: "json", vscode: "json", codex: "toml" };
 
 type UsageKind = "openai" | "mcp";
 type OpenAiSnippet = "curl" | "python" | "javascript";
@@ -152,16 +144,11 @@ function mcpSnippet(client: McpClient, name: string, url: string, key: string, e
   return [`[mcp_servers.${name}]`, `command = ${q(executable)}`, 'args = ["mcp"]', "", `[mcp_servers.${name}.env]`, `BLACKSHARD_API_KEY = ${q(key)}`, `BLACKSHARD_MCP_URL = ${q(url)}`].join("\n");
 }
 
-function Code({ code }: { code: string }) {
-  const tokens = useMemo(() => highlight(code), [code]);
+function Code({ code, lang }: { code: string; lang: string }) {
   return (
     <pre className="overflow-x-auto px-3.5 py-3 font-mono text-[11.5px] leading-[1.7] text-foreground/90 scrollbar-thin">
       <code>
-        {tokens.map((token, i) => (
-          <span key={i} className={TOKEN_CLASS[token.kind]}>
-            {token.text}
-          </span>
-        ))}
+        <HighlightedCode code={code} lang={lang} />
       </code>
     </pre>
   );
@@ -627,7 +614,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
               <p className="min-w-0 flex-1 py-1 text-[12px] leading-5 text-muted-foreground">{usage === "openai" ? L.openaiClients[snippet] : L.mcpClients[client].hint}</p>
               <CopyButton text={code} />
             </div>
-            <Code code={code} />
+            <Code code={code} lang={SNIPPET_LANG[usage === "openai" ? snippet : client]} />
           </div>
           {!serviceOn && <p className="text-[12px] text-warning">{L.serviceOff[usage]}</p>}
         </div>

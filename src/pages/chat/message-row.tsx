@@ -1,25 +1,88 @@
-import { memo, useMemo } from "react";
-import { AlertCircle, FileText, Link2, Loader2, Pause, RotateCcw, Settings2, Volume2 } from "lucide-react";
+import { memo, useMemo, useState } from "react";
+import { AlarmClock, AlertCircle, ChevronDown, FileText, Globe, Link2, Loader2, MessageSquareOff, Pause, PenLine, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
 
 import { locale, t } from "@/i18n";
-import { fileUrl, type ChatMessage, type Photo } from "@/lib/api";
+import { fileUrl, type ChatMessage, type ChatNoteBlock, type ChatToolBlock, type HelperView, type Photo } from "@/lib/api";
 import { formatInteger } from "@/lib/format";
 import type { ToolLabel } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
 import type { SettingsTab } from "@/components/chat/settings/chat-settings-dialog";
-import { Markdown } from "@/components/chat/markdown";
+import { Markdown, domainOf, sourceKey } from "@/components/chat/markdown";
+import { openSafe } from "@/components/chat/links";
+import { fetched, webHits } from "@/components/chat/trace/tool-results";
 import { ResearchTrace } from "@/components/chat/trace/research-trace";
-import { ShardAvatar } from "@/components/icons";
+import { ArtifactCard } from "@/components/chat/artifacts/artifact-card";
+import { AgentRunCard } from "@/components/chat/agent-run";
+import { AskedCard } from "@/components/chat/question-bar";
+import { ProfileAvatar } from "@/components/profile-avatar";
 import { Button } from "@/components/ui/button";
 import { CopyButton, IconButton } from "./controls";
-import { clock, errorAction, messageText, segment } from "./helpers";
+import { artifactsIn, clock, errorAction, messageText, segment, type MessageArtifact } from "./helpers";
 import type { SpeechPhase } from "./use-speech";
 
-export const UserMessage = memo(function UserMessage({ message }: { message: ChatMessage }) {
+function traced(blocks: (ChatToolBlock | ChatNoteBlock)[]) {
+  return blocks.filter((b) => !(b.type === "tool" && b.name === "ask_user" && b.status !== "running"));
+}
+
+function HelpersOrigin({ count, text }: { count: number; text: string }) {
+  const [open, setOpen] = useState(false);
+  const reports = text.replace(/^\([^)]*\)\s*/, "");
+  return (
+    <div className="flex w-full max-w-[80%] flex-col items-end gap-1.5">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex cursor-pointer items-center gap-1.5 rounded-full bg-brand-pink/10 px-2.5 py-1 text-[11.5px] font-medium text-brand-pink ring-1 ring-inset ring-brand-pink/25 outline-none transition-colors hover:bg-brand-pink/15 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Users className="size-3.5 shrink-0" />
+        <span className="truncate">{t.chat.originHelpers(count)}</span>
+        <span className="text-brand-pink/70">· {open ? t.chat.hideReports : t.chat.showReports}</span>
+        <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="w-full rounded-xl bg-background/40 px-4 py-3 ring-1 ring-inset ring-border/60">
+          <Markdown text={reports} className="text-[13.5px] leading-[1.65]" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, canRewind, onRewind }: { message: ChatMessage; onOpenArtifact: (id: string) => void; canRewind: boolean; onRewind: (message: ChatMessage) => void }) {
   const text = messageText(message);
   const attachments = message.content.attachments ?? [];
+  const focus = message.content.artifact;
+  const origin = message.content.origin;
+  if (origin?.kind === "helpers") {
+    return (
+      <li className="group flex flex-col items-end gap-1.5">
+        <HelpersOrigin count={origin.titles.length} text={text} />
+      </li>
+    );
+  }
   return (
     <li className="group flex flex-col items-end gap-1.5">
+      {origin?.kind === "trigger" && (
+        <span className="flex max-w-[80%] items-center gap-1.5 rounded-full bg-brand-pink/10 px-2.5 py-1 text-[11.5px] font-medium text-brand-pink ring-1 ring-inset ring-brand-pink/25">
+          <AlarmClock className="size-3.5 shrink-0" />
+          <span className="truncate">{t.chat.origin(origin.name)}</span>
+        </span>
+      )}
+      {focus && (
+        <button
+          type="button"
+          onClick={() => onOpenArtifact(focus.id)}
+          className="flex max-w-[80%] cursor-pointer flex-col items-start gap-1 rounded-xl bg-background/60 px-3 py-2 text-left ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="flex max-w-full items-center gap-1.5 text-[12px] font-medium text-foreground/85">
+            <PenLine className="size-3.5 shrink-0 text-brand-lavender" />
+            <span className="truncate">{focus.title}</span>
+            <span className="shrink-0 text-muted-foreground">· {focus.selection ? t.chat.artifacts.selection : t.chat.artifacts.whole}</span>
+          </span>
+          {focus.selection && <span className="line-clamp-2 border-l-2 border-brand-violet/50 pl-2 text-[12px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{focus.selection}</span>}
+        </button>
+      )}
       {attachments.length > 0 && (
         <div className="flex max-w-[80%] flex-wrap justify-end gap-2">
           {attachments.map((a) =>
@@ -42,10 +105,81 @@ export const UserMessage = memo(function UserMessage({ message }: { message: Cha
       <div className="flex items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         <span className="text-[11px] text-muted-foreground tabular-nums">{clock(message.createdAt)}</span>
         {text && <CopyButton text={text} />}
+        {!origin && (
+          <IconButton label={t.chat.rewindHere} onClick={() => onRewind(message)} disabled={!canRewind}>
+            <Undo2 className="size-3.5" />
+          </IconButton>
+        )}
       </div>
     </li>
   );
 });
+
+type Source = { url: string; title: string };
+
+function sourcesOf(blocks: ChatMessage["content"]["blocks"], text: string): { cite: Map<string, string>; list: Source[] } {
+  const known = new Map<string, Source>();
+  const opened = new Set<string>();
+  for (const b of blocks ?? []) {
+    if (b.type !== "tool") continue;
+    for (const hit of webHits(b)) if (!known.has(sourceKey(hit.url))) known.set(sourceKey(hit.url), { url: hit.url, title: hit.title });
+    const page = fetched(b);
+    if (page) {
+      const key = sourceKey(page.url);
+      known.set(key, { url: page.url, title: page.title ?? known.get(key)?.title ?? "" });
+      opened.add(key);
+    }
+  }
+  const linked = new Set<string>();
+  for (const match of text.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)) linked.add(sourceKey(match[1]));
+  const cite = new Map<string, string>();
+  const list: Source[] = [];
+  for (const [key, source] of known) {
+    if (linked.has(key)) cite.set(key, source.title);
+    if (linked.has(key) || opened.has(key)) list.push(source);
+  }
+  return { cite, list };
+}
+
+function Sources({ list }: { list: Source[] }) {
+  const L = t.chat.sources;
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex cursor-pointer items-center gap-1.5 rounded-full bg-background/50 px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground ring-1 ring-inset ring-border/60 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Globe className="size-3.5" /> {L.title(list.length)}
+        <span className="flex -space-x-1">
+          {list.slice(0, 3).map((s) => (
+            <span key={s.url} className="grid size-4 place-items-center rounded-full bg-brand-cyan/15 text-[8.5px] font-semibold text-brand-cyan uppercase ring-1 ring-background">
+              {domainOf(s.url).slice(0, 1)}
+            </span>
+          ))}
+        </span>
+        <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <ul className="mt-2 max-w-xl space-y-1 rounded-xl bg-background/30 p-1.5 ring-1 ring-inset ring-border/60">
+          {list.map((s) => (
+            <li key={s.url}>
+              <button type="button" onClick={() => openSafe(s.url)} title={s.url} className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="grid size-6 shrink-0 place-items-center rounded-md bg-brand-cyan/10 text-[10.5px] font-semibold text-brand-cyan uppercase ring-1 ring-inset ring-brand-cyan/25">{domainOf(s.url).slice(0, 1)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12.5px] font-medium text-foreground/90">{s.title || domainOf(s.url)}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{domainOf(s.url)}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function Thinking() {
   return (
@@ -71,9 +205,13 @@ export const AssistantMessage = memo(function AssistantMessage({
   initial,
   photos,
   labelFor,
+  activeArtifact,
+  helpers,
+  onOpenHelper,
   onRetry,
   onSpeak,
   onOpenSettings,
+  onOpenArtifact,
 }: {
   message: ChatMessage;
   isLast: boolean;
@@ -85,34 +223,76 @@ export const AssistantMessage = memo(function AssistantMessage({
   initial: string;
   photos: Map<string, Photo>;
   labelFor: (name: string) => ToolLabel | null;
+  activeArtifact: string | null;
+  helpers: HelperView[];
+  onOpenHelper: (target: { runId: string; index: number }) => void;
   onRetry: (message: ChatMessage) => void;
   onSpeak: (message: ChatMessage) => void;
   onOpenSettings: (tab?: SettingsTab) => void;
+  onOpenArtifact: (id: string) => void;
 }) {
   const P = t.chat.page;
   const segments = useMemo(() => segment(message.content.blocks ?? []), [message.content.blocks]);
+  const written = useMemo(() => {
+    const per: MessageArtifact[][] = segments.map((seg) => (seg.kind === "tools" ? artifactsIn(seg.blocks) : []));
+    const seen = new Set<string>();
+    for (let i = per.length - 1; i >= 0; i--) {
+      per[i] = per[i].filter((a) => {
+        if (seen.has(a.key)) return false;
+        seen.add(a.key);
+        return true;
+      });
+    }
+    return per;
+  }, [segments]);
   const text = useMemo(() => messageText(message), [message]);
+  const sources = useMemo(() => sourcesOf(message.content.blocks, text), [message.content.blocks, text]);
   const streaming = message.status === "streaming";
   const speaking = speech !== null;
   const action = message.status === "error" && message.error ? errorAction(message.error) : null;
+  const silent = message.content.silent === true;
+  const proactive = message.content.origin?.kind === "proactive";
 
   return (
     <li className="group">
       <div className="mb-2 flex items-center gap-2">
-        <ShardAvatar seed={profileId} initial={initial} className="size-6" />
+        <ProfileAvatar seed={profileId} initial={initial} className="size-6" />
         <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{name}</span>
         <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{clock(message.createdAt)}</span>
         {message.status === "stopped" && <span className="shrink-0 rounded-md bg-accent px-1.5 py-px text-[10.5px] text-muted-foreground">{P.stopped}</span>}
+        {proactive && (
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-brand-pink/10 px-2 py-px text-[10.5px] font-medium text-brand-pink ring-1 ring-inset ring-brand-pink/25">
+            <Send className="size-3" /> {t.chat.originProactive}
+          </span>
+        )}
       </div>
       <div className="space-y-3 pl-8" aria-busy={streaming || undefined}>
-        {segments.map((seg, i) =>
+        {silent && (
+          <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
+            <MessageSquareOff className="size-4 shrink-0" /> {t.chat.silent(name)}
+          </p>
+        )}
+        {!silent && segments.map((seg, i) =>
           seg.kind === "tools" ? (
-            <ResearchTrace key={`t${i}`} blocks={seg.blocks} photos={photos} live={streaming && i === segments.length - 1} labelFor={labelFor} />
+            <div key={`t${i}`} className="space-y-2">
+              {traced(seg.blocks).length > 0 && <ResearchTrace blocks={traced(seg.blocks)} photos={photos} live={streaming && i === segments.length - 1} labelFor={labelFor} />}
+              {seg.blocks.map((b) =>
+                b.type === "tool" && b.name === "agent_run" ? (
+                  <AgentRunCard key={b.id} block={b} helpers={helpers} onOpen={onOpenHelper} />
+                ) : b.type === "tool" && b.name === "ask_user" && b.status !== "running" ? (
+                  <AskedCard key={b.id} block={b} />
+                ) : null,
+              )}
+              {written[i].map((a) => (
+                <ArtifactCard key={a.key} item={a} active={a.id !== null && a.id === activeArtifact} onOpen={onOpenArtifact} />
+              ))}
+            </div>
           ) : (
-            <Markdown key={`x${i}`} text={seg.text} />
+            <Markdown key={`x${i}`} text={seg.text} sources={sources.cite} />
           ),
         )}
-        {streaming && segments.length === 0 && <Thinking />}
+        {streaming && !silent && segments.length === 0 && <Thinking />}
+        {!silent && !streaming && sources.list.length > 0 && <Sources list={sources.list} />}
         {message.status === "error" && message.error && (
           <div className="space-y-2.5 rounded-xl bg-destructive/[0.06] px-3.5 py-3 text-[12.5px] text-destructive ring-1 ring-inset ring-destructive/25" role="alert">
             <p className="flex items-start gap-2 whitespace-pre-line [overflow-wrap:anywhere]">

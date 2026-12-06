@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 import type { FaceClone } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { FaceAvatar, type AvatarDriver } from "@/components/face-avatar";
-import { ShardAvatar } from "@/components/icons";
+import { ProfileAvatar } from "@/components/profile-avatar";
 
 export type TwinTone = "muted" | "busy" | "live" | "ready";
 
@@ -50,7 +50,7 @@ export function TwinCard({
       >
         {(!faceClone || faceState === "error") && (
           <div className="absolute inset-0 grid place-items-center">
-            <ShardAvatar seed={profileId} initial={initial} className="size-16" />
+            <ProfileAvatar seed={profileId} initial={initial} className="size-16" />
           </div>
         )}
         {faceClone && (

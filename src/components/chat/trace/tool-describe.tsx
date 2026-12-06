@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { BookHeart, BookOpenText, Database, Eye, FileSearch, FileText, Globe, History, ImageIcon, ListTree, NotebookPen, Plug, Search, Trash2, UserRound } from "lucide-react";
+import { AlarmClock, BookHeart, BookOpenText, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Send, NotebookPen, Plug, ScanFace, Search, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
 import { formatInteger } from "@/lib/format";
 import type { ToolLabel } from "@/lib/use-tools";
-import { host, type AgentHit, type Hit, type ImageHit, type Passage, type PhotoHit, type WebHit } from "@/components/chat/trace/tool-results";
+import { host, parseJson, type AgentHit, type Hit, type ImageHit, type Passage, type PhotoHit, type WebHit } from "@/components/chat/trace/tool-results";
 
 export interface ToolDetails {
   queries: string[];
@@ -20,6 +20,40 @@ export interface ToolDetails {
 
 export function isAgentTool(name: string): boolean {
   return name.startsWith("memory_") || name === "speaker_set";
+}
+
+const WORK_PREFIXES = ["shell_", "file_", "task_", "trigger_", "agent_"];
+
+export function isWorkTool(name: string): boolean {
+  return name === "computer" || WORK_PREFIXES.some((p) => name.startsWith(p));
+}
+
+function fileName(block: ChatToolBlock): string | null {
+  const path = (block.input as { path?: unknown } | null)?.path;
+  return typeof path === "string" && path.trim() ? (path.split(/[\\/]/).filter(Boolean).pop() ?? path) : null;
+}
+
+function firstLine(value: unknown, limit = 60): string | null {
+  if (typeof value !== "string") return null;
+  const line = value.trim().split("\n")[0] ?? "";
+  return line ? (line.length > limit ? `${line.slice(0, limit)}…` : line) : null;
+}
+
+function resultField(block: ChatToolBlock, path: string[]): unknown {
+  let value: unknown = parseJson(block.result);
+  for (const key of path) value = value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined;
+  return value;
+}
+
+export function isArtifactTool(name: string): boolean {
+  return name.startsWith("artifact_");
+}
+
+function artifactTitle(block: ChatToolBlock): string {
+  const result = parseJson(block.result) as { artifact?: { title?: unknown } } | null;
+  const input = block.input as { title?: unknown } | null;
+  const title = result?.artifact?.title ?? input?.title;
+  return typeof title === "string" ? title.trim() : "";
 }
 
 export function isDocumentTool(name: string): boolean {
@@ -42,6 +76,8 @@ export function tone(name: string): string {
   if (name === "web_search" || name === "web_fetch") return "bg-brand-cyan/12 text-brand-cyan ring-brand-cyan/25";
   if (isDocumentTool(name)) return "bg-warning/10 text-warning ring-warning/25";
   if (isAgentTool(name)) return "bg-success/12 text-success ring-success/25";
+  if (isArtifactTool(name)) return "bg-brand-violet/12 text-brand-lavender ring-brand-violet/25";
+  if (isWorkTool(name)) return "bg-brand-pink/10 text-brand-pink ring-brand-pink/25";
   if (name.includes("__")) return "bg-brand-pink/12 text-brand-pink ring-brand-pink/25";
   return "bg-brand-violet/12 text-brand-lavender ring-brand-violet/25";
 }
@@ -88,6 +124,80 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       const name = typeof (block.input as { name?: unknown } | null)?.name === "string" ? String((block.input as { name: string }).name).trim() : "";
       return { icon: <UserRound className="size-3.5" />, title: running || !name ? L.speakerSetting : failed ? L.failed(L.speakerSetting) : L.speakerSet(name) };
     }
+    case "artifact_create": {
+      const title = artifactTitle(block);
+      return { icon: <FilePlus2 className="size-3.5" />, title: running || !title ? L.artifactWriting : failed ? L.failed(L.artifactWriting) : L.artifactWrote(title) };
+    }
+    case "artifact_view":
+      return { icon: <BookOpenText className="size-3.5" />, title: running ? L.artifactReading : done(L.artifactRead, artifactTitle(block) || null) };
+    case "artifact_str_replace":
+      return { icon: <FilePen className="size-3.5" />, title: running ? L.artifactEditing : done(L.artifactEdited, artifactTitle(block) || null) };
+    case "artifact_insert":
+      return { icon: <FilePen className="size-3.5" />, title: running ? L.artifactAdding : done(L.artifactAdded, artifactTitle(block) || null) };
+    case "artifact_list":
+      return { icon: <Library className="size-3.5" />, title: running ? L.artifactListing : done(L.artifactListed) };
+    case "shell_run": {
+      const command = firstLine((block.input as { command?: unknown } | null)?.command);
+      const code = resultField(block, ["exit_code"]);
+      const exit = typeof code === "number" && code !== 0 ? L.exitCode(code) : null;
+      const background = (block.input as { background?: unknown } | null)?.background === true;
+      if (background) return { icon: <SquareTerminal className="size-3.5" />, title: running ? L.shellStarting : done([L.shellStarted, command].filter(Boolean).join(" · ")) };
+      return { icon: <SquareTerminal className="size-3.5" />, title: running ? `${L.shellRunning}${command ? ` · ${command}` : ""}` : done([L.shellRan, command].filter(Boolean).join(" · "), exit) };
+    }
+    case "file_view":
+      return { icon: <FileSearch className="size-3.5" />, title: running ? L.fileReading : done(L.fileRead, fileName(block)) };
+    case "file_create":
+      return { icon: <FilePlus2 className="size-3.5" />, title: running ? L.fileWriting : done(L.fileWrote, fileName(block)) };
+    case "file_str_replace":
+      return { icon: <FilePen className="size-3.5" />, title: running ? L.fileEditing : done(L.fileEdited, fileName(block)) };
+    case "file_insert":
+      return { icon: <FilePen className="size-3.5" />, title: running ? L.fileAdding : done(L.fileAdded, fileName(block)) };
+    case "computer": {
+      const action = (block.input as { action?: unknown } | null)?.action;
+      const label = typeof action === "string" ? ((t.chat.computerLive.actions as Record<string, string>)[action] ?? action) : null;
+      return { icon: <MonitorSmartphone className="size-3.5" />, title: running ? `${L.screenUsing}${label ? ` · ${label}` : ""}` : done(L.screenUsed, label) };
+    }
+    case "task_create": {
+      const title = (block.input as { title?: unknown } | null)?.title;
+      return { icon: <ListChecks className="size-3.5" />, title: running || typeof title !== "string" ? L.taskCreating : failed ? L.failed(L.taskCreating) : L.taskCreated(title) };
+    }
+    case "task_update":
+      return { icon: <ListChecks className="size-3.5" />, title: running ? L.taskUpdating : done(L.taskUpdated, firstLine(resultField(block, ["task", "title"]))) };
+    case "task_list":
+      return { icon: <ListChecks className="size-3.5" />, title: running ? L.taskListing : done(L.taskListed) };
+    case "trigger_create": {
+      const name = (block.input as { name?: unknown } | null)?.name;
+      return { icon: <AlarmClock className="size-3.5" />, title: running || typeof name !== "string" ? L.triggerCreating : failed ? L.failed(L.triggerCreating) : L.triggerCreated(name) };
+    }
+    case "trigger_list":
+      return { icon: <AlarmClock className="size-3.5" />, title: running ? L.triggerListing : done(L.triggerListed) };
+    case "trigger_delete":
+      return { icon: <AlarmClock className="size-3.5" />, title: running ? L.triggerDeleting : done(L.triggerDeleted, firstLine(resultField(block, ["deleted"]))) };
+    case "agent_run": {
+      const tasks = (block.input as { tasks?: unknown } | null)?.tasks;
+      const n = Array.isArray(tasks) ? tasks.length : 0;
+      return { icon: <Users className="size-3.5" />, title: running ? L.agentsRunning(n) : failed ? L.failed(L.agentsRunning(n)) : L.agentsRan(n) };
+    }
+    case "shell_output":
+      return { icon: <SquareTerminal className="size-3.5" />, title: running ? L.jobReading : done(L.jobRead) };
+    case "shell_stop":
+      return { icon: <SquareTerminal className="size-3.5" />, title: running ? L.jobStopping : done(L.jobStopped) };
+    case "agent_wait":
+      return { icon: <Users className="size-3.5" />, title: running ? L.helpersWaiting : done(L.helpersWaited) };
+    case "agent_stop":
+      return { icon: <Users className="size-3.5" />, title: running ? L.helpersStopping : done(L.helpersStopped) };
+    case "trigger_update": {
+      const name = resultField(block, ["trigger", "name"]);
+      return { icon: <AlarmClock className="size-3.5" />, title: running ? L.triggerUpdating : done(L.triggerUpdated, typeof name === "string" ? name : null) };
+    }
+    case "reach_out":
+      return { icon: <Send className="size-3.5" />, title: running ? L.reaching : done(L.reached) };
+    case "proactive_update":
+      return { icon: <AlarmClock className="size-3.5" />, title: running ? L.proactiveUpdating : done(L.proactiveUpdated) };
+    case "ask_user":
+      return { icon: <MessageCircleQuestion className="size-3.5" />, title: running ? L.asking : failed ? L.askUnanswered : L.asked };
+    case "stay_silent":
+      return { icon: <MessageSquareOff className="size-3.5" />, title: L.keptSilent };
     case "image_search":
       return { icon: <ImageIcon className="size-3.5" />, title: running ? L.imageSearching : done(L.imageSearched, L.images(images.length)) };
     case "image_view":
@@ -104,6 +214,8 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       return { icon: <ImageIcon className="size-3.5" />, title: running ? L.photoSearching : done(L.photoSearched, L.photos(photos.length)) };
     case "view_photos":
       return { icon: <Eye className="size-3.5" />, title: running ? L.photoViewing : done(L.photoViewed(photos.length)) };
+    case "see_own_face":
+      return { icon: <ScanFace className="size-3.5" />, title: running ? L.faceViewing : done(L.faceViewed) };
     case "MsearchTool":
     case "SearchIndexTool": {
       const isRead = queries.length > 0 && queries.every((q) => /^(answer|memory|writing|experience):/.test(q));
@@ -138,6 +250,8 @@ export function toolFailure(name: string, raw: string | null | undefined): { sum
   if (name.startsWith("doc_")) return { summary: E.docFailed, detail: text ? text.slice(0, 600) : null };
   if (name.startsWith("image_")) return { summary: E.imageFailed, detail: text ? text.slice(0, 600) : null };
   if (isAgentTool(name)) return { summary: E.agentFailed, detail: text ? text.slice(0, 600) : null };
+  if (isArtifactTool(name)) return { summary: E.artifactFailed, detail: text ? text.slice(0, 600) : null };
+  if (isWorkTool(name)) return { summary: E.computerFailed, detail: text ? text.slice(0, 600) : null };
   if (name.includes("__")) return { summary: E.serviceFailed, detail: text ? text.slice(0, 600) : null };
   const reason = text.match(/"reason"\s*:\s*"([^"]+)"/)?.[1] ?? null;
   const summary =

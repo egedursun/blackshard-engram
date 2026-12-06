@@ -16,6 +16,8 @@ servers:
 tags:
   - name: Users
     description: Users, sign-in, passwords and language.
+  - name: Profile photo
+    description: "The user's profile photo and the square crop used as the avatar."
   - name: Answers and memories
     description: Recordings, transcription and text for interview answers and dated memories.
   - name: Photos
@@ -28,6 +30,10 @@ tags:
     description: Face engine installation, face clone creation and facial animation tracks.
   - name: Chat
     description: Chat sessions with the digital clone, providers, connections and settings.
+  - name: Artifacts
+    description: "Pieces the digital clone writes beside the chat: versions, direct edits, restore, delete and export."
+  - name: Automation
+    description: Tasks the digital clone keeps across conversations, triggers that start conversations by time or event, helpers working in parallel, tool approvals and computer access.
   - name: Tools
     description: Built-in and MCP tool servers the digital clone can use.
   - name: OpenAI-compatible API
@@ -322,6 +328,119 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/delete_profile_photo":
+    post:
+      tags:
+        - Profile photo
+      operationId: delete_profile_photo
+      summary: Delete profile photo
+      x-client-method: api.deleteProfilePhoto
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/get_profile_photo":
+    post:
+      tags:
+        - Profile photo
+      operationId: get_profile_photo
+      summary: Get profile photo
+      x-client-method: api.getProfilePhoto
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ProfilePhoto"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/save_profile_photo":
+    post:
+      tags:
+        - Profile photo
+      operationId: save_profile_photo
+      summary: Save profile photo
+      x-client-method: api.saveProfilePhoto
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-crop
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-quality
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-source
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ProfilePhoto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/set_profile_photo_crop":
+    post:
+      tags:
+        - Profile photo
+      operationId: set_profile_photo_crop
+      summary: Set profile photo crop
+      x-client-method: api.setProfilePhotoCrop
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                crop:
+                  $ref: "#/components/schemas/PhotoCrop"
+              required:
+                - crop
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ProfilePhoto"
         default:
           description: The command failed.
           content:
@@ -2315,6 +2434,78 @@ paths:
               properties:
                 messageId:
                   type: string
+                restoreFiles:
+                  type: boolean
+              required:
+                - messageId
+                - restoreFiles
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ChatMessage"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_rewind":
+    post:
+      tags:
+        - Chat
+      operationId: chat_rewind
+      summary: Chat rewind
+      x-client-method: api.chatRewind
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                messageId:
+                  type: string
+                mode:
+                  type: string
+                  enum:
+                    - both
+                    - chat
+                    - files
+              required:
+                - messageId
+                - mode
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Rewound"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_rewind_preview":
+    post:
+      tags:
+        - Chat
+      operationId: chat_rewind_preview
+      summary: Chat rewind preview
+      x-client-method: api.chatRewindPreview
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                messageId:
+                  type: string
               required:
                 - messageId
       responses:
@@ -2323,7 +2514,29 @@ paths:
           content:
             "application/json":
               schema:
-                $ref: "#/components/schemas/ChatMessage"
+                $ref: "#/components/schemas/RewindPreview"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_running":
+    post:
+      tags:
+        - Chat
+      operationId: chat_running
+      summary: Chat running
+      x-client-method: api.chatRunning
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: string
         default:
           description: The command failed.
           content:
@@ -2352,10 +2565,15 @@ paths:
                   type: array
                   items:
                     type: string
+                artifact:
+                  oneOf:
+                    - $ref: "#/components/schemas/ArtifactFocus"
+                    - type: "null"
               required:
                 - sessionId
                 - text
                 - attachments
+                - artifact
       responses:
         "200":
           description: Success.
@@ -2734,6 +2952,1462 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/ClaudeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/artifact_delete":
+    post:
+      tags:
+        - Artifacts
+      operationId: artifact_delete
+      summary: Artifact delete
+      x-client-method: api.artifactDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/artifact_export":
+    post:
+      tags:
+        - Artifacts
+      operationId: artifact_export
+      summary: Artifact export
+      x-client-method: api.artifactExport
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                version:
+                  type:
+                    - number
+                    - "null"
+              required:
+                - id
+                - version
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/artifact_get":
+    post:
+      tags:
+        - Artifacts
+      operationId: artifact_get
+      summary: Artifact get
+      x-client-method: api.artifactGet
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                version:
+                  type:
+                    - number
+                    - "null"
+              required:
+                - id
+                - version
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ArtifactView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/artifact_restore":
+    post:
+      tags:
+        - Artifacts
+      operationId: artifact_restore
+      summary: Artifact restore
+      x-client-method: api.artifactRestore
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                version:
+                  type: number
+              required:
+                - id
+                - version
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ArtifactView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/artifact_save":
+    post:
+      tags:
+        - Artifacts
+      operationId: artifact_save
+      summary: Artifact save
+      x-client-method: api.artifactSave
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                content:
+                  type: string
+              required:
+                - id
+                - content
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ArtifactView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/artifacts_list":
+    post:
+      tags:
+        - Artifacts
+      operationId: artifacts_list
+      summary: Artifacts
+      x-client-method: api.artifacts
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                query:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - query
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Artifact"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/agent_memory_edit":
+    post:
+      tags:
+        - Automation
+      operationId: agent_memory_edit
+      summary: Agent memory edit
+      x-client-method: api.agentMemoryEdit
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                content:
+                  type: string
+              required:
+                - id
+                - content
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AgentMemoryRecord"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/agent_memory_page":
+    post:
+      tags:
+        - Automation
+      operationId: agent_memory_page
+      summary: Agent memory page
+      x-client-method: api.agentMemoryPage
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                kind:
+                  type:
+                    - string
+                    - "null"
+                query:
+                  type: string
+                offset:
+                  type: number
+                limit:
+                  type: number
+              required:
+                - kind
+                - query
+                - offset
+                - limit
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AgentMemoryRecord"
+                  total:
+                    type: number
+                required:
+                  - items
+                  - total
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/agent_memory_remove":
+    post:
+      tags:
+        - Automation
+      operationId: agent_memory_remove
+      summary: Agent memory remove
+      x-client-method: api.agentMemoryRemove
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/automation_stats":
+    post:
+      tags:
+        - Automation
+      operationId: automation_stats
+      summary: Automation stats
+      x-client-method: api.automationStats
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AutomationStats"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/blocked_apps_save":
+    post:
+      tags:
+        - Automation
+      operationId: blocked_apps_save
+      summary: Blocked apps save
+      x-client-method: api.blockedAppsSave
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                blocked:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - blocked
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Permissions"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_question_answer":
+    post:
+      tags:
+        - Automation
+      operationId: chat_question_answer
+      summary: Chat question answer
+      x-client-method: api.chatQuestionAnswer
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                answer:
+                  $ref: "#/components/schemas/QuestionAnswer"
+              required:
+                - id
+                - answer
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: boolean
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_questions":
+    post:
+      tags:
+        - Automation
+      operationId: chat_questions
+      summary: Chat questions
+      x-client-method: api.chatQuestions
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatQuestion"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/computer_request_access":
+    post:
+      tags:
+        - Automation
+      operationId: computer_request_access
+      summary: Computer request access
+      x-client-method: api.computerRequestAccess
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - screen
+                    - input
+              required:
+                - kind
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: object
+                properties:
+                  screen:
+                    type: boolean
+                  input:
+                    type: boolean
+                  macos:
+                    type: boolean
+                required:
+                  - screen
+                  - input
+                  - macos
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/computer_save":
+    post:
+      tags:
+        - Automation
+      operationId: computer_save
+      summary: Computer save
+      x-client-method: api.computerSave
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                settings:
+                  $ref: "#/components/schemas/ComputerSettings"
+              required:
+                - settings
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ComputerStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/computer_status":
+    post:
+      tags:
+        - Automation
+      operationId: computer_status
+      summary: Computer status
+      x-client-method: api.computerStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ComputerStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/data_clear":
+    post:
+      tags:
+        - Automation
+      operationId: data_clear
+      summary: Data clear
+      x-client-method: api.dataClear
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                scope:
+                  type: string
+                  enum:
+                    - memory
+                    - chats
+                    - artifacts
+                    - tasks
+                    - triggers
+                    - all
+              required:
+                - scope
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DataStats"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/data_stats":
+    post:
+      tags:
+        - Automation
+      operationId: data_stats
+      summary: Data stats
+      x-client-method: api.dataStats
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DataStats"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/helper_message":
+    post:
+      tags:
+        - Automation
+      operationId: helper_message
+      summary: Helper message
+      x-client-method: api.helperMessage
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                runId:
+                  type: string
+                index:
+                  type: number
+                text:
+                  type: string
+              required:
+                - runId
+                - index
+                - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: boolean
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/helper_stop":
+    post:
+      tags:
+        - Automation
+      operationId: helper_stop
+      summary: Helper stop
+      x-client-method: api.helperStop
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                runId:
+                  type: string
+                index:
+                  type:
+                    - number
+                    - "null"
+              required:
+                - runId
+                - index
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: number
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/helper_transcript":
+    post:
+      tags:
+        - Automation
+      operationId: helper_transcript
+      summary: Helper transcript
+      x-client-method: api.helperTranscript
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                runId:
+                  type: string
+                index:
+                  type: number
+              required:
+                - runId
+                - index
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/HelperTranscript"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/helpers_list":
+    post:
+      tags:
+        - Automation
+      operationId: helpers_list
+      summary: Helpers list
+      x-client-method: api.helpersList
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sessionId:
+                  type: string
+              required:
+                - sessionId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HelperView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/helpers_of_run":
+    post:
+      tags:
+        - Automation
+      operationId: helpers_of_run
+      summary: Helpers of run
+      x-client-method: api.helpersOfRun
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                runId:
+                  type: string
+              required:
+                - runId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HelperView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/notifications_get":
+    post:
+      tags:
+        - Automation
+      operationId: notifications_get
+      summary: Notifications
+      x-client-method: api.notifications
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/notifications_save":
+    post:
+      tags:
+        - Automation
+      operationId: notifications_save
+      summary: Notifications save
+      x-client-method: api.notificationsSave
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                settings:
+                  $ref: "#/components/schemas/NotificationSettings"
+              required:
+                - settings
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/permission_rule_add":
+    post:
+      tags:
+        - Automation
+      operationId: permission_rule_add
+      summary: Permission rule add
+      x-client-method: api.permissionRuleAdd
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - shell
+                    - read
+                    - write
+                    - app
+                pattern:
+                  type: string
+              required:
+                - kind
+                - pattern
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Permissions"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/permission_rule_remove":
+    post:
+      tags:
+        - Automation
+      operationId: permission_rule_remove
+      summary: Permission rule remove
+      x-client-method: api.permissionRuleRemove
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Permissions"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/permissions_get":
+    post:
+      tags:
+        - Automation
+      operationId: permissions_get
+      summary: Permissions
+      x-client-method: api.permissions
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Permissions"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/pick_folder":
+    post:
+      tags:
+        - Automation
+      operationId: pick_folder
+      summary: Pick folder
+      x-client-method: api.pickFolder
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                start:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - start
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/proactive_get":
+    post:
+      tags:
+        - Automation
+      operationId: proactive_get
+      summary: Proactive
+      x-client-method: api.proactive
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ProactiveView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/proactive_run":
+    post:
+      tags:
+        - Automation
+      operationId: proactive_run
+      summary: Proactive run
+      x-client-method: api.proactiveRun
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/proactive_save":
+    post:
+      tags:
+        - Automation
+      operationId: proactive_save
+      summary: Proactive save
+      x-client-method: api.proactiveSave
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                settings:
+                  $ref: "#/components/schemas/ProactiveSettings"
+              required:
+                - settings
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ProactiveView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/shell_job_output":
+    post:
+      tags:
+        - Automation
+      operationId: shell_job_output
+      summary: Shell job output
+      x-client-method: api.shellJobOutput
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                since:
+                  type: number
+              required:
+                - id
+                - since
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ShellJobOutput"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/shell_job_stop":
+    post:
+      tags:
+        - Automation
+      operationId: shell_job_stop
+      summary: Shell job stop
+      x-client-method: api.shellJobStop
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: boolean
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/shell_jobs":
+    post:
+      tags:
+        - Automation
+      operationId: shell_jobs
+      summary: Shell jobs
+      x-client-method: api.shellJobs
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sessionId:
+                  type: string
+              required:
+                - sessionId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShellJob"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/task_delete":
+    post:
+      tags:
+        - Automation
+      operationId: task_delete
+      summary: Task delete
+      x-client-method: api.taskDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/task_set_status":
+    post:
+      tags:
+        - Automation
+      operationId: task_set_status
+      summary: Task set status
+      x-client-method: api.taskSetStatus
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                status:
+                  type: string
+                  enum:
+                    - done
+                    - open
+                    - in_progress
+                    - cancelled
+              required:
+                - id
+                - status
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tasks_list":
+    post:
+      tags:
+        - Automation
+      operationId: tasks_list
+      summary: Tasks
+      x-client-method: api.tasks
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AgentTask"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_approval_decide":
+    post:
+      tags:
+        - Automation
+      operationId: tools_approval_decide
+      summary: Tool approval decide
+      x-client-method: api.toolApprovalDecide
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                choice:
+                  type: string
+                  enum:
+                    - once
+                    - session
+                    - always
+                    - deny
+                pattern:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - id
+                - choice
+                - pattern
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: boolean
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/tools_approvals":
+    post:
+      tags:
+        - Automation
+      operationId: tools_approvals
+      summary: Tool approvals
+      x-client-method: api.toolApprovals
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ToolApproval"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/trigger_create":
+    post:
+      tags:
+        - Automation
+      operationId: trigger_create
+      summary: Trigger create
+      x-client-method: api.triggerCreate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                input:
+                  $ref: "#/components/schemas/TriggerInput"
+              required:
+                - input
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AgentTrigger"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/trigger_delete":
+    post:
+      tags:
+        - Automation
+      operationId: trigger_delete
+      summary: Trigger delete
+      x-client-method: api.triggerDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/trigger_run":
+    post:
+      tags:
+        - Automation
+      operationId: trigger_run
+      summary: Trigger run
+      x-client-method: api.triggerRun
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/trigger_runs":
+    post:
+      tags:
+        - Automation
+      operationId: trigger_runs
+      summary: Trigger runs
+      x-client-method: api.triggerRuns
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TriggerRun"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/trigger_set_enabled":
+    post:
+      tags:
+        - Automation
+      operationId: trigger_set_enabled
+      summary: Trigger set enabled
+      x-client-method: api.triggerSetEnabled
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                enabled:
+                  type: boolean
+              required:
+                - id
+                - enabled
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AgentTrigger"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/trigger_update":
+    post:
+      tags:
+        - Automation
+      operationId: trigger_update
+      summary: Trigger update
+      x-client-method: api.triggerUpdate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                input:
+                  $ref: "#/components/schemas/TriggerInput"
+              required:
+                - id
+                - input
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AgentTrigger"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/triggers_list":
+    post:
+      tags:
+        - Automation
+      operationId: triggers_list
+      summary: Triggers
+      x-client-method: api.triggers
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AgentTrigger"
         default:
           description: The command failed.
           content:
@@ -3121,6 +4795,39 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/ServeCreatedKey"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/serve_key_forget_speaker":
+    post:
+      tags:
+        - OpenAI-compatible API
+      operationId: serve_key_forget_speaker
+      summary: Serve key forget speaker
+      x-client-method: api.serveKeyForgetSpeaker
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ServeKey"
         default:
           description: The command failed.
           content:
@@ -3797,9 +5504,9 @@ paths:
                 mode:
                   type: string
                   enum:
+                    - replace
                     - new
                     - copy
-                    - replace
               required:
                 - path
                 - password
@@ -4056,6 +5763,36 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "agents://progress":
+    post:
+      tags:
+        - Automation
+      operationId: event_agents_progress
+      summary: Agent progress
+      x-client-method: api.onAgentProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/HelperView"
+      responses:
+        "200":
+          description: Events need no response.
+  "artifact://changed":
+    post:
+      tags:
+        - Artifacts
+      operationId: event_artifact_changed
+      summary: Artifact changed
+      x-client-method: api.onArtifactChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ArtifactChange"
+      responses:
+        "200":
+          description: Events need no response.
   "brain://changed":
     post:
       tags:
@@ -4086,6 +5823,21 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "chat://question":
+    post:
+      tags:
+        - Automation
+      operationId: event_chat_question
+      summary: Chat question
+      x-client-method: api.onChatQuestion
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ChatQuestion"
+      responses:
+        "200":
+          description: Events need no response.
   "chat://session":
     post:
       tags:
@@ -4098,6 +5850,36 @@ webhooks:
           "application/json":
             schema:
               $ref: "#/components/schemas/ChatSession"
+      responses:
+        "200":
+          description: Events need no response.
+  "computer://frame":
+    post:
+      tags:
+        - Automation
+      operationId: event_computer_frame
+      summary: Computer frame
+      x-client-method: api.onComputerFrame
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ComputerFrame"
+      responses:
+        "200":
+          description: Events need no response.
+  "data://reset":
+    post:
+      tags:
+        - Automation
+      operationId: event_data_reset
+      summary: Data reset
+      x-client-method: api.onDataReset
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: "null"
       responses:
         "200":
           description: Events need no response.
@@ -4229,6 +6011,21 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "proactive://changed":
+    post:
+      tags:
+        - Automation
+      operationId: event_proactive_changed
+      summary: Proactive changed
+      x-client-method: api.onProactiveChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: "null"
+      responses:
+        "200":
+          description: Events need no response.
   "search://status":
     post:
       tags:
@@ -4258,6 +6055,51 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "shell://job":
+    post:
+      tags:
+        - Automation
+      operationId: event_shell_job
+      summary: Shell job
+      x-client-method: api.onShellJob
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ShellJob"
+      responses:
+        "200":
+          description: Events need no response.
+  "tasks://changed":
+    post:
+      tags:
+        - Automation
+      operationId: event_tasks_changed
+      summary: Tasks changed
+      x-client-method: api.onTasksChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: "null"
+      responses:
+        "200":
+          description: Events need no response.
+  "tools://approval":
+    post:
+      tags:
+        - Automation
+      operationId: event_tools_approval
+      summary: Tool approval
+      x-client-method: api.onToolApproval
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ToolApproval"
+      responses:
+        "200":
+          description: Events need no response.
   "tools://changed":
     post:
       tags:
@@ -4284,6 +6126,21 @@ webhooks:
           "application/json":
             schema:
               $ref: "#/components/schemas/TranscriptionProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "triggers://changed":
+    post:
+      tags:
+        - Automation
+      operationId: event_triggers_changed
+      summary: Triggers changed
+      x-client-method: api.onTriggersChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: "null"
       responses:
         "200":
           description: Events need no response.
@@ -4417,6 +6274,8 @@ components:
           type: number
         images:
           type: number
+        artifacts:
+          type: number
         people:
           type: number
         latest:
@@ -4428,8 +6287,142 @@ components:
         - notes
         - documents
         - images
+        - artifacts
         - people
         - latest
+    AgentTask:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        details:
+          type: string
+        status:
+          type: string
+          enum:
+            - done
+            - open
+            - in_progress
+            - cancelled
+        due:
+          type:
+            - string
+            - "null"
+        sessionId:
+          type:
+            - string
+            - "null"
+        speaker:
+          type:
+            - string
+            - "null"
+        source:
+          type: string
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskNote"
+      required:
+        - id
+        - title
+        - details
+        - status
+        - due
+        - sessionId
+        - speaker
+        - source
+        - createdAt
+        - updatedAt
+        - notes
+    AgentTrigger:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+            - at
+            - cron
+            - webhook
+            - folder
+        spec:
+          type: object
+          properties:
+            at:
+              type: string
+            cron:
+              type: string
+            folder:
+              type: string
+        prompt:
+          type: string
+        enabled:
+          type: boolean
+        sessionId:
+          type:
+            - string
+            - "null"
+        speaker:
+          type:
+            - string
+            - "null"
+        nextRunAt:
+          type:
+            - number
+            - "null"
+        lastRunAt:
+          type:
+            - number
+            - "null"
+        lastStatus:
+          type:
+            - string
+            - "null"
+          enum:
+            - done
+            - running
+            - error
+            - skipped
+        lastError:
+          type:
+            - string
+            - "null"
+        runs:
+          type: number
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+        url:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - name
+        - kind
+        - spec
+        - prompt
+        - enabled
+        - sessionId
+        - speaker
+        - nextRunAt
+        - lastRunAt
+        - lastStatus
+        - lastError
+        - runs
+        - createdAt
+        - updatedAt
+        - url
     AnswerDto:
       type: object
       properties:
@@ -4579,6 +6572,149 @@ components:
         - defaultUrl
         - example
         - local
+    Artifact:
+      type: object
+      properties:
+        id:
+          type: string
+        sessionId:
+          type:
+            - string
+            - "null"
+        speaker:
+          type:
+            - string
+            - "null"
+        source:
+          type: string
+        kind:
+          type: string
+          enum:
+            - code
+            - document
+            - html
+            - svg
+        language:
+          type:
+            - string
+            - "null"
+        title:
+          type: string
+        version:
+          type: number
+        chars:
+          type: number
+        lines:
+          type: number
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+      required:
+        - id
+        - sessionId
+        - speaker
+        - source
+        - kind
+        - language
+        - title
+        - version
+        - chars
+        - lines
+        - createdAt
+        - updatedAt
+    ArtifactChange:
+      type: object
+      properties:
+        id:
+          type: string
+        version:
+          type: number
+        sessionId:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - version
+        - sessionId
+    ArtifactFocus:
+      type: object
+      properties:
+        id:
+          type: string
+        version:
+          type:
+            - number
+            - "null"
+        selection:
+          type: string
+      required:
+        - id
+        - version
+        - selection
+    ArtifactVersion:
+      type: object
+      properties:
+        version:
+          type: number
+        op:
+          type: string
+          enum:
+            - create
+            - rewrite
+            - replace
+            - insert
+            - edit
+            - restore
+        byAssistant:
+          type: boolean
+        createdAt:
+          type: number
+      required:
+        - version
+        - op
+        - byAssistant
+        - createdAt
+    ArtifactView:
+      type: object
+      properties:
+        artifact:
+          $ref: "#/components/schemas/Artifact"
+        version:
+          type: number
+        content:
+          type: string
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArtifactVersion"
+      required:
+        - artifact
+        - version
+        - content
+        - versions
+    AutomationStats:
+      type: object
+      properties:
+        openTasks:
+          type: number
+        activeTriggers:
+          type: number
+        nextRunAt:
+          type:
+            - number
+            - "null"
+        proactive:
+          type: boolean
+        reached:
+          type: number
+      required:
+        - openTasks
+        - activeTriggers
+        - nextRunAt
+        - proactive
+        - reached
     BrainStats:
       type: object
       properties:
@@ -4701,6 +6837,72 @@ components:
                   - $ref: "#/components/schemas/ChatTextBlock"
                   - $ref: "#/components/schemas/ChatNoteBlock"
                   - $ref: "#/components/schemas/ChatToolBlock"
+            artifact:
+              type: object
+              properties:
+                id:
+                  type: string
+                title:
+                  type: string
+                version:
+                  type: number
+                selection:
+                  type: string
+              required:
+                - id
+                - title
+                - version
+                - selection
+            origin:
+              oneOf:
+                - type: object
+                  properties:
+                    kind:
+                      type: string
+                      enum:
+                        - trigger
+                    id:
+                      type: string
+                    name:
+                      type: string
+                    trigger:
+                      type: string
+                    event:
+                      type:
+                        - string
+                        - "null"
+                  required:
+                    - kind
+                    - id
+                    - name
+                    - trigger
+                    - event
+                - type: object
+                  properties:
+                    kind:
+                      type: string
+                      enum:
+                        - proactive
+                  required:
+                    - kind
+                - type: object
+                  properties:
+                    kind:
+                      type: string
+                      enum:
+                        - helpers
+                    runId:
+                      type: string
+                    titles:
+                      type: array
+                      items:
+                        type: string
+                  required:
+                    - kind
+                    - runId
+                    - titles
+            silent:
+              type: boolean
         status:
           type: string
           enum:
@@ -4768,6 +6970,31 @@ components:
         - sessions
         - messages
         - latest
+    ChatQuestion:
+      type: object
+      properties:
+        id:
+          type: string
+        sessionId:
+          type: string
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionItem"
+        createdAt:
+          type: number
+        status:
+          type: string
+          enum:
+            - cancelled
+            - pending
+            - answered
+      required:
+        - id
+        - sessionId
+        - questions
+        - createdAt
+        - status
     ChatSendResult:
       type: object
       properties:
@@ -4983,6 +7210,91 @@ components:
         - defaultEffort
         - efforts
         - contextWindow
+    ComputerFrame:
+      type: object
+      properties:
+        sessionId:
+          type: string
+        action:
+          type: string
+        image:
+          type: string
+      required:
+        - sessionId
+        - action
+        - image
+    ComputerSettings:
+      type: object
+      properties:
+        workspace:
+          type: string
+        mode:
+          type: string
+          enum:
+            - ask
+            - workspace
+            - full
+        network:
+          type: boolean
+      required:
+        - workspace
+        - mode
+        - network
+    ComputerStatus:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ComputerSettings"
+        sandbox:
+          type: boolean
+        access:
+          type: object
+          properties:
+            screen:
+              type: boolean
+            input:
+              type: boolean
+            macos:
+              type: boolean
+          required:
+            - screen
+            - input
+            - macos
+      required:
+        - settings
+        - sandbox
+        - access
+    DataStats:
+      type: object
+      properties:
+        summaries:
+          type: number
+        notes:
+          type: number
+        documents:
+          type: number
+        images:
+          type: number
+        sessions:
+          type: number
+        messages:
+          type: number
+        artifacts:
+          type: number
+        tasks:
+          type: number
+        triggers:
+          type: number
+      required:
+        - summaries
+        - notes
+        - documents
+        - images
+        - sessions
+        - messages
+        - artifacts
+        - tasks
+        - triggers
     DownloadProgress:
       type: object
       properties:
@@ -5059,9 +7371,9 @@ components:
         phase:
           type: string
           enum:
-            - prepare
-            - write
             - read
+            - write
+            - prepare
             - finish
         done:
           type: number
@@ -5420,6 +7732,7 @@ components:
           enum:
             - camera
             - upload
+            - profile
         generationMs:
           type: number
         createdAt:
@@ -5547,6 +7860,92 @@ components:
         - running
         - error
         - version
+    HelperBlock:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - text
+            - tool
+            - steer
+        id:
+          type: string
+        name:
+          type: string
+        input: {}
+        status:
+          type: string
+          enum:
+            - done
+            - running
+            - error
+        result:
+          type: string
+        text:
+          type: string
+      required:
+        - type
+    HelperTranscript:
+      type: object
+      properties:
+        helper:
+          $ref: "#/components/schemas/HelperView"
+        blocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelperBlock"
+      required:
+        - helper
+        - blocks
+    HelperView:
+      type: object
+      properties:
+        runId:
+          type: string
+        index:
+          type: number
+        sessionId:
+          type: string
+        title:
+          type: string
+        prompt:
+          type: string
+        status:
+          type: string
+          enum:
+            - done
+            - running
+            - error
+            - stopped
+        steps:
+          type: number
+        tool:
+          type:
+            - string
+            - "null"
+        report:
+          type:
+            - string
+            - "null"
+        startedAt:
+          type: number
+        finishedAt:
+          type:
+            - number
+            - "null"
+      required:
+        - runId
+        - index
+        - sessionId
+        - title
+        - prompt
+        - status
+        - steps
+        - tool
+        - report
+        - startedAt
+        - finishedAt
     MemoryDto:
       type: object
       properties:
@@ -5646,6 +8045,67 @@ components:
         - downloading
         - requiredBytes
         - freeBytes
+    NotificationSettings:
+      type: object
+      properties:
+        waiting:
+          type: boolean
+        triggers:
+          type: boolean
+        proactive:
+          type: boolean
+        helpers:
+          type: boolean
+      required:
+        - waiting
+        - triggers
+        - proactive
+        - helpers
+    PermissionRule:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - shell
+            - read
+            - write
+            - app
+        pattern:
+          type: string
+        createdAt:
+          type: number
+      required:
+        - id
+        - kind
+        - pattern
+        - createdAt
+    Permissions:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionRule"
+        apps:
+          type: object
+          properties:
+            blocked:
+              type: array
+              items:
+                type: string
+          required:
+            - blocked
+        blockedDefault:
+          type: array
+          items:
+            type: string
+      required:
+        - rules
+        - apps
+        - blockedDefault
     Person:
       type: object
       properties:
@@ -5715,6 +8175,22 @@ components:
         - createdAt
         - updatedAt
         - takenOn
+    PhotoCrop:
+      type: object
+      properties:
+        x:
+          type: number
+        y:
+          type: number
+        width:
+          type: number
+        height:
+          type: number
+      required:
+        - x
+        - y
+        - width
+        - height
     PhotoIndexStats:
       type: object
       properties:
@@ -5765,6 +8241,19 @@ components:
         - total
         - stats
         - error
+    PhotoQuality:
+      type: object
+      properties:
+        brightness:
+          type: number
+        contrast:
+          type: number
+        sharpness:
+          type: number
+      required:
+        - brightness
+        - contrast
+        - sharpness
     PickedFile:
       type: object
       properties:
@@ -5807,6 +8296,99 @@ components:
         - durationMs
         - conversations
         - error
+    ProactiveConversation:
+      type: object
+      properties:
+        sessionId:
+          type: string
+        person:
+          type:
+            - string
+            - "null"
+        messages:
+          type: number
+        updatedAt:
+          type: number
+      required:
+        - sessionId
+        - person
+        - messages
+        - updatedAt
+    ProactiveSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        every:
+          type: number
+        unit:
+          type: string
+          enum:
+            - day
+            - month
+            - minute
+            - hour
+            - week
+        quietFrom:
+          type: number
+        quietTo:
+          type: number
+      required:
+        - enabled
+        - every
+        - unit
+        - quietFrom
+        - quietTo
+    ProactiveView:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ProactiveSettings"
+        sessionId:
+          type:
+            - string
+            - "null"
+        nextAt:
+          type:
+            - number
+            - "null"
+        lastAt:
+          type:
+            - number
+            - "null"
+        lastOutcome:
+          type:
+            - string
+            - "null"
+          enum:
+            - error
+            - spoke
+            - silent
+        lastError:
+          type:
+            - string
+            - "null"
+        checks:
+          type: number
+        reached:
+          type: number
+        running:
+          type: boolean
+        conversations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProactiveConversation"
+      required:
+        - settings
+        - sessionId
+        - nextAt
+        - lastAt
+        - lastOutcome
+        - lastError
+        - checks
+        - reached
+        - running
+        - conversations
     Profile:
       type: object
       properties:
@@ -5836,6 +8418,120 @@ components:
         - birthDate
         - passwordChangeRequired
         - language
+    ProfilePhoto:
+      type: object
+      properties:
+        path:
+          type: string
+        width:
+          type: number
+        height:
+          type: number
+        crop:
+          $ref: "#/components/schemas/PhotoCrop"
+        quality:
+          oneOf:
+            - $ref: "#/components/schemas/PhotoQuality"
+            - type: "null"
+        source:
+          type: string
+          enum:
+            - camera
+            - upload
+        updatedAt:
+          type: number
+      required:
+        - path
+        - width
+        - height
+        - crop
+        - quality
+        - source
+        - updatedAt
+    QuestionAnswer:
+      type: object
+      properties:
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionReply"
+      required:
+        - answers
+    QuestionChoice:
+      type: object
+      properties:
+        label:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        preview:
+          type:
+            - string
+            - "null"
+      required:
+        - label
+        - description
+        - preview
+    QuestionItem:
+      type: object
+      properties:
+        question:
+          type: string
+        header:
+          type:
+            - string
+            - "null"
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionChoice"
+        multiSelect:
+          type: boolean
+      required:
+        - question
+        - header
+        - options
+        - multiSelect
+    QuestionReply:
+      type: object
+      properties:
+        choices:
+          type: array
+          items:
+            type: string
+        other:
+          type:
+            - string
+            - "null"
+      required:
+        - choices
+        - other
+    RewindPreview:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            type: string
+        messages:
+          type: number
+      required:
+        - files
+        - messages
+    Rewound:
+      type: object
+      properties:
+        text:
+          type: string
+        restored:
+          type: array
+          items:
+            type: string
+      required:
+        - text
+        - restored
     SearchIndexStats:
       type: object
       properties:
@@ -5962,6 +8658,10 @@ components:
           type:
             - number
             - "null"
+        speaker:
+          type:
+            - string
+            - "null"
         rateLimit:
           type:
             - number
@@ -5976,6 +8676,7 @@ components:
         - hint
         - createdAt
         - lastUsedAt
+        - speaker
         - rateLimit
         - expiresAt
     ServeKeyLimits:
@@ -6065,6 +8766,58 @@ components:
         - active
         - lastRequestAt
         - keys
+    ShellJob:
+      type: object
+      properties:
+        id:
+          type: string
+        sessionId:
+          type: string
+        command:
+          type: string
+        cwd:
+          type: string
+        status:
+          type: string
+          enum:
+            - running
+            - stopped
+            - exited
+        exitCode:
+          type:
+            - number
+            - "null"
+        startedAt:
+          type: number
+        finishedAt:
+          type:
+            - number
+            - "null"
+        bytes:
+          type: number
+      required:
+        - id
+        - sessionId
+        - command
+        - cwd
+        - status
+        - exitCode
+        - startedAt
+        - finishedAt
+        - bytes
+    ShellJobOutput:
+      type: object
+      properties:
+        job:
+          $ref: "#/components/schemas/ShellJob"
+        output:
+          type: string
+        offset:
+          type: number
+      required:
+        - job
+        - output
+        - offset
     SynthesisSegment:
       type: object
       properties:
@@ -6081,6 +8834,69 @@ components:
         - total
         - path
         - durationMs
+    TaskNote:
+      type: object
+      properties:
+        seq:
+          type: number
+        text:
+          type: string
+        createdAt:
+          type: number
+      required:
+        - seq
+        - text
+        - createdAt
+    ToolApproval:
+      type: object
+      properties:
+        id:
+          type: string
+        sessionId:
+          type: string
+        scope:
+          type: string
+          enum:
+            - shell
+            - read
+            - write
+            - screen
+            - app
+        tool:
+          type: string
+        detail:
+          type: string
+        cwd:
+          type:
+            - string
+            - "null"
+        agent:
+          type:
+            - string
+            - "null"
+        suggestion:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: number
+        status:
+          type: string
+          enum:
+            - pending
+            - allowed
+            - denied
+      required:
+        - id
+        - sessionId
+        - scope
+        - tool
+        - detail
+        - cwd
+        - agent
+        - suggestion
+        - createdAt
+        - status
     ToolInfo:
       type: object
       properties:
@@ -6293,6 +9109,83 @@ components:
       required:
         - questionId
         - percent
+    TriggerInput:
+      type: object
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+            - at
+            - cron
+            - webhook
+            - folder
+        prompt:
+          type: string
+        at:
+          type:
+            - string
+            - "null"
+        cron:
+          type:
+            - string
+            - "null"
+        folder:
+          type:
+            - string
+            - "null"
+      required:
+        - name
+        - kind
+        - prompt
+    TriggerRun:
+      type: object
+      properties:
+        id:
+          type: string
+        reason:
+          type: string
+          enum:
+            - webhook
+            - folder
+            - schedule
+            - missed
+            - manual
+        status:
+          type: string
+          enum:
+            - done
+            - running
+            - error
+            - skipped
+        error:
+          type:
+            - string
+            - "null"
+        sessionId:
+          type:
+            - string
+            - "null"
+        dueAt:
+          type:
+            - number
+            - "null"
+        startedAt:
+          type: number
+        finishedAt:
+          type:
+            - number
+            - "null"
+      required:
+        - id
+        - reason
+        - status
+        - error
+        - sessionId
+        - dueAt
+        - startedAt
+        - finishedAt
     VoiceClone:
       type: object
       properties:

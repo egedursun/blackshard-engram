@@ -118,24 +118,277 @@ fn document(data: &UserData, viewer: &Viewer, id: Option<&str>) -> Option<Record
     agent::get(&conn, viewer, id).ok().flatten().filter(|r| r.kind == Kind::Document)
 }
 
-pub fn outline(text: &[char]) -> Vec<Value> {
-    let mut sections = Vec::new();
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Markdown,
+    Rst,
+    Equals,
+    Org,
+    Latex,
+    Html,
+    Plain,
+}
+
+pub fn layout_of(name: &str) -> Layout {
+    match crate::extract::extension_of(name).as_str() {
+        "html" | "htm" | "xhtml" | "xht" => Layout::Html,
+        "rst" => Layout::Rst,
+        "adoc" | "asciidoc" | "typ" | "typst" => Layout::Equals,
+        "org" => Layout::Org,
+        "tex" | "latex" => Layout::Latex,
+        "csv" | "tsv" | "vtt" | "srt" | "bib" | "log" => Layout::Plain,
+        _ => match crate::extract::kind_of(name) {
+            Some(crate::extract::SourceKind::Code) => Layout::Plain,
+            _ => Layout::Markdown,
+        },
+    }
+}
+
+type Heading = (usize, usize, String);
+
+fn clean_title(raw: &str) -> String {
+    raw.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(160).collect()
+}
+
+fn lines_of(text: &[char]) -> Vec<(usize, String)> {
+    let mut out = Vec::new();
     let mut offset = 0usize;
-    let mut fence = false;
     for line in text.split(|c| *c == '\n') {
-        let s: String = line.iter().collect();
-        let trimmed = s.trim();
-        if trimmed.starts_with("```") {
-            fence = !fence;
-        } else if !fence && trimmed.starts_with('#') {
-            let level = trimmed.chars().take_while(|c| *c == '#').count();
-            let title = trimmed[level..].trim();
-            if (1..=6).contains(&level) && !title.is_empty() {
-                sections.push(json!({ "offset": offset, "level": level, "title": title.chars().take(160).collect::<String>() }));
-            }
-        }
+        out.push((offset, line.iter().collect::<String>()));
         offset += line.len() + 1;
     }
+    out
+}
+
+fn bold_line(trimmed: &str) -> Option<String> {
+    let body = trimmed.strip_suffix(':').unwrap_or(trimmed);
+    let inner = body.strip_prefix("**").and_then(|b| b.strip_suffix("**")).or_else(|| body.strip_prefix("__").and_then(|b| b.strip_suffix("__")))?;
+    let inner = inner.trim();
+    (!inner.is_empty() && inner.chars().count() <= 120 && !inner.contains("**") && !inner.contains("__")).then(|| inner.to_string())
+}
+
+fn loose_headings(text: &[char]) -> Vec<Heading> {
+    let lines = lines_of(text);
+    let blank = |i: usize| lines.get(i).map(|(_, l)| l.trim().is_empty()).unwrap_or(true);
+    lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, (offset, line))| {
+            let t = line.trim().trim_start_matches('#').trim();
+            let words = t.split_whitespace().count();
+            let first = t.chars().next()?;
+            let last = t.chars().last()?;
+            let alone = (i == 0 || blank(i - 1)) && blank(i + 1);
+            let next_long = lines.get(i + 2).map(|(_, l)| l.trim().chars().count() > t.chars().count()).unwrap_or(false);
+            (alone && next_long && (2..=60).contains(&t.chars().count()) && (1..=8).contains(&words) && (first.is_uppercase() || first.is_ascii_digit()) && !".,;:!?…)]\"'»”".contains(last) && !t.starts_with(['-', '*', '+', '>', '|']))
+                .then(|| (*offset, 2, clean_title(t)))
+        })
+        .collect()
+}
+
+fn markdown_headings(text: &[char]) -> Vec<Heading> {
+    let lines = lines_of(text);
+    let mut out = Vec::new();
+    let mut fence: Option<char> = None;
+    for (i, (offset, line)) in lines.iter().enumerate() {
+        let lead = line.len() - line.trim_start().len();
+        let trimmed = line.trim();
+        if let Some(mark) = fence {
+            if trimmed.starts_with(&mark.to_string().repeat(3)) {
+                fence = None;
+            }
+            continue;
+        }
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            fence = trimmed.chars().next();
+            continue;
+        }
+        if lead > 3 || trimmed.is_empty() {
+            continue;
+        }
+        let hashes = trimmed.chars().take_while(|c| *c == '#').count();
+        if (1..=6).contains(&hashes) {
+            let rest = &trimmed[hashes..];
+            if rest.is_empty() || rest.starts_with([' ', '\t']) {
+                let title = clean_title(rest.trim().trim_end_matches('#'));
+                if !title.is_empty() {
+                    out.push((*offset, hashes, title));
+                }
+            }
+            continue;
+        }
+        if let Some((_, next)) = lines.get(i + 1) {
+            let under = next.trim();
+            if under.len() >= 3 && (under.chars().all(|c| c == '=') || under.chars().all(|c| c == '-')) && !trimmed.starts_with(['-', '*', '+', '>', '|']) {
+                out.push((*offset, if under.starts_with('=') { 1 } else { 2 }, clean_title(trimmed)));
+                continue;
+            }
+        }
+        if let Some(title) = bold_line(trimmed) {
+            let alone = i == 0 || lines[i - 1].1.trim().is_empty();
+            if alone {
+                out.push((*offset, 3, clean_title(&title)));
+            }
+        }
+    }
+    out
+}
+
+fn rst_headings(text: &[char]) -> Vec<Heading> {
+    const MARKS: &str = "=-~^\"'`#*+.:_";
+    let lines = lines_of(text);
+    let mut order: Vec<char> = Vec::new();
+    let mut out = Vec::new();
+    let adornment = |s: &str| -> Option<char> {
+        let t = s.trim_end();
+        let first = t.chars().next()?;
+        (t.len() >= 3 && MARKS.contains(first) && t.chars().all(|c| c == first)).then_some(first)
+    };
+    for i in 0..lines.len() {
+        let (offset, line) = &lines[i];
+        let title = line.trim();
+        if title.is_empty() || adornment(line).is_some() {
+            continue;
+        }
+        let Some(mark) = lines.get(i + 1).and_then(|(_, next)| adornment(next)) else { continue };
+        if lines[i + 1].1.trim_end().chars().count() + 1 < title.chars().count() {
+            continue;
+        }
+        let level = match order.iter().position(|c| *c == mark) {
+            Some(p) => p + 1,
+            None => {
+                order.push(mark);
+                order.len()
+            }
+        };
+        out.push((*offset, level.min(6), clean_title(title)));
+    }
+    out
+}
+
+fn prefixed_headings(text: &[char], mark: char) -> Vec<Heading> {
+    lines_of(text)
+        .into_iter()
+        .filter_map(|(offset, line)| {
+            let count = line.chars().take_while(|c| *c == mark).count();
+            let rest = &line[count * mark.len_utf8()..];
+            ((1..=6).contains(&count) && rest.starts_with([' ', '\t'])).then(|| (offset, count, clean_title(rest.trim()))).filter(|h| !h.2.is_empty())
+        })
+        .collect()
+}
+
+fn latex_headings(text: &[char]) -> Vec<Heading> {
+    const LEVELS: [(&str, usize); 7] = [("part", 1), ("chapter", 1), ("section", 2), ("subsection", 3), ("subsubsection", 4), ("paragraph", 5), ("title", 1)];
+    let mut out = Vec::new();
+    for (offset, line) in lines_of(text) {
+        let trimmed = line.trim_start();
+        let Some(rest) = trimmed.strip_prefix('\\') else { continue };
+        let name: String = rest.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+        let Some((_, level)) = LEVELS.iter().find(|(n, _)| *n == name) else { continue };
+        let after = rest[name.len()..].trim_start_matches('*');
+        let Some(body) = after.strip_prefix('{') else { continue };
+        let mut depth = 1usize;
+        let mut title = String::new();
+        for c in body.chars() {
+            match c {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+            title.push(c);
+        }
+        let title = clean_title(&title);
+        if !title.is_empty() {
+            out.push((offset, *level, title));
+        }
+    }
+    out
+}
+
+fn decode_entities(text: &str) -> String {
+    text.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&")
+}
+
+fn html_headings(text: &[char]) -> Vec<Heading> {
+    let lower: Vec<char> = text.iter().map(|c| c.to_ascii_lowercase()).collect();
+    let find = |from: usize, pat: &str| -> Option<usize> {
+        let pat: Vec<char> = pat.chars().collect();
+        (from..lower.len().saturating_sub(pat.len() - 1)).find(|&i| lower[i..i + pat.len()] == pat[..])
+    };
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    let mut titled = false;
+    while let Some(start) = find(i, "<") {
+        let skip = |open: &str, close: &str| -> Option<usize> { (lower[start..].starts_with(&open.chars().collect::<Vec<_>>()[..])).then(|| find(start, close).map(|e| e + close.len()).unwrap_or(lower.len())) };
+        if let Some(end) = skip("<!--", "-->").or_else(|| skip("<style", "</style>")).or_else(|| skip("<script", "</script>")) {
+            i = end;
+            continue;
+        }
+        let tag: String = lower[start + 1..lower.len().min(start + 7)].iter().collect();
+        let heading = tag.strip_prefix('h').and_then(|t| t.chars().next()).and_then(|d| d.to_digit(10)).filter(|d| (1..=6).contains(d)).filter(|_| tag.chars().nth(2).is_some_and(|c| c == '>' || c.is_whitespace()));
+        let is_title = !titled && tag.starts_with("title") && tag.chars().nth(5).is_some_and(|c| c == '>' || c.is_whitespace());
+        if heading.is_none() && !is_title {
+            i = start + 1;
+            continue;
+        }
+        let Some(open_end) = find(start, ">") else { break };
+        let close = match heading {
+            Some(d) => format!("</h{d}"),
+            None => "</title".to_string(),
+        };
+        let Some(close_at) = find(open_end, &close) else { break };
+        let inner: String = text[open_end + 1..close_at].iter().collect();
+        let mut plain = String::new();
+        let mut in_tag = false;
+        for c in inner.chars() {
+            match c {
+                '<' => in_tag = true,
+                '>' => in_tag = false,
+                _ if !in_tag => plain.push(c),
+                _ => {}
+            }
+        }
+        let title = clean_title(&decode_entities(&plain));
+        if !title.is_empty() {
+            out.push((start, heading.map(|d| d as usize).unwrap_or(1), title));
+        }
+        titled |= is_title;
+        i = close_at + close.len();
+    }
+    out
+}
+
+pub fn outline(text: &[char], name: &str) -> Vec<Value> {
+    let headings = match layout_of(name) {
+        Layout::Markdown => {
+            let marked = markdown_headings(text);
+            let converted = matches!(crate::extract::kind_of(name), Some(crate::extract::SourceKind::Document));
+            if marked.len() < 2 && converted {
+                let mut merged = loose_headings(text);
+                for h in marked {
+                    if !merged.iter().any(|m| m.0 == h.0) {
+                        merged.push(h);
+                    }
+                }
+                merged.sort_by_key(|h| h.0);
+                merged
+            } else {
+                marked
+            }
+        }
+        Layout::Rst => rst_headings(text),
+        Layout::Equals => prefixed_headings(text, '='),
+        Layout::Org => prefixed_headings(text, '*'),
+        Layout::Latex => latex_headings(text),
+        Layout::Html => html_headings(text),
+        Layout::Plain => Vec::new(),
+    };
+    let mut sections: Vec<Value> = headings.into_iter().map(|(offset, level, title)| json!({ "offset": offset, "level": level, "title": title })).collect();
     if sections.len() < 2 {
         sections.clear();
         let mut start = 0usize;
@@ -211,12 +464,15 @@ async fn search_images(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallTool
     if let Err(e) = images::sync(&client, ctx.data).await {
         return fail(e.to_string());
     }
-    let vector = match search.embedder() {
-        Some(embedder) => {
-            let text = query.to_string();
-            tauri::async_runtime::spawn_blocking(move || embedder.embed_text(&text)).await.ok().and_then(Result::ok)
-        }
-        None => None,
+    let embedder = match search.ready_embedder().await {
+        Ok(embedder) => embedder,
+        Err(reason) => return fail(reason),
+    };
+    let text = query.to_string();
+    let vector = match tauri::async_runtime::spawn_blocking(move || embedder.embed_text(&text)).await {
+        Ok(Ok(v)) => Some(v),
+        Ok(Err(e)) => return fail(format!("The image search query could not be understood: {e}")),
+        Err(e) => return fail(e.to_string()),
     };
     let q = images::ImageQuery { vector, text: query, limit: number(args, "limit").unwrap_or(8), from, to };
     match images::search(&client, &ctx.data.profile_id, viewer, &q).await {
@@ -283,7 +539,8 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
             let Some(doc) = document(ctx.data, &viewer, text_arg(args, "document_id")) else { return missing(ctx.data, &viewer) };
             let Ok(text) = agent::document_text(ctx.data, &doc) else { return fail("The document could not be read.") };
             let text = chars_of(&text);
-            let sections = outline(&text);
+            let name = doc.title.clone().or_else(|| doc.file_name.clone()).unwrap_or_default();
+            let sections = outline(&text, &name);
             let mut body = json!({ "document_id": doc.id, "name": doc.title, "total_chars": text.len(), "sections": sections });
             if body["sections"].as_array().map(|a| a.len() >= MAX_SECTIONS).unwrap_or(false) {
                 body["note"] = json!("Only part of the headings are listed; use doc_search to find a specific part.");
@@ -307,5 +564,42 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
         "image_search" => search_images(ctx, &viewer, args).await,
         "image_view" => view_images(ctx, &viewer, args).await,
         _ => fail(format!("Unknown tool: {name}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn titles(text: &str, name: &str) -> Vec<String> {
+        let chars: Vec<char> = text.chars().collect();
+        let sections = outline(&chars, name);
+        for s in &sections {
+            let at = s["offset"].as_u64().unwrap() as usize;
+            assert!(at < chars.len().max(1), "{name}: offset {at} past the end");
+        }
+        sections.iter().map(|s| s["title"].as_str().unwrap().to_string()).collect()
+    }
+
+    #[test]
+    fn each_kind_of_document_is_mapped_by_its_own_headings_and_nothing_else() {
+        let md = "# Giriş\n\nMetin.\n\n#hashtag değil\n\n```\n# kod içi\n```\n\n**Kalın başlık**\n\nParagraf **kalın** kelimeyle.\n\nAlt başlık\n----------\n\n## Sonuç ##\n";
+        assert_eq!(titles(md, "notlar.md"), ["Giriş", "Kalın başlık", "Alt başlık", "Sonuç"]);
+        assert_eq!(titles(md, "rapor.docx"), ["Giriş", "Kalın başlık", "Alt başlık", "Sonuç"], "documents come through xberg as Markdown");
+
+        let html = "<html><head><title>Oyun</title><style>\n#stage{color:red}\n#bar button{x:1}\n</style><script>\n// <h1>yok</h1>\n</script></head>\n<body><h1 class=\"t\">Ana &amp; <em>Başlık</em></h1><p>#joy{}</p><!-- <h2>gizli</h2> --><H2>İkinci</H2></body></html>";
+        assert_eq!(titles(html, "sayfa.html"), ["Oyun", "Ana & Başlık", "İkinci"], "CSS rules, scripts and comments are never headings");
+
+        let py = "# yorum satırı\nimport os\n# başka yorum\nprint('# değil')\n";
+        let code = titles(py, "betik.py");
+        assert_eq!(code.len(), 1, "code is split into plain sections: {code:?}");
+        assert!(!code[0].starts_with("yorum"));
+
+        let rst = "Başlık\n======\n\nMetin\n\nAlt Bölüm\n---------\n\nDaha alt\n~~~~~~~~\n";
+        assert_eq!(titles(rst, "belge.rst"), ["Başlık", "Alt Bölüm", "Daha alt"]);
+        assert_eq!(titles("= Kitap\n\n== Birinci\nmetin\n=== İç\n", "kitap.adoc"), ["Kitap", "Birinci", "İç"]);
+        assert_eq!(titles("* Plan\n** Adım bir\n*kalın* değil\n", "plan.org"), ["Plan", "Adım bir"]);
+        assert_eq!(titles("\\section{Giriş}\nmetin\n\\subsection*{Yöntem \\textbf{yeni}}\n", "makale.tex"), ["Giriş", "Yöntem \\textbf{yeni}"]);
+        assert_eq!(titles("ad,soyad\n#1,Ali\n", "liste.csv").len(), 1, "tables have no headings");
     }
 }

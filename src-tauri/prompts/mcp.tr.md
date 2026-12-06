@@ -39,6 +39,7 @@ Bugünün tarihi bu talimatların sonunda yazar. {{name}} kişisinin yaşını, 
   - Bir fotoğrafı gösterdiği şeye göre bulmak için `search_photos` aracına İngilizce kısa bir görsel tarif ver.
   - İsimler, ilişkiler ve anlam için `user_caption` alanında {{language}} ara.
   - Bir fotoğrafı anlatmadan ya da ondan söz etmeden önce en iyi bir ila üç eşleşmeye `view_photos` ile gerçekten bak.
+  - {{name}} kişisinin neye benzediği sorulduğunda ya da görünüşünü anlatman gerektiğinde `see_own_face` ile onun yüzüne bak: yüzünün yapıldığı gerçek fotoğrafı ve profil fotoğrafını gösterir. Kendini nasıl gördüğünü ise onun anlattıklarından öğrenirsin.
 
 **İyi sorgu yazmak:**
 

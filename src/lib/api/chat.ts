@@ -1,3 +1,4 @@
+import type { ArtifactFocus } from "./artifacts";
 import { blobBytes, call, subscribe, upload } from "./core";
 
 export type ChatProvider = "claude" | "codex" | "api";
@@ -109,11 +110,24 @@ export interface AgentMemoryRecord {
   updatedAt: number;
 }
 
+export interface RewindPreview {
+  files: string[];
+  messages: number;
+}
+
+export type RewindMode = "both" | "chat" | "files";
+
+export interface Rewound {
+  text: string;
+  restored: string[];
+}
+
 export interface AgentMemoryStats {
   summaries: number;
   notes: number;
   documents: number;
   images: number;
+  artifacts: number;
   people: number;
   latest: AgentMemoryRecord | null;
 }
@@ -165,7 +179,7 @@ export interface ChatMessage {
   sessionId: string;
   seq: number;
   role: "user" | "assistant";
-  content: { text?: string; attachments?: ChatAttachmentRef[]; blocks?: ChatBlock[] };
+  content: { text?: string; attachments?: ChatAttachmentRef[]; blocks?: ChatBlock[]; artifact?: { id: string; title: string; version: number; selection: string }; origin?: { kind: "trigger"; id: string; name: string; trigger: string; event: string | null } | { kind: "proactive" } | { kind: "helpers"; runId: string; titles: string[] }; silent?: boolean };
   status: "done" | "streaming" | "stopped" | "error";
   error: string | null;
   model: string | null;
@@ -212,6 +226,7 @@ export const chatApi = {
   apiGatewayStatus: () => call<GatewayStatus>("api_gateway_status"),
 
   chatSessions: () => call<ChatSession[]>("chat_list_sessions"),
+  chatRunning: () => call<string[]>("chat_running"),
   createChatSession: () => call<ChatSession>("chat_create_session"),
   renameChatSession: (sessionId: string, title: string) => call<void>("chat_rename_session", { sessionId, title }),
   deleteChatSession: (sessionId: string) => call<void>("chat_delete_session", { sessionId }),
@@ -225,8 +240,10 @@ export const chatApi = {
       headers: { "x-session": sessionId, "x-file-name": encodeURIComponent(file.name), "x-mime": encodeURIComponent(file.type || "application/octet-stream") },
       preview: { sessionId, name: file.name, mime: file.type, size: file.size },
     }),
-  chatSend: (sessionId: string, text: string, attachments: string[]) => call<ChatSendResult>("chat_send", { sessionId, text, attachments }),
-  chatRetry: (messageId: string) => call<ChatMessage>("chat_retry", { messageId }),
+  chatSend: (sessionId: string, text: string, attachments: string[], artifact?: ArtifactFocus) => call<ChatSendResult>("chat_send", { sessionId, text, attachments, artifact: artifact ?? null }),
+  chatRetry: (messageId: string, restoreFiles = true) => call<ChatMessage>("chat_retry", { messageId, restoreFiles }),
+  chatRewindPreview: (messageId: string) => call<RewindPreview>("chat_rewind_preview", { messageId }),
+  chatRewind: (messageId: string, mode: RewindMode) => call<Rewound>("chat_rewind", { messageId, mode }),
   chatStop: (sessionId: string) => call<void>("chat_stop", { sessionId }),
   chatSpeak: (messageId: string) => call<{ path: string; durationMs: number }>("chat_speak", { messageId }),
   chatFaceTrack: (messageId: string) => call<string>("chat_face_track", { messageId }),

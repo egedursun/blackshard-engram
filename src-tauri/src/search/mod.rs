@@ -285,6 +285,23 @@ impl Service {
         self.0.embedder.lock().ok()?.clone()
     }
 
+    pub async fn ready_embedder(&self) -> Result<Arc<crate::vision::Embedder>, String> {
+        if let Some(embedder) = self.embedder() {
+            return Ok(embedder);
+        }
+        if !crate::vision::supported() {
+            return Err("Photo analysis is not supported on this computer, so photos can only be found by their captions.".into());
+        }
+        let layout = self.0.vision.get().cloned().ok_or("Photo analysis is still starting; try again in a few seconds.")?;
+        if !crate::vision::installed(&layout) {
+            let (done, total) = (crate::vision::downloaded_bytes(&layout), crate::vision::total_bytes().max(1));
+            return Err(format!("The photo analysis models are still downloading ({}%); meanwhile find photos by their captions on the photo index.", done * 100 / total));
+        }
+        let loaded = tauri::async_runtime::spawn_blocking(move || crate::vision::Embedder::load(&layout)).await.map_err(|e| e.to_string())?.map_err(|e| format!("The photo analysis models could not be loaded: {e}"))?;
+        let mut slot = self.0.embedder.lock().map_err(|e| e.to_string())?;
+        Ok(Arc::clone(slot.get_or_insert_with(|| Arc::new(loaded))))
+    }
+
     pub fn set_active(&self, data: Option<Arc<UserData>>) {
         if let Ok(mut slot) = self.0.active.lock() {
             *slot = data;

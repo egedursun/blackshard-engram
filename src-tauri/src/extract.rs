@@ -134,6 +134,14 @@ fn extension(file_name: &str) -> String {
     }
 }
 
+pub fn kind_of(file_name: &str) -> Option<SourceKind> {
+    classify(file_name).map(|(kind, _)| kind)
+}
+
+pub fn extension_of(file_name: &str) -> String {
+    extension(file_name)
+}
+
 fn classify(file_name: &str) -> Option<(SourceKind, String)> {
     let base = file_name.rsplit(['/', '\\']).next().unwrap_or(file_name).to_lowercase();
     if let Some(label) = lookup(CODE_FILE_NAMES, &base) {
@@ -221,7 +229,19 @@ fn trim_text_edges(text: &str) -> String {
     trimmed[start..].to_string()
 }
 
+fn without_front_matter(text: &str) -> &str {
+    let Some(rest) = text.strip_prefix("---\n") else { return text };
+    let Some(end) = rest.find("\n---") else { return text };
+    let block = &rest[..end];
+    let keyed = block.lines().all(|l| l.split_once(':').is_some_and(|(k, _)| !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')));
+    if !keyed {
+        return text;
+    }
+    rest[end + 4..].trim_start_matches('-').trim_start()
+}
+
 fn tidy_document(text: &str) -> String {
+    let text = without_front_matter(text.trim_start());
     let mut out = String::with_capacity(text.len());
     let mut blank_run = 0;
     for line in text.replace("\r\n", "\n").replace('\r', "\n").lines() {
@@ -276,6 +296,12 @@ fn extract_document(file_name: &str, bytes: &[u8]) -> AppResult<String> {
         }
         _ => None,
     };
+    let garbled = primary.as_deref().is_some_and(|t| t.contains('\u{FFFD}'));
+    if garbled {
+        if let Some(text) = system_fallback(file_name, bytes).filter(|t| !t.contains('\u{FFFD}')) {
+            return Ok(text);
+        }
+    }
     match primary {
         Some(text) if !text.is_empty() => Ok(text),
         other => match system_fallback(file_name, bytes) {
@@ -294,17 +320,26 @@ fn system_fallback(file_name: &str, bytes: &[u8]) -> Option<String> {
     }
     let path = std::env::temp_dir().join(format!("blackshard-import-{}.{ext}", uuid::Uuid::new_v4().simple()));
     std::fs::write(&path, bytes).ok()?;
-    let output = std::process::Command::new("/usr/bin/textutil")
-        .args(["-convert", "txt", "-stdout", "-inputencoding", "UTF-8"])
-        .arg(&path)
-        .output();
+    let convert = |format: &str| {
+        std::process::Command::new("/usr/bin/textutil")
+            .args(["-convert", format, "-stdout", "-encoding", "UTF-8"])
+            .arg(&path)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| o.stdout)
+    };
+    let html = convert("html");
+    let plain = convert("txt");
     let _ = std::fs::remove_file(&path);
-    let output = output.ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let text = tidy_document(&String::from_utf8_lossy(&output.stdout));
-    (!text.is_empty()).then_some(text)
+    let marked = html.and_then(|bytes| {
+        let input = xberg::ExtractInput { kind: xberg::ExtractInputKind::Bytes, bytes: Some(bytes), filename: Some("converted.html".to_string()), ..Default::default() };
+        let config = xberg::ExtractionConfig { use_cache: false, disable_ocr: true, extraction_timeout_secs: Some(60), output_format: xberg::OutputFormat::Markdown, escape_markdown: false, ..Default::default() };
+        let result = panic::catch_unwind(AssertUnwindSafe(|| tauri::async_runtime::block_on(xberg::extract(input, &config)))).ok()?.ok()?;
+        let text = tidy_document(&result.results.iter().map(|d| d.content.as_str()).collect::<Vec<_>>().join("\n\n"));
+        (!text.trim().is_empty()).then_some(text)
+    });
+    marked.or_else(|| plain.map(|bytes| tidy_document(&String::from_utf8_lossy(&bytes))).filter(|t| !t.is_empty()))
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -347,4 +382,17 @@ pub fn extract(file_name: &str, bytes: &[u8]) -> AppResult<Extracted> {
     }
     let base = file_name.rsplit(['/', '\\']).next().unwrap_or(file_name);
     Ok(Extracted { text: meaningful, kind, format, file_name: base.chars().take(255).collect() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converter_metadata_never_becomes_document_text() {
+        let made = "---\nmeta-Generator: Cocoa HTML Writer\nmeta-CreationTime: \"2002\"\n---\n\n**Giriş**\n\nMetin.";
+        assert_eq!(tidy_document(made), "**Giriş**\n\nMetin.");
+        let real = "---\nBu bir ayraç değil, cümle: devamı\n---\nMetin.";
+        assert!(tidy_document(real).starts_with("---"), "ordinary text that starts with a rule stays");
+    }
 }

@@ -72,7 +72,7 @@ export function FaceCard({ status, clone, onOpen }: { status: FaceStatus | null;
           </IconTile>
         )}
         <Text variant="small">
-          {clone ? f.created(formatDateTime(clone.createdAt), clone.sourceKind === "camera") : status?.ready ? f.hintReady : f.hintNoEngine}
+          {clone ? f.created(formatDateTime(clone.createdAt), clone.sourceKind) : status?.ready ? f.hintReady : f.hintNoEngine}
         </Text>
       </div>
     </Section>

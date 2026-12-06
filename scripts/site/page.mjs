@@ -646,7 +646,10 @@ export function renderPage(d, languages) {
 
 export function renderRoot(languages, fallback) {
   const codes = JSON.stringify(languages.map((l) => l.code));
-  const links = languages.map((l) => `<a href="./${l.code}/" hreflang="${l.code}" lang="${l.code}">${esc(l.name)}</a>`).join(" · ");
+  const intro = languages
+    .map((l) => `<section lang="${l.code}"><h2><a href="./${l.code}/" hreflang="${l.code}">${esc(l.title)}</a></h2><p>${esc(l.description)}</p><p><a href="./${l.code}/" hreflang="${l.code}">${esc(l.name)}</a></p></section>`)
+    .join("\n      ");
+  const main = languages.find((l) => l.code === fallback) ?? languages[0];
   const alternates = languages.map((l) => `<link rel="alternate" hreflang="${l.code}" href="${SITE_URL}/${l.code}/" />`).join("\n    ");
   return `<!doctype html>
 <html>
@@ -654,12 +657,13 @@ export function renderRoot(languages, fallback) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>BlackShard</title>
+    <meta name="description" content="${esc(main.description)}" />
     <meta name="theme-color" content="#07070b" />
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
     <link rel="canonical" href="${SITE_URL}/${fallback}/" />
     ${alternates}
     <link rel="alternate" hreflang="x-default" href="${SITE_URL}/" />
-    <style>html,body{margin:0;min-height:100%;background:#07070b;color:#a9a8be;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}body{display:grid;place-items:center;min-height:100vh}a{color:#c4b5fd}</style>
+    <style>html,body{margin:0;min-height:100%;background:#07070b;color:#a9a8be;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}body{display:grid;place-items:center;min-height:100vh}a{color:#c4b5fd}main{max-width:36rem;padding:2rem 1rem}h2{font-size:1.1rem;color:#e7e6f2}</style>
     <script>
       (function () {
         var codes = ${codes};
@@ -678,7 +682,11 @@ export function renderRoot(languages, fallback) {
     </script>
   </head>
   <body>
-    <noscript><p>${links}</p></noscript>
+    <noscript>
+      <main>
+      ${intro}
+      </main>
+    </noscript>
   </body>
 </html>
 `;

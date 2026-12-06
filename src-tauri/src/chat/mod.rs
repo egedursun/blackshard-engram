@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter};
 use tokio_util::sync::CancellationToken;
 
-pub use attachments::{adopt_legacy, attach, clear_staging, discard, input_for, prepare_turn, resolve_paths, Attachment};
+pub use attachments::{adopt_legacy, attach, clear_staging, discard, input_for, prepare_turn, resolve_paths, Attachment, Focus};
 #[cfg(test)]
 pub(crate) use attachments::{compose, turn_input};
 pub use engine::{Provider, TurnEvent, TurnInput, TurnOutcome};
@@ -121,6 +121,7 @@ pub fn save_settings(data: &UserData, settings: ChatSettings) -> AppResult<ChatS
 #[derive(Default)]
 pub struct Chat {
     running: Mutex<HashMap<String, (u64, CancellationToken)>>,
+    live: Mutex<HashMap<String, Value>>,
     next_turn: AtomicU64,
     pub claude_login: engine::Login,
     pub codex_login: engine::Login,
@@ -173,8 +174,32 @@ impl Chat {
         list
     }
 
+    pub fn running_sessions(&self) -> Vec<String> {
+        self.running.lock().map(|r| r.keys().cloned().collect()).unwrap_or_default()
+    }
+
+    pub fn set_live(&self, message: &str, content: &Value) {
+        if let Ok(mut live) = self.live.lock() {
+            live.insert(message.to_string(), content.clone());
+        }
+    }
+
+    pub fn live(&self, message: &str) -> Option<Value> {
+        self.live.lock().ok()?.get(message).cloned()
+    }
+
+    pub fn end_live(&self, message: &str) {
+        if let Ok(mut live) = self.live.lock() {
+            live.remove(message);
+        }
+    }
+
     pub fn is_running(&self, session: &str) -> bool {
         self.running.lock().map(|r| r.contains_key(session)).unwrap_or(true)
+    }
+
+    pub fn token(&self, session: &str) -> Option<CancellationToken> {
+        self.running.lock().ok()?.get(session).map(|(_, token)| token.clone())
     }
 
     pub fn stop(&self, session: &str) {
@@ -192,14 +217,64 @@ impl Chat {
     }
 }
 
+pub fn turn_dir(data: &UserData) -> PathBuf {
+    let internal = chat_dir(data).join("workspace");
+    let _ = std::fs::create_dir_all(&internal);
+    let shared = crate::tools::registry::enabled(data, crate::tools::registry::SYSTEM).then(|| crate::tools::computer::load(data).ok()).flatten().map(|s| s.workspace());
+    shared.filter(|w| std::fs::create_dir_all(w).is_ok()).unwrap_or(internal)
+}
+
+pub fn transcript_dirs(data: &UserData) -> Vec<PathBuf> {
+    let mut dirs = vec![chat_dir(data).join("workspace")];
+    if let Ok(settings) = crate::tools::computer::load(data) {
+        dirs.push(settings.workspace());
+    }
+    dirs
+}
+
 pub fn chat_dir(data: &UserData) -> PathBuf {
     data.recordings_dir.parent().map(|p| p.join("chat")).unwrap_or_else(|| PathBuf::from("chat"))
 }
 
 
+pub fn origin_note(origin: &Value) -> String {
+    let name = origin.get("name").and_then(Value::as_str).unwrap_or("");
+    let event = origin.get("event").and_then(Value::as_str).map(str::trim).filter(|e| !e.is_empty());
+    match event {
+        Some(event) => crate::t!("ai.chat.trigger_event", name = name, event = event),
+        None => crate::t!("ai.chat.trigger", name = name),
+    }
+}
+
+pub fn artifact_refs(content: &Value) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let blocks = content.get("blocks").and_then(Value::as_array).cloned().unwrap_or_default();
+    for block in blocks {
+        let name = block.get("name").and_then(Value::as_str).unwrap_or("");
+        let writes = ["artifact_create", "artifact_str_replace", "artifact_insert"].iter().any(|t| name.ends_with(t));
+        if block.get("type").and_then(Value::as_str) != Some("tool") || !writes || block.get("status").and_then(Value::as_str) != Some("done") {
+            continue;
+        }
+        let Some(result) = block.get("result").and_then(Value::as_str) else { continue };
+        let Some(start) = result.find('{') else { continue };
+        let Ok(parsed) = serde_json::from_str::<Value>(&result[start..]) else { continue };
+        let (Some(id), Some(title)) = (parsed.pointer("/artifact/id").and_then(Value::as_str), parsed.pointer("/artifact/title").and_then(Value::as_str)) else { continue };
+        out.retain(|(known, _)| known != id);
+        out.push((id.to_string(), title.to_string()));
+    }
+    out
+}
+
+pub fn is_silent(content: &Value) -> bool {
+    content.get("silent").and_then(Value::as_bool).unwrap_or(false)
+}
+
 fn message_text(message: &store::Message) -> String {
     if message.role == "user" {
-        let text = message.content.get("text").and_then(Value::as_str).unwrap_or("").to_string();
+        let mut text = message.content.get("text").and_then(Value::as_str).unwrap_or("").to_string();
+        if let (Some(id), Some(title)) = (message.content.pointer("/artifact/id").and_then(Value::as_str), message.content.pointer("/artifact/title").and_then(Value::as_str)) {
+            text = crate::t!("ai.chat.artifact_about", title = title, id = id, text = text);
+        }
         let names: Vec<String> = message
             .content
             .get("attachments")
@@ -222,8 +297,17 @@ fn message_text(message: &store::Message) -> String {
         } else {
             crate::t!("ai.chat.attachments", text = text, names = names.join(", "))
         }
+    } else if is_silent(&message.content) {
+        crate::t!("ai.chat.silent")
     } else {
-        message.content.get("blocks").and_then(Value::as_array).map(|b| b.iter().filter(|x| x.get("type") == Some(&json!("text"))).filter_map(|x| x.get("text").and_then(Value::as_str)).collect::<Vec<_>>().join("\n\n")).unwrap_or_default()
+        let text = message.content.get("blocks").and_then(Value::as_array).map(|b| b.iter().filter(|x| x.get("type") == Some(&json!("text"))).filter_map(|x| x.get("text").and_then(Value::as_str)).collect::<Vec<_>>().join("\n\n")).unwrap_or_default();
+        let refs = artifact_refs(&message.content);
+        if refs.is_empty() {
+            text
+        } else {
+            let list = refs.iter().map(|(id, title)| format!("«{title}» [artifact_id: {id}]")).collect::<Vec<_>>().join(", ");
+            crate::t!("ai.chat.artifact_refs", text = text, artifacts = list)
+        }
     }
 }
 
@@ -251,12 +335,35 @@ pub fn history(conn: &rusqlite::Connection, session: &str, before_seq: i64) -> A
     Ok(out.split_off(keep))
 }
 
+#[derive(Default)]
 struct Live {
     blocks: Vec<Value>,
     live_text: Option<usize>,
+    partial: HashMap<String, (String, bool)>,
+    silent: bool,
+}
+
+fn short_tool_name(name: &str) -> String {
+    name.strip_prefix("mcp__memory__").or_else(|| name.strip_prefix("mcp__tools__")).unwrap_or(name).to_string()
 }
 
 impl Live {
+    fn tool_index(&self, id: &str) -> Option<usize> {
+        self.blocks.iter().position(|b| b.get("type") == Some(&json!("tool")) && b.get("id").and_then(Value::as_str) == Some(id))
+    }
+
+    fn refresh(&mut self) {
+        let pending: Vec<(String, String)> = self.partial.iter_mut().filter(|(_, (_, dirty))| *dirty).map(|(id, (raw, dirty))| {
+            *dirty = false;
+            (id.clone(), raw.clone())
+        }).collect();
+        for (id, raw) in pending {
+            if let (Some(i), Some(input)) = (self.tool_index(&id), engine::partial_json(&raw)) {
+                self.blocks[i]["input"] = input;
+            }
+        }
+    }
+
     fn apply(&mut self, event: TurnEvent) -> bool {
         match event {
             TurnEvent::TextDelta(delta) => {
@@ -280,24 +387,59 @@ impl Live {
                 }
                 true
             }
+            TurnEvent::ToolStart { id, name } => {
+                if self.tool_index(&id).is_none() {
+                    self.blocks.push(json!({ "type": "tool", "id": id, "name": short_tool_name(&name), "input": {}, "status": "running" }));
+                    self.partial.insert(id, (String::new(), false));
+                }
+                true
+            }
+            TurnEvent::ToolInput { id, delta } => {
+                if let Some((raw, dirty)) = self.partial.get_mut(&id) {
+                    raw.push_str(&delta);
+                    *dirty = true;
+                }
+                false
+            }
             TurnEvent::ToolUse { id, name, input } => {
                 self.live_text = None;
-                for block in self.blocks.iter_mut().rev() {
+                self.partial.remove(&id);
+                let at = match self.tool_index(&id) {
+                    Some(i) => {
+                        self.blocks[i]["name"] = json!(short_tool_name(&name));
+                        self.blocks[i]["input"] = input;
+                        i
+                    }
+                    None => {
+                        self.blocks.push(json!({ "type": "tool", "id": id, "name": short_tool_name(&name), "input": input, "status": "running" }));
+                        self.blocks.len() - 1
+                    }
+                };
+                for block in self.blocks[..at].iter_mut().rev() {
                     if block.get("type") == Some(&json!("text")) {
                         block["type"] = json!("note");
                     } else {
                         break;
                     }
                 }
-                let short = name.strip_prefix("mcp__memory__").or_else(|| name.strip_prefix("mcp__tools__")).unwrap_or(&name).to_string();
-                self.blocks.push(json!({ "type": "tool", "id": id, "name": short, "input": input, "status": "running" }));
                 true
             }
             TurnEvent::ToolResult { id, text, is_error } => {
-                let clipped: String = text.chars().take(MAX_RESULT_CHARS).collect();
+                let mut clipped: String = text.chars().take(MAX_RESULT_CHARS).collect();
                 if let Some(block) = self.blocks.iter_mut().find(|b| b.get("id").and_then(Value::as_str) == Some(id.as_str())) {
+                    if clipped.len() < text.len() && block.get("name").and_then(Value::as_str) == Some(crate::agent::subagents::RUN) {
+                        clipped = crate::agent::subagents::compact(&text, MAX_RESULT_CHARS);
+                    }
                     block["status"] = json!(if is_error { "error" } else { "done" });
                     block["result"] = json!(clipped);
+                    if !is_error && block.get("name").and_then(Value::as_str).is_some_and(crate::agent::conversation::is_silence) {
+                        self.silent = true;
+                    }
+                    if !is_error && block.get("name").and_then(Value::as_str) == Some("artifact_create") {
+                        if let Some(input) = block.get_mut("input").and_then(Value::as_object_mut) {
+                            input.remove("content");
+                        }
+                    }
                 }
                 true
             }
@@ -314,8 +456,19 @@ impl Live {
     }
 
     fn content(&self) -> Value {
-        let blocks: Vec<Value> = self.blocks.iter().filter(|b| b.get("type") != Some(&json!("text")) || b.get("text").and_then(Value::as_str).map(|t| !t.is_empty()).unwrap_or(false)).cloned().collect();
-        json!({ "blocks": blocks })
+        let words = |b: &&Value| matches!(b.get("type").and_then(Value::as_str), Some("text" | "note"));
+        let blocks: Vec<Value> = self
+            .blocks
+            .iter()
+            .filter(|b| !(self.silent && words(b)))
+            .filter(|b| b.get("type") != Some(&json!("text")) || b.get("text").and_then(Value::as_str).map(|t| !t.is_empty()).unwrap_or(false))
+            .cloned()
+            .collect();
+        if self.silent {
+            json!({ "blocks": blocks, "silent": true })
+        } else {
+            json!({ "blocks": blocks })
+        }
     }
 }
 
@@ -468,20 +621,23 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
 pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, mut input: TurnInput, history: Vec<(String, String)>) {
     tauri::async_runtime::spawn(async move {
         let token = ctx.guard.token.clone();
-        let workdir = chat_dir(&ctx.data).join("workspace");
+        let workdir = turn_dir(&ctx.data);
         let _ = std::fs::create_dir_all(&workdir);
         let prompt_path = chat_dir(&ctx.data).join(format!("system-{}.md", assistant.id));
-        let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None });
+        let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None, present: true, replies: true });
         let rendered = render_prompt(&ctx.data, &ctx.persona, &ctx.settings, &viewer);
         let mut message = assistant.clone();
-        let mut live = Live { blocks: Vec::new(), live_text: None };
+        let mut live = Live::default();
         let mut last_emit = Instant::now() - Duration::from_secs(1);
         let app = ctx.app.clone();
+        let chat = Arc::clone(&ctx.guard.chat);
         let mut on_event = |event: TurnEvent| {
             let structural = live.apply(event);
             if structural || last_emit.elapsed() >= Duration::from_millis(80) {
                 last_emit = Instant::now();
+                live.refresh();
                 message.content = live.content();
+                chat.set_live(&message.id, &message.content);
                 emit(&app, &message);
             }
         };
@@ -523,7 +679,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         message.error = error.clone();
         message.usage = outcome.usage.clone();
         let provider = ctx.backend.provider().as_str().to_string();
-        let workspace = chat_dir(&ctx.data).join("workspace");
+        let workspace = transcript_dirs(&ctx.data);
         if let Ok(conn) = ctx.data.conn() {
             let stored = store::finish_message(
                 &conn,
@@ -547,6 +703,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
                 forgotten.push((provider.clone(), s.clone()));
             }
         }
+        ctx.guard.chat.end_live(&message.id);
         if !forgotten.is_empty() {
             tauri::async_runtime::spawn(engine::forget(forgotten, workspace));
         }
@@ -555,6 +712,8 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         if status != "error" {
             crate::agent::summary::after_turn(&ctx.app, &ctx.data, &session);
         }
+        let reply = message.content.get("blocks").and_then(Value::as_array).and_then(|b| b.iter().rev().find(|x| x.get("type") == Some(&json!("text")))).and_then(|x| x.get("text")).and_then(Value::as_str).unwrap_or("").to_string();
+        crate::agent::triggers::after_turn(&ctx.app, &ctx.data, &session, status, &reply);
     });
 }
 
@@ -636,4 +795,74 @@ pub fn speech_text(content: &Value) -> String {
         }
     }
     out.trim().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_running_reply_can_be_read_back_until_it_is_stored() {
+        let chat = Arc::new(Chat::default());
+        let guard = chat.begin("s1").unwrap();
+        assert_eq!(chat.running_sessions(), vec!["s1".to_string()]);
+        assert!(chat.live("m1").is_none());
+        chat.set_live("m1", &json!({ "blocks": [{ "type": "text", "text": "Yarım" }] }));
+        chat.set_live("m1", &json!({ "blocks": [{ "type": "text", "text": "Yarım kalan cevap" }] }));
+        assert_eq!(chat.live("m1").unwrap()["blocks"][0]["text"], "Yarım kalan cevap");
+        chat.end_live("m1");
+        assert!(chat.live("m1").is_none());
+        drop(guard);
+        assert!(chat.running_sessions().is_empty());
+    }
+
+    #[test]
+    fn partial_tool_input_is_readable_while_it_streams() {
+        let full = r#"{"title":"Deniz'e mektup","kind":"document","content":"Sevgili Deniz,\n\n\"Canım\" torunum çok"}"#;
+        let mut seen_title = false;
+        for end in (1..=full.len()).filter(|i| full.is_char_boundary(*i)) {
+            let parsed = engine::partial_json(&full[..end]);
+            if end > 12 {
+                assert!(parsed.is_some(), "every prefix after the first key parses: {}", &full[..end]);
+            }
+            if let Some(title) = parsed.as_ref().and_then(|v| v.get("title")).and_then(Value::as_str) {
+                seen_title |= title == "Deniz'e mektup";
+            }
+        }
+        assert!(seen_title);
+        assert_eq!(engine::partial_json(full).unwrap()["content"], json!("Sevgili Deniz,\n\n\"Canım\" torunum çok"));
+    }
+
+    #[test]
+    fn a_streamed_tool_call_is_one_block_and_the_text_before_it_is_not_repeated() {
+        let mut live = Live::default();
+        live.apply(TurnEvent::TextDelta("Yazıyorum".into()));
+        live.apply(TurnEvent::ToolStart { id: "t1".into(), name: "mcp__tools__artifact_create".into() });
+        live.apply(TurnEvent::ToolInput { id: "t1".into(), delta: r#"{"title":"Mektup","kind":"document","content":"Sevgili"#.into() });
+        live.refresh();
+        assert_eq!(live.blocks[1]["input"]["content"], json!("Sevgili"));
+        assert_eq!(live.blocks[1]["name"], json!("artifact_create"));
+        live.apply(TurnEvent::TextBlock("Yazıyorum.".into()));
+        live.apply(TurnEvent::ToolUse { id: "t1".into(), name: "mcp__tools__artifact_create".into(), input: json!({ "title": "Mektup", "kind": "document", "content": "Sevgili Deniz" }) });
+        live.apply(TurnEvent::ToolResult { id: "t1".into(), text: "{}".into(), is_error: false });
+        let blocks = live.content()["blocks"].as_array().cloned().unwrap();
+        assert_eq!(blocks.len(), 2, "{blocks:?}");
+        assert_eq!((blocks[0]["type"].clone(), blocks[0]["text"].clone()), (json!("note"), json!("Yazıyorum.")));
+        assert_eq!((blocks[1]["status"].clone(), blocks[1]["input"]["title"].clone()), (json!("done"), json!("Mektup")));
+        assert!(blocks[1]["input"].get("content").is_none(), "the written text lives in the artifact, not twice in the chat");
+    }
+
+    #[test]
+    fn staying_silent_leaves_no_words_behind() {
+        let mut live = Live::default();
+        live.apply(TurnEvent::TextDelta("Buna ne".into()));
+        live.apply(TurnEvent::TextBlock("Buna ne diyeyim.".into()));
+        live.apply(TurnEvent::ToolUse { id: "s1".into(), name: "mcp__tools__stay_silent".into(), input: json!({}) });
+        live.apply(TurnEvent::ToolResult { id: "s1".into(), text: "silent".into(), is_error: false });
+        live.apply(TurnEvent::TextBlock("Cevap vermeyeceğim.".into()));
+        let content = live.content();
+        assert!(is_silent(&content));
+        assert!(content["blocks"].as_array().unwrap().iter().all(|b| b["type"] != json!("text") && b["type"] != json!("note")), "{content}");
+        assert_eq!(store::preview_of(&content).as_deref(), Some(crate::t!("core.chat.silent_preview").as_str()));
+    }
 }

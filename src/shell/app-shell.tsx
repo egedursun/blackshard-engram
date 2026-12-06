@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, BookHeart, ScanFace, Images, LayoutDashboard, Loader2, MessageCircleHeart, MessagesSquare, ScrollText, UserRound, Waves } from "lucide-react";
+import { AudioLines, BookHeart, ScanFace, Images, LayoutDashboard, ListTodo, Loader2, MessageCircleHeart, MessagesSquare, ScrollText, UserRound, Waves } from "lucide-react";
 
 import {
   api,
@@ -24,7 +24,8 @@ import { usePersistentState } from "@/lib/use-persistent-state";
 import { useModelDownload } from "@/lib/use-model-download";
 import { useVoiceModelDownload } from "@/lib/use-voice-model";
 import { useFaceInstall } from "@/lib/use-face-install";
-import { ShardAvatar, ShardMark } from "@/components/icons";
+import { ShardMark } from "@/components/icons";
+import { ProfileAvatar } from "@/components/profile-avatar";
 import { MemoryIndexIndicator } from "@/components/memory-index-indicator";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,8 @@ import { BrainProvider } from "@/brain/brain-provider";
 import { BrainWidget } from "@/brain/brain-widget";
 import { BrainDialog } from "@/brain/brain-dialog";
 import type { RegionKey } from "@/brain/catalog";
+import { percentLabel } from "@/brain/fill";
+import { EngramGroup, ProgressRing, type EngramPage } from "./engram-nav";
 import { AboutPage, aboutSeenKey } from "@/about/about-page";
 import { Beacon } from "@/about/beacon";
 import { prefs } from "@/lib/utils";
@@ -43,18 +46,24 @@ import { locale, t } from "@/i18n";
 import { writingHeadline } from "@/lib/writings";
 import { memoryLabel } from "@/lib/memory-when";
 import { ErrorBoundary } from "@/shell/error-boundary";
-import { ChatPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
+import { AutomationPage, ChatPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
 
-export type PageKey = "overview" | "chat" | "questions" | "memories" | "experiences" | "writings" | "gallery" | "voice" | "face" | "account" | "about";
+export type PageKey = "overview" | "chat" | "automation" | "questions" | "memories" | "experiences" | "writings" | "gallery" | "voice" | "face" | "account" | "about";
 
-const PAGE_KEYS: PageKey[] = ["overview", "chat", "questions", "memories", "experiences", "writings", "gallery", "voice", "face", "account", "about"];
+const PAGE_KEYS: PageKey[] = ["overview", "chat", "automation", "questions", "memories", "experiences", "writings", "gallery", "voice", "face", "account", "about"];
 const isPageKey = (value: unknown): value is PageKey => PAGE_KEYS.includes(value as PageKey);
 
 type NavKey = Exclude<PageKey, "about">;
 
-const NAV: { key: NavKey; icon: typeof LayoutDashboard }[] = [
+type NavItem = { key: NavKey; icon: typeof LayoutDashboard };
+
+const AGENT_NAV: NavItem[] = [
   { key: "overview", icon: LayoutDashboard },
   { key: "chat", icon: MessageCircleHeart },
+  { key: "automation", icon: ListTodo },
+];
+
+const ENGRAM_NAV: NavItem[] = [
   { key: "questions", icon: MessagesSquare },
   { key: "memories", icon: BookHeart },
   { key: "experiences", icon: Waves },
@@ -62,8 +71,9 @@ const NAV: { key: NavKey; icon: typeof LayoutDashboard }[] = [
   { key: "gallery", icon: Images },
   { key: "voice", icon: AudioLines },
   { key: "face", icon: ScanFace },
-  { key: "account", icon: UserRound },
 ];
+
+const ACCOUNT_NAV: NavItem = { key: "account", icon: UserRound };
 
 interface Props {
   profile: Profile;
@@ -313,6 +323,47 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
 
   const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
 
+  const renderNav = (item: NavItem, progress?: number) => {
+    const active = page === item.key;
+    const locked = busy && !active;
+    const Icon = item.icon;
+    const label = t.shell.nav[item.key];
+    const running = (item.key === "voice" && jobs.synthesis !== null) || (item.key === "face" && jobs.face !== null);
+    const failed = !running && ((item.key === "voice" && jobs.synthesisError !== null) || (item.key === "face" && jobs.faceError !== null));
+    const hint = running ? (item.key === "voice" ? t.shell.jobs.synthesis : t.shell.jobs.face) : failed ? t.shell.jobs.failed : progress !== undefined ? t.shell.engram.filled(percentLabel(progress)) : null;
+    return (
+      <li key={item.key} className="w-full">
+        <button
+          type="button"
+          onClick={() => go(item.key)}
+          disabled={locked}
+          title={locked ? t.shell.lockedWhileRecording : hint ? `${label} · ${hint}` : label}
+          aria-current={active ? "page" : undefined}
+          className={cn(
+            "group relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl py-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:py-1.5 [@media(max-height:720px)]:!py-1",
+            progress !== undefined && "gap-2 pt-2.5 pb-1.5 [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:pt-1.5 [@media(max-height:820px)]:pb-1 [@media(max-height:720px)]:!pt-1 [@media(max-height:720px)]:!pb-0.5",
+            active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+          )}
+        >
+          {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />}
+          <span className="relative">
+            {progress !== undefined && <ProgressRing value={progress} />}
+            <Icon className="size-[19px]" aria-hidden="true" />
+            {running && (
+              <span className="absolute -top-1 -right-1.5 flex size-2.5" aria-hidden="true">
+                <span className="absolute inset-0 animate-ping rounded-full bg-brand-cyan/70" />
+                <span className="relative size-2.5 rounded-full bg-brand-cyan ring-2 ring-card" />
+              </span>
+            )}
+            {failed && <span className="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-destructive ring-2 ring-card" aria-hidden="true" />}
+          </span>
+          {hint && <span className="sr-only">{hint}</span>}
+          <span className="px-1 text-[11px] leading-none font-medium whitespace-nowrap">{label}</span>
+        </button>
+      </li>
+    );
+  };
+
   return (
     <BrainProvider key={profile.id} onGoTo={goToRegion}>
     <div className="relative flex h-full">
@@ -335,44 +386,11 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         </div>
 
         <ul className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto px-2 [scrollbar-width:none] [@media(max-height:820px)]:gap-1">
-          {NAV.map((item) => {
-            const active = page === item.key;
-            const locked = busy && !active;
-            const Icon = item.icon;
-            const label = t.shell.nav[item.key];
-            const running = (item.key === "voice" && jobs.synthesis !== null) || (item.key === "face" && jobs.face !== null);
-            const failed = !running && ((item.key === "voice" && jobs.synthesisError !== null) || (item.key === "face" && jobs.faceError !== null));
-            const hint = running ? (item.key === "voice" ? t.shell.jobs.synthesis : t.shell.jobs.face) : failed ? t.shell.jobs.failed : null;
-            return (
-              <li key={item.key} className="w-full">
-                <button
-                  type="button"
-                  onClick={() => go(item.key)}
-                  disabled={locked}
-                  title={locked ? t.shell.lockedWhileRecording : hint ? `${label} · ${hint}` : label}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "group relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:py-1.5",
-                    active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                  )}
-                >
-                  {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />}
-                  <span className="relative">
-                    <Icon className="size-[19px]" aria-hidden="true" />
-                    {running && (
-                      <span className="absolute -top-1 -right-1.5 flex size-2.5" aria-hidden="true">
-                        <span className="absolute inset-0 animate-ping rounded-full bg-brand-cyan/70" />
-                        <span className="relative size-2.5 rounded-full bg-brand-cyan ring-2 ring-card" />
-                      </span>
-                    )}
-                    {failed && <span className="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-destructive ring-2 ring-card" aria-hidden="true" />}
-                  </span>
-                  {hint && <span className="sr-only">{hint}</span>}
-                  <span className="px-1 text-[11px] leading-none font-medium whitespace-nowrap">{label}</span>
-                </button>
-              </li>
-            );
-          })}
+          {AGENT_NAV.map((item) => renderNav(item))}
+          <EngramGroup onOpen={() => go("overview")} disabled={busy && page !== "overview"}>
+            {(progress) => ENGRAM_NAV.map((item) => renderNav(item, progress[item.key as EngramPage]))}
+          </EngramGroup>
+          {renderNav(ACCOUNT_NAV)}
         </ul>
 
         <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />
@@ -384,7 +402,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           aria-label={t.shell.account}
           className="mt-1 shrink-0 cursor-pointer rounded-xl p-1 outline-none ring-offset-2 ring-offset-card focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         >
-          <ShardAvatar seed={profile.id} initial={initial} className="size-10" />
+          <ProfileAvatar seed={profile.id} initial={initial} className="size-10" />
         </button>
       </nav>
 
@@ -404,6 +422,16 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             voiceClone={voiceClone}
             faceClone={faceClone}
             faceStatus={faceStatus}
+            onOpenTasks={() => go("automation")}
+          />
+        )}
+        {page === "automation" && (
+          <AutomationPage
+            name={profile.displayName}
+            onOpenChat={(sessionId) => {
+              prefs.set(`blackshard.chat.${profile.id}`, JSON.stringify(sessionId));
+              go("chat");
+            }}
           />
         )}
         {page === "overview" && (
@@ -527,6 +555,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             onVoiceSamplesChange={setVoiceSamples}
             onBusyChange={setBusy}
             onOpenVoice={() => go("voice")}
+            onOpenAccount={() => go("account")}
           />
         )}
         {page === "about" && <AboutPage profileId={profile.id} onNavigate={goToGuide} onSeen={markAboutSeen} />}

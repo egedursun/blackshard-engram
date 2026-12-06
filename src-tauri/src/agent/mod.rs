@@ -1,3 +1,10 @@
+pub mod artifact_tools;
+pub mod artifacts;
+pub mod conversation;
+pub mod proactive;
+pub mod subagents;
+pub mod tasks;
+pub mod triggers;
 pub mod images;
 pub mod index;
 pub mod summary;
@@ -26,6 +33,7 @@ pub enum Kind {
     Note,
     Document,
     Image,
+    Artifact,
 }
 
 impl Kind {
@@ -37,11 +45,12 @@ impl Kind {
             Kind::Note => "note",
             Kind::Document => "document",
             Kind::Image => "image",
+            Kind::Artifact => "artifact",
         }
     }
 
     pub fn parse(value: &str) -> Option<Kind> {
-        Kind::ALL.into_iter().find(|k| k.as_str() == value.trim().to_ascii_lowercase())
+        Kind::ALL.into_iter().chain([Kind::Artifact]).find(|k| k.as_str() == value.trim().to_ascii_lowercase())
     }
 
     pub fn has_file(self) -> bool {
@@ -96,6 +105,7 @@ impl SpeakerCell {
 #[derive(Clone)]
 pub enum Caller {
     Chat(String),
+    Agent(String, String),
     Api(Arc<SpeakerCell>),
     Mcp(Arc<SpeakerCell>),
 }
@@ -103,7 +113,7 @@ pub enum Caller {
 impl Caller {
     pub fn source(&self) -> Source {
         match self {
-            Caller::Chat(_) => Source::Chat,
+            Caller::Chat(_) | Caller::Agent(..) => Source::Chat,
             Caller::Api(_) => Source::Api,
             Caller::Mcp(_) => Source::Mcp,
         }
@@ -111,15 +121,24 @@ impl Caller {
 
     pub fn session(&self) -> Option<&str> {
         match self {
-            Caller::Chat(session) => Some(session),
+            Caller::Chat(session) | Caller::Agent(session, _) => Some(session),
+            _ => None,
+        }
+    }
+
+    pub fn lane(&self) -> Option<&str> {
+        match self {
+            Caller::Agent(_, lane) => Some(lane),
             _ => None,
         }
     }
 
     pub fn viewer(&self, conn: &Connection) -> AppResult<Viewer> {
         Ok(match self {
-            Caller::Chat(session) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0) },
-            Caller::Api(cell) | Caller::Mcp(cell) => Viewer { session: None, speaker: cell.get() },
+            Caller::Chat(session) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: true, replies: true },
+            Caller::Agent(session, _) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: false, replies: true },
+            Caller::Api(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: true },
+            Caller::Mcp(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: false },
         })
     }
 }
@@ -128,6 +147,8 @@ impl Caller {
 pub struct Viewer {
     pub session: Option<String>,
     pub speaker: Option<String>,
+    pub present: bool,
+    pub replies: bool,
 }
 
 impl Viewer {
@@ -444,13 +465,15 @@ pub fn set_session_speaker(conn: &Connection, session: &str, raw: Option<&str>, 
     if speaker != wanted {
         let key = wanted.as_deref().map(speaker_key);
         conn.execute("UPDATE agent_memory SET speaker = ?2, speaker_key = ?3, updated_at = ?4 WHERE session_id = ?1", params![session, wanted, key, now])?;
+        artifacts::retag(conn, session, wanted.as_deref())?;
+        tasks::retag(conn, session, wanted.as_deref())?;
     }
     Ok(SpeakerChange::Changed)
 }
 
 pub fn set_caller_speaker(conn: &Connection, caller: &Caller, raw: Option<&str>, now: i64) -> AppResult<SpeakerChange> {
     match caller {
-        Caller::Chat(session) => set_session_speaker(conn, session, raw, false, now),
+        Caller::Chat(session) | Caller::Agent(session, _) => set_session_speaker(conn, session, raw, false, now),
         Caller::Api(cell) | Caller::Mcp(cell) => match cell.set(raw.and_then(clean_speaker)) {
             Ok(true) => Ok(SpeakerChange::Changed),
             Ok(false) => Ok(SpeakerChange::Unchanged),
@@ -574,6 +597,58 @@ pub fn digest(conn: &Connection, viewer: &Viewer) -> AppResult<String> {
     Ok(entries.join("\n"))
 }
 
+pub fn browse(conn: &Connection, kind: Option<Kind>, query: &str, limit: usize, offset: usize) -> AppResult<(Vec<Record>, usize)> {
+    let kinds: Vec<Kind> = kind.map(|k| vec![k]).unwrap_or_else(|| Kind::ALL.to_vec());
+    let mut rows = all(conn, &kinds)?;
+    rows.sort_by(|a, b| b.when().cmp(&a.when()).then_with(|| a.id.cmp(&b.id)));
+    let needle: String = query.trim().chars().map(fold).collect();
+    if !needle.is_empty() {
+        rows.retain(|r| {
+            let hay: String = [r.title.as_deref().unwrap_or(""), r.content.as_str(), r.speaker.as_deref().unwrap_or("")].join(" ").chars().map(fold).collect();
+            hay.contains(&needle)
+        });
+    }
+    let total = rows.len();
+    Ok((rows.into_iter().skip(offset).take(limit.clamp(1, 200)).collect(), total))
+}
+
+pub fn edit_any(conn: &Connection, id: &str, content: &str, now: i64) -> AppResult<Record> {
+    let record = get_any(conn, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.agent.not_found")))?;
+    let text = content.trim();
+    let limit = match record.kind {
+        Kind::Note => MAX_NOTE,
+        Kind::Summary => MAX_SUMMARY,
+        _ => return Err(AppError::Validation(crate::t!("core.agent.read_only"))),
+    };
+    if text.is_empty() || text.chars().count() > limit {
+        return Err(AppError::Validation(crate::t!("core.agent.edit_length", max = limit)));
+    }
+    conn.execute("UPDATE agent_memory SET content = ?2, chars = ?3, updated_at = ?4 WHERE id = ?1", params![record.id, text, text.chars().count() as i64, now])?;
+    get_any(conn, &record.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))
+}
+
+pub fn remove_any(data: &UserData, conn: &Connection, id: &str) -> AppResult<()> {
+    let record = get_any(conn, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.agent.not_found")))?;
+    conn.execute("DELETE FROM agent_memory WHERE id = ?1", params![record.id])?;
+    if let Some(path) = file_path(data, &record) {
+        let _ = std::fs::remove_file(path);
+    }
+    Ok(())
+}
+
+pub fn reset(data: &UserData, conn: &Connection) -> AppResult<usize> {
+    let removed = conn.execute("DELETE FROM agent_memory", [])?;
+    let root = dir(data);
+    if let Ok(entries) = std::fs::read_dir(&root) {
+        for entry in entries.flatten() {
+            if entry.path().is_file() {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    Ok(removed)
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Stats {
@@ -581,6 +656,7 @@ pub struct Stats {
     pub notes: i64,
     pub documents: i64,
     pub images: i64,
+    pub artifacts: i64,
     pub people: i64,
     pub latest: Option<Record>,
 }
@@ -591,7 +667,7 @@ pub fn stats(conn: &Connection) -> AppResult<Stats> {
     let latest = conn
         .query_row(&format!("SELECT {COLUMNS} FROM agent_memory WHERE kind IN ('summary', 'note') ORDER BY updated_at DESC LIMIT 1"), [], map)
         .optional()?;
-    Ok(Stats { summaries: count("summary")?, notes: count("note")?, documents: count("document")?, images: count("image")?, people, latest })
+    Ok(Stats { summaries: count("summary")?, notes: count("note")?, documents: count("document")?, images: count("image")?, artifacts: artifacts::count(conn)?, people, latest })
 }
 
 #[cfg(test)]

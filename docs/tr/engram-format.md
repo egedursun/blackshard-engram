@@ -44,7 +44,7 @@ Bu yapı, çevrimiçi kimlik doğrulamalı şifreleme için STREAM kalıbını i
 |---|---|
 | `manifest.json` | Her zaman ilk girdidir, en fazla 1 MiB. Engramı tanımlar (aşağıya bakın). |
 | `profile.db` | Uygulama çalışmaya devam ederken `VACUUM INTO` ile alınmış, tutarlı bir veritabanı kopyası. |
-| `files/<yol>` | Kullanıcı klasöründeki her şey: kayıtlar, fotoğraflar, ses ve yüz dosyaları, sohbet ekleri. Canlı veritabanı dosyaları ve API ağ geçidi klasörü hariç tutulur. |
+| `files/<yol>` | Kullanıcı klasöründeki her şey: kayıtlar, fotoğraflar, profil fotoğrafı, ses ve yüz dosyaları, sohbet ekleri. Canlı veritabanı dosyaları ve API ağ geçidi klasörü hariç tutulur. |
 
 ### Manifest
 

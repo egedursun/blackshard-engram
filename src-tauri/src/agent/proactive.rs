@@ -1,0 +1,494 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use chrono::{Duration as Span, Local, Months, TimeZone, Timelike};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter, Manager};
+
+use super::Caller;
+use crate::chat::{store, RunContext, TurnEvent, TurnInput};
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+use crate::user_data::UserData;
+
+pub const SETTING: &str = "proactive";
+pub const CHANGED_EVENT: &str = "proactive://changed";
+pub const MAX_EVERY: u32 = 999;
+const LANE: &str = crate::agent::conversation::REACH_LANE;
+const RECENT: usize = 6;
+const PEOPLE: usize = 3;
+const PEOPLE_DAYS: i64 = 7;
+
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Unit {
+    Minute,
+    #[default]
+    Hour,
+    Day,
+    Week,
+    Month,
+}
+
+impl Unit {
+    pub const ALL: [Unit; 5] = [Unit::Minute, Unit::Hour, Unit::Day, Unit::Week, Unit::Month];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Unit::Minute => "minute",
+            Unit::Hour => "hour",
+            Unit::Day => "day",
+            Unit::Week => "week",
+            Unit::Month => "month",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Unit> {
+        Unit::ALL.into_iter().find(|u| u.key() == raw.trim().to_lowercase().trim_end_matches('s'))
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub enabled: bool,
+    #[serde(alias = "everyHours")]
+    pub every: u32,
+    pub unit: Unit,
+    pub quiet_from: u32,
+    pub quiet_to: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { enabled: false, every: 4, unit: Unit::Hour, quiet_from: 22, quiet_to: 9 }
+    }
+}
+
+pub fn after(settings: &Settings, from: i64) -> i64 {
+    let n = settings.every.clamp(1, MAX_EVERY) as i64;
+    let span = match settings.unit {
+        Unit::Minute => Span::minutes(n),
+        Unit::Hour => Span::hours(n),
+        Unit::Day => Span::days(n),
+        Unit::Week => Span::weeks(n),
+        Unit::Month => {
+            let start = Local.timestamp_millis_opt(from).single();
+            return start.and_then(|s| s.checked_add_months(Months::new(n as u32))).map(|t| t.timestamp_millis()).unwrap_or(from + n * 30 * 86_400_000);
+        }
+    };
+    from + span.num_milliseconds()
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Stored {
+    pub settings: Settings,
+    pub session_id: Option<String>,
+    pub people: std::collections::BTreeMap<String, String>,
+    pub next_at: Option<i64>,
+    pub last_at: Option<i64>,
+    pub last_outcome: Option<String>,
+    pub last_error: Option<String>,
+    pub checks: u32,
+    pub reached: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct View {
+    #[serde(flatten)]
+    pub stored: Stored,
+    pub running: bool,
+    pub conversations: Vec<Reach>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Reach {
+    pub session_id: String,
+    pub person: Option<String>,
+    pub messages: i64,
+    pub updated_at: i64,
+}
+
+pub fn load(data: &UserData) -> AppResult<Stored> {
+    let raw = crate::db::get_setting(&*data.conn()?, SETTING)?;
+    Ok(raw.and_then(|r| serde_json::from_str::<Stored>(&r).ok()).unwrap_or_default())
+}
+
+pub fn store(data: &UserData, stored: &Stored) -> AppResult<()> {
+    let text = serde_json::to_string(stored).map_err(|e| AppError::Internal(e.to_string()))?;
+    crate::db::set_setting(&*data.conn()?, SETTING, &text)
+}
+
+pub fn view(data: &UserData) -> AppResult<View> {
+    let stored = load(data)?;
+    let conn = data.conn()?;
+    let mut conversations: Vec<Reach> = stored
+        .session_id
+        .iter()
+        .chain(stored.people.values())
+        .filter_map(|id| store::get_session(&conn, id).ok().flatten())
+        .filter(|s| s.message_count > 0)
+        .map(|s| Reach { session_id: s.id, person: s.speaker, messages: s.message_count, updated_at: s.updated_at })
+        .collect();
+    drop(conn);
+    conversations.sort_by_key(|c| std::cmp::Reverse(c.updated_at));
+    Ok(View { stored, running: RUNNING.load(Ordering::SeqCst), conversations })
+}
+
+fn quiet(settings: &Settings, hour: u32) -> bool {
+    let (from, to) = (settings.quiet_from % 24, settings.quiet_to % 24);
+    if from == to {
+        false
+    } else if from > to {
+        hour >= from || hour < to
+    } else {
+        hour >= from && hour < to
+    }
+}
+
+pub fn next_slot(settings: &Settings, from: i64) -> i64 {
+    let Some(mut at) = Local.timestamp_millis_opt(from).single() else { return from };
+    for _ in 0..25 {
+        if !quiet(settings, at.hour()) {
+            return at.timestamp_millis();
+        }
+        at = (at + Span::hours(1)).with_minute(0).and_then(|t| t.with_second(0)).unwrap_or(at + Span::hours(1));
+    }
+    at.timestamp_millis()
+}
+
+pub fn save(data: &UserData, settings: Settings, now: i64) -> AppResult<Stored> {
+    if !(1..=MAX_EVERY).contains(&settings.every) || settings.quiet_from > 23 || settings.quiet_to > 23 {
+        return Err(AppError::Validation(crate::t!("core.proactive.invalid")));
+    }
+    let mut stored = load(data)?;
+    let changed = stored.settings != settings;
+    stored.settings = settings;
+    if !stored.settings.enabled {
+        stored.next_at = None;
+    } else if changed || stored.next_at.is_none() {
+        stored.next_at = Some(next_slot(&stored.settings, after(&stored.settings, now)));
+    }
+    store(data, &stored)?;
+    Ok(stored)
+}
+
+pub fn tick(app: &AppHandle, data: &Arc<UserData>, now: i64) {
+    let Ok(mut stored) = load(data) else { return };
+    if !stored.settings.enabled {
+        return;
+    }
+    let due = match stored.next_at {
+        None => {
+            stored.next_at = Some(next_slot(&stored.settings, after(&stored.settings, now)));
+            let _ = store(data, &stored);
+            return;
+        }
+        Some(at) => at <= now,
+    };
+    if !due || RUNNING.load(Ordering::SeqCst) {
+        return;
+    }
+    stored.next_at = Some(next_slot(&stored.settings, after(&stored.settings, now)));
+    if store(data, &stored).is_err() {
+        return;
+    }
+    if quiet(&stored.settings, Local::now().hour()) {
+        return;
+    }
+    let app = app.clone();
+    let data = Arc::clone(data);
+    tauri::async_runtime::spawn(async move { run(&app, &data).await });
+}
+
+fn session_for(conn: &rusqlite::Connection, stored: &mut Stored, person: Option<&str>, now: i64) -> AppResult<String> {
+    let known = match person {
+        None => stored.session_id.clone(),
+        Some(name) => stored.people.get(&super::speaker_key(name)).cloned(),
+    };
+    if let Some(id) = known.filter(|id| store::get_session(conn, id).ok().flatten().is_some()) {
+        return Ok(id);
+    }
+    let title = match person {
+        None => crate::t!("core.proactive.session_title"),
+        Some(name) => crate::t!("core.proactive.session_title_for", name = name),
+    };
+    let session = store::create_session(conn, &title, now)?;
+    match person {
+        None => stored.session_id = Some(session.id.clone()),
+        Some(name) => {
+            super::set_session_speaker(conn, &session.id, Some(name), true, now)?;
+            stored.people.insert(super::speaker_key(name), session.id.clone());
+        }
+    }
+    Ok(session.id)
+}
+
+fn people(conn: &rusqlite::Connection, now: i64) -> AppResult<Vec<String>> {
+    let since = now - PEOPLE_DAYS * 86_400_000;
+    let mut stmt = conn.prepare(
+        "SELECT name FROM (
+            SELECT s.speaker AS name, MAX(m.created_at) AS at FROM chat_sessions s JOIN chat_messages m ON m.session_id = s.id
+            WHERE s.speaker IS NOT NULL AND m.role = 'user' AND m.created_at >= ?1 AND (CASE WHEN json_valid(m.content) THEN json_extract(m.content, '$.origin') END) IS NULL
+            GROUP BY s.id
+            UNION ALL
+            SELECT speaker AS name, updated_at AS at FROM agent_tasks WHERE speaker IS NOT NULL AND status IN ('open', 'in_progress')
+        ) ORDER BY at DESC",
+    )?;
+    let names: Vec<String> = stmt.query_map(rusqlite::params![since], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let mut out: Vec<String> = Vec::new();
+    for name in names {
+        if !out.iter().any(|n| super::speaker_key(n) == super::speaker_key(&name)) {
+            out.push(name);
+        }
+        if out.len() >= PEOPLE {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+fn earlier(conn: &rusqlite::Connection, session: &str) -> String {
+    let said: Vec<String> = store::messages(conn, session)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|m| m.role == "assistant" && m.content.pointer("/origin/kind").and_then(Value::as_str) == Some("proactive"))
+        .rev()
+        .take(RECENT)
+        .map(|m| {
+            let when = Local.timestamp_millis_opt(m.created_at).single().map(|d| d.format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
+            format!("- [{when}] {}", store::preview_of(&m.content).unwrap_or_default())
+        })
+        .collect();
+    if said.is_empty() {
+        crate::t!("ai.proactive.nothing_yet")
+    } else {
+        said.into_iter().rev().collect::<Vec<_>>().join("\n")
+    }
+}
+
+struct Released;
+
+impl Drop for Released {
+    fn drop(&mut self) {
+        RUNNING.store(false, Ordering::SeqCst);
+    }
+}
+
+pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
+    if RUNNING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let _released = Released;
+    let _ = app.emit(CHANGED_EVENT, ());
+    let now = crate::commands::now_ms();
+    let outcome = check(app, data, now).await;
+    let Ok(mut stored) = load(data) else { return };
+    stored.last_at = Some(now);
+    stored.checks += 1;
+    match outcome {
+        Ok(Some(_)) => {
+            stored.reached += 1;
+            stored.last_outcome = Some("spoke".into());
+            stored.last_error = None;
+        }
+        Ok(None) => {
+            stored.last_outcome = Some("silent".into());
+            stored.last_error = None;
+        }
+        Err(e) => {
+            stored.last_outcome = Some("error".into());
+            stored.last_error = Some(e.to_string());
+        }
+    }
+    let _ = store(data, &stored);
+    drop(_released);
+    let _ = app.emit(CHANGED_EVENT, ());
+}
+
+async fn check(app: &AppHandle, data: &Arc<UserData>, now: i64) -> AppResult<Option<String>> {
+    let mut targets: Vec<Option<String>> = vec![None];
+    targets.extend(people(&*data.conn()?, now)?.into_iter().map(Some));
+    let mut spoke = None;
+    let mut failure = None;
+    let mut fine = false;
+    for person in targets {
+        match check_one(app, data, person.as_deref(), now).await {
+            Ok(Some(text)) => {
+                fine = true;
+                spoke.get_or_insert(text);
+            }
+            Ok(None) => fine = true,
+            Err(e) => failure = Some(e),
+        }
+    }
+    match (spoke, failure) {
+        (Some(text), _) => Ok(Some(text)),
+        (None, Some(e)) if !fine => Err(e),
+        _ => Ok(None),
+    }
+}
+
+async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, now: i64) -> AppResult<Option<String>> {
+    let state = app.state::<AppState>();
+    let session = {
+        let mut stored = load(data)?;
+        let session = session_for(&*data.conn()?, &mut stored, person, now)?;
+        store(data, &stored)?;
+        session
+    };
+    if state.chat.is_running(&session) {
+        return Ok(None);
+    }
+    let recent = earlier(&*data.conn()?, &session);
+    let settings = crate::chat::load_settings(data)?;
+    let persona = crate::commands::common::persona(&state)?;
+    let caller = Caller::Agent(session.clone(), LANE.into());
+    let backend = crate::commands::chat::backend_for(&state, data, &settings, caller.clone()).await?;
+    let viewer = caller.viewer(&*data.conn()?)?;
+    let prompt = crate::chat::render_prompt(data, &persona, &settings, &viewer)?;
+    let dir = crate::chat::chat_dir(data);
+    let workdir = crate::chat::turn_dir(data);
+    let prompt_path = dir.join(format!("system-proactive-{now}-{}.md", &session[..8]));
+    let when = Local::now().format("%A %Y-%m-%d %H:%M").to_string();
+    let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: tokio_util::sync::CancellationToken::new(), max_turns: settings.max_turns, reminder: crate::chat::turn_reminder() };
+    let tool_on = |name: &str| crate::tools::registry::conversation_tool_on(data, name);
+    let send = if tool_on(crate::agent::conversation::REACH) { crate::t!("ai.proactive.send_tool") } else { crate::t!("ai.proactive.send_text") };
+    let quiet = if tool_on(crate::agent::conversation::SILENT) { crate::t!("ai.proactive.quiet_tool") } else { crate::t!("ai.proactive.quiet_text") };
+    let person = person.map(|name| crate::t!("ai.proactive.person", name = name)).unwrap_or_default();
+    let input = TurnInput { text: crate::t!("ai.proactive.prompt", now = when, person = person, send = send, quiet = quiet, earlier = recent), images: Vec::new(), history: None };
+    let mut words: Vec<String> = Vec::new();
+    let mut sent: Option<String> = None;
+    let mut silent = false;
+    let mut on_event = |event: TurnEvent| match event {
+        TurnEvent::ToolUse { name, input, .. } => {
+            if crate::agent::conversation::is_silence(&name) {
+                silent = true;
+            }
+            if name.rsplit("__").next() == Some(crate::agent::conversation::REACH) {
+                sent = input.get("message").and_then(Value::as_str).map(|m| m.trim().to_string()).filter(|m| !m.is_empty()).or(sent.take());
+            }
+            words.clear();
+        }
+        TurnEvent::TextBlock(text) if !text.trim().is_empty() => words.push(text),
+        _ => {}
+    };
+    let outcome = crate::chat::run_backend(&backend, &rc, None, input, Vec::new(), &mut on_event).await;
+    let _ = std::fs::remove_file(&prompt_path);
+    state.tools.end_lane(&session, LANE);
+    if !outcome.ok {
+        return Err(AppError::Internal(outcome.error.unwrap_or_else(|| crate::t!("core.proactive.failed"))));
+    }
+    let text = match sent {
+        Some(message) => message,
+        None if silent => String::new(),
+        None => words.join("\n\n").trim().to_string(),
+    };
+    if text.is_empty() {
+        return Ok(None);
+    }
+    let provider = backend.provider().as_str().to_string();
+    let model = backend.model_label(&settings);
+    let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": "proactive" } });
+    let message = {
+        let conn = data.conn()?;
+        store::insert_message(&conn, store::NewMessage { session_id: &session, role: "assistant", content: &content, status: "done", parent_session: None, model: Some(&model), provider: Some(&provider), now: crate::commands::now_ms() })?
+    };
+    let _ = app.emit(crate::chat::MESSAGE_EVENT, &message);
+    if let Ok(Some(updated)) = store::get_session(&*data.conn()?, &session) {
+        let _ = app.emit(crate::chat::SESSION_EVENT, updated);
+    }
+    let preview: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect();
+    crate::alerts::send(app, crate::alerts::Kind::Proactive, &persona.name, &preview);
+    crate::agent::summary::after_turn(app, data, &session);
+    Ok(Some(text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_people_who_wrote_lately_get_their_own_private_check_in() {
+        let root = std::env::temp_dir().join(format!("bs-proactive-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let conn = data.conn().unwrap();
+        let now = 30 * 86_400_000;
+        let said = |speaker: &str, role: &str, content: Value, at: i64| {
+            let id = store::create_session(&conn, "x", at).unwrap().id;
+            super::super::set_session_speaker(&conn, &id, Some(speaker), true, at).unwrap();
+            store::insert_message(&conn, store::NewMessage { session_id: &id, role, content: &content, status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap();
+        };
+        said("Deniz", "user", json!({ "text": "selam" }), now - 3_600_000);
+        said("Ali", "user", json!({ "text": "kontrol", "origin": { "kind": "trigger" } }), now - 3_600_000);
+        said("Can", "assistant", json!({ "blocks": [], "origin": { "kind": "proactive" } }), now - 3_600_000);
+        said("Eda", "user", json!({ "text": "eski" }), now - 10 * 86_400_000);
+        said("deniz", "user", json!({ "text": "yine ben" }), now - 7_200_000);
+        assert_eq!(people(&conn, now).unwrap(), vec!["Deniz".to_string()], "triggers, the clone's own messages and old talks don't count, and a person is checked once");
+
+        let mut stored = Stored::default();
+        let first = session_for(&conn, &mut stored, Some("Deniz"), now).unwrap();
+        assert_eq!(session_for(&conn, &mut stored, Some("DENİZ"), now).unwrap(), first, "the same person keeps one conversation");
+        assert_eq!(super::super::session_speaker(&conn, &first).unwrap().map(|s| s.0).as_deref(), Some("Deniz"));
+        let open = session_for(&conn, &mut stored, None, now).unwrap();
+        assert!(open != first && stored.session_id.as_deref() == Some(open.as_str()));
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_rhythm_is_any_number_of_minutes_hours_days_weeks_or_months() {
+        let at = |y: i32, mo: u32, d: u32, h: u32| Local.with_ymd_and_hms(y, mo, d, h, 0, 0).single().unwrap().timestamp_millis();
+        let every = |n: u32, unit: Unit| Settings { enabled: true, every: n, unit, ..Settings::default() };
+        let from = at(2027, 1, 31, 10);
+        assert_eq!(after(&every(45, Unit::Minute), from) - from, 45 * 60_000);
+        assert_eq!(after(&every(3, Unit::Hour), from) - from, 3 * 3_600_000);
+        assert_eq!(after(&every(2, Unit::Day), from), at(2027, 2, 2, 10));
+        assert_eq!(after(&every(1, Unit::Week), from), at(2027, 2, 7, 10));
+        assert_eq!(after(&every(1, Unit::Month), from), at(2027, 2, 28, 10), "a month follows the calendar");
+        let old: Settings = serde_json::from_str(r#"{"enabled":true,"everyHours":8,"quietFrom":22,"quietTo":9}"#).unwrap();
+        assert_eq!((old.every, old.unit), (8, Unit::Hour), "settings saved before units keep their hours");
+        for lang in crate::i18n::Lang::ALL {
+            for unit in Unit::ALL {
+                for key in [format!("ai.agent.prompt.every.{}", unit.key()), format!("ai.agent.prompt.every_one.{}", unit.key())] {
+                    let text = crate::i18n::tf_in(lang, &key, &[("n", &3)]);
+                    assert!(!text.is_empty() && !text.contains('{') && text != key, "{lang:?} {key}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn reaching_out_prompt_is_filled_in_every_language() {
+        use crate::i18n::{t_in, tf_in, Lang};
+        for lang in Lang::ALL {
+            for (send, quiet) in [("send_tool", "quiet_tool"), ("send_text", "quiet_text")] {
+                let person = tf_in(lang, "ai.proactive.person", &[("name", &"Deniz")]);
+                let (send, quiet) = (t_in(lang, &format!("ai.proactive.{send}")), t_in(lang, &format!("ai.proactive.{quiet}")));
+                let text = tf_in(lang, "ai.proactive.prompt", &[("now", &"now"), ("person", &person), ("send", &send), ("quiet", &quiet), ("earlier", &"-")]);
+                assert!(!text.contains('{') && text.contains("Deniz") && text.contains(&send) && text.contains(&quiet), "{lang:?}: {text}");
+            }
+        }
+    }
+
+    #[test]
+    fn check_ins_wait_out_quiet_hours() {
+        let settings = Settings { enabled: true, every: 4, unit: Unit::Hour, quiet_from: 22, quiet_to: 9 };
+        let at = |h: u32, m: u32| Local.with_ymd_and_hms(2026, 12, 7, h, m, 0).single().unwrap().timestamp_millis();
+        let shown = |ms: i64| Local.timestamp_millis_opt(ms).single().unwrap().format("%d %H:%M").to_string();
+        assert_eq!(shown(next_slot(&settings, at(14, 30))), "07 14:30");
+        assert_eq!(shown(next_slot(&settings, at(23, 10))), "08 09:00", "a late check-in waits until morning");
+        assert_eq!(shown(next_slot(&settings, at(3, 0))), "07 09:00");
+        let day = Settings { quiet_from: 13, quiet_to: 15, ..settings.clone() };
+        assert_eq!(shown(next_slot(&day, at(14, 0))), "07 15:00");
+        assert_eq!(shown(next_slot(&Settings { quiet_from: 8, quiet_to: 8, ..settings }, at(3, 0))), "07 03:00", "no quiet hours when they match");
+    }
+}

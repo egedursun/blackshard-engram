@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+use super::artifacts::Artifact;
 use super::{Kind, Record, Viewer};
 use crate::db::{self, IndexState};
 use crate::error::AppResult;
@@ -82,43 +83,125 @@ fn chunk_id(key: &str, index: usize) -> String {
     format!("{key}#{index}")
 }
 
-fn documents(data: &UserData, record: &Record) -> Vec<(String, Value)> {
-    let text = match record.kind {
-        Kind::Document => super::document_text(data, record).unwrap_or_default(),
-        _ => record.content.clone(),
-    };
-    let pieces = chunk::split_indexed(&text);
+struct Source<'a> {
+    key: String,
+    kind: &'a str,
+    id: &'a str,
+    title: Option<&'a str>,
+    speaker: Option<&'a str>,
+    session: Option<&'a str>,
+    source: &'a str,
+    when: i64,
+    updated_at: i64,
+}
+
+fn chunks(src: &Source<'_>, text: &str) -> Vec<(String, Value)> {
+    let pieces = chunk::split_indexed(text);
     let count = pieces.len();
-    let key = record.key();
     pieces
         .into_iter()
         .enumerate()
         .map(|(i, (offset, piece))| {
             let mut doc = json!({
-                "kind": record.kind.as_str(),
-                "record_id": record.id,
-                "record_key": key,
+                "kind": src.kind,
+                "record_id": src.id,
+                "record_key": src.key,
                 "chunk_index": i,
                 "chunk_count": count,
                 "offset": offset,
                 "content": piece.text,
-                "source": record.source,
-                "when": record.when(),
-                "updated_at": record.updated_at,
+                "source": src.source,
+                "when": src.when,
+                "updated_at": src.updated_at,
             });
-            if let Some(title) = record.title.as_deref() {
+            if let Some(title) = src.title {
                 doc["title"] = json!(title);
             }
-            if let Some(speaker) = record.speaker.as_deref() {
+            if let Some(speaker) = src.speaker {
                 doc["speaker"] = json!(super::speaker_key(speaker));
                 doc["speaker_name"] = json!(speaker);
             }
-            if let Some(session) = record.session_id.as_deref() {
+            if let Some(session) = src.session {
                 doc["session_id"] = json!(session);
             }
-            (chunk_id(&key, i), doc)
+            (chunk_id(&src.key, i), doc)
         })
         .collect()
+}
+
+fn documents(data: &UserData, record: &Record) -> Vec<(String, Value)> {
+    let text = match record.kind {
+        Kind::Document => super::document_text(data, record).unwrap_or_default(),
+        _ => record.content.clone(),
+    };
+    let src = Source {
+        key: record.key(),
+        kind: record.kind.as_str(),
+        id: &record.id,
+        title: record.title.as_deref(),
+        speaker: record.speaker.as_deref(),
+        session: record.session_id.as_deref(),
+        source: &record.source,
+        when: record.when(),
+        updated_at: record.updated_at,
+    };
+    chunks(&src, &text)
+}
+
+fn artifact_hash(a: &Artifact, lang: Lang) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(VERSION.to_le_bytes());
+    hasher.update(lang.code().as_bytes());
+    for part in ["artifact", &a.id, &a.title, a.speaker.as_deref().unwrap_or(""), a.session_id.as_deref().unwrap_or(""), &a.source, &a.kind] {
+        hasher.update(part.as_bytes());
+        hasher.update([0u8]);
+    }
+    hasher.update(a.version.to_le_bytes());
+    hex::encode(hasher.finalize())
+}
+
+fn artifact_documents(data: &UserData, a: &Artifact) -> Vec<(String, Value)> {
+    let text = data.conn().ok().and_then(|c| super::artifacts::content(&c, &a.id, None).ok()).unwrap_or_default();
+    let src = Source {
+        key: a.key(),
+        kind: Kind::Artifact.as_str(),
+        id: &a.id,
+        title: Some(&a.title),
+        speaker: a.speaker.as_deref(),
+        session: a.session_id.as_deref(),
+        source: &a.source,
+        when: a.updated_at,
+        updated_at: a.updated_at,
+    };
+    chunks(&src, &text)
+}
+
+enum Item {
+    Record(Record),
+    Artifact(Artifact),
+}
+
+impl Item {
+    fn key(&self) -> String {
+        match self {
+            Item::Record(r) => r.key(),
+            Item::Artifact(a) => a.key(),
+        }
+    }
+
+    fn hash(&self, lang: Lang) -> String {
+        match self {
+            Item::Record(r) => record_hash(r, lang),
+            Item::Artifact(a) => artifact_hash(a, lang),
+        }
+    }
+
+    fn documents(&self, data: &UserData) -> Vec<(String, Value)> {
+        match self {
+            Item::Record(r) => documents(data, r),
+            Item::Artifact(a) => artifact_documents(data, a),
+        }
+    }
 }
 
 async fn ensure_index(client: &Client, data: &UserData, lang: Lang) -> AppResult<String> {
@@ -198,23 +281,32 @@ pub async fn sync(client: &Client, data: &UserData) -> AppResult<usize> {
     let target = ensure_index(client, data, lang).await?;
     let (records, state) = {
         let conn = data.conn()?;
-        let records = super::all(&conn, &TEXT_KINDS)?;
+        let mut items: Vec<Item> = super::all(&conn, &TEXT_KINDS)?.into_iter().map(Item::Record).collect();
+        items.extend(super::artifacts::list(&conn, None, &super::artifacts::Filter::default())?.0.into_iter().map(Item::Artifact));
         let state: HashMap<String, db::IndexedRecord> = db::load_index_state(&conn, IndexState::Agent)?.into_iter().filter(|(k, _)| !k.starts_with("image:")).collect();
-        (records, state)
+        (items, state)
     };
-    let live: HashSet<String> = records.iter().map(Record::key).collect();
+    let live: HashSet<String> = records.iter().map(Item::key).collect();
     let mut batch = Batch { lines: String::new(), pending: Vec::new(), removed: Vec::new() };
     let mut failed = 0usize;
     let mut changed = false;
     for record in &records {
         let key = record.key();
-        let hash = record_hash(record, lang);
+        let hash = record.hash(lang);
         let previous = state.get(&key);
         if previous.map(|p| p.content_hash == hash).unwrap_or(false) {
             continue;
         }
-        let docs = documents(data, record);
+        let docs = record.documents(data);
         if docs.is_empty() {
+            if previous.is_some() {
+                changed = true;
+                for i in 0..previous.map(|p| p.chunk_count as usize).unwrap_or(0) {
+                    batch.lines.push_str(&json!({ "delete": { "_index": target, "_id": chunk_id(&key, i) } }).to_string());
+                    batch.lines.push('\n');
+                }
+                batch.removed.push(key);
+            }
             continue;
         }
         changed = true;

@@ -140,7 +140,7 @@ export function acknowledgeFace() {
   if (state.finishedFaceAt !== null) set({ finishedFaceAt: null });
 }
 
-export async function startFaceCreation(bytes: Uint8Array, source: "camera" | "upload") {
+export async function startFaceCreation(bytes: Uint8Array, source: "camera" | "upload" | "profile") {
   if (state.face) return;
   const owner = generation;
   const unlisten = subscribe(

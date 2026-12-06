@@ -40,6 +40,7 @@ pub struct Inner {
     pub experiences: crate::experience::Worker,
     pub serve: crate::serve::Server,
     pub summaries: crate::agent::summary::Summarizer,
+    pub triggers: crate::agent::triggers::Runner,
 }
 
 #[derive(Clone)]
@@ -258,6 +259,7 @@ impl Inner {
         self.chat.codex_login.cancel();
         self.tools.reset();
         self.summaries.reset();
+        self.triggers.reset();
         self.experiences.stop();
         let chat = Arc::clone(&self.chat);
         tauri::async_runtime::spawn(async move { chat.gateway.stop().await });
@@ -275,7 +277,12 @@ impl Inner {
         if let Some(dir) = crate::chat::engine::claude_transcripts(&workdir) {
             let _ = std::fs::remove_dir_all(dir);
         }
-        tauri::async_runtime::spawn(crate::chat::engine::forget(engines, workdir));
+        let shared = rusqlite::Connection::open_with_flags(user_root.join("blackshard.db"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .ok()
+            .and_then(|c| crate::db::get_setting(&c, "computer").ok().flatten())
+            .and_then(|raw| serde_json::from_str::<crate::tools::computer::Settings>(&raw).ok())
+            .map(|s| s.workspace());
+        tauri::async_runtime::spawn(crate::chat::engine::forget(engines, [Some(workdir), shared].into_iter().flatten().collect()));
         {
             let mut pending = lock(&self.pending);
             if pending.as_deref() == Some(profile_id) {
@@ -356,6 +363,7 @@ impl AppState {
                 experiences: crate::experience::Worker::default(),
                 serve: crate::serve::Server::default(),
                 summaries: crate::agent::summary::Summarizer::default(),
+                triggers: crate::agent::triggers::Runner::default(),
             }),
         };
         let weak = Arc::downgrade(&state.inner);

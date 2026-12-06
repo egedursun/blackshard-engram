@@ -24,6 +24,7 @@ const MAX_VIEW: usize = 6;
 const MAX_RESULTS: usize = 24;
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+
 pub struct SearchArgs {
     #[schemars(description = "What the photo should show, written in English as a short visual description, e.g. \"two people hugging on a beach at sunset\" or \"a birthday cake with candles\".")]
     pub query: String,
@@ -46,7 +47,7 @@ pub struct ViewArgs {
 pub trait PhotoBackend: Send + Sync + 'static {
     fn active_data(&self) -> Option<Arc<crate::user_data::UserData>>;
     fn client(&self) -> Option<super::indexer::Client>;
-    fn embedder(&self) -> Option<Arc<crate::vision::Embedder>>;
+    fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<crate::vision::Embedder>, String>> + Send + '_>>;
     fn bridge(&self) -> Option<Arc<super::bridge::Bridge>>;
 }
 
@@ -57,8 +58,8 @@ impl PhotoBackend for Service {
     fn client(&self) -> Option<super::indexer::Client> {
         Service::client(self)
     }
-    fn embedder(&self) -> Option<Arc<crate::vision::Embedder>> {
-        Service::embedder(self)
+    fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<crate::vision::Embedder>, String>> + Send + '_>> {
+        Box::pin(Service::ready_embedder(self))
     }
     fn bridge(&self) -> Option<Arc<super::bridge::Bridge>> {
         Service::bridge(self)
@@ -101,8 +102,9 @@ impl PhotoTools {
         }
         let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
         let Some(client) = self.service.client() else { return fail("The photo index is not running yet.") };
-        let Some(embedder) = self.service.embedder() else {
-            return fail("Photo analysis models are still being prepared; use caption search on the photo index meanwhile.");
+        let embedder = match self.service.ready_embedder().await {
+            Ok(embedder) => embedder,
+            Err(reason) => return fail(reason),
         };
         let text = query.to_string();
         let vector = match tauri::async_runtime::spawn_blocking(move || embedder.embed_text(&text)).await {
@@ -186,6 +188,59 @@ impl PhotoTools {
         }
         Ok(CallToolResult::success(content))
     }
+
+    #[tool(
+        name = "see_own_face",
+        description = "Shows the face of the person you embody: the real photo their face was made from and their profile photo. Use it when someone asks what they look like or when their appearance has to be described; how they see themselves is in their own words in memory."
+    )]
+    async fn see_own_face(&self) -> Result<CallToolResult, ErrorData> {
+        let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
+        let found = match own_face_photos(&data) {
+            Ok(found) => found,
+            Err(e) => return fail(e.to_string()),
+        };
+        if found.is_empty() {
+            return Ok(CallToolResult::success(vec![Content::text("There is no photo of your face yet: neither a face nor a profile photo has been added. Describe your appearance from what you have told about yourself.")]));
+        }
+        let mut content = Vec::new();
+        let mut unreadable = Vec::new();
+        for (meta, path) in found {
+            let prepared = tauri::async_runtime::spawn_blocking(move || std::fs::read(&path).map_err(crate::error::AppError::from).and_then(|b| crate::vision::prepare_jpeg(&b))).await;
+            match prepared {
+                Ok(Ok(jpeg)) => {
+                    content.push(Content::text(serde_json::to_string(&meta).unwrap_or_default()));
+                    content.push(Content::image(base64::engine::general_purpose::STANDARD.encode(&jpeg), "image/jpeg"));
+                }
+                _ => unreadable.push(meta["photo"].as_str().unwrap_or_default().to_string()),
+            }
+        }
+        if content.is_empty() {
+            return fail("The photos of your face could not be read.");
+        }
+        if !unreadable.is_empty() {
+            content.push(Content::text(format!("Could not be read: {}", unreadable.join(", "))));
+        }
+        Ok(CallToolResult::success(content))
+    }
+}
+
+pub fn own_face_photos(data: &crate::user_data::UserData) -> crate::error::AppResult<Vec<(serde_json::Value, std::path::PathBuf)>> {
+    let mut found = Vec::new();
+    let clone = crate::face::get_clone(&*data.conn()?)?;
+    let source = data.face_dir.join("source.png");
+    if let Some(row) = clone.as_ref().filter(|_| source.is_file()) {
+        let from = match row.source_kind.as_str() {
+            "camera" => "a photo taken with the camera",
+            "profile" => "your profile photo",
+            _ => "an uploaded photo",
+        };
+        found.push((json!({ "photo": "face", "about": format!("The photo your face was made from ({from})."), "added_on": crate::chat::iso_day(row.created_at) }), source));
+    }
+    let same = clone.as_ref().map(|r| r.source_kind == "profile").unwrap_or(false) && !found.is_empty();
+    if let Some(meta) = crate::profile_photo::get(data)?.filter(|_| !same) {
+        found.push((json!({ "photo": "profile", "about": "Your profile photo.", "added_on": crate::chat::iso_day(meta.updated_at) }), crate::profile_photo::path(data)));
+    }
+    Ok(found)
 }
 
 const HEADER_KEYS: &[&str] = &["index", "preference", "routing", "search_type", "request_cache", "allow_no_indices", "expand_wildcards", "ignore_unavailable", "ignore_throttled", "max_concurrent_shard_requests"];
@@ -303,8 +358,30 @@ fn foreign_index(name: &str, args: &serde_json::Value, profile: &str) -> Option<
     index_names(name, args).into_iter().find(|index| !index.starts_with(&text) && !index.starts_with(&photo))
 }
 
+fn path_segment(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let encoded = |i: usize| bytes.get(i) == Some(&b'%') && bytes.get(i + 1).is_some_and(u8::is_ascii_hexdigit) && bytes.get(i + 2).is_some_and(u8::is_ascii_hexdigit);
+    if (0..bytes.len()).any(encoded) {
+        return raw.to_string();
+    }
+    let mut out = String::with_capacity(raw.len());
+    for b in bytes {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~' | b':' | b'@' | b'!' | b'$' | b'&' | b'\'' | b'(' | b')' | b'*' | b'+' | b',' | b';' | b'=') {
+            out.push(*b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
 pub fn normalize_arguments(name: &str, arguments: serde_json::Value) -> serde_json::Value {
     let serde_json::Value::Object(mut args) = parse_loose(arguments) else { return json!({}) };
+    if name == "ExplainTool" {
+        if let Some(id) = args.get("id").and_then(serde_json::Value::as_str).map(path_segment) {
+            args.insert("id".into(), json!(id));
+        }
+    }
     match name {
         "MsearchTool" => {
             let raw = args.remove("body").or_else(|| args.remove("searches")).or_else(|| args.remove("queries")).or_else(|| args.remove("query_dsl")).map(parse_loose);
@@ -392,6 +469,10 @@ impl PhotoTools {
         Some(format!("{index} is not part of this person's memory. Search {} for text records and {} for photos.", super::schema::text_alias(&data.profile_id), photos::alias(&data.profile_id)))
     }
 
+    pub fn bridged(&self) -> bool {
+        self.service.bridge().is_some_and(|b| !b.tools().is_empty())
+    }
+
     pub fn tool_list(&self) -> Vec<Tool> {
         let mut tools = self.router.list_all();
         if let Some(bridge) = self.service.bridge() {
@@ -412,6 +493,7 @@ impl PhotoTools {
                 Ok(args) => unwrap(self.view_photos(Parameters(args)).await),
                 Err(e) => CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),
             },
+            "see_own_face" => unwrap(self.see_own_face().await),
             _ => {
                 let Some(bridge) = self.service.bridge() else {
                     return CallToolResult::error(vec![Content::text("Memory search is starting; try again in a few seconds.")]);
@@ -434,7 +516,7 @@ impl PhotoTools {
 
 const INSTRUCTIONS: &str = "Memory of the person you embody. Text records (interview answers, memories, writings, experiences) live in the OpenSearch index named by the text alias; photos live in the photo alias. \
 Use IndexMappingTool on an alias first: its _meta.guide explains every field and gives ready query recipes. Use SearchIndexTool or MsearchTool for keyword search in the person's own language, \
-search_photos for finding photos by what they show (English description) and view_photos to actually see them. \
+search_photos for finding photos by what they show (English description), view_photos to actually see them and see_own_face to see your own face. \
 Searching takes two steps: the recipes.search pattern returns short matching passages and record keys instead of full text, then read_whole_record reads the records you need in full, 20 chunks at a time up to chunk_count.";
 
 impl ServerHandler for PhotoTools {
@@ -522,8 +604,21 @@ pub async fn serve(service: Arc<dyn PhotoBackend>) -> std::io::Result<Running> {
 
 #[cfg(test)]
 mod normalize_tests {
-    use super::normalize_arguments;
+    use super::{normalize_arguments, path_segment};
     use serde_json::json;
+
+    #[test]
+    fn explain_reaches_records_whose_id_has_a_chunk_suffix() {
+        let made = normalize_arguments("ExplainTool", json!({ "index": "bs-text-x", "id": "answer:C01-001#0", "body": { "query": { "match": { "content": "miso" } } } }));
+        assert_eq!(made["id"], "answer:C01-001%230", "# would end the URL path and lose the chunk number");
+        assert_eq!(made["index"], "bs-text-x");
+        assert!(made["body"]["query"].is_object());
+        let already = normalize_arguments("ExplainTool", json!({ "index": "a", "id": "memory:5%230" }));
+        assert_eq!(already["id"], "memory:5%230", "an id the model already encoded is not encoded twice");
+        let other = normalize_arguments("CountTool", json!({ "index": "a", "id": "x#1" }));
+        assert_eq!(other["id"], "x#1");
+        assert_eq!(path_segment("a b/c?d#1"), "a%20b%2Fc%3Fd%231");
+    }
 
     #[test]
     fn msearch_bodies_get_headers() {
@@ -569,5 +664,76 @@ mod normalize_tests {
         assert_eq!(normalize_arguments("SearchIndexTool", json!({ "index": "a", "body": { "query": { "match_all": {} } } }))["query_dsl"], json!({ "query": { "match_all": {} } }));
         assert_eq!(normalize_arguments("SearchIndexTool", json!({ "index": "a", "query": { "match_all": {} } }))["query_dsl"], json!({ "query": { "match_all": {} } }));
         assert_eq!(normalize_arguments("SearchIndexTool", json!({ "index": "a", "query_dsl": { "query_dsl": { "query": {} } } }))["query_dsl"], json!({ "query": {} }));
+    }
+}
+
+#[cfg(test)]
+mod own_face_tests {
+    use std::sync::Arc;
+
+    use super::{PhotoBackend, PhotoTools};
+    use crate::user_data::UserData;
+
+    struct Signed(Arc<UserData>);
+
+    impl PhotoBackend for Signed {
+        fn active_data(&self) -> Option<Arc<UserData>> {
+            Some(Arc::clone(&self.0))
+        }
+        fn client(&self) -> Option<crate::search::indexer::Client> {
+            None
+        }
+        fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<crate::vision::Embedder>, String>> + Send + '_>> {
+            Box::pin(async { Err("no image model in tests".to_string()) })
+        }
+        fn bridge(&self) -> Option<Arc<crate::search::bridge::Bridge>> {
+            None
+        }
+    }
+
+    fn png(shade: u8) -> Vec<u8> {
+        let image = image::RgbImage::from_pixel(600, 600, image::Rgb([shade, 120, 90]));
+        let mut out = std::io::Cursor::new(Vec::new());
+        image.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    fn shown(result: &rmcp::model::CallToolResult) -> (Vec<String>, usize) {
+        let value = serde_json::to_value(result).unwrap();
+        let items = value["content"].as_array().cloned().unwrap_or_default();
+        let photos = items.iter().filter_map(|c| c["text"].as_str()).filter_map(|t| serde_json::from_str::<serde_json::Value>(t).ok()).filter_map(|m| m["photo"].as_str().map(str::to_string)).collect();
+        (photos, items.iter().filter(|c| c["type"] == "image").count())
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_clone_sees_the_real_photos_of_its_face_and_never_the_same_one_twice() {
+        let root = std::env::temp_dir().join(format!("bs-own-face-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+        let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
+        let listed = tools.tool_list().into_iter().find(|t| t.name == "see_own_face").expect("offered next to the photo tools");
+        assert_eq!(listed.input_schema.get("type").and_then(|v| v.as_str()), Some("object"));
+
+        let none = tools.invoke("see_own_face", serde_json::json!({})).await;
+        assert_ne!(none.is_error, Some(true));
+        assert_eq!(shown(&none), (vec![], 0), "nothing to show yet");
+
+        let full = crate::profile_photo::Crop { x: 0.0, y: 0.0, width: 1.0, height: 1.0 };
+        crate::profile_photo::save(&data, &png(200), full, None, None, 1_700_000_000_000).unwrap();
+        assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec!["profile".to_string()], 1));
+
+        std::fs::write(data.face_dir.join("source.png"), png(60)).unwrap();
+        let row = |kind: &str| crate::face::CloneRow { source_kind: kind.into(), generation_ms: 10, created_at: 1_700_000_100_000 };
+        crate::face::set_clone(&data.conn().unwrap(), &row("upload")).unwrap();
+        assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec!["face".to_string(), "profile".to_string()], 2));
+
+        crate::face::set_clone(&data.conn().unwrap(), &row("profile")).unwrap();
+        assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec!["face".to_string()], 1), "a face made from the profile photo is the same picture");
+
+        crate::face::clear_clone(&data.conn().unwrap()).unwrap();
+        crate::profile_photo::remove(&data).unwrap();
+        assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec![], 0), "a removed face is no longer shown");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

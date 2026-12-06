@@ -19,6 +19,7 @@ import { Section } from "@/components/ui/section";
 
 import { FaceCard, SpeedCard, VoiceCard } from "./overview/clone-cards";
 import { AgentMemoryCard } from "./overview/agent-memory-card";
+import { AutomationCard } from "./overview/automation-card";
 import { EngraveOverviewCard } from "./overview/engrave-card";
 import { GalleryCard } from "./overview/gallery-card";
 import { MemoryTimeline } from "./overview/memory-timeline";
@@ -151,8 +152,10 @@ export function OverviewPage({
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <EngraveOverviewCard onOpen={() => onNavigate("chat")} />
-        <AgentMemoryCard onOpen={() => onNavigate("chat")} />
+        <AutomationCard onOpen={() => onNavigate("automation")} />
       </div>
+
+      <AgentMemoryCard onOpen={() => onNavigate("account")} />
 
       <div className="grid items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
         <VoiceCard state={voiceState} samples={voiceSamples} onOpen={() => onNavigate("voice")} />

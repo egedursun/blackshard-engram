@@ -68,7 +68,9 @@ pub fn status(data: &UserData) -> AppResult<Status> {
     status.phase = Phase::Done;
     status.done = total;
     let before = store::ledger(&conn)?.unwrap_or_default();
-    status.pending = ledger::changes(&before, &ledger::snapshot(&conn)?);
+    let rows = ledger::collect(&conn)?;
+    drop(conn);
+    status.pending = ledger::changes(&before, &ledger::digest(rows));
     status.threshold = ledger::threshold(meta.records);
     status.language_changed = meta.lang != crate::i18n::current().code();
     status.stale = status.language_changed || meta.version != schema::version() || status.pending >= status.threshold;
@@ -249,7 +251,7 @@ async fn run_once(shared: &Shared<'_>, workdir: &std::path::Path, tag: &str, tex
     let outcome = crate::chat::run_backend(shared.backend, &rc, None, TurnInput { text, images: Vec::new(), history: None }, Vec::new(), &mut |event| answer.apply(event)).await;
     let _ = std::fs::remove_file(&prompt_path);
     if let Some(session) = outcome.session.clone() {
-        tauri::async_runtime::spawn(crate::chat::engine::forget(vec![(shared.backend.provider().as_str().to_string(), session)], workdir.to_path_buf()));
+        tauri::async_runtime::spawn(crate::chat::engine::forget(vec![(shared.backend.provider().as_str().to_string(), session)], vec![workdir.to_path_buf()]));
     }
     (outcome, answer.text())
 }

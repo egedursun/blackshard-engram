@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Check, Loader2, UserRound } from "lucide-react";
 
 import { t } from "@/i18n";
-import { ShardAvatar } from "@/components/icons";
+import { ProfileAvatar } from "@/components/profile-avatar";
 import { Text } from "@/components/ui/typography";
 
 function SpeakerField({ speaker, onSave }: { speaker: string | null; onSave: (name: string | null) => Promise<boolean> }) {
@@ -86,7 +86,7 @@ export function EmptyState({
   const P = t.chat.page;
   return (
     <div className="flex flex-col items-center pt-12 text-center">
-      <ShardAvatar seed={profileId} initial={initial} className="size-14" />
+      <ProfileAvatar seed={profileId} initial={initial} className="size-14" />
       <h2 className="mt-4 text-[20px] font-semibold text-foreground [overflow-wrap:anywhere]">{P.greeting(name)}</h2>
       <Text variant="small" className="mt-1.5 max-w-md">
         {P.greetingHint}

@@ -22,28 +22,28 @@ fn text(edited: Option<&str>, raw: Option<&str>) -> String {
     edited.or(raw).unwrap_or("").trim().to_string()
 }
 
-pub fn snapshot(conn: &Connection) -> AppResult<Ledger> {
-    let mut out = Ledger::new();
+pub fn collect(conn: &Connection) -> AppResult<Vec<(String, Vec<String>)>> {
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
     for row in crate::db::list_answers(conn)? {
         let body = text(row.edited_text.as_deref(), row.raw_text.as_deref());
         if !body.is_empty() {
-            out.insert(format!("answer:{}", row.question_id), print(&[&body]));
+            out.push((format!("answer:{}", row.question_id), vec![body]));
         }
     }
     for row in crate::memory::list_memories(conn)? {
         let body = text(row.edited_text.as_deref(), row.raw_text.as_deref());
         if !body.is_empty() {
-            out.insert(format!("memory:{}", row.id), print(&[&row.date_spec, &body]));
+            out.push((format!("memory:{}", row.id), vec![row.date_spec.clone(), body]));
         }
     }
     for row in crate::writing::list(conn)? {
         if row.body.trim().is_empty() {
             continue;
         }
-        out.insert(
+        out.push((
             format!("writing:{}", row.id),
-            print(&[row.title.as_deref().unwrap_or(""), &row.category, row.platform.as_deref().unwrap_or(""), row.written_on.as_deref().unwrap_or(""), row.body.trim()]),
-        );
+            vec![row.title.clone().unwrap_or_default(), row.category.clone(), row.platform.clone().unwrap_or_default(), row.written_on.clone().unwrap_or_default(), row.body.trim().to_string()],
+        ));
     }
     let mut stmt = conn.prepare(
         "SELECT e.id, e.occurred_on, COALESCE(e.start_time, ''), e.updated_at, COALESCE(e.word_count, 0),
@@ -56,12 +56,25 @@ pub fn snapshot(conn: &Connection) -> AppResult<Ledger> {
     let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, i64>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?)))?;
     for row in rows {
         let (id, occurred_on, start, updated, words, speakers) = row?;
-        out.insert(format!("experience:{id}"), print(&[&occurred_on, &start, &updated.to_string(), &words.to_string(), &speakers]));
+        out.push((format!("experience:{id}"), vec![occurred_on, start, updated.to_string(), words.to_string(), speakers]));
     }
     for row in crate::db::list_photos(conn)? {
-        out.insert(format!("photo:{}", row.id), print(&[&row.owner_kind, &row.owner_key, row.caption.as_deref().unwrap_or("").trim(), row.taken_on.as_deref().unwrap_or("")]));
+        out.push((format!("photo:{}", row.id), vec![row.owner_kind.clone(), row.owner_key.clone(), row.caption.as_deref().unwrap_or("").trim().to_string(), row.taken_on.clone().unwrap_or_default()]));
     }
     Ok(out)
+}
+
+pub fn digest(rows: Vec<(String, Vec<String>)>) -> Ledger {
+    rows.into_iter()
+        .map(|(key, parts)| {
+            let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+            (key, print(&parts))
+        })
+        .collect()
+}
+
+pub fn snapshot(conn: &Connection) -> AppResult<Ledger> {
+    Ok(digest(collect(conn)?))
 }
 
 pub fn changes(before: &Ledger, now: &Ledger) -> usize {

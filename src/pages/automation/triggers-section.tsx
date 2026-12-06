@@ -1,0 +1,269 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlarmClock, CalendarClock, Check, CircleMinus, Copy, FolderSearch, Loader2, MessageSquare, Pencil, Plus, Trash2, Webhook, X, Zap } from "lucide-react";
+
+import { t } from "@/i18n";
+import { api, type AgentTrigger, type TriggerKind, type TriggerRun } from "@/lib/api";
+import { formatDateTime, formatTotalDuration } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { useCopy } from "@/components/chat/use-copy";
+import { Toggle } from "@/components/chat/toggle";
+import { IconButton } from "@/pages/chat/controls";
+import { Button } from "@/components/ui/button";
+import { SearchField } from "@/components/ui/search-field";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Block, DetailHeader, EmptyState, Facts, ListFooter, ListRow, MasterDetail, pageOf } from "./panel";
+import { TriggerDialog } from "./trigger-dialog";
+
+const ICONS: Record<TriggerKind, typeof AlarmClock> = { at: CalendarClock, cron: AlarmClock, webhook: Webhook, folder: FolderSearch };
+const STATUS_TONE = { running: "text-brand-cyan", done: "text-success", error: "text-destructive", skipped: "text-muted-foreground" } as const;
+const RUN_ICON = { running: Loader2, done: Check, error: X, skipped: CircleMinus } as const;
+
+function scheduleOf(trigger: AgentTrigger): string | null {
+  if (trigger.kind === "cron" && trigger.spec.cron) return trigger.spec.cron;
+  if (trigger.kind === "at" && trigger.spec.at) return formatDateTime(new Date(trigger.spec.at.replace(" ", "T")).getTime());
+  if (trigger.kind === "folder" && trigger.spec.folder) return trigger.spec.folder;
+  return null;
+}
+
+function KindIcon({ trigger, size = "md" }: { trigger: AgentTrigger; size?: "md" | "lg" }) {
+  const Icon = ICONS[trigger.kind];
+  return (
+    <span
+      className={cn(
+        "grid shrink-0 place-items-center rounded-xl bg-gradient-to-br ring-1 ring-inset ring-white/10",
+        size === "lg" ? "size-10" : "size-8",
+        trigger.enabled ? "from-brand-pink/25 to-brand-violet/15 text-brand-pink" : "from-muted to-muted text-muted-foreground",
+      )}
+    >
+      <Icon className={size === "lg" ? "size-5" : "size-4"} />
+    </span>
+  );
+}
+
+function Runs({ trigger, onOpenChat }: { trigger: AgentTrigger; onOpenChat: (id: string) => void }) {
+  const L = t.automation.triggers;
+  const [runs, setRuns] = useState<TriggerRun[] | null>(null);
+  const load = useCallback(() => {
+    api
+      .triggerRuns(trigger.id)
+      .then(setRuns)
+      .catch(() => setRuns([]));
+  }, [trigger.id]);
+  useEffect(() => load(), [load, trigger.runs, trigger.lastStatus]);
+  if (runs === null)
+    return (
+      <p className="flex items-center gap-2 py-2 text-[12.5px] text-muted-foreground">
+        <Loader2 className="size-3.5 animate-spin" /> {t.common.loading}
+      </p>
+    );
+  if (runs.length === 0) return <p className="text-[12.5px] text-muted-foreground">{L.noRuns}</p>;
+  return (
+    <ol className="max-h-80 divide-y divide-border/40 overflow-y-auto rounded-xl bg-background/40 ring-1 ring-inset ring-border/50 scrollbar-thin">
+      {runs.map((run) => {
+        const Icon = RUN_ICON[run.status];
+        const took = run.finishedAt && run.status !== "skipped" ? formatTotalDuration(run.finishedAt - run.startedAt) : null;
+        return (
+          <li key={run.id} className="flex items-center gap-3 px-3.5 py-2.5">
+            <Icon className={cn("size-4 shrink-0", STATUS_TONE[run.status], run.status === "running" && "animate-spin")} />
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-x-3 text-[12.5px] tabular-nums">
+                <span className="text-foreground/90">{formatDateTime(run.dueAt ?? run.startedAt)}</span>
+                <span className={cn("font-medium", STATUS_TONE[run.status])}>{L.lastStatus[run.status]}</span>
+                <span className="text-muted-foreground">{L.reasons[run.reason]}</span>
+                {took && <span className="text-muted-foreground">{took}</span>}
+              </p>
+              {run.error && <p className="mt-0.5 text-[11.5px] text-muted-foreground">{run.error}</p>}
+            </div>
+            {run.sessionId && run.status !== "skipped" && (
+              <IconButton label={L.openChat} onClick={() => onOpenChat(run.sessionId!)}>
+                <MessageSquare className="size-3.5" />
+              </IconButton>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger: AgentTrigger; act: (fn: () => Promise<unknown>) => Promise<boolean>; onOpenChat: (id: string) => void; onEdit: () => void; onDelete: () => void }) {
+  const L = t.automation.triggers;
+  const [copied, copy] = useCopy();
+  const running = trigger.lastStatus === "running";
+  const schedule = scheduleOf(trigger);
+  return (
+    <>
+      <DetailHeader
+        icon={<KindIcon trigger={trigger} size="lg" />}
+        title={trigger.name}
+        meta={
+          <>
+            <span className="rounded-full bg-muted px-2 py-px text-[11px] font-medium text-muted-foreground ring-1 ring-inset ring-border">{L.kinds[trigger.kind]}</span>
+            {!trigger.enabled && <span className="text-[12px] text-muted-foreground">{L.paused}</span>}
+          </>
+        }
+        actions={
+          <>
+            <Button size="sm" onClick={() => void act(() => api.triggerRun(trigger.id))} disabled={running}>
+              {running ? <Loader2 className="animate-spin" /> : <Zap />} {L.runNow}
+            </Button>
+            <Button size="sm" variant="outline" onClick={onEdit}>
+              <Pencil /> {L.edit}
+            </Button>
+            {trigger.sessionId && (
+              <Button size="sm" variant="outline" onClick={() => onOpenChat(trigger.sessionId!)}>
+                <MessageSquare /> {L.openChat}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}>
+              <Trash2 /> {L.delete}
+            </Button>
+            <div className="ml-auto flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 ring-1 ring-inset ring-border/70">
+              <span className="text-[12.5px] text-foreground/85">{L.enabled}</span>
+              <Toggle checked={trigger.enabled} onChange={(on) => void act(() => api.triggerSetEnabled(trigger.id, on))} label={trigger.enabled ? L.pause : L.resume} hideLabel />
+            </div>
+          </>
+        }
+      />
+      <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5 scrollbar-thin">
+        <Facts
+          items={[
+            ...(schedule ? [{ label: L.facts.schedule, value: <span className={cn(trigger.kind !== "at" && "font-mono text-[12.5px]")}>{schedule}</span> }] : []),
+            { label: L.facts.next, value: trigger.enabled && trigger.nextRunAt ? formatDateTime(trigger.nextRunAt) : <span className="text-muted-foreground">{trigger.enabled ? L.none : L.paused}</span> },
+            { label: L.facts.last, value: trigger.lastRunAt ? formatDateTime(trigger.lastRunAt) : <span className="text-muted-foreground">{L.never}</span> },
+            {
+              label: L.facts.status,
+              value: trigger.lastStatus ? <span className={cn("font-medium", STATUS_TONE[trigger.lastStatus])}>{L.lastStatus[trigger.lastStatus]}</span> : <span className="text-muted-foreground">{L.none}</span>,
+            },
+            { label: L.facts.runs, value: String(trigger.runs) },
+          ]}
+        />
+        {trigger.lastStatus === "error" && trigger.lastError && <p className="rounded-lg bg-destructive/[0.06] px-3 py-2 text-[12.5px] leading-5 text-destructive ring-1 ring-inset ring-destructive/20">{trigger.lastError}</p>}
+        <Block title={L.prompt}>
+          <p className="rounded-xl bg-background/40 px-4 py-3 text-[13.5px] leading-6 whitespace-pre-wrap text-foreground/85 ring-1 ring-inset ring-border/50">{trigger.prompt}</p>
+        </Block>
+        {trigger.kind === "webhook" && (
+          <Block title={L.url}>
+            {trigger.url ? (
+              <div className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded-lg bg-background/60 px-3 py-2 font-mono text-[12px] text-foreground/85 ring-1 ring-inset ring-border/60">{trigger.url}</code>
+                <Button size="sm" variant="outline" onClick={() => copy(trigger.url!)}>
+                  <Copy /> {copied ? t.common.copied : L.copyUrl}
+                </Button>
+              </div>
+            ) : (
+              <p className="text-[12.5px] text-warning">{L.urlNeedsServer}</p>
+            )}
+          </Block>
+        )}
+        <Block title={L.history}>
+          <Runs trigger={trigger} onOpenChat={onOpenChat} />
+        </Block>
+      </div>
+    </>
+  );
+}
+
+export function TriggersPanel({ triggers, act, onOpenChat, onChanged }: { triggers: AgentTrigger[] | null; act: (fn: () => Promise<unknown>) => Promise<boolean>; onOpenChat: (id: string) => void; onChanged: () => void }) {
+  const L = t.automation.triggers;
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<AgentTrigger | null>(null);
+  const [deleting, setDeleting] = useState<AgentTrigger | null>(null);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase();
+    return (triggers ?? []).filter((x) => !q || x.name.toLocaleLowerCase().includes(q) || x.prompt.toLocaleLowerCase().includes(q));
+  }, [triggers, query]);
+  useEffect(() => setPage(1), [query]);
+  const paged = pageOf(shown, page);
+  const selected = shown.find((x) => x.id === selectedId) ?? paged.visible[0] ?? null;
+
+  return (
+    <>
+      <MasterDetail
+        toolbar={
+          <div className="flex items-center gap-2">
+            <SearchField value={query} onChange={setQuery} placeholder={L.search} label={L.search} className="min-w-0 flex-1" />
+            <Button size="sm" className="h-9 shrink-0" onClick={() => setCreating(true)}>
+              <Plus /> {L.addShort}
+            </Button>
+          </div>
+        }
+        list={
+          triggers === null ? null : shown.length === 0 ? (
+            <p className="px-4 py-10 text-center text-[12.5px] text-muted-foreground">{triggers.length === 0 ? L.empty : L.noMatch}</p>
+          ) : (
+            <ul className="space-y-0.5">
+              {paged.visible.map((trigger) => (
+                <ListRow key={trigger.id} selected={selected?.id === trigger.id} onSelect={() => setSelectedId(trigger.id)}>
+                  <KindIcon trigger={trigger} />
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block truncate text-[13px] font-medium", trigger.enabled ? "text-foreground/90" : "text-muted-foreground")}>{trigger.name}</span>
+                    <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11.5px] text-muted-foreground tabular-nums">
+                      {trigger.lastStatus === "running" && <Loader2 className="size-3 animate-spin text-brand-cyan" />}
+                      {!trigger.enabled ? L.paused : trigger.nextRunAt ? L.next(formatDateTime(trigger.nextRunAt)) : L.kinds[trigger.kind]}
+                    </span>
+                  </span>
+                  {trigger.lastStatus === "error" && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-destructive" aria-label={L.lastStatus.error} />}
+                </ListRow>
+              ))}
+            </ul>
+          )
+        }
+        footer={shown.length > 0 ? <ListFooter range={L.range(paged.first, paged.last, shown.length)} page={paged.current} pageCount={paged.pageCount} onPage={setPage} /> : undefined}
+        detail={
+          selected ? (
+            <TriggerDetail trigger={selected} act={act} onOpenChat={onOpenChat} onEdit={() => setEditing(selected)} onDelete={() => setDeleting(selected)} />
+          ) : (
+            <EmptyState
+              icon={AlarmClock}
+              title={(triggers ?? []).length === 0 ? L.emptyTitle : L.pick}
+              body={(triggers ?? []).length === 0 ? L.empty : undefined}
+              action={
+                (triggers ?? []).length === 0 ? (
+                  <Button size="sm" onClick={() => setCreating(true)}>
+                    <Plus /> {L.add}
+                  </Button>
+                ) : undefined
+              }
+            />
+          )
+        }
+      />
+      <TriggerDialog open={creating} onOpenChange={setCreating} onCreated={onChanged} />
+      <TriggerDialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} onCreated={onChanged} editing={editing} />
+      <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{L.deleteTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{L.deleteBody(deleting?.name ?? "")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={() => {
+                if (deleting) void act(() => api.triggerDelete(deleting.id));
+                setDeleting(null);
+              }}
+            >
+              {L.delete}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

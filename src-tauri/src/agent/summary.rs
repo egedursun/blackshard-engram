@@ -161,6 +161,9 @@ fn speaker_line(message: &store::Message, speaker: &str, persona: &str) -> Optio
         if !matches!(message.status.as_str(), "done" | "stopped") {
             return None;
         }
+        if crate::chat::is_silent(&message.content) {
+            return Some(format!("[{when}] {persona}: {}", crate::t!("ai.agent.summary.silent")));
+        }
         let text = message
             .content
             .get("blocks")
@@ -168,7 +171,10 @@ fn speaker_line(message: &store::Message, speaker: &str, persona: &str) -> Optio
             .map(|b| b.iter().filter(|x| x.get("type").and_then(Value::as_str) == Some("text")).filter_map(|x| x.get("text").and_then(Value::as_str)).collect::<Vec<_>>().join("\n\n"))
             .unwrap_or_default();
         let text = text.trim();
-        (!text.is_empty()).then(|| format!("[{when}] {persona}: {text}"))
+        let wrote: Vec<String> = crate::chat::artifact_refs(&message.content).into_iter().map(|(_, title)| format!("«{title}»")).collect();
+        let wrote = if wrote.is_empty() { String::new() } else { crate::t!("ai.agent.summary.wrote", titles = wrote.join(", ")) };
+        let body = [text.to_string(), wrote].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
+        (!body.is_empty()).then(|| format!("[{when}] {persona}: {body}"))
     }
 }
 

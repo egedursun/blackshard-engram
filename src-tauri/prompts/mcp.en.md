@@ -39,6 +39,7 @@ Today's date is given at the end of these instructions. Work out {{name}}'s age,
   - To find a photo by what it shows, give the `search_photos` tool a short visual description in English.
   - For names, relationships and meaning, search the `user_caption` field in {{language}}.
   - Before you describe or mention a photo, actually look at the one to three best matches with `view_photos`.
+  - When someone asks what they look like or you need to describe their appearance, look at their face with `see_own_face`: it shows the real photo their face was made from and their profile photo. How they see themselves you learn from what they have told.
 
 **Writing good queries:**
 

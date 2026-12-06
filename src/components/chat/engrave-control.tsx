@@ -6,6 +6,7 @@ import type { EngraveStatus } from "@/lib/api";
 import { formatDateTime, formatInteger, formatPercent } from "@/lib/format";
 import { engravePercent, type useEngrave } from "@/lib/use-engrave";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tip";
 import { buttonVariants } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -82,19 +83,6 @@ function ProgressOutline({ percent, paused }: { percent: number; paused: boolean
   );
 }
 
-function Tip({ content, children, className }: { content: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <span className={cn("group/tip relative inline-flex", className)}>
-      {children}
-      <span
-        role="tooltip"
-        className="pointer-events-none invisible absolute top-full right-0 z-30 mt-2 w-max max-w-[300px] translate-y-1 rounded-lg bg-popover/95 px-2.5 py-1.5 text-left text-[12px] leading-snug whitespace-normal text-popover-foreground opacity-0 shadow-lg ring-1 ring-border transition-all duration-150 group-focus-within/tip:visible group-focus-within/tip:translate-y-0 group-focus-within/tip:opacity-100 group-hover/tip:visible group-hover/tip:translate-y-0 group-hover/tip:opacity-100"
-      >
-        {content}
-      </span>
-    </span>
-  );
-}
 
 const BASE = "relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring";
 const ACTIVE = "cursor-pointer bg-brand-violet/[0.14] text-[color-mix(in_oklab,var(--brand-violet),white_35%)] ring-brand-violet/40 hover:bg-brand-violet/[0.22]";

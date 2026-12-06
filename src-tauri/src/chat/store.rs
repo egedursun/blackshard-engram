@@ -96,6 +96,9 @@ pub fn list_sessions(conn: &Connection) -> AppResult<Vec<Session>> {
 }
 
 pub fn preview_of(content: &Value) -> Option<String> {
+    if super::is_silent(content) {
+        return Some(crate::t!("core.chat.silent_preview"));
+    }
     let text = if let Some(t) = content.get("text").and_then(Value::as_str) {
         t.to_string()
     } else {
@@ -208,17 +211,18 @@ pub fn delete_from(conn: &Connection, session_id: &str, seq: i64) -> AppResult<V
 }
 
 pub fn resumable_session(conn: &Connection, session_id: &str, provider: &str, before_seq: Option<i64>) -> AppResult<Option<String>> {
-    let row: Option<(Option<String>, Option<String>)> = conn
+    let row: Option<(Option<String>, Option<String>, String)> = conn
         .query_row(
-            "SELECT engine_session, provider FROM chat_messages
+            "SELECT engine_session, provider, content FROM chat_messages
              WHERE session_id = ?1 AND role = 'assistant' AND status IN ('done', 'stopped') AND seq < ?2
              ORDER BY seq DESC LIMIT 1",
             params![session_id, before_seq.unwrap_or(i64::MAX)],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
     Ok(match row {
-        Some((Some(engine), Some(p))) if p == provider => Some(engine),
+        Some((_, _, content)) if serde_json::from_str::<Value>(&content).is_ok_and(|c| crate::chat::is_silent(&c)) => None,
+        Some((Some(engine), Some(p), _)) if p == provider => Some(engine),
         _ => None,
     })
 }

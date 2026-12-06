@@ -124,7 +124,9 @@
       "model_no_tools": "{model} araç kullanmayı desteklemiyor; dijital ikizin hafızasında arama yapabilmesi için araç destekleyen bir model seç.",
       "default_file_name": "dosya",
       "attachments_title": "Ekler: {names}",
-      "speaker_length": "Ad en fazla {max} karakter olabilir."
+      "speaker_length": "Ad en fazla {max} karakter olabilir.",
+      "rewind_running": "Önce cevabı durdur, sonra geri dön.",
+      "rewind_only_questions": "Yalnızca senin yazdığın bir mesaja geri dönebilirsin."
     }
   },
   "face": {
@@ -208,7 +210,8 @@
     "only_photo_memory_dates": "Yalnızca foto anıların tarihi değiştirilebilir.",
     "date_saved_unreadable": "Tarih kaydedildi ama fotoğraf okunamadı.",
     "photo_not_found": "Fotoğraf bulunamadı.",
-    "caption_saved_unreadable": "Açıklama kaydedildi ama fotoğraf okunamadı."
+    "caption_saved_unreadable": "Açıklama kaydedildi ama fotoğraf okunamadı.",
+    "busy": "Veritabanı şu an başka bir işlemde; biraz sonra yeniden dene."
   },
   "profiles": {
     "locked_minutes": "Çok fazla hatalı deneme yapıldı. {minutes} dakika sonra yeniden dene.",
@@ -395,7 +398,8 @@
       "response_cut": "Model yanıtı yarıda kesildi; yeniden dene."
     },
     "run_failed": "{name} çalıştırılamadı: {detail}",
-    "install_error": "{name} kurulamadı.\n{detail}"
+    "install_error": "{name} kurulamadı.\n{detail}",
+    "silent_preview": "Sessiz kaldı"
   },
   "experience": {
     "audio_unreadable": "Ses dosyası okunamadı: {detail}",
@@ -500,7 +504,14 @@
     "name_taken": "Bu adla bir araç sunucusu zaten var.",
     "too_many_servers": "En fazla {max} araç sunucusu eklenebilir.",
     "builtin_undeletable": "Yerleşik araçlar silinemez; istersen kapatabilirsin.",
-    "memory_name": "Ajan hafızası"
+    "memory_name": "Ajan hafızası",
+    "artifacts_name": "Yapıtlar",
+    "system_name": "Kabuk ve dosyalar",
+    "screen_name": "Ekran kontrolü",
+    "tasks_name": "Görevler",
+    "triggers_name": "Tetikleyiciler",
+    "agents_name": "Yardımcılar",
+    "conversation_name": "Sohbet"
   },
   "remote": {
     "command_missing": "\"{command}\" bu bilgisayarda bulunamadı. Gerekli programın (ör. Node.js, uv, Docker) kurulu olduğundan emin ol.",
@@ -690,6 +701,99 @@
       "update": "Bir anıyı güncelle",
       "delete": "Bir anıyı unut",
       "speaker": "Kiminle konuşulduğunu not et"
+    },
+    "not_found": "Bu kayıt artık yok.",
+    "read_only": "Belgeler ve görseller düzenlenemez, yalnızca silinebilir.",
+    "edit_length": "1 ile {max} karakter arasında yaz."
+  },
+  "artifacts": {
+    "not_found": "Bu yapıt artık yok.",
+    "version_missing": "Bu sürüm yok.",
+    "tools": {
+      "create": "Yaz",
+      "view": "Yazdığını oku",
+      "replace": "Bir kısmını değiştir",
+      "insert": "Ekle",
+      "list": "Yazdıklarını bul"
     }
+  },
+  "computer": {
+    "workspace_absolute": "Çalışma klasörü için tam bir klasör yolu seç.",
+    "workspace_unusable": "Bu klasör kullanılamıyor: {detail}",
+    "tools": {
+      "shell_run": "Komut çalıştır",
+      "file_view": "Dosya oku",
+      "file_create": "Dosya yaz",
+      "file_str_replace": "Dosyanın bir kısmını değiştir",
+      "file_insert": "Dosyaya ekle",
+      "computer": "Ekranı kullan",
+      "shell_output": "Arka plan çıktısını oku",
+      "shell_stop": "Arka plan komutunu durdur"
+    },
+    "rule_too_wide": "Bu kural her şeye izin verir; neye izin verileceğini yaz, örneğin git status *.",
+    "rule_limit": "En fazla {max} kural olabilir."
+  },
+  "tasks": {
+    "not_found": "Bu görev artık yok.",
+    "tools": {
+      "create": "Görev ekle",
+      "update": "Görevi güncelle",
+      "list": "Görevlere bak"
+    }
+  },
+  "triggers": {
+    "not_found": "Bu tetikleyici artık yok.",
+    "passed": "Bu zaman geçti; daha ileri bir zaman seç.",
+    "busy": "Önceki çalışma sürdüğü için bu çalışma atlandı.",
+    "failed": "Başlatılamadı: {detail}",
+    "run_failed": "Çalışma bir hatayla bitti.",
+    "tools": {
+      "create": "Tetikleyici kur",
+      "list": "Tetikleyicilere bak",
+      "delete": "Tetikleyiciyi kaldır",
+      "update": "Tetikleyiciyi değiştir"
+    },
+    "closed": "Bu saatte BlackShard kapalıydı.",
+    "skipped_note": "Atlandı: {detail}"
+  },
+  "subagents": {
+    "tools": {
+      "run": "Paralel çalış",
+      "wait": "Yardımcıları bekle",
+      "stop": "Yardımcıları durdur"
+    },
+    "no_report": "Yardımcı bir rapor bırakmadan bitti.",
+    "stopped": "Yardımcı durduruldu.",
+    "finished": "Yardımcıların işini bitirdi ({count})."
+  },
+  "approvals": {
+    "waiting": "Dijital ikizin devam etmek için iznini bekliyor.",
+    "gone": "Bu istek artık beklemiyor."
+  },
+  "conversation": {
+    "tools": {
+      "ask": "Seçenekle sor",
+      "silent": "Sessiz kal",
+      "proactive": "Önce yazmayı değiştir",
+      "reach": "Önce mesaj gönder"
+    }
+  },
+  "questions": {
+    "waiting": "Dijital ikizin sana bir şey soruyor."
+  },
+  "proactive": {
+    "session_title": "Kendiliğinden",
+    "invalid": "Geçerli bir aralık ve 0 ile 23 arasında sessiz saatler seç.",
+    "failed": "Kontrol tamamlanamadı.",
+    "session_title_for": "Kendiliğinden · {name}"
+  },
+  "profile_photo": {
+    "too_large": "Fotoğraf en fazla 40 MB olabilir.",
+    "unsupported": "Bu fotoğraf biçimi desteklenmiyor. JPEG, PNG ya da WebP bir fotoğraf seç; iPhone fotoğraflarını (HEIC) önce JPEG olarak dışa aktar.",
+    "unreadable": "Fotoğraf okunamadı. Dosya bozuk olabilir.",
+    "too_small": "Fotoğraf çok küçük ({width}×{height}). Kısa kenarı en az {min} piksel olmalı.",
+    "invalid_crop": "Kırpma alanı geçersiz. Fotoğrafı yeniden kırp.",
+    "missing": "Profil fotoğrafı bulunamadı. Hesap sayfasından bir profil fotoğrafı ekle.",
+    "save_failed": "Profil fotoğrafı kaydedilemedi."
   }
 }

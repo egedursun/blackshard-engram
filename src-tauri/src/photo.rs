@@ -49,7 +49,7 @@ pub fn normalize(bytes: &[u8]) -> crate::error::AppResult<Vec<u8>> {
     normalize_with_metadata(bytes).map(|n| n.jpeg)
 }
 
-pub fn normalize_with_metadata(bytes: &[u8]) -> crate::error::AppResult<Normalized> {
+pub fn decode_oriented(bytes: &[u8]) -> crate::error::AppResult<(DynamicImage, Option<Vec<u8>>)> {
     let invalid = || crate::error::AppError::Validation(crate::t!("core.photo.unreadable"));
     let mut decoder = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
@@ -57,9 +57,15 @@ pub fn normalize_with_metadata(bytes: &[u8]) -> crate::error::AppResult<Normaliz
         .into_decoder()
         .map_err(|_| invalid())?;
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
-    let taken_on = decoder.exif_metadata().ok().flatten().and_then(|raw| exif_date(&raw));
+    let exif = decoder.exif_metadata().ok().flatten();
     let mut decoded = DynamicImage::from_decoder(decoder).map_err(|_| invalid())?;
     decoded.apply_orientation(orientation);
+    Ok((decoded, exif))
+}
+
+pub fn normalize_with_metadata(bytes: &[u8]) -> crate::error::AppResult<Normalized> {
+    let (decoded, exif) = decode_oriented(bytes)?;
+    let taken_on = exif.and_then(|raw| exif_date(&raw));
 
     let (w, h) = decoded.dimensions();
     let resized = if w.max(h) > MAX_EDGE_PX {
@@ -87,7 +93,7 @@ pub fn validate_taken_on(raw: Option<String>) -> crate::error::AppResult<Option<
     Ok(Some(value))
 }
 
-fn flatten_on_white(img: &DynamicImage) -> image::RgbImage {
+pub fn flatten_on_white(img: &DynamicImage) -> image::RgbImage {
     let rgba: RgbaImage = img.to_rgba8();
     let (w, h) = rgba.dimensions();
     let mut out = image::RgbImage::new(w, h);

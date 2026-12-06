@@ -1,5 +1,5 @@
 import { locale, t } from "@/i18n";
-import type { ChatBlock, ChatMessage, ChatNoteBlock, ChatSession, ChatToolBlock } from "@/lib/api";
+import type { ArtifactKind, ChatBlock, ChatMessage, ChatNoteBlock, ChatSession, ChatToolBlock } from "@/lib/api";
 
 type Segment = { kind: "text"; text: string } | { kind: "tools"; blocks: (ChatToolBlock | ChatNoteBlock)[] };
 
@@ -94,4 +94,108 @@ export function errorAction(message: string): ErrorAction {
   if (CONNECTION_ERROR.test(message)) return "connection";
   if (MODEL_ERROR.test(message)) return "model";
   return null;
+}
+
+export interface MessageArtifact {
+  key: string;
+  id: string | null;
+  title: string;
+  kind: ArtifactKind;
+  version: number | null;
+  lines: number | null;
+  running: boolean;
+  streamedLines: number | null;
+}
+
+export interface ArtifactDraft {
+  messageId: string;
+  blockId: string;
+  id: string | null;
+  title: string;
+  kind: ArtifactKind;
+  language: string | null;
+  content: string;
+}
+
+export interface ArtifactActivity {
+  draft: ArtifactDraft | null;
+  editing: Set<string>;
+}
+
+export function artifactActivity(m: ChatMessage | undefined): ArtifactActivity {
+  const editing = new Set<string>();
+  let draft: ArtifactDraft | null = null;
+  if (!m || m.status !== "streaming") return { draft, editing };
+  for (const b of m.content.blocks ?? []) {
+    if (b.type !== "tool" || b.status !== "running") continue;
+    const input = (b.input ?? {}) as { id?: unknown; title?: unknown; kind?: unknown; language?: unknown; content?: unknown };
+    const id = typeof input.id === "string" && input.id.trim() ? input.id.trim().toLowerCase() : null;
+    if (b.name.endsWith("artifact_create")) {
+      draft = {
+        messageId: m.id,
+        blockId: b.id,
+        id,
+        title: typeof input.title === "string" ? input.title : "",
+        kind: (typeof input.kind === "string" && ["document", "code", "html", "svg"].includes(input.kind) ? input.kind : "document") as ArtifactKind,
+        language: typeof input.language === "string" ? input.language : null,
+        content: typeof input.content === "string" ? input.content : "",
+      };
+    } else if (id && (b.name.endsWith("artifact_str_replace") || b.name.endsWith("artifact_insert"))) {
+      editing.add(id);
+    }
+  }
+  return { draft, editing };
+}
+
+const ARTIFACT_WRITES = ["artifact_create", "artifact_str_replace", "artifact_insert"];
+
+function readJson(text: string | undefined): Record<string, unknown> | null {
+  if (!text) return null;
+  const start = text.indexOf("{");
+  if (start === -1) return null;
+  try {
+    return JSON.parse(text.slice(start)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+export function artifactsIn(blocks: ChatBlock[]): MessageArtifact[] {
+  const found = new Map<string, MessageArtifact>();
+  for (const b of blocks) {
+    if (b.type !== "tool" || !ARTIFACT_WRITES.some((name) => b.name.endsWith(name))) continue;
+    const input = (b.input ?? {}) as { id?: unknown; title?: unknown; kind?: unknown; content?: unknown };
+    const inputId = typeof input.id === "string" ? input.id.trim().toLowerCase() : null;
+    if (b.status === "running") {
+      const key = inputId ?? `running-${b.id}`;
+      const known = found.get(key);
+      found.set(key, {
+        key,
+        id: inputId,
+        title: typeof input.title === "string" && input.title.trim() ? input.title.trim() : (known?.title ?? ""),
+        kind: (typeof input.kind === "string" ? input.kind : (known?.kind ?? "document")) as ArtifactKind,
+        version: known?.version ?? null,
+        lines: known?.lines ?? null,
+        running: true,
+        streamedLines: typeof input.content === "string" && input.content ? input.content.split("\n").length : null,
+      });
+      continue;
+    }
+    if (b.status !== "done") continue;
+    const artifact = readJson(b.result)?.artifact as { id?: unknown; title?: unknown; kind?: unknown; version?: unknown; lines?: unknown } | undefined;
+    if (!artifact || typeof artifact.id !== "string") continue;
+    found.delete(`running-${b.id}`);
+    found.delete(artifact.id);
+    found.set(artifact.id, {
+      key: artifact.id,
+      id: artifact.id,
+      title: String(artifact.title ?? ""),
+      kind: String(artifact.kind ?? "document") as ArtifactKind,
+      version: typeof artifact.version === "number" ? artifact.version : null,
+      lines: typeof artifact.lines === "number" ? artifact.lines : null,
+      running: false,
+      streamedLines: null,
+    });
+  }
+  return [...found.values()];
 }

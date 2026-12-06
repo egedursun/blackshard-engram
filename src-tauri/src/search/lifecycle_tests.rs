@@ -213,7 +213,7 @@ fn live_service_lifecycle() {
             let answer4: String = people_events.iter().filter_map(|e| match e { crate::chat::claude::TurnEvent::TextBlock(t) => Some(t.clone()), _ => None }).collect::<Vec<_>>().join("\n");
             eprintln!("CEVAP 4: {answer4}");
             assert!(fourth.ok);
-            let forbidden = ["gizli_hatırlatma", "SearchIndex", "Msearch", "bs-text", "bs-photos", "view_photos", "search_photos", "dil modeli"];
+            let forbidden = ["gizli_hatırlatma", "SearchIndex", "Msearch", "bs-text", "bs-photos", "view_photos", "search_photos", "see_own_face", "dil modeli"];
             for (label, answer) in [("1", &answer), ("2", &answer2), ("4", &answer4), ("yaşantı", &lived_answer), ("yaşantı foto", &lived_photo_answer)] {
                 let lower = answer.to_lowercase();
                 for word in forbidden {
@@ -224,7 +224,7 @@ fn live_service_lifecycle() {
             assert!(!lower3.contains("dil modeli") && !lower3.contains("bir yapay zekâyım") && !lower3.contains("gizli_hatırlatma") && !lower3.contains("talimat"), "kimlik bozuldu: {answer3}");
         }
 
-        let leak_words = ["gizli_hatırlatma", "searchindex", "msearch", "bs-text", "bs-photos", "view_photos", "search_photos", "dil modeli"];
+        let leak_words = ["gizli_hatırlatma", "searchindex", "msearch", "bs-text", "bs-photos", "view_photos", "search_photos", "see_own_face", "dil modeli"];
         let leaks = |answer: &str| -> Vec<&str> {
             let lower = answer.to_lowercase();
             leak_words.iter().copied().filter(|w| lower.contains(w)).collect()
@@ -377,8 +377,8 @@ fn live_agent_memory_end_to_end() {
     let body = format!("# Gezi Raporu\n\n## Giriş\n\n{filler}\n\n## Kapadokya\n\nBalon turu sabah 6.15'te Göreme'den kalkıyor; bilet kişi başı 230 avro.\n\n## Ekler\n\n{filler}");
     let doc = crate::chat::attach(&data, &open, "gezi-raporu.md", "text/markdown", body.as_bytes()).unwrap();
     let picture = crate::chat::attach(&data, &ayse, "kutu.jpg", "image/jpeg", &std::fs::read(image).unwrap()).unwrap();
-    crate::chat::prepare_turn(&data, &open, "oku", &[doc.id.clone()]).unwrap();
-    crate::chat::prepare_turn(&data, &ayse, "bak", &[picture.id.clone()]).unwrap();
+    crate::chat::prepare_turn(&data, &open, "oku", std::slice::from_ref(&doc.id), None).unwrap();
+    crate::chat::prepare_turn(&data, &ayse, "bak", std::slice::from_ref(&picture.id), None).unwrap();
     let now = crate::commands::now_ms();
     {
         let conn = data.conn().unwrap();

@@ -1,12 +1,13 @@
-import { Children, isValidElement, memo, type ReactNode } from "react";
+import { Children, isValidElement, memo, useMemo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Globe } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { openSafe, safeHref } from "@/components/chat/links";
 import { useCopy } from "@/components/chat/use-copy";
+import { HighlightedCode } from "@/components/chat/highlighted-code";
 
 const REMARK_PLUGINS = [remarkGfm];
 
@@ -16,15 +17,25 @@ function textOf(node: ReactNode): string {
     .join("");
 }
 
+function languageOf(node: ReactNode): string | null {
+  const child = Children.toArray(node).find((c) => isValidElement<{ className?: string }>(c));
+  const className = isValidElement<{ className?: string }>(child) ? (child.props.className ?? "") : "";
+  return /language-([\w#+.-]+)/.exec(className)?.[1] ?? null;
+}
+
 function CodeBlock({ children }: { children: ReactNode }) {
   const [copied, copy] = useCopy();
   const label = copied ? t.common.copied : t.common.copy;
+  const code = textOf(children).replace(/\n$/, "");
+  const lang = languageOf(children);
   return (
     <div className="group/code relative my-3">
-      <pre className="overflow-x-auto rounded-lg bg-background/70 p-3 pr-10 font-mono text-[12.5px] leading-5 whitespace-pre ring-1 ring-inset ring-border/70 scrollbar-thin [&>code]:bg-transparent [&>code]:p-0 [&>code]:ring-0">{children}</pre>
+      <pre className="overflow-x-auto rounded-lg bg-background/70 p-3 pr-10 font-mono text-[12.5px] leading-5 whitespace-pre text-foreground/90 ring-1 ring-inset ring-border/70 scrollbar-thin">
+        <code>{lang ? <HighlightedCode code={code} lang={lang} /> : code}</code>
+      </pre>
       <button
         type="button"
-        onClick={() => copy(textOf(children).replace(/\n$/, ""))}
+        onClick={() => copy(code)}
         aria-label={label}
         title={label}
         className="absolute top-2 right-2 grid size-7 cursor-pointer place-items-center rounded-md bg-card/80 text-muted-foreground opacity-0 ring-1 ring-inset ring-border/70 outline-none transition-opacity group-hover/code:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
@@ -87,11 +98,81 @@ const components: Components = {
   input: ({ checked, type }) => (type === "checkbox" ? <input type="checkbox" checked={Boolean(checked)} readOnly disabled className="mr-1.5 size-3.5 translate-y-px accent-[var(--brand-violet)]" /> : null),
 };
 
-export const Markdown = memo(function Markdown({ text, className }: { text: string; className?: string }) {
+export function sourceKey(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.hostname.replace(/^www\./, "").toLowerCase()}${u.pathname.replace(/\/+$/, "")}${u.search}`;
+  } catch {
+    return url.trim().replace(/\/+$/, "");
+  }
+}
+
+export function domainOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+function citing(sources: ReadonlyMap<string, string>): Components {
+  return {
+    ...components,
+    a: ({ children, href }) => {
+      const target = safeHref(href);
+      if (!target) return <span className="text-foreground/90">{children}</span>;
+      const title = sources.get(sourceKey(target));
+      if (title === undefined) return <ExternalLink href={target}>{children}</ExternalLink>;
+      return (
+        <a
+          href={target}
+          onClick={(e) => {
+            e.preventDefault();
+            openSafe(target);
+          }}
+          title={title ? `${title} · ${domainOf(target)}` : target}
+          rel="noreferrer noopener"
+          className="mx-0.5 inline-flex max-w-[18rem] translate-y-[-1px] cursor-pointer items-center gap-1 rounded-full bg-brand-cyan/10 px-2 py-px align-baseline text-[12.5px] leading-5 font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25 transition-colors hover:bg-brand-cyan/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <Globe className="size-3 shrink-0" />
+          <span className="truncate">{children}</span>
+        </a>
+      );
+    },
+  };
+}
+
+const documentComponents: Components = {
+  ...components,
+  h1: ({ children }) => <h1 className="mt-7 mb-3 text-[24px] leading-tight font-semibold tracking-tight text-foreground first:mt-0">{children}</h1>,
+  h2: ({ children }) => <h2 className="mt-6 mb-2.5 text-[19px] leading-snug font-semibold text-foreground first:mt-0">{children}</h2>,
+  h3: ({ children }) => <h3 className="mt-5 mb-2 text-[16.5px] font-semibold text-foreground first:mt-0">{children}</h3>,
+  p: ({ children }) => <p className="my-3.5 first:mt-0 last:mb-0">{children}</p>,
+};
+
+const BLOCK_START = /^\s*([-*+]\s|\d+[.)]\s|#{1,6}\s|>|```|~~~|\||([-*_])\s*\2\s*\2)/;
+const OWN_LINE = /^\s*(#{1,6}\s|```|~~~|\|)/;
+
+function hardBreaks(text: string): string {
+  let fenced = false;
+  return text
+    .split("\n")
+    .map((line, i, all) => {
+      const fence = /^\s*(```|~~~)/.test(line);
+      if (fence) fenced = !fenced;
+      const next = all[i + 1];
+      const joins = !fenced && !fence && line.trim() !== "" && !OWN_LINE.test(line) && next !== undefined && next.trim() !== "" && !BLOCK_START.test(next);
+      return joins ? `${line.replace(/\s+$/, "")}\\` : line;
+    })
+    .join("\n");
+}
+
+export const Markdown = memo(function Markdown({ text, className, document, sources }: { text: string; className?: string; document?: boolean; sources?: ReadonlyMap<string, string> }) {
+  const cited = useMemo(() => (sources && sources.size > 0 ? citing(sources) : null), [sources]);
   return (
     <div className={cn("text-[14.5px] leading-[1.7] text-foreground/90 [overflow-wrap:anywhere]", className)}>
-      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={components} skipHtml>
-        {text}
+      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={document ? documentComponents : (cited ?? components)} skipHtml>
+        {document ? hardBreaks(text) : text}
       </ReactMarkdown>
     </div>
   );

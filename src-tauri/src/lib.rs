@@ -4,6 +4,7 @@ mod db;
 mod memory;
 mod error;
 mod photo;
+mod profile_photo;
 mod model;
 mod profiles;
 mod state;
@@ -29,6 +30,7 @@ mod engram;
 mod onnx;
 mod serve;
 mod legacy;
+mod alerts;
 #[cfg(test)]
 mod persona_seed;
 pub mod i18n;
@@ -53,11 +55,13 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             #[cfg(target_os = "linux")]
             enable_linux_microphone(app)?;
             let data_dir = app.path().app_data_dir()?;
             let state = AppState::open(data_dir.clone())?;
+            chat::claude::prepare_guard(&data_dir);
             let resources = app.path().resource_dir()?.join("search");
             let paths = search::Paths::new(&state.models_dir, resources, &data_dir);
             let vision_layout = vision::Layout::new(&state.models_dir);
@@ -67,6 +71,7 @@ pub fn run() {
             state.serve.configure(app.handle().clone());
             state.search.start(app.handle().clone(), paths, vision_layout, lister);
             state.summaries.start(app.handle().clone());
+            state.triggers.start(app.handle().clone());
             app.manage(state);
             Ok(())
         })
@@ -133,18 +138,72 @@ pub fn run() {
             commands::face::delete_face_clone,
             commands::face::face_expressions,
             commands::face::cancel_face,
+            commands::profile_photo::get_profile_photo,
+            commands::profile_photo::save_profile_photo,
+            commands::profile_photo::set_profile_photo_crop,
+            commands::profile_photo::delete_profile_photo,
             commands::search::search_status,
             commands::search::search_retry,
             commands::search::brain_stats,
             commands::chat::chat_settings_get,
             commands::chat::chat_settings_set,
             commands::chat::chat_list_sessions,
+            commands::chat::chat_running,
             commands::chat::chat_create_session,
             commands::chat::chat_rename_session,
             commands::chat::chat_delete_session,
             commands::chat::chat_set_speaker,
             commands::chat::chat_discard_attachment,
             commands::chat::agent_memory_stats,
+            commands::automation::tasks_list,
+            commands::automation::task_set_status,
+            commands::automation::task_delete,
+            commands::automation::triggers_list,
+            commands::automation::trigger_create,
+            commands::automation::trigger_set_enabled,
+            commands::automation::trigger_update,
+            commands::automation::trigger_runs,
+            commands::automation::notifications_get,
+            commands::automation::notifications_save,
+            commands::automation::trigger_delete,
+            commands::automation::trigger_run,
+            commands::automation::automation_stats,
+            commands::chat::chat_rewind_preview,
+            commands::chat::chat_rewind,
+            commands::data::data_stats,
+            commands::data::data_clear,
+            commands::data::agent_memory_page,
+            commands::data::agent_memory_edit,
+            commands::data::agent_memory_remove,
+            commands::automation::proactive_get,
+            commands::automation::proactive_save,
+            commands::automation::proactive_run,
+            commands::tools::chat_questions,
+            commands::tools::helpers_list,
+            commands::tools::helpers_of_run,
+            commands::tools::helper_transcript,
+            commands::tools::helper_stop,
+            commands::tools::helper_message,
+            commands::tools::shell_jobs,
+            commands::tools::permissions_get,
+            commands::tools::permission_rule_add,
+            commands::tools::permission_rule_remove,
+            commands::tools::blocked_apps_save,
+            commands::tools::shell_job_output,
+            commands::tools::shell_job_stop,
+            commands::tools::chat_question_answer,
+            commands::tools::tools_approvals,
+            commands::tools::tools_approval_decide,
+            commands::tools::computer_status,
+            commands::tools::computer_save,
+            commands::tools::computer_request_access,
+            commands::tools::pick_folder,
+            commands::artifacts::artifacts_list,
+            commands::artifacts::artifact_get,
+            commands::artifacts::artifact_save,
+            commands::artifacts::artifact_restore,
+            commands::artifacts::artifact_delete,
+            commands::artifacts::artifact_export,
             commands::chat::chat_messages,
             commands::chat::chat_attach,
             commands::chat::chat_send,

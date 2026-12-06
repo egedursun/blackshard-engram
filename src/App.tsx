@@ -3,6 +3,8 @@ import { Loader2 } from "lucide-react";
 
 import { api, type Profile } from "@/lib/api";
 import { resetCloneJobs } from "@/lib/clone-jobs";
+import { resetComposerDrafts } from "@/components/chat/composer-drafts";
+import { resetExperienceImport } from "@/lib/experience-import";
 import { I18nRoot, setLanguage, t, useLanguage } from "@/i18n";
 import { ProfilesScreen } from "@/screens/ProfilesScreen";
 import { ErrorBoundary } from "@/shell/error-boundary";
@@ -41,7 +43,11 @@ function Screens() {
   const [ready, setReady] = useState(lastProfile !== null);
   const [profile, setProfileState] = useState<Profile | null>(lastProfile);
   const setProfile = (next: Profile | null) => {
-    if (lastProfile?.id !== next?.id) resetCloneJobs();
+    if (lastProfile?.id !== next?.id) {
+      resetCloneJobs();
+      resetComposerDrafts();
+      resetExperienceImport();
+    }
     lastProfile = next;
     setLanguage(next?.language);
     setProfileState(next);

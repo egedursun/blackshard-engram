@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, KeyRound, Loader2, LogOut, Pencil, Trash2 } from "lucide-react";
 import { EngramSection } from "@/components/profile/engram";
+import { CleanupSection, MemorySection, useDataStats } from "@/components/profile/data-panel";
+import { NotificationsSection } from "@/components/profile/notifications-section";
 
 import { api, toBackendError, type Profile } from "@/lib/api";
 import { formatDateTime, formatMemoryDate, todayIso } from "@/lib/format";
 import { useScrollMemory } from "@/lib/use-scroll-memory";
-import { ShardAvatar } from "@/components/icons";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import { ProfilePhotoRow } from "@/components/profile/profile-photo";
 import { NewPasswordFields, PasswordInput, newPasswordValid } from "@/components/ui/password-input";
 import { DeleteProfileDialog } from "@/components/profile/delete-profile-dialog";
 import { Alert } from "@/components/ui/alert";
@@ -129,6 +132,7 @@ function PasswordSection({ onChanged }: { onChanged: (p: Profile) => void }) {
 }
 
 export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
+  const data = useDataStats();
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profile.id}.account`);
   const [editingBirth, setEditingBirth] = useState(false);
   const [birthDraft, setBirthDraft] = useState(profile.birthDate ?? "");
@@ -185,7 +189,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
         {error && <Alert tone="destructive" onDismiss={() => setError(null)}>{error}</Alert>}
 
         <div className="flex items-center gap-5">
-          <ShardAvatar seed={profile.id} initial={initial} className="size-16 rounded-2xl text-xl" />
+          <ProfileAvatar seed={profile.id} initial={initial} className="size-16 rounded-2xl text-xl" />
           <div className="min-w-0">
             <Text variant="h2" className="truncate text-[20px]">{profile.displayName}</Text>
             <Text variant="caption">{t.account.localData}</Text>
@@ -193,6 +197,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
         </div>
 
         <Section title={t.account.info.title}>
+          <ProfilePhotoRow profileId={profile.id} />
           {editingBirth ? (
             <div className="space-y-3 border-b border-border/50 py-4">
               <Text variant="label">{t.account.info.birthDate}</Text>
@@ -273,6 +278,12 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
         <PasswordSection onChanged={onProfileChange} />
 
         <EngramSection profile={profile} />
+
+        <MemorySection stats={data.stats} onChanged={data.refresh} />
+
+        <CleanupSection stats={data.stats} error={data.error} onDone={data.setStats} />
+
+        <NotificationsSection />
 
         <Section title={t.account.session.title} description={t.account.session.description}>
           <Button variant="outline" onClick={() => void signOut()} disabled={busy}>

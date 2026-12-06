@@ -26,7 +26,7 @@ export interface FaceJobProgress {
 }
 
 export interface FaceClone {
-  sourceKind: "camera" | "upload";
+  sourceKind: "camera" | "upload" | "profile";
   generationMs: number;
   createdAt: number;
   packagePath: string;
@@ -39,7 +39,7 @@ export const faceApi = {
   onFaceInstallProgress: (handler: (p: FaceInstallProgress) => void) => subscribe<FaceInstallProgress>("face://install-progress", handler),
   onFaceProgress: (handler: (p: FaceJobProgress) => void) => subscribe<FaceJobProgress>("face://progress", handler),
   getFaceClone: () => call<FaceClone | null>("get_face_clone"),
-  createFaceClone: (bytes: Uint8Array, source: "camera" | "upload") =>
+  createFaceClone: (bytes: Uint8Array, source: "camera" | "upload" | "profile") =>
     upload<FaceClone>("create_face_clone", () => bytes, { headers: { "x-source": source }, preview: { source } }),
   deleteFaceClone: () => call<void>("delete_face_clone"),
   faceExpressions: (sampleId: string) => call<string>("face_expressions", { sampleId }),

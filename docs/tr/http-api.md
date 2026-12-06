@@ -122,7 +122,11 @@ Kullanım, ikizin cevabını araştırırken yaptığı bütün model çağrıla
 
 ### Cevap nasıl üretilir
 
-İkiz uygulamadakiyle aynı şekilde çalışır: hafızasında arar, gerekirse fotoğraflara bakar, belgeleri okur ya da diğer araçları kullanır, ardından cevap verir. Yalnızca son cevap döndürülür; modelin araç çağrıları arasında yazdığı notlar istemciye gönderilmez.
+İkiz uygulamadakiyle aynı şekilde çalışır: hafızasında arar, gerekirse fotoğraflara bakar, belgeleri okur ya da diğer araçları kullanır, ardından cevap verir. Yalnızca son cevap döndürülür; modelin araç çağrıları arasında yazdığı notlar istemciye gönderilmez. İkiz bir mesajı cevapsız bırakmayı seçerse cevap, içeriği boş olan olağan bir tamamlamadır (`finish_reason` değeri `stop`). Bunu `messages` içinde içeriği boş bir asistan mesajı olarak olduğu gibi geri gönder: ikiz böylece orada sessiz kaldığını bilir. İçeriği boş olup `tool_calls` taşıyan bir asistan mesajı susma değil, senin kendi araç adımın sayılır.
+
+### Tetikleyici web adresleri
+
+`POST /hooks/{token}`, klonun ya da kişinin kurduğu *web adresi* türündeki bir tetikleyiciyi çalıştırır. Token, **Görevler** sayfasında gösterilen adresin gizli kısmıdır; API anahtarı gerekmez. İstek gövdesinin (JSON ya da düz metin) ilk 20.000 karakteri klonun okuduğu olay olur. Sunucu `202` ve `{"accepted": true}` ile cevap verir ve çalışmayı arka planda başlatır; bilinmeyen ya da duraklatılmış bir tetikleyici `404` döndürür. Adres, API sunucusu açık ve kişi oturum açmışken çalışır.
 
 ## MCP sunucusu
 
@@ -137,14 +141,16 @@ Kullanım, ikizin cevabını araştırırken yaptığı bütün model çağrıla
 | Araç | `read_instructions` | Yalnızca *kişiyi anlatır* modunda: sunucu talimatlarının kimlik kartı dahil tamamı. Yalnızca okur. |
 | Araçlar | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Yazılı hafızada (cevaplar, anılar, yazılar, yaşantılar) arar. Yalnızca kişinin kendi dizinlerinde çalışır. |
 | Araçlar | `search_photos`, `view_photos` | Fotoğrafları gösterdikleri şeye göre bulur ve onlara bakar. |
+| Araç | `see_own_face` | Kişinin kendi yüzüne bakar: yüzünün yapıldığı fotoğraf ve profil fotoğrafı. |
 | Araçlar | `memory_search`, `memory_list`, `memory_read` | İkizin engram'dan sonraki ajan hafızasını okur: konuşmalarının özetleri ve kaydettiği anılar. |
 | Araçlar | `memory_store`, `memory_update`, `memory_delete` | Ajan hafızasına anı kaydeder, yeniden yazar ve unutur. Konuşma özetleri ve engram değiştirilemez. |
 | Araç | `speaker_set` | Bu anahtarı kimin kullandığını kaydeder; ikizin o kişiye bağlı anıları görünür olur, yenileri ona ait olur. Ad anahtarla birlikte saklanır, Sohbet ayarları → API ve MCP bölümünde anahtarın kartında görünür ve oradan kaldırılabilir; anahtar iptal edilince unutulur. Aynı ad, o anahtarla gelen ve `user` alanı olmayan API isteklerinde de geçerlidir. |
 | Araçlar | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_view` | İnsanların konuşmalarda ikize gösterdiği belgeleri ve görselleri okur. |
+| Araçlar | `artifact_create`, `artifact_view`, `artifact_str_replace`, `artifact_insert`, `artifact_list` | İkizin insanlar için yazdığı mektup, liste ya da kod gibi parçaları yazar, okur ve düzenler. Her değişiklik bir sürümdür; uygulamanın yapıt kütüphanesinde görünürler. Bkz. [Yapıtlar](ai-pipeline.md#yapıtlar). |
 | Prompt | `persona` | "… ile konuş": prompt destekleyen istemciler için tam kimlik, bir mesaj olarak. |
 | Kaynaklar | `blackshard://persona`, `blackshard://profile` | Markdown olarak tam kimlik ve JSON olarak temel bilgiler. |
 
-Engram yalnızca okunur; yalnızca ajan hafızası araçları yazar, o da yalnızca ajan hafızasına. Ajan hafızası ve belge araçları **Sohbet ayarları → Araçlar** bölümüne uyar. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
+Engram yalnızca okunur; yalnızca ajan hafızası ve yapıt araçları yazar, o da yalnızca kendi kayıtlarına. Ajan hafızası, belge ve yapıt araçları **Sohbet ayarları → Araçlar** bölümüne uyar. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
 
 ### Modlar
 
@@ -207,7 +213,7 @@ Mesajlar uygulamanın o anki dilinde yazılır.
 - Anahtarlar 192 bitlik rastgele değerlerdir. Kullanıcının veritabanında yalnızca SHA-256 parmak izleri saklanır ve sabit sürede karşılaştırılır. Anahtarların süresi dolabilir ve bir istek sınırı olabilir.
 - MCP sunucusu başka sitelerden gelen tarayıcı isteklerini reddeder ve yerel ağ erişimi kapalıyken yalnızca yerel ana makine adlarını kabul eder.
 - Sunucu yalnızca giriş yapmış kullanıcının ikizini sunar ve o kullanıcı oturumu kapattığında durur.
-- İstekler BlackShard'ın ayarlarını, girişlerini ya da sohbetlerini değiştiremez; yalnızca cevap üretir. Tek istisna, ikizin kendi anılarını kaydettiği, yeniden yazdığı ve unuttuğu ajan hafızasıdır; bunu önlemek için Sohbet ayarları → Araçlar bölümünden **Ajan hafızası**nı kapat. Açtığın araçları (örneğin kendi MCP sunucularını) ikiz bir istek sırasında da, tıpkı uygulamadaki sohbette olduğu gibi kullanabilir. Bunu önlemek için `tool_choice: "none"` gönder ya da aracı uygulamada kapat.
+- İstekler BlackShard'ın ayarlarını, girişlerini ya da sohbetlerini değiştiremez; yalnızca cevap üretir. İstisnalar, ikizin kendi anılarını kaydettiği, yeniden yazdığı ve unuttuğu ajan hafızası ile bir MCP istemcisinin yazıp düzenleyebildiği yapıtlardır; bunu önlemek için Sohbet ayarları → Araçlar bölümünden **Ajan hafızası**nı ya da **Yapıtlar**ı kapat. Açtığın araçları (örneğin kendi MCP sunucularını) ikiz bir istek sırasında da, tıpkı uygulamadaki sohbette olduğu gibi kullanabilir. Bunu önlemek için `tool_choice: "none"` gönder ya da aracı uygulamada kapat.
 - Yerel ağ erişimi açıkken ağdaki, anahtarı olan herkes ikizinle konuşabilir. Bunu yalnızca güvendiğin ağlarda aç ve artık kullanmadığın anahtarları iptal et.
 
 ## Koddan kullanmak

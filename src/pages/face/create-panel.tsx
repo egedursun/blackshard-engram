@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Wand2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import type { FaceJobProgress } from "@/lib/api";
 import { cancelFaceCreation, clearFaceError, startFaceCreation, useCloneJobs } from "@/lib/clone-jobs";
 import { formatClock, formatPercent } from "@/lib/format";
 import { t } from "@/i18n";
-import { ConsentCheck } from "@/components/clone/consent-check";
 import { errorMessage } from "@/components/clone/errors";
 import { FaceGuide } from "@/components/face-photo-checks";
 import { FacePhotoCapture, type CapturedPhoto } from "@/components/face-photo-capture";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/typography";
+import { CreateRow } from "./create-row";
+import { ProfileSource } from "./profile-source";
 
 function stageLabel(stage: string): string {
   return (t.face.stages as Record<string, string>)[stage] ?? t.face.stageFallback;
@@ -50,11 +51,10 @@ function CreationProgress({ job, startedAt, cancelling, onCancel }: { job: FaceJ
   );
 }
 
-export function CreatePanel({ ready }: { ready: boolean }) {
+export function CreatePanel({ ready, profileId, onOpenAccount }: { ready: boolean; profileId: string; onOpenAccount: () => void }) {
   const jobs = useCloneJobs();
   const job = jobs.face;
   const [photo, setPhoto] = useState<CapturedPhoto | null>(null);
-  const [consent, setConsent] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const error = jobs.faceError ? errorMessage(jobs.faceError) : null;
 
@@ -62,13 +62,10 @@ export function CreatePanel({ ready }: { ready: boolean }) {
     if (photo) URL.revokeObjectURL(photo.url);
   }, [photo]);
 
-  const choose = useCallback((next: CapturedPhoto | null) => {
-    setPhoto(next);
-    setConsent(false);
-  }, []);
+  const choose = useCallback((next: CapturedPhoto | null) => setPhoto(next), []);
 
   async function create() {
-    if (!photo || !consent || job || preparing) return;
+    if (!photo || job || preparing) return;
     setPreparing(true);
     try {
       const bytes = new Uint8Array(await photo.blob.arrayBuffer());
@@ -76,6 +73,11 @@ export function CreatePanel({ ready }: { ready: boolean }) {
     } finally {
       setPreparing(false);
     }
+  }
+
+  function createFromProfile() {
+    if (job || preparing) return;
+    void startFaceCreation(new Uint8Array(), "profile");
   }
 
   if (job) return <CreationProgress job={job.progress} startedAt={job.startedAt} cancelling={job.cancelling} onCancel={cancelFaceCreation} />;
@@ -86,17 +88,16 @@ export function CreatePanel({ ready }: { ready: boolean }) {
         <Text variant="label">{t.face.section.guideTitle}</Text>
         <FaceGuide />
       </div>
-      <FacePhotoCapture photo={photo} onPhoto={choose} disabled={!ready} />
-      {photo && (
-        <div className="flex flex-col gap-4 rounded-xl bg-background/40 p-4 ring-1 ring-inset ring-border/70 md:flex-row md:items-center md:justify-between">
-          <ConsentCheck checked={consent} onChange={setConsent}>
-            {t.face.section.consent}
-          </ConsentCheck>
-          <Button onClick={() => void create()} disabled={!consent || !ready || preparing} className="shrink-0">
-            <Wand2 /> {t.face.section.create}
-          </Button>
-        </div>
-      )}
+      <FacePhotoCapture
+        photo={photo}
+        onPhoto={choose}
+        disabled={!ready}
+        extra={{
+          label: t.face.capture.profile,
+          content: <ProfileSource profileId={profileId} ready={ready} onCreate={createFromProfile} onOpenAccount={onOpenAccount} />,
+        }}
+      />
+      {photo && <CreateRow key={photo.url} disabled={!ready || preparing} onCreate={() => void create()} />}
       {error && (
         <Alert tone="destructive" onDismiss={clearFaceError}>
           <span className="whitespace-pre-line">{error}</span>

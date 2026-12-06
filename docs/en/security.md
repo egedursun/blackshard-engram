@@ -27,7 +27,7 @@ BlackShard holds some of the most personal data a person can have: their voice, 
 - Changing the password re-wraps the data key; no data needs to be re-encrypted.
 - Deleting a user requires their password and removes their folder, their database and their remembered settings.
 
-**Limits.** The user's database, recordings and photos are not encrypted at rest; they rely on the operating system's account and disk encryption (FileVault, BitLocker, LUKS). The password protects secrets, engrams and access through the app.
+**Limits.** The user's database, recordings and photos, the profile photo included, are not encrypted at rest; they rely on the operating system's account and disk encryption (FileVault, BitLocker, LUKS). The password protects secrets, engrams and access through the app.
 
 ## Secrets
 
@@ -58,6 +58,17 @@ Engrams are encrypted with the user's password (Argon2id with 256 MiB memory cos
 - The memory tools only accept the signed-in user's own indices, so a prompt cannot make the clone read another user's data.
 - `web_fetch` refuses non-HTTP schemes and private, loopback, link-local and cloud-metadata addresses (including IPv6 forms that wrap a private IPv4 address), bounds redirects and limits the amount of text it returns. MCP servers and local model providers that the user configures may still use `localhost` on purpose.
 - Model output is rendered as Markdown without raw HTML. Links open only through a checked `http`, `https` or `mailto` opener, and images are shown as links instead of being loaded from remote servers.
+
+## The computer tools
+
+- The shell, file and screen tools are off until the person turns them on, and are offered only in the app's own conversations, never through the API or MCP.
+- In the default mode the shell runs in a sandbox (Seatbelt on macOS, bubblewrap on Linux) that can write only to the workspace and temporary folders and has no network unless the person allows it. Changing anything outside the workspace, and every command where no sandbox exists, waits for the person's permission; reading is allowed, as in the sandbox. Full access removes both and is marked as such.
+- Permission requests show the exact command, path or app and which helper asks, are tied to one conversation, and end when the turn is stopped; *always allow in this chat* lasts only for that conversation and is forgotten when it is deleted or the user signs out. Lasting rules are saved only when the person chooses *Always allow* or adds one, are listed in the settings, refuse patterns that would allow everything, and allow a command only when every part of it (`&&`, `;`, `|`, `$(…)`, backticks) matches a rule.
+- Claude Code and Codex run with no settings, rules or instruction files of their own, so a `CLAUDE.md`, `CLAUDE.local.md` or `AGENTS.md` in the workspace folder is never loaded into the clone's instructions. Claude Code adds the signed-in account's email address to every conversation and has no setting to turn that off, so BlackShard passes it a small mod of its own (`--plugin-dir`, written to the app's data folder) that drops every context block Claude Code would add, the email included, before the model sees it. It is used with Claude Code 2.1.317 or later, the versions that run such mods; with older versions the clone is told to ignore such added details.
+- Clicking or typing on the screen asks per app; apps on the blocked list (password managers and banking, investing and crypto apps by default) can never be used, even with full access.
+- Shells and background commands are separate per conversation and per helper, registered with the watchdog like every child process, and stopped when the conversation is deleted or the user signs out. Helpers can't use the screen, ask questions or start more helpers.
+- Trigger web addresses carry a 256-bit random token and accept only `POST`; they start a conversation with the trigger's own prompt and pass the request body as the event, marked as information.
+- Deleting the clone's data from **Account → Your digital clone's data** (memory, chats, artifacts, tasks, triggers or all of it) asks for confirmation, can't be undone and never touches the Engram.
 
 ## Helper processes
 

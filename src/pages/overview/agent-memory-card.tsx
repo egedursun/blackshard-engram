@@ -39,7 +39,7 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
   }, [refresh]);
 
   const enabled = tools.servers?.find((s) => s.id === "memory")?.enabled ?? true;
-  const total = stats ? stats.summaries + stats.notes + stats.documents + stats.images : 0;
+  const total = stats ? stats.summaries + stats.notes + stats.documents + stats.images + stats.artifacts : 0;
   const latest = stats?.latest ?? null;
 
   return (
@@ -54,11 +54,12 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
     >
       {stats && (
         <div className="space-y-4">
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <dl className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             <Stat label={L.summaries} value={stats.summaries} />
             <Stat label={L.notes} value={stats.notes} />
             <Stat label={L.documents} value={stats.documents} />
             <Stat label={L.images} value={stats.images} />
+            <Stat label={L.artifacts} value={stats.artifacts} />
           </dl>
           {latest ? (
             <div className="rounded-xl bg-background/40 px-3.5 py-3 ring-1 ring-inset ring-border/60">

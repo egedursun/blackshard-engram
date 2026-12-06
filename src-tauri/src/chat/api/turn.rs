@@ -84,6 +84,7 @@ struct ToolCall {
     id: String,
     name: String,
     arguments: String,
+    announced: bool,
 }
 
 fn image_part(bytes: &[u8], mime: &str) -> Value {
@@ -195,19 +196,27 @@ impl Step {
         }
         for call in delta.get("tool_calls").and_then(Value::as_array).cloned().unwrap_or_default() {
             let index = call.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
-            let entry = self.calls.entry(index).or_insert_with(|| ToolCall { id: String::new(), name: String::new(), arguments: String::new() });
+            let entry = self.calls.entry(index).or_insert_with(|| ToolCall { id: String::new(), name: String::new(), arguments: String::new(), announced: false });
             if let Some(id) = call.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()) {
                 entry.id = id.to_string();
             }
             if let Some(name) = call.pointer("/function/name").and_then(Value::as_str) {
                 entry.name.push_str(name);
             }
-            if let Some(args) = call.pointer("/function/arguments").and_then(Value::as_str) {
-                entry.arguments.push_str(args);
-                if entry.arguments.len() > MAX_ARGUMENT_BYTES {
-                    self.error = Some(crate::t!("core.chat.api.runaway"));
-                    return true;
+            let args = call.pointer("/function/arguments").and_then(Value::as_str).unwrap_or("");
+            entry.arguments.push_str(args);
+            if entry.arguments.len() > MAX_ARGUMENT_BYTES {
+                self.error = Some(crate::t!("core.chat.api.runaway"));
+                return true;
+            }
+            if !entry.announced && !entry.id.is_empty() && !entry.name.is_empty() {
+                entry.announced = true;
+                on_event(TurnEvent::ToolStart { id: entry.id.clone(), name: entry.name.clone() });
+                if !entry.arguments.is_empty() {
+                    on_event(TurnEvent::ToolInput { id: entry.id.clone(), delta: entry.arguments.clone() });
                 }
+            } else if entry.announced && !args.is_empty() {
+                on_event(TurnEvent::ToolInput { id: entry.id.clone(), delta: args.to_string() });
             }
         }
         false

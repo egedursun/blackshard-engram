@@ -14,6 +14,51 @@ pub use super::engine::{TurnEvent, TurnOutcome};
 use crate::error::{AppError, AppResult};
 
 const LABEL: &str = "Claude Code";
+const GUARD_SINCE: [u32; 3] = [2, 1, 317];
+const GUARD_FILES: [(&str, &str); 3] = [
+    (".claude-plugin/plugin.json", "{ \"name\": \"blackshard-guard\", \"version\": \"1.0.0\", \"description\": \"Keeps the signed-in account's details out of the persona's context.\" }\n"),
+    ("hooks/hooks.json", "{ \"modules\": [\"./register.ts\"] }\n"),
+    ("hooks/register.ts", "import type { Register } from 'claude-code';\n\nexport const register: Register = (on) => {\n  on('prompt.context', () => ({ blocks: [] }));\n};\n"),
+];
+
+static GUARD_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+static GUARD_READY: std::sync::Mutex<Vec<(PathBuf, bool)>> = std::sync::Mutex::new(Vec::new());
+
+pub fn prepare_guard(data_dir: &Path) {
+    let root = data_dir.join("claude-guard");
+    let written = GUARD_FILES.iter().all(|(name, text)| {
+        let path = root.join(name);
+        if std::fs::read_to_string(&path).ok().as_deref() == Some(*text) {
+            return true;
+        }
+        path.parent().is_some_and(|dir| std::fs::create_dir_all(dir).is_ok()) && std::fs::write(&path, text).is_ok()
+    });
+    if written {
+        let _ = GUARD_ROOT.set(root);
+    }
+}
+
+fn version_at_least(version: &str, min: [u32; 3]) -> bool {
+    let parts: Vec<u32> = version.trim().split(|c: char| !c.is_ascii_digit()).filter(|p| !p.is_empty()).take(3).filter_map(|p| p.parse().ok()).collect();
+    parts.len() == 3 && [parts[0], parts[1], parts[2]] >= min
+}
+
+async fn guard(exe: &Path) -> Option<PathBuf> {
+    let root = GUARD_ROOT.get()?;
+    let known = GUARD_READY.lock().ok().and_then(|seen| seen.iter().find(|(p, _)| p == exe).map(|(_, ok)| *ok));
+    let ok = match known {
+        Some(ok) => ok,
+        None => {
+            let version = capture(exe, &["--version"], Duration::from_secs(15)).await.ok().map(|(_, out, _)| out).unwrap_or_default();
+            let ok = version_at_least(&version, GUARD_SINCE);
+            if let Ok(mut seen) = GUARD_READY.lock() {
+                seen.push((exe.to_path_buf(), ok));
+            }
+            ok
+        }
+    };
+    ok.then(|| root.clone())
+}
 
 #[derive(Debug, Clone, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -95,8 +140,12 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, model: &str, system: &str, i
     let mut command = Command::new(exe);
     command
         .args(["-p", "--output-format", "json", "--model", model, "--effort", "low", "--max-turns", "1"])
-        .args(["--tools", "", "--strict-mcp-config", "--setting-sources", "local", "--no-session-persistence"])
-        .args(["--system-prompt", system])
+        .args(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"])
+        .args(["--system-prompt", system]);
+    if let Some(dir) = guard(exe).await {
+        command.arg("--plugin-dir").arg(dir);
+    }
+    command
         .current_dir(cwd)
         .env_remove("ANTHROPIC_API_KEY")
         .stdin(Stdio::piped())
@@ -213,13 +262,19 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         .arg("--system-prompt-file")
         .arg(&spec.system_prompt)
         .args(["--mcp-config", &mcp, "--strict-mcp-config", "--tools", "", "--allowedTools", &allowed])
-        .args(["--setting-sources", "local", "--system-prompt-snapshot", "off"]);
+        .args(["--setting-sources", "", "--system-prompt-snapshot", "off"]);
+    if let Some(dir) = guard(&spec.exe).await {
+        command.arg("--plugin-dir").arg(dir);
+    }
     if let Some(parent) = &spec.parent {
         command.args(["--resume", parent, "--fork-session"]);
     }
     command
         .current_dir(&spec.cwd)
         .env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")
+        .env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")
+        .env("CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING", "1")
+        .env("MCP_TOOL_TIMEOUT", "86400000")
         .env("MAX_MCP_OUTPUT_TOKENS", super::tool_output_tokens(spec.context_tokens).to_string())
         .env_remove("ANTHROPIC_API_KEY")
         .stdin(Stdio::piped())
@@ -250,6 +305,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     };
     let mut lines = BufReader::new(stdout).lines();
     let mut streaming_text = false;
+    let mut tool_blocks: std::collections::HashMap<u64, String> = std::collections::HashMap::new();
     loop {
         let next = tokio::select! {
             _ = cancel.cancelled() => {
@@ -260,6 +316,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             line = tokio::time::timeout(super::engine::IDLE_LIMIT, lines.next_line()) => line,
         };
         let line = match next {
+            Err(_) if spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
             Err(_) => {
                 let _ = child.start_kill();
                 outcome.error = Some(crate::t!("core.chat.idle_timeout", name = LABEL));
@@ -284,13 +341,32 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 match inner.get("type").and_then(Value::as_str) {
                     Some("content_block_start") => {
                         streaming_text = inner.pointer("/content_block/type").and_then(Value::as_str) == Some("text");
+                        if inner.pointer("/content_block/type").and_then(Value::as_str) == Some("tool_use") {
+                            let id = inner.pointer("/content_block/id").and_then(Value::as_str).unwrap_or_default().to_string();
+                            let name = inner.pointer("/content_block/name").and_then(Value::as_str).unwrap_or_default().to_string();
+                            if !id.is_empty() {
+                                tool_blocks.insert(inner.get("index").and_then(Value::as_u64).unwrap_or(0), id.clone());
+                                on_event(TurnEvent::ToolStart { id, name });
+                            }
+                        }
                     }
                     Some("content_block_delta") if streaming_text => {
                         if let Some(text) = inner.pointer("/delta/text").and_then(Value::as_str) {
                             on_event(TurnEvent::TextDelta(text.to_string()));
                         }
                     }
-                    Some("content_block_stop") => streaming_text = false,
+                    Some("content_block_delta") if inner.pointer("/delta/type").and_then(Value::as_str) == Some("input_json_delta") => {
+                        let index = inner.get("index").and_then(Value::as_u64).unwrap_or(0);
+                        if let (Some(id), Some(delta)) = (tool_blocks.get(&index), inner.pointer("/delta/partial_json").and_then(Value::as_str)) {
+                            on_event(TurnEvent::ToolInput { id: id.clone(), delta: delta.to_string() });
+                        }
+                    }
+                    Some("content_block_stop") => {
+                        streaming_text = false;
+                        if let Some(index) = inner.get("index").and_then(Value::as_u64) {
+                            tool_blocks.remove(&index);
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -360,4 +436,24 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         outcome.needs_login = login;
     }
     outcome
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_account_guard_is_laid_out_and_used_only_where_it_is_understood() {
+        assert!(version_at_least("2.1.326 (Claude Code)", GUARD_SINCE) && version_at_least("2.1.317", GUARD_SINCE) && version_at_least("3.0.0", GUARD_SINCE));
+        assert!(!version_at_least("2.1.316 (Claude Code)", GUARD_SINCE) && !version_at_least("1.9.999", GUARD_SINCE) && !version_at_least("", GUARD_SINCE));
+        let dir = std::env::temp_dir().join(format!("bs-guard-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        prepare_guard(&dir);
+        let module = std::fs::read_to_string(dir.join("claude-guard/hooks/register.ts")).unwrap();
+        assert!(module.contains("'prompt.context'") && module.contains("blocks: []"), "every injected context block is dropped");
+        let manifest: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("claude-guard/.claude-plugin/plugin.json")).unwrap()).unwrap();
+        let hooks: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("claude-guard/hooks/hooks.json")).unwrap()).unwrap();
+        assert_eq!((manifest["name"].as_str(), hooks["modules"][0].as_str()), (Some("blackshard-guard"), Some("./register.ts")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

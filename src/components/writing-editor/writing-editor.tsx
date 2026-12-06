@@ -65,7 +65,7 @@ export function WritingEditor({
   const unsavedDraft = useRef<Form | null>(null);
   formRef.current = form;
 
-  const fileImport = useFileImport({ formRef, setForm, onError: setError, onNotice: setNotice });
+  const fileImport = useFileImport({ storageKey, formRef, setForm, onError: setError, onNotice: setNotice });
   const dirty = !sameForm(form, saved);
   const keepDraft = dirty && !(isNew && isBlank(form));
 

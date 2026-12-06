@@ -98,15 +98,47 @@ pub(crate) fn extra_tools(data: &UserData) -> String {
     crate::t!("ai.chat.tools.section", tools = parts.join("\n"))
 }
 
+fn proactive_line(data: &UserData) -> String {
+    let settings = crate::agent::proactive::load(data).map(|s| s.settings).unwrap_or_default();
+    let now = if settings.enabled {
+        let every = if settings.every == 1 { crate::i18n::t(&format!("ai.agent.prompt.every_one.{}", settings.unit.key())) } else { crate::i18n::tf(&format!("ai.agent.prompt.every.{}", settings.unit.key()), &[("n", &settings.every)]) };
+        crate::t!("ai.agent.prompt.proactive_on", every = every, from = format!("{:02}:00", settings.quiet_from), to = format!("{:02}:00", settings.quiet_to))
+    } else {
+        crate::t!("ai.agent.prompt.proactive_off")
+    };
+    crate::t!("ai.agent.prompt.proactive", now = now)
+}
+
 fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> AppResult<Values> {
     let memory = crate::tools::registry::agent_memory_enabled(data);
     let documents = tools_on && crate::tools::registry::documents_enabled(data);
     let images = tools_on && crate::tools::registry::images_enabled(data);
+    let writings = tools_on && crate::tools::registry::artifacts_enabled(data);
+    let beside = viewer.is_some_and(|v| v.session.is_some());
+    let on = |id: &str| tools_on && beside && crate::tools::registry::enabled(data, id);
+    let (system, screen, tasks, triggers, agents) = (on(crate::tools::registry::SYSTEM), on(crate::tools::registry::SCREEN), on(crate::tools::registry::TASKS), on(crate::tools::registry::TRIGGERS), on(crate::tools::registry::AGENTS));
+    let present = viewer.is_some_and(|v| v.present);
+    let asks = tools_on && present && crate::tools::registry::conversation_tool_on(data, crate::agent::conversation::ASK);
+    let reaching = tools_on && present && crate::tools::registry::conversation_tool_on(data, crate::agent::conversation::PROACTIVE);
+    let silence = tools_on && viewer.is_some_and(|v| v.replies) && crate::tools::registry::conversation_tool_on(data, crate::agent::conversation::SILENT);
+    let workspace = if system { crate::tools::computer::load(data).map(|s| s.workspace).unwrap_or_default() } else { String::new() };
     let pick = |persona_key: &str, narrator_key: &str, on: bool| if on { (crate::i18n::t(persona_key), crate::i18n::t(narrator_key)) } else { (String::new(), String::new()) };
     let parts = [
         pick("ai.agent.prompt.memory", "ai.agent.prompt.memory_ref", memory && tools_on),
         pick("ai.agent.prompt.documents", "ai.agent.prompt.documents_ref", documents),
         pick("ai.agent.prompt.images", "ai.agent.prompt.images_ref", images),
+        match pick("ai.agent.prompt.artifacts", "ai.agent.prompt.artifacts_ref", writings) {
+            (_, narrator) if !beside => (String::new(), narrator),
+            both => both,
+        },
+        if system { (crate::t!("ai.agent.prompt.system", workspace = workspace), String::new()) } else { (String::new(), String::new()) },
+        if screen { (crate::i18n::t("ai.agent.prompt.screen"), String::new()) } else { (String::new(), String::new()) },
+        if tasks { (crate::i18n::t("ai.agent.prompt.tasks"), String::new()) } else { (String::new(), String::new()) },
+        if triggers { (crate::i18n::t("ai.agent.prompt.triggers"), String::new()) } else { (String::new(), String::new()) },
+        if agents { (crate::i18n::t("ai.agent.prompt.agents"), String::new()) } else { (String::new(), String::new()) },
+        if asks { (crate::i18n::t("ai.agent.prompt.ask"), String::new()) } else { (String::new(), String::new()) },
+        if silence { (crate::i18n::t("ai.agent.prompt.silent"), String::new()) } else { (String::new(), String::new()) },
+        if reaching { (proactive_line(data), String::new()) } else { (String::new(), String::new()) },
     ];
     let join = |narrator: bool| parts.iter().map(|(p, n)| if narrator { n.clone() } else { p.clone() }).filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n");
     let (tools, tools_ref) = (join(false), join(true));
@@ -124,7 +156,11 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
             };
             let recent = if digest.is_empty() { String::new() } else { crate::t!("ai.agent.prompt.recent", entries = digest) };
             let remember = if memory && tools_on && viewer.session.is_some() { crate::t!("ai.agent.prompt.remember") } else { String::new() };
-            let body = [speaker, remember, recent].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n");
+            let open = if tasks { crate::agent::tasks::digest(&*data.conn()?, viewer)? } else { String::new() };
+            let open = if open.is_empty() { String::new() } else { crate::t!("ai.agent.prompt.tasks_open", entries = open) };
+            let scheduled = if triggers { crate::agent::triggers::digest(&*data.conn()?, viewer)? } else { String::new() };
+            let scheduled = if scheduled.is_empty() { String::new() } else { crate::t!("ai.agent.prompt.triggers_set", entries = scheduled) };
+            let body = [speaker, remember, open, scheduled, recent].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n");
             let persona = if body.is_empty() { String::new() } else { crate::t!("ai.agent.prompt.conversations", body = body) };
             let narrator = if digest.is_empty() { String::new() } else { crate::t!("ai.agent.prompt.conversations_ref", entries = digest) };
             (persona, narrator)

@@ -53,11 +53,11 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             SEARCH,
-            "Keyword search in your memory of what happened after your identity snapshot: summaries of your earlier conversations (kind summary, written automatically and read-only) and the memories you chose to save (kind note). Matching ignores case and word endings; prefer two to four short keywords. Returns the matching passages and record ids; read whole records with memory_read.",
+            "Keyword search in your memory of what happened after your identity snapshot: summaries of your earlier conversations (kind summary, written automatically and read-only), the memories you chose to save (kind note) and the pieces you wrote for people, such as letters, stories or code (kind artifact). Matching ignores case and word endings; prefer two to four short keywords. Returns the matching passages and record ids; read summaries and notes in full with memory_read, and what you wrote with artifact_view. It does not hold your life before the snapshot (your answers, memories, writings, experiences and photos); search those in the written memory index with SearchIndexTool or MsearchTool.",
             schema(with(
                 json!({ "type": "object", "properties": {
                     "query": { "type": "string", "description": "Two to four keywords." },
-                    "kinds": { "type": "array", "items": { "type": "string", "enum": ["summary", "note"] }, "description": "Limit to these kinds. Default both." },
+                    "kinds": { "type": "array", "items": { "type": "string", "enum": ["summary", "note", "artifact"] }, "description": "Limit to these kinds. Default all." },
                     "limit": { "type": "integer", "description": "How many records to return, 1 to 30. Default 10." }
                 }, "required": ["query"] }),
                 dates(),
@@ -216,7 +216,7 @@ fn meta(record: &Record) -> Value {
             item["name"] = json!(record.title);
             item["chars"] = json!(record.chars);
         }
-        Kind::Image => {
+        Kind::Image | Kind::Artifact => {
             item["name"] = json!(record.title);
         }
     }
@@ -237,6 +237,7 @@ fn full(data: &UserData, record: &Record) -> Value {
             item["ai_caption"] = json!(caption);
             item["look_with"] = json!(format!("image_view with image_ids [{}]", record.id));
         }
+        Kind::Artifact => item["read_with"] = json!(format!("artifact_view with id {}", record.id)),
     }
     item
 }
@@ -284,7 +285,8 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
     match name {
         SEARCH => {
             let Some(query) = text_arg(args, "query") else { return fail("query is required: two to four keywords.") };
-            let kinds = match kinds(args, &SEARCHABLE) {
+            let searchable: Vec<Kind> = SEARCHABLE.into_iter().chain(crate::tools::registry::artifacts_enabled(ctx.data).then_some(Kind::Artifact)).collect();
+            let kinds = match kinds(args, &searchable) {
                 Ok(k) => k,
                 Err(e) => return fail(e),
             };
@@ -302,9 +304,16 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                 Ok((hits, total)) => {
                     let results: Vec<Value> = hits
                         .into_iter()
-                        .map(|h| json!({ "id": h.id, "kind": h.kind, "day": h.when.map(crate::chat::iso_day), "with": h.speaker, "passages": h.passages }))
+                        .map(|h| {
+                            let mut item = json!({ "id": h.id, "kind": h.kind, "day": h.when.map(crate::chat::iso_day), "with": h.speaker, "passages": h.passages });
+                            if h.kind == Kind::Artifact.as_str() {
+                                item["title"] = json!(h.title);
+                                item["read_with"] = json!(format!("artifact_view with id {}", h.id));
+                            }
+                            item
+                        })
                         .collect();
-                    let hint = if total == 0 { "Nothing matched. Try other keywords, a root form or a synonym." } else { "Read the records you need in full with memory_read." };
+                    let hint = if total == 0 { "Nothing matched here. This holds only what happened after your identity snapshot; your life before it, such as where you were born, your family and your past, is in the written memory index: search it with MsearchTool or SearchIndexTool. For conversations, try other keywords, a root form or a synonym." } else { "Read the summaries and notes you need in full with memory_read, and what you wrote with artifact_view." };
                     ok(json!({ "query": query, "matches": total, "results": results, "hint": hint }))
                 }
                 Err(e) => fail(e.to_string()),
@@ -402,7 +411,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                 Ok(change) => {
                     if change == SpeakerChange::Changed {
                         changed(ctx);
-                        if let (Caller::Chat(session), Some(app)) = (ctx.caller, ctx.app) {
+                        if let (Some(session), Some(app)) = (ctx.caller.session(), ctx.app) {
                             if let Ok(Some(updated)) = ctx.data.conn().and_then(|c| crate::chat::store::get_session(&c, session)) {
                                 let _ = app.emit(crate::chat::SESSION_EVENT, updated);
                             }

@@ -122,7 +122,11 @@ The clone searches its memory before it answers, so the first content can take a
 
 ### How the answer is produced
 
-The clone works the same way as in the app: it searches its memory, may look at photos, read documents or use other tools, and then answers. Only the final answer is returned. Notes the model writes between tool calls are not sent to the client.
+The clone works the same way as in the app: it searches its memory, may look at photos, read documents or use other tools, and then answers. Only the final answer is returned. Notes the model writes between tool calls are not sent to the client. If the clone chooses to leave a message unanswered, the reply is a normal completion with empty content (`finish_reason` is `stop`). Send it back unchanged in `messages` as an assistant message with empty content: the clone then knows it stayed silent there. An assistant message with empty content and `tool_calls` is treated as your own tool step, not as a silence.
+
+### Trigger web addresses
+
+`POST /hooks/{token}` starts a run of a trigger of kind *web address* that the clone or the person set up. The token is the secret part of the address shown on the **Tasks** page; no API key is needed. Up to 20,000 characters of the request body (JSON or plain text) become the event the clone reads. The server answers `202` with `{"accepted": true}` and starts the run in the background; an unknown or paused trigger answers `404`. The address works while the API server is on and the person is signed in.
 
 ## MCP server
 
@@ -137,14 +141,16 @@ The clone works the same way as in the app: it searches its memory, may look at 
 | Tool | `read_instructions` | Only in the *tells about the person* mode: the server instructions in full, identity card included. Read-only. |
 | Tools | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Search the written memory (answers, memories, writings, experiences). They work only on the person's own indices. |
 | Tools | `search_photos`, `view_photos` | Find photos by what they show and look at them. |
+| Tool | `see_own_face` | Look at the person's own face: the photo their face was made from and their profile photo. |
 | Tools | `memory_search`, `memory_list`, `memory_read` | Read the clone's agent memory: summaries of its conversations and the memories it saved, after the engram. |
 | Tools | `memory_store`, `memory_update`, `memory_delete` | Save, rewrite and forget memories in the agent memory. Conversation summaries and the engram can't be changed. |
 | Tool | `speaker_set` | Records who is using this key; the clone's memories tied to that person then become visible, and new ones belong to them. The name is saved with the key, shown on its card under Chat settings → API & MCP where it can be removed, and forgotten when the key is revoked. The same name applies to API requests through that key that have no `user` field. |
 | Tools | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_view` | Read the documents and images people showed the clone in its conversations. |
+| Tools | `artifact_create`, `artifact_view`, `artifact_str_replace`, `artifact_insert`, `artifact_list` | Write, read and edit the pieces the clone writes for people, such as letters, lists or code. Every change is a version, and they appear in the app's artifact library. See [Artifacts](ai-pipeline.md#artifacts). |
 | Prompt | `persona` | "Talk to …": the full identity as a message, for clients that support prompts. |
 | Resources | `blackshard://persona`, `blackshard://profile` | The full identity as Markdown, and basic facts as JSON. |
 
-The engram is read-only; only the agent memory tools write, and only to the agent memory. The agent memory and document tools follow **Chat settings → Tools**. The memory tools that could list other users' indices are not offered.
+The engram is read-only; only the agent memory and artifact tools write, and only to their own records. The agent memory, document and artifact tools follow **Chat settings → Tools**. The memory tools that could list other users' indices are not offered.
 
 ### Modes
 
@@ -207,7 +213,7 @@ Messages are written in the app's current language.
 - Keys are 192-bit random values. Only their SHA-256 fingerprints are stored, in the user's database, and they are compared in constant time. Keys can expire and carry a request limit.
 - The MCP server refuses browser requests from other sites, and accepts only local host names unless local network access is on.
 - The server serves only the signed-in user's clone and stops when that user signs out.
-- Requests cannot change BlackShard's settings, entries or chats; they only produce answers. The one exception is the agent memory, where the clone saves, rewrites and forgets its own memories; turn **Agent memory** off under Chat settings → Tools to prevent that. Tools you have turned on, such as your own MCP servers, can be used by the clone during a request, exactly as in the app's chat. Send `tool_choice: "none"` or turn a tool off in the app to prevent that.
+- Requests cannot change BlackShard's settings, entries or chats; they only produce answers. The exceptions are the agent memory, where the clone saves, rewrites and forgets its own memories, and artifacts, which an MCP client can write and edit; turn **Agent memory** or **Artifacts** off under Chat settings → Tools to prevent that. Tools you have turned on, such as your own MCP servers, can be used by the clone during a request, exactly as in the app's chat. Send `tool_choice: "none"` or turn a tool off in the app to prevent that.
 - With local network access on, anyone on the network who has a key can talk to your clone. Turn it on only on networks you trust, and revoke keys you no longer use.
 
 ## Using it from code

@@ -1,0 +1,254 @@
+pub mod checkpoints;
+pub mod files;
+pub mod jobs;
+pub mod rules;
+pub mod screen;
+pub mod shell;
+
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+
+use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, ToolAnnotations};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tauri::{AppHandle, Manager};
+use tokio_util::sync::CancellationToken;
+
+use super::approval::{Approvals, Asking, Outcome, Scope};
+use crate::agent::Caller;
+use crate::error::{AppError, AppResult};
+use crate::user_data::UserData;
+
+const SETTING: &str = "computer";
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum Mode {
+    Ask,
+    #[default]
+    Workspace,
+    Full,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub workspace: String,
+    #[serde(default)]
+    pub mode: Mode,
+    #[serde(default)]
+    pub network: bool,
+}
+
+impl Settings {
+    pub fn workspace(&self) -> PathBuf {
+        PathBuf::from(&self.workspace)
+    }
+}
+
+fn default_workspace() -> PathBuf {
+    dirs::document_dir().or_else(dirs::home_dir).unwrap_or_else(std::env::temp_dir).join("BlackShard")
+}
+
+pub fn load(data: &UserData) -> AppResult<Settings> {
+    let stored = crate::db::get_setting(&*data.conn()?, SETTING)?.and_then(|raw| serde_json::from_str::<Settings>(&raw).ok());
+    Ok(stored.filter(|s| !s.workspace.trim().is_empty()).unwrap_or_else(|| Settings { workspace: default_workspace().to_string_lossy().into_owned(), mode: Mode::default(), network: false }))
+}
+
+pub fn save(data: &UserData, settings: &Settings) -> AppResult<Settings> {
+    let path = PathBuf::from(settings.workspace.trim());
+    if !path.is_absolute() {
+        return Err(AppError::Validation(crate::t!("core.computer.workspace_absolute")));
+    }
+    std::fs::create_dir_all(&path).map_err(|e| AppError::Validation(crate::t!("core.computer.workspace_unusable", detail = e)))?;
+    let clean = Settings { workspace: path.to_string_lossy().into_owned(), ..settings.clone() };
+    let text = serde_json::to_string(&clean).map_err(|e| AppError::Internal(e.to_string()))?;
+    crate::db::set_setting(&*data.conn()?, SETTING, &text)?;
+    Ok(clean)
+}
+
+pub fn sandbox_available() -> bool {
+    if cfg!(target_os = "macos") {
+        Path::new("/usr/bin/sandbox-exec").exists()
+    } else if cfg!(target_os = "linux") {
+        which("bwrap").is_some()
+    } else {
+        false
+    }
+}
+
+fn which(program: &str) -> Option<PathBuf> {
+    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|p| p.join(program)).find(|p| p.is_file()))
+}
+
+pub fn expand(raw: &str, base: &Path) -> PathBuf {
+    let trimmed = raw.trim();
+    let path = if trimmed == "~" {
+        dirs::home_dir().unwrap_or_default()
+    } else if let Some(rest) = trimmed.strip_prefix("~/") {
+        dirs::home_dir().unwrap_or_default().join(rest)
+    } else {
+        PathBuf::from(trimmed)
+    };
+    let joined = if path.is_absolute() { path } else { base.join(path) };
+    let mut out = PathBuf::new();
+    for part in joined.components() {
+        match part {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+pub fn real_path(path: &Path) -> PathBuf {
+    let mut probe = path.to_path_buf();
+    let mut rest: Vec<std::ffi::OsString> = Vec::new();
+    loop {
+        if let Ok(found) = probe.canonicalize() {
+            return rest.into_iter().rev().fold(found, |acc, part| acc.join(part));
+        }
+        match (probe.file_name().map(|n| n.to_os_string()), probe.parent().map(Path::to_path_buf)) {
+            (Some(name), Some(parent)) => {
+                rest.push(name);
+                probe = parent;
+            }
+            _ => return path.to_path_buf(),
+        }
+    }
+}
+
+pub fn inside(workspace: &Path, path: &Path) -> bool {
+    real_path(path).starts_with(real_path(workspace))
+}
+
+pub struct Ctx<'a> {
+    pub data: &'a Arc<UserData>,
+    pub caller: &'a Caller,
+    pub app: Option<&'a AppHandle>,
+    pub approvals: &'a Approvals,
+    pub machine: &'a Machine,
+}
+
+impl Ctx<'_> {
+    pub fn session(&self) -> Option<&str> {
+        self.caller.session()
+    }
+
+    pub fn cancel(&self) -> CancellationToken {
+        let token = self.session().zip(self.app).and_then(|(session, app)| app.state::<crate::state::AppState>().chat.token(session));
+        token.unwrap_or_default()
+    }
+
+    pub async fn permit(&self, scope: Scope, tool: &str, detail: &str, cwd: Option<&Path>) -> Result<(), String> {
+        let Some(session) = self.session() else { return Err("This tool only works in a conversation in the app.".into()) };
+        let kind = match scope {
+            Scope::Shell => Some(rules::Kind::Shell),
+            Scope::Read => Some(rules::Kind::Read),
+            Scope::Write => Some(rules::Kind::Write),
+            Scope::App => Some(rules::Kind::App),
+            Scope::Screen => None,
+        };
+        if let Some(kind) = kind {
+            if rules::load(self.data).map(|r| rules::allows(&r, kind, detail)).unwrap_or(false) {
+                return Ok(());
+            }
+        }
+        let agent = self.caller.lane().and_then(crate::agent::subagents::title_of);
+        let suggestion = kind.and_then(|k| rules::suggest(k, detail));
+        let asking = Asking { session, scope, tool, detail, cwd: cwd.map(|p| p.to_string_lossy().into_owned()), agent, suggestion };
+        match self.approvals.ask(self.app, asking, Some(self.cancel())).await {
+            Outcome::Allowed => Ok(()),
+            Outcome::Denied => Err("The person did not allow this. Do not try another way to do the same thing; ask them what they would like instead.".into()),
+            Outcome::Cancelled => Err("The person stopped the conversation.".into()),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Machine {
+    pub jobs: jobs::Jobs,
+    pub shells: shell::Shells,
+    pub screen: screen::Screen,
+}
+
+pub fn fail(message: impl Into<String>) -> CallToolResult {
+    CallToolResult::error(vec![Content::text(message.into())])
+}
+
+pub fn ok(value: Value) -> CallToolResult {
+    CallToolResult::success(vec![Content::text(serde_json::to_string(&value).unwrap_or_default())])
+}
+
+pub fn schema(value: Value) -> Arc<JsonObject> {
+    Arc::new(value.as_object().cloned().unwrap_or_default())
+}
+
+pub fn annotations(read_only: bool, destructive: bool) -> ToolAnnotations {
+    let mut a = ToolAnnotations::new();
+    a.read_only_hint = Some(read_only);
+    a.destructive_hint = Some(destructive);
+    a.open_world_hint = Some(false);
+    a
+}
+
+pub fn system_tools() -> Vec<Tool> {
+    let mut tools = vec![shell::tool()];
+    tools.extend(jobs::tools());
+    tools.extend(files::tools());
+    tools
+}
+
+pub fn system_tools_for(data: &UserData) -> Vec<Tool> {
+    let workspace = load(data).map(|s| s.workspace).unwrap_or_default();
+    system_tools()
+        .into_iter()
+        .map(|mut tool| {
+            let note = format!(" Your workspace folder is {workspace}; relative paths and the shell start there, not in any other working directory you may have been told about.");
+            tool.description = Some(format!("{}{note}", tool.description.as_deref().unwrap_or_default()).into());
+            tool
+        })
+        .collect()
+}
+
+pub fn screen_tools() -> Vec<Tool> {
+    vec![screen::tool()]
+}
+
+pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+    if ctx.session().is_none() {
+        return fail("This tool only works in a conversation in the app.");
+    }
+    let settings = match load(ctx.data) {
+        Ok(s) => s,
+        Err(e) => return fail(e.to_string()),
+    };
+    if let Err(e) = std::fs::create_dir_all(settings.workspace()) {
+        return fail(format!("The workspace folder {} can't be used: {e}", settings.workspace));
+    }
+    match name {
+        shell::NAME => shell::call(ctx, &settings, args).await,
+        jobs::OUTPUT | jobs::STOP => jobs::call(ctx, name, args).await,
+        screen::NAME => screen::call(ctx, &settings, args).await,
+        _ => files::call(ctx, &settings, name, args).await,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths_resolve_against_the_workspace_and_cannot_climb_out_of_it_unnoticed() {
+        let ws = std::env::temp_dir().join(format!("bs-ws-{}", std::process::id()));
+        std::fs::create_dir_all(&ws).unwrap();
+        assert_eq!(expand("notlar/a.txt", &ws), ws.join("notlar/a.txt"));
+        assert!(inside(&ws, &expand("notlar/yeni/a.txt", &ws)));
+        assert!(!inside(&ws, &expand("../başka.txt", &ws)));
+        assert!(!inside(&ws, &expand("~/x", &ws)));
+        assert!(expand("~/x", &ws).starts_with(dirs::home_dir().unwrap()));
+    }
+}

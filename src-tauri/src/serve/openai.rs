@@ -213,7 +213,11 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
         match role {
             "system" | "developer" | "tool" => continue,
             "user" => turns.push(("user".into(), text, content_images(content)?)),
-            "assistant" => turns.push(("assistant".into(), text, Vec::new())),
+            "assistant" => {
+                let calls = message.get("tool_calls").and_then(Value::as_array).is_some_and(|c| !c.is_empty());
+                let text = if text.trim().is_empty() && !calls { crate::t!("ai.chat.silent") } else { text };
+                turns.push(("assistant".into(), text, Vec::new()))
+            }
             _ => return Err(RequestError::invalid("invalid_role", crate::t!("core.serve.message_invalid"))),
         }
     }
@@ -277,6 +281,7 @@ pub fn models(created: i64) -> Value {
 
 #[derive(Default)]
 pub struct Answer {
+    silent: bool,
     researched: bool,
     step: String,
     streaming: bool,
@@ -285,6 +290,9 @@ pub struct Answer {
 
 impl Answer {
     pub fn push(&mut self, event: TurnEvent) -> Option<String> {
+        if self.silent {
+            return None;
+        }
         match event {
             TurnEvent::TextDelta(piece) => {
                 if self.finished_step.take().is_some() {
@@ -307,7 +315,8 @@ impl Answer {
                 self.step = text.clone();
                 text.strip_prefix(sent.as_str()).filter(|rest| self.streaming && !rest.is_empty()).map(str::to_string)
             }
-            TurnEvent::ToolUse { .. } => {
+            TurnEvent::ToolUse { name, .. } => {
+                self.silent = crate::agent::conversation::is_silence(&name);
                 self.finished_step = None;
                 self.step.clear();
                 self.streaming = false;
@@ -317,10 +326,14 @@ impl Answer {
                 self.researched = true;
                 None
             }
+            TurnEvent::ToolStart { .. } | TurnEvent::ToolInput { .. } => None,
         }
     }
 
     pub fn finish(&mut self) -> (String, Option<String>) {
+        if self.silent {
+            return (String::new(), None);
+        }
         let full = self.finished_step.clone().unwrap_or_else(|| self.step.clone());
         let unsent = if self.streaming { None } else { Some(full.clone()).filter(|t| !t.is_empty()) };
         (full, unsent)
@@ -351,6 +364,10 @@ mod tests {
         assert_eq!(parsed.history, vec![("user".to_string(), "Merhaba".to_string()), ("assistant".to_string(), "Selam!".to_string())]);
 
         assert_eq!(parse(&json!({ "messages": [{ "role": "assistant", "content": "x" }] })).unwrap_err().code, "last_message_not_user");
+        let replayed = parse(&json!({ "messages": [{ "role": "user", "content": "Bir şey sorayım" }, { "role": "assistant", "content": "" }, { "role": "user", "content": "Cevap yok mu?" }] })).unwrap();
+        assert_eq!(replayed.history[1], ("assistant".to_string(), crate::t!("ai.chat.silent")), "a silence sent back keeps its place in the conversation");
+        let tooled = parse(&json!({ "messages": [{ "role": "user", "content": "a" }, { "role": "assistant", "content": null, "tool_calls": [{ "id": "c", "type": "function", "function": { "name": "f", "arguments": "{}" } }] }, { "role": "tool", "tool_call_id": "c", "content": "ok" }, { "role": "user", "content": "b" }] })).unwrap();
+        assert_eq!(tooled.history.len(), 1, "a client's own tool steps are not silences");
         assert_eq!(parse(&json!({ "messages": [] })).unwrap_err().code, "missing_messages");
         assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "image_url", "image_url": { "url": "https://x.test/a.png" } }] }] })).unwrap_err().code, "unsupported_image_url");
     }
@@ -402,6 +419,11 @@ mod tests {
         assert_eq!(answer.push(TurnEvent::TextDelta(" Sonra".into())).as_deref(), Some(" Sonra"));
         assert_eq!(answer.push(TurnEvent::TextBlock(format!("{long} Sonra İstanbul'a taşındı."))).as_deref(), Some(" İstanbul'a taşındı."));
         let (full, unsent) = answer.finish();
+        let mut quiet = Answer::default();
+        quiet.push(TurnEvent::TextDelta("Hmm.".into()));
+        quiet.push(TurnEvent::ToolUse { id: "2".into(), name: "mcp__tools__stay_silent".into(), input: json!({}) });
+        assert_eq!(quiet.push(TurnEvent::TextBlock("Bunu cevaplamayacağım.".into())), None);
+        assert_eq!(quiet.finish(), (String::new(), None), "silence sends nothing");
         assert_eq!(full, format!("{long} Sonra İstanbul'a taşındı."));
         assert_eq!(unsent, None);
 

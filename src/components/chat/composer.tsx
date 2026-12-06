@@ -7,6 +7,7 @@ import { formatClock } from "@/lib/format";
 import { PcmRecorder } from "@/lib/recorder";
 import { cn } from "@/lib/utils";
 import { setOrbSource } from "@/brain/live";
+import { adoptNewChatDraft, readDraft, updateDraft, useDraft, type Pending } from "./composer-drafts";
 
 const MAX_ATTACHMENTS = 10;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
@@ -14,15 +15,6 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const LONG_DOCUMENT = 30_000;
 const CUT_LIMIT = 300_000;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif,.pdf,.doc,.docx,.odt,.rtf,.txt,.md,.markdown,.html,.htm,.epub,.csv,.json,.xml,.pptx,.xlsx";
-
-interface Pending {
-  key: string;
-  name: string;
-  status: "uploading" | "ready" | "error";
-  attachment?: ChatAttachment;
-  preview?: string;
-  error?: string;
-}
 
 const iconButton = "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
@@ -67,6 +59,7 @@ export function Composer({
   ensureSession,
   documentsEnabled = true,
   onOpenTools,
+  prefill,
 }: {
   sessionId: string | null;
   running: boolean;
@@ -78,11 +71,11 @@ export function Composer({
   ensureSession: () => Promise<string | null>;
   documentsEnabled?: boolean;
   onOpenTools?: () => void;
+  prefill?: { text: string; seq: number } | null;
 }) {
   const L = t.chat.composer;
   const hintId = useId();
-  const [text, setText] = useState("");
-  const [pending, setPending] = useState<Pending[]>([]);
+  const { text, pending } = useDraft(sessionId);
   const [recording, setRecording] = useState<null | { elapsed: number; level: number[] }>(null);
   const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,37 +84,48 @@ export function Composer({
   const fileRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<PcmRecorder | null>(null);
   const previousSession = useRef<string | null>(sessionId);
+  const sessionRef = useRef<string | null>(sessionId);
+  sessionRef.current = sessionId;
+  const mounted = useRef(true);
   const pendingRef = useRef<Pending[]>(pending);
   pendingRef.current = pending;
   const textRef = useRef(text);
   textRef.current = text;
+  const setText = (value: string) => updateDraft(sessionRef.current, (draft) => ({ ...draft, text: value }));
+  const setPending = (session: string | null, change: (list: Pending[]) => Pending[]) => updateDraft(session, (draft) => ({ ...draft, pending: change(draft.pending) }));
   const gate = useRef({ disabled, running, sending: false });
   gate.current = { disabled, running, sending: gate.current.sending };
+
+  useEffect(() => {
+    if (!prefill) return;
+    setText(prefill.text);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  }, [prefill]);
 
   const listening = recording !== null || transcribing || text.trim().length > 0;
   useEffect(() => {
     setOrbSource("composer", listening ? 1 : 0);
   }, [listening]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       setOrbSource("composer", 0);
       void recorderRef.current?.cancel();
-      discard(previousSession.current, pendingRef.current);
-      revoke(pendingRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     const previous = previousSession.current;
     previousSession.current = sessionId;
-    if (previous === null) return;
-    discard(previous, pendingRef.current);
-    setPending((p) => {
-      revoke(p);
-      return [];
-    });
+    if (previous === sessionId) return;
+    if (previous === null && sessionId !== null) adoptNewChatDraft(sessionId);
     setError(null);
     if (recorderRef.current?.isRecording) {
       void recorderRef.current.cancel();
@@ -157,24 +161,25 @@ export function Composer({
       const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const tooBig = sizeError(file);
       if (tooBig) {
-        setPending((p) => [...p, { key, name: file.name, status: "error", error: tooBig }]);
+        setPending(sid, (p) => [...p, { key, name: file.name, status: "error", error: tooBig }]);
         continue;
       }
       const preview = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
-      setPending((p) => [...p, { key, name: file.name, status: "uploading", preview }]);
+      setPending(sid, (p) => [...p, { key, name: file.name, status: "uploading", preview }]);
       api
         .chatAttach(sid, file)
-        .then((attachment) => setPending((p) => p.map((x) => (x.key === key ? { ...x, status: "ready", attachment } : x))))
-        .catch((err) => setPending((p) => p.map((x) => (x.key === key ? { ...x, status: "error", error: toBackendError(err).message } : x))));
+        .then((attachment) => {
+          if (readDraft(sid).pending.some((x) => x.key === key)) setPending(sid, (p) => p.map((x) => (x.key === key ? { ...x, status: "ready", attachment } : x)));
+          else api.discardChatAttachment(sid, attachment.id).catch(() => undefined);
+        })
+        .catch((err) => setPending(sid, (p) => p.map((x) => (x.key === key ? { ...x, status: "error", error: toBackendError(err).message } : x))));
     }
   }
 
   function remove(key: string) {
     discard(sessionId, pendingRef.current.filter((x) => x.key === key));
-    setPending((p) => {
-      revoke(p.filter((x) => x.key === key));
-      return p.filter((x) => x.key !== key);
-    });
+    revoke(pendingRef.current.filter((x) => x.key === key));
+    setPending(sessionId, (p) => p.filter((x) => x.key !== key));
   }
 
   async function submit(override?: string) {
@@ -184,19 +189,19 @@ export function Composer({
     const g = gate.current;
     if (g.disabled || g.running || g.sending || current.some((p) => p.status === "uploading")) return;
     if (!body && attached.length === 0) return;
+    const origin = sessionRef.current;
     gate.current.sending = true;
     setSending(true);
     setError(null);
     const ok = await onSend(body, attached.map((p) => p.attachment!.id));
     gate.current.sending = false;
-    setSending(false);
+    if (mounted.current) setSending(false);
     if (!ok) return;
-    setText((now) => (now.trim() === body ? "" : now));
     const sent = new Set(attached.map((p) => p.key));
-    setPending((p) => {
-      revoke(p.filter((x) => sent.has(x.key)));
-      return p.filter((x) => !sent.has(x.key));
-    });
+    revoke(attached);
+    for (const session of new Set([origin, sessionRef.current])) {
+      updateDraft(session, (draft) => ({ text: draft.text.trim() === body ? "" : draft.text, pending: draft.pending.filter((x) => !sent.has(x.key)) }));
+    }
     textareaRef.current?.focus();
   }
 
@@ -224,20 +229,22 @@ export function Composer({
   async function finishRecording() {
     const recorder = recorderRef.current;
     if (!recorder?.isRecording) return;
+    const session = sessionRef.current;
     setRecording(null);
     setTranscribing(true);
     try {
       const samples = await recorder.stop();
       const transcript = (await api.transcribeClip(samples)).trim();
       if (!transcript) return;
-      const combined = [textRef.current.trim(), transcript].filter(Boolean).join(" ");
-      setText(combined);
+      const combined = [readDraft(session).text.trim(), transcript].filter(Boolean).join(" ");
+      updateDraft(session, (draft) => ({ ...draft, text: combined }));
+      if (!mounted.current || sessionRef.current !== session) return;
       textRef.current = combined;
       await submit(combined);
     } catch (err) {
-      setError(toBackendError(err).message);
+      if (mounted.current) setError(toBackendError(err).message);
     } finally {
-      setTranscribing(false);
+      if (mounted.current) setTranscribing(false);
     }
   }
 

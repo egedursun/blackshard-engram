@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { PhotoImage } from "@/components/photo-image";
 import { openSafe, WEB_ONLY } from "@/components/chat/links";
 import { describe, kindLabel, tone, toolFailure, type ToolDetails } from "@/components/chat/trace/tool-describe";
+import { hasWork, WorkDetails } from "@/components/chat/trace/work-details";
 import { agentHits, fetched, host, imageHits, inputQueries, parseJson, passages, photoHits, readableUrl, searchHits, webHits } from "@/components/chat/trace/tool-results";
 
 function Highlighted({ text }: { text: string }) {
@@ -61,7 +62,8 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
   const { icon, title } = describe(block, parsed, label);
   const failure = block.status === "error" ? toolFailure(block.name, block.result) : null;
   const L = t.chat.toolCard;
-  const hasDetails = block.status !== "running" && (queries.length > 0 || hits.length > 0 || photoList.length > 0 || web.length > 0 || page !== null || found.length > 0 || recalled.length > 0 || images.length > 0 || block.status === "error");
+  const work = hasWork(block);
+  const hasDetails = block.status !== "running" && (work || queries.length > 0 || hits.length > 0 || photoList.length > 0 || web.length > 0 || page !== null || found.length > 0 || recalled.length > 0 || images.length > 0 || block.status === "error");
 
   return (
     <div className="rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
@@ -84,6 +86,7 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
       </button>
       {open && hasDetails && (
         <div className="space-y-3 border-t border-border/50 px-3 py-3">
+          {work && <WorkDetails block={block} />}
           {queries.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {queries.map((q) => (

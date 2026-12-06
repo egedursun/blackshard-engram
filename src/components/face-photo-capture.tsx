@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Camera, ImageUp, Loader2, RefreshCw, Sun, Timer, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ export interface CapturedPhoto {
   quality: Quality;
 }
 
-type Source = "camera" | "upload";
+type Source = "camera" | "upload" | "extra";
 
 const MIN_SIDE = 512;
 const MAX_BYTES = 40 * 1024 * 1024;
@@ -33,7 +33,7 @@ function smooth(prev: Quality | null, next: Quality): Quality {
   return { brightness: mix(prev.brightness, next.brightness), contrast: mix(prev.contrast, next.contrast), sharpness: mix(prev.sharpness, next.sharpness) };
 }
 
-function PhotoReview({ photo, disabled, onReset }: { photo: CapturedPhoto; disabled?: boolean; onReset: () => void }) {
+function PhotoReview({ photo, disabled, reviewBody, onReset }: { photo: CapturedPhoto; disabled?: boolean; reviewBody?: string; onReset: () => void }) {
   const checks = assess(photo.quality);
   const bad = checks.some((c) => c.level === "bad");
   return (
@@ -46,7 +46,7 @@ function PhotoReview({ photo, disabled, onReset }: { photo: CapturedPhoto; disab
           <Text variant="body" className="font-medium text-foreground">
             {t.face.capture.reviewTitle}
           </Text>
-          <Text variant="small">{t.face.capture.reviewBody}</Text>
+          <Text variant="small">{reviewBody ?? t.face.capture.reviewBody}</Text>
           {checks.length > 0 && <Checks items={checks} />}
           {bad && (
             <Text variant="caption" className="text-warning">
@@ -335,10 +335,14 @@ export function FacePhotoCapture({
   photo,
   onPhoto,
   disabled,
+  reviewBody,
+  extra,
 }: {
   photo: CapturedPhoto | null;
   onPhoto: (photo: CapturedPhoto | null) => void;
   disabled?: boolean;
+  reviewBody?: string;
+  extra?: { label: string; content: ReactNode };
 }) {
   const [mode, setMode] = useState<Source>("camera");
   const [resumeCamera, setResumeCamera] = useState(false);
@@ -348,6 +352,7 @@ export function FacePhotoCapture({
       <PhotoReview
         photo={photo}
         disabled={disabled}
+        reviewBody={reviewBody}
         onReset={() => {
           setResumeCamera(photo.source === "camera");
           onPhoto(null);
@@ -365,9 +370,16 @@ export function FacePhotoCapture({
         options={[
           { value: "camera", label: t.face.capture.camera },
           { value: "upload", label: t.face.capture.upload },
+          ...(extra ? [{ value: "extra" as const, label: extra.label }] : []),
         ]}
       />
-      {mode === "camera" ? <CameraCapture disabled={disabled} autoStart={resumeCamera} onCapture={onPhoto} /> : <UploadDrop disabled={disabled} onPick={onPhoto} />}
+      {mode === "camera" ? (
+        <CameraCapture disabled={disabled} autoStart={resumeCamera} onCapture={onPhoto} />
+      ) : mode === "upload" || !extra ? (
+        <UploadDrop disabled={disabled} onPick={onPhoto} />
+      ) : (
+        extra.content
+      )}
     </div>
   );
 }
