@@ -135,7 +135,7 @@ export interface AgentMemoryStats {
 
 export interface ChatAttachmentRef {
   id: string;
-  kind: "image" | "document";
+  kind: "image" | "document" | "video" | "audio";
   name: string;
   chars: number | null;
   truncated: boolean;

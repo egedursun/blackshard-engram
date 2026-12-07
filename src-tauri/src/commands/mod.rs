@@ -11,6 +11,7 @@ pub mod engrave;
 pub mod face;
 pub mod memories;
 pub mod people;
+pub mod media;
 pub mod photos;
 pub mod profile_photo;
 pub mod providers;

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, ArrowUp, Check, FileText, Loader2, Mic, Paperclip, Square, X } from "lucide-react";
+import { AlertTriangle, ArrowUp, AudioLines, Check, FileText, Film, Loader2, Mic, Paperclip, Square, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, fileUrl, toBackendError, type ChatAttachment } from "@/lib/api";
@@ -12,9 +12,11 @@ import { adoptNewChatDraft, readDraft, updateDraft, useDraft, type Pending } fro
 const MAX_ATTACHMENTS = 10;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const MAX_MEDIA_BYTES = 500 * 1024 * 1024;
+const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|aac|wav|flac|ogg|oga|opus|aif|aiff|caf)$/i;
 const LONG_DOCUMENT = 30_000;
 const CUT_LIMIT = 300_000;
-const ACCEPT = "image/jpeg,image/png,image/webp,image/gif,.pdf,.doc,.docx,.odt,.rtf,.txt,.md,.markdown,.html,.htm,.epub,.csv,.json,.xml,.pptx,.xlsx";
+const ACCEPT = "image/jpeg,image/png,image/webp,image/gif,.pdf,.doc,.docx,.odt,.rtf,.txt,.md,.markdown,.html,.htm,.epub,.csv,.json,.xml,.pptx,.xlsx,.mp4,.mov,.m4v,.webm,.mp3,.m4a,.aac,.wav,.flac,.ogg,.oga,.opus,.aif,.aiff,.caf";
 
 const iconButton = "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
@@ -31,6 +33,7 @@ function discard(sessionId: string | null, list: Pending[]) {
 
 function sizeError(file: File): string | null {
   const image = file.type.startsWith("image/");
+  if (MEDIA.test(file.name)) return file.size > MAX_MEDIA_BYTES ? t.chat.composer.mediaTooLarge : null;
   if (image && file.size > MAX_IMAGE_BYTES) return t.chat.composer.imageTooLarge;
   if (!image && file.size > MAX_FILE_BYTES) return t.chat.composer.fileTooLarge;
   return null;
@@ -43,6 +46,7 @@ function attachmentNote(p: Pending, clipped: boolean): string {
   const a = p.attachment;
   if (!a) return "";
   if (a.kind === "image") return L.image;
+  if (a.kind === "video" || a.kind === "audio") return L[a.kind];
   const chars = a.chars ?? 0;
   const extra = clipped ? L.willClip : a.truncated ? L.truncated : chars > LONG_DOCUMENT ? L.readInParts : null;
   return extra ? `${L.chars(chars)} · ${extra}` : L.chars(chars);
@@ -270,7 +274,7 @@ export function Composer({
                   <img src={p.preview ?? fileUrl(p.attachment!.path)} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
                 ) : (
                   <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", p.status === "error" ? "bg-destructive/10 text-destructive" : "bg-brand-violet/12 text-brand-lavender")}>
-                    {p.status === "error" ? <AlertTriangle className="size-4" /> : <FileText className="size-4" />}
+                    {p.status === "error" ? <AlertTriangle className="size-4" /> : p.attachment?.kind === "video" ? <Film className="size-4" /> : p.attachment?.kind === "audio" ? <AudioLines className="size-4" /> : <FileText className="size-4" />}
                   </span>
                 )}
                 <span className="min-w-0">

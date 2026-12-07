@@ -141,7 +141,7 @@ export const account = {
   danger: {
     title: "Tehlikeli bölge",
     description:
-      "Kullanıcıyı silmek; tüm ses kayıtlarını, metinleri, anıları, yazıları, fotoğrafları, sohbetleri, ses ve yüz klonunu ve API anahtarlarını bu bilgisayardan kalıcı olarak siler. Geri alınamaz.",
+      "Kullanıcıyı silmek; tüm ses kayıtlarını, metinleri, anıları, yazıları, fotoğrafları, video ve ses eklerini, sohbetleri, ses ve yüz klonunu ve API anahtarlarını bu bilgisayardan kalıcı olarak siler. Geri alınamaz.",
     deleteUser: "Kullanıcıyı sil",
   },
 };

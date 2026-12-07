@@ -122,6 +122,10 @@
         "title": "Yüzün",
         "body": "Tek bir fotoğraftan canlanan ve senin mimiklerinle konuşan bir yüz."
       },
+      "body": {
+        "title": "Bedenin",
+        "body": "Boyun, duruşun, yapın; fotoğraflarından canlanan, klonunun kendi bedeni."
+      },
       "thinking": {
         "title": "Düşünme biçimin",
         "body": "Cevapladığın sorulardan ortaya çıkan değerlerin, kararların ve dünyaya bakışın."
@@ -138,13 +142,17 @@
         "title": "Yaşantıların",
         "body": "Gündelik konuşmaların: kiminle neler konuştuğun, olduğu gibi."
       },
+      "people": {
+        "title": "Hayatındaki insanlar",
+        "body": "Sevdiklerin, dostların ve seni nasıl hatırladıkları; klonun onları senin tanıdığın gibi tanır."
+      },
       "writings": {
         "title": "Yazdıkların",
         "body": "Mektuplar, mesajlar, şiirler, notlar; kaleminden çıkan her şey."
       },
       "sights": {
-        "title": "Gördüklerin",
-        "body": "Fotoğrafların; klonun onlara bakar ve hatırlar."
+        "title": "Gördüklerin ve duydukların",
+        "body": "Fotoğrafların, videoların ve ses kayıtların; klonun fotoğraflarına bakar ve hatırlar."
       }
     }
   },
@@ -413,7 +421,7 @@
       },
       "engram": {
         "q": "Engram nedir?",
-        "a": "Bütün bilincinin şifrelenmiş tek bir dosyadaki hâli: cevapların, anıların, yaşantıların, yazıların, fotoğrafların, sesin ve yüzün. Yalnızca senin şifrenle açılır; onu başka bir bilgisayara taşıyabilir ya da dilediğin kişiye bırakabilirsin."
+        "a": "Bütün bilincinin şifrelenmiş tek bir dosyadaki hâli: cevapların, anıların, yaşantıların, yazıların, fotoğrafların, videoların ve ses kayıtların, hayatındaki insanlar ve onların seni anlattığı anekdotlar, sesin, yüzün ve bedenin. Yalnızca senin şifrenle açılır; onu başka bir bilgisayara taşıyabilir ya da dilediğin kişiye bırakabilirsin."
       },
       "family": {
         "q": "Aramızdan ayrıldığımda ailem engramıma nasıl ulaşacak?",

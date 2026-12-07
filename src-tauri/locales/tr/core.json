@@ -439,7 +439,8 @@
     },
     "run_failed": "{name} çalıştırılamadı: {detail}",
     "install_error": "{name} kurulamadı.\n{detail}",
-    "silent_preview": "Sessiz kaldı"
+    "silent_preview": "Sessiz kaldı",
+    "media_too_large": "Ses ya da video dosyası en fazla {mb} MB olabilir."
   },
   "experience": {
     "audio_unreadable": "Ses dosyası okunamadı: {detail}",
@@ -868,5 +869,26 @@
       "anniversary": "Yıl dönümü",
       "other_date": "Önemli gün"
     }
+  },
+  "media": {
+    "unreadable": "Dosya kaydedildi ama okunamadı.",
+    "unsupported": "Bu dosya türü eklenemiyor. Video için MP4, MOV, M4V ya da WebM; ses için MP3, M4A, AAC, WAV, FLAC, OGG, Opus, AIFF ya da CAF kullan.",
+    "unreadable_source": "Dosya okunamadı.",
+    "empty": "Dosya boş.",
+    "too_large": "Dosya çok büyük; en fazla {gb} GB olabilir.",
+    "no_space": "Diskte bu dosya için yeterli boş yer yok.",
+    "pick_title": "Eklenecek dosyaları seç",
+    "filter_all": "Fotoğraf, video ve ses",
+    "filter_images": "Fotoğraflar",
+    "filter_video": "Videolar",
+    "filter_audio": "Ses dosyaları",
+    "not_found": "Dosya bulunamadı.",
+    "pick_expired": "Seçim süresi doldu; dosyaları yeniden seç.",
+    "too_many_video": "Bir kayda en fazla {max} video eklenebilir.",
+    "too_many_audio": "Bir kayda en fazla {max} ses kaydı eklenebilir.",
+    "not_video": "Bu bir video dosyası değil.",
+    "not_audio": "Bu bir ses dosyası değil.",
+    "owner_missing": "Bu kayıt artık yok; silinmiş olabilir.",
+    "date_attached": "Bir kayda bağlı eklerin tarihi, bağlı olduğu kayıttan gelir."
   }
 }

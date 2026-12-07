@@ -1,0 +1,23 @@
+1075
+total = 34816.00M  used = 33608.94M  free = 1207.06M  (encrypted)
+MODULE dit.model params=2.39B bytes=9.58GB dtype=['float32', 'int32'] device=['mps:0']
+MODULE dit.vae params=0.17B bytes=0.34GB dtype=['float16'] device=['mps:0']
+MODULE dit.text_encoder params=0.60B bytes=2.38GB dtype=['float32'] device=['mps:0']
+MODULE llm.llm params=1.85B bytes=7.42GB dtype=['float32'] device=['mps:0']
+AFTER_LOAD cur=19.88 drv=21.51 fp=22.40
+PHASE lm_generate 92.6s
+PHASE dit_diffusion 15.1s
+PHASE vae_decode 27.3s
+PHASE dit_generate_total 49.5s
+PEAKS phase: cur_alloc / driver_alloc / footprint (GB)
+PEAK load                    12.46  13.18  13.96
+PEAK load_lm                 18.50  19.37  23.38
+PEAK idle_after_load         19.88  21.51  22.40
+PEAK other                   19.88  22.56  27.46
+PEAK lm_generate             21.72  23.78  28.33
+PEAK dit_generate_total      19.93  23.85  28.42
+PEAK dit_diffusion           20.92  23.93  28.42
+PEAK vae_decode              19.93  59.97  64.14
+RESULT True ['<work>/out-prof/44b449e1-b38a-ed8d-58e1-bf9720bc8248.wav']
+
+[exited with code 0]

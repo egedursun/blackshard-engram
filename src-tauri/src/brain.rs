@@ -12,6 +12,8 @@ pub struct BrainStats {
     pub writing_words: i64,
     pub memories: i64,
     pub photos: i64,
+    pub videos: i64,
+    pub audios: i64,
     pub people: i64,
     pub anecdotes: i64,
     pub voice: bool,
@@ -34,6 +36,8 @@ pub fn stats(conn: &rusqlite::Connection) -> AppResult<BrainStats> {
         writing_words: one("SELECT COALESCE(SUM(word_count), 0) FROM writings")?,
         memories: one("SELECT COUNT(*) FROM memories")?,
         photos: one("SELECT COUNT(*) FROM photos WHERE owner_kind NOT IN ('person', 'anecdote')")?,
+        videos: one("SELECT COUNT(*) FROM media WHERE kind = 'video'")?,
+        audios: one("SELECT COUNT(*) FROM media WHERE kind = 'audio'")?,
         people: one(
             "SELECT COUNT(*) FROM people p WHERE p.relation IS NOT NULL OR p.description IS NOT NULL
                 OR EXISTS (SELECT 1 FROM anecdote_tellers t WHERE t.person_id = p.id)

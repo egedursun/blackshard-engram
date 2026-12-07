@@ -11,6 +11,7 @@ use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
 
 const MAX_IMAGE_BYTES: usize = 25 * 1024 * 1024;
+pub const MAX_MEDIA_BYTES: usize = 500 * 1024 * 1024;
 const IMAGE_SIDE: u32 = 1568;
 const LEGACY_SETTING: &str = "agent.legacy_attachments";
 
@@ -33,6 +34,16 @@ fn staging_root(data: &UserData) -> PathBuf {
 
 fn staging_dir(data: &UserData, session: &str) -> PathBuf {
     staging_root(data).join(session)
+}
+
+fn media_dir(data: &UserData, session: &str) -> PathBuf {
+    chat_dir(data).join("media").join(session)
+}
+
+pub fn remove_media(data: &UserData, session: &str) {
+    if store::is_id(session) {
+        let _ = std::fs::remove_dir_all(media_dir(data, session));
+    }
 }
 
 fn meta_path(dir: &Path, id: &str) -> PathBuf {
@@ -64,6 +75,20 @@ pub fn attach(data: &UserData, session: &str, name: &str, mime: &str, bytes: &[u
     std::fs::create_dir_all(&dir)?;
     let id = store::new_id();
     let clean_name: String = name.chars().filter(|c| !c.is_control()).take(200).collect();
+    if let Some(kind) = crate::media::kind_of(Path::new(&clean_name)) {
+        if bytes.len() > MAX_MEDIA_BYTES {
+            return Err(AppError::Validation(crate::t!("core.chat.media_too_large", mb = MAX_MEDIA_BYTES / (1024 * 1024))));
+        }
+        if bytes.is_empty() {
+            return Err(AppError::Validation(crate::t!("core.media.empty")));
+        }
+        let ext = crate::media::extension(Path::new(&clean_name));
+        let path = dir.join(format!("{id}.{ext}"));
+        std::fs::write(&path, bytes)?;
+        let attachment = Attachment { id: id.clone(), kind: kind.into(), name: clean_name, mime: mime.to_string(), bytes: bytes.len() as u64, chars: None, truncated: false, path: path.to_string_lossy().into_owned() };
+        std::fs::write(meta_path(&dir, &id), serde_json::to_vec(&attachment).map_err(|e| AppError::Internal(e.to_string()))?)?;
+        return Ok(attachment);
+    }
     let sniffed = image::guess_format(bytes).ok().filter(|f| matches!(f, image::ImageFormat::Jpeg | image::ImageFormat::Png | image::ImageFormat::WebP | image::ImageFormat::Gif));
     let is_image = sniffed.is_some() || (mime.starts_with("image/") && ["image/jpeg", "image/png", "image/webp", "image/gif"].contains(&mime));
     let attachment = if is_image {
@@ -114,7 +139,33 @@ fn load_attachment(data: &UserData, session: &str, id: &str) -> AppResult<Attach
     if let Some(record) = agent::get_any(&*data.conn()?, id)? {
         return from_record(data, &record).ok_or_else(|| AppError::Validation(crate::t!("core.chat.attachment_missing")));
     }
-    staged(data, session, id).ok_or_else(|| AppError::Validation(crate::t!("core.chat.attachment_missing")))
+    if let Some(found) = staged(data, session, id) {
+        return Ok(found);
+    }
+    let raw = std::fs::read(meta_path(&media_dir(data, session), id)).map_err(|_| AppError::Validation(crate::t!("core.chat.attachment_missing")))?;
+    serde_json::from_slice(&raw).map_err(|_| AppError::Validation(crate::t!("core.chat.attachment_missing")))
+}
+
+fn is_media(a: &Attachment) -> bool {
+    a.kind == "video" || a.kind == "audio"
+}
+
+fn keep_media(data: &UserData, session: &str, a: &Attachment) -> AppResult<Attachment> {
+    let source = Path::new(&a.path);
+    let dir = media_dir(data, session);
+    if source.starts_with(&dir) {
+        return Ok(a.clone());
+    }
+    std::fs::create_dir_all(&dir)?;
+    let target = dir.join(source.file_name().ok_or_else(|| AppError::Validation(crate::t!("core.chat.attachment_missing")))?);
+    if std::fs::rename(source, &target).is_err() {
+        std::fs::copy(source, &target)?;
+        let _ = std::fs::remove_file(source);
+    }
+    let kept = Attachment { path: target.to_string_lossy().into_owned(), ..a.clone() };
+    std::fs::write(meta_path(&dir, &a.id), serde_json::to_vec(&kept).map_err(|e| AppError::Internal(e.to_string()))?)?;
+    let _ = std::fs::remove_file(meta_path(&staging_dir(data, session), &a.id));
+    Ok(kept)
 }
 
 pub fn discard(data: &UserData, session: &str, id: &str) -> AppResult<()> {
@@ -140,6 +191,9 @@ pub fn clear_staging(data: &UserData, session: Option<&str>) {
 }
 
 fn promote(data: &UserData, session: &str, a: &Attachment, now: i64) -> AppResult<Attachment> {
+    if is_media(a) {
+        return keep_media(data, session, a);
+    }
     let kind = if a.kind == "image" { Kind::Image } else { Kind::Document };
     let conn = data.conn()?;
     let record = agent::promote(
@@ -184,6 +238,12 @@ pub(crate) fn compose(text: &str, attachments: &[Attachment], documents_tool: bo
     if !images.is_empty() {
         let ids = images.iter().map(|a| format!("{} [image_id: {}]", a.name, a.id)).collect::<Vec<_>>().join(", ");
         body.push_str(&crate::t!("ai.chat.image_ids", images = ids));
+        body.push_str("\n\n");
+    }
+    for a in attachments.iter().filter(|a| is_media(a)) {
+        let size = format!("{:.1} MB", a.bytes as f64 / (1024.0 * 1024.0));
+        let name = a.name.replace('"', "'");
+        body.push_str(&if a.kind == "video" { crate::t!("ai.chat.video_file", name = name, size = size, path = a.path) } else { crate::t!("ai.chat.audio_file", name = name, size = size, path = a.path) });
         body.push_str("\n\n");
     }
     body.push_str(text);
@@ -330,4 +390,32 @@ pub fn adopt_legacy(data: &UserData) -> AppResult<()> {
     }
     crate::db::set_setting(&*data.conn()?, LEGACY_SETTING, "1")?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_audio_or_video_attachment_is_kept_on_disk_and_handed_to_the_model_by_path() {
+        let root = std::env::temp_dir().join(format!("bs-chat-media-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let session = store::new_id();
+        let clip = attach(&data, &session, "doğum günü.mp4", "video/mp4", b"video-bytes").unwrap();
+        let song = attach(&data, &session, "şarkı.mp3", "audio/mpeg", b"audio-bytes").unwrap();
+        assert_eq!((clip.kind.as_str(), song.kind.as_str()), ("video", "audio"));
+        let (stored, input) = prepare_turn(&data, &session, "bak", &[clip.id.clone(), song.id.clone()], None).unwrap();
+        let kept = media_dir(&data, &session).join(format!("{}.mp4", clip.id));
+        assert_eq!(std::fs::read(&kept).unwrap(), b"video-bytes", "the file moves out of staging and stays with the conversation");
+        assert!(input.text.contains(&kept.to_string_lossy().into_owned()), "the model gets the path to inspect it with its tools");
+        assert!(input.images.is_empty());
+        let again = input_for(&data, &session, &stored).unwrap();
+        assert!(again.text.contains(&kept.to_string_lossy().into_owned()), "a later turn still finds it");
+        remove_media(&data, &session);
+        assert!(!kept.exists());
+        drop(data);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

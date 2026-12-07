@@ -79,6 +79,14 @@ export function computeFill(stats: BrainStats | null, activity: string): BrainFi
       hint = fraction < 1 ? copy.hint.photos : null;
       step = copy.step.photos;
       action = copy.action.photos;
+    } else if (region.key === "videos" || region.key === "audio") {
+      const n = (region.key === "videos" ? stats?.videos : stats?.audios) ?? 0;
+      const cap = region.key === "videos" ? LIFE_CAPS.videos : LIFE_CAPS.audio;
+      fraction = curve(n, cap);
+      detail = copy[region.key](...ofCap(n, cap));
+      hint = fraction < 1 ? copy.hint[region.key] : null;
+      step = copy.step[region.key];
+      action = copy.action[region.key];
     } else if (region.key === "people") {
       const known = stats?.people ?? 0;
       const told = stats?.anecdotes ?? 0;

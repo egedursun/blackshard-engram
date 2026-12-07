@@ -159,15 +159,7 @@ fn write_details(conn: &Connection, id: &str, input: &PersonInput) -> AppResult<
     Ok(())
 }
 
-fn atomically<T>(conn: &Connection, work: impl FnOnce() -> AppResult<T>) -> AppResult<T> {
-    conn.execute_batch("SAVEPOINT people_change")?;
-    let done = work();
-    match done {
-        Ok(_) => conn.execute_batch("RELEASE people_change")?,
-        Err(_) => conn.execute_batch("ROLLBACK TO people_change; RELEASE people_change")?,
-    }
-    done
-}
+use crate::db::atomically;
 
 pub fn create(conn: &Connection, input: &PersonInput, source: &str, now: i64) -> AppResult<String> {
     let id = crate::chat::store::new_id();

@@ -58,13 +58,17 @@ pub async fn delete_writing(state: State<'_, AppState>, id: String) -> AppResult
         let tenant = state.active_data()?;
         validate_writing_id(&id)?;
         blocking(move || {
-            let photos = {
+            let (photos, media) = {
                 let conn = tenant.conn()?;
-                let photos = db::delete_photos_for_owner(&conn, "writing", &id)?;
-                writing::delete(&conn, &id)?;
-                photos
+                db::atomically(&conn, || {
+                    let photos = db::delete_photos_for_owner(&conn, "writing", &id)?;
+                    let media = db::delete_media_for_owner(&conn, "writing", &id)?;
+                    writing::delete(&conn, &id)?;
+                    Ok((photos, media))
+                })?
             };
             remove_files_in(&tenant.photos_dir, photos);
+            crate::media::remove_files(&tenant, media);
             Ok(())
         })
         .await

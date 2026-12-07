@@ -813,6 +813,27 @@ const MIGRATIONS: &[(i64, &str)] = &[
     CREATE INDEX idx_photos_taken_on ON photos(taken_on);
     ",
 ),
+(
+    29,
+    "
+    CREATE TABLE media (
+        id            TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        kind          TEXT    NOT NULL CHECK (kind IN ('video', 'audio')),
+        owner_kind    TEXT    NOT NULL CHECK (owner_kind IN ('answer', 'memory', 'anecdote', 'writing', 'experience', 'standalone')),
+        owner_key     TEXT    NOT NULL CHECK (length(owner_key) BETWEEN 1 AND 32),
+        file_name     TEXT    NOT NULL UNIQUE,
+        original_name TEXT    NOT NULL CHECK (length(original_name) BETWEEN 1 AND 255),
+        mime          TEXT    NOT NULL,
+        byte_size     INTEGER NOT NULL CHECK (byte_size > 0),
+        caption       TEXT    CHECK (caption IS NULL OR length(caption) <= 32000),
+        position      INTEGER NOT NULL,
+        taken_on      TEXT    CHECK (taken_on IS NULL OR (length(taken_on) = 10 AND taken_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')),
+        created_at    INTEGER NOT NULL,
+        updated_at    INTEGER NOT NULL
+    );
+    CREATE INDEX idx_media_owner ON media(owner_kind, owner_key, position);
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
@@ -1059,6 +1080,149 @@ pub fn set_edit(
         return Err(AppError::Validation(crate::t!("core.db.answer_needs_transcript")));
     }
     Ok(())
+}
+
+
+#[derive(Debug, Clone)]
+pub struct MediaRow {
+    pub id: String,
+    pub kind: String,
+    pub owner_kind: String,
+    pub owner_key: String,
+    pub file_name: String,
+    pub original_name: String,
+    pub mime: String,
+    pub byte_size: i64,
+    pub caption: Option<String>,
+    pub position: i64,
+    pub taken_on: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+pub struct MediaFile<'a> {
+    pub id: &'a str,
+    pub kind: &'a str,
+    pub file_name: &'a str,
+    pub original_name: &'a str,
+    pub mime: &'a str,
+    pub byte_size: i64,
+    pub caption: Option<&'a str>,
+    pub taken_on: Option<&'a str>,
+}
+
+const MEDIA_COLUMNS: &str = "id, kind, owner_kind, owner_key, file_name, original_name, mime, byte_size, caption, position, taken_on, created_at, updated_at";
+
+fn map_media(row: &rusqlite::Row<'_>) -> rusqlite::Result<MediaRow> {
+    Ok(MediaRow {
+        id: row.get(0)?,
+        kind: row.get(1)?,
+        owner_kind: row.get(2)?,
+        owner_key: row.get(3)?,
+        file_name: row.get(4)?,
+        original_name: row.get(5)?,
+        mime: row.get(6)?,
+        byte_size: row.get(7)?,
+        caption: row.get(8)?,
+        position: row.get(9)?,
+        taken_on: row.get(10)?,
+        created_at: row.get(11)?,
+        updated_at: row.get(12)?,
+    })
+}
+
+pub fn list_media(conn: &Connection) -> AppResult<Vec<MediaRow>> {
+    let mut stmt = conn.prepare(&format!("SELECT {MEDIA_COLUMNS} FROM media ORDER BY owner_kind, owner_key, position, created_at"))?;
+    let rows = stmt.query_map([], map_media)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn get_media(conn: &Connection, id: &str) -> AppResult<Option<MediaRow>> {
+    Ok(conn.query_row(&format!("SELECT {MEDIA_COLUMNS} FROM media WHERE id = ?1"), params![id], map_media).optional()?)
+}
+
+pub fn media_count(conn: &Connection, owner_kind: &str, owner_key: &str, kind: &str) -> AppResult<i64> {
+    Ok(conn.query_row("SELECT COUNT(*) FROM media WHERE owner_kind = ?1 AND owner_key = ?2 AND kind = ?3", params![owner_kind, owner_key, kind], |r| r.get(0))?)
+}
+
+pub fn atomically<T>(conn: &Connection, work: impl FnOnce() -> AppResult<T>) -> AppResult<T> {
+    conn.execute_batch("SAVEPOINT atomic_change")?;
+    let done = work();
+    match done {
+        Ok(_) => conn.execute_batch("RELEASE atomic_change")?,
+        Err(_) => conn.execute_batch("ROLLBACK TO atomic_change; RELEASE atomic_change")?,
+    }
+    done
+}
+
+const MEDIA_OWNER_EXISTS: &str = "?3 = 'standalone'
+             OR EXISTS (SELECT 1 FROM answers WHERE ?3 = 'answer' AND question_id = ?4)
+             OR EXISTS (SELECT 1 FROM memories WHERE ?3 = 'memory' AND id = ?4)
+             OR EXISTS (SELECT 1 FROM anecdotes WHERE ?3 = 'anecdote' AND id = ?4)
+             OR EXISTS (SELECT 1 FROM writings WHERE ?3 = 'writing' AND id = ?4)
+             OR EXISTS (SELECT 1 FROM experiences WHERE ?3 = 'experience' AND id = ?4)";
+
+pub fn insert_media(conn: &Connection, file: &MediaFile<'_>, owner_kind: &str, owner_key: &str, max_per_owner: i64, now_ms: i64) -> AppResult<MediaRow> {
+    let owner_key = if owner_kind == "standalone" { file.id } else { owner_key };
+    let inserted = conn.execute(
+        &format!(
+            "INSERT INTO media (id, kind, owner_kind, owner_key, file_name, original_name, mime, byte_size, caption, position, taken_on, created_at, updated_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+                COALESCE((SELECT MAX(position) FROM media WHERE owner_kind = ?3 AND owner_key = ?4), -1) + 1,
+                ?10, ?11, ?11
+         WHERE (?3 = 'standalone' OR (SELECT COUNT(*) FROM media WHERE owner_kind = ?3 AND owner_key = ?4 AND kind = ?2) < ?12)
+           AND ({MEDIA_OWNER_EXISTS})"
+        ),
+        params![file.id, file.kind, owner_kind, owner_key, file.file_name, file.original_name, file.mime, file.byte_size, file.caption, file.taken_on, now_ms, max_per_owner],
+    )?;
+    if inserted == 0 {
+        let exists: bool = conn.query_row(&format!("SELECT {MEDIA_OWNER_EXISTS}").replace("?3", "?1").replace("?4", "?2"), params![owner_kind, owner_key], |r| r.get(0))?;
+        return Err(AppError::Validation(if exists { too_many_media(file.kind, max_per_owner) } else { crate::t!("core.media.owner_missing") }));
+    }
+    get_media(conn, file.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.media.unreadable")))
+}
+
+pub fn too_many_media(kind: &str, max: i64) -> String {
+    if kind == "video" {
+        crate::t!("core.media.too_many_video", max = max)
+    } else {
+        crate::t!("core.media.too_many_audio", max = max)
+    }
+}
+
+pub fn update_media_caption(conn: &Connection, id: &str, caption: Option<&str>, now_ms: i64) -> AppResult<Option<MediaRow>> {
+    conn.execute("UPDATE media SET caption = ?2, updated_at = ?3 WHERE id = ?1", params![id, caption, now_ms])?;
+    get_media(conn, id)
+}
+
+pub fn update_media_date(conn: &Connection, id: &str, taken_on: Option<&str>, now_ms: i64) -> AppResult<Option<MediaRow>> {
+    let Some(row) = get_media(conn, id)? else {
+        return Ok(None);
+    };
+    if row.owner_kind != "standalone" {
+        return Err(AppError::Validation(crate::t!("core.media.date_attached")));
+    }
+    conn.execute("UPDATE media SET taken_on = ?2, updated_at = ?3 WHERE id = ?1", params![id, taken_on, now_ms])?;
+    get_media(conn, id)
+}
+
+pub fn delete_media(conn: &Connection, id: &str) -> AppResult<Option<String>> {
+    let file: Option<String> = conn.query_row("SELECT file_name FROM media WHERE id = ?1", params![id], |r| r.get(0)).optional()?;
+    conn.execute("DELETE FROM media WHERE id = ?1", params![id])?;
+    Ok(file)
+}
+
+pub fn delete_media_for_owner(conn: &Connection, owner_kind: &str, owner_key: &str) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT file_name FROM media WHERE owner_kind = ?1 AND owner_key = ?2")?;
+    let files: Vec<String> = stmt.query_map(params![owner_kind, owner_key], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    conn.execute("DELETE FROM media WHERE owner_kind = ?1 AND owner_key = ?2", params![owner_kind, owner_key])?;
+    Ok(files)
+}
+
+pub fn list_media_file_names(conn: &Connection) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT file_name FROM media")?;
+    let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 #[derive(Debug, Clone)]

@@ -7,6 +7,8 @@ export interface BrainStats {
   writingWords: number;
   memories: number;
   photos: number;
+  videos: number;
+  audios: number;
   people: number;
   anecdotes: number;
   voice: boolean;
@@ -24,6 +26,8 @@ export interface EngramStats {
   chats: number;
   people?: number;
   anecdotes?: number;
+  videos?: number;
+  audios?: number;
   voice: boolean;
   face: boolean;
   body?: boolean;

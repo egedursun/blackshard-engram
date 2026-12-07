@@ -81,6 +81,8 @@ export const engram: Messages["engram"] = {
     writings: noun("writing", "writings"),
     experiences: noun("experience", "experiences"),
     photos: noun("photo", "photos"),
+    videos: noun("video", "videos"),
+    audios: noun("audio file", "audio files"),
     people: noun("person", "people"),
     anecdotes: noun("anecdote", "anecdotes"),
     chats: noun("chat", "chats"),

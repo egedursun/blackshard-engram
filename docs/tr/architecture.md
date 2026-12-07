@@ -92,9 +92,13 @@ src-tauri/src/
 ├── vcard.rs            Rehber dosyalarını calcard ile okuma
 ├── writing.rs          Yazıtlar ve dosyalardan metin çıkarma (extract.rs)
 ├── photo.rs            Fotoğraf saklama ve doğrulama
+├── media.rs            Video ve ses ekleri: denetleme, kopyalama ve silme
 ├── audio.rs, transcribe.rs, model.rs    Ses yardımcıları, Whisper ve modelinin indirilmesi
 ├── voice.rs, tts_engine.rs              Ses modeli, ses örneği ve audio8 işçisi
 ├── face.rs             Yüz motoru kurulumu ve yüz işçisi
+├── body.rs             Beden motoru kurulumu, sekiz beden fotoğrafı ve beden işçisi
+├── pyengine.rs         Yüz ve beden motorlarının Python yan süreçlerini çalıştıran ortak kod
+├── external.rs         Kullanıcının veritabanına başka bir sürecin, örneğin bir seed'in yazdığını fark eder
 ├── experience/         Konuşma içe aktarma, metne dönüştürme, konuşmacı ayrımı, kişiler
 ├── search/             OpenSearch kurulumu ve yaşam döngüsü, dizinleme (metin, fotoğraf, kişiler), fotoğraf ve kişi araması, MCP köprüsü
 ├── vision/             Fotoğraf açıklama (llama-server) ve görüntü gömmeleri (SigLIP 2)
@@ -110,7 +114,7 @@ src-tauri/src/
 
 ### Yaşam döngüsü
 
-1. **Açılış.** `AppState::open`, `profiles.db` dosyasını açar, yarım kalmış engram klasörlerini temizler ve arka plan iş parçacıklarını başlatır (arama servisi, yaşantı işçisi, Whisper'ı boşta kaldırma).
+1. **Açılış.** `AppState::open`, `profiles.db` dosyasını açar, yarım kalmış engram klasörlerini temizler ve arka plan iş parçacıklarını başlatır (arama servisi, yaşantı işçisi, Whisper'ı boşta kaldırma ve giriş yapmış kullanıcının veritabanını 1,5 saniyede bir `PRAGMA data_version` ile denetleyen, başka bir süreç yazdığında arayüze `data://external` ile verilerini yeniden yüklemesini söyleyen bir gözcü).
 2. **Giriş.** Kullanıcının şifresi kasasını açar. `UserData` kullanıcının klasörünü ve veritabanını açar, geçişler çalışır, sahipsiz dosyalar temizlenir, etkin dil profilden alınır ve arama servisi dizini eşitleyebilmesi için yeni kullanıcıdan haberdar edilir.
 3. **Çalışma.** Komutlar engelleyici işleri asenkron çalışma zamanında değil, Tauri'nin engelleyici iş havuzunda yürütür. Uzun işler ilerlemelerini olaylarla bildirir.
 4. **Çıkış veya kullanıcı değiştirme.** Süren sohbet turları, girişler, araç sunucuları ve yaşantı işçisi durdurulur, etkin kullanıcı temizlenir.

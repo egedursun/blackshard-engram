@@ -1,0 +1,8 @@
+MODULE transformer bytes=3.19GB dtypes=['bfloat16', 'uint8'] classes=['Linear', 'Linear4bit']
+MODULE text_encoder bytes=3.27GB dtypes=['bfloat16', 'uint8'] classes=['Linear', 'Linear4bit']
+MODULE vae bytes=0.17GB dtypes=['bfloat16'] classes=['Linear']
+DEVICE mps LOAD 3.1s FOOTPRINT_AFTER_LOAD 8.00GB
+IMAGE charcoal (1280, 720) 49.9s PEAK_FOOTPRINT 11.99GB -> ~/Desktop/gorsel-deneyi/1-charcoal.png
+IMAGE oil-canvas (1280, 720) 47.1s PEAK_FOOTPRINT 15.24GB -> ~/Desktop/gorsel-deneyi/2-oil-canvas.png
+IMAGE pencil-portrait (1280, 720) 42.9s PEAK_FOOTPRINT 15.23GB -> ~/Desktop/gorsel-deneyi/3-pencil-portrait.png
+IMAGE realistic-drawing (1280, 720) 42.0s PEAK_FOOTPRINT 15.23GB -> ~/Desktop/gorsel-deneyi/4-realistic-drawing.png

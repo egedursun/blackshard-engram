@@ -439,7 +439,8 @@
     },
     "run_failed": "Couldn't run {name}: {detail}",
     "install_error": "Couldn't install {name}.\n{detail}",
-    "silent_preview": "Stayed silent"
+    "silent_preview": "Stayed silent",
+    "media_too_large": "An audio or video file can be at most {mb} MB."
   },
   "experience": {
     "audio_unreadable": "Couldn't read the audio file: {detail}",
@@ -868,5 +869,26 @@
       "anniversary": "Anniversary",
       "other_date": "Important day"
     }
+  },
+  "media": {
+    "unreadable": "The file was saved but could not be read.",
+    "unsupported": "This kind of file can't be added. Use MP4, MOV, M4V or WebM for video, and MP3, M4A, AAC, WAV, FLAC, OGG, Opus, AIFF or CAF for audio.",
+    "unreadable_source": "The file could not be read.",
+    "empty": "The file is empty.",
+    "too_large": "The file is too large; the limit is {gb} GB.",
+    "no_space": "There isn't enough free disk space for this file.",
+    "pick_title": "Choose files to add",
+    "filter_all": "Photos, video and audio",
+    "filter_images": "Photos",
+    "filter_video": "Videos",
+    "filter_audio": "Audio files",
+    "not_found": "File not found.",
+    "pick_expired": "The selection expired; choose the files again.",
+    "too_many_video": "A record can hold at most {max} videos.",
+    "too_many_audio": "A record can hold at most {max} recordings.",
+    "not_video": "This is not a video file.",
+    "not_audio": "This is not an audio file.",
+    "owner_missing": "This record no longer exists; it may have been deleted.",
+    "date_attached": "An attachment takes its date from the record it belongs to."
   }
 }

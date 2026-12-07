@@ -232,9 +232,10 @@ pub fn store_recording(
     }
 }
 
-pub fn remove_entry_files(tenant: &UserData, recording: Option<String>, photos: Vec<String>) {
+pub fn remove_entry_files(tenant: &UserData, recording: Option<String>, photos: Vec<String>, media: Vec<String>) {
     remove_files_in(&tenant.recordings_dir, recording);
     remove_files_in(&tenant.photos_dir, photos);
+    crate::media::remove_files(tenant, media);
 }
 
 pub fn persona(state: &AppState) -> AppResult<crate::chat::Persona> {

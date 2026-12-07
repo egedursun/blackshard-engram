@@ -170,7 +170,7 @@ pub async fn vcard_read(state: State<'_, AppState>, request: Request<'_>) -> App
             })
             .collect();
         let token = new_id();
-        *inner.vcard_import.lock().map_err(|_| AppError::Internal("vcard".into()))? = Some((token.clone(), cards));
+        *crate::state::lock(&inner.vcard_import) = Some((token.clone(), cards));
         Ok(VcardPreview { token, candidates })
     })
     .await
@@ -240,7 +240,7 @@ pub async fn vcard_import(state: State<'_, AppState>, token: String, picks: Vec<
     poking(&state, async {
         let tenant = state.active_data()?;
         let cards = {
-            let mut slot = state.vcard_import.lock().map_err(|_| AppError::Internal("vcard".into()))?;
+            let mut slot = crate::state::lock(&state.vcard_import);
             match slot.take() {
                 Some((t, cards)) if t == token => cards,
                 other => {

@@ -17,6 +17,8 @@ const LOCAL_MODELS = [
   ["3D-Speaker CAM++", "speaker"],
   ["Audio8 TTS", "tts"],
   ["LAM", "lam"],
+  ["SAM 3D Body", "sam3d"],
+  ["LaMa", "lama"],
   ["Qwen3-VL 2B", "vision"],
   ["SigLIP 2", "siglip"],
 ] as const;

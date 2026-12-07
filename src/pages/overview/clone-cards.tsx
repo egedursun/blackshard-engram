@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AudioLines, PersonStanding, ScanFace } from "lucide-react";
+import { AudioLines, ScanFace } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api, convertFileSrc, type BodyClone, type BodyStatus, type FaceClone, type FaceStatus, type VoiceSample } from "@/lib/api";
+import { api, convertFileSrc, fileUrl, type BodyClone, type BodyStatus, type FaceClone, type FaceStatus, type VoiceSample } from "@/lib/api";
 import { formatDateTime, formatDecimal } from "@/lib/format";
 import { ArcGauge } from "@/components/icons";
 import { RecordingPlayer } from "@/components/recording-player";
@@ -93,12 +93,18 @@ export function SpeedCard({ ratio, text }: { ratio: number; text: string }) {
 export function BodyCard({ status, clone, onOpen }: { status: BodyStatus | null; clone: BodyClone | null; onOpen: () => void }) {
   const b = t.overview.body;
   const [photos, setPhotos] = useState(0);
+  const [front, setFront] = useState<string | null>(null);
+  const [frontFailed, setFrontFailed] = useState(false);
   useEffect(() => {
-    if (clone) return;
     let live = true;
     api
       .bodyPhotos()
-      .then((list) => live && setPhotos(list.filter(Boolean).length))
+      .then((list) => {
+        if (!live) return;
+        setPhotos(list.filter(Boolean).length);
+        setFront(list[0] ?? null);
+        setFrontFailed(false);
+      })
       .catch(() => undefined);
     return () => {
       live = false;
@@ -111,9 +117,13 @@ export function BodyCard({ status, clone, onOpen }: { status: BodyStatus | null;
       actions={<SectionLink label={t.common.open} onClick={onOpen} />}
     >
       <div className="flex items-center gap-4">
-        <IconTile>
-          <PersonStanding className="size-5" />
-        </IconTile>
+        <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-xl bg-gradient-to-b from-brand-violet/15 to-background/40 ring-1 ring-inset ring-border/70">
+          {clone && front && !frontFailed && fileUrl(front) ? (
+            <img src={`${fileUrl(front)}?v=${clone.createdAt}`} alt={b.title} onError={() => setFrontFailed(true)} className="size-full object-cover object-top" />
+          ) : (
+            <img src="/body/body-0.svg" alt="" aria-hidden="true" className="size-full object-contain p-1" />
+          )}
+        </div>
         <Text variant="small">
           {clone
             ? b.created(formatDateTime(clone.createdAt), formatDecimal(clone.heightCm))

@@ -1,0 +1,6 @@
+RESULT mode=1024 latent=[1,64,3750] out=(1, 2, 7200000) secs=25.9 base_fp=5.07 peak_fp=40.27 delta=35.20 mlx_peak=12.54974928
+RESULT mode=512 latent=[1,64,3750] out=(1, 2, 7200000) secs=14.5 base_fp=4.59 peak_fp=36.41 delta=31.82 mlx_peak=7.564016172
+RESULT mode=256 latent=[1,64,3750] out=(1, 2, 7200000) secs=10.9 base_fp=5.06 peak_fp=18.89 delta=13.83 mlx_peak=6.403258912
+RESULT mode=torch latent=[1,64,3750] out=(1, 2, 7200000) secs=12.8 base_fp=5.07 peak_fp=5.06 delta=-0.01 mlx_peak=None
+
+[exited with code 0]

@@ -71,7 +71,9 @@
     "artifact_edited": "(Karşındaki, son cevabından beri {titles} üzerinde kendisi değişiklik yaptı. Değiştirmeden önce artifact_view ile yeniden oku ve onun değişikliklerini koru.)",
     "trigger": "(Bu mesajı, kişinin kurduğu «{name}» tetikleyicisi gönderdi; kişi şu an burada olmayabilir, cevabını sonra görecek.)",
     "trigger_event": "(Bu mesajı, kişinin kurduğu «{name}» tetikleyicisi şu olay yüzünden gönderdi:\n{event}\nKişi şu an burada olmayabilir, cevabını sonra görecek.)",
-    "silent": "(Bu mesaja cevap vermedin; sessiz kaldın.)"
+    "silent": "(Bu mesaja cevap vermedin; sessiz kaldın.)",
+    "video_file": "(Ekli video «{name}», {size}, şurada kayıtlı: {path})",
+    "audio_file": "(Ekli ses «{name}», {size}, şurada kayıtlı: {path})"
   },
   "search": {
     "language": "Turkish",

@@ -31,6 +31,7 @@ import { ConfirmDialog } from "@/components/writing-editor/editor-dialogs";
 import { useToday } from "./memories/dates";
 import { WhenDialog } from "./memories/when-dialog";
 import { AnecdoteList, PersonList } from "./people/lists";
+import { useMedia } from "@/lib/media-context";
 
 export type PeopleTab = "people" | "anecdotes";
 type PersonFilter = "all" | "anecdotes" | "talked" | "photo" | "noRelation";
@@ -149,6 +150,7 @@ export function PeoplePage({
   const [tellerError, setTellerError] = useState<string | null>(null);
   const [deletingPerson, setDeletingPerson] = useState<PersonRecord | null>(null);
   const [deletingAnecdote, setDeletingAnecdote] = useState<AnecdoteDto | null>(null);
+  const mediaStore = useMedia();
   const [actionError, setActionError] = useState<string | null>(null);
   const peopleScroll = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.people`);
   const anecdoteScroll = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.anecdotes`);
@@ -313,6 +315,7 @@ export function PeoplePage({
     try {
       await api.anecdoteDelete(anecdote.id);
       photos.filter((p) => p.ownerKind === "anecdote" && p.ownerKey === anecdote.id).forEach((p) => onPhotoRemoved(p.id));
+      mediaStore.removeOwner("anecdote", anecdote.id);
       onAnecdoteChange(anecdote.id, null);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));

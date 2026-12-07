@@ -1,0 +1,39 @@
+Same-seed reproducibility, full pipeline (LM + DiT), fp32, two runs, seed=42
+  waveform SNR between runs: -2.7 dB  -> completely different songs; LM sampling is not reproducible on MPS
+
+DiT-only reproducibility, fixed LM output (lm-output-seed42.json), fp32, two runs
+  latent SNR: 253.4 dB  -> DiT + seeded noise is bit-stable
+
+Seeded noise fp32 vs bf16 (torch.randn, MPS generator seed 42, shape [1,64,3750])
+  SNR 55.6 dB, corr 0.9999987  -> same noise, only bf16 rounding
+
+Precision effect on DiT output (same LM output, same seed)
+  fp32 vs fp32 with noise rounded to bf16 : latent SNR 34.3 dB, corr 1.000
+  fp32 vs bf16 weights+compute            : latent SNR  3.0 dB, corr 0.758
+  latent std: fp32 0.9526, bf16 0.9762; no NaN/Inf in either
+  -> divergence comes from bf16 compute, not from noise sensitivity
+  listening (user): "quality similar, instruments sound different"
+
+VAE decode variants on identical latents (MP3 round trip)
+  mlx-192 vs mlx-256   : bit-identical (SNR inf)
+  pytorch-32 vs mlx-256: SNR 26.1 dB
+  max sample-to-sample jump: mlx 0.7516, pytorch 0.7538 (no click signature)
+  listening (user): no audible difference
+
+Dtype conversion after load (08_dtype_conversion_leak.py), DiT + text encoder only
+  fp32 loaded                  : current_allocated 12.46 GB, visible tensors fp32 11.96 GB
+  after .to(bfloat16)          : current_allocated 11.96 GB, visible tensors bf16 5.98 GB, fp32 0.00 GB
+  footprint after conversion   : 14.81 GB
+  + new 5 GB tensor            : current_allocated 16.96 GB, footprint 19.23 GB
+  -> ~6 GB of old fp32 storage is never returned and not reused, even after gc + synchronize + empty_cache
+
+bf16 op support on MPS (macOS 27.2.1, torch 2.10.0)
+  matmul, scaled_dot_product_attention, conv1d, layer_norm, rms_norm, silu, gelu, softmax -> all run and return bf16
+
+MP3 without ffmpeg (soundfile 0.13.1, bundled libsndfile 1.2.2, macOS)
+  'MP3' in soundfile.available_formats() -> True
+  sf.write(path, data, 44100, format="MP3", subtype="MPEG_LAYER_III"): 3 s stereo noise -> 55,505 bytes (~148 kbps)
+  150 s song -> 2.9 MB
+
+Disk (measured)
+  checkpoints/ (main model download) 9.4 GB, .venv 1.2 GB

@@ -56,9 +56,11 @@ export const overview = {
   },
   gallery: {
     title: "Galeri",
-    description: "Son eklenen fotoğraflar ve foto anılar. Bir fotoğrafa tıklayarak bağlı olduğu kayda git.",
+    description: "Son eklenen fotoğraflar, videolar ve ses kayıtları. Birine tıklayarak bağlı olduğu kayda git.",
     link: "Galeri",
-    empty: "Henüz fotoğraf yok. Galeriden foto anı ekleyebilir ya da soru cevaplarına, anılara ve yazıtlara fotoğraf ekleyebilirsin.",
+    empty: "Henüz fotoğraf, video ya da ses kaydı yok. Galeriden foto, video ya da sesli anı ekleyebilir ya da kayıtlarının Ekler bölümünü kullanabilirsin.",
+    videos: "Video",
+    audio: "Ses",
   },
   photoKinds: {
     standalone: "Foto anı",

@@ -446,17 +446,19 @@ pub async fn experience_delete(app: AppHandle, state: State<'_, AppState>, id: S
     let tenant = state.active_data()?;
     let key = id.clone();
     blocking(move || {
-        let (audio, photos) = {
+        let (audio, photos, media) = {
             let conn = tenant.conn()?;
-            let photos = crate::db::delete_photos_for_owner(&conn, "experience", &key)?;
-            (store::delete(&conn, &key)?, photos)
+            crate::db::atomically(&conn, || {
+                let photos = crate::db::delete_photos_for_owner(&conn, "experience", &key)?;
+                let media = crate::db::delete_media_for_owner(&conn, "experience", &key)?;
+                Ok((store::delete(&conn, &key)?, photos, media))
+            })?
         };
+        crate::media::remove_files(&tenant, media);
         if let Some(file) = audio {
             let _ = std::fs::remove_file(worker::audio_dir(&tenant).join(file));
         }
-        for p in photos {
-            let _ = std::fs::remove_file(tenant.photos_dir.join(p));
-        }
+        crate::commands::common::remove_files_in(&tenant.photos_dir, photos);
         Ok(())
     })
     .await?;

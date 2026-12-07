@@ -1,4 +1,4 @@
-import type { Photo } from "@/lib/api";
+import type { MediaItem, Photo } from "@/lib/api";
 import { formatMemoryDate } from "@/lib/format";
 import { memoryYears, type MemoryOwners } from "@/lib/memory-when";
 import { QUESTION_BY_ID } from "@/lib/questions";
@@ -6,6 +6,8 @@ import { prefs } from "@/lib/utils";
 import { locale, t } from "@/i18n";
 
 export type TabKey = "all" | "standalone" | "answers" | "memories" | "writings" | "experiences" | "people";
+export type MediaTab = "photos" | "videos" | "audio";
+export const MEDIA_TABS: MediaTab[] = ["photos", "videos", "audio"];
 export type CaptionFilter = "any" | "with" | "without";
 export type SortKey = "newest" | "oldest" | "question" | "caption";
 
@@ -29,6 +31,7 @@ export const PAGE_SIZES = [12, 24, 48] as const;
 const OWNER_FILTERS = [MEMORY_FILTER, WRITING_FILTER, STANDALONE_FILTER];
 
 export interface GalleryView {
+  media: MediaTab;
   tab: TabKey;
   query: string;
   captionFilter: CaptionFilter;
@@ -48,6 +51,7 @@ export interface OwnerTitles {
 }
 
 export const DEFAULT_VIEW: GalleryView = {
+  media: "photos",
   tab: "all",
   query: "",
   captionFilter: "any",
@@ -58,12 +62,25 @@ export const DEFAULT_VIEW: GalleryView = {
   page: 1,
 };
 
+export const galleryViewKey = (profileId: string) => `blackshard.gallery.view.${profileId}`;
+
+export function openGalleryTab(profileId: string, media: MediaTab) {
+  const key = galleryViewKey(profileId);
+  prefs.set(key, JSON.stringify({ ...loadView(key), media, page: 1 }));
+}
+
+export function showInGallery(profileId: string, media: MediaTab) {
+  const key = galleryViewKey(profileId);
+  prefs.set(key, JSON.stringify({ ...loadView(key), media, tab: "standalone", query: "", captionFilter: "any", partFilter: "", year: "", page: 1 }));
+}
+
 export function loadView(key: string): GalleryView {
   try {
     const raw = prefs.get(key);
     if (!raw) return DEFAULT_VIEW;
     const v = JSON.parse(raw) as Partial<GalleryView>;
     return {
+      media: MEDIA_TABS.includes(v.media as MediaTab) ? (v.media as MediaTab) : DEFAULT_VIEW.media,
       tab: TABS.some((x) => x.key === v.tab) ? (v.tab as TabKey) : DEFAULT_VIEW.tab,
       query: typeof v.query === "string" ? v.query : DEFAULT_VIEW.query,
       captionFilter: ["any", "with", "without"].includes(v.captionFilter as string) ? (v.captionFilter as CaptionFilter) : DEFAULT_VIEW.captionFilter,
@@ -76,6 +93,32 @@ export function loadView(key: string): GalleryView {
   } catch {
     return DEFAULT_VIEW;
   }
+}
+
+const mediaNames = new Map<string, string>();
+
+export function asGalleryItem(item: MediaItem): Photo {
+  mediaNames.set(item.id, item.originalName);
+  return {
+    id: item.id,
+    ownerKind: item.ownerKind,
+    ownerKey: item.ownerKey,
+    questionId: item.ownerKind === "answer" ? item.ownerKey : "",
+    caption: item.caption,
+    path: item.path,
+    mime: item.mime,
+    byteSize: item.byteSize,
+    position: item.position,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    takenOn: item.takenOn,
+  };
+}
+
+export function itemsFor(media: MediaTab, photos: Photo[], all: MediaItem[]): Photo[] {
+  if (media === "photos") return photos;
+  const kind = media === "videos" ? "video" : "audio";
+  return all.filter((m) => m.kind === kind).map(asGalleryItem);
 }
 
 export function isYearTab(tab: TabKey): boolean {
@@ -201,7 +244,11 @@ export function filterPhotos(photos: Photo[], view: GalleryView, titles: OwnerTi
     if (view.captionFilter === "without" && p.caption !== null) return false;
     if (!matchesYear(p, year, titles) || !matchesPart(p, part)) return false;
     if (!q) return true;
-    return (p.caption ?? "").toLocaleLowerCase(locale()).includes(q) || searchText(p, titles).toLocaleLowerCase(locale()).includes(q);
+    return (
+      (p.caption ?? "").toLocaleLowerCase(locale()).includes(q) ||
+      searchText(p, titles).toLocaleLowerCase(locale()).includes(q) ||
+      (mediaNames.get(p.id) ?? "").toLocaleLowerCase(locale()).includes(q)
+    );
   });
   switch (view.sort) {
     case "newest":

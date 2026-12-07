@@ -1,0 +1,67 @@
+=== full-bf16
+MODULE dit.model bytes=4.79GB dtype=['torch.bfloat16']
+MODULE dit.text_encoder bytes=1.19GB dtype=['torch.bfloat16']
+MODULE dit.vae bytes=0.34GB dtype=['torch.float16']
+AFTER_LOAD cur=14.77 fp=16.52
+PHASE lm_generate 134.5s
+PHASE dit_diffusion 15.9s
+LATENTS nan=False inf=False std=0.9762
+PHASE vae_decode 22.8s
+TOTAL_GEN 174.3s
+PEAK load             cur=  7.42 drv=  9.51 fp= 10.03
+PEAK load_lm          cur= 14.77 drv= 15.67 fp= 19.61
+PEAK idle_after_load  cur= 14.77 drv= 15.62 fp= 16.52
+PEAK other            cur= 14.95 drv= 18.00 fp= 22.76
+PEAK lm_generate      cur= 16.69 drv= 18.10 fp= 22.52
+PEAK dit_diffusion    cur= 15.12 drv= 18.06 fp= 22.36
+PEAK vae_decode       cur= 15.20 drv= 18.10 fp= 22.81
+OUT <work>/out-bf16/full-bf16.wav
+=== dit-fp32-a
+MODULE dit.model bytes=9.58GB dtype=['torch.float32']
+MODULE dit.text_encoder bytes=2.38GB dtype=['torch.float32']
+MODULE dit.vae bytes=0.34GB dtype=['torch.float16']
+AFTER_LOAD cur=12.46 fp=13.73
+PHASE dit_diffusion 20.8s
+LATENTS nan=False inf=False std=0.9526
+PHASE vae_decode 15.9s
+TOTAL_GEN 38.0s
+PEAK load             cur= 12.46 drv= 13.29 fp= 13.73
+PEAK idle_after_load  cur= 12.46 drv= 13.29 fp= 13.73
+PEAK other            cur= 12.74 drv= 16.41 fp= 16.84
+PEAK dit_diffusion    cur= 13.85 drv= 16.47 fp= 16.84
+PEAK vae_decode       cur= 12.92 drv= 15.45 fp= 16.22
+OUT <work>/out-bf16/dit-fp32-a.wav
+=== dit-fp32-b
+MODULE dit.model bytes=9.58GB dtype=['torch.float32']
+MODULE dit.text_encoder bytes=2.38GB dtype=['torch.float32']
+MODULE dit.vae bytes=0.34GB dtype=['torch.float16']
+AFTER_LOAD cur=12.46 fp=13.73
+PHASE dit_diffusion 16.1s
+LATENTS nan=False inf=False std=0.9526
+PHASE vae_decode 13.9s
+TOTAL_GEN 31.3s
+PEAK load             cur= 12.46 drv= 13.29 fp= 13.97
+PEAK idle_after_load  cur= 12.46 drv= 13.29 fp= 13.73
+PEAK other            cur= 12.64 drv= 16.41 fp= 16.80
+PEAK dit_diffusion    cur= 13.85 drv= 16.48 fp= 16.80
+PEAK vae_decode       cur= 12.92 drv= 15.45 fp= 16.77
+OUT <work>/out-bf16/dit-fp32-b.wav
+=== dit-bf16
+MODULE dit.model bytes=4.79GB dtype=['torch.bfloat16']
+MODULE dit.text_encoder bytes=1.19GB dtype=['torch.bfloat16']
+MODULE dit.vae bytes=0.34GB dtype=['torch.float16']
+AFTER_LOAD cur=7.35 fp=9.95
+PHASE dit_diffusion 8.3s
+LATENTS nan=False inf=False std=0.9762
+PHASE vae_decode 15.3s
+TOTAL_GEN 24.2s
+PEAK load             cur=  7.35 drv=  9.51 fp= 10.04
+PEAK idle_after_load  cur=  7.35 drv=  9.51 fp=  9.95
+PEAK other            cur=  7.53 drv= 10.50 fp= 11.28
+PEAK dit_diffusion    cur=  7.70 drv= 10.56 fp= 10.90
+PEAK vae_decode       cur=  7.78 drv= 10.60 fp= 11.34
+OUT <work>/out-bf16/dit-bf16.wav
+LATENT_SNR fp32-a vs fp32-b: 253.4 dB
+LATENT_SNR fp32-a vs bf16:   3.0 dB
+
+[exited with code 0]

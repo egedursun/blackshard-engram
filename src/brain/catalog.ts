@@ -2,9 +2,9 @@ export const BRAIN_META = {
   nv: 47616,
   nf: 95160,
   nfShell: 66960,
-  ncat: 19,
+  ncat: 21,
   dens: 627.69,
-  areas: [168.41, 61.59, 111.51, 32.82, 69.33, 34.58, 162.55, 106.09, 165.39, 95.64, 130.19, 166.83, 66.191, 105.62, 40.39, 294.78, 84.27, 68.14, 33.899],
+  areas: [132.994, 61.755, 113.476, 18.75, 72.036, 35.482, 129.787, 105.471, 173.27, 102.692, 129.171, 167.702, 67.075, 106.939, 40.881, 293.356, 89.051, 68.085, 31.061, 31.728, 27.485],
 } as const;
 
 export type RegionKey =
@@ -15,6 +15,8 @@ export type RegionKey =
   | "face"
   | "body"
   | "photos"
+  | "videos"
+  | "audio"
   | "people"
   | "C01"
   | "C02"
@@ -44,6 +46,8 @@ export const REGIONS: Region[] = [
   { key: "face", group: "life", color: "#f472b6", cats: [5], units: 1 },
   { key: "body", group: "life", color: "#2dd4bf", cats: [6], units: 1 },
   { key: "photos", group: "life", color: "#4f7cff", cats: [7], units: 1000 },
+  { key: "videos", group: "life", color: "#ffd60a", cats: [20], units: 1000 },
+  { key: "audio", group: "life", color: "#7c4dff", cats: [21], units: 1000 },
   { key: "people", group: "life", color: "#64e949", cats: [19], units: 1000 },
   { key: "C01", group: "questions", color: "#d9b38c", cats: [8], units: 187 },
   { key: "C02", group: "questions", color: "#ef4444", cats: [9], units: 189 },
@@ -83,6 +87,8 @@ export const LIFE_CAPS = {
   writingWords: 2_000_000,
   memories: 5_000,
   photos: 5_000,
+  videos: 30,
+  audio: 100,
   people: 200,
   anecdotes: 200,
 };

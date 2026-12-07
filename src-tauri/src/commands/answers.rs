@@ -189,10 +189,13 @@ pub async fn remove_answer_audio(state: State<'_, AppState>, question_id: String
             let conn = tenant.conn()?;
             let row = db::get_answer(&conn, &question_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.answer.not_found")))?;
             if row.raw_text.is_none() {
-                let photos = db::delete_photos_for_owner(&conn, "answer", &question_id)?;
-                let previous = db::delete_answer(&conn, &question_id)?;
+                let (photos, media, previous) = db::atomically(&conn, || {
+                    let photos = db::delete_photos_for_owner(&conn, "answer", &question_id)?;
+                    let media = db::delete_media_for_owner(&conn, "answer", &question_id)?;
+                    Ok((photos, media, db::delete_answer(&conn, &question_id)?))
+                })?;
                 drop(conn);
-                remove_entry_files(&tenant, previous, photos);
+                remove_entry_files(&tenant, previous, photos, media);
                 return Ok(None);
             }
             let previous = db::clear_audio(&conn, &question_id, now_ms())?;
@@ -212,12 +215,15 @@ pub async fn delete_answer(state: State<'_, AppState>, question_id: String) -> A
         let tenant = state.active_data()?;
         validate_question_id(&question_id)?;
         blocking(move || {
-            let (previous, photos) = {
+            let (previous, photos, media) = {
                 let conn = tenant.conn()?;
-                let photos = db::delete_photos_for_owner(&conn, "answer", &question_id)?;
-                (db::delete_answer(&conn, &question_id)?, photos)
+                db::atomically(&conn, || {
+                    let photos = db::delete_photos_for_owner(&conn, "answer", &question_id)?;
+                    let media = db::delete_media_for_owner(&conn, "answer", &question_id)?;
+                    Ok((db::delete_answer(&conn, &question_id)?, photos, media))
+                })?
             };
-            remove_entry_files(&tenant, previous, photos);
+            remove_entry_files(&tenant, previous, photos, media);
             Ok(())
         })
         .await

@@ -47,6 +47,7 @@ pub struct UserData {
     pub profile_id: String,
     pub recordings_dir: PathBuf,
     pub photos_dir: PathBuf,
+    pub media_dir: PathBuf,
     pub voice_dir: PathBuf,
     pub face_dir: PathBuf,
     pub body_dir: PathBuf,
@@ -65,6 +66,8 @@ impl UserData {
         let photos_dir = root.join("photos");
         fs::create_dir_all(&recordings_dir)?;
         fs::create_dir_all(&photos_dir)?;
+        let media_dir = root.join("media");
+        fs::create_dir_all(&media_dir)?;
         let voice_dir = root.join("voice");
         fs::create_dir_all(voice_dir.join("samples"))?;
         let face_dir = root.join("face");
@@ -78,6 +81,7 @@ impl UserData {
             profile_id: profile_id.to_string(),
             recordings_dir,
             photos_dir,
+            media_dir,
             voice_dir,
             face_dir,
             body_dir,
@@ -107,6 +111,21 @@ impl UserData {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().into_owned();
             if !known.contains(&name) {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+        Ok(())
+    }
+
+    pub fn sweep_orphan_media(&self) -> AppResult<()> {
+        let known: HashSet<String> = {
+            let conn = self.conn()?;
+            db::list_media_file_names(&conn)?.into_iter().collect()
+        };
+        for entry in fs::read_dir(&self.media_dir)? {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.path().is_file() && !known.contains(&name) && !crate::media::is_importing(&name) {
                 let _ = fs::remove_file(entry.path());
             }
         }

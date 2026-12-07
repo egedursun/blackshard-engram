@@ -5,7 +5,7 @@ import { api, fileUrl, toBackendError, type Experience, type ExperienceDetail, t
 import { durationLabel, etaLabel, experienceDate, experienceTime, experienceWeekday, progressPercent, stageLabel, todayIso, wordsLabel } from "@/lib/experiences";
 import { formatClock } from "@/lib/format";
 import { t } from "@/i18n";
-import { PhotosSection } from "@/components/photos-section";
+import { AttachmentsSection } from "@/components/attachments-section";
 import { Dialogue } from "@/components/experience/dialogue";
 import { ExperiencePlayer, type PlayerHandle } from "@/components/experience/player";
 import { Speakers } from "@/components/experience/speakers";
@@ -155,7 +155,8 @@ export function ExperienceView({
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (e.key !== " " || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (target && (target.closest("input, textarea, select, button, [role=slider], [contenteditable=true]") || target.isContentEditable)) return;
+      if (target && (target.closest("input, textarea, select, button, video, audio, [role=slider], [contenteditable=true]") || target.isContentEditable)) return;
+      if (document.querySelector('[aria-modal="true"], [role="dialog"], [role="alertdialog"]')) return;
       e.preventDefault();
       player.current?.toggle();
     };
@@ -262,7 +263,7 @@ export function ExperienceView({
 
       {!(experience.status === "failed" && segments.length === 0) && <Dialogue experience={experience} segments={segments} loading={!detail} processing={processing} activeSeq={activeSeq} playing={playing} onSeek={audible ? seek : null} onChanged={patchSegment} onReload={load} />}
 
-      <PhotosSection owner={{ kind: "experience", key: listed.id }} photos={owned} hasOwner emptyHint={t.experiences.view.photosHint} onAdded={onPhotoAdded} onUpdated={onPhotoUpdated} onRemoved={onPhotoRemoved} />
+      <AttachmentsSection owner={{ kind: "experience", key: listed.id }} photos={owned} hasOwner onAdded={onPhotoAdded} onUpdated={onPhotoUpdated} onRemoved={onPhotoRemoved} />
 
       <AlertDialog open={confirmDelete} onOpenChange={(o) => !deleting && setConfirmDelete(o)}>
         <AlertDialogContent>

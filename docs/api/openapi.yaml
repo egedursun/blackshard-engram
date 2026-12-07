@@ -22,6 +22,8 @@ tags:
     description: Recordings, transcription and text for interview answers and dated memories.
   - name: Photos
     description: Photos attached to entries and standalone photo memories.
+  - name: Video and audio
+    description: Video and audio attachments of answers, memories, anecdotes, writings and experiences, and standalone video and audio memories. They are only kept, never processed.
   - name: Writings
     description: Letters, messages, posts, notes and other written texts, including file import.
   - name: Voice clone
@@ -1408,6 +1410,239 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/Photo"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/attachments_add":
+    post:
+      tags:
+        - Video and audio
+      operationId: attachments_add
+      summary: Add attachments
+      x-client-method: api.addAttachments
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                ownerKind:
+                  type: string
+                  enum:
+                    - answer
+                    - memory
+                    - writing
+                    - experience
+                    - anecdote
+                ownerKey:
+                  type: string
+              required:
+                - ownerKind
+                - ownerKey
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AttachmentsAdded"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/media_add_standalone":
+    post:
+      tags:
+        - Video and audio
+      operationId: media_add_standalone
+      summary: Add standalone media
+      x-client-method: api.addStandaloneMedia
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                items:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/StandaloneMediaItem"
+              required:
+                - token
+                - items
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AttachmentsAdded"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/media_delete":
+    post:
+      tags:
+        - Video and audio
+      operationId: media_delete
+      summary: Delete media
+      x-client-method: api.deleteMedia
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                mediaId:
+                  type: string
+              required:
+                - mediaId
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/media_list":
+    post:
+      tags:
+        - Video and audio
+      operationId: media_list
+      summary: List media
+      x-client-method: api.listMedia
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MediaItem"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/media_pick":
+    post:
+      tags:
+        - Video and audio
+      operationId: media_pick
+      summary: Pick media
+      x-client-method: api.pickMedia
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - video
+                    - audio
+              required:
+                - kind
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/MediaPicked"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/media_update_caption":
+    post:
+      tags:
+        - Video and audio
+      operationId: media_update_caption
+      summary: Update media caption
+      x-client-method: api.updateMediaCaption
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                mediaId:
+                  type: string
+                caption:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - mediaId
+                - caption
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/MediaItem"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/media_update_date":
+    post:
+      tags:
+        - Video and audio
+      operationId: media_update_date
+      summary: Update media date
+      x-client-method: api.updateMediaDate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                mediaId:
+                  type: string
+                takenOn:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - mediaId
+                - takenOn
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/MediaItem"
         default:
           description: The command failed.
           content:
@@ -7870,6 +8105,25 @@ components:
         - version
         - content
         - versions
+    AttachmentsAdded:
+      type: object
+      properties:
+        photos:
+          type: array
+          items:
+            $ref: "#/components/schemas/Photo"
+        media:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaItem"
+        rejected:
+          type: array
+          items:
+            $ref: "#/components/schemas/RejectedFile"
+      required:
+        - photos
+        - media
+        - rejected
     AutomationStats:
       type: object
       properties:
@@ -8700,6 +8954,10 @@ components:
           type: number
         anecdotes:
           type: number
+        videos:
+          type: number
+        audios:
+          type: number
         voice:
           type: boolean
         face:
@@ -8814,8 +9072,8 @@ components:
         source:
           type: string
           enum:
-            - text
             - audio
+            - text
         sourceName:
           type:
             - string
@@ -9249,6 +9507,101 @@ components:
         - report
         - startedAt
         - finishedAt
+    MediaCandidate:
+      type: object
+      properties:
+        index:
+          type: number
+        name:
+          type: string
+        kind:
+          type:
+            - string
+            - "null"
+          enum:
+            - video
+            - audio
+        byteSize:
+          type: number
+        error:
+          type:
+            - string
+            - "null"
+      required:
+        - index
+        - name
+        - kind
+        - byteSize
+        - error
+    MediaItem:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - video
+            - audio
+        ownerKind:
+          type: string
+          enum:
+            - answer
+            - memory
+            - writing
+            - standalone
+            - experience
+            - anecdote
+        ownerKey:
+          type: string
+        path:
+          type: string
+        originalName:
+          type: string
+        mime:
+          type: string
+        byteSize:
+          type: number
+        caption:
+          type:
+            - string
+            - "null"
+        position:
+          type: number
+        takenOn:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+      required:
+        - id
+        - kind
+        - ownerKind
+        - ownerKey
+        - path
+        - originalName
+        - mime
+        - byteSize
+        - caption
+        - position
+        - takenOn
+        - createdAt
+        - updatedAt
+    MediaPicked:
+      type: object
+      properties:
+        token:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaCandidate"
+      required:
+        - token
+        - candidates
     MemoryDto:
       type: object
       properties:
@@ -9706,8 +10059,8 @@ components:
         kind:
           type: string
           enum:
-            - text
             - audio
+            - text
         date:
           type:
             - string
@@ -9948,6 +10301,16 @@ components:
       required:
         - choices
         - other
+    RejectedFile:
+      type: object
+      properties:
+        name:
+          type: string
+        reason:
+          type: string
+      required:
+        - name
+        - reason
     RewindPreview:
       type: object
       properties:
@@ -10258,6 +10621,23 @@ components:
         - job
         - output
         - offset
+    StandaloneMediaItem:
+      type: object
+      properties:
+        index:
+          type: number
+        caption:
+          type:
+            - string
+            - "null"
+        takenOn:
+          type:
+            - string
+            - "null"
+      required:
+        - index
+        - caption
+        - takenOn
     SynthesisSegment:
       type: object
       properties:

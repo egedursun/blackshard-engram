@@ -1,0 +1,10 @@
+SAVED_LATENTS (1, 64, 3750) torch.float16
+RESULT True ['<work>/out-lat/3948d1db-47e9-2295-7cd3-4795e843b6ab.wav']
+RESULT mode=192 latent=[1,64,3750] out=(1, 2, 7200000) secs=31.8 base_fp=5.03 peak_fp=21.59 delta=16.56 mlx_peak=5.53477584
+WROTE ~/Desktop/muzik-deneyi/kare-karsilastirma/mlx-192.mp3
+RESULT mode=256 latent=[1,64,3750] out=(1, 2, 7200000) secs=18.5 base_fp=5.04 peak_fp=18.89 delta=13.85 mlx_peak=6.403258912
+WROTE ~/Desktop/muzik-deneyi/kare-karsilastirma/mlx-256.mp3
+RESULT mode=torch latent=[1,64,3750] out=(1, 2, 7200000) secs=11.6 base_fp=5.05 peak_fp=5.05 delta=-0.00 mlx_peak=None
+WROTE ~/Desktop/muzik-deneyi/kare-karsilastirma/pytorch-32.mp3
+
+[exited with code 0]

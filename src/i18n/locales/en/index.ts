@@ -20,6 +20,7 @@ import { voice } from "./voice";
 import { face } from "./face";
 import { body } from "./body";
 import { people } from "./people";
+import { attachments } from "./attachments";
 import { about } from "./about";
 
 export const en: Messages = {
@@ -44,5 +45,6 @@ export const en: Messages = {
   face,
   body,
   people,
+  attachments,
   about,
 };

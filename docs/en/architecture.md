@@ -92,9 +92,13 @@ src-tauri/src/
 ├── vcard.rs            Reading contacts files with calcard
 ├── writing.rs          Writings and file text extraction (extract.rs)
 ├── photo.rs            Photo storage and validation
+├── media.rs            Video and audio attachments: checking, copying and removing them
 ├── audio.rs, transcribe.rs, model.rs    Audio helpers, Whisper and its model download
 ├── voice.rs, tts_engine.rs              Voice model, voice sample and the audio8 worker
 ├── face.rs             Face engine installation and the face worker
+├── body.rs             Body engine installation, the eight body photos and the body worker
+├── pyengine.rs         The shared runner for the face and body engines' Python sidecars
+├── external.rs         Notices when another process, such as a seed, writes the user's database
 ├── experience/         Conversation import, transcription, speaker separation, people
 ├── search/             OpenSearch install and lifecycle, indexing (text, photos, people), photo and people search, MCP bridge
 ├── vision/             Photo captioning (llama-server) and image embeddings (SigLIP 2)
@@ -110,7 +114,7 @@ src-tauri/src/
 
 ### Lifecycle
 
-1. **Launch.** `AppState::open` opens `profiles.db`, sweeps temporary engram folders and starts background threads (search service, experience worker, Whisper idle reaper).
+1. **Launch.** `AppState::open` opens `profiles.db`, sweeps temporary engram folders and starts background threads (search service, experience worker, Whisper idle reaper, and a watcher that checks the signed-in user's database every 1.5 seconds with `PRAGMA data_version` and, when another process has written to it, tells the interface to reload its data with `data://external`).
 2. **Sign-in.** The user's password unlocks their vault. `UserData` opens the user's folder and database, migrations run, orphaned files are swept, the active language is set from the profile, and the search service is told about the new user so it can sync their index.
 3. **Work.** Commands run blocking work on Tauri's blocking pool, never on the async runtime. Long jobs report progress through events.
 4. **Sign-out or user switch.** Running chat turns, logins, tool servers and the experience worker are stopped, and the active user is cleared.

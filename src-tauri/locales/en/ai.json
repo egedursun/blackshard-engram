@@ -71,7 +71,9 @@
     "artifact_edited": "(The person changed {titles} themselves since your last reply. Read it again with artifact_view before changing it, and keep their changes.)",
     "trigger": "(This message was sent by «{name}», a trigger the person set up; they may not be here right now and will see your reply later.)",
     "trigger_event": "(This message was sent by «{name}», a trigger the person set up, because of this event:\n{event}\nThey may not be here right now and will see your reply later.)",
-    "silent": "(You didn't answer this message; you stayed silent.)"
+    "silent": "(You didn't answer this message; you stayed silent.)",
+    "video_file": "(Attached video “{name}”, {size}, saved at {path})",
+    "audio_file": "(Attached audio “{name}”, {size}, saved at {path})"
   },
   "search": {
     "language": "English",

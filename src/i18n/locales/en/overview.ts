@@ -59,9 +59,11 @@ export const overview: Messages["overview"] = {
   },
   gallery: {
     title: "Gallery",
-    description: "Your latest photos and photo memories. Click a photo to open what it's attached to.",
+    description: "Your latest photos, videos and recordings. Click one to open what it's attached to.",
     link: "Gallery",
-    empty: "No photos yet. Add photo memories in the Gallery, or attach photos to your answers, memories and writings.",
+    empty: "No photos, videos or recordings yet. Add photo, video or audio memories in the Gallery, or use the Attachments of your records.",
+    videos: "Videos",
+    audio: "Audio",
   },
   photoKinds: {
     standalone: "Photo memory",

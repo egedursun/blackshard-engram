@@ -35,6 +35,7 @@ import { RecentCard } from "./overview/recent-card";
 import { SectionLink } from "./overview/section-link";
 import { usePhotoStats, useTotals, useWritingStats } from "./overview/use-overview-stats";
 import { WritingsCard } from "./overview/writings-card";
+import { showInGallery, type MediaTab } from "@/pages/gallery/gallery-view";
 
 interface Props {
   profileId: string;
@@ -120,10 +121,13 @@ export function OverviewPage({
     [answers],
   );
 
-  function openPhoto(photo: Photo) {
+  function openPhoto(photo: Photo, media: MediaTab = "photos") {
     if (photo.ownerKind === "answer") onOpenQuestion(photo.ownerKey);
     else if (photo.ownerKind === "memory") onOpenMemory(photo.ownerKey);
-    else if (photo.ownerKind === "standalone") onNavigate("gallery");
+    else if (photo.ownerKind === "standalone") {
+      showInGallery(profileId, media);
+      onNavigate("gallery");
+    }
     else if (photo.ownerKind === "experience") onOpenExperience(photo.ownerKey);
     else if (photo.ownerKind === "writing") onOpenWriting(photo.ownerKey);
     else if (photo.ownerKind === "person") onOpenPerson(photo.ownerKey);

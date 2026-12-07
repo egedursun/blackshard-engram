@@ -68,6 +68,7 @@ Messages are translated into the active language on the Rust side. The client tu
 | `search://status` | `SearchStatus` | The memory index changed state or finished syncing. |
 | `tools://changed` | none | Tool servers changed state. |
 | `brain://changed` | none | Something that affects the brain statistics changed. |
+| `data://external` | none | Another process, such as a development seed, wrote to the signed-in user's database; the interface reloads its data. |
 | `engram://progress` | `EngramProgress` | An engram export or import advanced. |
 | `engrave://status` | `EngraveStatus` | Engrave started, advanced, paused, finished or was cancelled. |
 

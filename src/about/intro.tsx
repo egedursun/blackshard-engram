@@ -1,4 +1,4 @@
-import { AudioLines, Brain, BookHeart, HardDrive, Heart, Images, KeyRound, Lightbulb, MessageCircleHeart, Mic, ScanFace, ScrollText, ShieldAlert, Waves, Infinity as InfinityIcon } from "lucide-react";
+import { AudioLines, Brain, BookHeart, HardDrive, Heart, Images, KeyRound, Lightbulb, MessageCircleHeart, Mic, ScanFace, ScrollText, ShieldAlert, Waves, Infinity as InfinityIcon, PersonStanding, Contact } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -21,12 +21,14 @@ const CHAPTERS = [
 const FACETS = [
   { key: "voice", icon: AudioLines },
   { key: "face", icon: ScanFace },
+  { key: "body", icon: PersonStanding },
   { key: "thinking", icon: Lightbulb },
   { key: "feeling", icon: Heart },
   { key: "memories", icon: BookHeart },
   { key: "experiences", icon: Waves },
   { key: "writings", icon: ScrollText },
   { key: "sights", icon: Images },
+  { key: "people", icon: Contact },
 ] as const;
 
 const FLOW = [

@@ -19,6 +19,7 @@ import { voice } from "./voice";
 import { face } from "./face";
 import { body } from "./body";
 import { people } from "./people";
+import { attachments } from "./attachments";
 import { about } from "./about";
 
 export const tr = {
@@ -43,6 +44,7 @@ export const tr = {
   face,
   body,
   people,
+  attachments,
   about,
 };
 

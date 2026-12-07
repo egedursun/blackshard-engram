@@ -18,6 +18,7 @@ com.blackshard.desktop/
 │       ├── blackshard.db      Kullanıcının veritabanı
 │       ├── recordings/        Sesli cevaplar, anılar ve içe aktarılan konuşmalar (WAV ve özgün dosyalar)
 │       ├── photos/            Rastgele adlarla saklanan fotoğraflar
+│       ├── media/             Olduğu gibi kopyalanıp rastgele adlarla saklanan video ve ses ekleri
 │       ├── voice/             Ses örneği ve üretilen klipler (voice/samples)
 │       ├── face/              Yüz klonu paketi ve yüz animasyon izleri (face/expressions)
 │       ├── body/              Beden klonu: sekiz orijinal fotoğraf (body/photos) ve iskeletli model (body/model)
@@ -64,6 +65,7 @@ WAL günlüklü, `synchronous=FULL`, yabancı anahtarları açık ve `trusted_sc
 | `anecdotes` | Her anekdot için bir satır: başka birinin kullanıcı hakkında hatırladığı, kendi sözleriyle anlattığı bir şey. `memories` ile aynı ses, metin ve tarih sütunları; doğum tarihi değişince onlarla birlikte yeniden hesaplanır. Anekdotlar anılardan ayrı tutulur; böylece ikiz başkasının anısını hiçbir zaman kendi anısı sanmaz. |
 | `anecdote_tellers` | Her anekdotu kimin anlattığı: `person_id` ve adının bir kopyası (`name`). Kişi silinirse `person_id` boşalır, ad kalır. |
 | `photos` | `id`, `owner_kind` (`answer`, `memory`, `writing`, `experience`, `standalone`, `person`, `anecdote`), `owner_key`, `file_name`, `mime`, `byte_size`, `caption`, `position`, `taken_on`. Bir kişinin en fazla bir fotoğrafı olur. |
+| `media` | Video ve ses ekleri: `id`, `kind` (`video`, `audio`), `owner_kind` (`answer`, `memory`, `anecdote`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `original_name`, `mime`, `byte_size`, isteğe bağlı `caption`, `position` ve tek başına video ve sesli anılar için `taken_on`. Yalnızca saklanırlar: metne dönüştürülmez, açıklanmaz, dizinlenmezler. Bir kayıtta en fazla beş video ve beş ses kaydı olur ve kayıtla birlikte silinirler. |
 
 Kullanıcının gördüğü metin, varsa `edited_text`, yoksa `raw_text` olur. Arayüzdeki durum sütunlardan çıkar: ne ses ne metin varsa "Cevapsız", metinsiz ses varsa "Kayıt yapıldı", herhangi bir metin varsa "Kaydedildi" gösterilir.
 

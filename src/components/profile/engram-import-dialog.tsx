@@ -27,6 +27,8 @@ function PreviewCard({ preview }: { preview: EngramPreview }) {
     [formatInteger(s.writings), p.writings(s.writings)],
     [formatInteger(s.experiences), p.experiences(s.experiences)],
     [formatInteger(s.photos), p.photos(s.photos)],
+    [formatInteger(s.videos ?? 0), p.videos(s.videos ?? 0)],
+    [formatInteger(s.audios ?? 0), p.audios(s.audios ?? 0)],
     [formatInteger(s.people ?? 0), p.people(s.people ?? 0)],
     [formatInteger(s.anecdotes ?? 0), p.anecdotes(s.anecdotes ?? 0)],
     [formatInteger(s.chats), p.chats(s.chats)],

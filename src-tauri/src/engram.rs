@@ -51,6 +51,10 @@ pub struct Stats {
     pub people: i64,
     #[serde(default)]
     pub anecdotes: i64,
+    #[serde(default)]
+    pub videos: i64,
+    #[serde(default)]
+    pub audios: i64,
     pub voice: bool,
     pub face: bool,
     #[serde(default)]
@@ -455,6 +459,8 @@ fn stats_of(conn: &Connection, bytes: u64, files: u64) -> AppResult<Stats> {
         chats: count("SELECT COUNT(*) FROM chat_sessions")?,
         people: count("SELECT COUNT(*) FROM people")?,
         anecdotes: count("SELECT COUNT(*) FROM anecdotes")?,
+        videos: count("SELECT COUNT(*) FROM media WHERE kind = 'video'")?,
+        audios: count("SELECT COUNT(*) FROM media WHERE kind = 'audio'")?,
         voice: count("SELECT COUNT(*) FROM voice_clone")? > 0,
         face: count("SELECT COUNT(*) FROM face_clone")? > 0,
         body: count("SELECT COUNT(*) FROM body_clone")? > 0,
@@ -924,7 +930,7 @@ mod tests {
             birth_date: None,
             created_at: 1,
             credentials: SealedHex { kdf: crate::vault::KDF.into(), salt: String::new(), nonce: String::new(), wrapped: String::new() },
-            stats: Stats { answers: 0, memories: 0, writings: 0, experiences: 0, photos: 0, chats: 0, people: 0, anecdotes: 0, voice: false, face: false, body: false, bytes: 8, files: 1 },
+            stats: Stats { answers: 0, memories: 0, writings: 0, experiences: 0, photos: 0, chats: 0, people: 0, anecdotes: 0, videos: 0, audios: 0, voice: false, face: false, body: false, bytes: 8, files: 1 },
             language: None,
         };
         let file = dir.join("evil.blackshard");

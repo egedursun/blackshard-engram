@@ -8,6 +8,7 @@ const PHOTO = {
   sea: new URL("./preview-assets/sea.png", import.meta.url).href,
 };
 import { NOT_HANDLED, peoplePreview, peoplePreviewStats } from "./preview-people";
+import { NOT_MEDIA, attachToFirst, mediaCounts, mediaPreview } from "./preview-media";
 import { APP_VERSION } from "@/lib/version";
 import type { AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
 import { ALL_QUESTIONS } from "@/lib/questions";
@@ -835,6 +836,9 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
   await new Promise((r) => setTimeout(r, 120));
   const people = peoplePreview(cmd, args, (id, when, at) => memoryShell(id, when, at, active?.birthDate ?? undefined), { get: () => previewPhotos, set: (next) => (previewPhotos = next) });
   if (people !== NOT_HANDLED) return people;
+  attachToFirst(Object.keys(memories)[0]);
+  const media = mediaPreview(cmd, args);
+  if (media !== NOT_MEDIA) return media;
   switch (cmd) {
     case "list_profiles":
       return profiles;
@@ -971,6 +975,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         writingWords: writings.reduce((n, w) => n + w.wordCount, 0),
         memories: Object.keys(memories).length,
         photos: previewPhotos.filter((p) => p.ownerKind !== "person" && p.ownerKind !== "anecdote").length,
+        ...mediaCounts(),
         ...peoplePreviewStats(),
         voice: voiceClone !== null,
         face: faceClone !== null,

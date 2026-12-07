@@ -86,6 +86,12 @@ BS_DATA_DIR=/tmp/bs cargo test --lib persona_seed -- --ignored   # başka bir kl
 
 Seed, hiçbir şey yazmadan önce her cevabı soru setiyle karşılaştırır; yeniden çalıştırıldığında yalnızca eksik cevapları ve anıları ekler, geri kalan her şeyi korur (baştan başlamak için kullanıcıyı uygulamadan sil). macOS ve Linux'ta geliştirme klasöründe henüz model yoksa, kurulu kopyanın modelleri yazma anında kopyalanan bir klonla aktarılır; böylece hiçbir şey iki kez indirilmez ve dosya sistemi destekliyorsa ek disk alanı kullanılmaz.
 
+Personanın hayatındaki kişiler ve onların onun hakkında anlattığı anekdotlar (`examples/personas/001/people.json`), persona oluştuktan sonra ikinci bir seed ile yüklenir. O da yalnızca eksik olanı ekler. Çalışan uygulama yazmayı fark eder ve verilerini kendiliğinden yeniden yükler.
+
+```bash
+cargo test --lib seed_persona_001_people -- --ignored
+```
+
 ## API belgeleri
 
 IPC şartnamesi üretilir, asla elle düzenlenmez. Bir komut ekledikten ya da değiştirdikten sonra `npm run docs:api` çalıştırın ve güncellenen `docs/api/openapi.yaml` dosyasını işleyin. Bkz. [IPC API](ipc-api.md#yeni-bir-komut-eklemek).

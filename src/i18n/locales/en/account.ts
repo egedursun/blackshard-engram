@@ -146,7 +146,7 @@ export const account: Messages["account"] = {
   danger: {
     title: "Danger zone",
     description:
-      "Deleting this user permanently removes all recordings, transcripts, memories, writings, photos, chats, the voice and face clones and API keys from this computer. This can't be undone.",
+      "Deleting this user permanently removes all recordings, transcripts, memories, writings, photos, video and audio attachments, chats, the voice and face clones and API keys from this computer. This can't be undone.",
     deleteUser: "Delete user",
   },
 };

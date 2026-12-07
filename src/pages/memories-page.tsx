@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, ImagePlus, Plus, RotateCcw } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, RotateCcw } from "lucide-react";
 
 import { api, type MemoryDto, type Photo, type Profile } from "@/lib/api";
 import { memoryAdapter } from "@/lib/entries";
@@ -22,9 +22,6 @@ import { SplitPage } from "@/components/layout/page";
 import { SearchField } from "@/components/ui/search-field";
 import { usePaged } from "@/lib/use-paged";
 import { Pagination } from "@/components/ui/pagination";
-import { PhotoLightbox } from "@/components/photo-lightbox";
-import { PhotoImage } from "@/components/photo-image";
-import { AddPhotoMemoriesDialog } from "@/components/add-photo-memories-dialog";
 
 import { isIsoDate, lifeYear, parseDay, useToday } from "./memories/dates";
 import { MemoryList } from "./memories/memory-list";
@@ -34,7 +31,6 @@ type SortKey = "newest" | "oldest";
 const SORT_KEYS: SortKey[] = ["newest", "oldest"];
 const sorts = (): { key: SortKey; label: string }[] => SORT_KEYS.map((key) => ({ key, label: t.memories.sorts[key] }));
 const NEW = "new";
-const PERIOD_PHOTO_LIMIT = 24;
 
 interface ViewState {
   query: string;
@@ -171,16 +167,6 @@ export function MemoriesPage({
   }
 
   const entryPhotos = useMemo(() => photos.filter((p) => p.ownerKind === "memory" && p.ownerKey === editorId), [photos, editorId]);
-  const periodPhotos = useMemo(
-    () =>
-      photos
-        .filter((p) => p.ownerKind === "standalone" && p.takenOn !== null && p.takenOn >= span.from && p.takenOn <= span.to)
-        .sort((a, b) => (a.takenOn ?? "").localeCompare(b.takenOn ?? "") || a.createdAt - b.createdAt),
-    [photos, span.from, span.to],
-  );
-  const shownPhotos = periodPhotos.slice(0, PERIOD_PHOTO_LIMIT);
-  const [addingPhotos, setAddingPhotos] = useState(false);
-  const [photoIndex, setPhotoIndex] = useState<number | null>(null);
 
   const filtered = useMemo(() => {
     const q = view.query.trim().toLocaleLowerCase(locale());
@@ -412,56 +398,10 @@ export function MemoriesPage({
             labels={t.memories.entry}
           />
         )}
-        <Section
-          title={exact ? t.memories.page.photoMemoriesTitle : t.memories.page.periodPhotoMemoriesTitle}
-          description={exact ? t.memories.page.photoMemoriesDescription : t.memories.page.periodPhotoMemoriesDescription}
-          actions={
-            <Button variant="outline" size="sm" onClick={() => setAddingPhotos(true)} disabled={busy}>
-              <ImagePlus /> {t.memories.page.addPhotoMemory}
-            </Button>
-          }
-        >
-          {periodPhotos.length === 0 ? (
-            <Text variant="small">{exact ? t.memories.page.noPhotoMemories : t.memories.page.noPeriodPhotoMemories}</Text>
-          ) : (
-            <div className="space-y-3">
-              <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-                {shownPhotos.map((p, i) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      onClick={() => setPhotoIndex(i)}
-                      title={p.caption ?? t.memories.page.noCaption}
-                      className="group block aspect-square w-full cursor-pointer overflow-hidden rounded-xl ring-1 ring-inset ring-border/70 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <PhotoImage photo={p} className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {periodPhotos.length > shownPhotos.length && (
-                <Text variant="caption">{t.memories.page.morePhotoMemories(periodPhotos.length - shownPhotos.length)}</Text>
-              )}
-            </div>
-          )}
-        </Section>
       </div>
       {birthDate && (
         <WhenDialog open={editingWhen} onOpenChange={setEditingWhen} value={when} birthDate={birthDate} today={today} onSubmit={applyWhen} />
       )}
-      <PhotoLightbox
-        photos={shownPhotos}
-        index={photoIndex}
-        onIndexChange={setPhotoIndex}
-        onClose={() => setPhotoIndex(null)}
-        birthDate={birthDate}
-        onPhotoUpdated={onPhotoUpdated}
-        onPhotoRemoved={(id: string) => {
-          onPhotoRemoved(id);
-          setPhotoIndex((i) => (i === null || shownPhotos.length <= 1 ? null : Math.min(i, shownPhotos.length - 2)));
-        }}
-      />
-      <AddPhotoMemoriesDialog open={addingPhotos} onOpenChange={setAddingPhotos} birthDate={birthDate} defaultDate={span.from} onAdded={onPhotoAdded} />
     </SplitPage>
   );
 }

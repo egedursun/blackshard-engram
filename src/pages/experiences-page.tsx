@@ -23,6 +23,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
+import { useMedia } from "@/lib/media-context";
 
 
 type SortKey = "newest" | "oldest" | "added" | "longest";
@@ -99,6 +100,7 @@ interface Props {
 
 export function ExperiencesPage({ profile, model, modelDownload, photos, initialId, onPhotoAdded, onPhotoUpdated, onPhotoRemoved }: Props) {
   const state = useExperiences();
+  const mediaStore = useMedia();
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const items = useMemo(() => (state.items ?? []).filter((e) => !removed.has(e.id)), [state.items, removed]);
   const listRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profile.id}.experiences`);
@@ -210,6 +212,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
     const index = filtered.findIndex((e) => e.id === id);
     const next = filtered[index + 1] ?? filtered[index - 1];
     setRemoved((prev) => new Set(prev).add(id));
+    mediaStore.removeOwner("experience", id);
     setSelectedId(next?.id ?? "");
     void refresh();
   }

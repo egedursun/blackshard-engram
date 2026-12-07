@@ -9,13 +9,14 @@ import type { EntryAdapter, EntryRecord } from "@/lib/entries";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/typography";
-import { PhotosSection } from "@/components/photos-section";
+import { AttachmentsSection } from "@/components/attachments-section";
 
 import { AudioSection, type Phase } from "./audio-section";
 import { readEntryDraft, writeEntryDraft } from "./drafts";
 import { EntryConfirm, type ConfirmKind } from "./entry-confirm";
 import { TextSection } from "./text-section";
 import { useRecorder } from "./use-recorder";
+import { useMedia } from "@/lib/media-context";
 
 interface EntryLabels {
   audioTitle: string;
@@ -80,6 +81,7 @@ export function EntryEditor<T extends EntryRecord>({
   labels,
 }: Props<T>) {
   const savedText = textOf(entry);
+  const mediaStore = useMedia();
   const [restored] = useState(() => {
     const stored = readEntryDraft(draftKey);
     return stored !== null && stored !== savedText ? stored : null;
@@ -330,6 +332,7 @@ export function EntryEditor<T extends EntryRecord>({
       const result = await adapter.removeAudio();
       if (result === null) {
         photos.forEach((p) => onPhotoRemoved(p.id));
+        mediaStore.removeOwner(owner.kind as "answer" | "memory" | "anecdote", owner.key);
         onChange(null);
         setDraft("");
       } else {
@@ -350,6 +353,7 @@ export function EntryEditor<T extends EntryRecord>({
     try {
       await adapter.remove();
       photos.forEach((p) => onPhotoRemoved(p.id));
+      mediaStore.removeOwner(owner.kind as "answer" | "memory" | "anecdote", owner.key);
       onChange(null);
       setDraft("");
       setPending(null);
@@ -455,7 +459,7 @@ export function EntryEditor<T extends EntryRecord>({
         importing={readingDocument}
       />
 
-      <PhotosSection
+      <AttachmentsSection
         owner={owner}
         emptyHint={labels.photosHint}
         photos={photos}

@@ -259,6 +259,7 @@ pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, ses
         let dir = chat::chat_dir(&tenant);
         tauri::async_runtime::spawn(chat::engine::forget(engines, chat::transcript_dirs(&tenant)));
         chat::clear_staging(&tenant, Some(&session_id));
+        chat::remove_media(&tenant, &session_id);
         let _ = fs::remove_dir_all(dir.join("audio").join(&session_id));
         Ok(())
     })

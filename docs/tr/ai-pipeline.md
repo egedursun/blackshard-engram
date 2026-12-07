@@ -16,11 +16,11 @@ Bu belge, BlackShard'ın kayıtları, metinleri ve fotoğrafları nasıl dijital
 | Fotoğraf araması | SigLIP 2 base (ONNX) | Çekirdek süreç | CPU |
 | Sohbet | Kullanıcının bağladığı sağlayıcı | Claude Code, Codex ya da Bifrost ağ geçidi | Sağlayıcınınki |
 
-Her model ilk kullanımda indirilir, sabitlenmiş bir sağlama toplamıyla doğrulanır ve indirme duraklatılabilir, sürdürülebilir ya da iptal edilebilir. Çok bellek kullanan motorlar boşta kalınca bellekten kaldırılır: Whisper 5, ses motoru 10 dakika sonra.
+Her model ilk kullanımda BlackShard'ın Hugging Face'teki kendi kopyasından ([egedursun/blackshard-models](https://huggingface.co/egedursun/blackshard-models)) indirilir, sabitlenmiş bir sağlama toplamıyla doğrulanır ve indirme duraklatılabilir, sürdürülebilir ya da iptal edilebilir. Genel bakıştaki Modeller kartı her modeli, hazır mı, iniyor mu, duraklatılmış mı olduğunu ve kapladığı yeri listeler. Çok bellek kullanan motorlar boşta kalınca bellekten kaldırılır: Whisper 5, ses motoru 10 dakika sonra.
 
 ## Konuşma tanıma
 
-Cevaplar ve anılar arayüzde 16 kHz tek kanallı PCM olarak kaydedilir, çekirdeğe ham bayt olarak gönderilir ve WAV olarak saklanır. Metne dönüştürme, Whisper'ı kullanıcının diliyle (`tr` ya da `en`) çalıştırır, sessizlikte ortaya çıkan bilinen uydurma ifadeleri ayıklar, ilerlemeyi olaylarla bildirir ve sonucu `raw_text` olarak saklar. Kullanıcının düzeltmeleri ayrıca `edited_text` olarak tutulur; böylece özgün döküme her zaman dönülebilir.
+Cevaplar, anılar ve anekdotlar arayüzde 16 kHz tek kanallı PCM olarak kaydedilir, çekirdeğe ham bayt olarak gönderilir ve WAV olarak saklanır. Kullanıcının bunun yerine seçtiği bir ses dosyası, örneğin bir sesli mesaj, çekirdekte çözülür (en fazla 15 dakika; sessizse reddedilir), kayıt olarak saklanır ve aynı şekilde metne dönüştürülür. Metin bir belgeden de alınabilir (Word, PDF ve Yazıtlar'ın içe aktardığı diğer biçimler). Metne dönüştürme, Whisper'ı kullanıcının diliyle (`tr` ya da `en`) çalıştırır, sessizlikte ortaya çıkan bilinen uydurma ifadeleri ayıklar, ilerlemeyi olaylarla bildirir ve sonucu `raw_text` olarak saklar. Kullanıcının düzeltmeleri ayrıca `edited_text` olarak tutulur; böylece özgün döküme her zaman dönülebilir.
 
 ## Yaşantılar
 
@@ -68,6 +68,8 @@ Kişiler ve anekdotlar kendi dizinlerinde (`bs-people-<kullanıcı-kimliği>`) t
 2. Qwen3-VL'den (`127.0.0.1` üzerindeki `llama-server` aracılığıyla) kısa ve nesnel bir İngilizce açıklama ister.
 
 İkisi de `photo_ai` tablosunda saklanır ve kullanıcının fotoğraf dizininde dizinlenir. Sohbet modeli fotoğrafları İngilizce bir sorgunun SigLIP 2 metin gömmesiyle arar (`search_photos`) ve görüntülerin kendisine bakabilir (`view_photos`). Kendi yüzüne de bakabilir (`see_own_face`): yüz klonunun yapıldığı gerçek fotoğrafa ve profil fotoğrafına; üretilmiş yüze asla. Bütün bedenine de bakabilir (`see_own_body`): beden klonunun yapıldığı sekiz fotoğraftan birine, seçtiği yönden; üretilmiş modele asla.
+
+Video ve ses ekleri, video ve sesli anılar bunların hiçbirinden geçmez. Kullanıcının yazdığı açıklamayla olduğu gibi saklanırlar; hiçbir şey onları okumaz, metne dönüştürmez ya da dizinlemez.
 
 ## Hafıza dizini
 

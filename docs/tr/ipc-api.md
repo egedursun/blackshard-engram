@@ -68,6 +68,7 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | `search://status` | `SearchStatus` | Hafıza dizininin durumu değişti ya da eşitleme bitti. |
 | `tools://changed` | yok | Araç sunucularının durumu değişti. |
 | `brain://changed` | yok | Beyin istatistiklerini etkileyen bir şey değişti. |
+| `data://external` | yok | Başka bir süreç, örneğin bir geliştirme seed'i, giriş yapmış kullanıcının veritabanına yazdı; arayüz verilerini yeniden yükler. |
 | `engram://progress` | `EngramProgress` | Bir engram dışa ya da içe aktarımı ilerledi. |
 | `engrave://status` | `EngraveStatus` | Engrav başladı, ilerledi, duraklatıldı, bitti ya da iptal edildi. |
 

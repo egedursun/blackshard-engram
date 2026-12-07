@@ -127,7 +127,7 @@ BlackShard is free and open source under the [Apache License 2.0](LICENSE). Ther
 - **Engram.** Your whole consciousness in one encrypted file, for backup or for moving to another computer.
 - **Memory index.** A local search index over everything you add, so your clone remembers by searching instead of guessing.
 - **Several users on one computer**, each with their own password, database and folder.
-- **Background work you can see.** Downloads, transcription, indexing, speech generation and face creation all show their progress, and long jobs keep running while you use other pages.
+- **Background work you can see.** Downloads, transcription, indexing, speech generation and face and body creation all show their progress, and long jobs keep running while you use other pages.
 - **A built-in introduction, guide and FAQ** in the app, plus English and Turkish throughout.
 
 <p align="center">
@@ -150,7 +150,7 @@ Under the hood, BlackShard is a [Tauri 2](https://tauri.app) desktop app with a 
 - **What leaves your computer.** Only chat. When you use a cloud model provider, the question and the pieces of memory your clone finds relevant are sent to that provider. Choose a local model (Ollama, vLLM, SGLang or any OpenAI-compatible server) and nothing leaves your computer at all.
 - **Passwords.** Each user has a password. Secrets such as API keys are encrypted with a key derived from it (Argon2id), and the password itself is never stored.
 - **Engrams.** Exported engrams are encrypted with your password using Argon2id and XChaCha20-Poly1305, in authenticated chunks, so a single changed byte is detected.
-- **Verified downloads.** Every model and runtime the app downloads is checked against a pinned SHA-256 checksum.
+- **Verified downloads.** Every model and runtime the app downloads is checked against a pinned SHA-256 checksum. Models come from BlackShard's own copy on Hugging Face ([egedursun/blackshard-models](https://huggingface.co/egedursun/blackshard-models)), so features keep installing if an original source goes offline.
 - **No telemetry.** BlackShard does not collect usage data or phone home.
 
 > **Forgotten passwords cannot be recovered.** Nobody, including the developer, can open your data or your engrams without your password. Keep it somewhere safe.
@@ -243,8 +243,9 @@ Models and runtimes are downloaded only when you turn the related feature on, an
 1. **Create your user.** Open BlackShard, pick your language at the top right, and create a user with your name, date of birth and a password.
 2. **Download speech recognition.** On the Overview page, download the speech recognition model once (574 MB). From then on, everything you say is transcribed on your computer.
 3. **Answer a few questions.** Go to **Questions**, pick any question, press record and talk, then transcribe. Each answer fills a region of the brain.
-4. **Add your life.** Record a memory for a day that matters, import a conversation in **Experiences**, add a letter or a poem in **Writings**, and attach photos.
+4. **Add your life.** Record a memory for a day that matters, import a conversation in **Experiences**, import your contacts and add an anecdote someone tells about you in **People**, add a letter or a poem in **Writings**, and attach photos.
 5. **Create your voice clone.** In **Voice**, download the voice model and choose a clean recording of yourself, or read the script aloud.
+   Your face and body clones come next, in **Face** and **Body**.
 6. **Connect a chat model.** In **Chat**, open the settings and connect your Claude or ChatGPT subscription, an API key, or a local model.
 7. **Talk to your clone.** Ask it about your life. Turn on **Read replies aloud** to hear it in your voice.
 8. **Export your engram.** In **Account**, export your engram and keep copies in more than one safe place.
@@ -254,7 +255,7 @@ Models and runtimes are downloaded only when you turn the related feature on, an
 <details>
 <summary><b>Overview</b></summary>
 
-Everything at a glance: how many questions you have recorded, total audio, word counts, memories, writings, photos, the brain and the regions that need the most attention, a memory timeline, recent entries, your voice and face clones, the memory index and transcription speed. Click any card to jump to it.
+Everything at a glance: how many questions you have recorded, total audio, word counts, memories, writings, photos, the people in your life with their coming important days and latest anecdotes, the brain and the regions that need the most attention, a memory timeline, recent entries, your voice, face and body clones, the memory index, transcription speed, and a Models card listing every model the app runs, its state and its disk use. Click any card to jump to it.
 </details>
 
 <details>
@@ -263,15 +264,15 @@ Everything at a glance: how many questions you have recorded, total audio, word 
 - 1,968 questions grouped into 11 parts and many groups, with a searchable sidebar and a question map coloured by status: unanswered, recorded, saved.
 - Record up to 15 minutes per answer, or type. Recordings are transcribed locally and you can edit the text or go back to the original transcript.
 - Unsaved text is kept as a draft per question and restored when you come back.
-- Attach up to five photos to an answer.
-- Instead of recording, upload an audio file such as a voice message (up to 15 minutes); it is kept as the recording and transcribed. Or take the text from a Word, PDF or other document.
+- Under **Attachments**, add up to five photos, five videos and five audio files to an answer, each with an optional caption. Attachments are kept as they are and never turned into text.
+- Instead of recording, upload a recorded account such as a voice message (up to 15 minutes); it is kept as the recording and transcribed. Or take the text from a Word, PDF or other document.
 </details>
 
 <details>
 <summary><b>Memories</b></summary>
 
 - Date a memory to a day, or, when you don't remember it, to a month, season, year, your age or a span of years. A day can hold several memories, and a memory's time can be changed later.
-- Record a spoken memory (up to 15 minutes) or type one, and attach photos. An audio file or a document works too.
+- Record a spoken memory (up to 15 minutes) or type one; an audio file or a document works too. Add photos, videos and recordings such as a song or the sound of a place under **Attachments**.
 - Search the text and filter by a date range; memories with an approximate time show up in every range they may fall into.
 </details>
 
@@ -280,7 +281,7 @@ Everything at a glance: how many questions you have recorded, total audio, word 
 
 - Import audio recordings (for example from a wearable recorder) or text transcripts, or paste a transcript.
 - Audio is transcribed, speakers are separated, and your own voice is recognized as **Me** once you have marked it.
-- Click a speaker to pick who they are from your people, or add someone new; BlackShard remembers people across conversations.
+- Click a speaker to pick who they are from your people, or add someone new; BlackShard remembers people across conversations. You can also use a name for that conversation only, without adding a person, or remove a name again.
 - Play the recording, jump to any line, and fix individual lines.
 - Filter by person, type and date, and sort by date, length or when you added them.
 </details>
@@ -290,7 +291,7 @@ Everything at a glance: how many questions you have recorded, total audio, word 
 
 - Everyone in your life in one place: people you add, people you import from your phone or e-mail contacts (vCard), and the people you named in your conversations.
 - Each person has a nickname, who they are to you in your own words, their work, a description, any number of important days (a birthday, an anniversary or anything else) and their phone numbers, e-mail addresses and addresses, plus a photo.
-- When you import contacts you choose who to add, with search, filters and sorting; people who are already there only get their empty details filled in.
+- When you import contacts you choose who to add, with search, filters and sorting. Someone who is already there, recognized by phone number or e-mail, starts unselected; if you pick them, choose whether the card only fills in their empty details or becomes a new person. The same contact twice in one file becomes one person.
 - Anecdotes: things the people close to you remember about you, recorded as they tell them, uploaded from a voice message or typed, dated like memories. Your clone knows them as someone else's view of you, never as its own memories.
 - Search, filter and sort both lists, and add an anecdote from anywhere with a single button.
 </details>
@@ -300,19 +301,19 @@ Everything at a glance: how many questions you have recorded, total audio, word 
 
 - Eight categories: creative work, message, letter or email, social post, document or report, opinion piece, note, other.
 - Add a title, where it was written or published, and when (exact date, year only, or unknown).
-- Import from files, add links and photos. Drafts are saved automatically.
+- Import from files, add links, and attach photos, videos or recordings; a scan of a handwritten page keeps your handwriting next to its text. Drafts are saved automatically.
 </details>
 
 <details>
 <summary><b>Gallery</b></summary>
 
-All photos in one place, with tabs for each section, filters, sorting and a full-screen viewer. Add standalone photo memories with captions and dates; capture dates are read from the photo when available.
+Your photos, videos and recordings in one place, under **Photos**, **Videos** and **Audio**, each with tabs for where they belong (answers, memories, writings, experiences, people), filters, sorting and a viewer. Add standalone photo, video and audio memories with captions and dates; a photo's capture date is read from the photo when available. Videos and recordings are only kept; nothing reads or transcribes them.
 </details>
 
 <details>
 <summary><b>Chat</b></summary>
 
-- Your digital clone searches its memory (answers, memories, experiences, writings) and its photos before answering, and you can see what it looked up in the research trace.
+- Your digital clone searches its memory (answers, memories, experiences, writings), the people in your life and their anecdotes, and its photos before answering, and you can see what it looked up in the research trace.
 - Attach documents and images to a message. They stay with your clone, so it can search a long document or look at an image again in a later conversation.
 - Agent memory: your clone summarizes its conversations and keeps what it judges worth remembering, apart from your engram and never changing it. Tell it who you are (or type your name above the first message) and what you share stays private to you.
 - Artifacts: ask for a letter, a story, a list or a program and your clone writes it beside the chat. It changes only what you ask for, keeps every version, and lets you select a part and ask for a change right there.
@@ -320,7 +321,7 @@ All photos in one place, with tabs for each section, filters, sorting and a full
 - Tasks and triggers: your clone keeps track of promises over time and can start work by itself on a schedule, from a web address or when files change in a folder. Turn on writing first and it reaches out on its own when it has something to say.
 - Read, correct and forget what your clone remembers, or start over from your Engram, from your account.
 - Turn on read-aloud to hear replies in your voice clone.
-- Optional tools: internet search, web page reading and your own MCP servers.
+- Optional tools: internet search, web page reading and your own MCP servers. The **People** and **Photos and appearance** tool groups are on by default; turn either off, or single tools in it, in Chat settings → Tools and your clone can no longer reach that data on any route.
 - Open your clone to other apps and AI tools through an OpenAI-compatible API and an MCP server (Chat settings → API & MCP).
 </details>
 
@@ -334,6 +335,12 @@ Download the model, then create your voice sample from one of your recordings (t
 <summary><b>Face</b></summary>
 
 Install the face engine, then take a photo with the guided camera (it checks light, sharpness and framing live), upload one or use your profile photo. Your 3D face is ready in about a minute and can speak with your voice clone.
+</details>
+
+<details>
+<summary><b>Body</b></summary>
+
+Install the body engine, then add a photo taken from each of eight sides: start from the front and turn 45° to your left before each photo; the silhouette in each slot shows how to stand. Enter your height, and your weight if you like, and create the body. You get a rigged, textured 3D body: drag to turn it, scroll to zoom. Your clone can look at its own body from any of those sides.
 </details>
 
 <details>
@@ -364,7 +371,7 @@ Every key can have an active period (7 days to 1 year, or no expiry) and a per-m
 
 ## Engram: backup and transfer
 
-An engram is your entire consciousness in a single `.blackshard` file: answers, memories, experiences, writings, photos, your profile photo, recordings, your voice and face clones, chats, settings and API keys.
+An engram is your entire consciousness in a single `.blackshard` file: answers, memories, experiences, people and anecdotes, writings, photos, videos and recordings, your profile photo, recordings, your voice, face and body clones, chats, settings and API keys.
 
 - **Export** from the Account page. The file is encrypted with your account password and verified after writing.
 - **Import** from the welcome screen with **Import engram**. If the same user already exists, you can add it as a separate copy or replace the existing one.
@@ -553,9 +560,9 @@ That depends on where you live; regulations such as the GDPR in Europe and the K
 </details>
 
 <details>
-<summary><b>Can I use the face clone commercially?</b></summary>
+<summary><b>Can I use the face and body clones commercially?</b></summary>
 
-No. The LAM model weights behind the face clone are licensed for non-commercial use only (CC BY-NC 4.0). Every other part of BlackShard can be used for any purpose under its license.
+No. The LAM model weights behind the face clone are licensed for non-commercial use only (CC BY-NC 4.0). The body clone's SAM 3D Body weights come under Meta's SAM License, which is downloaded with them; read it before any commercial use of the body clone. Every other part of BlackShard can be used for any purpose under its license.
 </details>
 
 The app's built-in FAQ answers many more questions and is searchable.

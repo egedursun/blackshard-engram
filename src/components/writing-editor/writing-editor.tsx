@@ -7,7 +7,7 @@ import { shortcutLabel } from "@/lib/platform";
 import { t } from "@/i18n";
 import { cn, prefs } from "@/lib/utils";
 import { CATEGORY_BY_KEY } from "@/lib/writings";
-import { PhotosSection } from "@/components/photos-section";
+import { AttachmentsSection } from "@/components/attachments-section";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ import { countWords, draftKey, formFromWriting, isBlank, isValidLink, parseDraft
 import { LinksField } from "@/components/writing-editor/links-field";
 import { useFileImport } from "@/components/writing-editor/use-file-import";
 import { WrittenOnField } from "@/components/writing-editor/written-on-field";
+import { useMedia } from "@/lib/media-context";
 
 const DRAFT_DELAY_MS = 400;
 
@@ -55,6 +56,7 @@ export function WritingEditor({
   const [initialDraft] = useState(() => parseDraft(prefs.get(storageKey)));
   const [form, setForm] = useState<Form>(() => initialDraft ?? saved);
   const [saving, setSaving] = useState(false);
+  const mediaStore = useMedia();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -142,6 +144,7 @@ export function WritingEditor({
       await api.deleteWriting(writing.id);
       forgetDraft();
       photos.forEach((p) => onPhotoRemoved(p.id));
+      mediaStore.removeOwner("writing", writing.id);
       onRemoved(writing.id);
     } catch (err) {
       setError(toBackendError(err).message);
@@ -242,7 +245,7 @@ export function WritingEditor({
 
       <LinksField links={form.links} onChange={(links) => update("links", links)} onError={setError} />
 
-      <PhotosSection
+      <AttachmentsSection
         owner={{ kind: "writing", key: writing?.id ?? "" }}
         emptyHint={t.writings.editor.photosEmptyHint}
         photos={photos}

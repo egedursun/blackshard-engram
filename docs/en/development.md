@@ -86,6 +86,12 @@ BS_DATA_DIR=/tmp/bs cargo test --lib persona_seed -- --ignored   # into another 
 
 The seed checks every answer against the question set before writing anything, and running it again only adds the answers and memories that are missing, keeping everything else (delete the user in the app to start over). On macOS and Linux, if the development folder has no models yet, it makes a copy-on-write clone of an installed copy's models, so nothing is downloaded twice and no extra disk space is used where the file system supports it.
 
+The persona's people and the anecdotes they tell about her (`examples/personas/001/people.json`) are loaded by a second seed, once the persona exists. It too only adds what is missing. A running app notices the write and reloads its data by itself.
+
+```bash
+cargo test --lib seed_persona_001_people -- --ignored
+```
+
 ## API documentation
 
 The IPC specification is generated, never edited by hand. After adding or changing a command, run `npm run docs:api` and commit the updated `docs/api/openapi.yaml`. See [IPC API](ipc-api.md#adding-a-command).

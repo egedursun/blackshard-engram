@@ -1206,6 +1206,12 @@ button {
   gap: 16px;
 }
 
+.grid5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+}
+
 .grid3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2390,6 +2396,12 @@ button {
   }
 }
 
+@media (max-width: 1200px) {
+  .grid5 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (max-width: 1080px) {
   .grid4 {
     grid-template-columns: repeat(2, 1fr);
@@ -2538,6 +2550,7 @@ button {
   }
 
   .grid4,
+  .grid5,
   .checks {
     grid-template-columns: 1fr;
   }

@@ -129,10 +129,9 @@ export const experiences: Messages["experiences"] = {
     sourceText: "Text",
     failedTitle: "This recording couldn't be processed",
     retryFromHere: "Retry from where it stopped",
-    photosHint: "Add any photos you have from this moment; they'll be remembered together.",
     confirmTitle: "Delete this experience?",
     confirmBody: (date: string, hasAudio: boolean) =>
-      `The conversation from ${date}${hasAudio ? ", its recording" : ""} and its attached photos will be permanently deleted. This can't be undone.`,
+      `The conversation from ${date}${hasAudio ? ", its recording" : ""} and its attachments will be permanently deleted. This can't be undone.`,
     deleteForever: "Delete permanently",
   },
   dialogue: {

@@ -3,6 +3,7 @@ mod commands;
 mod db;
 mod memory;
 mod people;
+mod media;
 mod external;
 mod vcard;
 mod error;
@@ -141,6 +142,13 @@ pub fn run() {
             commands::memories::anecdote_recording_peaks,
             commands::answers::import_answer_audio,
             commands::people::people_all,
+            commands::media::media_list,
+            commands::media::attachments_add,
+            commands::media::media_pick,
+            commands::media::media_add_standalone,
+            commands::media::media_update_caption,
+            commands::media::media_update_date,
+            commands::media::media_delete,
             commands::people::person_create,
             commands::people::person_update,
             commands::people::person_delete,

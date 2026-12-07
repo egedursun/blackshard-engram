@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { createOrb } from "./orb.js";
 
-const NCAT = 19;
+const NCAT = 21;
 const NU = NCAT + 2;
 const EMIT = 0.045;
 const BIRTH = 0.55;
@@ -55,6 +55,7 @@ const POINT_VS = `
     float kk = aT >= to ? -1. : (aT < fr ? 1e4 : uTime - t0 - (aT - fr)/max(to - fr, 1.)*sp - aO*uEmit);
     float p = clamp(kk/uBirth, 0., 1.);
     bool off = uFocusOn > .5 && fm < .5;
+    bool chosen = uFocusOn > .5 && fm > .5;
     vec3 c;
     if(uFlare>.5){
       if(kk < 0. || p >= 1. || off){ ${HIDE} vC = col; return; }
@@ -67,7 +68,7 @@ const POINT_VS = `
       return;
     }
     if(uGhost>.5){
-      if(kk >= 0. || off){ ${HIDE} vC = col; return; }
+      if(kk >= 0. || off || chosen){ ${HIDE} vC = col; return; }
       c = vec3(.5,.53,.66)*(.45+.45*key);
       if(pl > .001) c = mix(c, col*(.55+.45*key), pl*(.32 + .26*sin(uTime*2.4 + aRand*.6)));
       if(dot(n,v) < 0.) c *= (1.-uShell)*(1.-uShell);
@@ -76,6 +77,7 @@ const POINT_VS = `
       gl_Position = projectionMatrix*mv;
       return;
     }
+    if(chosen){ kk = max(kk, uBirth); p = 1.; }
     if(kk < 0.){ ${HIDE} vC = col; return; }
     c = col*(.7+.55*key)*(1.-dd*.22)*(.92+.16*aRand);
     c = mix(vec3(dot(c, vec3(.3,.59,.11))), c, 1.5);
@@ -86,12 +88,13 @@ const POINT_VS = `
     }
     if(uFocusOn > .5){
       if(fm < .5){ ${HIDE} vC = c; return; }
-      c = col*(.78+.35*key) + col*rim*.25;
+      vec3 g = vec3(.72,.74,.82);
+      c = g*(.62+.45*key) + g*rim*.3;
     }
     if(uDeep > .5) c *= 1. - uShell;
     vec3 ol = uOrbP - P; float od = length(ol);
     float ow = exp(-pow(max(od - uOrbR*.85, 0.), 2.)/.03);
-    c = mix(c, c*.55 + uOrbC*.9, ow * (.25 + .75*max(dot(PN, ol/od), 0.)) * uOrbLight);
+    if(!chosen) c = mix(c, c*.55 + uOrbC*.9, ow * (.25 + .75*max(dot(PN, ol/od), 0.)) * uOrbLight);
     vC = c;
     gl_PointSize = size*uPR*(uRef/-mv.z);
     gl_Position = projectionMatrix*mv;
@@ -360,6 +363,7 @@ export function createBrain(canvas, data, options) {
   regionHalo.renderOrder = 10.55;
   regionHalo.frustumCulled = false;
 
+
   const sc = document.createElement("canvas"); sc.width = sc.height = 128;
   const sx = sc.getContext("2d"), grd = sx.createRadialGradient(64, 64, 0, 64, 64, 64);
   grd.addColorStop(0, "rgba(0,0,0,.55)"); grd.addColorStop(0.6, "rgba(0,0,0,.2)"); grd.addColorStop(1, "rgba(0,0,0,0)");
@@ -528,7 +532,7 @@ export function createBrain(canvas, data, options) {
     const on = Array.isArray(cats) && cats.length > 0;
     for (let c = 0; c < NU; c++) U.uFocus.value[c] = on && cats.includes(c) ? 1 : 0;
     U.uFocusOn.value = on ? 1 : 0;
-    points.renderOrder = on ? 8 : 1;
+    points.renderOrder = on ? 9.4 : 1;
     mat.transparent = on;
     mat.needsUpdate = true;
   }

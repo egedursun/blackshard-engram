@@ -1,10 +1,14 @@
-import { Images } from "lucide-react";
+import { AudioLines, Film, Images } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { Photo } from "@/lib/api";
 import type { MemoryOwners } from "@/lib/memory-when";
 import { formatInteger, formatMemoryDate } from "@/lib/format";
 import { PhotoImage } from "@/components/photo-image";
+import { useMedia } from "@/lib/media-context";
+import { VideoThumb } from "@/components/media-player";
+import { asGalleryItem, type MediaTab } from "@/pages/gallery/gallery-view";
+import type { MediaItem } from "@/lib/api";
 import { Section } from "@/components/ui/section";
 
 import { EmptyLine, SectionLink } from "./section-link";
@@ -21,12 +25,22 @@ interface Props {
   peopleTitles: Record<string, string>;
   anecdoteTitles: Record<string, string>;
   onOpenGallery: () => void;
-  onOpenPhoto: (photo: Photo) => void;
+  onOpenPhoto: (photo: Photo, media: MediaTab) => void;
 }
 
 export function GalleryCard({ total, stats, writingTitles, memoryOwners, experienceTitles, peopleTitles, anecdoteTitles, onOpenGallery, onOpenPhoto }: Props) {
   const g = t.overview.gallery;
   const kinds = t.overview.photoKinds;
+  const { media } = useMedia();
+  const videos = media.filter((m) => m.kind === "video").length;
+  const audio = media.length - videos;
+  type Tile = { at: number; photo: Photo; item: MediaItem | null };
+  const tiles: Tile[] = [
+    ...stats.latest.map((p) => ({ at: p.createdAt, photo: p, item: null })),
+    ...[...media].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6).map((m) => ({ at: m.createdAt, photo: asGalleryItem(m), item: m })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 6);
 
   function ownerLabel(photo: Photo): string {
     if (photo.ownerKind === "answer") return photo.ownerKey;
@@ -40,7 +54,7 @@ export function GalleryCard({ total, stats, writingTitles, memoryOwners, experie
 
   return (
     <Section title={g.title} description={g.description} actions={<SectionLink label={g.link} onClick={onOpenGallery} />}>
-      {total === 0 ? (
+      {total === 0 && media.length === 0 ? (
         <EmptyLine icon={<Images className="size-5 shrink-0 text-muted-foreground" />}>{g.empty}</EmptyLine>
       ) : (
         <div className="space-y-4">
@@ -51,22 +65,47 @@ export function GalleryCard({ total, stats, writingTitles, memoryOwners, experie
               </span>
             ))}
           </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <Film className="size-3.5" /> {g.videos} <span className="font-mono tabular-nums text-foreground">{formatInteger(videos)}</span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <AudioLines className="size-3.5" /> {g.audio} <span className="font-mono tabular-nums text-foreground">{formatInteger(audio)}</span>
+            </span>
+          </div>
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {stats.latest.map((p) => {
+            {tiles.map(({ photo: p, item }) => {
               const label = ownerLabel(p);
+              const overlay = (
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/75 to-transparent px-2 pt-5 pb-1.5 text-left text-[11px] text-white/90">
+                  {label}
+                </span>
+              );
               return (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    onClick={() => onOpenPhoto(p)}
-                    title={[kinds[p.ownerKind], label, p.caption].filter(Boolean).join(" · ")}
-                    className="group relative block aspect-square w-full cursor-pointer overflow-hidden rounded-lg ring-1 ring-inset ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <PhotoImage photo={p} className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" />
-                    <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/75 to-transparent px-2 pt-5 pb-1.5 text-left text-[11px] text-white/90">
-                      {label}
-                    </span>
-                  </button>
+                <li key={p.id} className="relative">
+                  {item?.kind === "video" ? (
+                    <>
+                      <VideoThumb item={item} onOpen={() => onOpenPhoto(p, "videos")} label={[g.videos, label, p.caption].filter(Boolean).join(" · ")} className="block aspect-square w-full rounded-lg" />
+                      {overlay}
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPhoto(p, item ? "audio" : "photos")}
+                      title={[item ? g.audio : kinds[p.ownerKind], label, p.caption].filter(Boolean).join(" · ")}
+                      className="group relative block aspect-square w-full cursor-pointer overflow-hidden rounded-lg ring-1 ring-inset ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {item ? (
+                        <span className="flex size-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-brand-cyan/20 via-brand-violet/10 to-transparent px-2">
+                          <AudioLines className="size-7 text-brand-cyan" />
+                          <span className="line-clamp-2 text-center text-[11px] leading-4 text-muted-foreground">{p.caption ?? item.originalName}</span>
+                        </span>
+                      ) : (
+                        <PhotoImage photo={p} className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" />
+                      )}
+                      {overlay}
+                    </button>
+                  )}
                 </li>
               );
             })}

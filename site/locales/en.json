@@ -122,6 +122,10 @@
         "title": "Your face",
         "body": "A face brought to life from a single photo, that speaks with your expressions."
       },
+      "body": {
+        "title": "Your body",
+        "body": "Your height, your posture, your build; a body brought to life from your photos, your clone's own."
+      },
       "thinking": {
         "title": "The way you think",
         "body": "Your values, your choices, your view of the world, drawn from the questions you answer."
@@ -138,13 +142,17 @@
         "title": "Your experiences",
         "body": "Your everyday conversations: who you spoke with and what was said, just as it happened."
       },
+      "people": {
+        "title": "The people in your life",
+        "body": "The ones you love, your friends, and how they remember you; your clone knows them as you do."
+      },
       "writings": {
         "title": "Your writings",
         "body": "Letters, messages, poems, notes; the traces of your pen."
       },
       "sights": {
-        "title": "What you have seen",
-        "body": "Your photos; your clone looks at them and remembers."
+        "title": "What you have seen and heard",
+        "body": "Your photos, videos and recordings; your clone looks at your photos and remembers."
       }
     }
   },
@@ -413,7 +421,7 @@
       },
       "engram": {
         "q": "What is an engram?",
-        "a": "Your whole consciousness in a single encrypted file: answers, memories, experiences, writings, photos, your voice and your face. It opens only with your password, and you can carry it to another computer or leave it to whomever you choose."
+        "a": "Your whole consciousness in a single encrypted file: answers, memories, experiences, writings, photos, videos and recordings, the people in your life and the anecdotes they tell about you, your voice, your face and your body. It opens only with your password, and you can carry it to another computer or leave it to whomever you choose."
       },
       "family": {
         "q": "How will my family reach my engram when I'm gone?",

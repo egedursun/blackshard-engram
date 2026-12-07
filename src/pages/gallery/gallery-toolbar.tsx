@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from "react";
-import { ImagePlus } from "lucide-react";
+import { AudioLines, Film, ImagePlus, Images } from "lucide-react";
 
 import { formatInteger } from "@/lib/format";
 import { QUESTION_TREE } from "@/lib/questions";
@@ -19,7 +19,9 @@ import {
   effectivePart,
   hasPartFilter,
   isYearTab,
+  MEDIA_TABS,
   type CaptionFilter,
+  type MediaTab,
   type GalleryView,
   type SortKey,
   type TabKey,
@@ -27,69 +29,119 @@ import {
 
 interface Props {
   view: GalleryView;
+  mediaCounts: Record<MediaTab, number>;
   counts: Record<TabKey, number>;
   years: string[];
   onChange: (patch: Partial<GalleryView>) => void;
   onAdd: () => void;
 }
 
-export function GalleryToolbar({ view, counts, years, onChange, onAdd }: Props) {
-  const tabRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
+const MEDIA_ICONS = { photos: Images, videos: Film, audio: AudioLines } as const;
+
+export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onAdd }: Props) {
+  const mediaRefs = useRef<Partial<Record<MediaTab, HTMLButtonElement | null>>>({});
+  const sourceRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
   const { tab } = view;
 
-  function onTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
-    let next: number;
-    if (e.key === "ArrowRight") next = (index + 1) % TABS.length;
-    else if (e.key === "ArrowLeft") next = (index + TABS.length - 1) % TABS.length;
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = TABS.length - 1;
-    else return;
+  function step(e: KeyboardEvent<HTMLButtonElement>, index: number, length: number): number | null {
+    if (e.key === "ArrowRight") return (index + 1) % length;
+    if (e.key === "ArrowLeft") return (index + length - 1) % length;
+    if (e.key === "Home") return 0;
+    if (e.key === "End") return length - 1;
+    return null;
+  }
+
+  function onMediaKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const next = step(e, index, MEDIA_TABS.length);
+    if (next === null) return;
+    e.preventDefault();
+    const key = MEDIA_TABS[next];
+    onChange({ media: key, partFilter: "", year: "" });
+    mediaRefs.current[key]?.focus();
+  }
+
+  function onSourceKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const next = step(e, index, TABS.length);
+    if (next === null) return;
     e.preventDefault();
     const key = TABS[next].key;
     onChange({ tab: key });
-    tabRefs.current[key]?.focus();
+    sourceRefs.current[key]?.focus();
   }
 
+  const AddIcon = view.media === "videos" ? Film : view.media === "audio" ? AudioLines : ImagePlus;
+  const sourceLabel = (key: TabKey) => (key === "standalone" ? t.gallery.standaloneTab[view.media] : t.gallery.tabs[key]);
+
   return (
-    <div className="flex flex-col gap-5 border-b border-border/60 pt-4">
-      <div className="flex items-start justify-between gap-6">
-        <div role="tablist" aria-label={t.gallery.categoriesLabel} className="flex min-w-0 gap-x-6 xl:gap-x-7">
-          {TABS.map((x, i) => {
-            const active = x.key === tab;
+    <div className="flex flex-col gap-4 border-b border-border/60 pt-4">
+      <div className="flex items-end justify-between gap-6 border-b border-border/60">
+        <div role="tablist" aria-label={t.gallery.mediaTabsLabel} className="flex min-w-0 gap-x-7">
+          {MEDIA_TABS.map((m, i) => {
+            const active = m === view.media;
+            const Icon = MEDIA_ICONS[m];
             return (
               <button
-                key={x.key}
+                key={m}
                 ref={(el) => {
-                  tabRefs.current[x.key] = el;
+                  mediaRefs.current[m] = el;
                 }}
                 role="tab"
-                id={`gallery-tab-${x.key}`}
+                id={`gallery-media-${m}`}
                 aria-selected={active}
                 aria-controls="gallery-panel"
                 tabIndex={active ? 0 : -1}
                 type="button"
-                onClick={() => onChange({ tab: x.key })}
-                onKeyDown={(e) => onTabKeyDown(e, i)}
+                onClick={() => onChange({ media: m, partFilter: "", year: "" })}
+                onKeyDown={(e) => onMediaKeyDown(e, i)}
                 className={cn(
-                  "-mb-px flex shrink-0 cursor-pointer items-center gap-2 rounded-t-md border-b-2 pb-3.5 text-[14px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   active ? "border-brand-violet font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
-                {t.gallery.tabs[x.key]}
+                <Icon className={cn("size-4", active ? "text-brand-lavender" : "text-muted-foreground")} />
+                {t.gallery.mediaTabs[m]}
                 <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] tabular-nums", active ? "bg-brand-violet/15 text-brand-lavender" : "bg-accent text-muted-foreground")}>
-                  {formatInteger(counts[x.key])}
+                  {formatInteger(mediaCounts[m])}
                 </span>
               </button>
             );
           })}
         </div>
-        <Button size="sm" onClick={onAdd} className="-mt-1.5 shrink-0">
-          <ImagePlus /> {t.gallery.addPhotoMemory}
+        <Button size="sm" onClick={onAdd} className="mb-2.5 shrink-0">
+          <AddIcon /> {t.gallery.addMemory[view.media]}
         </Button>
+      </div>
+      <div role="radiogroup" aria-label={t.gallery.categoriesLabel} className="flex flex-wrap gap-2">
+        {TABS.map((x, i) => {
+          const active = x.key === tab;
+          return (
+            <button
+              key={x.key}
+              ref={(el) => {
+                sourceRefs.current[x.key] = el;
+              }}
+              role="radio"
+              aria-checked={active}
+              tabIndex={active ? 0 : -1}
+              type="button"
+              onClick={() => onChange({ tab: x.key })}
+              onKeyDown={(e) => onSourceKeyDown(e, i)}
+              className={cn(
+                "flex cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3.5 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                active ? "bg-brand-violet/15 font-medium text-foreground ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70 hover:bg-accent/60 hover:text-foreground",
+              )}
+            >
+              {sourceLabel(x.key)}
+              <span className={cn("min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] tabular-nums", active ? "bg-brand-violet/25 text-brand-lavender" : "bg-accent text-muted-foreground")}>
+                {formatInteger(counts[x.key])}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-2 gap-3 pb-5 md:grid-cols-4 xl:grid-cols-[minmax(0,1fr)_168px_168px_168px_128px] xl:items-center">
-        <SearchField value={view.query} onChange={(v) => onChange({ query: v })} placeholder={t.gallery.searchPlaceholder} label={t.gallery.searchLabel} className="col-span-full xl:col-span-1" />
+        <SearchField value={view.query} onChange={(v) => onChange({ query: v })} placeholder={t.gallery.searchPlaceholder[view.media]} label={t.gallery.searchLabel} className="col-span-full xl:col-span-1" />
         {isYearTab(tab) ? (
           <Select aria-label={t.gallery.filterByYear} value={view.year} onChange={(e) => onChange({ year: e.target.value })}>
             <option value="">{t.gallery.allYears}</option>
@@ -109,13 +161,13 @@ export function GalleryToolbar({ view, counts, years, onChange, onAdd }: Props) 
                 {p.id} · {p.title}
               </option>
             ))}
-            {tab === "all" && <option value={STANDALONE_FILTER}>{t.gallery.tabs.standalone}</option>}
+            {tab === "all" && <option value={STANDALONE_FILTER}>{t.gallery.standaloneTab[view.media]}</option>}
             {tab === "all" && <option value={MEMORY_FILTER}>{t.gallery.tabs.memories}</option>}
             {tab === "all" && <option value={WRITING_FILTER}>{t.gallery.tabs.writings}</option>}
           </Select>
         )}
         <Select aria-label={t.gallery.filterByCaption} value={view.captionFilter} onChange={(e) => onChange({ captionFilter: e.target.value as CaptionFilter })}>
-          <option value="any">{t.gallery.allPhotos}</option>
+          <option value="any">{t.gallery.allItems[view.media]}</option>
           <option value="with">{t.gallery.withCaption}</option>
           <option value="without">{t.gallery.withoutCaption}</option>
         </Select>

@@ -18,6 +18,7 @@ com.blackshard.desktop/
 │       ├── blackshard.db      The user's database
 │       ├── recordings/        Spoken answers, memories and imported conversations (WAV and originals)
 │       ├── photos/            Photos, stored under random file names
+│       ├── media/             Video and audio attachments, copied as they are under random file names
 │       ├── voice/             Voice sample and generated clips (voice/samples)
 │       ├── face/              Face clone package and facial animation tracks (face/expressions)
 │       ├── body/              Body clone: the eight original photos (body/photos) and the rigged model (body/model)
@@ -64,6 +65,7 @@ SQLite with WAL journaling, `synchronous=FULL`, foreign keys on and `trusted_sch
 | `anecdotes` | One row per anecdote: something another person remembers about the user, in that person's words. The same audio, text and date columns as `memories`, recalculated with them when the date of birth changes. Anecdotes are kept apart from memories so that the clone never takes someone else's memory for its own. |
 | `anecdote_tellers` | Who told each anecdote: `person_id` and a copy of their `name`. When the person is deleted, `person_id` is cleared and the name stays. |
 | `photos` | `id`, `owner_kind` (`answer`, `memory`, `writing`, `experience`, `standalone`, `person`, `anecdote`), `owner_key`, `file_name`, `mime`, `byte_size`, `caption`, `position`, `taken_on`. A person has at most one photo. |
+| `media` | Video and audio attachments: `id`, `kind` (`video`, `audio`), `owner_kind` (`answer`, `memory`, `anecdote`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `original_name`, `mime`, `byte_size`, the optional `caption`, `position` and, for standalone video and audio memories, `taken_on`. They are only kept: never transcribed, captioned or indexed. A record holds at most five videos and five recordings, and they are deleted with it. |
 
 The text a user sees is `edited_text` when it exists and `raw_text` otherwise. The status shown in the interface follows from the columns: no audio and no text means unanswered, audio without text means recorded, and any text means saved.
 

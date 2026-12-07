@@ -3,12 +3,14 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { t } from "@/i18n";
 import { useBrain } from "@/brain/brain-provider";
-import type { RegionKey } from "@/brain/catalog";
+import { REGION_POINTS, type RegionKey } from "@/brain/catalog";
 import { cn } from "@/lib/utils";
 
 export type EngramPage = "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body";
 
 const REGION_OF: Record<Exclude<EngramPage, "questions">, RegionKey> = { memories: "memories", experiences: "experiences", people: "people", writings: "writings", gallery: "photos", voice: "voice", face: "face", body: "body" };
+
+const GALLERY_REGIONS: RegionKey[] = ["photos", "videos", "audio"];
 
 export function useEngramProgress(): { overall: number; pages: Record<EngramPage, number>; loaded: boolean } {
   const { fill, loaded } = useBrain();
@@ -25,7 +27,7 @@ export function useEngramProgress(): { overall: number; pages: Record<EngramPage
       experiences: of(REGION_OF.experiences),
       people: of(REGION_OF.people),
       writings: of(REGION_OF.writings),
-      gallery: of(REGION_OF.gallery),
+      gallery: GALLERY_REGIONS.reduce((s, k) => s + of(k) * REGION_POINTS[k], 0) / GALLERY_REGIONS.reduce((s, k) => s + REGION_POINTS[k], 0),
       voice: of(REGION_OF.voice),
       face: of(REGION_OF.face),
       body: of(REGION_OF.body),

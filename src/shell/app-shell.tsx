@@ -11,6 +11,7 @@ import {
   type FaceStatus,
   type MemoryDto,
   type ModelStatus,
+  type MediaItem,
   type Photo,
   type Profile,
   type VoiceClone,
@@ -56,6 +57,8 @@ import { ErrorBoundary } from "@/shell/error-boundary";
 import { AutomationPage, BodyPage, ChatPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, PeoplePage, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
 import type { PeopleTab } from "@/pages/people-page";
 import { notifyPeopleChanged, onPeopleChanged } from "@/lib/people";
+import { MediaProvider, type MediaStore } from "@/lib/media-context";
+import { openGalleryTab } from "@/pages/gallery/gallery-view";
 
 export type PageKey = "overview" | "chat" | "automation" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "account" | "about";
 
@@ -107,6 +110,8 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   const [vision, setVision] = useState<VisionStatus | null>(null);
   const visionDownload = useVisionDownload(vision, setVision);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [media, setMedia] = useState<MediaItem[]>([]);
+  const mediaLoads = useRef(0);
   const [memories, setMemories] = useState<MemoryDto[]>([]);
   const [people, setPeople] = useState<PersonRecord[]>([]);
   const [peopleLoaded, setPeopleLoaded] = useState(false);
@@ -165,6 +170,11 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
       setAnswers(Object.fromEntries(list.map((a) => [a.questionId, a])));
       setPhotos(photoList);
       setMemories(memoryList);
+      const mediaLoad = ++mediaLoads.current;
+      api
+        .listMedia()
+        .then((list) => mediaLoad === mediaLoads.current && setMedia(list))
+        .catch(() => undefined);
       setWritings(writingList);
       setModel(status);
       Promise.all([api.peopleAll(), api.listAnecdotes()])
@@ -227,6 +237,17 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
       })
       .catch(() => undefined);
   }, []);
+
+  const mediaStore = useMemo<MediaStore>(
+    () => ({
+      media,
+      add: (items) => setMedia((prev) => [...prev.filter((m) => !items.some((x) => x.id === m.id)), ...items]),
+      update: (item) => setMedia((prev) => prev.map((m) => (m.id === item.id ? item : m))),
+      remove: (id) => setMedia((prev) => prev.filter((m) => m.id !== id)),
+      removeOwner: (ownerKind, ownerKey) => setMedia((prev) => prev.filter((m) => m.ownerKind !== ownerKind || m.ownerKey !== ownerKey)),
+    }),
+    [media],
+  );
 
   const peopleRef = useRef(people);
   peopleRef.current = people;
@@ -380,7 +401,8 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
       if (next) openQuestion(next.id);
       return;
     }
-    const pages: Record<string, PageKey> = { experiences: "experiences", memories: "memories", people: "people", writings: "writings", photos: "gallery", voice: "voice", face: "face", body: "body" };
+    const pages: Record<string, PageKey> = { experiences: "experiences", memories: "memories", people: "people", writings: "writings", photos: "gallery", videos: "gallery", audio: "gallery", voice: "voice", face: "face", body: "body" };
+    if (region === "photos" || region === "videos" || region === "audio") openGalleryTab(profile.id, region);
     go(pages[region]);
   }
 
@@ -461,6 +483,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   };
 
   return (
+    <MediaProvider value={mediaStore}>
     <BrainProvider key={profile.id} onGoTo={goToRegion}>
     <div className="relative flex h-full">
       <Aurora />
@@ -718,5 +741,6 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
       <BrainDialog />
     </div>
     </BrainProvider>
+    </MediaProvider>
   );
 }

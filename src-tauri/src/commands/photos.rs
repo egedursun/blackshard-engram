@@ -60,7 +60,7 @@ fn photo_body(request: &Request<'_>) -> AppResult<Vec<u8>> {
     Ok(bytes)
 }
 
-fn validate_owner(kind: &str, key: &str) -> AppResult<()> {
+pub(crate) fn validate_owner(kind: &str, key: &str) -> AppResult<()> {
     match kind {
         "answer" => validate_question_id(key),
         "memory" => validate_id(key, || crate::t!("core.commands.memory.invalid_id")),
@@ -69,7 +69,7 @@ fn validate_owner(kind: &str, key: &str) -> AppResult<()> {
     }
 }
 
-fn ensure_owner(tenant: &UserData, kind: &str, key: &str) -> AppResult<()> {
+pub(crate) fn ensure_owner(tenant: &UserData, kind: &str, key: &str) -> AppResult<()> {
     let conn = tenant.conn()?;
     let exists = match kind {
         "answer" => db::get_answer(&conn, key)?.is_some(),

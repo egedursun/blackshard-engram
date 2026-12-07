@@ -10,6 +10,7 @@ import { faceApi } from "./api/face";
 import { bodyApi } from "./api/body";
 import { photoApi } from "./api/photos";
 import { peopleApi } from "./api/people";
+import { mediaApi } from "./api/media";
 import { profileApi } from "./api/profiles";
 import { profilePhotoApi } from "./api/profile-photo";
 import { searchApi } from "./api/search";
@@ -30,6 +31,7 @@ export type * from "./api/face";
 export type * from "./api/body";
 export type * from "./api/photos";
 export type * from "./api/people";
+export type * from "./api/media";
 export type * from "./api/profiles";
 export type * from "./api/profile-photo";
 export type * from "./api/search";
@@ -44,6 +46,7 @@ export const api = {
   ...entryApi,
   ...photoApi,
   ...peopleApi,
+  ...mediaApi,
   ...writingApi,
   ...voiceApi,
   ...faceApi,

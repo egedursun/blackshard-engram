@@ -125,9 +125,8 @@ export const experiences = {
     sourceText: "Metin",
     failedTitle: "Bu kayıt işlenemedi",
     retryFromHere: "Kaldığı yerden yeniden dene",
-    photosHint: "Bu yaşantıdan fotoğrafların varsa ekle; o anı birlikte hatırlar.",
     confirmTitle: "Yaşantı silinsin mi?",
-    confirmBody: (date: string, hasAudio: boolean) => `${date} tarihli konuşma${hasAudio ? ", ses kaydı" : ""} ve bağlı fotoğrafları kalıcı olarak silinir. Bu geri alınamaz.`,
+    confirmBody: (date: string, hasAudio: boolean) => `${date} tarihli konuşma${hasAudio ? ", ses kaydı" : ""} ve ekleri kalıcı olarak silinir. Bu geri alınamaz.`,
     deleteForever: "Kalıcı olarak sil",
   },
   dialogue: {

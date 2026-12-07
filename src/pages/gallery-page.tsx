@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ImageOff, ImagePlus, RotateCcw, ScanEye } from "lucide-react";
+import { AudioLines, Film, ImageOff, ImagePlus, RotateCcw, ScanEye } from "lucide-react";
 
-import type { Photo, VisionStatus } from "@/lib/api";
+import type { MediaItem, Photo, VisionStatus } from "@/lib/api";
+import { useMedia } from "@/lib/media-context";
+import { AddMediaMemoriesDialog } from "@/components/add-media-memories-dialog";
+import { MediaDetailDialog } from "@/components/media-detail-dialog";
+import { AudioCard, VideoCard } from "@/pages/gallery/media-card";
 import type { VisionDownload } from "@/lib/use-vision-download";
 import { DownloadBanner } from "@/components/download-banner";
 import type { MemoryOwners } from "@/lib/memory-when";
@@ -19,7 +23,7 @@ import { Text } from "@/components/ui/typography";
 import { PAGE_CONTAINER } from "@/components/layout/page";
 import { GalleryToolbar } from "@/pages/gallery/gallery-toolbar";
 import { PhotoCard } from "@/pages/gallery/photo-card";
-import { TABS, filterPhotos, filtersActive as hasActiveFilters, loadView, yearsOf, type GalleryView, type TabKey } from "@/pages/gallery/gallery-view";
+import { TABS, filterPhotos, filtersActive as hasActiveFilters, galleryViewKey, itemsFor, loadView, ownerLabel, yearsOf, type GalleryView, type MediaTab, type TabKey } from "@/pages/gallery/gallery-view";
 
 interface Props {
   photos: Photo[];
@@ -69,10 +73,12 @@ export function GalleryPage({
   experienceTitles,
   profileId,
 }: Props) {
-  const storageKey = `blackshard.gallery.view.${profileId}`;
+  const storageKey = galleryViewKey(profileId);
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.gallery`);
   const [view, setView] = useState<GalleryView>(() => loadView(storageKey));
   const [adding, setAdding] = useState(false);
+  const store = useMedia();
+  const [detail, setDetail] = useState<string | null>(null);
   const titles = useMemo(
     () => ({ writings: writingTitles, experiences: experienceTitles, memories: memoryOwners, people: peopleTitles, anecdotes: anecdoteTitles }),
     [writingTitles, experienceTitles, memoryOwners, peopleTitles, anecdoteTitles],
@@ -86,13 +92,19 @@ export function GalleryPage({
     prefs.set(storageKey, JSON.stringify(view));
   }, [view, storageKey]);
 
+  const items = useMemo(() => itemsFor(view.media, photos, store.media), [view.media, photos, store.media]);
+  const mediaCounts = useMemo<Record<MediaTab, number>>(
+    () => ({ photos: photos.length, videos: store.media.filter((m) => m.kind === "video").length, audio: store.media.filter((m) => m.kind === "audio").length }),
+    [photos, store.media],
+  );
+  const mediaById = useMemo(() => new Map(store.media.map((m) => [m.id, m])), [store.media]);
   const counts = useMemo(() => {
     const out = Object.fromEntries(TABS.map((x) => [x.key, 0])) as Record<TabKey, number>;
-    for (const p of photos) for (const x of TABS) if (x.matches(p)) out[x.key] += 1;
+    for (const p of items) for (const x of TABS) if (x.matches(p)) out[x.key] += 1;
     return out;
-  }, [photos]);
-  const years = useMemo(() => yearsOf(photos, view.tab === "standalone" ? "standalone" : "memory", titles), [photos, view.tab, titles]);
-  const filtered = useMemo(() => filterPhotos(photos, view, titles), [photos, view, titles]);
+  }, [items]);
+  const years = useMemo(() => yearsOf(items, view.tab === "standalone" ? "standalone" : "memory", titles), [items, view.tab, titles]);
+  const filtered = useMemo(() => filterPhotos(items, view, titles), [items, view, titles]);
   const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / view.pageSize));
@@ -122,6 +134,18 @@ export function GalleryPage({
     [filtered],
   );
 
+  function sourceOf(item: MediaItem): string {
+    return ownerLabel(itemsFor(item.kind === "video" ? "videos" : "audio", [], [item])[0], titles);
+  }
+
+  function openSource(item: MediaItem) {
+    if (item.ownerKind === "answer") onOpenQuestion(item.ownerKey);
+    else if (item.ownerKind === "memory") onOpenMemory(item.ownerKey);
+    else if (item.ownerKind === "writing") onOpenWriting(item.ownerKey);
+    else if (item.ownerKind === "experience") onOpenExperience(item.ownerKey);
+    else if (item.ownerKind === "anecdote") onOpenAnecdote(item.ownerKey);
+  }
+
   const closeThen =
     <T,>(go: (value: T) => void) =>
     (value: T) => {
@@ -138,10 +162,10 @@ export function GalleryPage({
             <DownloadBanner icon={<ScanEye className="size-5" />} copy={t.gallery.vision} status={vision} task={visionDownload} />
           </div>
         )}
-        <GalleryToolbar view={view} counts={counts} years={years} onChange={patch} onAdd={() => setAdding(true)} />
+        <GalleryToolbar view={view} mediaCounts={mediaCounts} counts={counts} years={years} onChange={patch} onAdd={() => setAdding(true)} />
         <div className="flex h-6 items-center justify-between">
           <Text variant="caption" className="tabular-nums" aria-live="polite">
-            {t.gallery.count(filtered.length)}
+            {t.gallery.countOf[view.media](filtered.length)}
             {filtered.length > 0 && ` · ${t.gallery.showing(formatInteger(pageStart + 1), formatInteger(Math.min(pageStart + view.pageSize, filtered.length)))}`}
           </Text>
           {active && (
@@ -156,30 +180,44 @@ export function GalleryPage({
         </div>
       </div>
 
-      <div ref={scrollRef} id="gallery-panel" role="tabpanel" aria-labelledby={`gallery-tab-${view.tab}`} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+      <div ref={scrollRef} id="gallery-panel" role="tabpanel" aria-labelledby={`gallery-media-${view.media}`} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
         <div className={cn(PAGE_CONTAINER, "pt-6 pb-16")}>
           {visible.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-24 text-center">
-              <ImageOff className="size-8 text-muted-foreground" aria-hidden="true" />
-              <Text variant="h3">{active ? t.gallery.noMatchesTitle : view.tab === "standalone" ? t.gallery.noPhotoMemoriesTitle : t.gallery.noPhotosTitle}</Text>
-              <Text variant="small">{active ? t.gallery.noMatchesBody(counts[view.tab]) : view.tab === "standalone" ? t.gallery.noPhotoMemoriesBody : t.gallery.noPhotosBody}</Text>
+              {view.media === "videos" ? <Film className="size-8 text-muted-foreground" aria-hidden="true" /> : view.media === "audio" ? <AudioLines className="size-8 text-muted-foreground" aria-hidden="true" /> : <ImageOff className="size-8 text-muted-foreground" aria-hidden="true" />}
+              <Text variant="h3">{active ? t.gallery.noMatchesTitle : view.tab === "standalone" ? t.gallery.emptyStandaloneTitle[view.media] : t.gallery.emptyTitle[view.media]}</Text>
+              <Text variant="small" className="max-w-xl">{active ? t.gallery.noMatchesOf[view.media](counts[view.tab]) : view.tab === "standalone" ? t.gallery.emptyStandaloneBody[view.media] : t.gallery.emptyBody[view.media]}</Text>
               {active ? (
                 <Button variant="secondary" size="sm" onClick={resetFilters} className="mt-2">
                   <RotateCcw /> {t.gallery.clearFilters}
                 </Button>
               ) : (
                 <Button size="sm" onClick={() => setAdding(true)} className="mt-2">
-                  <ImagePlus /> {t.gallery.addPhotoMemory}
+                  {view.media === "videos" ? <Film /> : view.media === "audio" ? <AudioLines /> : <ImagePlus />} {t.gallery.addMemory[view.media]}
                 </Button>
               )}
             </div>
-          ) : (
+          ) : view.media === "photos" ? (
             <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {visible.map((p) => (
                 <li key={p.id}>
                   <PhotoCard photo={p} titles={titles} onOpen={openPhoto} />
                 </li>
               ))}
+            </ul>
+          ) : view.media === "videos" ? (
+            <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+              {visible.flatMap((p) => {
+                const item = mediaById.get(p.id);
+                return item ? [<li key={p.id}><VideoCard item={item} label={ownerLabel(p, titles)} category={p.ownerKind === "standalone" ? t.gallery.standaloneKind[view.media] : t.gallery.categories[p.ownerKind]} onOpen={setDetail} /></li>] : [];
+              })}
+            </ul>
+          ) : (
+            <ul className="grid gap-4 lg:grid-cols-2">
+              {visible.flatMap((p) => {
+                const item = mediaById.get(p.id);
+                return item ? [<li key={p.id}><AudioCard item={item} label={ownerLabel(p, titles)} category={p.ownerKind === "standalone" ? t.gallery.standaloneKind[view.media] : t.gallery.categories[p.ownerKind]} onOpen={setDetail} /></li>] : [];
+              })}
             </ul>
           )}
 
@@ -206,8 +244,32 @@ export function GalleryPage({
         onPhotoUpdated={onPhotoUpdated}
         onPhotoRemoved={onPhotoRemoved}
       />
+      <MediaDetailDialog
+        item={detail ? (mediaById.get(detail) ?? null) : null}
+        sourceLabel={detail && mediaById.get(detail) ? sourceOf(mediaById.get(detail) as MediaItem) : null}
+        birthDate={birthDate}
+        onClose={() => setDetail(null)}
+        onUpdated={store.update}
+        onRemoved={store.remove}
+        onOpenSource={(item) => {
+          setDetail(null);
+          openSource(item);
+        }}
+      />
+      {view.media !== "photos" && (
+        <AddMediaMemoriesDialog
+          kind={view.media}
+          open={adding}
+          onOpenChange={setAdding}
+          birthDate={birthDate}
+          onAdded={(added) => {
+            store.add(added);
+            setView((prev) => ({ ...prev, tab: prev.tab === "all" || prev.tab === "standalone" ? prev.tab : "standalone", page: 1 }));
+          }}
+        />
+      )}
       <AddPhotoMemoriesDialog
-        open={adding}
+        open={adding && view.media === "photos"}
         onOpenChange={setAdding}
         birthDate={birthDate}
         onAdded={(photo) => {

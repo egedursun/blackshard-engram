@@ -16,11 +16,11 @@ This document explains how BlackShard turns recordings, texts and photos into a 
 | Photo search | SigLIP 2 base (ONNX) | The core process | CPU |
 | Chat | The provider the user connects | Claude Code, Codex or the Bifrost gateway | The provider's |
 
-Every model is downloaded on first use, verified against a pinned checksum, and can be paused, resumed or cancelled. Engines that hold a lot of memory are unloaded when idle: Whisper after 5 minutes, the voice engine after 10.
+Every model is downloaded on first use from BlackShard's own copy on Hugging Face ([egedursun/blackshard-models](https://huggingface.co/egedursun/blackshard-models)), verified against a pinned checksum, and can be paused, resumed or cancelled. The Overview's Models card lists every model, whether it is ready, downloading or paused, and its disk use. Engines that hold a lot of memory are unloaded when idle: Whisper after 5 minutes, the voice engine after 10.
 
 ## Speech recognition
 
-Answers and memories are recorded in the interface as 16 kHz mono PCM, sent to the core as raw bytes and saved as WAV. Transcription runs Whisper with the user's language (`tr` or `en`), filters known hallucinations on silence, reports progress through events, and stores the result as `raw_text`. The user's corrections are kept separately in `edited_text`, so the original transcript can always be restored.
+Answers, memories and anecdotes are recorded in the interface as 16 kHz mono PCM, sent to the core as raw bytes and saved as WAV. An audio file the user picks instead, such as a voice message, is decoded in the core (up to 15 minutes, rejected if it is silent), saved as the recording and transcribed the same way. Their text can also be taken from a document (Word, PDF and the other formats Writings imports). Transcription runs Whisper with the user's language (`tr` or `en`), filters known hallucinations on silence, reports progress through events, and stores the result as `raw_text`. The user's corrections are kept separately in `edited_text`, so the original transcript can always be restored.
 
 ## Experiences
 
@@ -68,6 +68,8 @@ For each photo, the core:
 2. asks Qwen3-VL (through `llama-server` on `127.0.0.1`) for a short, objective English caption.
 
 Both are stored in `photo_ai` and indexed in the user's photo index; photos of people and of anecdotes go to the people index instead. The chat model searches photos with a SigLIP 2 text embedding of an English query (`search_photos`) and can look at the images themselves (`view_photos`). It can also look at its own face (`see_own_face`): the real photo the face clone was made from and the profile photo, never the generated face. And it can look at its whole body (`see_own_body`): one of the eight photos the body clone was built from, from the side it chooses, never the generated model.
+
+Video and audio attachments, and video and audio memories, go through none of this. They are kept as they are, with the caption the user writes, and nothing reads, transcribes or indexes them.
 
 ## The memory index
 

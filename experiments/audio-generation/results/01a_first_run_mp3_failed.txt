@@ -1,0 +1,42 @@
+2026-12-08 00:02:29.557 | INFO     | acestep.core.generation.handler.service_generate_execute:_execute_service_generate_diffusion:276 - [service_generate] DiT diffusion via PyTorch (mps)...
+2026-12-08 00:02:29.818 | INFO     | acestep.models.common.dcw_correction:__init__:98 - [DCW] Active — mode=double, scaler=0.0500, high_scaler=0.0200, wavelet='haar'
+2026-12-08 00:02:32.812 | INFO     | acestep.models.common.dcw_loader:get:84 - [DCW] Built DWT1D for wavelet='haar' (low-pass filter taps=2, device=mps:0, dtype=torch.float32).
+2026-12-08 00:02:44.417 | INFO     | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:42 - [generate_music] Model generation completed. Decoding latents...
+2026-12-08 00:02:44.418 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:64 - [generate_music] pred_latents: torch.Size([1, 3750, 64]), dtype=torch.float32
+2026-12-08 00:02:44.418 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:65 - [generate_music] time_costs: {'encoder_time_cost': 0.2084662914276123, 'diffusion_time_cost': 14.65168571472168, 'diffusion_per_step_time_cost': 1.83146071434021, 'total_time_cost': 14.860152006149292, 'offload_time_cost': 0.0}
+2026-12-08 00:02:45.480 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:127 - [generate_music] Decoding latents with VAE...
+2026-12-08 00:02:45.497 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:136 - [generate_music] Before VAE decode: allocated=0.00GB, max=0.00GB
+2026-12-08 00:02:45.497 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:172 - [generate_music] Using tiled VAE decode to reduce VRAM usage...
+2026-12-08 00:03:09.982 | INFO     | acestep.core.generation.handler.mlx_vae_decode_native:_mlx_vae_decode:66 - [MLX-VAE] Decoded 1 sample(s), 3750 latent frames -> audio in 24.48s (convert=0.004s, decode=24.47s, dtype=mlx.core.float32)
+2026-12-08 00:03:09.999 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:193 - [generate_music] After VAE decode: allocated=0.00GB, max=0.00GB
+2026-12-08 00:03:11.102 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:38 - [generate_music] VAE decode completed. Preparing audio tensors...
+2026-12-08 00:03:11.103 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:50 - [generate_music] Done! Generated 1 audio tensors.
+2026-12-08 00:03:15.649 | INFO     | acestep.inference:generate_music:1002 - [Normalization] Audio 0 BEFORE: Peak=1.0000, Target=-1.0dB
+2026-12-08 00:03:15.711 | INFO     | acestep.inference:generate_music:1007 - [Normalization] Audio 0 AFTER: Peak=0.8913
+2026-12-08 00:03:17.775 | ERROR    | acestep.audio_utils:save_audio:324 - [AudioSaver] MP3 export failed without fallback: ffmpeg executable not found. Install ffmpeg or add it to PATH to export MP3 files.
+2026-12-08 00:03:17.775 | ERROR    | acestep.inference:generate_music:1056 - [generate_music] Failed to save audio file: ffmpeg executable not found. Install ffmpeg or add it to PATH to export MP3 files.
+Using precomputed LM hints
+Using precomputed LM hints
+GEN_SECONDS 139.6
+PEAK_MPS_GB 59.97
+OUT 
+      196.98 real        49.17 user        40.58 sys
+          7714881536  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             2374851  page reclaims
+              456672  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                  37  messages sent
+                  36  messages received
+                   1  signals received
+              103221  voluntary context switches
+              917614  involuntary context switches
+           636863433  instructions retired
+           225203097  cycles elapsed
+            12943888  peak memory footprint
+
+[exited with code 0]

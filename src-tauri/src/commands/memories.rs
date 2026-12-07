@@ -301,10 +301,13 @@ async fn remove_audio(state: &AppState, book: Book, id: String) -> AppResult<Opt
             let conn = tenant.conn()?;
             let row = existing(&conn, book, &id)?;
             if row.raw_text.is_none() {
-                let photos = db::delete_photos_for_owner(&conn, book.kind(), &id)?;
-                let previous = memory::delete(&conn, book, &id)?;
+                let (photos, media, previous) = db::atomically(&conn, || {
+                    let photos = db::delete_photos_for_owner(&conn, book.kind(), &id)?;
+                    let media = db::delete_media_for_owner(&conn, book.kind(), &id)?;
+                    Ok((photos, media, memory::delete(&conn, book, &id)?))
+                })?;
                 drop(conn);
-                remove_entry_files(&tenant, previous, photos);
+                remove_entry_files(&tenant, previous, photos, media);
                 return Ok(None);
             }
             let previous = memory::clear_audio(&conn, book, &id, now_ms())?;
@@ -323,12 +326,15 @@ async fn delete(state: &AppState, book: Book, id: String) -> AppResult<()> {
         let tenant = state.active_data()?;
         valid_id(book, &id)?;
         blocking(move || {
-            let (previous, photos) = {
+            let (previous, photos, media) = {
                 let conn = tenant.conn()?;
-                let photos = db::delete_photos_for_owner(&conn, book.kind(), &id)?;
-                (memory::delete(&conn, book, &id)?, photos)
+                db::atomically(&conn, || {
+                    let photos = db::delete_photos_for_owner(&conn, book.kind(), &id)?;
+                    let media = db::delete_media_for_owner(&conn, book.kind(), &id)?;
+                    Ok((memory::delete(&conn, book, &id)?, photos, media))
+                })?
             };
-            remove_entry_files(&tenant, previous, photos);
+            remove_entry_files(&tenant, previous, photos, media);
             Ok(())
         })
         .await

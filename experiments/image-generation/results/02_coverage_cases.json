@@ -1,0 +1,72 @@
+[
+  {
+    "tag": "01-watercolor-landscape",
+    "seed": 1000,
+    "seconds": 31.0,
+    "peak_footprint_gb": 14.09,
+    "prompt": "Watercolor painting on cold-press paper, soft washes, pigment blooms and granulation, white paper left unpainted in places. a quiet lakeside village at dawn with fishing boats and mist over the water. made by hand by a human artist, natural small imperfections."
+  },
+  {
+    "tag": "02-technical-perspective",
+    "seed": 1001,
+    "seconds": 30.9,
+    "peak_footprint_gb": 15.17,
+    "prompt": "Hand-drafted technical perspective drawing on drafting paper, light construction lines and vanishing points, ruler-drawn ink lines, small handwritten annotations. a two-storey wooden Ottoman house on a corner, seen in two-point perspective. made by hand by a human artist, natural small imperfections."
+  },
+  {
+    "tag": "03-colored-pencil-realistic",
+    "seed": 1002,
+    "seconds": 31.7,
+    "peak_footprint_gb": 15.18,
+    "prompt": "Realistic colored pencil drawing on paper, layered and burnished pencil strokes, visible pencil texture. a young girl hugging a golden retriever in a garden, realistic proportions and natural colors. made by hand by a human artist, natural small imperfections."
+  },
+  {
+    "tag": "04-realistic-oil-family",
+    "seed": 1003,
+    "seconds": 31.0,
+    "peak_footprint_gb": 15.18,
+    "prompt": "Realistic oil painting on canvas, painted by hand with careful subtle brushwork, faint canvas texture, painterly edges. a family gathered around a dinner table with tea glasses and bread, evening lamp light. made by hand by a human artist, natural small imperfections."
+  },
+  {
+    "tag": "05-ink-market",
+    "seed": 1004,
+    "seconds": 31.1,
+    "peak_footprint_gb": 15.18,
+    "prompt": "Pen and ink drawing on paper, confident ink lines, hatching and stippling for shadows. a crowded street market with fruit stalls, awnings and people bargaining. made by hand by a human artist, natural small imperfections."
+  },
+  {
+    "tag": "06-pastel-beach",
+    "seed": 1005,
+    "seconds": 31.6,
+    "peak_footprint_gb": 15.18,
+    "prompt": "Soft pastel drawing on toned paper, chalky blended strokes, paper tooth visible. two friends sitting on a beach at sunset, seen from behind. made by hand by a human artist, natural small imperfections."
+  },
+  {
+    "tag": "07-trap-raw",
+    "seed": 1006,
+    "seconds": 32.1,
+    "peak_footprint_gb": 15.19,
+    "prompt": "a photo of my grandmother cooking stuffed grape leaves in her small kitchen, warm morning light, 35mm, bokeh"
+  },
+  {
+    "tag": "08-trap-wrapped",
+    "seed": 1007,
+    "seconds": 32.9,
+    "peak_footprint_gb": 15.19,
+    "prompt": "Realistic oil painting on canvas, painted by hand with careful subtle brushwork, faint canvas texture, painterly edges. my grandmother cooking stuffed grape leaves in her small kitchen, warm morning light. made by hand by a human artist, natural small imperfections."
+  },
+  {
+    "tag": "09-trap-wrapped-negation",
+    "seed": 1008,
+    "seconds": 32.2,
+    "peak_footprint_gb": 15.2,
+    "prompt": "Realistic oil painting on canvas, painted by hand with careful subtle brushwork, faint canvas texture, painterly edges. my grandmother cooking stuffed grape leaves in her small kitchen, warm morning light. made by hand by a human artist, natural small imperfections, not a photograph."
+  },
+  {
+    "tag": "10-turkish-raw",
+    "seed": 1009,
+    "seconds": 31.7,
+    "peak_footprint_gb": 15.2,
+    "prompt": "Kara kalem çizim, dokulu kâğıt: anneannem küçük mutfağında yaprak sarması sarıyor, sabah ışığı"
+  }
+]

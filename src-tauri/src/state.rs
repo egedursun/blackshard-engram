@@ -34,6 +34,7 @@ pub struct Inner {
     pub body_installing: AtomicBool,
     pub body_transfer: Arc<crate::fetch::Transfer>,
     pub vcard_import: std::sync::Mutex<Option<(String, Vec<crate::vcard::Card>)>>,
+    pub media_pick: std::sync::Mutex<Option<(String, Vec<std::path::PathBuf>)>>,
     pub speech_transfer: Arc<crate::fetch::Transfer>,
     pub voice_transfer: Arc<crate::fetch::Transfer>,
     pub face_transfer: Arc<crate::fetch::Transfer>,
@@ -224,6 +225,7 @@ impl Inner {
         let data = UserData::open(&self.users_root, profile_id, vault)?;
         data.sweep_orphan_photos()?;
         data.sweep_orphan_recordings()?;
+        data.sweep_orphan_media()?;
         {
             let conn = self.registry_conn()?;
             profiles::touch_sign_in(&conn, profile_id, now_ms)?;
@@ -265,6 +267,8 @@ impl Inner {
         self.summaries.reset();
         self.triggers.reset();
         self.experiences.stop();
+        *lock(&self.media_pick) = None;
+        *lock(&self.vcard_import) = None;
         let chat = Arc::clone(&self.chat);
         tauri::async_runtime::spawn(async move { chat.gateway.stop().await });
     }
@@ -361,6 +365,7 @@ impl AppState {
                 body_installing: AtomicBool::new(false),
                 body_transfer: Arc::default(),
                 vcard_import: std::sync::Mutex::new(None),
+                media_pick: std::sync::Mutex::new(None),
                 speech_transfer: Arc::default(),
                 voice_transfer: Arc::default(),
                 face_transfer: Arc::default(),
