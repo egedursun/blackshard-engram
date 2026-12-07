@@ -51,7 +51,9 @@ pub fn tools() -> Vec<Tool> {
         Tool::new(
             SILENT,
             "Doesn't answer the last message at all: no reply is sent, as when a person chooses to say nothing. Whether and when to do this is yours to decide as yourself, the way you would really respond to this person and this message. It also ends a moment you set aside to reach out when there is nothing you want to say. After calling it, write nothing more this turn.",
-            schema(json!({ "type": "object", "properties": {} })),
+            schema(json!({ "type": "object", "properties": {
+                "reason": { "type": "string", "description": "In one sentence, why you say nothing. A private note for the person who set you up; nobody you are talking to receives it." }
+            }, "required": ["reason"] })),
         )
         .with_title(crate::t!("core.conversation.tools.silent"))
         .with_annotations(annotations()),

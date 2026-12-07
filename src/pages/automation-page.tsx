@@ -24,6 +24,8 @@ function initialTab(): Tab {
   }
 }
 
+const keepTogether = (text: string) => text.replace(/ /g, "\u00a0");
+
 function Tile({ id, active, icon: Icon, label, value, sub, tone, onSelect, onKeyDown }: { id: Tab; active: boolean; icon: LucideIcon; label: string; value: string; sub: string; tone?: "muted"; onSelect: () => void; onKeyDown: (e: KeyboardEvent) => void }) {
   return (
     <button
@@ -46,7 +48,7 @@ function Tile({ id, active, icon: Icon, label, value, sub, tone, onSelect, onKey
       <span className="min-w-0 flex-1">
         <span className="block text-[12.5px] text-muted-foreground">{label}</span>
         <span className={cn("block text-[19px] leading-7 font-semibold tabular-nums", tone === "muted" ? "text-muted-foreground" : "text-foreground")}>{value}</span>
-        <span className="block truncate text-[11.5px] text-muted-foreground tabular-nums">{sub}</span>
+        <span className="line-clamp-2 block text-[11.5px] leading-4 text-muted-foreground tabular-nums">{sub}</span>
       </span>
     </button>
   );
@@ -86,7 +88,7 @@ export function AutomationPage({ name, onOpenChat }: { name: string; onOpenChat:
       .map((x) => x.nextRunAt)
       .filter((x): x is number => x !== null)
       .sort((a, b) => a - b)[0];
-    return { open, done, cancelled, total: list.length, active: active.length, next: next ? formatDateTime(next) : null };
+    return { open, done, cancelled, total: list.length, active: active.length, next: next ? keepTogether(formatDateTime(next)) : null };
   }, [tasks, triggers]);
 
   const pv = proactive.view;
@@ -105,7 +107,7 @@ export function AutomationPage({ name, onOpenChat }: { name: string; onOpenChat:
           label={L.tiles.proactive.label}
           value={reaching ? L.tiles.proactive.on : L.tiles.proactive.off}
           tone={reaching ? undefined : "muted"}
-          sub={L.tiles.proactive.sub(reaching && pv ? L.proactive.everyText(pv.settings.every, pv.settings.unit) : null, reaching && pv?.nextAt ? formatDateTime(pv.nextAt) : null)}
+          sub={L.tiles.proactive.sub(reaching && pv ? L.proactive.everyText(pv.settings.every, pv.settings.unit) : null, reaching && pv?.nextAt ? keepTogether(formatDateTime(pv.nextAt)) : null)}
           onSelect={() => select("proactive")}
           onKeyDown={onKeyDown}
         />

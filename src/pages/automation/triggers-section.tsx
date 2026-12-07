@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlarmClock, CalendarClock, Check, CircleMinus, Copy, FolderSearch, Loader2, MessageSquare, Pencil, Plus, Trash2, Webhook, X, Zap } from "lucide-react";
 
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 import { api, type AgentTrigger, type TriggerKind, type TriggerRun } from "@/lib/api";
 import { formatDateTime, formatTotalDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,6 @@ import { useCopy } from "@/components/chat/use-copy";
 import { Toggle } from "@/components/chat/toggle";
 import { IconButton } from "@/pages/chat/controls";
 import { Button } from "@/components/ui/button";
-import { SearchField } from "@/components/ui/search-field";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,8 +19,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Block, DetailHeader, EmptyState, Facts, ListFooter, ListRow, MasterDetail, pageOf } from "./panel";
+import { Block, DetailHeader, EmptyState, Facts, ListControls, ListFooter, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
 import { TriggerDialog } from "./trigger-dialog";
+
+const KINDS = ["all", "at", "cron", "webhook", "folder"] as const;
+const STATES = ["all", "enabled", "paused", "failed"] as const;
+const SORTS = ["next", "last", "name", "newest"] as const;
+
+interface View {
+  query: string;
+  kind: (typeof KINDS)[number];
+  state: (typeof STATES)[number];
+  sort: (typeof SORTS)[number];
+}
+
+const DEFAULT_VIEW: View = { query: "", kind: "all", state: "all", sort: "next" };
 
 const ICONS: Record<TriggerKind, typeof AlarmClock> = { at: CalendarClock, cron: AlarmClock, webhook: Webhook, folder: FolderSearch };
 const STATUS_TONE = { running: "text-brand-cyan", done: "text-success", error: "text-destructive", skipped: "text-muted-foreground" } as const;
@@ -124,13 +136,17 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
                 <MessageSquare /> {L.openChat}
               </Button>
             )}
-            <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}>
-              <Trash2 /> {L.delete}
-            </Button>
-            <div className="ml-auto flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 ring-1 ring-inset ring-border/70">
+          </>
+        }
+        corner={
+          <>
+            <div className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 ring-1 ring-inset ring-border/70">
               <span className="text-[12.5px] text-foreground/85">{L.enabled}</span>
               <Toggle checked={trigger.enabled} onChange={(on) => void act(() => api.triggerSetEnabled(trigger.id, on))} label={trigger.enabled ? L.pause : L.resume} hideLabel />
             </div>
+            <Button size="icon-sm" variant="ghost" aria-label={L.delete} title={L.delete} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}>
+              <Trash2 />
+            </Button>
           </>
         }
       />
@@ -175,7 +191,12 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
 
 export function TriggersPanel({ triggers, act, onOpenChat, onChanged }: { triggers: AgentTrigger[] | null; act: (fn: () => Promise<unknown>) => Promise<boolean>; onOpenChat: (id: string) => void; onChanged: () => void }) {
   const L = t.automation.triggers;
-  const [query, setQuery] = useState("");
+  const [view, patch] = useStoredView<View>("blackshard.automation.triggers.view", DEFAULT_VIEW, (v) => ({
+    query: typeof v.query === "string" ? v.query : "",
+    kind: pick(v.kind, KINDS, "all"),
+    state: pick(v.state, STATES, "all"),
+    sort: pick(v.sort, SORTS, "next"),
+  }));
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -183,10 +204,28 @@ export function TriggersPanel({ triggers, act, onOpenChat, onChanged }: { trigge
   const [deleting, setDeleting] = useState<AgentTrigger | null>(null);
 
   const shown = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase();
-    return (triggers ?? []).filter((x) => !q || x.name.toLocaleLowerCase().includes(q) || x.prompt.toLocaleLowerCase().includes(q));
-  }, [triggers, query]);
-  useEffect(() => setPage(1), [query]);
+    const q = view.query.trim().toLocaleLowerCase(locale());
+    const list = (triggers ?? []).filter((x) => {
+      if (view.kind !== "all" && x.kind !== view.kind) return false;
+      if (view.state === "enabled" && !x.enabled) return false;
+      if (view.state === "paused" && x.enabled) return false;
+      if (view.state === "failed" && x.lastStatus !== "error") return false;
+      return !q || [x.name, x.prompt, x.speaker ?? ""].some((text) => text.toLocaleLowerCase(locale()).includes(q));
+    });
+    const byName = (a: AgentTrigger, b: AgentTrigger) => a.name.localeCompare(b.name, locale());
+    switch (view.sort) {
+      case "last":
+        return list.sort((a, b) => (b.lastRunAt ?? 0) - (a.lastRunAt ?? 0) || byName(a, b));
+      case "name":
+        return list.sort(byName);
+      case "newest":
+        return list.sort((a, b) => b.createdAt - a.createdAt);
+      default:
+        return list.sort((a, b) => Number(!a.enabled) - Number(!b.enabled) || (a.nextRunAt ?? Number.POSITIVE_INFINITY) - (b.nextRunAt ?? Number.POSITIVE_INFINITY) || byName(a, b));
+    }
+  }, [triggers, view]);
+  useEffect(() => setPage(1), [view]);
+  const filtered = view.query.trim() !== "" || view.kind !== "all" || view.state !== "all";
   const paged = pageOf(shown, page);
   const selected = shown.find((x) => x.id === selectedId) ?? paged.visible[0] ?? null;
 
@@ -194,12 +233,24 @@ export function TriggersPanel({ triggers, act, onOpenChat, onChanged }: { trigge
     <>
       <MasterDetail
         toolbar={
-          <div className="flex items-center gap-2">
-            <SearchField value={query} onChange={setQuery} placeholder={L.search} label={L.search} className="min-w-0 flex-1" />
-            <Button size="sm" className="h-9 shrink-0" onClick={() => setCreating(true)}>
-              <Plus /> {L.addShort}
-            </Button>
-          </div>
+          <ListControls
+            query={view.query}
+            onQuery={(query) => patch({ query })}
+            placeholder={L.search}
+            count={L.count(shown.length)}
+            active={filtered}
+            onClear={() => patch({ query: "", kind: "all", state: "all" })}
+            action={
+              <Button size="sm" className="h-9 shrink-0" onClick={() => setCreating(true)}>
+                <Plus /> {L.addShort}
+              </Button>
+            }
+            pickers={[
+              { label: L.kindLabel, value: view.kind, options: KINDS.map((value) => ({ value, label: value === "all" ? L.allKinds : L.kinds[value] })), onChange: (value) => patch({ kind: value as View["kind"] }) },
+              { label: L.stateLabel, value: view.state, options: STATES.map((value) => ({ value, label: L.stateFilters[value] })), onChange: (value) => patch({ state: value as View["state"] }) },
+              { label: L.sortLabel, value: view.sort, options: SORTS.map((value) => ({ value, label: L.sorts[value] })), onChange: (value) => patch({ sort: value as View["sort"] }) },
+            ]}
+          />
         }
         list={
           triggers === null ? null : shown.length === 0 ? (

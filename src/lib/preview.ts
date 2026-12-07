@@ -556,7 +556,7 @@ let previewApprovals: ToolApproval[] = [];
 let previewDecide: ((choice: string) => void) | null = null;
 let previewQuestions: ChatQuestion[] = [];
 let previewAnswer: ((answer: QuestionAnswer) => void) | null = null;
-let previewProactive: ProactiveView = { settings: { enabled: false, every: 4, unit: "hour", quietFrom: 22, quietTo: 9 }, sessionId: null, nextAt: null, lastAt: null, lastOutcome: null, lastError: null, checks: 3, reached: 2, running: false, conversations: [{ sessionId: "s-pro-deniz", person: "Deniz", messages: 1, updatedAt: Date.now() - 3_600_000 }, { sessionId: "s-pro", person: null, messages: 1, updatedAt: Date.now() - 86_400_000 }] };
+let previewProactive: ProactiveView = { settings: { enabled: false, every: 4, unit: "hour", quietFrom: 22, quietTo: 9 }, sessionId: null, nextAt: null, lastAt: Date.now() - 7_200_000, lastOutcome: "silent", lastError: null, lastReasons: [{ person: null, reason: "Gece yarısı; yazacak tanıdık biri ya da bekleyen bir söz yok, son konuşanla iyi geceler dileşip vedalaştık." }, { person: "Deniz", reason: "Dün zaten yazdım ve cevap gelmedi; şimdi yeni bir mesaj atmak üstüne gitmek olur, kendisi yazarsa buradayım." }], checks: 3, reached: 2, running: false, conversations: [{ sessionId: "s-pro-deniz", person: "Deniz", messages: 1, updatedAt: Date.now() - 3_600_000 }, { sessionId: "s-pro", person: null, messages: 1, updatedAt: Date.now() - 86_400_000 }] };
 
 async function previewAsk(sid: string, reply: ChatMessage) {
   const push = (blocks: NonNullable<ChatMessage["content"]["blocks"]>, status: ChatMessage["status"], extra: Partial<ChatMessage["content"]> = {}) => {
@@ -1224,7 +1224,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       previewProactive = { ...previewProactive, running: true };
       previewEmit("proactive://changed", null);
       setTimeout(() => {
-        previewProactive = { ...previewProactive, running: false, lastAt: Date.now(), lastOutcome: "spoke", checks: previewProactive.checks + 1, reached: previewProactive.reached + 1, sessionId: proactiveSession };
+        previewProactive = { ...previewProactive, running: false, lastAt: Date.now(), lastOutcome: "spoke", lastReasons: [], checks: previewProactive.checks + 1, reached: previewProactive.reached + 1, sessionId: proactiveSession };
         previewEmit("proactive://changed", null);
       }, 1200);
       return undefined;

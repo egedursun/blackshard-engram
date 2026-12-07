@@ -242,28 +242,29 @@ pub async fn chat_discard_attachment(state: State<'_, AppState>, session_id: Str
     blocking(move || chat::discard(&tenant, &session_id, &attachment_id)).await
 }
 
+pub(crate) fn remove_session(tenant: &UserData, session_id: &str) -> AppResult<()> {
+    let engines = {
+        let conn = tenant.conn()?;
+        let engines = store::engine_sessions(&conn, session_id, 0)?;
+        crate::agent::delete_for_session(tenant, &conn, session_id)?;
+        store::delete_session(&conn, session_id)?;
+        engines
+    };
+    let dir = chat::chat_dir(tenant);
+    tauri::async_runtime::spawn(chat::engine::forget(engines, chat::transcript_dirs(tenant)));
+    chat::clear_staging(tenant, Some(session_id));
+    chat::remove_media(tenant, session_id);
+    let _ = fs::remove_dir_all(dir.join("audio").join(session_id));
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, session_id: String) -> AppResult<()> {
     valid_session(&session_id)?;
     state.chat.stop(&session_id);
     state.tools.end_session(&session_id);
     let tenant = state.active_data()?;
-    blocking(move || {
-        let engines = {
-            let conn = tenant.conn()?;
-            let engines = store::engine_sessions(&conn, &session_id, 0)?;
-            crate::agent::delete_for_session(&tenant, &conn, &session_id)?;
-            store::delete_session(&conn, &session_id)?;
-            engines
-        };
-        let dir = chat::chat_dir(&tenant);
-        tauri::async_runtime::spawn(chat::engine::forget(engines, chat::transcript_dirs(&tenant)));
-        chat::clear_staging(&tenant, Some(&session_id));
-        chat::remove_media(&tenant, &session_id);
-        let _ = fs::remove_dir_all(dir.join("audio").join(&session_id));
-        Ok(())
-    })
-    .await?;
+    blocking(move || remove_session(&tenant, &session_id)).await?;
     state.search.agent_changed();
     let _ = app.emit(crate::agent::CHANGED_EVENT, ());
     Ok(())

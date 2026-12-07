@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Loader2, MessageCircleHeart, MessageSquare, Sparkles } from "lucide-react";
+import { ChevronRight, Loader2, MessageCircleHeart, MessageSquare, Sparkles, UserRound } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, toBackendError, type ProactiveSettings, type ProactiveUnit, type ProactiveView } from "@/lib/api";
@@ -48,16 +48,45 @@ export function useProactive() {
   return { view, setView, error, setError, load };
 }
 
-function Row({ label, hint, children, error }: { label: string; hint?: string; children: React.ReactNode; error?: string | null }) {
+function Row({ label, hint, children, error, extra }: { label: string; hint?: string; children: React.ReactNode; error?: string | null; extra?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border/50 py-4 last:border-0">
       <div className="min-w-0 flex-1 basis-56 space-y-1">
         <Text variant="label">{label}</Text>
         {hint && <Text variant="caption">{hint}</Text>}
+        {extra}
         {error && <p className="text-[12px] text-destructive">{error}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
     </div>
+  );
+}
+
+function Reasons({ reasons }: { reasons: ProactiveView["lastReasons"] }) {
+  const L = t.automation.proactive;
+  return (
+    <section aria-label={L.reasonsTitle} className="border-t border-border/50 pt-4 pb-5">
+      <div className="mb-3">
+        <Text variant="label">{L.reasonsTitle}</Text>
+        <Text variant="caption">{L.reasonsHint}</Text>
+      </div>
+      <ul className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
+        {reasons.map((r, i) => {
+          const who = r.person ?? L.you;
+          return (
+            <li key={`${who}-${i}`} className="flex min-w-0 gap-3 rounded-xl bg-muted/15 px-3.5 py-3 ring-1 ring-inset ring-border/60">
+              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/12 text-[12px] font-semibold text-primary ring-1 ring-inset ring-primary/25">
+                {r.person ? who.trim().charAt(0).toLocaleUpperCase() : <UserRound className="size-3.5" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12.5px] font-medium text-foreground">{who}</p>
+                <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{r.reason}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -110,6 +139,7 @@ export function ProactivePanel({ name, state, onOpenChat }: { name: string; stat
   };
 
   if (!view || !settings) return null;
+  const reasons = view.lastReasons ?? [];
 
   return (
     <div className="grid overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -160,17 +190,23 @@ export function ProactivePanel({ name, state, onOpenChat }: { name: string; stat
               ))}
             </Select>
           </Row>
-          <Row label={L.status} hint={view.running ? L.thinking(name) : view.nextAt ? L.next(formatDateTime(view.nextAt)) : undefined}>
+          <Row
+            label={L.status}
+            hint={view.running ? L.thinking(name) : view.nextAt ? L.next(formatDateTime(view.nextAt)) : undefined}
+            extra={
+              view.lastAt && view.lastOutcome ? (
+                <p className="text-[12px] text-muted-foreground tabular-nums">
+                  {L.last(formatDateTime(view.lastAt))} <span className={cn("font-medium", OUTCOME_TONE[view.lastOutcome])}>{L.outcomes[view.lastOutcome]}</span>
+                </p>
+              ) : undefined
+            }
+          >
             <Button size="sm" variant="outline" onClick={runNow} disabled={view.running || !settings.enabled}>
               {view.running ? <Loader2 className="animate-spin" /> : <Sparkles />} {L.runNow}
             </Button>
           </Row>
-          {view.lastAt && view.lastOutcome && (
-            <p className="-mt-2 pb-4 text-[12px] text-muted-foreground tabular-nums">
-              {L.last(formatDateTime(view.lastAt))} <span className={cn("font-medium", OUTCOME_TONE[view.lastOutcome])}>{L.outcomes[view.lastOutcome]}</span>
-            </p>
-          )}
         </div>
+        {!view.running && view.lastOutcome === "silent" && reasons.length > 0 && <Reasons reasons={reasons} />}
         {(error || (view.lastOutcome === "error" && view.lastError)) && <div className="pb-4">{<ErrorNote>{error ?? view.lastError}</ErrorNote>}</div>}
       </div>
       <div className="flex min-h-[280px] flex-col border-t border-border/60 lg:border-t-0 lg:border-l">

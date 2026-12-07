@@ -16,7 +16,6 @@ pub const SETTING: &str = "proactive";
 pub const CHANGED_EVENT: &str = "proactive://changed";
 pub const MAX_EVERY: u32 = 999;
 const LANE: &str = crate::agent::conversation::REACH_LANE;
-const RECENT: usize = 6;
 const PEOPLE: usize = 3;
 const PEOPLE_DAYS: i64 = 7;
 
@@ -95,6 +94,14 @@ pub struct Stored {
     pub last_error: Option<String>,
     pub checks: u32,
     pub reached: u32,
+    pub last_reasons: Vec<Silence>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Silence {
+    pub person: Option<String>,
+    pub reason: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -255,21 +262,26 @@ fn people(conn: &rusqlite::Connection, now: i64) -> AppResult<Vec<String>> {
 }
 
 fn earlier(conn: &rusqlite::Connection, session: &str) -> String {
-    let said: Vec<String> = store::messages(conn, session)
-        .unwrap_or_default()
+    let rows: Vec<(String, i64)> = conn
+        .prepare(
+            "SELECT content, created_at FROM chat_messages WHERE session_id = ?1 AND role = 'assistant'
+             AND (CASE WHEN json_valid(content) THEN json_extract(content, '$.origin.kind') END) = 'proactive'
+             ORDER BY seq",
+        )
+        .and_then(|mut stmt| stmt.query_map(rusqlite::params![session], |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
+        .unwrap_or_default();
+    let said: Vec<String> = rows
         .into_iter()
-        .filter(|m| m.role == "assistant" && m.content.pointer("/origin/kind").and_then(Value::as_str) == Some("proactive"))
-        .rev()
-        .take(RECENT)
-        .map(|m| {
-            let when = Local.timestamp_millis_opt(m.created_at).single().map(|d| d.format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
-            format!("- [{when}] {}", store::preview_of(&m.content).unwrap_or_default())
+        .map(|(raw, at)| {
+            let content: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
+            let when = Local.timestamp_millis_opt(at).single().map(|d| d.format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
+            format!("- [{when}] {}", store::preview_of(&content).unwrap_or_default())
         })
         .collect();
     if said.is_empty() {
         crate::t!("ai.proactive.nothing_yet")
     } else {
-        said.into_iter().rev().collect::<Vec<_>>().join("\n")
+        said.join("\n")
     }
 }
 
@@ -288,8 +300,10 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
     let _released = Released;
     let _ = app.emit(CHANGED_EVENT, ());
     let now = crate::commands::now_ms();
-    let outcome = check(app, data, now).await;
+    let mut reasons = Vec::new();
+    let outcome = check(app, data, now, &mut reasons).await;
     let Ok(mut stored) = load(data) else { return };
+    stored.last_reasons = reasons;
     stored.last_at = Some(now);
     stored.checks += 1;
     match outcome {
@@ -312,14 +326,14 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
     let _ = app.emit(CHANGED_EVENT, ());
 }
 
-async fn check(app: &AppHandle, data: &Arc<UserData>, now: i64) -> AppResult<Option<String>> {
+async fn check(app: &AppHandle, data: &Arc<UserData>, now: i64, reasons: &mut Vec<Silence>) -> AppResult<Option<String>> {
     let mut targets: Vec<Option<String>> = vec![None];
     targets.extend(people(&*data.conn()?, now)?.into_iter().map(Some));
     let mut spoke = None;
     let mut failure = None;
     let mut fine = false;
     for person in targets {
-        match check_one(app, data, person.as_deref(), now).await {
+        match check_one(app, data, person.as_deref(), now, reasons).await {
             Ok(Some(text)) => {
                 fine = true;
                 spoke.get_or_insert(text);
@@ -335,7 +349,23 @@ async fn check(app: &AppHandle, data: &Arc<UserData>, now: i64) -> AppResult<Opt
     }
 }
 
-async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, now: i64) -> AppResult<Option<String>> {
+fn drop_if_empty(app: &AppHandle, data: &Arc<UserData>, session: &str) {
+    let empty = data.conn().ok().and_then(|conn| conn.query_row("SELECT NOT EXISTS (SELECT 1 FROM chat_messages WHERE session_id = ?1)", [session], |r| r.get::<_, bool>(0)).ok()).unwrap_or(false);
+    if !empty || crate::commands::chat::remove_session(data, session).is_err() {
+        return;
+    }
+    if let Ok(mut stored) = load(data) {
+        if stored.session_id.as_deref() == Some(session) {
+            stored.session_id = None;
+        }
+        stored.people.retain(|_, id| id != session);
+        let _ = store(data, &stored);
+    }
+    let _ = app.emit(crate::chat::SESSIONS_EVENT, ());
+}
+
+async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, now: i64, reasons: &mut Vec<Silence>) -> AppResult<Option<String>> {
+    let target = person.map(str::to_string);
     let state = app.state::<AppState>();
     let session = {
         let mut stored = load(data)?;
@@ -366,10 +396,12 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     let mut words: Vec<String> = Vec::new();
     let mut sent: Option<String> = None;
     let mut silent = false;
+    let mut why: Option<String> = None;
     let mut on_event = |event: TurnEvent| match event {
         TurnEvent::ToolUse { name, input, .. } => {
             if crate::agent::conversation::is_silence(&name) {
                 silent = true;
+                why = input.get("reason").and_then(Value::as_str).map(|r| r.trim().to_string()).filter(|r| !r.is_empty());
             }
             if name.rsplit("__").next() == Some(crate::agent::conversation::REACH) {
                 sent = input.get("message").and_then(Value::as_str).map(|m| m.trim().to_string()).filter(|m| !m.is_empty()).or(sent.take());
@@ -383,6 +415,7 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     let _ = std::fs::remove_file(&prompt_path);
     state.tools.end_lane(&session, LANE);
     if !outcome.ok {
+        drop_if_empty(app, data, &session);
         return Err(AppError::Internal(outcome.error.unwrap_or_else(|| crate::t!("core.proactive.failed"))));
     }
     let text = match sent {
@@ -391,6 +424,10 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
         None => words.join("\n\n").trim().to_string(),
     };
     if text.is_empty() {
+        if let Some(reason) = why {
+            reasons.push(Silence { person: target, reason });
+        }
+        drop_if_empty(app, data, &session);
         return Ok(None);
     }
     let provider = backend.provider().as_str().to_string();

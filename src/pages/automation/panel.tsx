@@ -1,8 +1,11 @@
-import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { RotateCcw, type LucideIcon } from "lucide-react";
 
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Pagination } from "@/components/ui/pagination";
+import { SearchField } from "@/components/ui/search-field";
+import { Select } from "@/components/ui/select";
 
 export const LIST_PAGE = 10;
 
@@ -53,7 +56,7 @@ export function EmptyState({ icon: Icon, title, body, action }: { icon: LucideIc
   );
 }
 
-export function DetailHeader({ icon, title, meta, actions }: { icon: ReactNode; title: ReactNode; meta?: ReactNode; actions?: ReactNode }) {
+export function DetailHeader({ icon, title, meta, actions, corner }: { icon: ReactNode; title: ReactNode; meta?: ReactNode; actions?: ReactNode; corner?: ReactNode }) {
   return (
     <div className="border-b border-border/60 px-6 py-5">
       <div className="flex items-start gap-3.5">
@@ -62,6 +65,7 @@ export function DetailHeader({ icon, title, meta, actions }: { icon: ReactNode; 
           <h3 className="text-[17px] leading-7 font-semibold text-foreground [overflow-wrap:anywhere]">{title}</h3>
           {meta && <div className="mt-1 flex flex-wrap items-center gap-2">{meta}</div>}
         </div>
+        {corner && <div className="-mt-1 -mr-2 flex shrink-0 items-center gap-1">{corner}</div>}
       </div>
       {actions && <div className="mt-4 flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -99,4 +103,75 @@ export function pageOf<T>(items: T[], page: number): { visible: T[]; pageCount: 
   const first = items.length ? (current - 1) * LIST_PAGE + 1 : 0;
   const last = Math.min(items.length, current * LIST_PAGE);
   return { visible: items.slice((current - 1) * LIST_PAGE, current * LIST_PAGE), pageCount, current, first, last };
+}
+
+export interface Choice<T extends string> {
+  value: T;
+  label: string;
+}
+
+export interface Picker<T extends string = string> {
+  label: string;
+  value: T;
+  options: Choice<T>[];
+  onChange: (value: T) => void;
+}
+
+export function ListControls({ query, onQuery, placeholder, pickers, count, active, onClear, action }: { query: string; onQuery: (q: string) => void; placeholder: string; pickers: Picker[]; count: string; active: boolean; onClear: () => void; action?: ReactNode }) {
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center gap-2">
+        <SearchField value={query} onChange={onQuery} placeholder={placeholder} label={placeholder} className="min-w-0 flex-1" />
+        {action}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {pickers.map((p, i) => (
+          <div key={p.label} className={cn("min-w-0", pickers.length % 2 === 1 && i === pickers.length - 1 && "col-span-2")}>
+            <Select aria-label={p.label} title={p.label} value={p.value} onChange={(e) => p.onChange(e.target.value)}>
+              {p.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ))}
+      </div>
+      <div className="flex min-h-5 items-center justify-between gap-2">
+        {active ? (
+          <button type="button" onClick={onClear} className="flex cursor-pointer items-center gap-1.5 rounded text-[12px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            <RotateCcw className="size-3.5" /> {t.common.clear}
+          </button>
+        ) : (
+          <span />
+        )}
+        <span className="text-[12px] text-muted-foreground tabular-nums" aria-live="polite">
+          {count}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function useStoredView<T extends object>(key: string, fallback: T, valid: (raw: Partial<T>) => T): [T, (patch: Partial<T>) => void] {
+  const [view, setView] = useState<T>(() => {
+    try {
+      const raw = window.localStorage.getItem(key);
+      return raw ? valid({ ...fallback, ...(JSON.parse(raw) as Partial<T>) }) : fallback;
+    } catch {
+      return fallback;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(view));
+    } catch {
+      return;
+    }
+  }, [key, view]);
+  return [view, (patch) => setView((v) => ({ ...v, ...patch }))];
+}
+
+export function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return allowed.includes(value as T) ? (value as T) : fallback;
 }

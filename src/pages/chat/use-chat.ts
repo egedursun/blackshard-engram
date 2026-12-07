@@ -120,6 +120,22 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
     };
   }, []);
 
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    api
+      .onChatSessions(() => void refreshSessions())
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [refreshSessions]);
+
   const createSession = useCallback(async (): Promise<string | null> => {
     try {
       const created = await api.createChatSession();
@@ -136,7 +152,7 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
   const ensureSession = useCallback(async () => activeRef.current ?? createSession(), [createSession]);
 
   const newChat = useCallback(() => {
-    const empty = sessions.find((s) => s.messageCount === 0);
+    const empty = sessions.find((s) => s.messageCount === 0 && !s.speaker);
     if (empty) setActiveId(empty.id);
     else void createSession();
   }, [sessions, setActiveId, createSession]);

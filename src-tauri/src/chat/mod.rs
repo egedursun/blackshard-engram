@@ -30,6 +30,7 @@ use crate::user_data::UserData;
 
 pub const MESSAGE_EVENT: &str = "chat://message";
 pub const SESSION_EVENT: &str = "chat://session";
+pub const SESSIONS_EVENT: &str = "chat://sessions";
 const MAX_RESULT_CHARS: usize = 60_000;
 
 pub fn turn_reminder() -> String {

@@ -107,6 +107,7 @@ export interface ProactiveView {
   lastAt: number | null;
   lastOutcome: "spoke" | "silent" | "error" | null;
   lastError: string | null;
+  lastReasons: { person: string | null; reason: string }[];
   checks: number;
   reached: number;
   running: boolean;

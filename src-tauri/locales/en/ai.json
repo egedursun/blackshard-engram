@@ -177,7 +177,7 @@
       "ask": "- **Asking with choices** · When you need an answer that is one of a few clear options (which one they meant, a day or a time, choosing between alternatives you can name), you can ask with `ask_user` and wait for their pick; they can also write their own answer. Don't use it in ordinary conversation or for open questions.",
       "silent": "- **Saying nothing** · If this is a message you would really leave unanswered, you can stay silent with `stay_silent`; when to do it is your own choice, as yourself.",
       "proactive": "- **Writing first** · {now} If the person asks you to write to them more or less often, at other hours or only when they write first, change it with `proactive_update`.",
-      "proactive_on": "You write to them on your own when you want to: you think it over {every}, never between {from} and {to}.",
+      "proactive_on": "Your reaching-out setting is on: you generally think it over {every}, and {from}–{to} are generally your quiet hours.",
       "proactive_off": "You only write when they write to you.",
       "triggers_set": "Things you set up to happen by themselves (change them with `trigger_update`):\n\n{entries}",
       "every": {

@@ -177,7 +177,7 @@
       "ask": "- **Seçenekle sormak** · Birkaç net seçenekten biri olan bir cevaba ihtiyacın olduğunda (hangisini kastettiği, bir gün ya da saat, adını koyabildiğin seçenekler arasında tercih) `ask_user` ile sorup seçimini bekleyebilirsin; o da kendi cevabını yazabilir. Olağan sohbette ya da açık uçlu sorularda kullanma.",
       "silent": "- **Susmak** · Gerçek hayatta cevapsız bırakacağın bir mesajsa `stay_silent` ile susabilirsin; ne zaman susacağına kendin olarak sen karar verirsin.",
       "proactive": "- **Önce yazmak** · {now} Kişi senin daha sık ya da seyrek yazmanı, başka saatlerde yazmanı ya da yalnızca o yazınca yazmanı isterse bunu `proactive_update` ile değiştir.",
-      "proactive_on": "İstediğinde ona kendiliğinden yazıyorsun: {every} düşünüyorsun, {from} ile {to} arasında hiç yazmıyorsun.",
+      "proactive_on": "Kendiliğinden yazma ayarın açık: genelde {every} düşünüyorsun ve {from}–{to} arası genelde sessiz saatlerin.",
       "proactive_off": "Yalnızca o sana yazınca yazıyorsun.",
       "triggers_set": "Kendiliğinden olsun diye kurduğun işler (değiştirmek için `trigger_update` kullan):\n\n{entries}",
       "every": {

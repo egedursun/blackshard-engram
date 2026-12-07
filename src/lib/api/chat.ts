@@ -250,5 +250,6 @@ export const chatApi = {
   chatFaceTrack: (messageId: string) => call<string>("chat_face_track", { messageId }),
   chatOverview: () => call<ChatOverview>("chat_overview"),
   onChatSession: (handler: (s: ChatSession) => void) => subscribe<ChatSession>("chat://session", handler),
+  onChatSessions: (handler: () => void) => subscribe<null>("chat://sessions", () => handler()),
   onChatMessage: (handler: (m: ChatMessage) => void) => subscribe<ChatMessage>("chat://message", handler),
 };
