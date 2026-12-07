@@ -58,7 +58,7 @@ export type WritingStats = ReturnType<typeof useWritingStats>;
 
 export function usePhotoStats(photos: Photo[]) {
   return useMemo(() => {
-    const byKind: Record<Photo["ownerKind"], number> = { standalone: 0, answer: 0, memory: 0, writing: 0, experience: 0 };
+    const byKind: Record<Photo["ownerKind"], number> = { standalone: 0, answer: 0, memory: 0, writing: 0, experience: 0, person: 0, anecdote: 0 };
     for (const p of photos) byKind[p.ownerKind] += 1;
     const latest = [...photos].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
     return { byKind, latest };

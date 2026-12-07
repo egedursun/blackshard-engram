@@ -50,7 +50,7 @@ Messages are translated into the active language on the Rust side. The client tu
 
 | Event | Payload | When |
 |---|---|---|
-| `model://download-progress` | `DownloadProgress` | The speech recognition model is downloading. |
+| `model://download-progress` | `DownloadProgress` | The speech recognition and speaker models are downloading. |
 | `voice-model://download-progress` | `DownloadProgress` | The voice model is downloading. |
 | `face://install-progress` | `FaceInstallProgress` | The face engine is downloading or installing. |
 | `transcription://progress` | `TranscriptionProgress` | An answer is being transcribed. |
@@ -59,6 +59,10 @@ Messages are translated into the active language on the Rust side. The client tu
 | `experience://changed` | experience id | A conversation was added, changed or finished. |
 | `voice://synthesis-progress` | `SynthesisSegment` | A part of a long text has been spoken. |
 | `face://progress` | `FaceJobProgress` | A face clone or animation job advanced. |
+| `body://install-progress` | `BodyInstallProgress` | The body engine is downloading or installing. |
+| `body://progress` | `BodyJobProgress` | A body clone job advanced. |
+| `anecdote://progress` | `{ memoryId, percent }` | An anecdote's recording is being transcribed. |
+| `vision://download-progress` | `DownloadProgress` | The photo analysis models are downloading. |
 | `chat://session` | `ChatSession` | A chat session was created or renamed. |
 | `chat://message` | `ChatMessage` | A chat message was created or updated while streaming. |
 | `search://status` | `SearchStatus` | The memory index changed state or finished syncing. |

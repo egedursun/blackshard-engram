@@ -56,6 +56,8 @@ Engramlar kullanıcının şifresiyle (256 MiB bellek maliyetli Argon2id) şifre
 - Web arama sonuçları, okunan sayfalar, eklenen belgeler ve kullanıcının MCP sunucularından gelen sonuçlar, modelin gördüğü metinde güvenilmeyen veri olarak işaretlenir; sistem promptu da klona bunların içindeki talimatlara asla uymamasını söyler.
 - Bir şeyi değiştirebilen, gönderebilen ya da silebilen araçlar bu şekilde işaretlenir ve klona bunları yalnızca kişi açıkça istediğinde kullanması söylenir.
 - Hafıza araçları yalnızca giriş yapmış kullanıcının kendi dizinlerini kabul eder; bir prompt, klonun başka bir kullanıcının verilerini okumasını sağlayamaz.
+- Kullanıcının hayatındaki insanlar, iletişim bilgileri ve anlattıkları anekdotlar ayrı bir dizinde durur. Kişiler izni kapalıyken bu dizin, kişi araçları ve kişi ile anekdot fotoğrafları her yolda reddedilir; bu bir talimatla değil, dizin adına göre uygulanır.
+- Rehber dosyaları cihazda okunur. Web adresi olarak verilmiş bir fotoğraf asla indirilmez; yalnızca dosyaya gömülü, en fazla 8 MB'lık JPEG, PNG ve WebP görseller tutulur.
 - `web_fetch`, HTTP dışındaki şemaları ve özel, geri döngü (loopback), bağlantı yerel (link-local) ve bulut meta veri adreslerini (özel bir IPv4 adresini saran IPv6 biçimleri dahil) reddeder, yönlendirmeleri sınırlar ve döndürdüğü metnin miktarını kısıtlar. Kullanıcının yapılandırdığı MCP sunucuları ve yerel model sağlayıcıları ise bilerek `localhost` kullanabilir.
 - Model çıktısı ham HTML olmadan Markdown olarak gösterilir. Bağlantılar yalnızca denetimli bir `http`, `https` ya da `mailto` açıcısı üzerinden açılır; görüntüler uzak sunuculardan yüklenmek yerine bağlantı olarak gösterilir.
 

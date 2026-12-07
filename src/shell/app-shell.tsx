@@ -1,17 +1,22 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, BookHeart, ScanFace, Images, LayoutDashboard, ListTodo, Loader2, MessageCircleHeart, MessagesSquare, ScrollText, UserRound, Waves } from "lucide-react";
+import { AudioLines, BookHeart, Contact, ScanFace, Images, LayoutDashboard, ListTodo, Loader2, MessageCircleHeart, MessagesSquare, PersonStanding, ScrollText, Waves } from "lucide-react";
 
 import {
   api,
   BackendError,
+  type AnecdoteDto,
   type AnswerDto,
   type FaceClone,
+  type PersonRecord,
   type FaceStatus,
   type MemoryDto,
   type ModelStatus,
   type Photo,
   type Profile,
   type VoiceClone,
+  type BodyClone,
+  type BodyStatus,
+  type VisionStatus,
   type VoiceModelStatus,
   type VoiceSample,
   type WritingDto,
@@ -22,6 +27,8 @@ import { previewParams } from "@/lib/preview-flag";
 import { Aurora } from "@/components/ambient";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { useModelDownload } from "@/lib/use-model-download";
+import { useVisionDownload } from "@/lib/use-vision-download";
+import { useBodyInstall } from "@/lib/use-body-install";
 import { useVoiceModelDownload } from "@/lib/use-voice-model";
 import { useFaceInstall } from "@/lib/use-face-install";
 import { ShardMark } from "@/components/icons";
@@ -46,11 +53,13 @@ import { locale, t } from "@/i18n";
 import { writingHeadline } from "@/lib/writings";
 import { memoryLabel } from "@/lib/memory-when";
 import { ErrorBoundary } from "@/shell/error-boundary";
-import { AutomationPage, ChatPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
+import { AutomationPage, BodyPage, ChatPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, PeoplePage, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
+import type { PeopleTab } from "@/pages/people-page";
+import { notifyPeopleChanged, onPeopleChanged } from "@/lib/people";
 
-export type PageKey = "overview" | "chat" | "automation" | "questions" | "memories" | "experiences" | "writings" | "gallery" | "voice" | "face" | "account" | "about";
+export type PageKey = "overview" | "chat" | "automation" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "account" | "about";
 
-const PAGE_KEYS: PageKey[] = ["overview", "chat", "automation", "questions", "memories", "experiences", "writings", "gallery", "voice", "face", "account", "about"];
+const PAGE_KEYS: PageKey[] = ["overview", "chat", "automation", "questions", "memories", "experiences", "people", "writings", "gallery", "voice", "face", "body", "account", "about"];
 const isPageKey = (value: unknown): value is PageKey => PAGE_KEYS.includes(value as PageKey);
 
 type NavKey = Exclude<PageKey, "about">;
@@ -67,13 +76,13 @@ const ENGRAM_NAV: NavItem[] = [
   { key: "questions", icon: MessagesSquare },
   { key: "memories", icon: BookHeart },
   { key: "experiences", icon: Waves },
+  { key: "people", icon: Contact },
   { key: "writings", icon: ScrollText },
   { key: "gallery", icon: Images },
   { key: "voice", icon: AudioLines },
   { key: "face", icon: ScanFace },
+  { key: "body", icon: PersonStanding },
 ];
-
-const ACCOUNT_NAV: NavItem = { key: "account", icon: UserRound };
 
 interface Props {
   profile: Profile;
@@ -95,8 +104,14 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   const [answers, setAnswers] = useState<Record<string, AnswerDto>>({});
   const [model, setModel] = useState<ModelStatus | null>(null);
   const modelDownload = useModelDownload(model, setModel);
+  const [vision, setVision] = useState<VisionStatus | null>(null);
+  const visionDownload = useVisionDownload(vision, setVision);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [memories, setMemories] = useState<MemoryDto[]>([]);
+  const [people, setPeople] = useState<PersonRecord[]>([]);
+  const [peopleLoaded, setPeopleLoaded] = useState(false);
+  const [anecdotes, setAnecdotes] = useState<AnecdoteDto[]>([]);
+  const [peopleFocus, setPeopleFocus] = useState<{ tab: PeopleTab; id?: string; teller?: string } | undefined>(undefined);
   const [writings, setWritings] = useState<WritingDto[]>([]);
   const [voiceModel, setVoiceModel] = useState<VoiceModelStatus | null>(null);
   const voiceDownload = useVoiceModelDownload(voiceModel, setVoiceModel);
@@ -105,6 +120,9 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   const [faceStatus, setFaceStatus] = useState<FaceStatus | null>(null);
   const faceInstall = useFaceInstall(faceStatus, setFaceStatus);
   const [faceClone, setFaceClone] = useState<FaceClone | null>(null);
+  const [bodyStatus, setBodyStatus] = useState<BodyStatus | null>(null);
+  const bodyInstall = useBodyInstall(bodyStatus, setBodyStatus);
+  const [bodyClone, setBodyClone] = useState<BodyClone | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -116,6 +134,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
       registerCloneJobHandlers({
         onSample: (sample) => setVoiceSamples((prev) => [sample, ...prev.filter((s) => s.id !== sample.id)]),
         onFaceCreated: setFaceClone,
+        onBodyCreated: setBodyClone,
       }),
     [],
   );
@@ -148,6 +167,20 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
       setMemories(memoryList);
       setWritings(writingList);
       setModel(status);
+      Promise.all([api.peopleAll(), api.listAnecdotes()])
+        .then(([personList, anecdoteList]) => {
+          setPeople(personList);
+          setAnecdotes(anecdoteList);
+          setPeopleLoaded(true);
+        })
+        .catch(() => undefined);
+      api.visionStatus().then(setVision).catch(() => undefined);
+      Promise.all([api.bodyStatus(), api.getBodyClone()])
+        .then(([nextStatus, nextClone]) => {
+          setBodyStatus(nextStatus);
+          setBodyClone(nextClone);
+        })
+        .catch(() => undefined);
     } catch (err) {
       setLoadError(err instanceof BackendError ? err.message : t.shell.loadFailed);
     } finally {
@@ -157,6 +190,11 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  useEffect(() => {
+    const off = api.onExternalChange(() => void load());
+    return () => void off.then((f) => f());
   }, [load]);
 
   useEffect(() => {
@@ -180,6 +218,45 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     });
   }, []);
 
+  const reloadPeople = useCallback(() => {
+    void Promise.all([api.peopleAll(), api.listAnecdotes(), api.listPhotos()])
+      .then(([personList, anecdoteList, photoList]) => {
+        setPeople(personList);
+        setAnecdotes(anecdoteList);
+        setPhotos(photoList);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const peopleRef = useRef(people);
+  peopleRef.current = people;
+  const handlePersonSaved = useCallback((person: PersonRecord) => {
+    const before = peopleRef.current.find((p) => p.id === person.id);
+    setPeople((prev) => [...prev.filter((p) => p.id !== person.id), person]);
+    if (before && before.name !== person.name) setAnecdotes((prev) => prev.map((a) => (a.teller.personId === person.id ? { ...a, teller: { ...a.teller, name: person.name } } : a)));
+  }, []);
+
+  useEffect(() => onPeopleChanged(reloadPeople), [reloadPeople]);
+
+  const handlePersonDeleted = useCallback((id: string) => {
+    setPeople((prev) => prev.filter((p) => p.id !== id));
+    setAnecdotes((prev) => prev.map((a) => (a.teller.personId === id ? { ...a, teller: { ...a.teller, personId: null } } : a)));
+  }, []);
+
+  const anecdotesRef = useRef(anecdotes);
+  anecdotesRef.current = anecdotes;
+  const handleAnecdoteChange = useCallback(
+    (id: string, dto: AnecdoteDto | null) => {
+      const before = anecdotesRef.current.find((a) => a.id === id);
+      setAnecdotes((prev) => {
+        const rest = prev.filter((a) => a.id !== id);
+        return dto ? [...rest, dto] : rest;
+      });
+      if (!before || !dto || before.teller.personId !== dto.teller.personId) reloadPeople();
+    },
+    [reloadPeople],
+  );
+
   const loadedBirth = useRef(profile.birthDate);
   useEffect(() => {
     if (loadedBirth.current === profile.birthDate) return;
@@ -188,6 +265,10 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     api
       .listMemories()
       .then((list) => alive && setMemories(list))
+      .catch(() => undefined);
+    api
+      .listAnecdotes()
+      .then((list) => alive && setAnecdotes(list))
       .catch(() => undefined);
     return () => {
       alive = false;
@@ -202,7 +283,10 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         .then((list) => alive && setExperienceTitles(Object.fromEntries(list.items.map((e) => [e.id, experienceLabel(e)]))))
         .catch(() => undefined);
     void refresh();
-    const off = api.onExperienceChanged(() => void refresh());
+    const off = api.onExperienceChanged(() => {
+      void refresh();
+      notifyPeopleChanged();
+    });
     void api.experienceResume().catch(() => undefined);
     return () => {
       alive = false;
@@ -227,6 +311,11 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     [writings],
   );
   const uiLocale = locale();
+  const peopleTitles = useMemo(() => Object.fromEntries(people.map((p) => [p.id, p.name])), [people]);
+  const anecdoteTitles = useMemo(
+    () => (uiLocale ? Object.fromEntries(anecdotes.map((a) => [a.id, `${a.teller.name} · ${memoryLabel(a)}`])) : {}),
+    [anecdotes, uiLocale],
+  );
   const memoryOwners = useMemo(
     () => (uiLocale ? Object.fromEntries(memories.map((m) => [m.id, { label: memoryLabel(m), from: m.dateFrom, to: m.dateTo }])) : {}),
     [memories, uiLocale],
@@ -252,7 +341,14 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     setMemoryFocus(undefined);
     setWritingFocus(undefined);
     setExperienceFocus(undefined);
+    setPeopleFocus(undefined);
     setPage(next);
+  }
+
+  function openPeople(focus: { tab: PeopleTab; id?: string; teller?: string }) {
+    if (busy) return;
+    setPeopleFocus(focus);
+    setPage("people");
   }
 
   function openExperience(id: string) {
@@ -284,7 +380,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
       if (next) openQuestion(next.id);
       return;
     }
-    const pages: Record<string, PageKey> = { experiences: "experiences", memories: "memories", writings: "writings", photos: "gallery", voice: "voice", face: "face" };
+    const pages: Record<string, PageKey> = { experiences: "experiences", memories: "memories", people: "people", writings: "writings", photos: "gallery", voice: "voice", face: "face", body: "body" };
     go(pages[region]);
   }
 
@@ -328,9 +424,9 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     const locked = busy && !active;
     const Icon = item.icon;
     const label = t.shell.nav[item.key];
-    const running = (item.key === "voice" && jobs.synthesis !== null) || (item.key === "face" && jobs.face !== null);
-    const failed = !running && ((item.key === "voice" && jobs.synthesisError !== null) || (item.key === "face" && jobs.faceError !== null));
-    const hint = running ? (item.key === "voice" ? t.shell.jobs.synthesis : t.shell.jobs.face) : failed ? t.shell.jobs.failed : progress !== undefined ? t.shell.engram.filled(percentLabel(progress)) : null;
+    const running = (item.key === "voice" && jobs.synthesis !== null) || (item.key === "face" && jobs.face !== null) || (item.key === "body" && jobs.body !== null);
+    const failed = !running && ((item.key === "voice" && jobs.synthesisError !== null) || (item.key === "face" && jobs.faceError !== null) || (item.key === "body" && jobs.bodyError !== null));
+    const hint = running ? (item.key === "voice" ? t.shell.jobs.synthesis : item.key === "face" ? t.shell.jobs.face : t.shell.jobs.body) : failed ? t.shell.jobs.failed : progress !== undefined ? t.shell.engram.filled(percentLabel(progress)) : null;
     return (
       <li key={item.key} className="w-full">
         <button
@@ -385,12 +481,11 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </Beacon>
         </div>
 
-        <ul className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto px-2 [scrollbar-width:none] [@media(max-height:820px)]:gap-1">
+        <ul className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-hidden px-2 [@media(max-height:820px)]:gap-1">
           {AGENT_NAV.map((item) => renderNav(item))}
-          <EngramGroup onOpen={() => go("overview")} disabled={busy && page !== "overview"}>
+          <EngramGroup onOpen={() => go("overview")} disabled={busy && page !== "overview"} activeKey={page}>
             {(progress) => ENGRAM_NAV.map((item) => renderNav(item, progress[item.key as EngramPage]))}
           </EngramGroup>
-          {renderNav(ACCOUNT_NAV)}
         </ul>
 
         <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />
@@ -400,7 +495,12 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           onClick={() => go("account")}
           disabled={busy && page !== "account"}
           aria-label={t.shell.account}
-          className="mt-1 shrink-0 cursor-pointer rounded-xl p-1 outline-none ring-offset-2 ring-offset-card focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+          title={t.shell.account}
+          aria-current={page === "account" ? "page" : undefined}
+          className={cn(
+            "mt-1 shrink-0 cursor-pointer rounded-xl p-1 outline-none ring-offset-2 ring-offset-card transition-shadow focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+            page === "account" ? "ring-2 ring-brand-violet/70" : "hover:ring-1 hover:ring-border",
+          )}
         >
           <ProfileAvatar seed={profile.id} initial={initial} className="size-10" />
         </button>
@@ -438,6 +538,12 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           <OverviewPage
             answers={answers}
             memories={memories}
+            people={people}
+            anecdotes={anecdotes}
+            peopleTitles={peopleTitles}
+            anecdoteTitles={anecdoteTitles}
+            onOpenPerson={(id) => openPeople({ tab: "people", id })}
+            onOpenAnecdote={(id) => openPeople({ tab: "anecdotes", id })}
             birthDate={profile.birthDate}
             writings={writings}
             photos={photos}
@@ -449,7 +555,14 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             voiceSamples={voiceSamples}
             faceStatus={faceStatus}
             faceClone={faceClone}
+            bodyStatus={bodyStatus}
+            bodyClone={bodyClone}
+            bodyInstall={bodyInstall}
             model={model}
+            vision={vision}
+            visionDownload={visionDownload}
+            voiceDownload={voiceDownload}
+            faceInstall={faceInstall}
             onOpenQuestion={openQuestion}
             onOpenMemory={openMemory}
             onOpenWriting={openWriting}
@@ -491,8 +604,30 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         {page === "experiences" && (
           <ExperiencesPage
             profile={profile}
+            model={model}
+            modelDownload={modelDownload}
             photos={photos}
             initialId={experienceFocus}
+            onPhotoAdded={handlePhotoAdded}
+            onPhotoUpdated={handlePhotoUpdated}
+            onPhotoRemoved={handlePhotoRemoved}
+          />
+        )}
+        {page === "people" && (
+          <PeoplePage
+            profile={profile}
+            modelReady={model?.ready ?? false}
+            people={people}
+            anecdotes={anecdotes}
+            loaded={peopleLoaded}
+            photos={photos}
+            focus={peopleFocus}
+            onPersonSaved={handlePersonSaved}
+            onPersonDeleted={handlePersonDeleted}
+            onPeopleReload={reloadPeople}
+            onAnecdoteChange={handleAnecdoteChange}
+            onBusyChange={setBusy}
+            onOpenAccount={() => go("account")}
             onPhotoAdded={handlePhotoAdded}
             onPhotoUpdated={handlePhotoUpdated}
             onPhotoRemoved={handlePhotoRemoved}
@@ -514,6 +649,8 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         {page === "gallery" && (
           <GalleryPage
             photos={photos}
+            vision={vision}
+            visionDownload={visionDownload}
             birthDate={profile.birthDate}
             onPhotoAdded={handlePhotoAdded}
             onPhotoUpdated={handlePhotoUpdated}
@@ -525,6 +662,10 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             memoryOwners={memoryOwners}
             onOpenExperience={openExperience}
             experienceTitles={experienceTitles}
+            onOpenPerson={(id) => openPeople({ tab: "people", id })}
+            onOpenAnecdote={(id) => openPeople({ tab: "anecdotes", id })}
+            peopleTitles={peopleTitles}
+            anecdoteTitles={anecdoteTitles}
             profileId={profile.id}
           />
         )}
@@ -556,6 +697,15 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             onBusyChange={setBusy}
             onOpenVoice={() => go("voice")}
             onOpenAccount={() => go("account")}
+          />
+        )}
+        {page === "body" && (
+          <BodyPage
+            profileId={profile.id}
+            status={bodyStatus}
+            install={bodyInstall}
+            clone={bodyClone}
+            onCloneChange={setBodyClone}
           />
         )}
         {page === "about" && <AboutPage profileId={profile.id} onNavigate={goToGuide} onSeen={markAboutSeen} />}

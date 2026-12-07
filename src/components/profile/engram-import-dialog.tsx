@@ -27,6 +27,8 @@ function PreviewCard({ preview }: { preview: EngramPreview }) {
     [formatInteger(s.writings), p.writings(s.writings)],
     [formatInteger(s.experiences), p.experiences(s.experiences)],
     [formatInteger(s.photos), p.photos(s.photos)],
+    [formatInteger(s.people ?? 0), p.people(s.people ?? 0)],
+    [formatInteger(s.anecdotes ?? 0), p.anecdotes(s.anecdotes ?? 0)],
     [formatInteger(s.chats), p.chats(s.chats)],
   ];
   return (
@@ -57,6 +59,7 @@ function PreviewCard({ preview }: { preview: EngramPreview }) {
       <p className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border/60 pt-3 text-[12px]">
         <span className={s.voice ? "text-success" : "text-muted-foreground"}>{s.voice ? p.voiceYes : p.voiceNo}</span>
         <span className={s.face ? "text-success" : "text-muted-foreground"}>{s.face ? p.faceYes : p.faceNo}</span>
+        <span className={s.body ? "text-success" : "text-muted-foreground"}>{s.body ? p.bodyYes : p.bodyNo}</span>
       </p>
     </div>
   );

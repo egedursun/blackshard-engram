@@ -11,6 +11,8 @@ export const photos = {
     goToWriting: "Yazıta git",
     goToExperience: "Yaşantıya git",
     goToQuestion: "Soruya git",
+    goToPerson: "Kişiye git",
+    goToAnecdote: "Anekdota git",
     previous: "Önceki fotoğraf",
     next: "Sonraki fotoğraf",
     captionPlaceholder: "Açıklama: kim, nerede, ne oluyordu?",
@@ -21,6 +23,8 @@ export const photos = {
     untitled: "Başlıksız",
     experience: (title: string) => `Yaşantı · ${title}`,
     conversation: "Konuşma",
+    person: (name: string) => `Kişi · ${name}`,
+    anecdote: (title: string) => `Anekdot · ${title}`,
   },
   section: {
     title: "Fotoğraflar",

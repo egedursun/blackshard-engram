@@ -64,6 +64,9 @@ edit(lam / "external/landmark_detection/FaceBoxesV2/utils/nms_wrapper.py",
      "from .nms.cpu_nms import cpu_nms, cpu_soft_nms",
      "from .nms.py_cpu_nms import py_cpu_nms as cpu_nms")
 edit(lam / "tools/flame_tracking_single_image.py", "device_ids=[0])", "device_ids=[-1])")
+edit(lam / "lam/models/encoders/dinov2_fusion_wrapper.py",
+     "self.model = self._build_dinov2(model_name, modulation_dim=modulation_dim)",
+     "self.model = self._build_dinov2(model_name, modulation_dim=modulation_dim, pretrained=False)")
 edit(lam / "vhap/model/tracker.py",
      "        if stage is None or isinstance(self.cfg.pipeline[stage], PhotometricStageConfig):\n",
      "        if (stage is None and self.cfg.exp.photometric) or (stage is not None and isinstance(self.cfg.pipeline[stage], PhotometricStageConfig)):\n")

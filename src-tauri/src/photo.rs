@@ -7,11 +7,13 @@ pub const MAX_PHOTO_BYTES: usize = 100 * 1024 * 1024;
 pub const MAX_PHOTOS_PER_ANSWER: i64 = 5;
 pub const MAX_PHOTOS_PER_EXPERIENCE: i64 = 10;
 
+pub const MAX_PHOTOS_PER_PERSON: i64 = 1;
+
 pub fn max_photos(owner_kind: &str) -> i64 {
-    if owner_kind == "experience" {
-        MAX_PHOTOS_PER_EXPERIENCE
-    } else {
-        MAX_PHOTOS_PER_ANSWER
+    match owner_kind {
+        "experience" => MAX_PHOTOS_PER_EXPERIENCE,
+        "person" => MAX_PHOTOS_PER_PERSON,
+        _ => MAX_PHOTOS_PER_ANSWER,
     }
 }
 pub const MAX_CAPTION_CHARS: usize = 32_000;
@@ -115,4 +117,16 @@ pub fn normalize_caption(raw: Option<String>) -> crate::error::AppResult<Option<
         return Err(crate::error::AppError::Validation(crate::t!("core.photo.caption_too_long", max = MAX_CAPTION_CHARS)));
     }
     Ok(Some(trimmed.to_string()))
+}
+
+pub fn thumbnail_data_url(bytes: &[u8], edge: u32) -> Option<String> {
+    use base64::Engine;
+    let (decoded, _) = decode_oriented(bytes).ok()?;
+    let (w, h) = decoded.dimensions();
+    let side = w.min(h);
+    let square = decoded.crop_imm((w - side) / 2, (h - side) / 2, side, side).thumbnail(edge, edge);
+    let rgb = flatten_on_white(&square);
+    let mut out = Vec::new();
+    JpegEncoder::new_with_quality(&mut out, 78).encode_image(&rgb).ok()?;
+    Some(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(out)))
 }

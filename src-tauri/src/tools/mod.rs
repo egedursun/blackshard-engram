@@ -23,7 +23,7 @@ use crate::agent::Caller;
 use crate::error::{AppError, AppResult};
 use crate::search::photo_mcp::PhotoTools;
 use crate::user_data::UserData;
-use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, CONVERSATION, DOCUMENTS, MEMORY, SCREEN, SYSTEM, TASKS, TRIGGERS, WEB};
+use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, CONVERSATION, DOCUMENTS, MEMORY, PEOPLE, PHOTOS, SCREEN, SYSTEM, TASKS, TRIGGERS, WEB};
 use remote::{Failure, Remote};
 
 pub const CHANGED_EVENT: &str = "tools://changed";
@@ -322,6 +322,8 @@ impl Hub {
         for entry in entries {
             let (state, error, tools) = match entry.id.as_str() {
                 MEMORY => (State::Ready, None, crate::agent::tools::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
+                PHOTOS => (State::Ready, None, PhotoTools::definitions().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
+                PEOPLE => (State::Ready, None, PhotoTools::people_definitions().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 DOCUMENTS => (State::Ready, None, documents::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 ARTIFACTS => (State::Ready, None, crate::agent::artifact_tools::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 CONVERSATION => (State::Ready, None, crate::agent::conversation::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
@@ -369,6 +371,7 @@ impl Hub {
         let mut slugs: Vec<String> = Vec::new();
         for entry in entries.iter().filter(|e| e.enabled) {
             match entry.id.as_str() {
+                PHOTOS | PEOPLE => {}
                 MEMORY => {
                     for tool in crate::agent::tools::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
                         out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Memory });

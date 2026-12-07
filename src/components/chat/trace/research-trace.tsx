@@ -16,7 +16,7 @@ export function ResearchTrace({ blocks: all, photos, live, labelFor }: { blocks:
   const running = blocks.find((b) => b.status === "running");
   const failed = blocks.filter((b) => b.status === "error").length;
   const searches = blocks.filter((b) => b.name === "SearchIndexTool" || b.name === "MsearchTool").length;
-  const looked = blocks.filter((b) => b.name === "view_photos" || b.name === "search_photos" || b.name === "see_own_face").length;
+  const looked = blocks.filter((b) => b.name === "view_photos" || b.name === "search_photos" || b.name === "see_own_face" || b.name === "see_own_body").length;
   const webSteps = blocks.filter((b) => b.name === "web_search" || b.name === "web_fetch").length;
   const docSteps = blocks.filter((b) => isDocumentTool(b.name)).length;
   const agentSteps = blocks.filter((b) => isAgentTool(b.name)).length;

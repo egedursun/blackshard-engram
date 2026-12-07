@@ -5,7 +5,7 @@ import { QUESTION_BY_ID } from "@/lib/questions";
 import { prefs } from "@/lib/utils";
 import { locale, t } from "@/i18n";
 
-export type TabKey = "all" | "standalone" | "answers" | "memories" | "writings" | "experiences";
+export type TabKey = "all" | "standalone" | "answers" | "memories" | "writings" | "experiences" | "people";
 export type CaptionFilter = "any" | "with" | "without";
 export type SortKey = "newest" | "oldest" | "question" | "caption";
 
@@ -15,6 +15,7 @@ export const TABS: { key: TabKey; matches: (p: Photo) => boolean }[] = [
   { key: "memories", matches: (p) => p.ownerKind === "memory" },
   { key: "writings", matches: (p) => p.ownerKind === "writing" },
   { key: "experiences", matches: (p) => p.ownerKind === "experience" },
+  { key: "people", matches: (p) => p.ownerKind === "person" || p.ownerKind === "anecdote" },
   { key: "standalone", matches: (p) => p.ownerKind === "standalone" },
 ];
 
@@ -42,6 +43,8 @@ export interface OwnerTitles {
   writings: Record<string, string>;
   experiences: Record<string, string>;
   memories: MemoryOwners;
+  people: Record<string, string>;
+  anecdotes: Record<string, string>;
 }
 
 export const DEFAULT_VIEW: GalleryView = {
@@ -114,7 +117,14 @@ function sourceKey(p: Photo, titles: OwnerTitles): string {
   if (p.ownerKind === "memory") return `1:${titles.memories[p.ownerKey]?.from ?? "9999"}:${titles.memories[p.ownerKey]?.to ?? ""}:${p.ownerKey}`;
   if (p.ownerKind === "answer") return `2:${p.ownerKey}`;
   if (p.ownerKind === "experience") return `4:${p.ownerKey}`;
-  return `3:${p.ownerKey}`;
+  if (p.ownerKind === "writing") return `3:${p.ownerKey}`;
+  if (p.ownerKind === "person") return `5:${(titles.people[p.ownerKey] ?? "").toLocaleLowerCase(locale())}:${p.ownerKey}`;
+  if (p.ownerKind === "anecdote") return `6:${(titles.anecdotes[p.ownerKey] ?? "").toLocaleLowerCase(locale())}:${p.ownerKey}`;
+  return unknownKind(p.ownerKind);
+}
+
+function unknownKind(kind: never): never {
+  throw new Error(`unknown photo owner kind ${String(kind)}`);
 }
 
 function compareCaption(a: Photo, b: Photo): number {
@@ -134,8 +144,14 @@ function searchText(p: Photo, titles: OwnerTitles): string {
       return `${t.gallery.searchTerms.standalone} ${p.takenOn ?? t.gallery.searchTerms.undated} ${p.takenOn ? formatMemoryDate(p.takenOn) : ""}`;
     case "experience":
       return `${t.gallery.searchTerms.experience} ${titles.experiences[p.ownerKey] ?? ""}`;
-    default:
+    case "writing":
       return `${t.gallery.searchTerms.writing} ${titles.writings[p.ownerKey] ?? ""}`;
+    case "person":
+      return `${t.gallery.searchTerms.person} ${titles.people[p.ownerKey] ?? ""}`;
+    case "anecdote":
+      return `${t.gallery.searchTerms.anecdote} ${titles.anecdotes[p.ownerKey] ?? ""}`;
+    default:
+      return unknownKind(p.ownerKind);
   }
 }
 
@@ -149,8 +165,14 @@ export function ownerLabel(p: Photo, titles: OwnerTitles): string {
       return p.takenOn ? formatMemoryDate(p.takenOn) : t.gallery.undated;
     case "experience":
       return titles.experiences[p.ownerKey] ?? t.gallery.experience;
-    default:
+    case "writing":
       return titles.writings[p.ownerKey] ?? t.gallery.writing;
+    case "person":
+      return titles.people[p.ownerKey] ?? t.gallery.person;
+    case "anecdote":
+      return titles.anecdotes[p.ownerKey] ?? t.gallery.anecdote;
+    default:
+      return unknownKind(p.ownerKind);
   }
 }
 

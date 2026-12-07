@@ -20,6 +20,7 @@ com.blackshard.desktop/
 │       ├── photos/            Photos, stored under random file names
 │       ├── voice/             Voice sample and generated clips (voice/samples)
 │       ├── face/              Face clone package and facial animation tracks (face/expressions)
+│       ├── body/              Body clone: the eight original photos (body/photos) and the rigged model (body/model)
 │       ├── profile/           Profile photo (profile/photo.jpg)
 │       ├── chat/              Agent memory files (chat/memory), attachments not sent yet (chat/staging) and the subscription providers' working folders
 │       └── bifrost/           The API gateway's configuration for this user
@@ -27,6 +28,7 @@ com.blackshard.desktop/
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition
 │   ├── audio8/                Voice clone model
 │   ├── face/                  Face engine models and Python environment
+│   ├── body/                  Body engine models and Python environment
 │   ├── speech/                Speech detection and speaker recognition
 │   ├── vision/                Photo captioning and image embedding models
 │   ├── search/                OpenSearch, its plugins, the Java runtime and the MCP bridge
@@ -59,7 +61,9 @@ SQLite with WAL journaling, `synchronous=FULL`, foreign keys on and `trusted_sch
 | `memories` | One row per memory (`id`), with the same audio and text columns as answers. When it happened is `date_spec`: a day (`2003-03-14`), a month (`2003-03`), a season (`2003-summer`; `2004-winter` runs from December 2003 to February 2004), a year (`2003`), an age (`age:8` or `age:7-8`) or a span of years (`1995..1998`). `date_from` and `date_to` hold the days it may cover, clipped to the date of birth and today, and are recalculated when the date of birth changes. A day can hold any number of memories. |
 | `writings` | `id`, `category` (`eser`, `mesaj`, `mektup`, `sosyal`, `belge`, `gorus`, `not`, `diger`), `title`, `platform`, `written_on`, `body`, `word_count`, and the source file's `source_name`, `source_kind` and `source_format`. |
 | `writing_links` | Links attached to a writing, in order. |
-| `photos` | `id`, `owner_kind` (`answer`, `memory`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `mime`, `byte_size`, `caption`, `position`, `taken_on`. |
+| `anecdotes` | One row per anecdote: something another person remembers about the user, in that person's words. The same audio, text and date columns as `memories`, recalculated with them when the date of birth changes. Anecdotes are kept apart from memories so that the clone never takes someone else's memory for its own. |
+| `anecdote_tellers` | Who told each anecdote: `person_id` and a copy of their `name`. When the person is deleted, `person_id` is cleared and the name stays. |
+| `photos` | `id`, `owner_kind` (`answer`, `memory`, `writing`, `experience`, `standalone`, `person`, `anecdote`), `owner_key`, `file_name`, `mime`, `byte_size`, `caption`, `position`, `taken_on`. A person has at most one photo. |
 
 The text a user sees is `edited_text` when it exists and `raw_text` otherwise. The status shown in the interface follows from the columns: no audio and no text means unanswered, audio without text means recorded, and any text means saved.
 
@@ -70,7 +74,9 @@ The text a user sees is `edited_text` when it exists and `raw_text` otherwise. T
 | `experiences` | One imported conversation: `occurred_on`, `start_time`, `source` (`audio` or `text`), `source_name`, `audio_file`, `duration_ms`, processing `status` (`queued`, `processing`, `ready`, `failed`), `stage`, `processed_ms`, `error`, `word_count`. |
 | `experience_segments` | The lines of a conversation: `seq`, `start_ms`, `end_ms`, `speaker`, `text`, and the speaker embedding of that line. |
 | `experience_speakers` | Speakers in a conversation: `speaker` key, `label`, `person_id`, `is_self`, `automatic`, and the speaker's voice centroid. |
-| `people` | People the user has named, with a voiceprint so they are recognized in later conversations. |
+| `people` | Everyone in the user's life, in one table: people imported from a contacts file (vCard), added by hand or named as a speaker in a conversation (`source`: `vcard`, `manual`, `speaker`). Columns: `name` (names need not be unique), `nickname`, `relation` (who they are to the user, in the user's words), `title`, `organization`, `description`, and the `voiceprint` that recognizes them in later conversations. |
+| `person_dates` | A person's important days: a free-form `label` (such as a birthday or an anniversary), `month`, `day` and an optional `year`. |
+| `person_contacts` | A person's phone numbers, e-mail addresses and postal addresses (`kind`), each with an optional `label`. |
 | `self_voice` | The user's own voiceprint, built from the recordings marked as theirs. |
 
 The user's own speaker is stored with `is_self = 1`, never as a word. Labels such as "Me" or "Speaker 2" are produced in the active language when the conversation is read, so existing data stays valid when the language changes.
@@ -82,6 +88,7 @@ The user's own speaker is stored with `is_self = 1`, never as a word. Labels suc
 | `voice_clone` | The voice sample: `reference_text`, `duration_ms`, where it came from (`source_kind`, `source_key`, `clip_start_ms`, `source_duration_ms`). |
 | `voice_samples` | Generated clips: `text`, `file_name`, `duration_ms`. |
 | `face_clone` | The face clone: `source_kind` (camera, upload or profile photo), `generation_ms`. |
+| `body_clone` | The body clone: `height_cm`, the optional `weight_kg` (information only), the share of the texture that came from the photos (`coverage`) and `generation_ms`. |
 
 ### Chat
 
@@ -122,6 +129,7 @@ A record tied to a person is visible only when the clone is talking with that pe
 | `settings` | Key-value settings, such as chat settings, tool servers and the API server (`computer`: the workspace folder, permission mode and network access of the shell and file tools; `computer.rules`: lasting permission rules for commands, file paths and apps; `computer.apps`: apps blocked from screen control; `proactive`: whether the clone writes first and how often (a number with a unit: minutes, hours, days, weeks or months), its quiet hours, the conversations it writes first in (one for the unnamed user and one for each person) and the state of its check-ins; `notifications`: which notifications the person wants; `serve.config`: on or off, port, local network access, which services run and the MCP mode; `serve.keys`: key names, hints, SHA-256 fingerprints, active periods and request limits, never the keys themselves; `engrave.*`: the published identity card, its record fingerprints and an Engrave in progress with its finished sections; `profile_photo`: the profile photo's size, its square avatar crop as fractions of the photo, its light and sharpness readings, whether it came from the camera or a file, and when it last changed). |
 | `secrets` | API keys and other secrets, each encrypted with the user's data key (`nonce`, `ciphertext`). |
 | `search_index_state` | For each record in the memory index: its content hash, chunk count and when it was indexed. Lets the index sync only what changed. |
+| `people_index_state` | The same for the people index. |
 | `photo_ai` | Per photo: the image embedding, the generated caption, the models that produced them, and failure counts. |
 
 ### Migrations
@@ -130,12 +138,13 @@ Both databases are versioned with `PRAGMA user_version`. Migrations run in order
 
 ## The memory index
 
-Each user has four OpenSearch indices, reached through aliases so they can be rebuilt without downtime. The first two hold the engram, the other two the agent memory.
+Each user has five OpenSearch indices, reached through aliases so they can be rebuilt without downtime. The first three hold the engram, the other two the agent memory.
 
 | Index | Name | Contents |
 |---|---|---|
 | Text | `bs-text-<user-id>-v<schema>-<language>`, alias `bs-text-<user-id>` | Answers, memories, writings and experiences, split into chunks of about 500 tokens. |
-| Photos | `bs-photos-<user-id>-v<schema>-<language>`, alias `bs-photos-<user-id>` | One document per photo with its captions and a SigLIP 2 image vector. |
+| Photos | `bs-photos-<user-id>-v<schema>-<language>`, alias `bs-photos-<user-id>` | One document per photo with its captions and a SigLIP 2 image vector. Photos of people and of anecdotes are not here; they belong to the people index. |
+| People | `bs-people-<user-id>-v<schema>-<language>`, alias `bs-people-<user-id>` | One card per person and the anecdotes, split into chunks of about 500 tokens. Kept separate so that the People permission can close it completely. |
 | Agent memory | `bs-agentmem-<user-id>-v<schema>-<language>`, alias `bs-agentmem-<user-id>` | Conversation summaries, saved memories, documents and artifacts, split into chunks of about 500 tokens. |
 | Agent images | `bs-agentimg-<user-id>-v<schema>-<language>`, alias `bs-agentimg-<user-id>` | One document per chat image with its caption and a SigLIP 2 image vector. |
 
@@ -143,11 +152,13 @@ Each user has four OpenSearch indices, reached through aliases so they can be re
 
 **Photo fields:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`).
 
+**People fields:** `kind` (`person`, `anecdote`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `name`, `nickname`, `relation`, `title`, `organization`, `dates`, `phones`, `emails`, `addresses`, `experience_count`, `last_talked`, `anecdote_count`, `photo_ids`, `photo_captions`, `teller_id`, `teller_name`, `event_date`, `event_end`, `event_precision`, `event_year`, `origin`, `content`, `updated_at`.
+
 **Agent memory fields:** `kind` (`summary`, `note`, `document`, `artifact`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (the chunk's character offset in its document), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
 
 **Agent image fields:** `image_id`, `name`, `ai_caption`, `speaker`, `speaker_name`, `session_id`, `when`, `embedding` (`knn_vector`).
 
-The engram's search tools work only on its own two indices; the agent memory is reached through its own tools.
+The engram's search tools work only on its own indices, and on the people index only while the People permission is on; the agent memory is reached through its own tools.
 
 Text fields use a language-specific analyzer: Turkish or English stemming and stop words, plus accent folding. The language is part of the index name, so changing a user's language builds a fresh index and removes the old one. Each index stores a guide in its mapping `_meta` that explains every field to the chat model.
 

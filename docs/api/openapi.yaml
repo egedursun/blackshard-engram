@@ -28,6 +28,10 @@ tags:
     description: Voice model download, voice sample and speech generation.
   - name: Face clone
     description: Face engine installation, face clone creation and facial animation tracks.
+  - name: Body clone
+    description: Body engine installation, the eight body photos and body clone creation.
+  - name: People and anecdotes
+    description: "The people in the user's life, contacts import from vCard files, and the anecdotes they told about the user."
   - name: Chat
     description: Chat sessions with the digital clone, providers, connections and settings.
   - name: Artifacts
@@ -514,6 +518,8 @@ paths:
                     - speech
                     - voice
                     - face
+                    - vision
+                    - body
                 discard:
                   type: boolean
               required:
@@ -522,6 +528,45 @@ paths:
       responses:
         "200":
           description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/import_answer_audio":
+    post:
+      tags:
+        - Answers and memories
+      operationId: import_answer_audio
+      summary: Import answer audio
+      x-client-method: api.importAnswerAudio
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-question-id
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-file-name
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnswerDto"
         default:
           description: The command failed.
           content:
@@ -593,6 +638,50 @@ paths:
       responses:
         "200":
           description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/memory_import_audio":
+    post:
+      tags:
+        - Answers and memories
+      operationId: memory_import_audio
+      summary: Memory import audio
+      x-client-method: api.memoryImportAudio
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-memory-id
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-memory-when
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-file-name
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/MemoryDto"
         default:
           description: The command failed.
           content:
@@ -1929,6 +2018,887 @@ paths:
                 oneOf:
                   - $ref: "#/components/schemas/FaceClone"
                   - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/body_install":
+    post:
+      tags:
+        - Body clone
+      operationId: body_install
+      summary: Body install
+      x-client-method: api.bodyInstall
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/BodyStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/body_photos":
+    post:
+      tags:
+        - Body clone
+      operationId: body_photos
+      summary: Body photos
+      x-client-method: api.bodyPhotos
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type:
+                    - string
+                    - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/body_status":
+    post:
+      tags:
+        - Body clone
+      operationId: body_status
+      summary: Body status
+      x-client-method: api.bodyStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/BodyStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/cancel_body":
+    post:
+      tags:
+        - Body clone
+      operationId: cancel_body
+      summary: Cancel body
+      x-client-method: api.cancelBody
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/create_body_clone":
+    post:
+      tags:
+        - Body clone
+      operationId: create_body_clone
+      summary: Create body clone
+      x-client-method: api.createBodyClone
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                heightCm:
+                  type: number
+                weightKg:
+                  type:
+                    - number
+                    - "null"
+              required:
+                - heightCm
+                - weightKg
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/BodyClone"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/delete_body_clone":
+    post:
+      tags:
+        - Body clone
+      operationId: delete_body_clone
+      summary: Delete body clone
+      x-client-method: api.deleteBodyClone
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/delete_body_photo":
+    post:
+      tags:
+        - Body clone
+      operationId: delete_body_photo
+      summary: Delete body photo
+      x-client-method: api.deleteBodyPhoto
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                slot:
+                  type: number
+              required:
+                - slot
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/get_body_clone":
+    post:
+      tags:
+        - Body clone
+      operationId: get_body_clone
+      summary: Get body clone
+      x-client-method: api.getBodyClone
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/BodyClone"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/save_body_photo":
+    post:
+      tags:
+        - Body clone
+      operationId: save_body_photo
+      summary: Save body photo
+      x-client-method: api.saveBodyPhoto
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-slot
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/anecdote_delete":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: anecdote_delete
+      summary: Anecdote delete
+      x-client-method: api.anecdoteDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                anecdoteId:
+                  type: string
+              required:
+                - anecdoteId
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/anecdote_import_audio":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: anecdote_import_audio
+      summary: Anecdote import audio
+      x-client-method: api.anecdoteImportAudio
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-memory-id
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-memory-when
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-memory-teller
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-file-name
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnecdoteDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/anecdote_recording_file":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: anecdote_recording_file
+      summary: Anecdote recording file
+      x-client-method: api.anecdoteRecordingFile
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                anecdoteId:
+                  type: string
+              required:
+                - anecdoteId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/anecdote_recording_peaks":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: anecdote_recording_peaks
+      summary: Anecdote recording peaks
+      x-client-method: api.anecdoteRecordingPeaks
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                anecdoteId:
+                  type: string
+                bins:
+                  type: number
+              required:
+                - anecdoteId
+                - bins
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: number
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/anecdote_remove_audio":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: anecdote_remove_audio
+      summary: Anecdote remove audio
+      x-client-method: api.anecdoteRemoveAudio
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                anecdoteId:
+                  type: string
+              required:
+                - anecdoteId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/AnecdoteDto"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/anecdote_save_edit":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: anecdote_save_edit
+      summary: Anecdote save edit
+      x-client-method: api.anecdoteSaveEdit
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                anecdoteId:
+                  type: string
+                text:
+                  type: string
+              required:
+                - anecdoteId
+                - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnecdoteDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/anecdote_save_recording":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: anecdote_save_recording
+      summary: Anecdote save recording
+      x-client-method: api.anecdoteSaveRecording
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-memory-id
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-memory-when
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-memory-teller
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-file-name
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnecdoteDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/anecdote_save_text":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: anecdote_save_text
+      summary: Anecdote save text
+      x-client-method: api.anecdoteSaveText
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                anecdoteId:
+                  type: string
+                when:
+                  type: string
+                teller:
+                  type:
+                    - string
+                    - "null"
+                text:
+                  type: string
+              required:
+                - anecdoteId
+                - when
+                - teller
+                - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnecdoteDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/anecdote_set_teller":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: anecdote_set_teller
+      summary: Anecdote set teller
+      x-client-method: api.anecdoteSetTeller
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                anecdoteId:
+                  type: string
+                personId:
+                  type: string
+              required:
+                - anecdoteId
+                - personId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnecdoteDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/anecdote_set_when":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: anecdote_set_when
+      summary: Anecdote set when
+      x-client-method: api.anecdoteSetWhen
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                anecdoteId:
+                  type: string
+                when:
+                  type: string
+              required:
+                - anecdoteId
+                - when
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnecdoteDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/anecdote_transcribe":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: anecdote_transcribe
+      summary: Anecdote transcribe
+      x-client-method: api.anecdoteTranscribe
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                anecdoteId:
+                  type: string
+                force:
+                  type: boolean
+              required:
+                - anecdoteId
+                - force
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AnecdoteDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/list_anecdotes":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: list_anecdotes
+      summary: List anecdotes
+      x-client-method: api.listAnecdotes
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AnecdoteDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/people_all":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: people_all
+      summary: People all
+      x-client-method: api.peopleAll
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PersonRecord"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/person_create":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: person_create
+      summary: Person create
+      x-client-method: api.personCreate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                person:
+                  $ref: "#/components/schemas/PersonInput"
+              required:
+                - person
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PersonRecord"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/person_delete":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: person_delete
+      summary: Person delete
+      x-client-method: api.personDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/person_set_photo":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: person_set_photo
+      summary: Person set photo
+      x-client-method: api.personSetPhoto
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-person-id
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Photo"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/person_update":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: person_update
+      summary: Person update
+      x-client-method: api.personUpdate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                person:
+                  $ref: "#/components/schemas/PersonInput"
+              required:
+                - id
+                - person
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PersonRecord"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/vcard_discard":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: vcard_discard
+      summary: Vcard discard
+      x-client-method: api.vcardDiscard
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+              required:
+                - token
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/vcard_import":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: vcard_import
+      summary: Vcard import
+      x-client-method: api.vcardImport
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                picks:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/VcardPick"
+              required:
+                - token
+                - picks
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/VcardResult"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/vcard_read":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: vcard_read
+      summary: Vcard read
+      x-client-method: api.vcardRead
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/VcardPreview"
         default:
           description: The command failed.
           content:
@@ -5210,6 +6180,10 @@ paths:
                   type:
                     - string
                     - "null"
+                personId:
+                  type:
+                    - string
+                    - "null"
                 isSelf:
                   type: boolean
                 remember:
@@ -5218,6 +6192,7 @@ paths:
                 - id
                 - key
                 - name
+                - personId
                 - isSelf
                 - remember
       responses:
@@ -5391,6 +6366,46 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/SearchStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/vision_install":
+    post:
+      tags:
+        - Memory index
+      operationId: vision_install
+      summary: Vision install
+      x-client-method: api.visionInstall
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/VisionStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/vision_status":
+    post:
+      tags:
+        - Memory index
+      operationId: vision_status
+      summary: Vision status
+      x-client-method: api.visionStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/VisionStatus"
         default:
           description: The command failed.
           content:
@@ -5778,6 +6793,29 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "anecdote://progress":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: event_anecdote_progress
+      summary: Anecdote progress
+      x-client-method: api.onAnecdoteProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                memoryId:
+                  type: string
+                percent:
+                  type: number
+              required:
+                - memoryId
+                - percent
+      responses:
+        "200":
+          description: Events need no response.
   "artifact://changed":
     post:
       tags:
@@ -5790,6 +6828,36 @@ webhooks:
           "application/json":
             schema:
               $ref: "#/components/schemas/ArtifactChange"
+      responses:
+        "200":
+          description: Events need no response.
+  "body://install-progress":
+    post:
+      tags:
+        - Body clone
+      operationId: event_body_install_progress
+      summary: Body install progress
+      x-client-method: api.onBodyInstallProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/BodyInstallProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "body://progress":
+    post:
+      tags:
+        - Body clone
+      operationId: event_body_progress
+      summary: Body progress
+      x-client-method: api.onBodyProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/BodyJobProgress"
       responses:
         "200":
           description: Events need no response.
@@ -5865,6 +6933,21 @@ webhooks:
           "application/json":
             schema:
               $ref: "#/components/schemas/ComputerFrame"
+      responses:
+        "200":
+          description: Events need no response.
+  "data://external":
+    post:
+      tags:
+        - Engram and brain
+      operationId: event_data_external
+      summary: External change
+      x-client-method: api.onExternalChange
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: "null"
       responses:
         "200":
           description: Events need no response.
@@ -6141,6 +7224,21 @@ webhooks:
           "application/json":
             schema:
               type: "null"
+      responses:
+        "200":
+          description: Events need no response.
+  "vision://download-progress":
+    post:
+      tags:
+        - Memory index
+      operationId: event_vision_download_progress
+      summary: Vision progress
+      x-client-method: api.onVisionProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/DownloadProgress"
       responses:
         "200":
           description: Events need no response.
@@ -6423,6 +7521,84 @@ components:
         - createdAt
         - updatedAt
         - url
+    AnecdoteDto:
+      type: object
+      properties:
+        id:
+          type: string
+        when:
+          type: string
+        precision:
+          type: string
+          enum:
+            - day
+            - month
+            - season
+            - year
+            - age
+            - range
+        dateFrom:
+          type: string
+        dateTo:
+          type: string
+        hasAudio:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - recorded
+            - transcribed
+            - edited
+        durationMs:
+          type: number
+        rawText:
+          type:
+            - string
+            - "null"
+        editedText:
+          type:
+            - string
+            - "null"
+        transcribedAt:
+          type:
+            - number
+            - "null"
+        editedAt:
+          type:
+            - number
+            - "null"
+        transcriptionMs:
+          type:
+            - number
+            - "null"
+        wordCount:
+          type:
+            - number
+            - "null"
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+        teller:
+          $ref: "#/components/schemas/Teller"
+      required:
+        - id
+        - when
+        - precision
+        - dateFrom
+        - dateTo
+        - hasAudio
+        - status
+        - durationMs
+        - rawText
+        - editedText
+        - transcribedAt
+        - editedAt
+        - transcriptionMs
+        - wordCount
+        - createdAt
+        - updatedAt
+        - teller
     AnswerDto:
       type: object
       properties:
@@ -6715,6 +7891,96 @@ components:
         - nextRunAt
         - proactive
         - reached
+    BodyClone:
+      type: object
+      properties:
+        heightCm:
+          type: number
+        weightKg:
+          type:
+            - number
+            - "null"
+        coverage:
+          type: number
+        generationMs:
+          type: number
+        createdAt:
+          type: number
+        modelPath:
+          type: string
+        photosChanged:
+          type: boolean
+      required:
+        - heightCm
+        - weightKg
+        - coverage
+        - generationMs
+        - createdAt
+        - modelPath
+        - photosChanged
+    BodyInstallProgress:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum:
+            - download
+            - runtime
+            - done
+        downloadedBytes:
+          type: number
+        totalBytes:
+          type: number
+      required:
+        - stage
+        - downloadedBytes
+        - totalBytes
+    BodyJobProgress:
+      type: object
+      properties:
+        stage:
+          type: string
+        progress:
+          type: number
+      required:
+        - stage
+        - progress
+    BodyStatus:
+      type: object
+      properties:
+        supported:
+          type: boolean
+        ready:
+          type: boolean
+        modelsReady:
+          type: boolean
+        runtimeReady:
+          type: boolean
+        installing:
+          type: boolean
+        engineAvailable:
+          type: boolean
+        downloadedBytes:
+          type: number
+        expectedBytes:
+          type: number
+        requiredBytes:
+          type: number
+        freeBytes:
+          type:
+            - number
+            - "null"
+      required:
+        - supported
+        - ready
+        - modelsReady
+        - runtimeReady
+        - installing
+        - engineAvailable
+        - downloadedBytes
+        - expectedBytes
+        - requiredBytes
+        - freeBytes
     BrainStats:
       type: object
       properties:
@@ -6730,9 +7996,15 @@ components:
           type: number
         photos:
           type: number
+        people:
+          type: number
+        anecdotes:
+          type: number
         voice:
           type: boolean
         face:
+          type: boolean
+        body:
           type: boolean
         lastExport:
           type:
@@ -6744,8 +8016,11 @@ components:
         - writingWords
         - memories
         - photos
+        - people
+        - anecdotes
         - voice
         - face
+        - body
         - lastExport
     ChatAttachment:
       type: object
@@ -7036,6 +8311,8 @@ components:
           enum:
             - user
             - agent
+        proactive:
+          type: boolean
       required:
         - id
         - title
@@ -7045,6 +8322,7 @@ components:
         - preview
         - speaker
         - speakerSource
+        - proactive
     ChatSettings:
       type: object
       properties:
@@ -7264,6 +8542,25 @@ components:
         - settings
         - sandbox
         - access
+    Contact:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - phone
+            - email
+            - address
+        label:
+          type:
+            - string
+            - "null"
+        value:
+          type: string
+      required:
+        - kind
+        - label
+        - value
     DataStats:
       type: object
       properties:
@@ -7399,9 +8696,15 @@ components:
           type: number
         chats:
           type: number
+        people:
+          type: number
+        anecdotes:
+          type: number
         voice:
           type: boolean
         face:
+          type: boolean
+        body:
           type: boolean
         bytes:
           type: number
@@ -8026,6 +9329,8 @@ components:
       properties:
         ready:
           type: boolean
+        complete:
+          type: boolean
         downloadedBytes:
           type: number
         expectedBytes:
@@ -8040,6 +9345,7 @@ components:
             - "null"
       required:
         - ready
+        - complete
         - downloadedBytes
         - expectedBytes
         - downloading
@@ -8125,6 +9431,138 @@ components:
         - hasVoice
         - samples
         - experiences
+    PersonDate:
+      type: object
+      properties:
+        label:
+          type: string
+        year:
+          type:
+            - number
+            - "null"
+        month:
+          type: number
+        day:
+          type: number
+      required:
+        - label
+        - year
+        - month
+        - day
+    PersonInput:
+      type: object
+      properties:
+        name:
+          type: string
+        nickname:
+          type:
+            - string
+            - "null"
+        relation:
+          type:
+            - string
+            - "null"
+        title:
+          type:
+            - string
+            - "null"
+        organization:
+          type:
+            - string
+            - "null"
+        description:
+          type:
+            - string
+            - "null"
+        dates:
+          type: array
+          items:
+            $ref: "#/components/schemas/PersonDate"
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Contact"
+      required:
+        - name
+        - nickname
+        - relation
+        - title
+        - organization
+        - description
+        - dates
+        - contacts
+    PersonRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+          enum:
+            - manual
+            - vcard
+            - speaker
+        hasVoice:
+          type: boolean
+        experiences:
+          type: number
+        lastTalked:
+          type:
+            - string
+            - "null"
+        anecdotes:
+          type: number
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+        name:
+          type: string
+        nickname:
+          type:
+            - string
+            - "null"
+        relation:
+          type:
+            - string
+            - "null"
+        title:
+          type:
+            - string
+            - "null"
+        organization:
+          type:
+            - string
+            - "null"
+        description:
+          type:
+            - string
+            - "null"
+        dates:
+          type: array
+          items:
+            $ref: "#/components/schemas/PersonDate"
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Contact"
+      required:
+        - id
+        - source
+        - hasVoice
+        - experiences
+        - lastTalked
+        - anecdotes
+        - createdAt
+        - updatedAt
+        - name
+        - nickname
+        - relation
+        - title
+        - organization
+        - description
+        - dates
+        - contacts
     Photo:
       type: object
       properties:
@@ -8138,6 +9576,8 @@ components:
             - writing
             - standalone
             - experience
+            - person
+            - anecdote
         ownerKey:
           type: string
         questionId:
@@ -8847,6 +10287,18 @@ components:
         - seq
         - text
         - createdAt
+    Teller:
+      type: object
+      properties:
+        personId:
+          type:
+            - string
+            - "null"
+        name:
+          type: string
+      required:
+        - personId
+        - name
     ToolApproval:
       type: object
       properties:
@@ -9147,11 +10599,11 @@ components:
         reason:
           type: string
           enum:
+            - manual
             - webhook
             - folder
             - schedule
             - missed
-            - manual
         status:
           type: string
           enum:
@@ -9186,6 +10638,104 @@ components:
         - dueAt
         - startedAt
         - finishedAt
+    VcardCandidate:
+      type: object
+      properties:
+        index:
+          type: number
+        person:
+          $ref: "#/components/schemas/PersonInput"
+        thumbnail:
+          type:
+            - string
+            - "null"
+        existing:
+          type:
+            - object
+            - "null"
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          required:
+            - id
+            - name
+      required:
+        - index
+        - person
+        - thumbnail
+        - existing
+    VcardPick:
+      type: object
+      properties:
+        index:
+          type: number
+        mergeInto:
+          type:
+            - string
+            - "null"
+      required:
+        - index
+        - mergeInto
+    VcardPreview:
+      type: object
+      properties:
+        token:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/VcardCandidate"
+      required:
+        - token
+        - candidates
+    VcardResult:
+      type: object
+      properties:
+        created:
+          type: number
+        merged:
+          type: number
+        photos:
+          type: number
+        failed:
+          type: number
+      required:
+        - created
+        - merged
+        - photos
+        - failed
+    VisionStatus:
+      type: object
+      properties:
+        supported:
+          type: boolean
+        ready:
+          type: boolean
+        downloadedBytes:
+          type: number
+        expectedBytes:
+          type: number
+        downloading:
+          type: boolean
+        paused:
+          type: boolean
+        requiredBytes:
+          type: number
+        freeBytes:
+          type:
+            - number
+            - "null"
+      required:
+        - supported
+        - ready
+        - downloadedBytes
+        - expectedBytes
+        - downloading
+        - paused
+        - requiredBytes
+        - freeBytes
     VoiceClone:
       type: object
       properties:

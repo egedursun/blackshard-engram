@@ -1,25 +1,49 @@
-use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::error::{AppError, AppResult};
+pub use crate::pyengine::Layout;
+use crate::pyengine::{copy_tree, extract_tar, run_uv, Spec, Texts};
 
 pub const INSTALL_EVENT: &str = "face://install-progress";
 pub const PROGRESS_EVENT: &str = "face://progress";
-const ENGINE_VERSION: &str = "1";
-const READY_TIMEOUT: Duration = Duration::from_secs(300);
-const JOB_TIMEOUT: Duration = Duration::from_secs(1800);
-const IDLE_SHUTDOWN: Duration = Duration::from_secs(600);
+const ENGINE_VERSION: &str = "2";
+pub static SPEC: Spec = Spec {
+    root_env: "BS_FACE_ROOT",
+    threads_env: "BS_FACE_THREADS",
+    ready_timeout: Duration::from_secs(300),
+    job_timeout: Duration::from_secs(1800),
+    idle_shutdown: Duration::from_secs(600),
+    private_torch_home: false,
+    texts: Texts {
+        app_dir_missing: "core.face.app_dir_missing",
+        installer_missing: "core.face.installer_missing",
+        installer_start_failed: "core.face.installer_start_failed",
+        components_failed: "core.face.components_failed",
+        cancelled: "core.face.cancelled",
+        stopped: "core.face.stopped",
+        start_failed: "core.face.start_failed",
+        start_failed_detail: "core.face.start_failed_detail",
+        stdin_failed: "core.face.stdin_failed",
+        stdout_failed: "core.face.stdout_failed",
+        busy: "core.face.busy",
+        request_failed: "core.face.request_failed",
+    },
+    error: engine_error,
+};
+
+pub type Engine = crate::pyengine::Engine;
+
+pub fn engine() -> Engine {
+    Engine::new(&SPEC)
+}
 
 #[derive(Clone, Copy)]
 enum Placement {
@@ -37,14 +61,14 @@ struct Asset {
 
 const ASSETS: &[Asset] = &[
     Asset {
-        url: "https://huggingface.co/3DAIGC/LAM-20K/resolve/a710cd3c40c86ffe3fc572e895ed12f3ead47289/config.json",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/lam/lam-20k/config.json",
         name: "lam-config.json",
         bytes: 1_109,
         sha256: "f05d2fffa9c5a617539f21dd2a77b6b5effc18a83e455c695935b81cf2a8b0db",
         placement: Placement::File("lam/model_zoo/lam_models/releases/lam/lam-20k/step_045500/config.json"),
     },
     Asset {
-        url: "https://huggingface.co/3DAIGC/LAM_audio2exp/resolve/0fe5f4dbb283ec7d9c01688681e6e4b6ac314858/LAM_audio2exp_assets.tar",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/lam/audio2exp/LAM_audio2exp_assets.tar",
         name: "LAM_audio2exp_assets.tar",
         bytes: 32_798_496,
         sha256: "f5759f080ec1352d454d88d5a32f09c0fc8aeaf50b9ac1fd9c34a4acd82acfa1",
@@ -112,7 +136,7 @@ const ASSETS: &[Asset] = &[
         ] },
     },
     Asset {
-        url: "https://huggingface.co/3DAIGC/LAM_audio2exp/resolve/0fe5f4dbb283ec7d9c01688681e6e4b6ac314858/LAM_audio2exp_streaming.tar",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/lam/audio2exp/LAM_audio2exp_streaming.tar",
         name: "LAM_audio2exp_streaming.tar",
         bytes: 373_377_643,
         sha256: "0877f419b1b7b6856479b743b71625ad478f97434404e91288f9f0d6d516b97a",
@@ -151,7 +175,7 @@ const ASSETS: &[Asset] = &[
         ] },
     },
     Asset {
-        url: "https://huggingface.co/3DAIGC/LAM-20K/resolve/a710cd3c40c86ffe3fc572e895ed12f3ead47289/model.safetensors",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/lam/lam-20k/model.safetensors",
         name: "lam-model.safetensors",
         bytes: 2_356_556_212,
         sha256: "f527e6e78fd9743aad95cb15b221b864d8b6d356c1d174c0ffad5d74b9a95925",
@@ -190,25 +214,8 @@ pub struct JobProgress {
     pub progress: f64,
 }
 
-pub struct Layout {
-    pub base: PathBuf,
-    pub downloads: PathBuf,
-    pub root: PathBuf,
-    pub env: PathBuf,
-    pub python_store: PathBuf,
-    pub cache: PathBuf,
-}
-
 pub fn layout(models_dir: &Path) -> Layout {
-    let base = models_dir.join("face");
-    Layout {
-        downloads: base.join("downloads"),
-        root: base.join("root"),
-        env: base.join("env"),
-        python_store: base.join("python"),
-        cache: base.join("uv-cache"),
-        base,
-    }
+    Layout::new(models_dir, "face")
 }
 
 fn expected_bytes() -> u64 {
@@ -240,22 +247,7 @@ pub fn engine_dir(app: &AppHandle) -> Option<PathBuf> {
 }
 
 pub fn uv_path() -> AppResult<PathBuf> {
-    let exe = std::env::current_exe()?;
-    let dir = exe.parent().ok_or_else(|| AppError::Internal(crate::t!("core.face.app_dir_missing")))?;
-    let candidate = dir.join(if cfg!(windows) { "uv.exe" } else { "uv" });
-    if candidate.is_file() {
-        Ok(candidate)
-    } else {
-        Err(AppError::Model(crate::t!("core.face.installer_missing")))
-    }
-}
-
-fn python_path(l: &Layout) -> PathBuf {
-    if cfg!(windows) {
-        l.env.join("Scripts").join("python.exe")
-    } else {
-        l.env.join("bin").join("python")
-    }
+    crate::pyengine::uv_path(&SPEC.texts)
 }
 
 fn requirements_hash(engine: &Path) -> String {
@@ -265,7 +257,7 @@ fn requirements_hash(engine: &Path) -> String {
 
 fn runtime_ready(l: &Layout, engine: Option<&Path>) -> bool {
     let Some(engine) = engine else { return false };
-    python_path(l).is_file()
+    l.python().is_file()
         && fs::read_to_string(marker(&l.base, "runtime")).map(|v| v.trim() == requirements_hash(engine)).unwrap_or(false)
 }
 
@@ -323,38 +315,6 @@ fn emit_install(app: &AppHandle, stage: &str, done: u64, total: u64, detail: Opt
     );
 }
 
-fn extract_tar(archive: &Path, into: &Path) -> AppResult<()> {
-    fs::create_dir_all(into)?;
-    let mut magic = [0u8; 2];
-    let gzipped = File::open(archive)?.read_exact(&mut magic).is_ok() && magic == [0x1f, 0x8b];
-    let reader: Box<dyn Read> = if gzipped { Box::new(flate2::read::GzDecoder::new(File::open(archive)?)) } else { Box::new(File::open(archive)?) };
-    let mut tar = tar::Archive::new(reader);
-    for entry in tar.entries()? {
-        let mut entry = entry?;
-        let path = entry.path()?.into_owned();
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        if name.starts_with("._") || name == ".DS_Store" || path.components().any(|c| c.as_os_str() == "__MACOSX") {
-            continue;
-        }
-        entry.unpack_in(into)?;
-    }
-    Ok(())
-}
-
-fn copy_tree(from: &Path, to: &Path) -> AppResult<()> {
-    fs::create_dir_all(to)?;
-    for entry in fs::read_dir(from)? {
-        let entry = entry?;
-        let target = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy_tree(&entry.path(), &target)?;
-        } else {
-            fs::copy(entry.path(), target)?;
-        }
-    }
-    Ok(())
-}
-
 const SOURCE_DIRS: [&str; 8] = ["lam", "vhap", "external", "configs", "tools", "models", "utils", "engines"];
 
 pub fn sync_sources(engine: &Path, l: &Layout) -> AppResult<()> {
@@ -375,52 +335,6 @@ pub fn sync_sources(engine: &Path, l: &Layout) -> AppResult<()> {
         }
     }
     fs::write(marker(&l.base, "sources"), stamp)?;
-    Ok(())
-}
-
-fn run_uv(uv: &Path, l: &Layout, args: &[&str], transfer: &crate::fetch::Transfer) -> AppResult<()> {
-    transfer.check()?;
-    let mut command = Command::new(uv);
-    command
-        .args(args)
-        .env("UV_PYTHON_INSTALL_DIR", &l.python_store)
-        .env("UV_CACHE_DIR", &l.cache)
-        .env("UV_NO_CONFIG", "1")
-        .env_remove("VIRTUAL_ENV")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000);
-    }
-    let mut child = command.spawn().map_err(|e| AppError::Model(crate::t!("core.face.installer_start_failed", error = e)))?;
-    let stderr = child.stderr.take();
-    let tail = std::thread::spawn(move || {
-        let mut out = String::new();
-        if let Some(mut pipe) = stderr {
-            let _ = std::io::Read::read_to_string(&mut pipe, &mut out);
-        }
-        out
-    });
-    let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break status;
-        }
-        if transfer.stopped() {
-            let _ = child.kill();
-            let _ = child.wait();
-            let _ = tail.join();
-            return Err(crate::fetch::stopped());
-        }
-        std::thread::sleep(std::time::Duration::from_millis(200));
-    };
-    let detail = tail.join().unwrap_or_default();
-    if !status.success() {
-        let tail: String = detail.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
-        return Err(AppError::Model(crate::t!("core.face.components_failed", tail = tail)));
-    }
     Ok(())
 }
 
@@ -476,18 +390,19 @@ pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: std::sync::A
         emit_install(&app, "runtime", total, total, None);
         let env = l.env.to_string_lossy().into_owned();
         let requirements = engine.join("requirements.txt").to_string_lossy().into_owned();
-        let python = python_path(&l).to_string_lossy().into_owned();
+        let python = l.python().to_string_lossy().into_owned();
         let uv_c = uv.clone();
         let layout_c = layout(&models_dir);
         let transfer_c = std::sync::Arc::clone(&transfer);
         tauri::async_runtime::spawn_blocking(move || -> AppResult<()> {
             let _ = fs::remove_dir_all(&layout_c.env);
-            run_uv(&uv_c, &layout_c, &["venv", "--python", "3.10", "--seed", "--quiet", &env], &transfer_c)?;
+            run_uv(&uv_c, &layout_c, &["venv", "--python", "3.10", "--seed", "--quiet", &env], &transfer_c, &SPEC.texts)?;
             run_uv(
                 &uv_c,
                 &layout_c,
                 &["pip", "install", "--quiet", "--python", &python, "--index-strategy", "unsafe-best-match", "-r", &requirements],
                 &transfer_c,
+                &SPEC.texts,
             )
         })
         .await
@@ -498,46 +413,6 @@ pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: std::sync::A
     let _ = fs::remove_dir_all(&l.downloads);
     emit_install(&app, "done", total, total, None);
     Ok(())
-}
-
-fn worker_threads() -> usize {
-    #[cfg(target_os = "macos")]
-    {
-        let performance = Command::new("sysctl")
-            .args(["-n", "hw.perflevel0.physicalcpu"])
-            .output()
-            .ok()
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-            .and_then(|v| v.trim().parse::<usize>().ok());
-        if let Some(n) = performance.filter(|n| *n > 0) {
-            return (n + 2).clamp(2, 12);
-        }
-    }
-    std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(2, 12)).unwrap_or(4)
-}
-
-struct Io {
-    stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
-}
-
-#[derive(Default)]
-struct Shared {
-    io: Mutex<Option<Io>>,
-    child: Arc<Mutex<Option<Child>>>,
-    cancelled: AtomicBool,
-    activity: AtomicU64,
-}
-
-#[derive(Clone, Default)]
-pub struct Engine(Arc<Shared>);
-
-fn now_secs() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
-}
-
-fn cancelled_error() -> AppError {
-    AppError::Validation(crate::t!("core.face.cancelled"))
 }
 
 pub fn friendly_error(kind: &str, message: &str) -> AppError {
@@ -552,189 +427,8 @@ pub fn friendly_error(kind: &str, message: &str) -> AppError {
     }
 }
 
-impl Engine {
-    fn lock_child(&self) -> MutexGuard<'_, Option<Child>> {
-        self.0.child.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    fn kill(&self) {
-        let child = self.lock_child().take();
-        crate::tts_engine::reap(child);
-    }
-
-    fn alive(&self) -> bool {
-        self.lock_child().as_mut().map(|c| matches!(c.try_wait(), Ok(None))).unwrap_or(false)
-    }
-
-    fn read(&self, io: &mut Io, timeout: Duration, mut on_message: impl FnMut(&Value) -> bool) -> AppResult<Value> {
-        let _watchdog = crate::tts_engine::Watchdog::arm(Arc::clone(&self.0.child), timeout);
-        loop {
-            let mut line = String::new();
-            let read = io.stdout.read_line(&mut line);
-            if self.0.cancelled.load(Ordering::SeqCst) {
-                return Err(cancelled_error());
-            }
-            match read {
-                Ok(0) | Err(_) => return Err(AppError::Model(crate::t!("core.face.stopped"))),
-                Ok(_) => {
-                    if let Ok(value) = serde_json::from_str::<Value>(line.trim()) {
-                        if on_message(&value) {
-                            return Ok(value);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    fn spawn(&self, l: &Layout, engine: &Path, log: &Path) -> AppResult<Io> {
-        self.kill();
-        let mut command = Command::new(python_path(l));
-        command
-            .arg(engine.join("engine").join("worker.py"))
-            .env("BS_FACE_ROOT", &l.root)
-            .env("BS_FACE_THREADS", worker_threads().to_string())
-            .env("PYTHONUNBUFFERED", "1")
-            .env("TORCHDYNAMO_DISABLE", "1")
-            .env("PYTHONIOENCODING", "utf-8")
-            .env("HF_HUB_OFFLINE", "1")
-            .env("TRANSFORMERS_OFFLINE", "1")
-            .env("MPLBACKEND", "Agg")
-            .env("NUMBA_THREADING_LAYER", "workqueue")
-            .current_dir(&l.root)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::from(File::create(log)?));
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            command.creation_flags(0x0800_0000);
-        }
-        let mut child = command.spawn().map_err(|e| AppError::Model(crate::t!("core.face.start_failed_detail", error = e)))?;
-        let Some(stdin) = child.stdin.take() else {
-            crate::tts_engine::reap(Some(child));
-            return Err(AppError::Internal(crate::t!("core.face.stdin_failed")));
-        };
-        let Some(stdout) = child.stdout.take() else {
-            crate::tts_engine::reap(Some(child));
-            return Err(AppError::Internal(crate::t!("core.face.stdout_failed")));
-        };
-        crate::procs::adopt(child.id());
-        *self.lock_child() = Some(child);
-        let mut io = Io { stdin, stdout: BufReader::new(stdout) };
-        let ready = self.read(&mut io, READY_TIMEOUT, |v| matches!(v.get("event").and_then(Value::as_str), Some("ready" | "fatal")))?;
-        if ready.get("event").and_then(Value::as_str) != Some("ready") {
-            self.kill();
-            return Err(AppError::Model(crate::t!("core.face.start_failed")));
-        }
-        Ok(io)
-    }
-
-    pub fn run<F>(&self, l: &Layout, engine: &Path, log: &Path, mut request: Value, mut on_progress: F) -> AppResult<Value>
-    where
-        F: FnMut(&str, f64),
-    {
-        let mut slot = self
-            .0
-            .io
-            .try_lock()
-            .map_err(|_| AppError::Validation(crate::t!("core.face.busy")))?;
-        self.0.cancelled.store(false, Ordering::SeqCst);
-        if slot.is_none() || !self.alive() {
-            *slot = None;
-            on_progress("start", 0.01);
-            *slot = Some(self.spawn(l, engine, log)?);
-        }
-        let id = uuid::Uuid::new_v4().simple().to_string();
-        request["id"] = json!(id);
-        let mut line = serde_json::to_string(&request).map_err(|e| AppError::Internal(e.to_string()))?;
-        line.push('\n');
-        let Some(io) = slot.as_mut() else { return Err(AppError::Model(crate::t!("core.face.stopped"))) };
-        if io.stdin.write_all(line.as_bytes()).and_then(|_| io.stdin.flush()).is_err() {
-            *slot = None;
-            return Err(AppError::Model(crate::t!("core.face.request_failed")));
-        }
-        let result = self.read(io, JOB_TIMEOUT, |v| {
-            if v.get("id").and_then(Value::as_str) != Some(id.as_str()) {
-                return false;
-            }
-            match v.get("event").and_then(Value::as_str) {
-                Some("progress") => {
-                    let stage = v.get("stage").and_then(Value::as_str).unwrap_or("");
-                    let value = v.get("progress").and_then(Value::as_f64).unwrap_or(0.0);
-                    on_progress(stage, value);
-                    false
-                }
-                Some("done" | "error") => true,
-                _ => false,
-            }
-        });
-        let reply = match result {
-            Ok(v) => v,
-            Err(e) => {
-                *slot = None;
-                self.kill();
-                return Err(e);
-            }
-        };
-        drop(slot);
-        self.touch();
-        if reply.get("event").and_then(Value::as_str) == Some("error") {
-            let kind = reply.get("kind").and_then(Value::as_str).unwrap_or("runtime");
-            let message = reply.get("message").and_then(Value::as_str).unwrap_or("");
-            return Err(friendly_error(kind, message));
-        }
-        Ok(reply)
-    }
-
-    fn touch(&self) {
-        let stamp = now_secs();
-        self.0.activity.store(stamp, Ordering::SeqCst);
-        let engine = self.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(IDLE_SHUTDOWN);
-            if engine.0.activity.load(Ordering::SeqCst) == stamp {
-                if let Ok(mut io) = engine.0.io.try_lock() {
-                    engine.stop(&mut io);
-                }
-            }
-        });
-    }
-
-    fn stop(&self, io: &mut Option<Io>) {
-        if let Some(mut handle) = io.take() {
-            let _ = handle.stdin.write_all(b"{\"op\":\"shutdown\"}\n");
-            let _ = handle.stdin.flush();
-            let deadline = Instant::now() + Duration::from_secs(3);
-            while Instant::now() < deadline && self.alive() {
-                std::thread::sleep(Duration::from_millis(50));
-            }
-        }
-        self.kill();
-    }
-
-    pub fn cancel(&self) {
-        self.0.cancelled.store(true, Ordering::SeqCst);
-        if let Some(child) = self.lock_child().as_mut() {
-            let _ = child.kill();
-        }
-    }
-
-    pub fn shutdown(&self) {
-        self.0.cancelled.store(true, Ordering::SeqCst);
-        match self.0.io.try_lock() {
-            Ok(mut io) => self.stop(&mut io),
-            Err(_) => self.kill(),
-        }
-    }
-}
-
-impl Drop for Shared {
-    fn drop(&mut self) {
-        if let Ok(mut slot) = self.child.lock() {
-            crate::tts_engine::reap(slot.take());
-        }
-    }
+fn engine_error(kind: &str, reply: &Value) -> AppError {
+    friendly_error(kind, reply.get("message").and_then(Value::as_str).unwrap_or(""))
 }
 
 #[derive(Debug, Clone)]
@@ -769,6 +463,8 @@ pub fn clear_clone(conn: &Connection) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs::File;
+    use std::io::Write;
 
     fn temp_layout(tag: &str) -> Layout {
         let dir = std::env::temp_dir().join(format!("bs-face-{tag}-{}", std::process::id()));

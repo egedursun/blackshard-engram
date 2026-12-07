@@ -73,7 +73,7 @@ export function generate(buffer: ArrayBuffer): BrainData {
     const wx = V[c] - V[a], wy = V[c + 1] - V[a + 1], wz = V[c + 2] - V[a + 2];
     area[t] = Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2;
   }
-  let seed = 20261202;
+  let seed = 0;
   const rnd = () => {
     seed |= 0;
     seed = (seed + 0x6d2b79f5) | 0;
@@ -99,6 +99,7 @@ export function generate(buffer: ArrayBuffer): BrainData {
   let at = 0;
   for (let cat = 1; cat <= ncat; cat++) {
     const j = cat - 1;
+    seed = 20261202 + cat * 7919;
     const tris: number[] = [];
     for (let t = 0; t < nf; t++) if (SD[j][F[t * 3]] > -120 || SD[j][F[t * 3 + 1]] > -120 || SD[j][F[t * 3 + 2]] > -120) tris.push(t);
     const cum = new Float64Array(tris.length);

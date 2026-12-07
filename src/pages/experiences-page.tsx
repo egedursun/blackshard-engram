@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, ClipboardPaste, FolderOpen, Loader2, RotateCcw, SlidersHorizontal, Waves } from "lucide-react";
+import { AlertTriangle, Captions, ChevronDown, ClipboardPaste, FolderOpen, Loader2, RotateCcw, SlidersHorizontal, Waves } from "lucide-react";
 
-import { api, toBackendError, type Experience, type Photo, type Profile } from "@/lib/api";
+import { api, toBackendError, type Experience, type ModelStatus, type Photo, type Profile } from "@/lib/api";
+import type { ModelDownload } from "@/lib/use-model-download";
+import { DownloadBanner } from "@/components/download-banner";
 import { closeImport, leaveImport, openFiles, openPaste, showImport, takeImported, useExperienceImport, type ImportSession } from "@/lib/experience-import";
 import { durationLabel, experienceMonth, experienceShortDate, experienceWeekday, speakerName, todayIso, useExperiences } from "@/lib/experiences";
 import { formatInteger } from "@/lib/format";
@@ -86,6 +88,8 @@ function ImportStatus({ session }: { session: ImportSession }) {
 
 interface Props {
   profile: Profile;
+  model: ModelStatus | null;
+  modelDownload: ModelDownload;
   photos: Photo[];
   initialId?: string;
   onPhotoAdded: (p: Photo) => void;
@@ -93,7 +97,7 @@ interface Props {
   onPhotoRemoved: (id: string) => void;
 }
 
-export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPhotoUpdated, onPhotoRemoved }: Props) {
+export function ExperiencesPage({ profile, model, modelDownload, photos, initialId, onPhotoAdded, onPhotoUpdated, onPhotoRemoved }: Props) {
   const state = useExperiences();
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const items = useMemo(() => (state.items ?? []).filter((e) => !removed.has(e.id)), [state.items, removed]);
@@ -245,6 +249,7 @@ export function ExperiencesPage({ profile, photos, initialId, onPhotoAdded, onPh
     <SplitPage
       title={t.experiences.page.title}
       description={t.experiences.page.description}
+      banner={model && !model.complete ? <DownloadBanner icon={<Captions className="size-5" />} copy={t.experiences.models} status={model} task={modelDownload} /> : undefined}
       mainKey={session ? session.kind : `view-${selectedId}`}
       aside={
         <>

@@ -10,7 +10,7 @@ import { Section } from "@/components/ui/section";
 import { EmptyLine, SectionLink } from "./section-link";
 import type { PhotoStats } from "./use-overview-stats";
 
-const KINDS: Photo["ownerKind"][] = ["standalone", "answer", "memory", "writing", "experience"];
+const KINDS: Photo["ownerKind"][] = ["standalone", "answer", "memory", "writing", "experience", "person", "anecdote"];
 
 interface Props {
   total: number;
@@ -18,11 +18,13 @@ interface Props {
   writingTitles: Record<string, string>;
   memoryOwners: MemoryOwners;
   experienceTitles: Record<string, string>;
+  peopleTitles: Record<string, string>;
+  anecdoteTitles: Record<string, string>;
   onOpenGallery: () => void;
   onOpenPhoto: (photo: Photo) => void;
 }
 
-export function GalleryCard({ total, stats, writingTitles, memoryOwners, experienceTitles, onOpenGallery, onOpenPhoto }: Props) {
+export function GalleryCard({ total, stats, writingTitles, memoryOwners, experienceTitles, peopleTitles, anecdoteTitles, onOpenGallery, onOpenPhoto }: Props) {
   const g = t.overview.gallery;
   const kinds = t.overview.photoKinds;
 
@@ -31,6 +33,8 @@ export function GalleryCard({ total, stats, writingTitles, memoryOwners, experie
     if (photo.ownerKind === "memory") return memoryOwners[photo.ownerKey]?.label || kinds.memory;
     if (photo.ownerKind === "standalone") return photo.takenOn ? formatMemoryDate(photo.takenOn) : kinds.standalone;
     if (photo.ownerKind === "experience") return experienceTitles[photo.ownerKey] || kinds.experience;
+    if (photo.ownerKind === "person") return peopleTitles[photo.ownerKey] || kinds.person;
+    if (photo.ownerKind === "anecdote") return anecdoteTitles[photo.ownerKey] || kinds.anecdote;
     return writingTitles[photo.ownerKey] || kinds.writing;
   }
 

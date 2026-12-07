@@ -23,28 +23,6 @@ const WINDOW: usize = RATE * 28;
 const CLUSTER_THRESHOLD: f32 = 0.55;
 const MATCH_THRESHOLD: f32 = 0.5;
 
-struct Asset {
-    file: &'static str,
-    url: &'static str,
-    bytes: u64,
-    sha256: &'static str,
-}
-
-const ASSETS: [Asset; 2] = [
-    Asset {
-        file: "silero-vad.onnx",
-        url: "https://huggingface.co/onnx-community/silero-vad/resolve/e71cae966052b992a7eca6b17738916ce0eca4ec/onnx/model.onnx",
-        bytes: 2_243_022,
-        sha256: "a4a068cd6cf1ea8355b84327595838ca748ec29a25bc91fc82e6c299ccdc5808",
-    },
-    Asset {
-        file: "campplus.onnx",
-        url: "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/a8055d6daef723a6a4ecf4de233708575bf4994f/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
-        bytes: 28_281_165,
-        sha256: "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
-    },
-];
-
 #[derive(Debug, Clone, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Progress {
@@ -65,12 +43,8 @@ pub struct Worker {
     progress: Mutex<HashMap<String, Progress>>,
 }
 
-fn speech_dir(models_dir: &Path) -> PathBuf {
-    models_dir.join("speech")
-}
-
 pub fn models_ready(models_dir: &Path) -> bool {
-    ASSETS.iter().all(|a| speech_dir(models_dir).join(a.file).metadata().map(|m| m.len() == a.bytes).unwrap_or(false))
+    crate::model::speech_ready(models_dir)
 }
 
 pub fn audio_dir(data: &UserData) -> PathBuf {
@@ -111,29 +85,17 @@ impl Worker {
         if let Some(m) = self.models.lock().ok().and_then(|m| m.clone()) {
             return Ok(m);
         }
-        let dir = speech_dir(models_dir);
-        std::fs::create_dir_all(&dir)?;
+        let dir = crate::model::speech_dir(models_dir);
         if !models_ready(models_dir) {
             let client = crate::fetch::client()?;
-            let total: u64 = ASSETS.iter().map(|a| a.bytes).sum();
-            let mut base = 0u64;
-            for asset in &ASSETS {
-                let target = dir.join(asset.file);
-                if target.metadata().map(|m| m.len() == asset.bytes).unwrap_or(false) {
-                    base += asset.bytes;
-                    continue;
-                }
-                let report = |received: u64| {
-                    let _ = app.emit(PROGRESS_EVENT, &Progress { id: id.to_string(), stage: "models".into(), downloaded: base + received.min(asset.bytes), total, ..Default::default() });
-                };
-                let downloaded = crate::fetch::download(&client, asset.url, asset.bytes, asset.sha256, &dir.join("downloads"), asset.file, &report).await?;
-                std::fs::rename(&downloaded, &target)?;
-                base += asset.bytes;
-            }
-            let _ = std::fs::remove_dir_all(dir.join("downloads"));
+            let total: u64 = crate::model::SPEECH_ASSETS.iter().map(|a| a.bytes).sum();
+            let report = |done: u64| {
+                let _ = app.emit(PROGRESS_EVENT, &Progress { id: id.to_string(), stage: "models".into(), downloaded: done.min(total), total, ..Default::default() });
+            };
+            crate::model::download_speech(&client, models_dir, &report, None).await?;
         }
-        let vad = dir.join(ASSETS[0].file);
-        let embedder = dir.join(ASSETS[1].file);
+        let vad = dir.join(crate::model::SPEECH_ASSETS[0].file);
+        let embedder = dir.join(crate::model::SPEECH_ASSETS[1].file);
         let models = Arc::new(tauri::async_runtime::spawn_blocking(move || Models::load(&vad, &embedder)).await.map_err(|e| AppError::Internal(e.to_string()))??);
         if let Ok(mut slot) = self.models.lock() {
             *slot = Some(Arc::clone(&models));
@@ -340,11 +302,18 @@ fn self_voice(data: &UserData, models: &Models) -> AppResult<Option<Vec<f32>>> {
             return Ok(Some(speech::from_blob(blob)));
         }
     }
+    let own: std::collections::HashSet<String> = {
+        let conn = data.conn()?;
+        let mut stmt = conn.prepare("SELECT audio_file FROM answers WHERE audio_file IS NOT NULL UNION SELECT audio_file FROM memories WHERE audio_file IS NOT NULL")?;
+        let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+        rows.collect::<Result<_, _>>()?
+    };
     let mut files: Vec<(u64, PathBuf)> = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&data.recordings_dir) {
         for e in entries.flatten() {
             let p = e.path();
-            if p.extension().map(|x| x == "wav").unwrap_or(false) {
+            let mine = p.file_name().and_then(|n| n.to_str()).is_some_and(|n| own.contains(n));
+            if mine && p.extension().map(|x| x == "wav").unwrap_or(false) {
                 files.push((e.metadata().map(|m| m.len()).unwrap_or(0), p));
             }
         }

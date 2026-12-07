@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export type AboutTab = "intro" | "guide" | "faq" | "about";
-export type GuideTarget = "overview" | "chat" | "questions" | "memories" | "experiences" | "writings" | "gallery" | "voice" | "face" | "account";
+export type GuideTarget = "overview" | "chat" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "account";
 
 function Slogan() {
   return <>{t.about.slogan}</>;

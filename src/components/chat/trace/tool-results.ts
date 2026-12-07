@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
 import { safeHref, WEB_ONLY } from "@/components/chat/links";
 
@@ -113,10 +114,13 @@ function toHit(raw: Record<string, unknown>, fallback: string): Hit {
   const highlight = (raw.highlight && typeof raw.highlight === "object" ? raw.highlight : {}) as Record<string, unknown>;
   const fragment = Object.values(highlight).flatMap((v) => (Array.isArray(v) ? v : [])).find((v): v is string => typeof v === "string");
   const content = str(src.content);
+  const kind = String(src.kind ?? src.owner_kind ?? "");
+  const teller = str(src.teller_name);
+  const title = kind === "person" ? str(src.name) : kind === "anecdote" ? (teller ? t.people.anecdote.caption(teller) : null) : (str(src.title) ?? str(src.user_caption));
   return {
     key: raw._id != null ? String(raw._id) : fallback,
-    kind: String(src.kind ?? src.owner_kind ?? ""),
-    title: str(src.title) ?? str(src.user_caption),
+    kind,
+    title,
     date: str(src.event_date) ?? str(src.taken_on),
     snippet: fragment ? clean(fragment) : content ? clean(content).slice(0, 220) : null,
     score: typeof raw._score === "number" ? raw._score : null,

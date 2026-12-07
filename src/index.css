@@ -68,6 +68,12 @@
   --animate-panel-in: panel-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-accordion-down: accordion-down 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-accordion-up: accordion-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-nudge: nudge 1.6s ease-in-out infinite;
+}
+
+@keyframes nudge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(1.5px); }
 }
 
 @keyframes shimmer {

@@ -6,7 +6,7 @@ export const overview = {
   page: {
     title: "Genel bakış",
     description:
-      "İkizinin beyni, soru cevapların, anıların, yaşantıların, yazıtların, fotoğrafların, hafızan, sohbetlerin ve ikizinin onlardan hatırladıkları, ses ve yüz klonun tek bakışta. Bir öğeye tıklayarak ilgili yere git.",
+      "İkizinin beyni, soru cevapların, anıların, yaşantıların, yazıtların, fotoğrafların, hafızan, sohbetlerin ve ikizinin onlardan hatırladıkları, ses, yüz ve beden klonun tek bakışta. Bir öğeye tıklayarak ilgili yere git.",
   },
   recorded: "kayıtlı soru",
   stats: {
@@ -66,6 +66,8 @@ export const overview = {
     memory: "Anı",
     writing: "Yazıt",
     experience: "Yaşantı",
+    person: "Kişi",
+    anecdote: "Anekdot",
   },
   parts: {
     title: "Bölüm ilerlemesi",
@@ -101,20 +103,51 @@ export const overview = {
     hintReady: "Rehberi izleyerek kamerayla çek ya da bir fotoğraf yükle; klon yaklaşık 1 dakikada hazır olur.",
     hintNoEngine: "Modelleri bir kez indirip kurduğunda fotoğrafından 3B yüzünü oluşturabilirsin.",
   },
+  body: {
+    title: "Beden klonu",
+    ready: "İskeletli, dokulu 3B bedenin hazır.",
+    engineReady: "Beden motoru hazır; sekiz yönden fotoğrafla klonunu oluştur.",
+    noEngine: "Beden motoru henüz kurulmadı.",
+    created: (date: string, height: string) => `${date} tarihinde, ${height} cm boya göre oluşturuldu.`,
+    photos: (n: number) => `${n}/8 fotoğraf eklendi; kalanları ekleyip bedenini oluşturabilirsin.`,
+    hintReady: "Rehberdeki A-pozunda, sekiz yönden birer fotoğraf çektir; boyunu girince klon birkaç dakikada hazır olur.",
+    hintNoEngine: "Modelleri bir kez indirip kurduğunda sekiz fotoğraftan 3B bedenini oluşturabilirsin.",
+  },
   speed: {
     title: "Dönüştürme hızı",
     description: "Ses süresinin, metne dönüştürme süresinin kaç katı olduğu.",
     average: "Ortalama",
   },
   model: {
-    title: "Ses tanıma modeli gerekli",
+    title: "Ses tanıma modelleri gerekli",
     body: (mb: number) =>
-      `Ses kayıtlarını bu bilgisayarda metne dönüştürmek için Whisper large-v3-turbo modeli (${num(mb)} MB) bir kez indirilir. Ses kayıtların bilgisayarından çıkmaz; indirme sırasında diğer sayfalarda çalışmaya devam edebilirsin.`,
+      `Ses kayıtlarını bu bilgisayarda metne dökmek için Whisper large-v3-turbo, yaşantılarında kimin konuştuğunu ayırt etmek için iki küçük konuşma modeli (toplam ${num(mb)} MB) bir kez indirilir. Ses kayıtların bilgisayarından çıkmaz; indirme sırasında diğer sayfalarda çalışmaya devam edebilirsin.`,
     speed: (value: string) => `${value}/sn`,
     downloading: "İndiriliyor",
     connecting: "Bağlanılıyor…",
     resume: "İndirmeye devam et",
-    download: "Modeli indir",
+    download: "Modelleri indir",
+  },
+  models: {
+    title: "Modeller",
+    description: "Bu bilgisayarda çalışan yapay zekâ modelleri. Her biri bir kez indirilir; kayıtların bilgisayarından çıkmaz.",
+    summary: (ready: number, total: number) => `${ready}/${total} hazır`,
+    open: (page: string) => `${page} sayfasını aç`,
+    disk: (used: string, total: string) => `Diskte ${used} / ${total}`,
+    rows: {
+      speech: { name: "Ses tanıma", models: "Whisper · Silero VAD · CAM++" },
+      vision: { name: "Fotoğraf analizi", models: "Qwen3-VL · SigLIP 2" },
+      voice: { name: "Ses klonu", models: "Audio8" },
+      face: { name: "Yüz klonu", models: "LAM" },
+      body: { name: "Beden klonu", models: "SAM 3D Body · LaMa" },
+    },
+    state: {
+      ready: "Hazır",
+      downloading: (p: number) => `İniyor · %${p}`,
+      paused: (p: number) => `Duraklatıldı · %${p}`,
+      missing: "İndirilmedi",
+      unsupported: "Desteklenmiyor",
+    },
   },
   memoryIndex: {
     title: "Hafıza",

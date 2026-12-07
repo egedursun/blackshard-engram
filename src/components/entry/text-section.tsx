@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import { Loader2, RotateCcw, Save, Undo2 } from "lucide-react";
+import { FileText, Loader2, RotateCcw, Save, Undo2 } from "lucide-react";
 
 import { language, t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -37,9 +37,11 @@ interface Props {
   onDraftChange: (text: string) => void;
   onSave: () => void;
   onDiscard: () => void;
+  onImport: () => void;
+  importing: boolean;
 }
 
-export function TextSection({ entry, draft, placeholder, busy, locked, saving, onDraftChange, onSave, onDiscard }: Props) {
+export function TextSection({ entry, draft, placeholder, busy, locked, saving, onDraftChange, onSave, onDiscard, onImport, importing }: Props) {
   const text = t.questions.entry.text;
   const hasText = entry?.rawText != null;
   const hasAudio = entry?.hasAudio ?? false;
@@ -60,7 +62,14 @@ export function TextSection({ entry, draft, placeholder, busy, locked, saving, o
     <Section
       title={text.title}
       description={describe(entry)}
-      actions={hasText ? <Badge variant="success">{text.saved}</Badge> : hasAudio ? <Badge variant="warning">{text.missing}</Badge> : undefined}
+      actions={
+        <>
+          <Button variant="ghost" size="sm" onClick={onImport} disabled={busy || locked} title={t.questions.entry.importing.documentHint} className="text-muted-foreground hover:text-foreground">
+            {importing ? <Loader2 className="animate-spin" /> : <FileText />} {importing ? t.questions.entry.importing.reading : t.questions.entry.importing.document}
+          </Button>
+          {hasText ? <Badge variant="success">{text.saved}</Badge> : hasAudio ? <Badge variant="warning">{text.missing}</Badge> : null}
+        </>
+      }
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Text variant="caption" className="tabular-nums" aria-live="polite">

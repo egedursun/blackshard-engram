@@ -3,8 +3,10 @@ pub mod chunk;
 pub mod indexer;
 pub mod install;
 pub mod node;
+pub mod people_index;
 pub mod photo_mcp;
 mod photo_worker;
+mod vision_setup;
 pub mod photos;
 pub mod schema;
 pub mod secure;
@@ -130,6 +132,10 @@ struct Shared {
     photo_mcp: Mutex<Option<photo_mcp::Running>>,
     photo_backoff: Mutex<Option<(Instant, u32)>>,
     agent_sync: tokio::sync::Mutex<()>,
+    vision_lock: tokio::sync::Mutex<()>,
+    vision_transfer: crate::fetch::Transfer,
+    vision_installing: AtomicBool,
+    vision_paused: AtomicBool,
 }
 
 #[derive(Clone, Default)]
@@ -295,7 +301,11 @@ impl Service {
         let layout = self.0.vision.get().cloned().ok_or("Photo analysis is still starting; try again in a few seconds.")?;
         if !crate::vision::installed(&layout) {
             let (done, total) = (crate::vision::downloaded_bytes(&layout), crate::vision::total_bytes().max(1));
-            return Err(format!("The photo analysis models are still downloading ({}%); meanwhile find photos by their captions on the photo index.", done * 100 / total));
+            if self.vision_paused() {
+                return Err(format!("Downloading the photo analysis models was paused at {}%; it can be resumed from the Gallery page. Meanwhile find photos by their captions on the photo index.", done * 100 / total));
+            }
+            self.install_vision_in_background();
+            return Err(format!("The photo analysis models are downloading ({}%); meanwhile find photos by their captions on the photo index.", done * 100 / total));
         }
         let loaded = tauri::async_runtime::spawn_blocking(move || crate::vision::Embedder::load(&layout)).await.map_err(|e| e.to_string())?.map_err(|e| format!("The photo analysis models could not be loaded: {e}"))?;
         let mut slot = self.0.embedder.lock().map_err(|e| e.to_string())?;
@@ -553,13 +563,14 @@ impl Service {
                 let _guard = self.0.agent_sync.lock().await;
                 crate::agent::index::sync(&client, &data).await
             };
+            let people_outcome = people_index::sync(&client, &data).await;
             let still_active = self.active_profile().as_deref() == Some(profile.as_str());
             if let (Err(e), true) = (&agent_outcome, still_active) {
                 self.update(|s| s.error = Some(e.to_string()));
             }
             match outcome {
                 Ok(o) => {
-                    let agent_error = agent_outcome.as_ref().err().map(|e| e.to_string());
+                    let agent_error = agent_outcome.as_ref().err().or(people_outcome.as_ref().err()).map(|e| e.to_string());
                     self.update(|s| {
                         s.syncing = false;
                         if still_active {

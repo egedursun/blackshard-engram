@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlarmClock, AlertTriangle, BookHeart, ListChecks, MessagesSquare, MonitorSmartphone, SquareTerminal, Users, CheckCircle2, ChevronDown, ExternalLink, FileText, Globe, Loader2, LogIn, LogOut, PenLine, Pencil, Plug, RefreshCw, ShieldAlert, Trash2, X } from "lucide-react";
+import { AlarmClock, AlertTriangle, BookHeart, Contact, Images, ListChecks, MessagesSquare, MonitorSmartphone, SquareTerminal, Users, CheckCircle2, ChevronDown, ExternalLink, FileText, Globe, Loader2, LogIn, LogOut, PenLine, Pencil, Plug, RefreshCw, ShieldAlert, Trash2, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { toBackendError, type ToolInfo, type ToolServer } from "@/lib/api";
@@ -17,6 +17,8 @@ type BuiltinMeta = { icon: typeof FileText; description: string; notReady: strin
 function builtinMeta(id: string): BuiltinMeta | null {
   const B = t.chat.tools.builtin;
   if (id === "memory") return { icon: BookHeart, description: B.memory.description, notReady: null, tools: B.memory.tools };
+  if (id === "photos") return { icon: Images, description: B.photos.description, notReady: null, tools: B.photos.tools };
+  if (id === "people") return { icon: Contact, description: B.people.description, notReady: null, tools: B.people.tools };
   if (id === "documents") return { icon: FileText, description: B.documents.description, notReady: null, tools: B.documents.tools };
   if (id === "artifacts") return { icon: PenLine, description: B.artifacts.description, notReady: null, tools: B.artifacts.tools };
   if (id === "conversation") return { icon: MessagesSquare, description: B.conversation.description, notReady: null, tools: B.conversation.tools };

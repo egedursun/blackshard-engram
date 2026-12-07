@@ -7,8 +7,11 @@ export interface BrainStats {
   writingWords: number;
   memories: number;
   photos: number;
+  people: number;
+  anecdotes: number;
   voice: boolean;
   face: boolean;
+  body: boolean;
   lastExport: number | null;
 }
 
@@ -19,8 +22,11 @@ export interface EngramStats {
   experiences: number;
   photos: number;
   chats: number;
+  people?: number;
+  anecdotes?: number;
   voice: boolean;
   face: boolean;
+  body?: boolean;
   bytes: number;
   files: number;
 }
@@ -51,6 +57,7 @@ export interface EngramProgress {
 export const engramApi = {
   brainStats: () => call<BrainStats>("brain_stats"),
   onBrainChanged: (handler: () => void) => subscribe<null>("brain://changed", () => handler()),
+  onExternalChange: (handler: () => void) => subscribe<null>("data://external", () => handler()),
   engramEstimate: () => call<EngramEstimate>("engram_estimate"),
   engramVerify: (password: string) => call<void>("engram_verify", { password }),
   engramPickSave: (suggested: string) => call<string | null>("engram_pick_save", { suggested }),

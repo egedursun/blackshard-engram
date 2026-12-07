@@ -47,6 +47,7 @@ flowchart LR
 | OpenSearch MCP bridge (Python, via uv) | When a chat turn needs memory | Exposes read-only search tools to the chat model. |
 | `audio8-worker` | On first speech generation; unloaded after idle time | Voice cloning and speech synthesis (llama.cpp based). |
 | Face engine (Python, via uv) | On face clone creation or facial animation | LAM 3D head reconstruction and LAM Audio2Expression. CPU only. |
+| Body engine (Python, via uv) | On body clone creation; stopped after idle time | SAM 3D Body reconstruction from eight photos, texture projection and LaMa inpainting, and the rigged glTF export. Apple Silicon GPU through Metal; CPU elsewhere. |
 | `llama-server` | While photos are being described | Runs Qwen3-VL to caption photos for search. |
 | Bifrost gateway | When an API-key or local model connection is used | One OpenAI-compatible endpoint in front of OpenRouter, OpenAI, Anthropic, Gemini, Ollama, vLLM, SGLang and other servers. |
 | Claude Code or Codex CLI | During a chat turn with a subscription provider | Runs the turn with the user's own subscription. |
@@ -86,14 +87,16 @@ src-tauri/src/
 ├── vault.rs            Password-derived keys and encrypted secrets
 ├── user_data.rs        A signed-in user's folders and database connection
 ├── db.rs               The per-user database schema and queries
-├── memory.rs           Dated memories
+├── memory.rs           Dated memories and anecdotes (the same code, two tables)
+├── people.rs           People: cards, important days, contact details, anecdote tellers
+├── vcard.rs            Reading contacts files with calcard
 ├── writing.rs          Writings and file text extraction (extract.rs)
 ├── photo.rs            Photo storage and validation
 ├── audio.rs, transcribe.rs, model.rs    Audio helpers, Whisper and its model download
 ├── voice.rs, tts_engine.rs              Voice model, voice sample and the audio8 worker
 ├── face.rs             Face engine installation and the face worker
 ├── experience/         Conversation import, transcription, speaker separation, people
-├── search/             OpenSearch install and lifecycle, indexing, photo search, MCP bridge
+├── search/             OpenSearch install and lifecycle, indexing (text, photos, people), photo and people search, MCP bridge
 ├── vision/             Photo captioning (llama-server) and image embeddings (SigLIP 2)
 ├── chat/               Chat sessions, prompt, providers (Claude, Codex, API) and streaming
 ├── tools/              Built-in tools (documents, web) and the user's MCP servers

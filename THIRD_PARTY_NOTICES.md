@@ -4,7 +4,7 @@ BlackShard is licensed under the [Apache License 2.0](LICENSE). It is built on o
 
 ## Models downloaded on first use
 
-These files are not part of the BlackShard source code or installers. The app downloads them from the listed sources when the user turns the related feature on, verifies their SHA-256 checksums and stores them on the user's computer.
+These files are not part of the BlackShard source code or installers. When the user turns the related feature on, the app downloads them, verifies their SHA-256 checksums and stores them on the user's computer. Unchanged copies of the files, each with its license text, are kept in [egedursun/blackshard-models](https://huggingface.co/egedursun/blackshard-models), and the app downloads from there so it keeps working if an original source goes offline. The LAM assets (`LAM_human_model.tar`, `thirdparty_models.tar`) are the exception: they are still downloaded from [3DAIGC/LAM-assets](https://huggingface.co/3DAIGC/LAM-assets). The Source column below names where each file originally comes from.
 
 | Model | Used for | Source | License |
 |---|---|---|---|
@@ -14,6 +14,9 @@ These files are not part of the BlackShard source code or installers. The app do
 | Audio8-TTS-Realistic-Air | Voice clone | [Edge0/Audio8-TTS-Realistic-Air](https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air) | Apache-2.0 |
 | LAM-20K and LAM assets | Face clone (3D head from one photo) | [3DAIGC/LAM-20K](https://huggingface.co/3DAIGC/LAM-20K), [3DAIGC/LAM-assets](https://huggingface.co/3DAIGC/LAM-assets) | **CC BY-NC 4.0** (model weights) |
 | LAM Audio2Expression | Face clone (lip and facial motion from audio) | [3DAIGC/LAM_audio2exp](https://huggingface.co/3DAIGC/LAM_audio2exp) | Apache-2.0 |
+| SAM 3D Body (DINOv3 ViT-H+ variant) | Body clone (3D body from photos) | [facebook/sam-3d-body-dinov3](https://huggingface.co/facebook/sam-3d-body-dinov3) | SAM License (weights); the license text is downloaded with them |
+| Momentum Human Rig (MHR) | Body clone (body model and skeleton) | [facebook/sam-3d-body-dinov3](https://huggingface.co/facebook/sam-3d-body-dinov3), from [facebookresearch/MHR](https://github.com/facebookresearch/MHR) | Apache-2.0 |
+| LaMa (ONNX) | Body clone (completing the texture no photo shows) | [Carve/LaMa-ONNX](https://huggingface.co/Carve/LaMa-ONNX), from [advimman/lama](https://github.com/advimman/lama) | Apache-2.0 |
 | Qwen3-VL-2B-Instruct (GGUF) | Describing photos | [Qwen/Qwen3-VL-2B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF) | Apache-2.0 |
 | SigLIP 2 base patch16-256 (ONNX) | Searching photos by meaning | [onnx-community/siglip2-base-patch16-256-ONNX](https://huggingface.co/onnx-community/siglip2-base-patch16-256-ONNX), from [google/siglip2-base-patch16-256](https://huggingface.co/google/siglip2-base-patch16-256) | Apache-2.0 |
 
@@ -38,12 +41,16 @@ These files are not part of the BlackShard source code or installers. The app do
 | `uv` | [astral-sh/uv](https://github.com/astral-sh/uv) | Apache-2.0 or MIT |
 | Face engine sources from LAM and LAM Audio2Expression (`src-tauri/resources/face-engine`) | [aigc3d/LAM](https://github.com/aigc3d/LAM), [aigc3d/LAM_Audio2Expression](https://github.com/aigc3d/LAM_Audio2Expression) | Apache-2.0 (code); license files are kept next to the sources |
 | PyTorch3D compatibility code (`src-tauri/resources/face-engine/compat/pytorch3d`) | [facebookresearch/pytorch3d](https://github.com/facebookresearch/pytorch3d) | BSD-3-Clause |
+| Body engine sources from SAM 3D Body (`src-tauri/resources/body-engine/sam3d`), prepared at a pinned commit by `scripts/build-body-engine.sh` | [facebookresearch/sam-3d-body](https://github.com/facebookresearch/sam-3d-body) | SAM License; the license file is kept next to the sources |
+| DINOv3 backbone code (`src-tauri/resources/body-engine/dinov3`), at a pinned commit | [facebookresearch/dinov3](https://github.com/facebookresearch/dinov3) | DINOv3 License; the license file is kept next to the sources |
 
 ## Libraries
 
 **Rust crates.** The backend depends on about 870 crates (see `src-tauri/Cargo.lock`). Almost all are licensed under MIT, Apache-2.0 or both. The remaining licenses are BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Unicode-3.0, CC0-1.0, CDLA-Permissive-2.0 (`webpki-roots`, `webpki-root-certs`), bzip2-1.0.6 (`libbz2-rs-sys`) and MPL-2.0 (`symphonia` and its codec crates, `cssparser`, `selectors`, `dtoa-short`, `option-ext`). The MPL-2.0 crates are used unmodified; their source code is available from [crates.io](https://crates.io).
 
 **JavaScript packages.** The interface is built with [React](https://react.dev), [three.js](https://threejs.org), [Radix UI](https://www.radix-ui.com), [Tailwind CSS](https://tailwindcss.com), [react-markdown](https://github.com/remarkjs/react-markdown), [remark-gfm](https://github.com/remarkjs/remark-gfm), [lucide](https://lucide.dev), [clsx](https://github.com/lukeed/clsx), [tailwind-merge](https://github.com/dcastil/tailwind-merge), [class-variance-authority](https://cva.style), the [Tauri](https://tauri.app) JavaScript API and [gaussian-splat-renderer-for-lam](https://www.npmjs.com/package/gaussian-splat-renderer-for-lam). All production npm dependencies are licensed under MIT, ISC, 0BSD or Apache-2.0 (see `package-lock.json`).
+
+**vCard.** Contacts files are read with [calcard](https://github.com/stalwartlabs/calcard) by Stalwart Labs, licensed under Apache-2.0 or MIT.
 
 **Application framework.** [Tauri](https://tauri.app) is licensed under Apache-2.0 or MIT.
 

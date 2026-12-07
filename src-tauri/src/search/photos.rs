@@ -238,6 +238,10 @@ pub async fn caption_all(
     Ok(())
 }
 
+pub fn is_people_photo(owner_kind: &str) -> bool {
+    matches!(owner_kind, "person" | "anecdote")
+}
+
 fn photo_doc(photo: &db::PhotoRow, ai: Option<&db::PhotoAi>, owner_span: Option<(&str, &str)>, lang: Lang) -> (Value, String) {
     let mut doc = serde_json::Map::new();
     doc.insert("photo_id".into(), json!(photo.id));
@@ -317,7 +321,7 @@ pub async fn sync(client: &Client, data: &UserData) -> AppResult<PhotoStats> {
         (db::list_photos(&conn)?, db::load_photo_ai(&conn, db::AiTable::Photos)?, db::load_index_state(&conn, db::IndexState::Engram)?, days)
     };
     let mut stats = PhotoStats { total: photos.len(), ..Default::default() };
-    let live: HashSet<String> = photos.iter().map(|p| format!("photo:{}", p.id)).collect();
+    let live: HashSet<String> = photos.iter().filter(|p| !is_people_photo(&p.owner_kind)).map(|p| format!("photo:{}", p.id)).collect();
     let mut lines = String::new();
     let mut pending: Vec<(String, String)> = Vec::new();
     for photo in &photos {
@@ -331,6 +335,9 @@ pub async fn sync(client: &Client, data: &UserData) -> AppResult<PhotoStats> {
         }
         if row.map(|r| (!embedded && r.embed_failures >= MAX_FAILURES) || (!captioned && r.caption_failures >= MAX_FAILURES)).unwrap_or(false) {
             stats.unreadable += 1;
+        }
+        if is_people_photo(&photo.owner_kind) {
+            continue;
         }
         let key = format!("photo:{}", photo.id);
         let owner_span = owner_days.get(&format!("{}:{}", photo.owner_kind, photo.owner_key)).map(|(from, to)| (from.as_str(), to.as_str()));

@@ -1,29 +1,43 @@
-import { useState, type FormEvent } from "react";
-import { Check, Loader2, Sparkles, UserRound, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Eraser, Loader2, Sparkles, UserRound, X } from "lucide-react";
 
-import { api, toBackendError, type Experience, type ExperienceDetail, type ExperienceSpeaker } from "@/lib/api";
+import { api, toBackendError, type Experience, type ExperienceDetail, type ExperienceSpeaker, type Photo, type PersonRecord } from "@/lib/api";
+import { photoOf } from "@/lib/people";
 import { speakerName, speakerTone } from "@/lib/experiences";
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/chat/toggle";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PersonSearch } from "@/components/people/person-search";
+import { notifyPeopleChanged } from "@/lib/people";
 
-function SpeakerEditor({ experience, speaker, people, onSaved, onClose }: { experience: Experience; speaker: ExperienceSpeaker; people: ExperienceDetail["people"]; onSaved: (d: ExperienceDetail) => void; onClose: () => void }) {
-  const [name, setName] = useState(speaker.isSelf ? "" : (speaker.personId ? speaker.name : (speaker.label ?? "")));
+function SpeakerEditor({ experience, speaker, onSaved, onClose }: { experience: Experience; speaker: ExperienceSpeaker; onSaved: (d: ExperienceDetail) => void; onClose: () => void }) {
+  const [people, setPeople] = useState<PersonRecord[] | null>(null);
+  const [photos, setPhotos] = useState<Map<string, Photo>>(new Map());
   const [remember, setRemember] = useState(experience.source === "audio");
-  const [busy, setBusy] = useState<"save" | "self" | null>(null);
+  const [busy, setBusy] = useState<"save" | "self" | "clear" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canRemember = experience.source === "audio";
-  const known = people.find((p) => p.name.toLocaleLowerCase(locale()) === name.trim().toLocaleLowerCase(locale()));
 
-  async function submit(e?: FormEvent, self = false) {
-    e?.preventDefault();
-    const asSelf = self || (name.trim() !== "" && name.trim().toLocaleLowerCase(locale()) === t.experiences.me.toLocaleLowerCase(locale()));
-    setBusy(asSelf ? "self" : "save");
+  useEffect(() => {
+    let alive = true;
+    Promise.all([api.peopleAll(), api.listPhotos()])
+      .then(([list, all]) => {
+        if (!alive) return;
+        setPeople(list);
+        setPhotos(photoOf(all, "person"));
+      })
+      .catch((err) => alive && setError(toBackendError(err).message));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function apply(kind: "save" | "self" | "clear", run: () => Promise<ExperienceDetail>) {
+    setBusy(kind);
     setError(null);
     try {
-      onSaved(await api.experienceSetSpeaker(experience.id, speaker.key, asSelf ? null : name.trim() || null, asSelf, asSelf ? false : remember && canRemember && Boolean(name.trim())));
+      onSaved(await run());
+      notifyPeopleChanged();
       onClose();
     } catch (err) {
       setError(toBackendError(err).message);
@@ -31,44 +45,66 @@ function SpeakerEditor({ experience, speaker, people, onSaved, onClose }: { expe
     }
   }
 
+  function save(person: PersonRecord | null) {
+    return person
+      ? apply("save", () => api.experienceSetSpeaker(experience.id, speaker.key, person.name, false, remember && canRemember, person.id))
+      : apply("self", () => api.experienceSetSpeaker(experience.id, speaker.key, null, true, false));
+  }
+
+  const named = !speaker.isSelf && (speaker.personId !== null || Boolean(speaker.label));
+
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl bg-background/60 p-3.5 ring-1 ring-inset ring-border/70">
-      <div className="flex items-center gap-2">
-        <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} list="experience-people" placeholder={t.experiences.speakerEditor.placeholder} maxLength={80} disabled={busy !== null} className="h-9 text-[13.5px]" aria-label={t.experiences.speakerEditor.nameLabel} />
-        <datalist id="experience-people">
-          {people.map((p) => (
-            <option key={p.id} value={p.name} />
-          ))}
-        </datalist>
-        <Button type="submit" size="sm" disabled={busy !== null}>
-          {busy === "save" ? <Loader2 className="animate-spin" /> : <Check />} {t.common.save}
-        </Button>
-        <button type="button" onClick={onClose} aria-label={t.common.close} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+    <div className="space-y-3 rounded-xl bg-background/60 p-3.5 ring-1 ring-inset ring-border/70">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12.5px] font-medium text-muted-foreground">{t.experiences.speakerEditor.nameLabel}</span>
+        <button type="button" onClick={onClose} aria-label={t.common.close} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
           <X className="size-4" />
         </button>
       </div>
+      {people === null ? (
+        <div className="flex items-center gap-2 py-3 text-[12.5px] text-muted-foreground">
+          <Loader2 className="size-3.5 animate-spin" /> {t.common.loading}
+        </div>
+      ) : busy === "save" ? (
+        <div className="flex items-center gap-2 py-3 text-[12.5px] text-muted-foreground">
+          <Loader2 className="size-3.5 animate-spin" /> {t.common.save}
+        </div>
+      ) : (
+        <PersonSearch autoFocus people={people} photos={photos} selectedId={speaker.isSelf ? null : speaker.personId} onPick={(p) => void save(p)}
+          onCreated={(p) => {
+            setPeople((prev) => [...(prev ?? []), p]);
+            notifyPeopleChanged();
+          }}
+          onLabel={(label) => void apply("save", () => api.experienceSetSpeaker(experience.id, speaker.key, label, false, false))}
+        />
+      )}
       {canRemember && (
         <Toggle
           checked={remember}
           onChange={setRemember}
           label={t.experiences.speakerEditor.rememberVoice}
-          description={known?.hasVoice ? t.experiences.speakerEditor.rememberKnown(known.name) : t.experiences.speakerEditor.rememberHint}
-          disabled={busy !== null || !name.trim()}
+          description={t.experiences.speakerEditor.rememberHint}
+          disabled={busy !== null}
         />
       )}
       {!speaker.isSelf && (
-        <button type="button" onClick={() => void submit(undefined, true)} disabled={busy !== null} className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-brand-lavender outline-none hover:underline focus-visible:underline disabled:opacity-50">
+        <button type="button" onClick={() => void save(null)} disabled={busy !== null} className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-brand-lavender outline-none hover:underline focus-visible:underline disabled:opacity-50">
           {busy === "self" ? <Loader2 className="size-3.5 animate-spin" /> : <UserRound className="size-3.5" />} {t.experiences.speakerEditor.thisIsMe}
         </button>
       )}
+      {named && (
+        <button type="button" onClick={() => void apply("clear", () => api.experienceSetSpeaker(experience.id, speaker.key, null, false, false))} disabled={busy !== null} className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:underline disabled:opacity-50">
+          {busy === "clear" ? <Loader2 className="size-3.5 animate-spin" /> : <Eraser className="size-3.5" />} {t.experiences.speakerEditor.clearName}
+        </button>
+      )}
       {error && <p className="text-[12px] text-destructive">{error}</p>}
-    </form>
+    </div>
   );
 }
 
 export function Speakers({ detail, onSaved }: { detail: ExperienceDetail; onSaved: (d: ExperienceDetail) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const { experience, people } = detail;
+  const { experience } = detail;
   const speakers = experience.speakers.filter((s) => s.segments > 0);
   const total = speakers.reduce((n, s) => n + (s.speakMs || s.segments), 0);
   if (speakers.length === 0) return null;
@@ -117,7 +153,7 @@ export function Speakers({ detail, onSaved }: { detail: ExperienceDetail; onSave
           );
         })}
       </div>
-      {current && <SpeakerEditor key={current.key} experience={experience} speaker={current} people={people} onSaved={onSaved} onClose={() => setEditing(null)} />}
+      {current && <SpeakerEditor key={current.key} experience={experience} speaker={current} onSaved={onSaved} onClose={() => setEditing(null)} />}
     </section>
   );
 }

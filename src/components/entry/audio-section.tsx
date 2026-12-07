@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Mic, Save, Square, Trash2, Wand2 } from "lucide-react";
+import { FileAudio, Loader2, Mic, Save, Square, Trash2, Wand2 } from "lucide-react";
 
 import { t } from "@/i18n";
 import { formatClock, formatPercent, formatSpeed } from "@/lib/format";
@@ -16,12 +16,12 @@ import { PeakWave } from "@/components/peak-wave";
 import { RecordingPlayer } from "@/components/recording-player";
 import { RingProgress } from "@/components/icons";
 
-export type Phase = "idle" | "starting" | "recording" | "stopping" | "review" | "saving" | "transcribing" | "working";
+export type Phase = "idle" | "starting" | "recording" | "stopping" | "review" | "saving" | "importing" | "transcribing" | "working";
 
 const LIVE_BARS = 120;
 
 const MIC_BUTTON =
-  "grid shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white transition-transform outline-none hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-background active:scale-95";
+  "grid shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white transition-transform outline-none hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-background active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100";
 
 function TranscriptionProgress({ percent, startedAt }: { percent: number; startedAt: number }) {
   const [now, setNow] = useState(() => Date.now());
@@ -137,6 +137,7 @@ interface Props<T extends EntryRecord> {
   onRemoveAudio: () => void;
   onRerecord: () => void;
   onTranscribe: () => void;
+  onImport: () => void;
 }
 
 export function AudioSection<T extends EntryRecord>({
@@ -162,6 +163,7 @@ export function AudioSection<T extends EntryRecord>({
   onRemoveAudio,
   onRerecord,
   onTranscribe,
+  onImport,
 }: Props<T>) {
   const hasAudio = entry?.hasAudio ?? false;
   const hasText = entry?.rawText != null;
@@ -186,6 +188,7 @@ export function AudioSection<T extends EntryRecord>({
           <button
             type="button"
             onClick={onStart}
+            disabled={busy}
             aria-label={t.questions.entry.record.start}
             className={`${MIC_BUTTON} size-20 shadow-[0_18px_40px_-12px_var(--brand-violet)] duration-200 focus-visible:ring-offset-4`}
           >
@@ -195,6 +198,9 @@ export function AudioSection<T extends EntryRecord>({
             <Text variant="h3">{t.questions.entry.record.start}</Text>
             <Text variant="small">{t.questions.entry.record.startHint}</Text>
           </div>
+          <Button variant="ghost" size="sm" onClick={onImport} disabled={busy} title={t.questions.entry.importing.audioHint} className="text-muted-foreground hover:text-foreground">
+            <FileAudio /> {t.questions.entry.importing.audio}
+          </Button>
         </div>
       )}
 
@@ -203,17 +209,21 @@ export function AudioSection<T extends EntryRecord>({
           <button
             type="button"
             onClick={onStart}
+            disabled={busy}
             aria-label={t.questions.entry.record.add}
             className={`${MIC_BUTTON} size-11 shadow-[0_10px_24px_-10px_var(--brand-violet)] focus-visible:ring-offset-2`}
           >
             <Mic className="size-5" />
           </button>
-          <div className="min-w-0 space-y-0.5">
+          <div className="min-w-0 flex-1 space-y-0.5">
             <Text variant="body" className="font-medium text-foreground">
               {t.questions.entry.record.add}
             </Text>
             <Text variant="small">{t.questions.entry.record.addHint}</Text>
           </div>
+          <Button variant="outline" size="sm" onClick={onImport} disabled={busy} title={t.questions.entry.importing.audioHint} className="shrink-0">
+            <FileAudio /> {t.questions.entry.importing.audio}
+          </Button>
         </div>
       )}
 
@@ -228,6 +238,8 @@ export function AudioSection<T extends EntryRecord>({
       )}
 
       {phase === "saving" && <Working label={t.questions.entry.record.saving} />}
+
+      {phase === "importing" && <Working label={t.questions.entry.importing.decoding} />}
 
       {phase === "transcribing" && <TranscriptionProgress percent={progress.percent} startedAt={progress.startedAt} />}
 
@@ -244,6 +256,9 @@ export function AudioSection<T extends EntryRecord>({
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={onRemoveAudio} disabled={busy} className="hover:text-destructive">
                 <Trash2 /> {t.questions.entry.audio.remove}
+              </Button>
+              <Button variant="outline" size="sm" onClick={onImport} disabled={busy} title={t.questions.entry.importing.audioHint}>
+                <FileAudio /> {t.questions.entry.importing.audio}
               </Button>
               <Button variant="outline" size="sm" onClick={onRerecord} disabled={busy}>
                 <Mic /> {t.questions.entry.audio.rerecord}

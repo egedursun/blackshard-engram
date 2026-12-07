@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { api, type FaceClone, type FaceJobProgress, type SynthesisSegment, type VoiceSample } from "@/lib/api";
+import { api, type BodyClone, type BodyJobProgress, type FaceClone, type FaceJobProgress, type SynthesisSegment, type VoiceSample } from "@/lib/api";
 import { subscribe } from "@/lib/use-transfer";
 import { setBrainActivity } from "@/brain/live";
 
@@ -19,6 +19,12 @@ export interface FaceJob {
   cancelling: boolean;
 }
 
+export interface BodyJob {
+  startedAt: number;
+  progress: BodyJobProgress | null;
+  cancelling: boolean;
+}
+
 export interface CloneJobsState {
   synthesis: SynthesisJob | null;
   synthesisError: unknown;
@@ -27,11 +33,15 @@ export interface CloneJobsState {
   face: FaceJob | null;
   faceError: unknown;
   finishedFaceAt: number | null;
+  body: BodyJob | null;
+  bodyError: unknown;
+  finishedBodyAt: number | null;
 }
 
 interface Handlers {
   onSample: (sample: VoiceSample) => void;
   onFaceCreated: (clone: FaceClone) => void;
+  onBodyCreated: (clone: BodyClone) => void;
 }
 
 const INITIAL: CloneJobsState = {
@@ -42,6 +52,9 @@ const INITIAL: CloneJobsState = {
   face: null,
   faceError: null,
   finishedFaceAt: null,
+  body: null,
+  bodyError: null,
+  finishedBodyAt: null,
 };
 
 let state: CloneJobsState = INITIAL;
@@ -75,6 +88,10 @@ export function resetCloneJobs() {
   if (state.face) {
     void api.cancelFace().catch(() => undefined);
     setBrainActivity("face", false);
+  }
+  if (state.body) {
+    void api.cancelBody().catch(() => undefined);
+    setBrainActivity("body", false);
   }
   pending.length = 0;
   set(INITIAL);
@@ -171,6 +188,48 @@ export function cancelFaceCreation() {
   set({ face: { ...job, cancelling: true } });
   void api.cancelFace().catch(() => {
     if (state.face) set({ face: { ...state.face, cancelling: false } });
+  });
+}
+
+export function clearBodyError() {
+  set({ bodyError: null });
+}
+
+export function acknowledgeBody() {
+  if (state.finishedBodyAt !== null) set({ finishedBodyAt: null });
+}
+
+export async function startBodyCreation(heightCm: number, weightKg: number | null) {
+  if (state.body) return;
+  const owner = generation;
+  const unlisten = subscribe(
+    api.onBodyProgress((p) => {
+      if (owner !== generation || !state.body) return;
+      set({ body: { ...state.body, progress: p } });
+    }),
+  );
+  set({ body: { startedAt: Date.now(), progress: null, cancelling: false }, bodyError: null, finishedBodyAt: null });
+  setBrainActivity("body", true);
+  try {
+    const clone = await api.createBodyClone(heightCm, weightKg);
+    if (owner !== generation) return;
+    deliver((h) => h.onBodyCreated(clone));
+    set({ body: null, finishedBodyAt: Date.now() });
+  } catch (err) {
+    if (owner !== generation) return;
+    set({ body: null, bodyError: err });
+  } finally {
+    unlisten();
+    if (owner === generation) setBrainActivity("body", false);
+  }
+}
+
+export function cancelBodyCreation() {
+  const job = state.body;
+  if (!job || job.cancelling) return;
+  set({ body: { ...job, cancelling: true } });
+  void api.cancelBody().catch(() => {
+    if (state.body) set({ body: { ...state.body, cancelling: false } });
   });
 }
 

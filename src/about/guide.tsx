@@ -1,4 +1,4 @@
-import { ArrowRight, AudioLines, BookHeart, Brain, Clock, FileArchive, Images, KeyRound, Lightbulb, MessageCircleHeart, MessagesSquare, Mic, ScanFace, ScrollText, ShieldCheck, Sparkles, UserPlus, Volume2, Waves, type LucideIcon } from "lucide-react";
+import { ArrowRight, AudioLines, BookHeart, Brain, Contact, Clock, FileArchive, Images, KeyRound, Lightbulb, MessageCircleHeart, MessagesSquare, Mic, ScanFace, ScrollText, ShieldCheck, Sparkles, UserPlus, Volume2, Waves, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,7 @@ const JOURNEY = [
   { key: "chat", icon: MessageCircleHeart },
 ] as const;
 
-type CardKey = "questions" | "memories" | "experiences" | "writings" | "gallery" | "voice" | "face" | "chat" | "brain" | "engram";
+type CardKey = "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "chat" | "brain" | "engram";
 
 type Card = { key: CardKey; icon: LucideIcon; target: GuideTarget };
 
@@ -27,6 +27,7 @@ const GROUPS: { key: "tell" | "identity" | "talk" | "keep"; tone: string; cards:
       { key: "questions", icon: MessagesSquare, target: "questions" },
       { key: "memories", icon: BookHeart, target: "memories" },
       { key: "experiences", icon: Waves, target: "experiences" },
+      { key: "people", icon: Contact, target: "people" },
       { key: "writings", icon: ScrollText, target: "writings" },
       { key: "gallery", icon: Images, target: "gallery" },
     ],

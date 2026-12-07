@@ -185,10 +185,10 @@ fn seed_persona_001() {
         }
         for &i in &new_memories {
             let text = &memories[i].2;
-            memory::set_manual_text(&conn, &crate::commands::common::new_id(), &whens[i], text, crate::commands::common::word_count(text), at()).unwrap();
+            memory::set_manual_text(&conn, crate::memory::Book::Memories, &crate::commands::common::new_id(), &whens[i], text, crate::commands::common::word_count(text), at()).unwrap();
         }
         for (id, i) in &redated {
-            memory::set_when(&conn, id, &whens[*i], now).unwrap();
+            memory::set_when(&conn, crate::memory::Book::Memories, id, &whens[*i], now).unwrap();
         }
         conn.execute_batch("COMMIT").unwrap();
         let stored_answers: i64 = conn.query_row("SELECT COUNT(*) FROM answers WHERE trim(COALESCE(edited_text, raw_text, '')) <> ''", [], |r| r.get(0)).unwrap();
@@ -220,7 +220,7 @@ fn seed_persona_001() {
     };
     let mut memory_iter = memories.iter().zip(&whens);
     let add_memory = |conn: &rusqlite::Connection, text: &str, when: &memory::When, at: i64| {
-        memory::set_manual_text(conn, &crate::commands::common::new_id(), when, text, crate::commands::common::word_count(text), at).unwrap();
+        memory::set_manual_text(conn, crate::memory::Book::Memories, &crate::commands::common::new_id(), when, text, crate::commands::common::word_count(text), at).unwrap();
     };
     for (i, (_, _, body)) in answers.iter().enumerate() {
         db::set_manual_text(&conn, &questions[i].0, body, crate::commands::common::word_count(body), at()).unwrap();
@@ -241,6 +241,97 @@ fn seed_persona_001() {
     drop(conn);
     state.sign_out().unwrap();
     println!("seeded {NAME} ({}) into {}: {stored_answers} answers, {stored_memories} memories", profile.id, data_dir.display());
+}
+
+#[derive(serde::Deserialize)]
+struct SeedPeople {
+    people: Vec<crate::people::PersonInput>,
+    anecdotes: Vec<SeedAnecdote>,
+}
+
+#[derive(serde::Deserialize)]
+struct SeedAnecdote {
+    teller: String,
+    when: String,
+    text: String,
+}
+
+fn load_people_seed() -> (Vec<crate::people::PersonInput>, Vec<SeedAnecdote>, Vec<memory::When>) {
+    let seed: SeedPeople = serde_json::from_str(&std::fs::read_to_string(persona_dir().join("people.json")).unwrap()).unwrap();
+    let people: Vec<crate::people::PersonInput> = seed.people.into_iter().map(|p| crate::people::clean(p).unwrap()).collect();
+    let names: HashSet<&str> = people.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names.len(), people.len(), "people in the seed have distinct names");
+    let whens: Vec<memory::When> = seed.anecdotes.iter().map(|a| memory::resolve(&a.when, Some(BIRTH_DATE)).unwrap_or_else(|e| panic!("{} ({}): {e:?}", a.teller, a.when))).collect();
+    let mut texts = HashSet::new();
+    for a in &seed.anecdotes {
+        assert!(names.contains(a.teller.as_str()), "teller {} is in the people list", a.teller);
+        assert!(!a.text.trim().is_empty() && a.text.chars().count() <= crate::commands::common::MAX_EDIT_CHARS);
+        assert!(texts.insert(a.text.trim()), "anecdote texts are unique");
+    }
+    (people, seed.anecdotes, whens)
+}
+
+#[test]
+fn the_people_seed_of_persona_001_is_valid() {
+    let (people, anecdotes, _) = load_people_seed();
+    assert!(people.len() >= 10 && anecdotes.len() >= 30);
+    assert!(people.iter().all(|p| anecdotes.iter().any(|a| a.teller == p.name)), "everyone in the seed tells at least one anecdote");
+}
+
+#[test]
+#[ignore]
+fn seed_persona_001_people() {
+    let (people, anecdotes, whens) = load_people_seed();
+    let seed = SeedPeople { people: Vec::new(), anecdotes };
+
+    let state = AppState::open(dev_data_dir()).unwrap();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    let profile = state.list_profiles().unwrap().into_iter().find(|p| p.display_name == NAME).expect("seed the persona first with seed_persona_001");
+    state.sign_in(&profile.id, PERSONA_PASSWORD, now).unwrap();
+    let data = state.active_data().unwrap();
+    let conn = data.conn().unwrap();
+    let existing: std::collections::HashMap<String, String> = crate::people::list(&conn).unwrap().into_iter().map(|p| (p.name, p.id)).collect();
+    let told: HashSet<String> = memory::list_entries(&conn, memory::Book::Anecdotes).unwrap().into_iter().filter_map(|a| a.edited_text.or(a.raw_text)).collect();
+    let span = 30 * DAY_MS;
+    let total = (people.len() + seed.anecdotes.len()) as i64;
+    let mut step = 0i64;
+    let mut at = || {
+        step += 1;
+        now - span + span * step / (total + 1)
+    };
+    conn.execute_batch("BEGIN").unwrap();
+    let mut ids: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut added_people = 0;
+    for person in &people {
+        let id = match existing.get(&person.name) {
+            Some(id) => id.clone(),
+            None => {
+                added_people += 1;
+                crate::people::create(&conn, person, "manual", at()).unwrap()
+            }
+        };
+        ids.insert(person.name.clone(), id);
+    }
+    let mut added_anecdotes = 0;
+    for (a, when) in seed.anecdotes.iter().zip(&whens) {
+        if told.contains(a.text.trim()) {
+            continue;
+        }
+        let id = crate::commands::common::new_id();
+        memory::set_manual_text(&conn, memory::Book::Anecdotes, &id, when, a.text.trim(), crate::commands::common::word_count(&a.text), at()).unwrap();
+        crate::people::set_teller(&conn, &id, &ids[&a.teller]).unwrap();
+        added_anecdotes += 1;
+    }
+    conn.execute_batch("COMMIT").unwrap();
+    let tellers = crate::people::tellers(&conn).unwrap();
+    let stored = memory::list_entries(&conn, memory::Book::Anecdotes).unwrap();
+    for a in &seed.anecdotes {
+        let row = stored.iter().find(|r| r.edited_text.as_deref().or(r.raw_text.as_deref()) == Some(a.text.trim())).expect("anecdote stored");
+        assert_eq!(tellers.get(&row.id).map(|t| t.name.as_str()), Some(a.teller.as_str()), "anecdote keeps its teller");
+    }
+    drop(conn);
+    state.sign_out().unwrap();
+    println!("{NAME}: added {added_people} people and {added_anecdotes} anecdotes; {} people and {} anecdotes from the seed are in place", people.len(), seed.anecdotes.len());
 }
 
 #[test]

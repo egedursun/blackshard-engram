@@ -26,7 +26,7 @@ function snapshot(prefix: string): ReadonlySet<string> {
   return keys;
 }
 
-export function entryDraftPrefix(profileId: string, kind: "answer" | "memory"): string {
+export function entryDraftPrefix(profileId: string, kind: "answer" | "memory" | "anecdote"): string {
   return `blackshard.entries.draft.${profileId}.${kind}.`;
 }
 

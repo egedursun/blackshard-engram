@@ -11,6 +11,7 @@ This document explains how BlackShard turns recordings, texts and photos into a 
 | Speaker recognition | 3D-Speaker CAM++ (ONNX) | The core process | CPU |
 | Voice clone | Audio8-TTS-Realistic-Air | `audio8-worker` | Metal on Apple Silicon, CPU elsewhere |
 | Face clone | LAM-20K and LAM Audio2Expression | Face engine (Python) | CPU only |
+| Body clone | SAM 3D Body (DINOv3 backbone, MHR body model) and LaMa | Body engine (Python) | Metal on Apple Silicon, CPU elsewhere |
 | Photo captions | Qwen3-VL-2B-Instruct (Q4_K_M) | `llama-server` | GPU when available, CPU otherwise |
 | Photo search | SigLIP 2 base (ONNX) | The core process | CPU |
 | Chat | The provider the user connects | Claude Code, Codex or the Bifrost gateway | The provider's |
@@ -41,6 +42,24 @@ The voice sample is 10 to 25 seconds of the user's speech with its transcript. W
 
 The face engine reconstructs a 3D Gaussian head from one photo with LAM, and turns speech audio into facial motion with LAM Audio2Expression. Both run on the CPU in a Python environment that the app installs with `uv`. Creating a clone takes about a minute. The interface renders the head with WebGL and drives it with the expression track while the voice clone speaks.
 
+## Body clone
+
+The body engine builds a 3D body from eight photos taken from eight sides, 45° apart:
+
+1. **Body.** SAM 3D Body estimates the body in each photo twice: first over the whole image, then inside the box around the body it found. Each pass gives the parameters of the MHR body model (shape, proportions and pose) and a camera. The clone takes the median shape and proportions of the eight photos, which is more robust to one bad photo than any single view.
+2. **Texture.** Each photo is projected onto the body's UV map. A texel takes its colour from the photos that see it head-on, weighted towards the most direct view, after the photos' brightness and colour are matched to each other. LaMa fills the few texels that no photo shows.
+3. **Rig.** The body is placed in a neutral A-pose, scaled to the height the user entered, and written as one glTF file with its 127-joint skeleton, skin weights (at most four joints per vertex, as in MHR itself) and the texture.
+
+The photos and the model stay in the user's folder; the weight the user enters is stored for information only. Everything runs locally in a Python environment that the app installs with `uv`.
+
+## People and anecdotes
+
+The people in the user's life live in one table, whether they came from a contacts file, were added by hand or were named as a speaker in a conversation (see [Data model](data-model.md#experiences)). A contacts file is read with the [calcard](https://github.com/stalwartlabs/calcard) library (vCard 2.1, 3.0 and 4.0); before it reaches the library, lines folded in the middle of a character are joined back byte by byte and lines in another character set are decoded one by one. The user picks who to import. Someone who is already there, recognized by the same phone number or e-mail address, starts unselected; if picked, the user chooses between filling in only their empty fields and adding the card as a new person. The same contact appearing twice in one file becomes one person. When a person is deleted, the conversations where they were recognized keep their name as the speaker label.
+
+An anecdote is something another person remembers about the user, recorded or written in that person's words, with the same approximate dates as a memory. Anecdotes are stored and indexed apart from the user's own memories, so the clone always knows them as someone else's view of it, never as its own memory.
+
+People and anecdotes are indexed in their own index (`bs-people-<user-id>`). The chat model finds people with `find_people`, which matches names, nicknames, relationships, workplaces, phone numbers and e-mail addresses with BM25 and tolerates small spelling differences, and reads everything about one person with `read_person`: their card, the anecdotes they told and the recorded conversations with them. When someone tells the clone their name, `speaker_set` also returns the people in the user's life with that name, with what tells them apart. Everything about people, including their photos, is behind the People permission in **Chat settings → Tools**: while it is off, the people index, these tools and these photos are closed to every route.
+
 ## Photo understanding
 
 For each photo, the core:
@@ -48,7 +67,7 @@ For each photo, the core:
 1. computes a SigLIP 2 image embedding, and
 2. asks Qwen3-VL (through `llama-server` on `127.0.0.1`) for a short, objective English caption.
 
-Both are stored in `photo_ai` and indexed in the user's photo index. The chat model searches photos with a SigLIP 2 text embedding of an English query (`search_photos`) and can look at the images themselves (`view_photos`). It can also look at its own face (`see_own_face`): the real photo the face clone was made from and the profile photo, never the generated face.
+Both are stored in `photo_ai` and indexed in the user's photo index; photos of people and of anecdotes go to the people index instead. The chat model searches photos with a SigLIP 2 text embedding of an English query (`search_photos`) and can look at the images themselves (`view_photos`). It can also look at its own face (`see_own_face`): the real photo the face clone was made from and the profile photo, never the generated face. And it can look at its whole body (`see_own_body`): one of the eight photos the body clone was built from, from the side it chooses, never the generated model.
 
 ## The memory index
 

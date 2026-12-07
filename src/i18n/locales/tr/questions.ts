@@ -84,6 +84,18 @@ export const questions = {
       discardTitle: "Kaydedilmemiş değişiklikler atılsın mı?",
       discardBody: "Metin, son kaydedilen haline döner.",
       discardAction: "Değişiklikleri at",
+      importTitle: "Seçtiğin dosya mevcut sesin yerine geçsin mi?",
+      importAction: "Dosyayı yükle",
+    },
+    importing: {
+      audio: "Ses dosyası seç",
+      audioHint: "Bir sesli mesaj ya da ses kaydı yükle: MP3, M4A, WAV, OGG, FLAC ve benzerleri. En fazla 15 dakika.",
+      document: "Belgeden al",
+      documentHint: "Word, PDF, metin ve benzeri bir belgeden metni al.",
+      decoding: "Ses dosyası hazırlanıyor…",
+      reading: "Belge okunuyor…",
+      imported: (name: string, chars: string) => `${name} dosyasından ${chars} karakter alındı. Gözden geçirip kaydet.`,
+      tooLarge: "Bu dosya çok büyük.",
     },
     review: {
       textKept: "Yazdığın metin korunur; ses yanına eklenir.",

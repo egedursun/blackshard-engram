@@ -5,20 +5,24 @@ use crate::agent::Viewer;
 use crate::error::AppResult;
 use crate::user_data::UserData;
 
-fn month_name(date: NaiveDate) -> String {
-    crate::i18n::t(&format!("ai.date.months.m{}", date.month()))
+use crate::i18n::Lang;
+
+fn long_date_in(lang: Lang, date: NaiveDate) -> String {
+    let month = crate::i18n::t_in(lang, &format!("ai.date.months.m{}", date.month()));
+    crate::tf_in!(lang, "ai.date.long", day = date.day(), month = month, year = date.year())
 }
 
-fn weekday_name(date: NaiveDate) -> String {
-    crate::i18n::t(&format!("ai.date.weekdays.d{}", date.weekday().number_from_monday()))
+fn full_date_in(lang: Lang, date: NaiveDate) -> String {
+    let weekday = crate::i18n::t_in(lang, &format!("ai.date.weekdays.d{}", date.weekday().number_from_monday()));
+    crate::tf_in!(lang, "ai.date.full", date = long_date_in(lang, date), weekday = weekday)
 }
 
 fn long_date(date: NaiveDate) -> String {
-    crate::t!("ai.date.long", day = date.day(), month = month_name(date), year = date.year())
+    long_date_in(crate::i18n::current(), date)
 }
 
 fn full_date(date: NaiveDate) -> String {
-    crate::t!("ai.date.full", date = long_date(date), weekday = weekday_name(date))
+    full_date_in(crate::i18n::current(), date)
 }
 
 fn timezone_name(now: &chrono::DateTime<Local>) -> String {
@@ -54,7 +58,8 @@ pub struct Persona {
     pub birth_date: Option<String>,
 }
 
-fn archive_summary(data: &UserData) -> AppResult<String> {
+fn archive_summary(data: &UserData, lang: Lang) -> AppResult<String> {
+    let people_on = crate::tools::registry::people_entry(data).is_none_or(|e| e.enabled);
     let conn = data.conn()?;
     let answers: i64 = conn.query_row("SELECT COUNT(*) FROM answers WHERE COALESCE(edited_text, raw_text) IS NOT NULL AND trim(COALESCE(edited_text, raw_text)) <> ''", [], |r| r.get(0))?;
     let (memories, first, last): (i64, Option<String>, Option<String>) = conn.query_row(
@@ -63,14 +68,22 @@ fn archive_summary(data: &UserData) -> AppResult<String> {
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
     let writings: i64 = conn.query_row("SELECT COUNT(*) FROM writings", [], |r| r.get(0))?;
-    let photos: i64 = conn.query_row("SELECT COUNT(*) FROM photos", [], |r| r.get(0))?;
+    let photos: i64 = conn.query_row("SELECT COUNT(*) FROM photos WHERE owner_kind NOT IN ('person', 'anecdote')", [], |r| r.get(0))?;
     let experiences = crate::experience::store::count(&conn)?;
     let span = match (first, last) {
-        (Some(a), Some(b)) if a != b => crate::t!("ai.chat.archive_range", from = a, to = b),
-        (Some(a), _) => crate::t!("ai.chat.archive_year", year = a),
+        (Some(a), Some(b)) if a != b => crate::tf_in!(lang, "ai.chat.archive_range", from = a, to = b),
+        (Some(a), _) => crate::tf_in!(lang, "ai.chat.archive_year", year = a),
         _ => String::new(),
     };
-    Ok(crate::t!("ai.chat.archive", answers = answers, memories = memories, span = span, writings = writings, experiences = experiences, photos = photos))
+    let mut summary = crate::tf_in!(lang, "ai.chat.archive", answers = answers, memories = memories, span = span, writings = writings, experiences = experiences, photos = photos);
+    if people_on {
+        let people: i64 = conn.query_row("SELECT COUNT(*) FROM people", [], |r| r.get(0))?;
+        let anecdotes: i64 = conn.query_row("SELECT COUNT(*) FROM anecdotes WHERE trim(COALESCE(edited_text, raw_text, '')) <> ''", [], |r| r.get(0))?;
+        if people + anecdotes > 0 {
+            summary.push_str(&crate::tf_in!(lang, "ai.chat.archive_people", people = people, anecdotes = anecdotes));
+        }
+    }
+    Ok(summary)
 }
 
 pub(crate) fn extra_tools(data: &UserData) -> String {
@@ -176,7 +189,10 @@ pub fn render_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings
 type Values = Vec<(&'static str, String)>;
 
 fn prompt_values(data: &UserData, persona: &Persona, settings: &ChatSettings, extra: bool, viewer: Option<&Viewer>, tools_on: bool) -> AppResult<Values> {
-    let lang = crate::i18n::current();
+    prompt_values_in(crate::i18n::current(), data, persona, settings, extra, viewer, tools_on)
+}
+
+fn prompt_values_in(lang: Lang, data: &UserData, persona: &Persona, settings: &ChatSettings, extra: bool, viewer: Option<&Viewer>, tools_on: bool) -> AppResult<Values> {
     let now = Local::now();
     let today = now.date_naive();
     let birth = persona.birth_date.as_deref().and_then(|b| NaiveDate::parse_from_str(b, "%Y-%m-%d").ok());
@@ -188,26 +204,79 @@ fn prompt_values(data: &UserData, persona: &Persona, settings: &ChatSettings, ex
             }
             years.to_string()
         })
-        .unwrap_or_else(|| crate::t!("ai.chat.unknown"));
+        .unwrap_or_else(|| crate::i18n::t_in(lang, "ai.chat.unknown"));
     let timezone = timezone_name(&now);
     let mut values: Values = vec![
         ("extra_tools", if extra { extra_tools(data) } else { String::new() }),
         ("name", persona.name.clone()),
-        ("birth_date", birth.map(long_date).unwrap_or_else(|| crate::t!("ai.chat.unknown"))),
+        ("birth_date", birth.map(|b| long_date_in(lang, b)).unwrap_or_else(|| crate::i18n::t_in(lang, "ai.chat.unknown"))),
         ("age", age),
-        ("today", full_date(today)),
+        ("today", full_date_in(lang, today)),
         ("time", format!("{:02}:{:02}", now.hour(), now.minute())),
         ("timezone", timezone),
         ("language", lang.native_name().into()),
-        ("archive", archive_summary(data)?),
+        ("archive", archive_summary(data, lang)?),
         ("text_alias", crate::search::schema::text_alias(&data.profile_id)),
         ("photo_alias", crate::search::photos::alias(&data.profile_id)),
         ("query_count", settings.query_count.to_string()),
         ("retrieval_size", settings.retrieval_size.to_string()),
     ];
     values.extend(card_values(data, persona, lang)?);
+    values.extend(photo_values(data, persona));
+    values.extend(people_values(data, persona));
     values.extend(memory_values(data, viewer, tools_on)?);
     Ok(values)
+}
+
+fn photo_values(data: &UserData, persona: &Persona) -> Values {
+    let on = |tool: &str| crate::tools::registry::photos_tool_on(data, tool);
+    let (search, view) = (on("search_photos"), on("view_photos"));
+    let lines = [("search", search), ("view", view), ("face", on("see_own_face")), ("body", on("see_own_body"))];
+    let own = lines.iter().filter(|(_, on)| *on).map(|(key, _)| format!("\n  - {}", crate::i18n::t(&format!("ai.agent.prompt.photo_{key}")))).collect::<String>();
+    let reference = lines
+        .iter()
+        .filter(|(_, on)| *on)
+        .map(|(key, _)| format!("\n  - {}", crate::i18n::tf(&format!("ai.agent.prompt.photo_{key}_ref"), &[("name", &persona.name)])))
+        .collect::<String>();
+    vec![("photo_tools", own), ("photo_tools_ref", reference), ("photo_research", photo_research(data, crate::i18n::current()))]
+}
+
+fn photo_research(data: &UserData, lang: crate::i18n::Lang) -> String {
+    let on = |tool: &str| crate::tools::registry::photos_tool_on(data, tool);
+    match (on("search_photos"), on("view_photos")) {
+        (true, true) => format!(" {}", crate::i18n::t_in(lang, "ai.engrave.prompt.photos_both")),
+        (true, false) => format!(" {}", crate::i18n::t_in(lang, "ai.engrave.prompt.photos_search")),
+        (false, true) => format!(" {}", crate::i18n::t_in(lang, "ai.engrave.prompt.photos_view")),
+        (false, false) => String::new(),
+    }
+}
+
+fn people_research(data: &UserData, lang: crate::i18n::Lang) -> String {
+    if !crate::tools::registry::people_entry(data).is_none_or(|e| e.enabled) {
+        return String::new();
+    }
+    let alias = crate::search::people_index::alias(&data.profile_id);
+    format!("\n{}", crate::tf_in!(lang, "ai.engrave.prompt.people", alias = alias))
+}
+
+fn people_values(data: &UserData, persona: &Persona) -> Values {
+    let entry = crate::tools::registry::people_entry(data);
+    if !entry.as_ref().is_none_or(|e| e.enabled) {
+        return vec![("people_section", String::new()), ("people_section_ref", String::new()), ("people_research", String::new())];
+    }
+    let on = |tool: &str| entry.as_ref().is_none_or(|e| e.tool_enabled(tool));
+    let alias = crate::search::people_index::alias(&data.profile_id);
+    let tools = match (on("find_people"), on("read_person")) {
+        (true, true) => format!("\n  - {}", crate::t!("ai.agent.prompt.people_both")),
+        (true, false) => format!("\n  - {}", crate::t!("ai.agent.prompt.people_find")),
+        (false, true) => format!("\n  - {}", crate::t!("ai.agent.prompt.people_read")),
+        (false, false) => String::new(),
+    };
+    vec![
+        ("people_section", format!("\n\n{}{tools}", crate::t!("ai.agent.prompt.people", alias = alias))),
+        ("people_section_ref", format!("\n\n{}{tools}", crate::t!("ai.agent.prompt.people_ref", alias = alias, name = persona.name))),
+        ("people_research", people_research(data, crate::i18n::current())),
+    ]
 }
 
 fn card_values(data: &UserData, persona: &Persona, lang: crate::i18n::Lang) -> AppResult<Values> {
@@ -241,9 +310,14 @@ pub fn render_prompt_with(data: &UserData, persona: &Persona, settings: &ChatSet
 }
 
 pub fn render_engrave_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings, lang: crate::i18n::Lang) -> AppResult<String> {
-    let values: Values = prompt_values(data, persona, settings, false, None, false)?
+    let values: Values = prompt_values_in(lang, data, persona, settings, false, None, false)?
         .into_iter()
         .filter(|(key, _)| !matches!(*key, "identity" | "identity_ref" | "recall" | "recall_ref" | "memory_tools" | "memory_tools_ref" | "conversations" | "conversations_ref"))
+        .map(|(key, value)| match key {
+            "photo_research" => (key, photo_research(data, lang)),
+            "people_research" => (key, people_research(data, lang)),
+            _ => (key, value),
+        })
         .collect();
     Ok(fill(crate::i18n::engrave_prompt(lang), values))
 }
@@ -359,5 +433,100 @@ mod tests {
             assert!(spliced.ends_with(tail), "{lang:?}: everything after the identity section is unchanged");
             assert!(who.contains("{{name}}") && !who.replace("{{name}}", "").contains('{'), "{lang:?}");
         }
+    }
+
+    #[test]
+    fn photo_instructions_name_only_the_photo_tools_that_are_on() {
+        use crate::tools::registry::{set_enabled, set_tool, PHOTOS};
+        for lang in Lang::ALL {
+            for key in ["search", "view", "face", "body"] {
+                for variant in ["", "_ref"] {
+                    let full = format!("ai.agent.prompt.photo_{key}{variant}");
+                    assert_ne!(t_in(lang, &full), full, "{lang:?} {full}");
+                }
+            }
+            for key in ["photos_both", "photos_search", "photos_view"] {
+                let full = format!("ai.engrave.prompt.{key}");
+                assert_ne!(t_in(lang, &full), full, "{lang:?} {full}");
+            }
+            for (name, template) in [("system", system_prompt(lang)), ("mcp", mcp_prompt(lang)), ("engrave", engrave_prompt(lang))] {
+                for tool in crate::search::photo_mcp::PHOTO_TOOLS {
+                    assert!(!template.contains(tool), "{lang:?} {name}: {tool} is written only while it is on");
+                }
+            }
+        }
+        let root = std::env::temp_dir().join(format!("bs-photo-prompt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let persona = super::Persona { name: "Elif".into(), birth_date: None };
+        let values = |data: &crate::user_data::UserData| super::photo_values(data, &persona).into_iter().collect::<std::collections::HashMap<_, _>>();
+        let all = values(&data);
+        for tool in crate::search::photo_mcp::PHOTO_TOOLS {
+            assert!(all["photo_tools"].contains(tool) && all["photo_tools_ref"].contains(tool), "{tool}");
+        }
+        assert!(!all["photo_tools_ref"].contains('{'), "the name is filled in");
+        assert!(all["photo_research"].contains("search_photos") && all["photo_research"].contains("view_photos"));
+
+        set_tool(&data, PHOTOS, "view_photos", false).unwrap();
+        set_tool(&data, PHOTOS, "see_own_face", false).unwrap();
+        let some = values(&data);
+        assert!(!some["photo_tools"].contains("view_photos") && !some["photo_tools"].contains("see_own_face"));
+        assert!(some["photo_tools"].contains("see_own_body") && some["photo_tools"].contains("search_photos"));
+        assert!(!some["photo_research"].contains("view_photos") && some["photo_research"].contains("search_photos"));
+
+        set_enabled(&data, PHOTOS, false).unwrap();
+        let none = values(&data);
+        assert!(none.values().all(String::is_empty), "nothing about photos is said while the group is off");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_people_section_follows_the_people_switch() {
+        use crate::tools::registry::{set_enabled, set_tool, PEOPLE};
+        let root = std::env::temp_dir().join(format!("bs-people-prompt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let persona = super::Persona { name: "Elif".into(), birth_date: None };
+        let values = |data: &crate::user_data::UserData| super::people_values(data, &persona).into_iter().collect::<std::collections::HashMap<_, _>>();
+        let on = values(&data);
+        let alias = crate::search::people_index::alias(profile);
+        assert!(on["people_section"].contains(&alias) && on["people_section_ref"].contains("Elif") && on["people_research"].contains(&alias));
+        assert!(on["people_section"].contains("find_people") && on["people_section"].contains("read_person"));
+        assert!(!on.values().any(|v| v.contains('{')), "every placeholder is filled");
+        set_tool(&data, PEOPLE, "read_person", false).unwrap();
+        let some = values(&data);
+        assert!(some["people_section"].contains("find_people") && !some["people_section"].contains("read_person"));
+        set_enabled(&data, PEOPLE, false).unwrap();
+        assert!(values(&data).values().all(String::is_empty), "nothing about people is said while the group is off");
+        for lang in Lang::ALL {
+            for (name, template) in [("system", system_prompt(lang)), ("mcp", mcp_prompt(lang)), ("engrave", engrave_prompt(lang))] {
+                assert!(!template.contains("find_people") && !template.contains("read_person"), "{lang:?} {name}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_engrave_prompt_speaks_the_job_language_and_counts_people_only_while_they_are_visible() {
+        use crate::i18n::Lang;
+        let root = std::env::temp_dir().join(format!("bs-engrave-lang-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let persona = super::Persona { name: "Elif".into(), birth_date: Some("1990-05-04".into()) };
+        let settings = crate::chat::ChatSettings::default();
+        crate::people::create(&data.conn().unwrap(), &crate::people::PersonInput { name: "Ayşe".into(), ..Default::default() }, "manual", 1).unwrap();
+        let tr = super::render_engrave_prompt(&data, &persona, &settings, Lang::Tr).unwrap();
+        let en = super::render_engrave_prompt(&data, &persona, &settings, Lang::En).unwrap();
+        assert!(tr.contains("röportaj cevabı") && tr.contains("Mayıs") && tr.contains("1 kişi"), "Turkish job, Turkish values");
+        assert!(en.contains("interview answers") && en.contains("May") && en.contains("1 people"), "English job, English values");
+        assert!(!en.contains("röportaj") && !tr.contains("interview answers"));
+        crate::tools::registry::set_enabled(&data, crate::tools::registry::PEOPLE, false).unwrap();
+        let hidden = super::render_engrave_prompt(&data, &persona, &settings, Lang::Tr).unwrap();
+        assert!(!hidden.contains("1 kişi") && !hidden.contains(&crate::search::people_index::alias(profile)), "nothing about people while the group is off");
+        drop(data);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -139,18 +139,21 @@ Kullanım, ikizin cevabını araştırırken yaptığı bütün model çağrıla
 | Talimatlar | `initialize` ile gönderilir | [Moda](#modlar) göre kişinin kimliği ve hafızanın nasıl kullanılacağı. |
 | Araç | `become_persona` | Tam kimlik ve kişinin ağzından konuşmanın kuralları: uygulamadaki sohbetin kullandığı sistem promptunun kimlik kartı dahil aynısı. Yalnızca okur. |
 | Araç | `read_instructions` | Yalnızca *kişiyi anlatır* modunda: sunucu talimatlarının kimlik kartı dahil tamamı. Yalnızca okur. |
-| Araçlar | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Yazılı hafızada (cevaplar, anılar, yazılar, yaşantılar) arar. Yalnızca kişinin kendi dizinlerinde çalışır. |
+| Araçlar | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Yazılı hafızada (cevaplar, anılar, yazılar, yaşantılar) ve Kişiler izni açıkken kişiler dizininde (kişiler ve anekdotlar) arar. Yalnızca kişinin kendi dizinlerinde çalışır. |
 | Araçlar | `search_photos`, `view_photos` | Fotoğrafları gösterdikleri şeye göre bulur ve onlara bakar. |
 | Araç | `see_own_face` | Kişinin kendi yüzüne bakar: yüzünün yapıldığı fotoğraf ve profil fotoğrafı. |
+| Araç | `see_own_body` | Kişinin bütün bedenine sekiz yönden birinden bakar (`view`: `front`, `front_right`, `right`, `back_right`, `back`, `back_left`, `left`, `front_left`; varsayılan `front`): beden klonunun yapıldığı sekiz fotoğraftan biri, girdiği boy ve kiloyla birlikte. |
+| Araç | `find_people` | Kişinin hayatındaki insanları ad, takma ad, yakınlık, iş yeri, telefon numarası ya da e-postayla bulur; her eşleşme onu ayırt eden bilgilerle gelir (yakınlık, iş, açıklama, önemli günler, iletişim bilgileri, kayıtlı konuşmalar, anekdotlar, fotoğraflar). |
+| Araç | `read_person` | Bir kişi hakkındaki her şey: kartı, kişi hakkında anlattığı anekdotlar ve onunla kaydedilmiş konuşmalar. |
 | Araçlar | `memory_search`, `memory_list`, `memory_read` | İkizin engram'dan sonraki ajan hafızasını okur: konuşmalarının özetleri ve kaydettiği anılar. |
 | Araçlar | `memory_store`, `memory_update`, `memory_delete` | Ajan hafızasına anı kaydeder, yeniden yazar ve unutur. Konuşma özetleri ve engram değiştirilemez. |
-| Araç | `speaker_set` | Bu anahtarı kimin kullandığını kaydeder; ikizin o kişiye bağlı anıları görünür olur, yenileri ona ait olur. Ad anahtarla birlikte saklanır, Sohbet ayarları → API ve MCP bölümünde anahtarın kartında görünür ve oradan kaldırılabilir; anahtar iptal edilince unutulur. Aynı ad, o anahtarla gelen ve `user` alanı olmayan API isteklerinde de geçerlidir. |
+| Araç | `speaker_set` | Bu anahtarı kimin kullandığını kaydeder; ikizin o kişiye bağlı anıları görünür olur, yenileri ona ait olur. Kişiler izni açıkken sonuç, kişinin hayatında bu ada sahip insanları da listeler. Ad anahtarla birlikte saklanır, Sohbet ayarları → API ve MCP bölümünde anahtarın kartında görünür ve oradan kaldırılabilir; anahtar iptal edilince unutulur. Aynı ad, o anahtarla gelen ve `user` alanı olmayan API isteklerinde de geçerlidir. |
 | Araçlar | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_view` | İnsanların konuşmalarda ikize gösterdiği belgeleri ve görselleri okur. |
 | Araçlar | `artifact_create`, `artifact_view`, `artifact_str_replace`, `artifact_insert`, `artifact_list` | İkizin insanlar için yazdığı mektup, liste ya da kod gibi parçaları yazar, okur ve düzenler. Her değişiklik bir sürümdür; uygulamanın yapıt kütüphanesinde görünürler. Bkz. [Yapıtlar](ai-pipeline.md#yapıtlar). |
 | Prompt | `persona` | "… ile konuş": prompt destekleyen istemciler için tam kimlik, bir mesaj olarak. |
 | Kaynaklar | `blackshard://persona`, `blackshard://profile` | Markdown olarak tam kimlik ve JSON olarak temel bilgiler. |
 
-Engram yalnızca okunur; yalnızca ajan hafızası ve yapıt araçları yazar, o da yalnızca kendi kayıtlarına. Ajan hafızası, belge ve yapıt araçları **Sohbet ayarları → Araçlar** bölümüne uyar. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
+Engram yalnızca okunur; yalnızca ajan hafızası ve yapıt araçları yazar, o da yalnızca kendi kayıtlarına. Ajan hafızası, fotoğraf (`search_photos`, `view_photos`, `see_own_face`, `see_own_body`), kişiler (`find_people`, `read_person`), belge ve yapıt araçları **Sohbet ayarları → Araçlar** bölümüne uyar; orada kapatılan bir araç ne listelenir ne de çağrılabilir. Kişiler kapalıyken kişiler dizini ile kişi ve anekdot fotoğrafları da kapanır. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
 
 ### Modlar
 

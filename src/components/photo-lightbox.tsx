@@ -26,6 +26,10 @@ interface Props {
   memoryOwners?: MemoryOwners;
   onOpenExperience?: (id: string) => void;
   experienceTitles?: Record<string, string>;
+  onOpenPerson?: (id: string) => void;
+  onOpenAnecdote?: (id: string) => void;
+  peopleTitles?: Record<string, string>;
+  anecdoteTitles?: Record<string, string>;
   birthDate?: string | null;
   onPhotoUpdated?: (photo: Photo) => void;
   onPhotoRemoved?: (photoId: string) => void;
@@ -192,6 +196,10 @@ export function PhotoLightbox({
   memoryOwners,
   onOpenExperience,
   experienceTitles,
+  onOpenPerson,
+  onOpenAnecdote,
+  peopleTitles,
+  anecdoteTitles,
   birthDate = null,
   onPhotoUpdated,
   onPhotoRemoved,
@@ -299,6 +307,16 @@ export function PhotoLightbox({
               <ExternalLink /> {t.photos.lightbox.goToExperience}
             </Button>
           )}
+          {photo.ownerKind === "person" && onOpenPerson && (
+            <Button variant="outline" size="sm" onClick={() => onOpenPerson(photo.ownerKey)}>
+              <ExternalLink /> {t.photos.lightbox.goToPerson}
+            </Button>
+          )}
+          {photo.ownerKind === "anecdote" && onOpenAnecdote && (
+            <Button variant="outline" size="sm" onClick={() => onOpenAnecdote(photo.ownerKey)}>
+              <ExternalLink /> {t.photos.lightbox.goToAnecdote}
+            </Button>
+          )}
           {photo.ownerKind === "answer" && onOpenQuestion && (
             <Button variant="outline" size="sm" onClick={() => onOpenQuestion(photo.questionId)}>
               <ExternalLink /> {t.photos.lightbox.goToQuestion}
@@ -369,6 +387,16 @@ export function PhotoLightbox({
               {photo.ownerKind === "experience" && (
                 <Text variant="caption" className="mt-1">
                   {t.photos.lightbox.experience(experienceTitles?.[photo.ownerKey] ?? t.photos.lightbox.conversation)}
+                </Text>
+              )}
+              {photo.ownerKind === "person" && peopleTitles?.[photo.ownerKey] && (
+                <Text variant="caption" className="mt-1">
+                  {t.photos.lightbox.person(peopleTitles[photo.ownerKey])}
+                </Text>
+              )}
+              {photo.ownerKind === "anecdote" && anecdoteTitles?.[photo.ownerKey] && (
+                <Text variant="caption" className="mt-1">
+                  {t.photos.lightbox.anecdote(anecdoteTitles[photo.ownerKey])}
                 </Text>
               )}
               </>

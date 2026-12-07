@@ -86,6 +86,18 @@ export const questions: Messages["questions"] = {
       discardTitle: "Discard unsaved changes?",
       discardBody: "The text will go back to the last saved version.",
       discardAction: "Discard changes",
+      importTitle: "Replace the current recording with this file?",
+      importAction: "Upload file",
+    },
+    importing: {
+      audio: "Choose an audio file",
+      audioHint: "Upload a voice message or a recording: MP3, M4A, WAV, OGG, FLAC and similar. Up to 15 minutes.",
+      document: "From a document",
+      documentHint: "Take the text from a Word, PDF, text or similar document.",
+      decoding: "Preparing the audio file…",
+      reading: "Reading the document…",
+      imported: (name: string, chars: string) => `Took ${chars} characters from ${name}. Review and save.`,
+      tooLarge: "This file is too large.",
     },
     review: {
       textKept: "Your text stays; the audio is added alongside it.",

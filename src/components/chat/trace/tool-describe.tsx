@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlarmClock, BookHeart, BookOpenText, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Send, NotebookPen, Plug, ScanFace, Search, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
+import { AlarmClock, BookHeart, BookOpenText, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Send, NotebookPen, PersonStanding, Plug, ScanFace, Search, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
@@ -80,6 +80,28 @@ export function tone(name: string): string {
   if (isWorkTool(name)) return "bg-brand-pink/10 text-brand-pink ring-brand-pink/25";
   if (name.includes("__")) return "bg-brand-pink/12 text-brand-pink ring-brand-pink/25";
   return "bg-brand-violet/12 text-brand-lavender ring-brand-violet/25";
+}
+
+const BODY_VIEWS = ["front", "front_right", "right", "back_right", "back", "back_left", "left", "front_left"];
+
+function parsed(result: string | undefined): Record<string, unknown> | null {
+  if (!result) return null;
+  try {
+    const value = JSON.parse(result) as unknown;
+    return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function peopleFound(result: string | undefined): number | null {
+  const count = parsed(result)?.count;
+  return typeof count === "number" ? count : null;
+}
+
+function personRead(result: string | undefined): string | null {
+  const person = parsed(result)?.person as { name?: unknown } | undefined;
+  return typeof person?.name === "string" ? person.name : null;
 }
 
 export function describe(block: ChatToolBlock, details: ToolDetails, label: ToolLabel | null | undefined): { icon: ReactNode; title: string } {
@@ -216,9 +238,22 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       return { icon: <Eye className="size-3.5" />, title: running ? L.photoViewing : done(L.photoViewed(photos.length)) };
     case "see_own_face":
       return { icon: <ScanFace className="size-3.5" />, title: running ? L.faceViewing : done(L.faceViewed) };
+    case "find_people": {
+      const query = typeof (block.input as { query?: unknown } | null)?.query === "string" ? String((block.input as { query: string }).query).trim() : "";
+      const count = peopleFound(block.result);
+      return { icon: <Contact className="size-3.5" />, title: running ? L.peopleFinding(query) : done(L.peopleFound(query), count !== null ? L.people(count) : null) };
+    }
+    case "read_person": {
+      const name = personRead(block.result);
+      return { icon: <Contact className="size-3.5" />, title: running ? L.personReading : failed ? L.failed(L.personReading) : name ? L.personReadNamed(name) : L.personRead };
+    }
+    case "see_own_body": {
+      const view = BODY_VIEWS.indexOf(String((block.input as { view?: unknown } | null)?.view ?? "front"));
+      return { icon: <PersonStanding className="size-3.5" />, title: running ? L.bodyViewing : done(L.bodyViewed, view >= 0 ? t.body.directions[view] : null) };
+    }
     case "MsearchTool":
     case "SearchIndexTool": {
-      const isRead = queries.length > 0 && queries.every((q) => /^(answer|memory|writing|experience):/.test(q));
+      const isRead = queries.length > 0 && queries.every((q) => /^(answer|memory|writing|experience|person|anecdote):/.test(q));
       if (isRead) return { icon: <BookOpenText className="size-3.5" />, title: running ? L.recordReading : done(L.recordRead) };
       return { icon: <Search className="size-3.5" />, title: running ? L.memorySearching(queries.length) : done(L.memorySearched(queries.length), L.results(hits.length)) };
     }

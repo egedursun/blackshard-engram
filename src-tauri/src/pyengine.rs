@@ -1,0 +1,416 @@
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use serde_json::{json, Value};
+
+use crate::error::{AppError, AppResult};
+
+pub struct Texts {
+    pub app_dir_missing: &'static str,
+    pub installer_missing: &'static str,
+    pub installer_start_failed: &'static str,
+    pub components_failed: &'static str,
+    pub cancelled: &'static str,
+    pub stopped: &'static str,
+    pub start_failed: &'static str,
+    pub start_failed_detail: &'static str,
+    pub stdin_failed: &'static str,
+    pub stdout_failed: &'static str,
+    pub busy: &'static str,
+    pub request_failed: &'static str,
+}
+
+impl Texts {
+    #[cfg(test)]
+    pub fn keys(&self) -> [&'static str; 12] {
+        [
+            self.app_dir_missing,
+            self.installer_missing,
+            self.installer_start_failed,
+            self.components_failed,
+            self.cancelled,
+            self.stopped,
+            self.start_failed,
+            self.start_failed_detail,
+            self.stdin_failed,
+            self.stdout_failed,
+            self.busy,
+            self.request_failed,
+        ]
+    }
+}
+
+pub struct Spec {
+    pub root_env: &'static str,
+    pub threads_env: &'static str,
+    pub ready_timeout: Duration,
+    pub job_timeout: Duration,
+    pub idle_shutdown: Duration,
+    pub private_torch_home: bool,
+    pub texts: Texts,
+    pub error: fn(&str, &Value) -> AppError,
+}
+
+pub struct Layout {
+    pub base: PathBuf,
+    pub downloads: PathBuf,
+    pub root: PathBuf,
+    pub env: PathBuf,
+    pub python_store: PathBuf,
+    pub cache: PathBuf,
+}
+
+impl Layout {
+    pub fn new(models_dir: &Path, name: &str) -> Self {
+        let base = models_dir.join(name);
+        Layout {
+            downloads: base.join("downloads"),
+            root: base.join("root"),
+            env: base.join("env"),
+            python_store: base.join("python"),
+            cache: base.join("uv-cache"),
+            base,
+        }
+    }
+
+    pub fn python(&self) -> PathBuf {
+        if cfg!(windows) {
+            self.env.join("Scripts").join("python.exe")
+        } else {
+            self.env.join("bin").join("python")
+        }
+    }
+}
+
+pub fn uv_path(texts: &Texts) -> AppResult<PathBuf> {
+    let exe = std::env::current_exe()?;
+    let dir = exe.parent().ok_or_else(|| AppError::Internal(crate::i18n::t(texts.app_dir_missing)))?;
+    let candidate = dir.join(if cfg!(windows) { "uv.exe" } else { "uv" });
+    if candidate.is_file() {
+        Ok(candidate)
+    } else {
+        Err(AppError::Model(crate::i18n::t(texts.installer_missing)))
+    }
+}
+
+pub fn run_uv(uv: &Path, l: &Layout, args: &[&str], transfer: &crate::fetch::Transfer, texts: &Texts) -> AppResult<()> {
+    transfer.check()?;
+    let mut command = Command::new(uv);
+    command
+        .args(args)
+        .env("UV_PYTHON_INSTALL_DIR", &l.python_store)
+        .env("UV_CACHE_DIR", &l.cache)
+        .env("UV_NO_CONFIG", "1")
+        .env_remove("VIRTUAL_ENV")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    let mut child = command.spawn().map_err(|e| AppError::Model(crate::i18n::tf(texts.installer_start_failed, &[("error", &e)])))?;
+    let stderr = child.stderr.take();
+    let tail = std::thread::spawn(move || {
+        let mut out = String::new();
+        if let Some(mut pipe) = stderr {
+            let _ = std::io::Read::read_to_string(&mut pipe, &mut out);
+        }
+        out
+    });
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if transfer.stopped() {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = tail.join();
+            return Err(crate::fetch::stopped());
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    };
+    let detail = tail.join().unwrap_or_default();
+    if !status.success() {
+        let tail: String = detail.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
+        return Err(AppError::Model(crate::i18n::tf(texts.components_failed, &[("tail", &tail)])));
+    }
+    Ok(())
+}
+
+pub fn extract_tar(archive: &Path, into: &Path) -> AppResult<()> {
+    fs::create_dir_all(into)?;
+    let mut magic = [0u8; 2];
+    let gzipped = File::open(archive)?.read_exact(&mut magic).is_ok() && magic == [0x1f, 0x8b];
+    let reader: Box<dyn Read> = if gzipped { Box::new(flate2::read::GzDecoder::new(File::open(archive)?)) } else { Box::new(File::open(archive)?) };
+    let mut tar = tar::Archive::new(reader);
+    for entry in tar.entries()? {
+        let mut entry = entry?;
+        let path = entry.path()?.into_owned();
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        if name.starts_with("._") || name == ".DS_Store" || path.components().any(|c| c.as_os_str() == "__MACOSX") {
+            continue;
+        }
+        entry.unpack_in(into)?;
+    }
+    Ok(())
+}
+
+pub fn copy_tree(from: &Path, to: &Path) -> AppResult<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+pub fn worker_threads() -> usize {
+    #[cfg(target_os = "macos")]
+    {
+        let performance = Command::new("sysctl")
+            .args(["-n", "hw.perflevel0.physicalcpu"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .and_then(|v| v.trim().parse::<usize>().ok());
+        if let Some(n) = performance.filter(|n| *n > 0) {
+            return (n + 2).clamp(2, 12);
+        }
+    }
+    std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(2, 12)).unwrap_or(4)
+}
+
+struct Io {
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+}
+
+#[derive(Default)]
+struct Shared {
+    io: Mutex<Option<Io>>,
+    child: Arc<Mutex<Option<Child>>>,
+    cancelled: AtomicBool,
+    activity: AtomicU64,
+}
+
+impl Drop for Shared {
+    fn drop(&mut self) {
+        if let Ok(mut slot) = self.child.lock() {
+            crate::tts_engine::reap(slot.take());
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct Engine {
+    spec: &'static Spec,
+    shared: Arc<Shared>,
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+impl Engine {
+    pub fn new(spec: &'static Spec) -> Self {
+        Self { spec, shared: Arc::default() }
+    }
+
+    fn text(&self, key: &str) -> String {
+        crate::i18n::t(key)
+    }
+
+    fn lock_child(&self) -> MutexGuard<'_, Option<Child>> {
+        self.shared.child.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn kill(&self) {
+        let child = self.lock_child().take();
+        crate::tts_engine::reap(child);
+    }
+
+    fn alive(&self) -> bool {
+        self.lock_child().as_mut().map(|c| matches!(c.try_wait(), Ok(None))).unwrap_or(false)
+    }
+
+    fn read(&self, io: &mut Io, timeout: Duration, mut on_message: impl FnMut(&Value) -> bool) -> AppResult<Value> {
+        let _watchdog = crate::tts_engine::Watchdog::arm(Arc::clone(&self.shared.child), timeout);
+        loop {
+            let mut line = String::new();
+            let read = io.stdout.read_line(&mut line);
+            if self.shared.cancelled.load(Ordering::SeqCst) {
+                return Err(AppError::Validation(self.text(self.spec.texts.cancelled)));
+            }
+            match read {
+                Ok(0) | Err(_) => return Err(AppError::Model(self.text(self.spec.texts.stopped))),
+                Ok(_) => {
+                    if let Ok(value) = serde_json::from_str::<Value>(line.trim()) {
+                        if on_message(&value) {
+                            return Ok(value);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn spawn(&self, l: &Layout, engine: &Path, log: &Path) -> AppResult<Io> {
+        self.kill();
+        let texts = &self.spec.texts;
+        let mut command = Command::new(l.python());
+        command
+            .arg(engine.join("engine").join("worker.py"))
+            .env(self.spec.root_env, &l.root)
+            .env(self.spec.threads_env, worker_threads().to_string())
+            .env("PYTHONUNBUFFERED", "1")
+            .env("TORCHDYNAMO_DISABLE", "1")
+            .env("PYTHONIOENCODING", "utf-8")
+            .env("HF_HUB_OFFLINE", "1")
+            .env("TRANSFORMERS_OFFLINE", "1")
+            .env("MPLBACKEND", "Agg")
+            .env("NUMBA_THREADING_LAYER", "workqueue")
+            .current_dir(&l.root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::from(File::create(log)?));
+        if self.spec.private_torch_home {
+            command.env("TORCH_HOME", l.root.join("torch"));
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000);
+        }
+        let mut child = command.spawn().map_err(|e| AppError::Model(crate::i18n::tf(texts.start_failed_detail, &[("error", &e)])))?;
+        let Some(stdin) = child.stdin.take() else {
+            crate::tts_engine::reap(Some(child));
+            return Err(AppError::Internal(self.text(texts.stdin_failed)));
+        };
+        let Some(stdout) = child.stdout.take() else {
+            crate::tts_engine::reap(Some(child));
+            return Err(AppError::Internal(self.text(texts.stdout_failed)));
+        };
+        crate::procs::adopt(child.id());
+        *self.lock_child() = Some(child);
+        let mut io = Io { stdin, stdout: BufReader::new(stdout) };
+        let ready = self.read(&mut io, self.spec.ready_timeout, |v| matches!(v.get("event").and_then(Value::as_str), Some("ready" | "fatal")))?;
+        if ready.get("event").and_then(Value::as_str) != Some("ready") {
+            self.kill();
+            return Err(AppError::Model(self.text(texts.start_failed)));
+        }
+        Ok(io)
+    }
+
+    pub fn run<F>(&self, l: &Layout, engine: &Path, log: &Path, mut request: Value, mut on_progress: F) -> AppResult<Value>
+    where
+        F: FnMut(&str, f64),
+    {
+        let texts = &self.spec.texts;
+        let mut slot = self.shared.io.try_lock().map_err(|_| AppError::Validation(self.text(texts.busy)))?;
+        if self.shared.cancelled.load(Ordering::SeqCst) {
+            return Err(AppError::Validation(self.text(texts.cancelled)));
+        }
+        if slot.is_none() || !self.alive() {
+            *slot = None;
+            on_progress("start", 0.01);
+            *slot = Some(self.spawn(l, engine, log)?);
+        }
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        request["id"] = json!(id);
+        let mut line = serde_json::to_string(&request).map_err(|e| AppError::Internal(e.to_string()))?;
+        line.push('\n');
+        let Some(io) = slot.as_mut() else { return Err(AppError::Model(self.text(texts.stopped))) };
+        if io.stdin.write_all(line.as_bytes()).and_then(|_| io.stdin.flush()).is_err() {
+            *slot = None;
+            return Err(AppError::Model(self.text(texts.request_failed)));
+        }
+        let result = self.read(io, self.spec.job_timeout, |v| {
+            if v.get("id").and_then(Value::as_str) != Some(id.as_str()) {
+                return false;
+            }
+            match v.get("event").and_then(Value::as_str) {
+                Some("progress") => {
+                    let stage = v.get("stage").and_then(Value::as_str).unwrap_or("");
+                    let value = v.get("progress").and_then(Value::as_f64).unwrap_or(0.0);
+                    on_progress(stage, value);
+                    false
+                }
+                Some("done" | "error") => true,
+                _ => false,
+            }
+        });
+        let reply = match result {
+            Ok(v) => v,
+            Err(e) => {
+                *slot = None;
+                self.kill();
+                return Err(e);
+            }
+        };
+        drop(slot);
+        self.touch();
+        if reply.get("event").and_then(Value::as_str) == Some("error") {
+            let kind = reply.get("kind").and_then(Value::as_str).unwrap_or("runtime");
+            return Err((self.spec.error)(kind, &reply));
+        }
+        Ok(reply)
+    }
+
+    fn touch(&self) {
+        let stamp = now_secs();
+        self.shared.activity.store(stamp, Ordering::SeqCst);
+        let engine = self.clone();
+        let idle = self.spec.idle_shutdown;
+        std::thread::spawn(move || {
+            std::thread::sleep(idle);
+            if engine.shared.activity.load(Ordering::SeqCst) == stamp {
+                if let Ok(mut io) = engine.shared.io.try_lock() {
+                    engine.stop(&mut io);
+                }
+            }
+        });
+    }
+
+    fn stop(&self, io: &mut Option<Io>) {
+        if let Some(mut handle) = io.take() {
+            let _ = handle.stdin.write_all(b"{\"op\":\"shutdown\"}\n");
+            let _ = handle.stdin.flush();
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while Instant::now() < deadline && self.alive() {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+        self.kill();
+    }
+
+    pub fn arm(&self) {
+        self.shared.cancelled.store(false, Ordering::SeqCst);
+    }
+
+    pub fn cancel(&self) {
+        self.shared.cancelled.store(true, Ordering::SeqCst);
+        if let Some(child) = self.lock_child().as_mut() {
+            let _ = child.kill();
+        }
+    }
+
+    pub fn shutdown(&self) {
+        self.shared.cancelled.store(true, Ordering::SeqCst);
+        match self.shared.io.try_lock() {
+            Ok(mut io) => self.stop(&mut io),
+            Err(_) => self.kill(),
+        }
+    }
+}

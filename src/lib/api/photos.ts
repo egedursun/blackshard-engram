@@ -1,6 +1,6 @@
 import { blobBytes, call, upload } from "./core";
 
-export type PhotoOwnerKind = "answer" | "memory" | "writing" | "standalone" | "experience";
+export type PhotoOwnerKind = "answer" | "memory" | "writing" | "standalone" | "experience" | "person" | "anecdote";
 
 export interface PhotoOwner {
   kind: PhotoOwnerKind;

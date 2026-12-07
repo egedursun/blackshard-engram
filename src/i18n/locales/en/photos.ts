@@ -14,6 +14,8 @@ export const photos: Messages["photos"] = {
     goToWriting: "Go to writing",
     goToExperience: "Go to experience",
     goToQuestion: "Go to question",
+    goToPerson: "Go to person",
+    goToAnecdote: "Go to anecdote",
     previous: "Previous photo",
     next: "Next photo",
     captionPlaceholder: "Caption: who, where, what was happening?",
@@ -24,6 +26,8 @@ export const photos: Messages["photos"] = {
     untitled: "Untitled",
     experience: (title: string) => `Experience · ${title}`,
     conversation: "Conversation",
+    person: (name: string) => `Person · ${name}`,
+    anecdote: (title: string) => `Anecdote · ${title}`,
   },
   section: {
     title: "Photos",

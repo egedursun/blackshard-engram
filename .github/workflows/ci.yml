@@ -67,7 +67,7 @@ jobs:
         run: |
           TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"
           EXT=""; case "$TRIPLE" in *windows*) EXT=".exe" ;; esac
-          mkdir -p src-tauri/binaries src-tauri/resources/face-engine dist
+          mkdir -p src-tauri/binaries src-tauri/resources/face-engine src-tauri/resources/body-engine dist
           echo "<!doctype html>" > dist/index.html
           touch "src-tauri/binaries/audio8-worker-$TRIPLE$EXT" "src-tauri/binaries/uv-$TRIPLE$EXT"
       - name: Clippy

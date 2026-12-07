@@ -7,7 +7,9 @@ import { engraveApi } from "./api/engrave";
 import { entryApi } from "./api/entries";
 import { experienceApi } from "./api/experiences";
 import { faceApi } from "./api/face";
+import { bodyApi } from "./api/body";
 import { photoApi } from "./api/photos";
+import { peopleApi } from "./api/people";
 import { profileApi } from "./api/profiles";
 import { profilePhotoApi } from "./api/profile-photo";
 import { searchApi } from "./api/search";
@@ -25,7 +27,9 @@ export type * from "./api/engrave";
 export type * from "./api/entries";
 export type * from "./api/experiences";
 export type * from "./api/face";
+export type * from "./api/body";
 export type * from "./api/photos";
+export type * from "./api/people";
 export type * from "./api/profiles";
 export type * from "./api/profile-photo";
 export type * from "./api/search";
@@ -39,9 +43,11 @@ export const api = {
   ...profilePhotoApi,
   ...entryApi,
   ...photoApi,
+  ...peopleApi,
   ...writingApi,
   ...voiceApi,
   ...faceApi,
+  ...bodyApi,
   ...chatApi,
   ...artifactApi,
   ...automationApi,

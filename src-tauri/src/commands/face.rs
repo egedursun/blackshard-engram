@@ -70,6 +70,7 @@ pub(super) fn expressions_track(app: &AppHandle, inner: &Inner, engine_dir: &Pat
     face::sync_sources(engine_dir, &layout)?;
     let staging = output.with_extension("tmp.json");
     let request = serde_json::json!({"op": "expressions", "audio": audio.to_string_lossy(), "output": staging.to_string_lossy()});
+    inner.face_engine.arm();
     if let Err(err) = inner
         .face_engine
         .run(&layout, engine_dir, &inner.models_dir.join("face-engine.log"), request, |stage, value| emit_progress(app, "expressions", stage, value))
@@ -158,6 +159,7 @@ pub async fn create_face_clone(app: AppHandle, state: State<'_, AppState>, reque
             "preview": preview_next.to_string_lossy(),
             "name": "avatar",
         });
+        inner.face_engine.arm();
         let result = inner
             .face_engine
             .run(&layout, &engine_dir, &inner.models_dir.join("face-engine.log"), request, |stage, value| emit_progress(&app, "avatar", stage, value));

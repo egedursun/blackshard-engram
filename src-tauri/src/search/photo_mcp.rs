@@ -20,6 +20,8 @@ use super::photos::{self, SemanticQuery};
 use super::Service;
 use crate::db;
 
+pub const PHOTO_TOOLS: [&str; 4] = ["search_photos", "view_photos", "see_own_face", "see_own_body"];
+pub const PEOPLE_TOOLS: [&str; 2] = ["find_people", "read_person"];
 const MAX_VIEW: usize = 6;
 const MAX_RESULTS: usize = 24;
 
@@ -30,7 +32,7 @@ pub struct SearchArgs {
     pub query: String,
     #[schemars(description = "How many photos to return, 1 to 24. Default 8.")]
     pub limit: Option<usize>,
-    #[schemars(description = "Only photos attached to these record kinds: answer, memory, writing, experience, standalone.")]
+    #[schemars(description = "Only photos attached to these record kinds: answer, memory, writing, experience, standalone. Photos of people and of their anecdotes are found with find_people and read_person instead.")]
     pub owner_kinds: Option<Vec<String>>,
     #[schemars(description = "Only photos taken on or after this day (YYYY-MM-DD).")]
     pub taken_from: Option<String>,
@@ -39,9 +41,62 @@ pub struct SearchArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct FindPeopleArgs {
+    #[schemars(description = "Name, nickname, relationship, workplace, phone number or e-mail address of the person, written as the person you embody would, e.g. \"Ahmet\", \"annem\" or \"Acme\".")]
+    pub query: String,
+    #[schemars(description = "How many people to return, 1 to 25. Default 10.")]
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct ReadPersonArgs {
+    #[schemars(description = "person_id from find_people.")]
+    pub person_id: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ViewArgs {
     #[schemars(description = "photo_id values from search_photos or from the photo index, at most 6.")]
     pub photo_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BodyView {
+    #[default]
+    Front,
+    FrontRight,
+    Right,
+    BackRight,
+    Back,
+    BackLeft,
+    Left,
+    FrontLeft,
+}
+
+impl BodyView {
+    fn slot(self) -> usize {
+        self as usize
+    }
+
+    fn about(self) -> &'static str {
+        match self {
+            Self::Front => "from the front",
+            Self::FrontRight => "from the front, turned 45° so your right side faces the camera",
+            Self::Right => "from your right side",
+            Self::BackRight => "from behind, turned 45° so your right side faces the camera",
+            Self::Back => "from behind",
+            Self::BackLeft => "from behind, turned 45° so your left side faces the camera",
+            Self::Left => "from your left side",
+            Self::FrontLeft => "from the front, turned 45° so your left side faces the camera",
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct BodyArgs {
+    #[schemars(description = "Which side of your body to look at: front, front_right, right, back_right, back, back_left, left or front_left. front_right means turned 45° so your right side faces the camera. Default front. Call again with another view to see a different side.")]
+    pub view: Option<BodyView>,
 }
 
 pub trait PhotoBackend: Send + Sync + 'static {
@@ -66,14 +121,60 @@ impl PhotoBackend for Service {
     }
 }
 
+struct Switches {
+    photos: Option<crate::tools::registry::ServerEntry>,
+    people: Option<crate::tools::registry::ServerEntry>,
+}
+
 #[derive(Clone)]
 pub struct PhotoTools {
     service: Arc<dyn PhotoBackend>,
     router: Arc<ToolRouter<PhotoTools>>,
 }
 
+fn turned_off(name: &str) -> String {
+    if PEOPLE_TOOLS.contains(&name) {
+        return format!("{name} is turned off in the settings, so the people in your life and the anecdotes they told can't be looked up.");
+    }
+    format!("{name} is turned off in the settings, so photos can't be looked at or searched by what they show. Know them from their captions instead: search user_caption and ai_caption in the photo alias with SearchIndexTool.")
+}
+
 fn fail(message: impl Into<String>) -> Result<CallToolResult, ErrorData> {
     Ok(CallToolResult::error(vec![Content::text(message.into())]))
+}
+
+fn people_off() -> String {
+    "The people in your life and their anecdotes are turned off in the settings.".into()
+}
+
+fn person_json(p: &crate::people::PersonRow, photos: &[String]) -> serde_json::Value {
+    let of = |kind: &str| p.contacts.iter().filter(|c| c.kind == kind).map(|c| json!({ "label": c.label, "value": c.value })).collect::<Vec<_>>();
+    json!({
+        "person_id": p.id,
+        "name": p.name,
+        "nickname": p.nickname,
+        "relationship_to_you": p.relation,
+        "job_title": p.title,
+        "workplace": p.organization,
+        "description": p.description,
+        "important_dates": p.dates.iter().map(super::people_index::date_text).collect::<Vec<_>>(),
+        "phones": of("phone"),
+        "emails": of("email"),
+        "addresses": of("address"),
+        "recorded_conversations": p.experiences,
+        "last_conversation_on": p.last_talked,
+        "anecdotes_told": p.anecdotes,
+        "photo_ids": photos,
+        "voice_known": p.has_voice,
+    })
+}
+
+fn people_photos(conn: &rusqlite::Connection) -> crate::error::AppResult<std::collections::HashMap<String, Vec<String>>> {
+    let mut out: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    for photo in db::list_photos(conn)?.into_iter().filter(|p| photos::is_people_photo(&p.owner_kind)) {
+        out.entry(format!("{}:{}", photo.owner_kind, photo.owner_key)).or_default().push(photo.id);
+    }
+    Ok(out)
 }
 
 fn valid_day(day: &str) -> bool {
@@ -155,7 +256,7 @@ impl PhotoTools {
         let mut missing = Vec::new();
         for id in ids {
             let row = match data.conn().and_then(|c| db::get_photo(&c, &id)) {
-                Ok(Some(row)) => row,
+                Ok(Some(row)) if !photos::is_people_photo(&row.owner_kind) || self.people_on() => row,
                 _ => {
                     missing.push(id);
                     continue;
@@ -180,13 +281,100 @@ impl PhotoTools {
             content.push(Content::text(serde_json::to_string(&meta).unwrap_or_default()));
             content.push(Content::image(base64::engine::general_purpose::STANDARD.encode(&jpeg), "image/jpeg"));
         }
-        if !missing.is_empty() {
-            content.push(Content::text(format!("Not found: {}", missing.join(", "))));
-        }
         if content.is_empty() {
             return fail("None of the requested photos exist.");
         }
+        if !missing.is_empty() {
+            content.push(Content::text(format!("Not found: {}", missing.join(", "))));
+        }
         Ok(CallToolResult::success(content))
+    }
+
+    #[tool(
+        name = "find_people",
+        description = "Finds people in the life of the person you embody by name, nickname, relationship, workplace, phone number or e-mail. Returns every match with what is known about each: their relationship to you (relationship_to_you, in your own words), nickname, job_title and workplace, description, important dates, contact details, how many recorded conversations you had with them and when the last one was, how many anecdotes they told about you and their photo_ids. Matching ignores case and Turkish letters and tolerates small spelling differences."
+    )]
+    async fn find_people(&self, Parameters(args): Parameters<FindPeopleArgs>) -> Result<CallToolResult, ErrorData> {
+        let query = args.query.trim().to_string();
+        if query.is_empty() {
+            return fail("query must name the person, their nickname, relationship, workplace, phone number or e-mail.");
+        }
+        let limit = args.limit.unwrap_or(10).clamp(1, 25);
+        let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
+        let source = Arc::clone(&data);
+        let loaded = tauri::async_runtime::spawn_blocking(move || -> crate::error::AppResult<_> {
+            let conn = source.conn()?;
+            Ok((crate::people::list(&conn)?, people_photos(&conn)?))
+        })
+        .await;
+        let (all, photos) = match loaded {
+            Ok(Ok(found)) => found,
+            Ok(Err(e)) => return fail(e.to_string()),
+            Err(e) => return fail(e.to_string()),
+        };
+        let mut ids: Vec<String> = Vec::new();
+        if let Some(client) = self.service.client() {
+            if let Ok(found) = super::people_index::find(&client, &data.profile_id, &query, limit).await {
+                ids.extend(found.into_iter().map(|m| m.id));
+            }
+        }
+        for m in super::people_index::find_offline(&all, &query, limit) {
+            if !ids.contains(&m.id) {
+                ids.push(m.id);
+            }
+        }
+        ids.truncate(limit);
+        let people: Vec<serde_json::Value> = ids
+            .iter()
+            .filter_map(|id| all.iter().find(|p| &p.id == id))
+            .map(|p| person_json(p, photos.get(&format!("person:{}", p.id)).map(Vec::as_slice).unwrap_or_default()))
+            .collect();
+        let body = json!({ "query": query, "count": people.len(), "people": people });
+        Ok(CallToolResult::success(vec![Content::text(serde_json::to_string_pretty(&body).unwrap_or_default())]))
+    }
+
+    #[tool(
+        name = "read_person",
+        description = "Everything known about one person in the life of the person you embody: their card, the anecdotes they told about you (each with anecdote_id, when it happened and how it begins) and your recorded conversations with them (experience_id and day). Read an anecdote in full in the people alias with read_whole_record (record_key anecdote:<anecdote_id>); read a conversation in the text alias (record_key experience:<experience_id>)."
+    )]
+    async fn read_person(&self, Parameters(args): Parameters<ReadPersonArgs>) -> Result<CallToolResult, ErrorData> {
+        let id = args.person_id.trim().to_ascii_lowercase();
+        if id.len() != 32 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
+            return fail("person_id must be a 32-character id from find_people.");
+        }
+        let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
+        let loaded = tauri::async_runtime::spawn_blocking(move || -> crate::error::AppResult<Option<serde_json::Value>> {
+            let conn = data.conn()?;
+            let Some(person) = crate::people::get(&conn, &id)? else { return Ok(None) };
+            let photos = people_photos(&conn)?;
+            let mut stmt = conn.prepare(
+                "SELECT a.id, a.date_spec, a.date_from, a.date_to, COALESCE(a.edited_text, a.raw_text, '') FROM anecdote_tellers t JOIN anecdotes a ON a.id = t.anecdote_id WHERE t.person_id = ?1 ORDER BY a.date_from, a.created_at",
+            )?;
+            let anecdotes: Vec<serde_json::Value> = stmt
+                .query_map(rusqlite::params![id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?)))?
+                .collect::<Result<Vec<_>, _>>()?
+                .into_iter()
+                .map(|(aid, spec, from, to, text)| {
+                    let begins: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(280).collect();
+                    json!({ "anecdote_id": aid, "event_date": from, "event_end": to, "event_precision": crate::memory::precision_of(&spec).as_str(), "begins": begins, "photo_ids": photos.get(&format!("anecdote:{aid}")).cloned().unwrap_or_default() })
+                })
+                .collect();
+            let mut stmt = conn.prepare(
+                "SELECT DISTINCT e.id, e.occurred_on, e.start_time FROM experience_speakers s JOIN experiences e ON e.id = s.experience_id WHERE s.person_id = ?1 ORDER BY e.occurred_on DESC, e.start_time DESC LIMIT 30",
+            )?;
+            let conversations: Vec<serde_json::Value> = stmt
+                .query_map(rusqlite::params![id], |r| Ok(json!({ "experience_id": r.get::<_, String>(0)?, "day": r.get::<_, String>(1)?, "time": r.get::<_, Option<String>>(2)? })))?
+                .collect::<Result<Vec<_>, _>>()?;
+            let card = person_json(&person, photos.get(&format!("person:{id}")).map(Vec::as_slice).unwrap_or_default());
+            Ok(Some(json!({ "person": card, "anecdotes": anecdotes, "conversations": conversations })))
+        })
+        .await;
+        match loaded {
+            Ok(Ok(Some(body))) => Ok(CallToolResult::success(vec![Content::text(serde_json::to_string_pretty(&body).unwrap_or_default())])),
+            Ok(Ok(None)) => fail("No person has this person_id."),
+            Ok(Err(e)) => fail(e.to_string()),
+            Err(e) => fail(e.to_string()),
+        }
     }
 
     #[tool(
@@ -222,6 +410,62 @@ impl PhotoTools {
         }
         Ok(CallToolResult::success(content))
     }
+
+    #[tool(
+        name = "see_own_body",
+        description = "Shows the whole body of the person you embody in one of the eight photos their body clone was built from, each taken from a different side while standing in an A-pose. Pick the side you need with view (default front) and call again for another side. Use it when someone asks about their build, height, posture or how they look from head to toe; their face up close is in see_own_face, and how they see themselves is in their own words in memory."
+    )]
+    async fn see_own_body(&self, Parameters(args): Parameters<BodyArgs>) -> Result<CallToolResult, ErrorData> {
+        let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
+        let view = args.view.unwrap_or_default();
+        let (meta, path) = match own_body_photo(&data, view) {
+            Ok(found) => found,
+            Err(e) => return fail(e.to_string()),
+        };
+        let Some(path) = path else {
+            let available = meta["available_views"].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>().join(", ")).unwrap_or_default();
+            let text = if available.is_empty() {
+                "There are no photos of your body yet. Describe your build and appearance from what you have told about yourself.".to_string()
+            } else {
+                format!("There is no photo of your body from this side. Photos exist for: {available}.")
+            };
+            return Ok(CallToolResult::success(vec![Content::text(text)]));
+        };
+        let prepared = tauri::async_runtime::spawn_blocking(move || crate::body::view_jpeg(&path)).await;
+        let Ok(Ok(jpeg)) = prepared else { return fail("The photo of your body could not be read.") };
+        Ok(CallToolResult::success(vec![
+            Content::text(serde_json::to_string(&meta).unwrap_or_default()),
+            Content::image(base64::engine::general_purpose::STANDARD.encode(&jpeg), "image/jpeg"),
+        ]))
+    }
+}
+
+pub fn own_body_photo(data: &crate::user_data::UserData, view: BodyView) -> crate::error::AppResult<(serde_json::Value, Option<std::path::PathBuf>)> {
+    let photos = crate::body::photos(data);
+    let available: Vec<&str> = photos.iter().enumerate().filter(|(_, p)| p.is_some()).map(|(i, _)| crate::body::VIEWS[i]).collect();
+    let clone = crate::body::get_clone(&*data.conn()?)?;
+    let built = clone.is_some() && data.body_dir.join("model").join("body.glb").is_file();
+    let origin = if !built {
+        "one of the eight photos for your body clone, which has not been built yet"
+    } else if crate::commands::body::view_changed(data, view.slot()) {
+        "a newer photo than the one your body clone was built from"
+    } else {
+        "one of the eight photos your body clone is built from"
+    };
+    let mut meta = json!({
+        "photo": "body",
+        "view": crate::body::VIEWS[view.slot()],
+        "about": format!("Your whole body photographed {}, standing in an A-pose, {origin}.", view.about()),
+        "available_views": available,
+    });
+    if let Some(row) = clone {
+        meta["height_cm"] = json!(row.height_cm);
+        if let Some(weight) = row.weight_kg {
+            meta["weight_kg"] = json!(weight);
+        }
+        meta["body_clone_created_on"] = json!(crate::chat::iso_day(row.created_at));
+    }
+    Ok((meta, photos.into_iter().nth(view.slot()).flatten()))
 }
 
 pub fn own_face_photos(data: &crate::user_data::UserData) -> crate::error::AppResult<Vec<(serde_json::Value, std::path::PathBuf)>> {
@@ -352,10 +596,11 @@ fn index_names(name: &str, args: &serde_json::Value) -> Vec<String> {
     out
 }
 
-fn foreign_index(name: &str, args: &serde_json::Value, profile: &str) -> Option<String> {
+fn foreign_index(name: &str, args: &serde_json::Value, profile: &str, people: bool) -> Option<String> {
     let text = super::schema::text_alias(profile);
     let photo = photos::alias(profile);
-    index_names(name, args).into_iter().find(|index| !index.starts_with(&text) && !index.starts_with(&photo))
+    let folk = super::people_index::alias(profile);
+    index_names(name, args).into_iter().find(|index| !index.starts_with(&text) && !index.starts_with(&photo) && !(people && index.starts_with(&folk)))
 }
 
 fn path_segment(raw: &str) -> String {
@@ -465,7 +710,11 @@ pub fn normalize_arguments(name: &str, arguments: serde_json::Value) -> serde_js
 impl PhotoTools {
     fn out_of_scope(&self, name: &str, arguments: &serde_json::Value) -> Option<String> {
         let Some(data) = self.service.active_data() else { return Some("No profile is signed in.".into()) };
-        let index = foreign_index(name, arguments, &data.profile_id)?;
+        let people = self.people_on();
+        let index = foreign_index(name, arguments, &data.profile_id, people)?;
+        if !people && index.starts_with(&super::people_index::alias(&data.profile_id)) {
+            return Some(people_off());
+        }
         Some(format!("{index} is not part of this person's memory. Search {} for text records and {} for photos.", super::schema::text_alias(&data.profile_id), photos::alias(&data.profile_id)))
     }
 
@@ -473,8 +722,72 @@ impl PhotoTools {
         self.service.bridge().is_some_and(|b| !b.tools().is_empty())
     }
 
+    fn read_only(tool: Tool) -> Tool {
+        if !PHOTO_TOOLS.contains(&tool.name.as_ref()) && !PEOPLE_TOOLS.contains(&tool.name.as_ref()) {
+            return tool;
+        }
+        let mut hints = tool.annotations.clone().unwrap_or_default();
+        hints.read_only_hint = Some(true);
+        tool.with_annotations(hints)
+    }
+
+    pub fn definitions() -> Vec<Tool> {
+        Self::tool_router().list_all().into_iter().filter(|t| PHOTO_TOOLS.contains(&t.name.as_ref())).map(Self::read_only).collect()
+    }
+
+    pub fn people_definitions() -> Vec<Tool> {
+        Self::tool_router().list_all().into_iter().filter(|t| PEOPLE_TOOLS.contains(&t.name.as_ref())).map(Self::read_only).collect()
+    }
+
+    fn switches(&self) -> Switches {
+        let data = self.service.active_data();
+        Switches {
+            photos: data.as_ref().and_then(|d| crate::tools::registry::photos_entry(d)),
+            people: data.as_ref().and_then(|d| crate::tools::registry::people_entry(d)),
+        }
+    }
+
+    fn on(switches: &Switches, name: &str) -> bool {
+        let group = if PHOTO_TOOLS.contains(&name) {
+            &switches.photos
+        } else if PEOPLE_TOOLS.contains(&name) {
+            &switches.people
+        } else {
+            return true;
+        };
+        group.as_ref().is_none_or(|entry| entry.enabled && entry.tool_enabled(name))
+    }
+
+    fn allowed(&self, name: &str) -> bool {
+        Self::on(&self.switches(), name)
+    }
+
+    fn people_on(&self) -> bool {
+        self.switches().people.as_ref().is_none_or(|entry| entry.enabled)
+    }
+
+    fn instructions(&self) -> String {
+        let switches = self.switches();
+        let on = |name: &str| Self::on(&switches, name);
+        let photos = [("search_photos", "search_photos for finding photos by what they show (English description)"), ("view_photos", "view_photos to actually see them"), ("see_own_face", "see_own_face to see your own face"), ("see_own_body", "see_own_body to see your whole body from one of eight sides")]
+            .into_iter()
+            .filter(|(name, _)| on(name))
+            .map(|(_, text)| text)
+            .collect::<Vec<_>>();
+        let photos = if photos.is_empty() { String::new() } else { format!(" Use {}.", photos.join(", ")) };
+        let people = if switches.people.as_ref().is_none_or(|entry| entry.enabled) {
+            let tools = [("find_people", "find_people to look someone up"), ("read_person", "read_person to read everything about them")].into_iter().filter(|(name, _)| on(name)).map(|(_, text)| text).collect::<Vec<_>>();
+            let tools = if tools.is_empty() { String::new() } else { format!(" Use {}.", tools.join(" and ")) };
+            format!(" The people in your life and the anecdotes they told about you live in the people alias; an anecdote is someone else's memory of you, not your own.{tools}")
+        } else {
+            String::new()
+        };
+        format!("{INSTRUCTIONS_HEAD}{photos}{people} {INSTRUCTIONS_TAIL}")
+    }
+
     pub fn tool_list(&self) -> Vec<Tool> {
-        let mut tools = self.router.list_all();
+        let switches = self.switches();
+        let mut tools: Vec<Tool> = self.router.list_all().into_iter().filter(|t| Self::on(&switches, &t.name)).map(Self::read_only).collect();
         if let Some(bridge) = self.service.bridge() {
             tools.extend(bridge.tools().iter().cloned());
         }
@@ -484,6 +797,9 @@ impl PhotoTools {
     pub async fn invoke(&self, name: &str, arguments: serde_json::Value) -> CallToolResult {
         let unwrap = |r: Result<CallToolResult, ErrorData>| r.unwrap_or_else(|e| CallToolResult::error(vec![Content::text(e.message.to_string())]));
         let arguments = normalize_arguments(name, arguments);
+        if !self.allowed(name) {
+            return CallToolResult::error(vec![Content::text(turned_off(name))]);
+        }
         match name {
             "search_photos" => match serde_json::from_value::<SearchArgs>(arguments) {
                 Ok(args) => unwrap(self.search_photos(Parameters(args)).await),
@@ -494,6 +810,18 @@ impl PhotoTools {
                 Err(e) => CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),
             },
             "see_own_face" => unwrap(self.see_own_face().await),
+            "find_people" => match serde_json::from_value::<FindPeopleArgs>(arguments) {
+                Ok(args) => unwrap(self.find_people(Parameters(args)).await),
+                Err(e) => CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),
+            },
+            "read_person" => match serde_json::from_value::<ReadPersonArgs>(arguments) {
+                Ok(args) => unwrap(self.read_person(Parameters(args)).await),
+                Err(e) => CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),
+            },
+            "see_own_body" => match serde_json::from_value::<BodyArgs>(arguments) {
+                Ok(args) => unwrap(self.see_own_body(Parameters(args)).await),
+                Err(e) => CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),
+            },
             _ => {
                 let Some(bridge) = self.service.bridge() else {
                     return CallToolResult::error(vec![Content::text("Memory search is starting; try again in a few seconds.")]);
@@ -514,24 +842,19 @@ impl PhotoTools {
     }
 }
 
-const INSTRUCTIONS: &str = "Memory of the person you embody. Text records (interview answers, memories, writings, experiences) live in the OpenSearch index named by the text alias; photos live in the photo alias. \
-Use IndexMappingTool on an alias first: its _meta.guide explains every field and gives ready query recipes. Use SearchIndexTool or MsearchTool for keyword search in the person's own language, \
-search_photos for finding photos by what they show (English description), view_photos to actually see them and see_own_face to see your own face. \
-Searching takes two steps: the recipes.search pattern returns short matching passages and record keys instead of full text, then read_whole_record reads the records you need in full, 20 chunks at a time up to chunk_count.";
+const INSTRUCTIONS_HEAD: &str = "Memory of the person you embody. Text records (interview answers, memories, writings, experiences) live in the OpenSearch index named by the text alias; photos live in the photo alias. \
+Use IndexMappingTool on an alias first: its _meta.guide explains every field and gives ready query recipes. Use SearchIndexTool or MsearchTool for keyword search in the person's own language.";
+const INSTRUCTIONS_TAIL: &str = "Searching takes two steps: the recipes.search pattern returns short matching passages and record keys instead of full text, then read_whole_record reads the records you need in full, 20 chunks at a time up to chunk_count.";
 
 impl ServerHandler for PhotoTools {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("blackshard-memory", crate::VERSION))
-            .with_instructions(INSTRUCTIONS)
+            .with_instructions(self.instructions())
     }
 
     async fn list_tools(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
-        let mut tools = self.router.list_all();
-        if let Some(bridge) = self.service.bridge() {
-            tools.extend(bridge.tools().iter().cloned());
-        }
-        Ok(ListToolsResult::with_all_items(tools))
+        Ok(ListToolsResult::with_all_items(self.tool_list()))
     }
 
     async fn call_tool(&self, request: CallToolRequestParams, context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
@@ -541,7 +864,11 @@ impl ServerHandler for PhotoTools {
                 request.arguments = Some(map);
             }
         }
+        if !self.allowed(&request.name) {
+            return Ok(CallToolResult::error(vec![Content::text(turned_off(&request.name))]).into());
+        }
         if self.router.has_route(&request.name) {
+            request.arguments.get_or_insert_with(Default::default);
             return self.router.call(ToolCallContext::new(self, request, context)).await;
         }
         let Some(bridge) = self.service.bridge() else {
@@ -651,12 +978,18 @@ mod normalize_tests {
         let me = "0123456789abcdef0123456789abcdef";
         let other = "fedcba9876543210fedcba9876543210";
         let own = json!({ "index": format!("bs-text-{me}"), "query_dsl": {} });
-        assert_eq!(super::foreign_index("SearchIndexTool", &own, me), None);
+        assert_eq!(super::foreign_index("SearchIndexTool", &own, me, true), None);
         let mixed = json!({ "index": format!("bs-photos-{me},bs-text-{other}") });
-        assert_eq!(super::foreign_index("SearchIndexTool", &mixed, me), Some(format!("bs-text-{other}")));
-        assert!(super::foreign_index("SearchIndexTool", &json!({ "index": "bs-*" }), me).is_some());
+        assert_eq!(super::foreign_index("SearchIndexTool", &mixed, me, true), Some(format!("bs-text-{other}")));
+        assert!(super::foreign_index("SearchIndexTool", &json!({ "index": "bs-*" }), me, true).is_some());
         let msearch = normalize_arguments("MsearchTool", json!({ "body": [{ "index": format!("bs-text-{other}") }, { "query": {} }] }));
-        assert!(super::foreign_index("MsearchTool", &msearch, me).is_some());
+        assert!(super::foreign_index("MsearchTool", &msearch, me, true).is_some());
+        let folk = json!({ "index": format!("bs-people-{me}") });
+        assert_eq!(super::foreign_index("SearchIndexTool", &folk, me, true), None);
+        assert!(super::foreign_index("SearchIndexTool", &folk, me, false).is_some(), "Kişiler kapalıyken kişiler dizinine erişilmemeli");
+        let hidden = normalize_arguments("MsearchTool", json!({ "body": [{ "index": format!("bs-text-{me}") }, { "query": {} }, { "index": format!("bs-people-{me}") }, { "query": {} }] }));
+        assert!(super::foreign_index("MsearchTool", &hidden, me, false).is_some());
+        assert!(super::foreign_index("SearchIndexTool", &json!({ "index": format!("bs-people-{other}") }), me, true).is_some());
     }
 
     #[test]
@@ -734,6 +1067,150 @@ mod own_face_tests {
         crate::face::clear_clone(&data.conn().unwrap()).unwrap();
         crate::profile_photo::remove(&data).unwrap();
         assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec![], 0), "a removed face is no longer shown");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn meta(result: &rmcp::model::CallToolResult) -> serde_json::Value {
+        let value = serde_json::to_value(result).unwrap();
+        value["content"].as_array().into_iter().flatten().filter_map(|c| c["text"].as_str()).find_map(|t| serde_json::from_str::<serde_json::Value>(t).ok()).unwrap_or_default()
+    }
+
+    fn text(result: &rmcp::model::CallToolResult) -> String {
+        serde_json::to_value(result).unwrap()["content"].as_array().into_iter().flatten().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n")
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_clone_sees_its_body_from_the_side_it_asks_for() {
+        let root = std::env::temp_dir().join(format!("bs-own-body-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+        let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
+        assert!(tools.router.has_route("see_own_body"), "reachable over MCP too");
+        let listed = tools.tool_list().into_iter().find(|t| t.name == "see_own_body").expect("offered next to the photo tools");
+        let schema = serde_json::to_value(&listed.input_schema).unwrap().to_string();
+        for view in crate::body::VIEWS {
+            assert!(schema.contains(&format!("\"{view}\"")), "{view} is offered in the schema");
+        }
+
+        let none = tools.invoke("see_own_body", serde_json::json!({})).await;
+        assert_ne!(none.is_error, Some(true));
+        assert_eq!(shown(&none).1, 0, "nothing to show yet");
+
+        let photos = crate::body::photos_dir(&data);
+        std::fs::create_dir_all(&photos).unwrap();
+        std::fs::write(photos.join("0.png"), png(40)).unwrap();
+        std::fs::write(photos.join("2.png"), png(90)).unwrap();
+
+        let front = tools.invoke("see_own_body", serde_json::json!({})).await;
+        assert_eq!(shown(&front).1, 1, "the front by default");
+        assert_eq!(meta(&front)["view"], "front");
+        assert_eq!(meta(&front)["available_views"], serde_json::json!(["front", "right"]));
+        assert!(meta(&front).get("height_cm").is_none(), "no measurements before a clone exists");
+
+        let right = tools.invoke("see_own_body", serde_json::json!({ "view": "right" })).await;
+        assert_eq!((meta(&right)["view"].clone(), shown(&right).1), (serde_json::json!("right"), 1));
+
+        let back = tools.invoke("see_own_body", serde_json::json!({ "view": "back" })).await;
+        assert_eq!(shown(&back).1, 0);
+        assert!(text(&back).contains("front, right"), "points to the sides that exist: {}", text(&back));
+
+        let wrong = tools.invoke("see_own_body", serde_json::json!({ "view": "top" })).await;
+        assert_eq!(wrong.is_error, Some(true));
+
+        crate::body::set_clone(&data.conn().unwrap(), &crate::body::CloneRow { height_cm: 178.0, weight_kg: Some(74.5), coverage: 0.9, generation_ms: 40_000, created_at: 1_700_000_000_000 }).unwrap();
+        let measured = meta(&tools.invoke("see_own_body", serde_json::json!({ "view": "front" })).await);
+        assert_eq!((measured["height_cm"].as_f64(), measured["weight_kg"].as_f64()), (Some(178.0), Some(74.5)));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_photo_tool_turned_off_in_the_settings_is_neither_offered_nor_run() {
+        use crate::tools::registry::{set_enabled, set_tool, PHOTOS};
+        let root = std::env::temp_dir().join(format!("bs-photo-gate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+        let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
+        let names = || tools.tool_list().into_iter().map(|t| t.name.to_string()).collect::<Vec<_>>();
+        for name in super::PHOTO_TOOLS {
+            assert!(names().contains(&name.to_string()), "{name} is on by default");
+        }
+        assert_eq!(super::PhotoTools::definitions().len(), super::PHOTO_TOOLS.len(), "the settings list every photo tool");
+        for tool in tools.tool_list().into_iter().filter(|t| super::PHOTO_TOOLS.contains(&t.name.as_ref())) {
+            assert_eq!(tool.annotations.and_then(|a| a.read_only_hint), Some(true), "{} only reads, so MCP clients need not ask before each call", tool.name);
+        }
+
+        set_tool(&data, PHOTOS, "see_own_body", false).unwrap();
+        assert!(!names().contains(&"see_own_body".to_string()));
+        assert!(names().contains(&"see_own_face".to_string()), "only that tool is gone");
+        let refused = tools.invoke("see_own_body", serde_json::json!({})).await;
+        assert_eq!(refused.is_error, Some(true), "a hidden tool cannot be called by name either");
+        assert!(text(&refused).contains("user_caption"), "the refusal points to what still works: {}", text(&refused));
+        assert!(!tools.instructions().contains("see_own_body") && tools.instructions().contains("see_own_face"));
+
+        set_enabled(&data, PHOTOS, false).unwrap();
+        for name in super::PHOTO_TOOLS {
+            assert!(!names().contains(&name.to_string()), "{name} is off with its group");
+        }
+        assert_eq!(tools.invoke("search_photos", serde_json::json!({ "query": "a beach" })).await.is_error, Some(true));
+        assert!(!tools.instructions().contains("photos by what they show"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn people_tools_answer_on_every_route_and_go_silent_with_their_group() {
+        use crate::commands::people::{import_cards, Pick};
+        use crate::tools::registry::{set_enabled, set_tool, PEOPLE};
+        let root = std::env::temp_dir().join(format!("bs-people-gate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+        let card = |name: &str, org: &str| format!("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:{name}\r\nORG:{org}\r\nPHOTO;ENCODING=b;TYPE=PNG:iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\r\nEND:VCARD\r\n");
+        let cards = crate::vcard::parse(format!("{}{}", card("Ahmet Kaya", "Kadıköy Lisesi"), card("Ahmet Yılmaz", "Acme")).as_bytes());
+        import_cards(&data, &cards, &[Pick { index: 0, merge_into: None }, Pick { index: 1, merge_into: None }]).unwrap();
+        let photo_id = crate::db::list_photos(&data.conn().unwrap()).unwrap().into_iter().find(|p| p.owner_kind == "person").unwrap().id;
+
+        let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
+        let toolbox = crate::tools::Toolbox::memory_only(tools.clone());
+        let names = |list: Vec<rmcp::model::Tool>| list.into_iter().map(|t| t.name.to_string()).collect::<Vec<_>>();
+        for name in super::PEOPLE_TOOLS {
+            assert!(names(tools.tool_list()).contains(&name.to_string()), "{name} is on by default");
+            assert!(names(toolbox.tool_list()).contains(&name.to_string()), "{name} reaches the chat and the OpenAI-compatible API");
+        }
+        assert_eq!(super::PhotoTools::people_definitions().len(), super::PEOPLE_TOOLS.len(), "the settings list every people tool");
+        for tool in tools.tool_list().into_iter().filter(|t| super::PEOPLE_TOOLS.contains(&t.name.as_ref())) {
+            assert_eq!(tool.annotations.and_then(|a| a.read_only_hint), Some(true), "{} only reads", tool.name);
+        }
+        assert!(tools.instructions().contains("find_people") && tools.instructions().contains("people alias"));
+
+        let found: serde_json::Value = serde_json::from_str(&text(&toolbox.invoke("find_people", serde_json::json!({ "query": "Ahmet" })).await)).unwrap();
+        assert_eq!(found["count"], 2, "both people named Ahmet come back, so the clone has to tell them apart: {found}");
+        let orgs: Vec<_> = found["people"].as_array().unwrap().iter().map(|p| p["workplace"].as_str().unwrap_or_default().to_string()).collect();
+        assert!(orgs.contains(&"Kadıköy Lisesi".to_string()) && orgs.contains(&"Acme".to_string()), "what tells them apart is in the result: {found}");
+        let id = found["people"][0]["person_id"].as_str().unwrap().to_string();
+        let read: serde_json::Value = serde_json::from_str(&text(&toolbox.invoke("read_person", serde_json::json!({ "person_id": id })).await)).unwrap();
+        assert!(read["person"]["name"].as_str().unwrap().starts_with("Ahmet"), "{read}");
+        assert_ne!(tools.invoke("view_photos", serde_json::json!({ "photo_ids": [photo_id] })).await.is_error, Some(true), "a person's photo can be looked at while People is on");
+        let folk = crate::search::people_index::alias(profile);
+        assert_eq!(super::foreign_index("SearchIndexTool", &serde_json::json!({ "index": folk }), profile, true), None);
+
+        set_tool(&data, PEOPLE, "read_person", false).unwrap();
+        assert!(!names(toolbox.tool_list()).contains(&"read_person".to_string()) && names(toolbox.tool_list()).contains(&"find_people".to_string()));
+        assert_eq!(toolbox.invoke("read_person", serde_json::json!({ "person_id": id })).await.is_error, Some(true), "a hidden tool cannot be called by name");
+        set_tool(&data, PEOPLE, "read_person", true).unwrap();
+
+        set_enabled(&data, PEOPLE, false).unwrap();
+        for name in super::PEOPLE_TOOLS {
+            assert!(!names(tools.tool_list()).contains(&name.to_string()) && !names(toolbox.tool_list()).contains(&name.to_string()), "{name} is off with its group");
+            assert_eq!(toolbox.invoke(name, serde_json::json!({ "query": "Ahmet", "person_id": id })).await.is_error, Some(true));
+        }
+        assert!(!tools.instructions().contains("people alias"));
+        assert_eq!(tools.invoke("view_photos", serde_json::json!({ "photo_ids": [photo_id] })).await.is_error, Some(true), "a person's photo stays out of reach");
+        assert!(super::foreign_index("SearchIndexTool", &serde_json::json!({ "index": folk }), profile, false).is_some(), "the people alias is closed to the search tools");
+        assert!(super::foreign_index("MsearchTool", &serde_json::json!({ "body": [{ "index": folk }, { "query": { "match_all": {} } }] }), profile, false).is_some());
+        drop(tools);
+        drop(toolbox);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

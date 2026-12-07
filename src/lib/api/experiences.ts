@@ -97,8 +97,8 @@ export const experienceApi = {
   experienceUpdateSegment: (id: string, seq: number, change: { text?: string; speaker?: string; clearSpeaker?: boolean }) =>
     call<void>("experience_update_segment", { id, seq, text: change.text ?? null, speaker: change.speaker ?? null, clearSpeaker: change.clearSpeaker ?? false }),
   experienceNewSpeaker: (id: string) => call<string>("experience_new_speaker", { id }),
-  experienceSetSpeaker: (id: string, key: string, name: string | null, isSelf: boolean, remember: boolean) =>
-    call<ExperienceDetail>("experience_set_speaker", { id, key, name, isSelf, remember }),
+  experienceSetSpeaker: (id: string, key: string, name: string | null, isSelf: boolean, remember: boolean, personId: string | null = null) =>
+    call<ExperienceDetail>("experience_set_speaker", { id, key, name, personId, isSelf, remember }),
   experienceDelete: (id: string) => call<void>("experience_delete", { id }),
   experienceRetry: (id: string) => call<void>("experience_retry", { id }),
   experienceResume: () => call<void>("experience_resume"),

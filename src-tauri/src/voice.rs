@@ -15,7 +15,7 @@ pub const MAX_REFERENCE_TEXT_CHARS: usize = 2_000;
 pub const MAX_TEXT_CHARS: usize = 5_000;
 pub const MAX_CLIP_MS: i64 = 25_000;
 pub const ANALYSIS_MS: i64 = 45_000;
-const BASE_URL: &str = "https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air/resolve/6bf7a980759d8022a66922ee975dab99229a2dd9/llama-cpp";
+const BASE_URL: &str = "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/audio8";
 
 struct Asset {
     path: &'static str,

@@ -28,7 +28,7 @@ pub struct PhotoDto {
     pub taken_on: Option<String>,
 }
 
-fn photo_dto(row: PhotoRow, photos_dir: &Path) -> PhotoDto {
+pub fn photo_dto(row: PhotoRow, photos_dir: &Path) -> PhotoDto {
     PhotoDto {
         path: path_string(&photos_dir.join(&row.file_name)),
         question_id: if row.owner_kind == "answer" { row.owner_key.clone() } else { String::new() },
@@ -64,7 +64,7 @@ fn validate_owner(kind: &str, key: &str) -> AppResult<()> {
     match kind {
         "answer" => validate_question_id(key),
         "memory" => validate_id(key, || crate::t!("core.commands.memory.invalid_id")),
-        "writing" | "experience" => validate_id(key, || crate::t!("core.commands.photo.invalid_entry_id")),
+        "writing" | "experience" | "anecdote" => validate_id(key, || crate::t!("core.commands.photo.invalid_entry_id")),
         _ => Err(AppError::Validation(crate::t!("core.commands.photo.invalid_owner"))),
     }
 }
@@ -73,9 +73,11 @@ fn ensure_owner(tenant: &UserData, kind: &str, key: &str) -> AppResult<()> {
     let conn = tenant.conn()?;
     let exists = match kind {
         "answer" => db::get_answer(&conn, key)?.is_some(),
-        "memory" => crate::memory::get_memory(&conn, key)?.is_some(),
+        "memory" => crate::memory::get_entry(&conn, crate::memory::Book::Memories, key)?.is_some(),
         "experience" => crate::experience::store::row(&conn, key)?.is_some(),
-        _ => crate::writing::get(&conn, key)?.is_some(),
+        "writing" => crate::writing::get(&conn, key)?.is_some(),
+        "anecdote" => crate::memory::get_entry(&conn, crate::memory::Book::Anecdotes, key)?.is_some(),
+        _ => return Err(AppError::Validation(crate::t!("core.commands.photo.invalid_owner"))),
     };
     if exists {
         return Ok(());
@@ -84,11 +86,13 @@ fn ensure_owner(tenant: &UserData, kind: &str, key: &str) -> AppResult<()> {
         "answer" => crate::t!("core.commands.photo.answer_missing"),
         "memory" => crate::t!("core.commands.photo.memory_missing"),
         "experience" => crate::t!("core.commands.photo.experience_missing"),
-        _ => crate::t!("core.commands.photo.writing_missing"),
+        "writing" => crate::t!("core.commands.photo.writing_missing"),
+        "anecdote" => crate::t!("core.commands.photo.anecdote_missing"),
+        _ => crate::t!("core.commands.photo.invalid_owner"),
     }))
 }
 
-fn store_photo(tenant: &UserData, jpeg: &[u8], insert: impl FnOnce(&rusqlite::Connection, &PhotoFile<'_>) -> AppResult<PhotoRow>) -> AppResult<PhotoDto> {
+pub fn store_photo(tenant: &UserData, jpeg: &[u8], insert: impl FnOnce(&rusqlite::Connection, &PhotoFile<'_>) -> AppResult<PhotoRow>) -> AppResult<PhotoDto> {
     let id = new_id();
     let file_name = format!("{id}.jpg");
     let final_path = tenant.photos_dir.join(&file_name);

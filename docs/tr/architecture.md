@@ -47,6 +47,7 @@ flowchart LR
 | OpenSearch MCP köprüsü (Python, uv ile) | Bir sohbet turu hafızaya ihtiyaç duyduğunda | Sohbet modeline salt okunur arama araçları sunar. |
 | `audio8-worker` | İlk seslendirmede; boşta kalınca kapanır | Ses klonlama ve konuşma sentezi (llama.cpp tabanlı). |
 | Yüz motoru (Python, uv ile) | Yüz klonu oluşturulurken veya yüz animasyonu üretilirken | LAM ile 3B kafa oluşturma ve LAM Audio2Expression. Yalnızca CPU. |
+| Beden motoru (Python, uv ile) | Beden klonu oluşturulurken; boşta kalınca durur | Sekiz fotoğraftan SAM 3D Body ile beden oluşturma, doku yansıtma ve LaMa ile tamamlama, iskeletli glTF çıktısı. Apple Silicon'da Metal ile GPU, diğerlerinde CPU. |
 | `llama-server` | Fotoğraflar açıklanırken | Fotoğrafları arama için açıklayan Qwen3-VL modelini çalıştırır. |
 | Bifrost ağ geçidi | API anahtarı veya yerel model bağlantısı kullanıldığında | OpenRouter, OpenAI, Anthropic, Gemini, Ollama, vLLM, SGLang ve diğer sunucuların önünde tek bir OpenAI uyumlu uç nokta. |
 | Claude Code veya Codex CLI | Abonelik sağlayıcısıyla yapılan bir sohbet turu sırasında | Turu kullanıcının kendi aboneliğiyle çalıştırır. |
@@ -86,14 +87,16 @@ src-tauri/src/
 ├── vault.rs            Şifreden türetilen anahtarlar ve şifreli gizli bilgiler
 ├── user_data.rs        Giriş yapmış kullanıcının klasörleri ve veritabanı bağlantısı
 ├── db.rs               Kullanıcı veritabanının şeması ve sorguları
-├── memory.rs           Tarihli anılar
+├── memory.rs           Tarihli anılar ve anekdotlar (aynı kod, iki tablo)
+├── people.rs           Kişiler: kartlar, önemli günler, iletişim bilgileri, anekdotu anlatanlar
+├── vcard.rs            Rehber dosyalarını calcard ile okuma
 ├── writing.rs          Yazıtlar ve dosyalardan metin çıkarma (extract.rs)
 ├── photo.rs            Fotoğraf saklama ve doğrulama
 ├── audio.rs, transcribe.rs, model.rs    Ses yardımcıları, Whisper ve modelinin indirilmesi
 ├── voice.rs, tts_engine.rs              Ses modeli, ses örneği ve audio8 işçisi
 ├── face.rs             Yüz motoru kurulumu ve yüz işçisi
 ├── experience/         Konuşma içe aktarma, metne dönüştürme, konuşmacı ayrımı, kişiler
-├── search/             OpenSearch kurulumu ve yaşam döngüsü, dizinleme, fotoğraf araması, MCP köprüsü
+├── search/             OpenSearch kurulumu ve yaşam döngüsü, dizinleme (metin, fotoğraf, kişiler), fotoğraf ve kişi araması, MCP köprüsü
 ├── vision/             Fotoğraf açıklama (llama-server) ve görüntü gömmeleri (SigLIP 2)
 ├── chat/               Sohbet oturumları, prompt, sağlayıcılar (Claude, Codex, API) ve akış
 ├── tools/              Yerleşik araçlar (belgeler, web) ve kullanıcının MCP sunucuları

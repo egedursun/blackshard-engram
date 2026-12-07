@@ -2,7 +2,7 @@ use serde::Serialize;
 use tauri::{ipc::Request, AppHandle, Emitter, State};
 
 use super::common::{
-    audio_body, blocking, clean_text, file_in, header, now_ms, path_string, peak_bins, poking, recording_of, remove_entry_files, remove_files_in,
+    audio_body, blocking, clean_text, decoded_header, file_in, header, now_ms, path_string, peak_bins, poking, recording_of, remove_entry_files, remove_files_in,
     store_recording, transcribe_recording, unique_stamp, validate_question_id, word_count,
 };
 use crate::audio;
@@ -84,6 +84,26 @@ pub async fn save_recording(state: State<'_, AppState>, request: Request<'_>) ->
         let bytes = audio_body(&request)?;
         blocking(move || {
             let samples = audio::decode_f32_le(&bytes)?;
+            let file_name = format!("{question_id}-{}.wav", unique_stamp());
+            store_recording(&tenant, &file_name, &samples, |conn, duration| db::upsert_recording(conn, &question_id, &file_name, duration, now_ms()))?;
+            let conn = tenant.conn()?;
+            reload(&conn, &question_id, || crate::t!("core.commands.recording.saved_unreadable"))
+        })
+        .await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn import_answer_audio(state: State<'_, AppState>, request: Request<'_>) -> AppResult<AnswerDto> {
+    poking(&state, async {
+        let tenant = state.active_data()?;
+        let question_id = header(&request, "x-question-id").ok_or_else(|| AppError::Validation(crate::t!("core.commands.answer.missing_question_id")))?;
+        validate_question_id(&question_id)?;
+        let name = decoded_header(&request, "x-file-name").unwrap_or_default();
+        let bytes = audio_body(&request)?;
+        blocking(move || {
+            let samples = crate::experience::audio_in::decode_upload(&bytes, &name, audio::MAX_DURATION_MS)?;
             let file_name = format!("{question_id}-{}.wav", unique_stamp());
             store_recording(&tenant, &file_name, &samples, |conn, duration| db::upsert_recording(conn, &question_id, &file_name, duration, now_ms()))?;
             let conn = tenant.conn()?;

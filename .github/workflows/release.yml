@@ -123,6 +123,10 @@ jobs:
           FACE_TARGET: ${{ matrix.target }}
         run: bash scripts/build-face-engine.sh
 
+      - name: Prepare the body engine
+        shell: bash
+        run: bash scripts/build-body-engine.sh
+
       - name: Enable macOS signing when certificates are configured
         if: runner.os == 'macOS'
         shell: bash
@@ -177,6 +181,7 @@ jobs:
               cp "src-tauri/binaries/audio8-worker-$TRIPLE.exe" "$DIR/audio8-worker.exe"
               cp "src-tauri/binaries/uv-$TRIPLE.exe" "$DIR/uv.exe"
               cp -R src-tauri/resources/face-engine "$DIR/face-engine"
+              cp -R src-tauri/resources/body-engine "$DIR/body-engine"
               cp -R src-tauri/resources/search "$DIR/search"
               cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$DIR/licenses/"
               (cd "$OUT" && 7z a -tzip "$NAME.zip" "$NAME" > /dev/null)
@@ -191,6 +196,7 @@ jobs:
               cp "src-tauri/binaries/uv-$TRIPLE" "$DIR/bin/uv"
               chmod 755 "$DIR/bin/"*
               cp -R src-tauri/resources/face-engine "$DIR/lib/BlackShard/face-engine"
+              cp -R src-tauri/resources/body-engine "$DIR/lib/BlackShard/body-engine"
               cp -R src-tauri/resources/search "$DIR/lib/BlackShard/search"
               cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$DIR/lib/BlackShard/licenses/"
               (cd "$OUT" && tar -czf "$NAME.tar.gz" "$NAME")

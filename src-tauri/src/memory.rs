@@ -218,6 +218,37 @@ impl MemoryRow {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Book {
+    Memories,
+    Anecdotes,
+}
+
+impl Book {
+    pub const ALL: [Book; 2] = [Book::Memories, Book::Anecdotes];
+
+    pub fn table(self) -> &'static str {
+        match self {
+            Book::Memories => "memories",
+            Book::Anecdotes => "anecdotes",
+        }
+    }
+
+    pub fn kind(self) -> &'static str {
+        match self {
+            Book::Memories => "memory",
+            Book::Anecdotes => "anecdote",
+        }
+    }
+
+    fn not_found(self) -> String {
+        match self {
+            Book::Memories => crate::t!("core.commands.memory.not_found"),
+            Book::Anecdotes => crate::t!("core.commands.anecdote.not_found"),
+        }
+    }
+}
+
 const MEMORY_COLUMNS: &str =
     "id, date_spec, date_from, date_to, audio_file, duration_ms, raw_text, edited_text, transcribed_at, edited_at, transcription_ms, word_count, created_at, updated_at";
 
@@ -240,41 +271,42 @@ fn map_memory(row: &rusqlite::Row<'_>) -> rusqlite::Result<MemoryRow> {
     })
 }
 
-pub fn get_memory(conn: &Connection, id: &str) -> AppResult<Option<MemoryRow>> {
-    let sql = format!("SELECT {MEMORY_COLUMNS} FROM memories WHERE id = ?1");
+pub fn get_entry(conn: &Connection, book: Book, id: &str) -> AppResult<Option<MemoryRow>> {
+    let sql = format!("SELECT {MEMORY_COLUMNS} FROM {} WHERE id = ?1", book.table());
     Ok(conn.query_row(&sql, params![id], map_memory).optional()?)
 }
 
-pub fn list_memories(conn: &Connection) -> AppResult<Vec<MemoryRow>> {
-    let sql = format!("SELECT {MEMORY_COLUMNS} FROM memories ORDER BY date_from DESC, date_to DESC, created_at DESC");
+pub fn list_entries(conn: &Connection, book: Book) -> AppResult<Vec<MemoryRow>> {
+    let sql = format!("SELECT {MEMORY_COLUMNS} FROM {} ORDER BY date_from DESC, date_to DESC, created_at DESC", book.table());
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([], map_memory)?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
-pub fn upsert_recording(conn: &Connection, id: &str, when: &When, audio_file: &str, duration_ms: i64, now_ms: i64) -> AppResult<Option<String>> {
-    let previous = get_memory(conn, id)?.and_then(|m| m.audio_file);
-    conn.execute(
-        "INSERT INTO memories (id, date_spec, date_from, date_to, audio_file, duration_ms, created_at, updated_at)
+pub fn upsert_recording(conn: &Connection, book: Book, id: &str, when: &When, audio_file: &str, duration_ms: i64, now_ms: i64) -> AppResult<Option<String>> {
+    let previous = get_entry(conn, book, id)?.and_then(|m| m.audio_file);
+    let sql = format!(
+        "INSERT INTO {t} (id, date_spec, date_from, date_to, audio_file, duration_ms, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
          ON CONFLICT(id) DO UPDATE SET
            audio_file = excluded.audio_file,
            duration_ms = excluded.duration_ms,
-           raw_text = CASE WHEN memories.audio_file IS NULL THEN memories.raw_text END,
-           edited_text = CASE WHEN memories.audio_file IS NULL THEN memories.edited_text END,
-           transcribed_at = CASE WHEN memories.audio_file IS NULL THEN memories.transcribed_at END,
-           edited_at = CASE WHEN memories.audio_file IS NULL THEN memories.edited_at END,
-           transcription_ms = CASE WHEN memories.audio_file IS NULL THEN memories.transcription_ms END,
-           word_count = CASE WHEN memories.audio_file IS NULL THEN memories.word_count END,
+           raw_text = CASE WHEN {t}.audio_file IS NULL THEN {t}.raw_text END,
+           edited_text = CASE WHEN {t}.audio_file IS NULL THEN {t}.edited_text END,
+           transcribed_at = CASE WHEN {t}.audio_file IS NULL THEN {t}.transcribed_at END,
+           edited_at = CASE WHEN {t}.audio_file IS NULL THEN {t}.edited_at END,
+           transcription_ms = CASE WHEN {t}.audio_file IS NULL THEN {t}.transcription_ms END,
+           word_count = CASE WHEN {t}.audio_file IS NULL THEN {t}.word_count END,
            updated_at = excluded.updated_at",
-        params![id, when.spec, when.from, when.to, audio_file, duration_ms, now_ms],
-    )?;
+        t = book.table()
+    );
+    conn.execute(&sql, params![id, when.spec, when.from, when.to, audio_file, duration_ms, now_ms])?;
     Ok(previous)
 }
 
-pub fn set_manual_text(conn: &Connection, id: &str, when: &When, text: &str, word_count: i64, now_ms: i64) -> AppResult<()> {
-    conn.execute(
-        "INSERT INTO memories (id, date_spec, date_from, date_to, audio_file, duration_ms, raw_text, word_count, created_at, updated_at)
+pub fn set_manual_text(conn: &Connection, book: Book, id: &str, when: &When, text: &str, word_count: i64, now_ms: i64) -> AppResult<()> {
+    let sql = format!(
+        "INSERT INTO {} (id, date_spec, date_from, date_to, audio_file, duration_ms, raw_text, word_count, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, NULL, 0, ?5, ?6, ?7, ?7)
          ON CONFLICT(id) DO UPDATE SET
            raw_text = excluded.raw_text,
@@ -284,24 +316,24 @@ pub fn set_manual_text(conn: &Connection, id: &str, when: &When, text: &str, wor
            transcription_ms = NULL,
            word_count = excluded.word_count,
            updated_at = excluded.updated_at",
-        params![id, when.spec, when.from, when.to, text, word_count, now_ms],
-    )?;
+        book.table()
+    );
+    conn.execute(&sql, params![id, when.spec, when.from, when.to, text, word_count, now_ms])?;
     Ok(())
 }
 
-pub fn set_when(conn: &Connection, id: &str, when: &When, now_ms: i64) -> AppResult<()> {
-    let changed = conn.execute(
-        "UPDATE memories SET date_spec = ?2, date_from = ?3, date_to = ?4, updated_at = ?5 WHERE id = ?1",
-        params![id, when.spec, when.from, when.to, now_ms],
-    )?;
-    if changed == 0 {
-        return Err(AppError::Validation(crate::t!("core.commands.memory.not_found")));
+pub fn set_when(conn: &Connection, book: Book, id: &str, when: &When, now_ms: i64) -> AppResult<()> {
+    let sql = format!("UPDATE {} SET date_spec = ?2, date_from = ?3, date_to = ?4, updated_at = ?5 WHERE id = ?1", book.table());
+    if conn.execute(&sql, params![id, when.spec, when.from, when.to, now_ms])? == 0 {
+        return Err(AppError::Validation(book.not_found()));
     }
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn set_transcript(
     conn: &Connection,
+    book: Book,
     id: &str,
     expected: &crate::db::Expected<'_>,
     text: &str,
@@ -309,56 +341,55 @@ pub fn set_transcript(
     word_count: i64,
     now_ms: i64,
 ) -> AppResult<()> {
-    let changed = conn.execute(
-        "UPDATE memories SET raw_text = ?2, transcribed_at = ?3, edited_text = NULL, edited_at = NULL,
+    let sql = format!(
+        "UPDATE {} SET raw_text = ?2, transcribed_at = ?3, edited_text = NULL, edited_at = NULL,
            transcription_ms = ?4, word_count = ?5, updated_at = ?3
          WHERE id = ?1 AND audio_file = ?6 AND raw_text IS ?7 AND edited_text IS ?8",
-        params![id, text, now_ms, transcription_ms, word_count, expected.audio_file, expected.raw_text, expected.edited_text],
-    )?;
+        book.table()
+    );
+    let changed = conn.execute(&sql, params![id, text, now_ms, transcription_ms, word_count, expected.audio_file, expected.raw_text, expected.edited_text])?;
     if changed == 0 {
         return Err(AppError::Validation(crate::db::changed_during_transcription()));
     }
     Ok(())
 }
 
-pub fn clear_audio(conn: &Connection, id: &str, now_ms: i64) -> AppResult<Option<String>> {
-    let previous = get_memory(conn, id)?.and_then(|m| m.audio_file);
-    conn.execute(
-        "UPDATE memories SET audio_file = NULL, duration_ms = 0, transcription_ms = NULL, updated_at = ?2
-         WHERE id = ?1 AND raw_text IS NOT NULL",
-        params![id, now_ms],
-    )?;
+pub fn clear_audio(conn: &Connection, book: Book, id: &str, now_ms: i64) -> AppResult<Option<String>> {
+    let previous = get_entry(conn, book, id)?.and_then(|m| m.audio_file);
+    let sql = format!("UPDATE {} SET audio_file = NULL, duration_ms = 0, transcription_ms = NULL, updated_at = ?2 WHERE id = ?1 AND raw_text IS NOT NULL", book.table());
+    conn.execute(&sql, params![id, now_ms])?;
     Ok(previous)
 }
 
-pub fn set_edit(conn: &Connection, id: &str, text: &str, now_ms: i64) -> AppResult<()> {
-    let changed = conn.execute(
-        "UPDATE memories SET edited_text = ?2, edited_at = ?3, updated_at = ?3
-         WHERE id = ?1 AND raw_text IS NOT NULL",
-        params![id, text, now_ms],
-    )?;
-    if changed == 0 {
+pub fn set_edit(conn: &Connection, book: Book, id: &str, text: &str, now_ms: i64) -> AppResult<()> {
+    let sql = format!("UPDATE {} SET edited_text = ?2, edited_at = ?3, updated_at = ?3 WHERE id = ?1 AND raw_text IS NOT NULL", book.table());
+    if conn.execute(&sql, params![id, text, now_ms])? == 0 {
         return Err(AppError::Validation(crate::t!("core.memory.needs_transcript")));
     }
     Ok(())
 }
 
-pub fn delete(conn: &Connection, id: &str) -> AppResult<Option<String>> {
-    let previous = get_memory(conn, id)?.and_then(|m| m.audio_file);
-    conn.execute("DELETE FROM memories WHERE id = ?1", params![id])?;
+pub fn delete(conn: &Connection, book: Book, id: &str) -> AppResult<Option<String>> {
+    let previous = get_entry(conn, book, id)?.and_then(|m| m.audio_file);
+    conn.execute(&format!("DELETE FROM {} WHERE id = ?1", book.table()), params![id])?;
     Ok(previous)
 }
 
-fn specs(conn: &Connection) -> AppResult<Vec<(String, String, String, String)>> {
-    let mut stmt = conn.prepare("SELECT id, date_spec, date_from, date_to FROM memories")?;
+fn specs(conn: &Connection, book: Book) -> AppResult<Vec<(String, String, String, String)>> {
+    let mut stmt = conn.prepare(&format!("SELECT id, date_spec, date_from, date_to FROM {}", book.table()))?;
     let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
 pub fn check_birth(conn: &Connection, birth: &str) -> AppResult<()> {
-    for (_, spec, _, _) in specs(conn)? {
-        if resolve(&spec, Some(birth)).is_err() {
-            return Err(AppError::Validation(crate::t!("core.commands.profile.birth_after_memory")));
+    for book in Book::ALL {
+        for (_, spec, _, _) in specs(conn, book)? {
+            if resolve(&spec, Some(birth)).is_err() {
+                return Err(AppError::Validation(match book {
+                    Book::Memories => crate::t!("core.commands.profile.birth_after_memory"),
+                    Book::Anecdotes => crate::t!("core.commands.profile.birth_after_anecdote"),
+                }));
+            }
         }
     }
     Ok(())
@@ -366,10 +397,12 @@ pub fn check_birth(conn: &Connection, birth: &str) -> AppResult<()> {
 
 pub fn refresh_ranges(conn: &Connection, birth: &str) -> AppResult<usize> {
     let mut changed = 0;
-    for (id, spec, from, to) in specs(conn)? {
-        let Ok(when) = resolve(&spec, Some(birth)) else { continue };
-        if when.from != from || when.to != to {
-            changed += conn.execute("UPDATE memories SET date_from = ?2, date_to = ?3 WHERE id = ?1", params![id, when.from, when.to])?;
+    for book in Book::ALL {
+        for (id, spec, from, to) in specs(conn, book)? {
+            let Ok(when) = resolve(&spec, Some(birth)) else { continue };
+            if when.from != from || when.to != to {
+                changed += conn.execute(&format!("UPDATE {} SET date_from = ?2, date_to = ?3 WHERE id = ?1", book.table()), params![id, when.from, when.to])?;
+            }
         }
     }
     Ok(changed)

@@ -36,10 +36,7 @@ Today's date is given at the end of these instructions. Work out {{name}}'s age,
   - `CountTool` counts matching records and `ExplainTool` explains why a record matched; use them only when they help.
 
 - **Visual memory** · the `{{photo_alias}}` index. Their photos: their own caption in {{language}} (user_caption), an objective English description (ai_caption), the date and the memory the photo belongs to (record_key).
-  - To find a photo by what it shows, give the `search_photos` tool a short visual description in English.
-  - For names, relationships and meaning, search the `user_caption` field in {{language}}.
-  - Before you describe or mention a photo, actually look at the one to three best matches with `view_photos`.
-  - When someone asks what they look like or you need to describe their appearance, look at their face with `see_own_face`: it shows the real photo their face was made from and their profile photo. How they see themselves you learn from what they have told.
+  - For names, relationships and meaning, search the `user_caption` field in {{language}}.{{photo_tools_ref}}{{people_section_ref}}
 
 **Writing good queries:**
 

@@ -128,6 +128,7 @@ impl PersonaServer {
             "language": crate::i18n::current().code(),
             "textIndex": crate::search::schema::text_alias(&s.data.profile_id),
             "photoIndex": crate::search::photos::alias(&s.data.profile_id),
+            "peopleIndex": crate::tools::registry::people_entry(&s.data).is_none_or(|e| e.enabled).then(|| crate::search::people_index::alias(&s.data.profile_id)),
         })
     }
 }

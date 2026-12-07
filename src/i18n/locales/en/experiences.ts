@@ -31,6 +31,16 @@ export const experiences: Messages["experiences"] = {
     added: "Recently added",
     longest: "Longest",
   },
+  models: {
+    title: "Speech models for experiences",
+    body: (size: string) =>
+      `To transcribe your recordings, Whisper, and to find the spoken parts and tell speakers apart, Silero VAD and CAM++ (${size} in total) are downloaded once. If you skip this, they download on their own when your first recording is processed.`,
+    speed: (value: string) => `${value}/s`,
+    downloading: "Downloading",
+    connecting: "Connecting…",
+    resume: "Resume download",
+    download: "Download models",
+  },
   page: {
     title: "Experiences",
     description: "Conversations from your everyday life, just as they happened. Import your recordings and transcripts.",
@@ -98,6 +108,7 @@ export const experiences: Messages["experiences"] = {
     rememberKnown: (name: string) => `${name} is already recognized by voice; this recording will be added to their voiceprint.`,
     rememberHint: "This person will be recognized by voice automatically in future experiences, and past ones will be checked too.",
     thisIsMe: "This is my voice",
+    clearName: "Remove the name",
   },
   speakers: {
     title: "Speakers",

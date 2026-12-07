@@ -218,7 +218,8 @@ pub async fn create_voice_clone_from_entry(state: State<'_, AppState>, kind: Str
             let conn = tenant.conn()?;
             match kind.as_str() {
                 "answer" => db::get_answer(&conn, &key)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.recording.not_found")))?.audio_file,
-                _ => memory::get_memory(&conn, &key)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.memory.not_found")))?.audio_file,
+                "memory" => memory::get_entry(&conn, crate::memory::Book::Memories, &key)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.memory.not_found")))?.audio_file,
+                _ => return Err(AppError::Validation(crate::t!("core.commands.voice.invalid_source"))),
             }
         }
         .ok_or_else(|| AppError::Validation(crate::t!("core.commands.recording.no_audio")))?;

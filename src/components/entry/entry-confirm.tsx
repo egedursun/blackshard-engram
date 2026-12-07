@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-export type ConfirmKind = "rerecord" | "transcribe" | "removeAudio" | "deleteEntry" | "discardText";
+export type ConfirmKind = "rerecord" | "importAudio" | "transcribe" | "removeAudio" | "deleteEntry" | "discardText";
 
 interface Context {
   hasText: boolean;
@@ -31,6 +31,13 @@ function copy(kind: ConfirmKind, ctx: Context): { title: string; body: string; a
         title: c.rerecordTitle,
         body: ctx.hasText ? (ctx.modelReady ? `${c.rerecordWithText} ${c.rerecordAutoTranscribe}` : c.rerecordWithText) : c.rerecordAudioOnly,
         action: c.rerecordAction,
+        destructive: true,
+      };
+    case "importAudio":
+      return {
+        title: c.importTitle,
+        body: ctx.hasText ? (ctx.modelReady ? `${c.rerecordWithText} ${c.rerecordAutoTranscribe}` : c.rerecordWithText) : c.rerecordAudioOnly,
+        action: c.importAction,
         destructive: true,
       };
     case "transcribe":

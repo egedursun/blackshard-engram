@@ -8,6 +8,7 @@
 |---|---|
 | `question_answers_1-1968.txt` | Written answers to all 1,968 questions of the Turkish question set · Türkçe soru setindeki 1.968 sorunun tamamına yazılı cevaplar |
 | `memories_1-1000.txt` | 1,000 memories between 1993 and 2026. Most are dated to a day; some, mostly older ones, only to a month, season, year, age or span of years · 1993 ile 2026 arasında 1.000 anı. Çoğunun günü belli; bir kısmının, çoğu eski olanların, yalnızca ayı, mevsimi, yılı, yaşı ya da yıl aralığı belli |
+| `people.json` | 15 people from her life (family, friends, former partners, colleagues) and 47 anecdotes they tell about her · Hayatından 15 kişi (aile, arkadaşlar, eski sevgililer, iş arkadaşları) ve onların onun hakkında anlattığı 47 anekdot |
 
 ## Loading · Yükleme
 
@@ -17,6 +18,7 @@ Persona yalnızca geliştirme sürümünün kendi veri klasörüne yüklenir, ku
 
 ```bash
 cd src-tauri && cargo test --lib persona_seed -- --ignored
+cd src-tauri && cargo test --lib seed_persona_001_people -- --ignored
 cd .. && npm run dev
 ```
 

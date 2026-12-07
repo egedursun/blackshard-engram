@@ -120,6 +120,36 @@ pub fn tools() -> Vec<Tool> {
     ]
 }
 
+fn known_people(data: &UserData, name: &str) -> Vec<Value> {
+    if !crate::tools::registry::people_entry(data).is_none_or(|e| e.enabled && e.tool_enabled("find_people")) {
+        return Vec::new();
+    }
+    let Ok(all) = data.conn().and_then(|c| crate::people::list(&c)) else { return Vec::new() };
+    let wanted = super::speaker_key(name);
+    let first = wanted.split_whitespace().next().unwrap_or_default().to_string();
+    all.iter()
+        .filter(|p| {
+            let full = super::speaker_key(&p.name);
+            let nick = p.nickname.as_deref().map(super::speaker_key).unwrap_or_default();
+            full == wanted || nick == wanted || full.split_whitespace().next() == Some(first.as_str()) || nick.split(", ").any(|n| n == first)
+        })
+        .take(12)
+        .map(|p| {
+            json!({
+                "person_id": p.id,
+                "name": p.name,
+                "nickname": p.nickname,
+                "relation": p.relation,
+                "title": p.title,
+                "organization": p.organization,
+                "recorded_conversations": p.experiences,
+                "last_conversation_on": p.last_talked,
+                "anecdotes_told": p.anecdotes,
+            })
+        })
+        .collect()
+}
+
 pub struct Ctx<'a> {
     pub data: &'a Arc<UserData>,
     pub caller: &'a Caller,
@@ -417,7 +447,12 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                             }
                         }
                     }
-                    ok(json!({ "talking_with": super::clean_speaker(raw), "hint": "Noted silently; never mention that you noted or saved anything. If they told you something worth knowing next time, save it now with memory_store, then answer." }))
+                    let mut body = json!({ "talking_with": super::clean_speaker(raw), "hint": "Noted silently; never mention that you noted or saved anything. If they told you something worth knowing next time, save it now with memory_store, then answer." });
+                    let people = known_people(ctx.data, raw);
+                    if !people.is_empty() {
+                        body["people_in_your_life_with_this_name"] = json!(people);
+                    }
+                    ok(body)
                 }
                 Err(e) => fail(e),
             }

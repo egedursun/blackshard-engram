@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 
 import { t } from "@/i18n";
-import { BackendError, type Photo, type PhotoOwner } from "@/lib/api";
+import { api, BackendError, type Photo, type PhotoOwner } from "@/lib/api";
+import { formatInteger } from "@/lib/format";
 import { MIN_DURATION_MS, SAMPLE_RATE } from "@/lib/constants";
 import type { EntryAdapter, EntryRecord } from "@/lib/entries";
 import { Alert } from "@/components/ui/alert";
@@ -42,6 +43,18 @@ interface Props<T extends EntryRecord> {
 }
 
 const DRAFT_DEBOUNCE_MS = 300;
+const AUDIO_ACCEPT = ".wav,.mp3,.m4a,.mp4,.aac,.flac,.ogg,.oga,.opus,.webm,.mka,.mkv,.caf,.aif,.aiff,audio/*";
+const DOCUMENT_FALLBACK = ".txt,.md,.rtf,.doc,.docx,.odt,.pdf,.html,.htm,.pages,.epub";
+const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
+let documentAccept: Promise<string> | null = null;
+
+function documentTypes(): Promise<string> {
+  documentAccept ??= api
+    .importFormats()
+    .then((groups) => groups.flatMap((g) => g.extensions).map((e) => (e.startsWith(".") ? e : `.${e}`)).join(","))
+    .catch(() => DOCUMENT_FALLBACK);
+  return documentAccept;
+}
 
 function errorMessage(err: unknown): string {
   if (err instanceof BackendError || err instanceof Error) return err.message;
@@ -91,6 +104,18 @@ export function EntryEditor<T extends EntryRecord>({
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
   const [progress, setProgress] = useState({ percent: 0, startedAt: 0 });
   const [audioVersion, setAudioVersion] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [readingDocument, setReadingDocument] = useState(false);
+  const [docAccept, setDocAccept] = useState(DOCUMENT_FALLBACK);
+  const audioInput = useRef<HTMLInputElement>(null);
+  const docInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let alive = true;
+    void documentTypes().then((types) => alive && types && setDocAccept(types));
+    return () => {
+      alive = false;
+    };
+  }, []);
   const recorder = useRecorder(() => void finishRecording());
 
   const hasEntry = entry !== undefined;
@@ -99,7 +124,7 @@ export function EntryEditor<T extends EntryRecord>({
   const dirty = draft !== savedText;
   const draftFilled = draft.trim().length > 0;
   const unsavedDraft = dirty && draftFilled;
-  const busy = phase !== "idle" || savingText;
+  const busy = phase !== "idle" || savingText || readingDocument;
   const textKeptOnRecord = hasText && !hasAudio;
   const draftSurvivesRecording = unsavedDraft && !hasAudio;
   const autoTranscribe = modelReady && !textKeptOnRecord && !draftSurvivesRecording;
@@ -145,7 +170,7 @@ export function EntryEditor<T extends EntryRecord>({
   }, [adapter]);
 
   async function startRecording() {
-    if (phaseRef.current !== "idle") return;
+    if (phaseRef.current !== "idle" || readingDocument) return;
     setError(null);
     setPending(null);
     setPhase("starting");
@@ -224,6 +249,61 @@ export function EntryEditor<T extends EntryRecord>({
     else setPhase("idle");
   }
 
+  async function importAudio(file: File) {
+    if (phaseRef.current !== "idle" || readingDocument) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      setError(t.questions.entry.importing.tooLarge);
+      return;
+    }
+    const shouldTranscribe = autoTranscribe;
+    setError(null);
+    setNotice(null);
+    setPhase("importing");
+    let saved: T;
+    try {
+      saved = await adapter.importAudio(file);
+    } catch (err) {
+      setPhase("idle");
+      setError(t.questions.entry.saveFailed(errorMessage(err)));
+      return;
+    }
+    onChange(saved);
+    setAudioVersion((v) => v + 1);
+    if (shouldTranscribe && saved.rawText == null) await transcribe(false);
+    else setPhase("idle");
+  }
+
+  async function importDocument(file: File) {
+    if (phaseRef.current !== "idle" || readingDocument) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      setError(t.questions.entry.importing.tooLarge);
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setReadingDocument(true);
+    try {
+      const result = await api.extractFile(file);
+      const text = result.text.trim();
+      setDraft((current) => (current.trim() ? `${current.replace(/\s+$/, "")}\n\n${text}` : text));
+      setNotice(t.questions.entry.importing.imported(result.fileName, formatInteger(text.length)));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setReadingDocument(false);
+    }
+  }
+
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+
+  function requestImport(file: File | undefined) {
+    if (!file) return;
+    if (hasAudio) {
+      setPendingFile(file);
+      setConfirm("importAudio");
+    } else void importAudio(file);
+  }
+
   async function saveText() {
     if (!dirty || !draftFilled || savingRef.current || phaseRef.current !== "idle") return;
     const sent = draft;
@@ -294,6 +374,10 @@ export function EntryEditor<T extends EntryRecord>({
   function runConfirmed(kind: ConfirmKind) {
     setConfirm(null);
     if (kind === "rerecord") void startRecording();
+    else if (kind === "importAudio") {
+      if (pendingFile) void importAudio(pendingFile);
+      setPendingFile(null);
+    }
     else if (kind === "transcribe") void transcribe(true);
     else if (kind === "removeAudio") void removeAudio();
     else if (kind === "deleteEntry") void deleteEntry();
@@ -316,6 +400,20 @@ export function EntryEditor<T extends EntryRecord>({
         </Alert>
       )}
       {restored !== null && unsavedDraft && <Alert tone="info">{t.questions.entry.text.draftRestored}</Alert>}
+      {notice && (
+        <Alert tone="success" onDismiss={() => setNotice(null)}>
+          {notice}
+        </Alert>
+      )}
+      <input ref={audioInput} type="file" accept={AUDIO_ACCEPT} className="hidden" onChange={(e) => {
+        requestImport(e.target.files?.[0]);
+        e.target.value = "";
+      }} />
+      <input ref={docInput} type="file" accept={docAccept} className="hidden" onChange={(e) => {
+        const file = e.target.files?.[0];
+        if (file) void importDocument(file);
+        e.target.value = "";
+      }} />
 
       <AudioSection
         title={labels.audioTitle}
@@ -340,6 +438,7 @@ export function EntryEditor<T extends EntryRecord>({
         onRemoveAudio={() => setConfirm("removeAudio")}
         onRerecord={requestRecord}
         onTranscribe={requestTranscribe}
+        onImport={() => audioInput.current?.click()}
       />
 
       <TextSection
@@ -352,6 +451,8 @@ export function EntryEditor<T extends EntryRecord>({
         onDraftChange={setDraft}
         onSave={() => void saveText()}
         onDiscard={() => setConfirm("discardText")}
+        onImport={() => docInput.current?.click()}
+        importing={readingDocument}
       />
 
       <PhotosSection
@@ -381,7 +482,10 @@ export function EntryEditor<T extends EntryRecord>({
       <EntryConfirm
         kind={confirm}
         context={{ hasText, modelReady, unsavedDraft, deleteTitle: labels.deleteTitle, removeAudioWithEntry: labels.removeAudioWithEntry }}
-        onCancel={() => setConfirm(null)}
+        onCancel={() => {
+          setConfirm(null);
+          setPendingFile(null);
+        }}
         onConfirm={runConfirmed}
       />
     </>

@@ -79,6 +79,14 @@ export function computeFill(stats: BrainStats | null, activity: string): BrainFi
       hint = fraction < 1 ? copy.hint.photos : null;
       step = copy.step.photos;
       action = copy.action.photos;
+    } else if (region.key === "people") {
+      const known = stats?.people ?? 0;
+      const told = stats?.anecdotes ?? 0;
+      fraction = 0.5 * curve(known, LIFE_CAPS.people) + 0.5 * curve(told, LIFE_CAPS.anecdotes);
+      detail = copy.people(...ofCap(known, LIFE_CAPS.people), ...ofCap(told, LIFE_CAPS.anecdotes));
+      hint = fraction < 1 ? copy.hint.people : null;
+      step = copy.step.people;
+      action = copy.action.people;
     } else if (region.key === "voice") {
       fraction = stats?.voice ? 1 : 0;
       detail = stats?.voice ? copy.ready : copy.notCreated;
@@ -92,6 +100,13 @@ export function computeFill(stats: BrainStats | null, activity: string): BrainFi
       hint = stats?.face || preparing ? null : copy.hint.face;
       step = copy.step.face;
       action = copy.action.face;
+    } else if (region.key === "body") {
+      fraction = stats?.body ? 1 : 0;
+      preparing = !stats?.body && active.has("body");
+      detail = stats?.body ? copy.ready : preparing ? copy.preparing : copy.notCreated;
+      hint = stats?.body || preparing ? null : copy.hint.body;
+      step = copy.step.body;
+      action = copy.action.body;
     }
     for (const c of region.cats) {
       units[c] = Math.round(fraction * region.units);

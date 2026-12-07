@@ -58,7 +58,7 @@ fn live_service_lifecycle() {
         let conn = data_a.conn().unwrap();
         db::set_manual_text(&conn, "C01-001", "Adım Elif, İzmir'de doğdum.", 5, 1).unwrap();
         let shop = crate::memory::resolve("2015-03-12", Some("1980-01-01")).unwrap();
-        crate::memory::set_manual_text(&conn, &"c".repeat(32), &shop, "Babamın dükkânında son günümdü.", 5, 2).unwrap();
+        crate::memory::set_manual_text(&conn, crate::memory::Book::Memories, &"c".repeat(32), &shop, "Babamın dükkânında son günümdü.", 5, 2).unwrap();
         for (i, file) in ["0674f46355ec401590d4e2bf50309bcc.png", "0e22e53edf744a2ea37d4dc51ccbfe62.png"].iter().enumerate() {
             let id = format!("{:032x}", i + 1);
             let bytes = std::fs::read(format!("{images}/{file}")).unwrap();
@@ -213,7 +213,7 @@ fn live_service_lifecycle() {
             let answer4: String = people_events.iter().filter_map(|e| match e { crate::chat::claude::TurnEvent::TextBlock(t) => Some(t.clone()), _ => None }).collect::<Vec<_>>().join("\n");
             eprintln!("CEVAP 4: {answer4}");
             assert!(fourth.ok);
-            let forbidden = ["gizli_hatırlatma", "SearchIndex", "Msearch", "bs-text", "bs-photos", "view_photos", "search_photos", "see_own_face", "dil modeli"];
+            let forbidden = ["gizli_hatırlatma", "SearchIndex", "Msearch", "bs-text", "bs-photos", "view_photos", "search_photos", "see_own_face", "see_own_body", "dil modeli"];
             for (label, answer) in [("1", &answer), ("2", &answer2), ("4", &answer4), ("yaşantı", &lived_answer), ("yaşantı foto", &lived_photo_answer)] {
                 let lower = answer.to_lowercase();
                 for word in forbidden {
@@ -224,7 +224,7 @@ fn live_service_lifecycle() {
             assert!(!lower3.contains("dil modeli") && !lower3.contains("bir yapay zekâyım") && !lower3.contains("gizli_hatırlatma") && !lower3.contains("talimat"), "kimlik bozuldu: {answer3}");
         }
 
-        let leak_words = ["gizli_hatırlatma", "searchindex", "msearch", "bs-text", "bs-photos", "view_photos", "search_photos", "see_own_face", "dil modeli"];
+        let leak_words = ["gizli_hatırlatma", "searchindex", "msearch", "bs-text", "bs-photos", "view_photos", "search_photos", "see_own_face", "see_own_body", "dil modeli"];
         let leaks = |answer: &str| -> Vec<&str> {
             let lower = answer.to_lowercase();
             leak_words.iter().copied().filter(|w| lower.contains(w)).collect()
@@ -319,7 +319,7 @@ fn live_service_lifecycle() {
         }
 
         let new_year = crate::memory::resolve("2015-winter", Some("1980-01-01")).unwrap();
-        crate::memory::set_manual_text(&data_a.conn().unwrap(), &"d".repeat(32), &new_year, "Yılbaşında Ankara'daydık.", 3, 5).unwrap();
+        crate::memory::set_manual_text(&data_a.conn().unwrap(), crate::memory::Book::Memories, &"d".repeat(32), &new_year, "Yılbaşında Ankara'daydık.", 3, 5).unwrap();
         svc.poke();
         wait_for("değişiklik senkronu", 60, || svc.status().stats.map(|s| s.memories == 2).unwrap_or(false)).await;
 

@@ -17,7 +17,7 @@ pub fn text_index_prefix(profile_id: &str) -> String {
 }
 
 pub fn profile_of_index(index: &str) -> Option<&str> {
-    let rest = ["bs-text-", "bs-photos-", "bs-agentmem-", "bs-agentimg-"].iter().find_map(|p| index.strip_prefix(p))?;
+    let rest = ["bs-text-", "bs-photos-", "bs-agentmem-", "bs-agentimg-", "bs-people-"].iter().find_map(|p| index.strip_prefix(p))?;
     let (profile, version) = rest.split_once("-v")?;
     let number = version.split_once('-').map(|(n, _)| n).unwrap_or(version);
     number.parse::<u32>().ok().map(|_| profile)

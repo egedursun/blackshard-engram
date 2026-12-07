@@ -43,6 +43,11 @@ pub fn download_stop(state: State<'_, AppState>, kind: String, discard: bool) ->
         "speech" => (inner.downloading.load(Ordering::SeqCst), &inner.speech_transfer, Box::new(|| model::discard_partial(&inner.models_dir))),
         "voice" => (inner.voice_downloading.load(Ordering::SeqCst), &inner.voice_transfer, Box::new(|| crate::voice::discard_partial(&inner.models_dir))),
         "face" => (inner.face_installing.load(Ordering::SeqCst), &inner.face_transfer, Box::new(|| crate::face::discard_partial(&inner.models_dir))),
+        "body" => (inner.body_installing.load(Ordering::SeqCst), &inner.body_transfer, Box::new(|| crate::body::discard_partial(&inner.models_dir))),
+        "vision" => {
+            inner.search.stop_vision(discard);
+            return Ok(());
+        }
         _ => return Err(AppError::Validation(crate::t!("core.fetch.unknown_download"))),
     };
     if running {

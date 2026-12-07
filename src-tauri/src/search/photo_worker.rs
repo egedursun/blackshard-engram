@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::{backoff, indexer, photos, Phase, PhotoPhase, PhotoProgress, Service};
@@ -95,26 +95,18 @@ impl Service {
             return Ok(());
         }
         if !crate::vision::installed(&layout) {
-            self.update_photos(|p| {
-                p.phase = PhotoPhase::Installing;
-                p.total_bytes = crate::vision::total_bytes();
-                p.downloaded_bytes = crate::vision::downloaded_bytes(&layout);
-                p.error = None;
-            });
-            let last = Mutex::new(Instant::now() - Duration::from_secs(1));
-            let report = |_stage: &str, done: u64, total: u64| {
-                let Ok(mut at) = last.lock() else { return };
-                if done != total && at.elapsed() < Duration::from_millis(250) {
-                    return;
-                }
-                *at = Instant::now();
-                drop(at);
+            if self.vision_paused() {
+                let stats = self.sync_images(client, data).await?;
                 self.update_photos(|p| {
-                    p.downloaded_bytes = done;
-                    p.total_bytes = total;
+                    p.phase = PhotoPhase::Idle;
+                    p.stats = Some(stats);
                 });
-            };
-            crate::vision::install(&layout, &report).await?;
+                return Ok(());
+            }
+            match self.install_vision().await {
+                Err(AppError::Cancelled(_)) => return Ok(()),
+                other => other?,
+            }
             if !keep_going() {
                 return Ok(());
             }

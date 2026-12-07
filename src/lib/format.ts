@@ -51,6 +51,10 @@ export function formatSpeed(audioMs: number, processingMs: number): string {
   return `${decimal().format(audioMs / processingMs)}×`;
 }
 
+export function formatDecimal(n: number): string {
+  return decimal().format(n);
+}
+
 export function formatInteger(n: number): string {
   return integer().format(n);
 }

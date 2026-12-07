@@ -2,6 +2,9 @@ mod audio;
 mod commands;
 mod db;
 mod memory;
+mod people;
+mod external;
+mod vcard;
 mod error;
 mod photo;
 mod profile_photo;
@@ -15,6 +18,8 @@ mod extract;
 mod voice;
 mod tts_engine;
 mod face;
+mod body;
+mod pyengine;
 mod search;
 mod fetch;
 mod procs;
@@ -73,6 +78,7 @@ pub fn run() {
             state.summaries.start(app.handle().clone());
             state.triggers.start(app.handle().clone());
             app.manage(state);
+            external::watch(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -89,6 +95,17 @@ pub fn run() {
             commands::speech::model_status,
             commands::speech::download_model,
             commands::speech::download_stop,
+            commands::search::vision_status,
+            commands::search::vision_install,
+            commands::body::body_status,
+            commands::body::body_install,
+            commands::body::body_photos,
+            commands::body::save_body_photo,
+            commands::body::delete_body_photo,
+            commands::body::get_body_clone,
+            commands::body::create_body_clone,
+            commands::body::delete_body_clone,
+            commands::body::cancel_body,
             commands::speech::transcribe_clip,
             commands::answers::list_answers,
             commands::answers::save_recording,
@@ -109,6 +126,28 @@ pub fn run() {
             commands::memories::memory_delete,
             commands::memories::memory_recording_file,
             commands::memories::memory_recording_peaks,
+            commands::memories::memory_import_audio,
+            commands::memories::list_anecdotes,
+            commands::memories::anecdote_save_recording,
+            commands::memories::anecdote_import_audio,
+            commands::memories::anecdote_transcribe,
+            commands::memories::anecdote_save_edit,
+            commands::memories::anecdote_save_text,
+            commands::memories::anecdote_set_when,
+            commands::memories::anecdote_set_teller,
+            commands::memories::anecdote_remove_audio,
+            commands::memories::anecdote_delete,
+            commands::memories::anecdote_recording_file,
+            commands::memories::anecdote_recording_peaks,
+            commands::answers::import_answer_audio,
+            commands::people::people_all,
+            commands::people::person_create,
+            commands::people::person_update,
+            commands::people::person_delete,
+            commands::people::person_set_photo,
+            commands::people::vcard_read,
+            commands::people::vcard_import,
+            commands::people::vcard_discard,
             commands::photos::list_photos,
             commands::photos::save_photo,
             commands::photos::update_photo_caption,
@@ -281,6 +320,7 @@ pub fn run() {
                 if let Some(state) = app.try_state::<AppState>() {
                     state.voice_engine.shutdown();
                     state.face_engine.shutdown();
+                    state.body_engine.shutdown();
                     state.engrave.stop();
                     state.chat.stop_all();
                     state.chat.claude_login.cancel();

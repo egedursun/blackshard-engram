@@ -30,7 +30,7 @@ pub fn collect(conn: &Connection) -> AppResult<Vec<(String, Vec<String>)>> {
             out.push((format!("answer:{}", row.question_id), vec![body]));
         }
     }
-    for row in crate::memory::list_memories(conn)? {
+    for row in crate::memory::list_entries(conn, crate::memory::Book::Memories)? {
         let body = text(row.edited_text.as_deref(), row.raw_text.as_deref());
         if !body.is_empty() {
             out.push((format!("memory:{}", row.id), vec![row.date_spec.clone(), body]));
@@ -57,6 +57,23 @@ pub fn collect(conn: &Connection) -> AppResult<Vec<(String, Vec<String>)>> {
     for row in rows {
         let (id, occurred_on, start, updated, words, speakers) = row?;
         out.push((format!("experience:{id}"), vec![occurred_on, start, updated.to_string(), words.to_string(), speakers]));
+    }
+    let people_on = crate::tools::registry::people_enabled_in(conn);
+    let tellers = crate::people::tellers(conn)?;
+    for row in crate::memory::list_entries(conn, crate::memory::Book::Anecdotes)?.into_iter().filter(|_| people_on) {
+        let body = text(row.edited_text.as_deref(), row.raw_text.as_deref());
+        if !body.is_empty() {
+            let teller = tellers.get(&row.id).map(|t| t.name.clone()).unwrap_or_default();
+            out.push((format!("anecdote:{}", row.id), vec![row.date_spec.clone(), teller, body]));
+        }
+    }
+    let blank = |v: &Option<String>| v.as_deref().is_none_or(|t| t.trim().is_empty());
+    for p in crate::people::list(conn)?.into_iter().filter(|_| people_on).filter(|p| !(blank(&p.relation) && blank(&p.description) && blank(&p.nickname) && p.anecdotes == 0 && p.experiences == 0)) {
+        let dates = p.dates.iter().map(crate::search::people_index::date_text).collect::<Vec<_>>().join("|");
+        out.push((
+            format!("person:{}", p.id),
+            vec![p.name.clone(), p.nickname.clone().unwrap_or_default(), p.relation.clone().unwrap_or_default(), p.title.clone().unwrap_or_default(), p.organization.clone().unwrap_or_default(), p.description.clone().unwrap_or_default(), dates],
+        ));
     }
     for row in crate::db::list_photos(conn)? {
         out.push((format!("photo:{}", row.id), vec![row.owner_kind.clone(), row.owner_key.clone(), row.caption.as_deref().unwrap_or("").trim().to_string(), row.taken_on.clone().unwrap_or_default()]));
@@ -117,13 +134,24 @@ mod tests {
             "c".repeat(32)
         ))
         .unwrap();
+        conn.execute_batch(&format!(
+            "INSERT INTO people (id, name, relation, source, created_at, updated_at) VALUES ('{person}', 'Cem', 'arkadaşım', 'manual', 1, 1);
+             INSERT INTO people (id, name, source, created_at, updated_at) VALUES ('{}', 'Rehberdeki biri', 'vcard', 1, 1);",
+            "d".repeat(32)
+        ))
+        .unwrap();
         let first = snapshot(&conn).unwrap();
+        assert_eq!(first.keys().filter(|k| k.starts_with("person:")).count(), 1, "a bare contact says nothing about the person and does not make the identity card stale");
+        let entries = serde_json::json!([{ "id": "people", "enabled": false }]);
+        crate::db::set_setting(&conn, crate::tools::registry::SETTING, &entries.to_string()).unwrap();
+        assert!(collect(&conn).unwrap().iter().all(|(k, _)| !k.starts_with("person:")), "with People off the identity card does not count people it cannot see");
+        conn.execute("DELETE FROM settings WHERE key = ?1", [crate::tools::registry::SETTING]).unwrap();
         assert_eq!(first.keys().filter(|k| k.starts_with("experience:")).count(), 1, "only finished conversations count");
-        conn.execute_batch(&format!("INSERT INTO people (id, name, created_at, updated_at) VALUES ('{person}', 'Cem', 1, 1); UPDATE experience_speakers SET person_id = '{person}' WHERE speaker = 'S2';")).unwrap();
+        conn.execute_batch(&format!("UPDATE experience_speakers SET person_id = '{person}' WHERE speaker = 'S2';")).unwrap();
         let named = snapshot(&conn).unwrap();
         assert_eq!(changes(&first, &named), 1);
         conn.execute("UPDATE people SET name = 'Cem Baran' WHERE id = ?1", [&person]).unwrap();
-        assert_eq!(changes(&named, &snapshot(&conn).unwrap()), 1);
+        assert_eq!(changes(&named, &snapshot(&conn).unwrap()), 2, "the person's card and the conversation that names them");
         drop(conn);
         let _ = std::fs::remove_dir_all(dir);
     }

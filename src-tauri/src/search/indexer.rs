@@ -101,7 +101,7 @@ pub fn collect(data: &UserData, lang: Lang) -> AppResult<Vec<Record>> {
         meta.insert("updated_at".into(), json!(row.updated_at));
         out.push(finish(lang, "answer", row.question_id.clone(), meta, text));
     }
-    for row in crate::memory::list_memories(&conn)? {
+    for row in crate::memory::list_entries(&conn, crate::memory::Book::Memories)? {
         let text = row.edited_text.as_deref().or(row.raw_text.as_deref()).unwrap_or("").trim().to_string();
         if text.is_empty() {
             continue;
@@ -413,7 +413,8 @@ pub async fn sync(client: &Client, data: &Arc<UserData>, progress: &(dyn Fn(usiz
             "answer" => stats.answers += 1,
             "memory" => stats.memories += 1,
             "experience" => stats.experiences += 1,
-            _ => stats.writings += 1,
+            "writing" => stats.writings += 1,
+            other => return Err(AppError::Internal(format!("unknown record kind {other}"))),
         }
         let previous = state.get(&record.key).map(|p| (p.content_hash == record.hash, p.chunk_count as usize));
         if let Some((true, count)) = previous {

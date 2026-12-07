@@ -30,35 +30,35 @@ struct Asset {
 static MODELS: [Asset; 5] = [
     Asset {
         id: "qwen3-vl-2b-q4km",
-        url: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/Qwen3VL-2B-Instruct-Q4_K_M.gguf",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/qwen3-vl/Qwen3VL-2B-Instruct-Q4_K_M.gguf",
         bytes: 1_107_409_952,
         sha256: "089d75c52f4b7ffc56ba998ffc50aae89fcafc755f9e7208aacca281dca6c2ae",
         place: Place::File("caption/model.gguf"),
     },
     Asset {
         id: "qwen3-vl-2b-mmproj-q8",
-        url: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/qwen3-vl/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf",
         bytes: 445_053_216,
         sha256: "f9a68fabba69c3b81e153367b2c7521030b0fa8bb0de400c9599c8e6725f9c82",
         place: Place::File("caption/mmproj.gguf"),
     },
     Asset {
         id: "siglip2-vision-fp32",
-        url: "https://huggingface.co/onnx-community/siglip2-base-patch16-256-ONNX/resolve/d1114256522a37ffa257a0a58017348ab0058db2/onnx/vision_model.onnx",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/siglip2/vision_model.onnx",
         bytes: 371_992_072,
         sha256: "f5cb16728a704703f05516ded628397e11dbca4de2eb5db04b0c0bcee988aa7a",
         place: Place::File("embed/vision.onnx"),
     },
     Asset {
         id: "siglip2-text-fp16",
-        url: "https://huggingface.co/onnx-community/siglip2-base-patch16-256-ONNX/resolve/d1114256522a37ffa257a0a58017348ab0058db2/onnx/text_model_fp16.onnx",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/siglip2/text_model_fp16.onnx",
         bytes: 564_862_230,
         sha256: "80954edffdc689599e5d5bc6a1738380bc9e8139a18e5c8892485f248b6b4890",
         place: Place::File("embed/text.onnx"),
     },
     Asset {
         id: "siglip2-tokenizer",
-        url: "https://huggingface.co/onnx-community/siglip2-base-patch16-256-ONNX/resolve/d1114256522a37ffa257a0a58017348ab0058db2/tokenizer.json",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/siglip2/tokenizer.json",
         bytes: 34_363_039,
         sha256: "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322",
         place: Place::File("embed/tokenizer.json"),
@@ -189,29 +189,82 @@ pub fn total_bytes() -> u64 {
     assets().map(|a| a.bytes).sum()
 }
 
+fn downloads(layout: &Layout) -> PathBuf {
+    layout.root.join("downloads")
+}
+
 pub fn downloaded_bytes(layout: &Layout) -> u64 {
-    assets().filter(|a| layout.done(a.id)).map(|a| a.bytes).sum()
+    let dir = downloads(layout);
+    assets()
+        .map(|a| {
+            if layout.done(a.id) || fs::metadata(dir.join(format!("{}.bin", a.id))).map(|m| m.len() == a.bytes).unwrap_or(false) {
+                a.bytes
+            } else {
+                crate::fetch::partial_len(&dir, a.id).min(a.bytes)
+            }
+        })
+        .sum()
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub supported: bool,
+    pub ready: bool,
+    pub downloaded_bytes: u64,
+    pub expected_bytes: u64,
+    pub downloading: bool,
+    pub paused: bool,
+    pub required_bytes: u64,
+    pub free_bytes: Option<u64>,
+}
+
+pub fn status(layout: &Layout, downloading: bool, paused: bool) -> Status {
+    let expected = total_bytes();
+    let downloaded = downloaded_bytes(layout).min(expected);
+    Status {
+        supported: supported(),
+        ready: installed(layout),
+        downloaded_bytes: downloaded,
+        expected_bytes: expected,
+        downloading,
+        paused,
+        required_bytes: expected - downloaded,
+        free_bytes: crate::fetch::free_space(&layout.root),
+    }
+}
+
+pub fn discard_partial(layout: &Layout) {
+    let _ = fs::remove_dir_all(downloads(layout));
+    if let Ok(entries) = fs::read_dir(&layout.root) {
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().starts_with("staging-") {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
+    }
 }
 
 pub fn installed(layout: &Layout) -> bool {
     supported() && assets().all(|a| layout.done(a.id))
 }
 
-pub async fn install(layout: &Layout, progress: &(dyn Fn(&str, u64, u64) + Sync)) -> AppResult<()> {
+pub async fn install(layout: &Layout, progress: &(dyn Fn(&str, u64, u64) + Sync), transfer: Option<&crate::fetch::Transfer>) -> AppResult<()> {
     if !supported() {
         return Err(AppError::Model(crate::t!("core.vision.unsupported_os")));
     }
     fs::create_dir_all(&layout.root)?;
+    crate::fetch::ensure_space(&layout.root, total_bytes().saturating_sub(downloaded_bytes(layout)))?;
     let client = crate::fetch::client()?;
     let total = total_bytes();
-    let downloads = layout.root.join("downloads");
+    let downloads = downloads(layout);
     for asset in assets() {
         if layout.done(asset.id) {
             continue;
         }
-        let base = downloaded_bytes(layout);
+        let base: u64 = assets().filter(|a| layout.done(a.id)).map(|a| a.bytes).sum();
         let report = |received: u64| progress("download", base + received.min(asset.bytes), total);
-        let archive = crate::fetch::download(&client, asset.url, asset.bytes, asset.sha256, &downloads, asset.id, &report)
+        let archive = crate::fetch::download_controlled(&client, asset.url, asset.bytes, asset.sha256, &downloads, asset.id, &report, transfer)
             .await
             .map_err(|e| match e {
                 AppError::Validation(_) => AppError::Model(crate::t!("core.vision.verify_failed")),

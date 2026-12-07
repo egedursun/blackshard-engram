@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- People: a new page in the Engram group, between Experiences and Writings, keeps everyone in your life in one place: people you add, import from a vCard contacts file or named in your conversations. Each person has a nickname, who they are to you in your own words, their work, a description, any number of important days, phone numbers, e-mail addresses, addresses and a photo. Importing contacts lets you choose who to add, with search, filters, sorting and select all; someone who is already there only gets their empty details filled in, unless you choose to add the card as a new person, and the same contact twice in one file becomes one person. The Overview has a People card with coming important days and the latest anecdotes, the Gallery a People tab, and the brain a new People region.
+- Anecdotes: what the people close to you remember about you, recorded as they tell it, uploaded from a voice message or typed, and dated like a memory. They are kept apart from your own memories so that your clone knows them as someone else's view of you. Add one from the People page, from a person's card or from any person in the list.
+- Your clone can look people up with `find_people` and read everything about one person with `read_person`, in the app, for helpers, over MCP and through the OpenAI-compatible API. When someone tells it their name, it also sees the people in your life with that name and what tells them apart. A new **People** group in Chat settings → Tools turns all of this off at once, including the people index and the photos of people and anecdotes.
+- Answers, memories and anecdotes accept an audio file, such as a voice message, in place of a recording (it is kept and transcribed), and can take their text from a Word, PDF or other document.
+- The clone can look at its whole body with `see_own_body`, choosing one of the eight sides its body clone was photographed from, so it can talk about its build, height and posture. The answer carries the height and weight you entered. It works in the app, for helpers, over MCP and through the OpenAI-compatible API.
+- Body clone: a new Body page, right under Face, builds a rigged, textured 3D body from eight photos taken from eight sides. Each photo slot shows the A-pose to stand in from that side, the photos are kept with your engram, and the body is scaled to the height you enter (weight is optional and stored for information only). The model can be turned and zoomed in the app, fills the body area of your clone's brain, and appears on the Overview with its own card and in the Models list. Everything runs on your computer; see [Body clone](docs/en/ai-pipeline.md#body-clone).
+- The Gallery shows a banner to download the photo analysis models ahead of time, and the Experiences page one for the speech models that transcribe recordings and tell speakers apart. Both downloads can be paused, resumed and cancelled like the voice and face models, and they still start on their own when they are first needed.
+- A Models card near the bottom of the Overview lists every model the app runs on this computer, whether it is ready, downloading or paused, and how much disk it uses; each row opens the page where it is installed.
+
+### Fixed
+
+- Creating the first face clone no longer downloads a 1.2 GB DINOv2 file from the internet behind the scenes. The face model's own weights already replace it, so the clone is unchanged, and the face clone now works fully offline once it is installed.
+- Searching photos by meaning no longer waits forever when the photo analysis models are missing; the search now starts their download and reports its progress.
+
+### Changed
+
+- Speakers in Experiences are named by picking from your people or adding someone new; a name can still be used for that conversation alone without adding a person, or removed again. Two people with the same name stay two people, and a transcript that names one of them is not linked to either until you pick.
+- Only the Engram group of the sidebar scrolls when the window is short, with a soft fade and an arrow at the edge that has more; Chat and the other pages above it always stay in reach.
+- The brain's Relationships region gives its anterior islands (the temporal poles and the inferior frontal gyrus) to the new People region; no other region changes.
+
+- The photo tools (searching and looking at your photos, your face and your body) now form their own **Photos and appearance** group in Chat settings → Tools. It is on by default; turned off, as a group or one tool at a time, the tools disappear from every chat model, helper, the MCP server and the OpenAI-compatible API, and the clone's instructions stop mentioning them. With a cloud chat model this keeps your photos from being sent to the provider.
+- The sidebar no longer lists Account separately: the profile picture at its bottom opens the account page, as it already did, and is highlighted while that page is open.
+- Models now download from BlackShard's own copy on Hugging Face ([egedursun/blackshard-models](https://huggingface.co/egedursun/blackshard-models)), so speech, photo, voice and face features keep installing if an original source goes offline. The files are unchanged, so models you already have are not downloaded again.
+- Chats your digital clone started on its own carry a small pink orb before their title in the chat list, so you can tell them apart from the ones you started.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

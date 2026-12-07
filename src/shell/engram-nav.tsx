@@ -1,13 +1,14 @@
-import type { ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { t } from "@/i18n";
 import { useBrain } from "@/brain/brain-provider";
 import type { RegionKey } from "@/brain/catalog";
 import { cn } from "@/lib/utils";
 
-export type EngramPage = "questions" | "memories" | "experiences" | "writings" | "gallery" | "voice" | "face";
+export type EngramPage = "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body";
 
-const REGION_OF: Record<Exclude<EngramPage, "questions">, RegionKey> = { memories: "memories", experiences: "experiences", writings: "writings", gallery: "photos", voice: "voice", face: "face" };
+const REGION_OF: Record<Exclude<EngramPage, "questions">, RegionKey> = { memories: "memories", experiences: "experiences", people: "people", writings: "writings", gallery: "photos", voice: "voice", face: "face", body: "body" };
 
 export function useEngramProgress(): { overall: number; pages: Record<EngramPage, number>; loaded: boolean } {
   const { fill, loaded } = useBrain();
@@ -22,10 +23,12 @@ export function useEngramProgress(): { overall: number; pages: Record<EngramPage
       questions: units ? answered / units : 0,
       memories: of(REGION_OF.memories),
       experiences: of(REGION_OF.experiences),
+      people: of(REGION_OF.people),
       writings: of(REGION_OF.writings),
       gallery: of(REGION_OF.gallery),
       voice: of(REGION_OF.voice),
       face: of(REGION_OF.face),
+      body: of(REGION_OF.body),
     },
   };
 }
@@ -42,22 +45,95 @@ export function ProgressRing({ value }: { value: number }) {
   );
 }
 
-export function EngramGroup({ onOpen, disabled, children }: { onOpen: () => void; disabled?: boolean; children: (progress: Record<EngramPage, number>) => ReactNode }) {
+function useEdges(ref: React.RefObject<HTMLUListElement | null>) {
+  const [edges, setEdges] = useState({ up: false, down: false });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const up = el.scrollTop > 2;
+      const down = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+      setEdges((prev) => (prev.up === up && prev.down === down ? prev : { up, down }));
+    };
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    for (const child of Array.from(el.children)) observer.observe(child);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, [ref]);
+  return edges;
+}
+
+function EdgeButton({ direction, visible, label, onClick }: { direction: "up" | "down"; visible: boolean; label: string; onClick: () => void }) {
+  const Icon = direction === "up" ? ChevronUp : ChevronDown;
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden={!visible}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={cn(
+        "absolute left-1/2 z-10 grid h-4 w-8 -translate-x-1/2 cursor-pointer place-items-center rounded-full bg-card/90 text-brand-lavender ring-1 ring-inset ring-brand-violet/25 backdrop-blur transition-all duration-200 hover:bg-brand-violet/20 hover:text-foreground",
+        direction === "up" ? "top-0.5" : "bottom-0.5",
+        visible ? "opacity-100" : "pointer-events-none opacity-0",
+      )}
+    >
+      <Icon className={cn("size-3", direction === "down" && visible && "animate-nudge motion-reduce:animate-none")} strokeWidth={2.5} />
+    </button>
+  );
+}
+
+const FADE: Record<string, string> = {
+  none: "",
+  up: "[mask-image:linear-gradient(to_bottom,transparent,black_28px)]",
+  down: "[mask-image:linear-gradient(to_top,transparent,black_28px)]",
+  both: "[mask-image:linear-gradient(to_bottom,transparent,black_28px,black_calc(100%-28px),transparent)]",
+};
+
+export function EngramGroup({ onOpen, disabled, activeKey, children }: { onOpen: () => void; disabled?: boolean; activeKey?: string; children: (progress: Record<EngramPage, number>) => ReactNode }) {
   const L = t.shell.engram;
   const { pages } = useEngramProgress();
+  const listRef = useRef<HTMLUListElement>(null);
+  const edges = useEdges(listRef);
+  const fade = edges.up && edges.down ? "both" : edges.up ? "up" : edges.down ? "down" : "none";
+
+  useEffect(() => {
+    const el = listRef.current;
+    const active = el?.querySelector<HTMLElement>("[aria-current=page]");
+    if (!el || !active) return;
+    const top = active.offsetTop - el.offsetTop;
+    if (top < el.scrollTop + 8 || top + active.offsetHeight > el.scrollTop + el.clientHeight - 8) {
+      el.scrollTo({ top: Math.max(0, top - el.clientHeight / 2 + active.offsetHeight / 2), behavior: "smooth" });
+    }
+  }, [activeKey]);
+
+  const step = (sign: number) => listRef.current?.scrollBy({ top: sign * Math.max(64, (listRef.current?.clientHeight ?? 0) * 0.6), behavior: "smooth" });
+
   return (
-    <li className="my-1 w-full [@media(max-height:820px)]:my-0">
-      <div className="rounded-2xl bg-brand-violet/[0.06] pb-1.5 ring-1 ring-inset ring-brand-violet/20">
+    <li className="my-1 flex min-h-0 w-full flex-col [@media(max-height:820px)]:my-0">
+      <div className="flex min-h-0 flex-col rounded-2xl bg-brand-violet/[0.06] pb-1.5 ring-1 ring-inset ring-brand-violet/20">
         <button
           type="button"
           onClick={onOpen}
           disabled={disabled}
           title={L.hint}
-          className="flex w-full cursor-pointer items-center justify-center rounded-t-2xl px-1.5 pt-2.5 pb-1.5 outline-none transition-colors hover:bg-brand-violet/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 [@media(max-height:820px)]:pt-1.5 [@media(max-height:820px)]:pb-1"
+          className="flex w-full shrink-0 cursor-pointer items-center justify-center rounded-t-2xl px-1.5 pt-2.5 pb-1.5 outline-none transition-colors hover:bg-brand-violet/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 [@media(max-height:820px)]:pt-1.5 [@media(max-height:820px)]:pb-1"
         >
           <span className="text-[11px] leading-none font-semibold text-brand-lavender">{L.label}</span>
         </button>
-        <ul className="flex flex-col gap-1 px-1 [@media(max-height:820px)]:gap-0">{children(pages)}</ul>
+        <div className="relative flex min-h-0 flex-col">
+          <EdgeButton direction="up" visible={edges.up} label={L.scrollUp} onClick={() => step(-1)} />
+          <ul ref={listRef} className={cn("flex min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [@media(max-height:820px)]:gap-0", FADE[fade])}>
+            {children(pages)}
+          </ul>
+          <EdgeButton direction="down" visible={edges.down} label={L.scrollDown} onClick={() => step(1)} />
+        </div>
       </div>
     </li>
   );

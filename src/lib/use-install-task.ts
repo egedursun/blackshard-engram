@@ -5,7 +5,7 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 import { api, toBackendError } from "@/lib/api";
 import { subscribe, useTransferProgress, type TransferStats } from "@/lib/use-transfer";
 
-export type DownloadKind = "speech" | "voice" | "face";
+export type DownloadKind = "speech" | "voice" | "face" | "vision" | "body";
 
 export interface InstallTask<P> {
   active: boolean;

@@ -9,7 +9,9 @@
       "invalid_file_name": "Dosya adı geçersiz.",
       "audio_raw_body": "Ses verisi ham gövde olarak gönderilmeli.",
       "invalid_question_id": "Geçersiz soru kimliği: {id}",
-      "thread_failed": "İş parçacığı hatası: {error}"
+      "thread_failed": "İş parçacığı hatası: {error}",
+      "import_too_long": "Bu ses kaydı {minutes} dakikadan uzun. Uzun kayıtları Yaşantılar'a aktarabilirsin.",
+      "import_silent": "Bu dosyada duyulabilir bir ses bulunamadı."
     },
     "recording": {
       "no_audio_add": "Bu kayıtta ses yok. Önce sesli kayıt ekle.",
@@ -40,7 +42,8 @@
     "profile": {
       "invalid_id": "Geçersiz kullanıcı kimliği.",
       "birth_after_memory": "Bu doğum tarihiyle bazı anıların zamanı doğumdan önceye ya da henüz yaşanmamış bir yaşa düşüyor.",
-      "unreadable": "Kullanıcı okunamadı."
+      "unreadable": "Kullanıcı okunamadı.",
+      "birth_after_anecdote": "Bu doğum tarihiyle bazı anekdotların zamanı doğumdan önceye ya da henüz yaşanmamış bir yaşa düşüyor."
     },
     "memory": {
       "text_exists": "Bu anının metni zaten var; düzenleyerek devam et.",
@@ -62,7 +65,8 @@
       "answer_missing": "Fotoğraf eklemek için önce bu soruya ses kaydı ya da metin ekle.",
       "memory_missing": "Fotoğraf eklemek için önce bu anıya ses kaydı ya da metin ekle.",
       "experience_missing": "Bu yaşantı bulunamadı.",
-      "writing_missing": "Görsel eklemek için önce yazıtı kaydet."
+      "writing_missing": "Görsel eklemek için önce yazıtı kaydet.",
+      "anecdote_missing": "Görsel eklemek için önce anekdotu kaydet."
     },
     "writing": {
       "invalid_id": "Geçersiz yazıt kimliği."
@@ -93,6 +97,16 @@
       "photo_unreadable": "Fotoğraf okunamadı. JPEG, PNG ya da WebP bir fotoğraf seç.",
       "photo_too_small": "Fotoğraf çok küçük; en az {min}×{min} piksel olmalı.",
       "sample_not_found": "Deneme bulunamadı."
+    },
+    "body": {
+      "invalid_slot": "Geçersiz fotoğraf yeri.",
+      "photo_too_large": "Fotoğraf çok büyük; en fazla 40 MB olabilir.",
+      "photo_unreadable": "Fotoğraf okunamadı. JPEG, PNG ya da WebP bir fotoğraf kullan.",
+      "photo_too_small": "Fotoğraf çok küçük; kısa kenarı en az {min} piksel olmalı.",
+      "photo_missing": "{photo}. fotoğraf eksik. Sekiz yönün hepsinden fotoğraf gerekiyor.",
+      "height_range": "Boy {min} ile {max} cm arasında olmalı.",
+      "weight_range": "Kilo {min} ile {max} kg arasında olmalı.",
+      "install_first": "Önce beden motorunu kur."
     },
     "chat": {
       "claude_installing": "Claude Code zaten kuruluyor.",
@@ -127,6 +141,11 @@
       "speaker_length": "Ad en fazla {max} karakter olabilir.",
       "rewind_running": "Önce cevabı durdur, sonra geri dön.",
       "rewind_only_questions": "Yalnızca senin yazdığın bir mesaja geri dönebilirsin."
+    },
+    "anecdote": {
+      "not_found": "Anekdot bulunamadı.",
+      "invalid_id": "Geçersiz anekdot kimliği.",
+      "missing_teller": "Anekdotu kimin anlattığını seç."
     }
   },
   "face": {
@@ -149,6 +168,27 @@
     "start_failed": "Yüz motoru başlatılamadı.",
     "busy": "Yüz motoru şu an başka bir işle meşgul; bitmesini bekle.",
     "request_failed": "Yüz motoruna istek gönderilemedi."
+  },
+  "body": {
+    "app_dir_missing": "Uygulama klasörü bulunamadı.",
+    "installer_missing": "Beden motoru kurucusu bu kurulumda bulunamadı. Uygulamayı yeniden kurmayı dene.",
+    "download_unverified": "İndirilen beden modeli dosyası doğrulanamadı. Yeniden dene.",
+    "installer_start_failed": "Beden motoru kurucusu başlatılamadı: {error}",
+    "components_failed": "Beden motoru bileşenleri kurulamadı. İnternet bağlantını kontrol edip yeniden dene.\n{tail}",
+    "engine_missing": "Beden motoru bu kurulumda bulunamadı.",
+    "cancelled": "İşlem iptal edildi.",
+    "no_person": "{photo}. fotoğrafta kimse bulunamadı. Bedeninin baştan ayağa göründüğü, tek kişilik bir fotoğraf kullan.",
+    "bad_image": "{photo}. fotoğraf okunamadı. Başka bir fotoğraf dene.",
+    "engine_error": "Beden motoru hata verdi: {detail}",
+    "unknown_error": "bilinmeyen hata",
+    "stopped": "Beden motoru beklenmedik şekilde durdu.",
+    "start_failed_detail": "Beden motoru başlatılamadı: {error}",
+    "stdin_failed": "Beden motoru girişi açılamadı.",
+    "stdout_failed": "Beden motoru çıkışı açılamadı.",
+    "start_failed": "Beden motoru başlatılamadı.",
+    "busy": "Beden motoru şu an bedenini oluşturuyor; bitmesini bekle.",
+    "request_failed": "Beden motoruna istek gönderilemedi.",
+    "unsupported": "Beden klonu Intel işlemcili Mac'lerde desteklenmiyor; Apple Silicon bir Mac, Windows ya da Linux gerekiyor."
   },
   "tts": {
     "app_dir_missing": "Uygulama klasörü bulunamadı.",
@@ -505,6 +545,8 @@
     "too_many_servers": "En fazla {max} araç sunucusu eklenebilir.",
     "builtin_undeletable": "Yerleşik araçlar silinemez; istersen kapatabilirsin.",
     "memory_name": "Ajan hafızası",
+    "photos_name": "Fotoğraflar ve görünüş",
+    "people_name": "Kişiler",
     "artifacts_name": "Yapıtlar",
     "system_name": "Kabuk ve dosyalar",
     "screen_name": "Ekran kontrolü",
@@ -795,5 +837,36 @@
     "invalid_crop": "Kırpma alanı geçersiz. Fotoğrafı yeniden kırp.",
     "missing": "Profil fotoğrafı bulunamadı. Hesap sayfasından bir profil fotoğrafı ekle.",
     "save_failed": "Profil fotoğrafı kaydedilemedi."
+  },
+  "people": {
+    "invalid_name": "Ad boş olamaz ve en fazla 120 karakter olabilir.",
+    "invalid_nickname": "Takma ad en fazla 80 karakter olabilir.",
+    "invalid_relation": "Yakınlık en fazla 80 karakter olabilir.",
+    "invalid_title": "Unvan en fazla 120 karakter olabilir.",
+    "invalid_organization": "Kurum en fazla 120 karakter olabilir.",
+    "description_too_long": "Açıklama en fazla 8.000 karakter olabilir.",
+    "invalid_date": "Bu tarih takvimde yok.",
+    "invalid_date_label": "Her tarihin bir adı olmalı (en fazla 60 karakter).",
+    "invalid_contact": "İletişim bilgisi geçersiz ya da çok uzun.",
+    "too_many_dates": "Bir kişiye en fazla 20 tarih eklenebilir.",
+    "too_many_contacts": "Bir kişiye en fazla 40 iletişim bilgisi eklenebilir.",
+    "not_found": "Kişi bulunamadı.",
+    "vcard_unreadable": "Rehber dosyası okunamadı.",
+    "vcard_too_large": "Rehber dosyası 64 MB'tan büyük.",
+    "vcard_empty": "Bu dosyada kişi bulunamadı. vCard (.vcf) biçiminde bir rehber dosyası seç.",
+    "vcard_expired": "İçe aktarma oturumu sona erdi; dosyayı yeniden seç.",
+    "label": {
+      "mobile": "Cep",
+      "home": "Ev",
+      "work": "İş",
+      "main": "Ana",
+      "other": "Diğer",
+      "fax": "Faks",
+      "pager": "Çağrı cihazı",
+      "school": "Okul",
+      "birthday": "Doğum günü",
+      "anniversary": "Yıl dönümü",
+      "other_date": "Önemli gün"
+    }
   }
 }

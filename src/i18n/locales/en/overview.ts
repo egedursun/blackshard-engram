@@ -8,7 +8,7 @@ export const overview: Messages["overview"] = {
   page: {
     title: "Overview",
     description:
-      "Your clone's brain, your answers, memories, experiences, writings, photos, memory index, chats and what your clone remembers from them, and voice and face clones at a glance. Click anything to go straight to it.",
+      "Your clone's brain, your answers, memories, experiences, writings, photos, memory index, chats and what your clone remembers from them, and voice, face and body clones at a glance. Click anything to go straight to it.",
   },
   recorded: "questions recorded",
   stats: {
@@ -69,6 +69,8 @@ export const overview: Messages["overview"] = {
     memory: "Memory",
     writing: "Writing",
     experience: "Experience",
+    person: "Person",
+    anecdote: "Anecdote",
   },
   parts: {
     title: "Progress by part",
@@ -104,20 +106,51 @@ export const overview: Messages["overview"] = {
     hintReady: "Follow the guide to take a photo with your camera, or upload one. Your clone is ready in about a minute.",
     hintNoEngine: "Once you download and set up the models, you can create your 3D face from a photo.",
   },
+  body: {
+    title: "Body clone",
+    ready: "Your rigged, textured 3D body is ready.",
+    engineReady: "The body engine is ready; create your clone from photos taken from eight sides.",
+    noEngine: "The body engine isn't installed yet.",
+    created: (date: string, height: string) => `Created on ${date} for a height of ${height} cm.`,
+    photos: (n: number) => `${n}/8 photos added; add the rest to create your body.`,
+    hintReady: "Have one photo taken from each of the eight sides in the guide's A-pose; once you enter your height, the clone is ready in a few minutes.",
+    hintNoEngine: "Once the models are downloaded and installed, you can create your 3D body from eight photos.",
+  },
   speed: {
     title: "Transcription speed",
     description: "How many times faster than real time your recordings are transcribed.",
     average: "Average",
   },
   model: {
-    title: "Speech recognition model required",
+    title: "Speech recognition models required",
     body: (mb: number) =>
-      `To transcribe your recordings on this computer, the Whisper large-v3-turbo model (${num(mb)} MB) is downloaded once. Your recordings never leave your computer, and you can keep working on other pages while it downloads.`,
+      `To transcribe your recordings on this computer, Whisper large-v3-turbo is downloaded once, together with two small speech models that tell speakers apart in your experiences (${num(mb)} MB in total). Your recordings never leave your computer, and you can keep working on other pages while it downloads.`,
     speed: (value: string) => `${value}/s`,
     downloading: "Downloading",
     connecting: "Connecting…",
     resume: "Resume download",
-    download: "Download model",
+    download: "Download models",
+  },
+  models: {
+    title: "Models",
+    description: "The AI models that run on this computer. Each is downloaded once, and your records never leave your computer.",
+    summary: (ready: number, total: number) => `${ready}/${total} ready`,
+    open: (page: string) => `Open ${page}`,
+    disk: (used: string, total: string) => `${used} of ${total} on disk`,
+    rows: {
+      speech: { name: "Speech recognition", models: "Whisper · Silero VAD · CAM++" },
+      vision: { name: "Photo analysis", models: "Qwen3-VL · SigLIP 2" },
+      voice: { name: "Voice clone", models: "Audio8" },
+      face: { name: "Face clone", models: "LAM" },
+      body: { name: "Body clone", models: "SAM 3D Body · LaMa" },
+    },
+    state: {
+      ready: "Ready",
+      downloading: (p: number) => `Downloading · ${p}%`,
+      paused: (p: number) => `Paused · ${p}%`,
+      missing: "Not downloaded",
+      unsupported: "Not supported",
+    },
   },
   memoryIndex: {
     title: "Memory index",

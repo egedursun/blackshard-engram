@@ -50,7 +50,7 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 
 | Olay | Yük | Ne zaman |
 |---|---|---|
-| `model://download-progress` | `DownloadProgress` | Konuşma tanıma modeli iniyor. |
+| `model://download-progress` | `DownloadProgress` | Konuşma tanıma ve konuşmacı modelleri iniyor. |
 | `voice-model://download-progress` | `DownloadProgress` | Ses modeli iniyor. |
 | `face://install-progress` | `FaceInstallProgress` | Yüz motoru iniyor ya da kuruluyor. |
 | `transcription://progress` | `TranscriptionProgress` | Bir cevap metne dönüştürülüyor. |
@@ -59,6 +59,10 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | `experience://changed` | yaşantı kimliği | Bir konuşma eklendi, değişti ya da işlenmesi bitti. |
 | `voice://synthesis-progress` | `SynthesisSegment` | Uzun bir metnin bir bölümü seslendirildi. |
 | `face://progress` | `FaceJobProgress` | Bir yüz klonu ya da animasyon işi ilerledi. |
+| `body://install-progress` | `BodyInstallProgress` | Beden motoru indiriliyor ya da kuruluyor. |
+| `body://progress` | `BodyJobProgress` | Bir beden klonu işi ilerledi. |
+| `anecdote://progress` | `{ memoryId, percent }` | Bir anekdotun ses kaydı yazıya dökülüyor. |
+| `vision://download-progress` | `DownloadProgress` | Fotoğraf analizi modelleri iniyor. |
 | `chat://session` | `ChatSession` | Bir sohbet oturumu oluşturuldu ya da adı değişti. |
 | `chat://message` | `ChatMessage` | Bir sohbet mesajı oluşturuldu ya da akış sırasında güncellendi. |
 | `search://status` | `SearchStatus` | Hafıza dizininin durumu değişti ya da eşitleme bitti. |

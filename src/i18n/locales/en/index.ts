@@ -18,6 +18,8 @@ import { chat } from "./chat";
 import { automation } from "./automation";
 import { voice } from "./voice";
 import { face } from "./face";
+import { body } from "./body";
+import { people } from "./people";
 import { about } from "./about";
 
 export const en: Messages = {
@@ -40,5 +42,7 @@ export const en: Messages = {
   automation,
   voice,
   face,
+  body,
+  people,
   about,
 };

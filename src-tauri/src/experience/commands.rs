@@ -362,15 +362,29 @@ pub async fn experience_new_speaker(state: State<'_, AppState>, id: String) -> A
 }
 
 #[tauri::command]
-pub async fn experience_set_speaker(app: AppHandle, state: State<'_, AppState>, id: String, key: String, name: Option<String>, is_self: bool, remember: bool) -> AppResult<ExperienceDetail> {
+#[allow(clippy::too_many_arguments)]
+pub async fn experience_set_speaker(app: AppHandle, state: State<'_, AppState>, id: String, key: String, name: Option<String>, person_id: Option<String>, is_self: bool, remember: bool) -> AppResult<ExperienceDetail> {
     valid_id(&id)?;
-    let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+    let picked = match person_id.filter(|p| !p.is_empty()) {
+        Some(pid) => {
+            crate::commands::common::validate_id(&pid, || crate::t!("core.people.not_found"))?;
+            let tenant = state.active_data()?;
+            let lookup = pid.clone();
+            let name = blocking(move || crate::people::name_of(&*tenant.conn()?, &lookup)).await?.ok_or_else(|| AppError::Validation(crate::t!("core.people.not_found")))?;
+            Some((pid, name))
+        }
+        None => None,
+    };
+    let name = match &picked {
+        Some((_, person_name)) => Some(person_name.chars().take(80).collect::<String>().trim().to_string()),
+        None => name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()),
+    };
     let owner = persona(&state)?.name;
     let means_self = name.as_deref().map(|n| {
         let lower = n.to_lowercase();
         store::is_self_label(&lower) || lower == owner.to_lowercase() || owner.to_lowercase().split_whitespace().next() == Some(lower.as_str())
     });
-    let (name, is_self) = if means_self == Some(true) { (None, true) } else { (name, is_self) };
+    let (name, is_self) = if means_self == Some(true) && picked.is_none() { (None, true) } else { (name, is_self) };
     if name.as_ref().map(|n| n.chars().count() > 80).unwrap_or(false) {
         return Err(AppError::Validation(crate::t!("core.experience.name_too_long")));
     }
@@ -397,10 +411,11 @@ pub async fn experience_set_speaker(app: AppHandle, state: State<'_, AppState>, 
                     None => store::upsert_speaker(&conn, &exp, &key, None, None, true, false, centroid.as_deref())?,
                 }
             } else {
-                let person = match name.as_deref() {
-                    Some(n) if remember => Some(store::ensure_person(&conn, n, now)?),
-                    Some(n) => store::person_by_name(&conn, n)?,
-                    None => None,
+                let person = match (picked.as_ref(), name.as_deref()) {
+                    (Some((pid, _)), _) => Some(pid.clone()),
+                    (None, Some(n)) if remember => Some(store::ensure_person(&conn, n, now)?),
+                    (None, Some(n)) => store::person_by_name(&conn, n)?,
+                    (None, None) => None,
                 };
                 if let (Some(pid), true, true) = (person.as_deref(), remember, centroid.is_some()) {
                     worker::remember(&conn, &exp, &key, pid, now)?;

@@ -11,6 +11,7 @@ Bu belge, BlackShard'ın kayıtları, metinleri ve fotoğrafları nasıl dijital
 | Konuşmacı tanıma | 3D-Speaker CAM++ (ONNX) | Çekirdek süreç | CPU |
 | Ses klonu | Audio8-TTS-Realistic-Air | `audio8-worker` | Apple Silicon'da Metal, diğerlerinde CPU |
 | Yüz klonu | LAM-20K ve LAM Audio2Expression | Yüz motoru (Python) | Yalnızca CPU |
+| Beden klonu | SAM 3D Body (DINOv3 omurgası, MHR beden modeli) ve LaMa | Beden motoru (Python) | Apple Silicon'da Metal, diğerlerinde CPU |
 | Fotoğraf açıklamaları | Qwen3-VL-2B-Instruct (Q4_K_M) | `llama-server` | Varsa GPU, yoksa CPU |
 | Fotoğraf araması | SigLIP 2 base (ONNX) | Çekirdek süreç | CPU |
 | Sohbet | Kullanıcının bağladığı sağlayıcı | Claude Code, Codex ya da Bifrost ağ geçidi | Sağlayıcınınki |
@@ -41,6 +42,24 @@ Ses örneği, kullanıcının konuşmasından 10 ila 25 saniye ve onun dökümü
 
 Yüz motoru, LAM ile tek bir fotoğraftan 3B bir Gauss kafası oluşturur ve LAM Audio2Expression ile konuşma sesini yüz hareketlerine dönüştürür. İkisi de uygulamanın `uv` ile kurduğu bir Python ortamında, CPU'da çalışır. Bir klon oluşturmak yaklaşık bir dakika sürer. Arayüz kafayı WebGL ile çizer ve ses klonu konuşurken ifade iziyle hareket ettirir.
 
+## Beden klonu
+
+Beden motoru, 45° arayla sekiz yönden çekilmiş sekiz fotoğraftan 3B bir beden oluşturur:
+
+1. **Beden.** SAM 3D Body her fotoğraftaki bedeni iki kez tahmin eder: önce bütün görüntüde, sonra bulduğu bedenin çevresindeki kutuda. Her geçiş MHR beden modelinin parametrelerini (şekil, oranlar ve duruş) ve bir kamera verir. Klon, sekiz fotoğrafın şekil ve oranlarının medyanını alır; bu, tek bir görünümden daha çok kötü bir fotoğrafa karşı dayanıklıdır.
+2. **Doku.** Her fotoğraf bedenin UV haritasına yansıtılır. Bir doku pikseli rengini onu karşıdan gören fotoğraflardan, en doğrudan görünüme ağırlık vererek alır; fotoğrafların parlaklığı ve rengi önce birbirine eşitlenir. Hiçbir fotoğrafın göstermediği az sayıdaki pikseli LaMa tamamlar.
+3. **İskelet.** Beden nötr bir A-pozuna konur, kullanıcının girdiği boya ölçeklenir ve 127 eklemli iskeleti, deri ağırlıkları (MHR'nin kendisinde olduğu gibi köşe başına en fazla dört eklem) ve dokusuyla tek bir glTF dosyasına yazılır.
+
+Fotoğraflar ve model kullanıcının klasöründe kalır; kullanıcının girdiği kilo yalnızca bilgi olarak saklanır. Her şey, uygulamanın `uv` ile kurduğu bir Python ortamında yerel olarak çalışır.
+
+## Kişiler ve anekdotlar
+
+Kullanıcının hayatındaki insanlar, rehber dosyasından gelmiş, elle eklenmiş ya da bir konuşmada konuşmacı olarak adlandırılmış olsun, tek bir tabloda durur (bkz. [Veri modeli](data-model.md#yaşantılar)). Rehber dosyası [calcard](https://github.com/stalwartlabs/calcard) kütüphanesiyle okunur (vCard 2.1, 3.0 ve 4.0). Kütüphaneye gitmeden önce bir karakterin ortasından bölünmüş satırlar bayt düzeyinde birleştirilir, başka bir karakter kümesindeki satırlar tek tek çözülür. Kimin aktarılacağını kullanıcı seçer. Aynı telefon numarası ya da e-posta adresiyle zaten var olan biri baştan seçili gelmez; seçilirse kullanıcı ya yalnızca boş alanlarını doldurmayı ya da kartı yeni kişi olarak eklemeyi seçer. Aynı dosyada iki kez geçen kişi tek kişi olur. Bir kişi silinince, tanındığı konuşmalarda adı konuşmacı etiketi olarak kalır.
+
+Anekdot, başka birinin kullanıcı hakkında hatırladığı, onun sözleriyle kaydedilmiş ya da yazılmış bir şeydir; bir anı gibi yaklaşık tarihlerle tutulur. Anekdotlar kullanıcının kendi anılarından ayrı saklanır ve dizinlenir; böylece ikiz onları her zaman kendi anısı olarak değil, başkasının gözünden kendisi olarak bilir.
+
+Kişiler ve anekdotlar kendi dizinlerinde (`bs-people-<kullanıcı-kimliği>`) tutulur. Sohbet modeli kişileri `find_people` ile bulur; bu araç adları, takma adları, yakınlıkları, iş yerlerini, telefon numaralarını ve e-posta adreslerini BM25 ile eşler, küçük yazım farklarını tolere eder. Bir kişi hakkındaki her şeyi `read_person` ile okur: kartını, anlattığı anekdotları ve onunla kaydedilmiş konuşmaları. Biri ikize adını söylediğinde `speaker_set` de kullanıcının hayatında bu ada sahip kişileri, onları birbirinden ayıran bilgilerle döndürür. Fotoğrafları da dahil kişilerle ilgili her şey **Sohbet ayarları → Araçlar** altındaki Kişiler iznine bağlıdır; izin kapalıyken kişiler dizini, bu araçlar ve bu fotoğraflar hiçbir yoldan açılmaz.
+
 ## Fotoğrafları anlama
 
 Çekirdek her fotoğraf için:
@@ -48,7 +67,7 @@ Yüz motoru, LAM ile tek bir fotoğraftan 3B bir Gauss kafası oluşturur ve LAM
 1. bir SigLIP 2 görüntü gömmesi hesaplar ve
 2. Qwen3-VL'den (`127.0.0.1` üzerindeki `llama-server` aracılığıyla) kısa ve nesnel bir İngilizce açıklama ister.
 
-İkisi de `photo_ai` tablosunda saklanır ve kullanıcının fotoğraf dizininde dizinlenir. Sohbet modeli fotoğrafları İngilizce bir sorgunun SigLIP 2 metin gömmesiyle arar (`search_photos`) ve görüntülerin kendisine bakabilir (`view_photos`). Kendi yüzüne de bakabilir (`see_own_face`): yüz klonunun yapıldığı gerçek fotoğrafa ve profil fotoğrafına; üretilmiş yüze asla.
+İkisi de `photo_ai` tablosunda saklanır ve kullanıcının fotoğraf dizininde dizinlenir. Sohbet modeli fotoğrafları İngilizce bir sorgunun SigLIP 2 metin gömmesiyle arar (`search_photos`) ve görüntülerin kendisine bakabilir (`view_photos`). Kendi yüzüne de bakabilir (`see_own_face`): yüz klonunun yapıldığı gerçek fotoğrafa ve profil fotoğrafına; üretilmiş yüze asla. Bütün bedenine de bakabilir (`see_own_body`): beden klonunun yapıldığı sekiz fotoğraftan birine, seçtiği yönden; üretilmiş modele asla.
 
 ## Hafıza dizini
 

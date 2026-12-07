@@ -1,6 +1,16 @@
 export const gallery = {
+  vision: {
+    title: "Fotoğraf analizi modelleri",
+    body: (size: string) =>
+      `Fotoğraflarını anlamına göre aramak ve bu bilgisayarda açıklamak için Qwen3-VL ve SigLIP 2 modelleri (toplam ${size}) bir kez indirilir. Fotoğrafların bilgisayarından çıkmaz. Şimdi indirmezsen, analiz edilecek ilk fotoğrafta kendiliğinden iner.`,
+    speed: (value: string) => `${value}/sn`,
+    downloading: "İndiriliyor",
+    connecting: "Bağlanılıyor…",
+    resume: "İndirmeye devam et",
+    download: "Modelleri indir",
+  },
   title: "Galeri",
-  description: "Foto anıların ve soru cevaplarına, anılarına, yaşantılarına, yazıtlarına eklediğin tüm fotoğraflar. Açıklamalarda, metinlerde ya da tarihte ara.",
+  description: "Foto anıların ve soru cevaplarına, anılarına, yaşantılarına, yazıtlarına, kişilere ve anekdotlara eklediğin tüm fotoğraflar. Açıklamalarda, metinlerde ya da tarihte ara.",
   tabs: {
     all: "Hepsi",
     answers: "Soru cevapları",
@@ -8,6 +18,7 @@ export const gallery = {
     writings: "Yazıtlar",
     experiences: "Yaşantılar",
     standalone: "Foto anılar",
+    people: "Kişiler",
   },
   categories: {
     answer: "Soru cevapları",
@@ -15,6 +26,8 @@ export const gallery = {
     writing: "Yazıtlar",
     experience: "Yaşantılar",
     standalone: "Foto anı",
+    person: "Kişi",
+    anecdote: "Anekdot",
   },
   sorts: {
     newest: "En yeni",
@@ -28,6 +41,8 @@ export const gallery = {
     undated: "tarihsiz",
     experience: "yaşantı",
     writing: "yazıt",
+    person: "kişi",
+    anecdote: "anekdot",
   },
   categoriesLabel: "Kategoriler",
   addPhotoMemory: "Foto anı ekle",
@@ -56,5 +71,7 @@ export const gallery = {
   noPhotosBody: "Foto anı ekle ya da bir soruya, anıya veya yazıta fotoğraf ekleyerek başla.",
   experience: "Yaşantı",
   writing: "Yazıt",
+  person: "Kişi",
+  anecdote: "Anekdot",
   noCaption: "Açıklama yok",
 };

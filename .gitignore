@@ -22,4 +22,8 @@ __pycache__/
 .build/
 src-tauri/binaries/
 src-tauri/resources/face-engine/
+src-tauri/resources/body-engine/
 _site/
+
+# local notes
+FINDINGS.md

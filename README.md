@@ -122,6 +122,8 @@ BlackShard is free and open source under the [Apache License 2.0](LICENSE). Ther
 **Also included**
 
 - **Face clone.** A 3D face from a single photo, with lip and facial motion driven by your voice clone. It runs entirely on the CPU; no GPU is needed.
+- **Body clone.** A rigged, textured 3D body from photos taken from eight sides, scaled to your height. It uses the GPU on Apple Silicon and runs on the CPU elsewhere.
+- **People and anecdotes.** The people in your life, imported from your contacts or added by hand, and the stories they tell about you. Your clone can look people up and tell which Ahmet you mean.
 - **Engram.** Your whole consciousness in one encrypted file, for backup or for moving to another computer.
 - **Memory index.** A local search index over everything you add, so your clone remembers by searching instead of guessing.
 - **Several users on one computer**, each with their own password, database and folder.
@@ -219,7 +221,7 @@ Intel Macs and ARM builds of Windows and Linux are not published yet; you can [b
 | | Minimum | Recommended |
 |---|---|---|
 | Operating system | macOS 13.4 (Ventura), Windows 10 (x64), 64-bit Linux with glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40 or later) and WebKitGTK 4.1 | macOS 14 or later on Apple Silicon |
-| Memory | 8 GB (questions, memories, writings, chat) | 16 GB (voice and face clones) |
+| Memory | 8 GB (questions, memories, writings, chat) | 16 GB (voice, face and body clones) |
 | Disk space | 2 GB | 20 GB for every feature |
 | Internet | Needed once per model download, and for cloud chat providers | |
 
@@ -233,6 +235,7 @@ Models and runtimes are downloaded only when you turn the related feature on, an
 | Photo understanding (Qwen3-VL 2B, SigLIP 2, llama.cpp) | about 2.5 GB |
 | Voice clone (Audio8-TTS-Realistic-Air) | 3.8 GB |
 | Face clone (LAM, LAM Audio2Expression and Python components) | 3.9 GB plus about 1 GB |
+| Body clone (SAM 3D Body, LaMa and Python components) | 2.8 GB plus about 1 GB |
 | API and local model connections (Bifrost gateway) | about 170 MB |
 
 ## Quick start
@@ -261,13 +264,14 @@ Everything at a glance: how many questions you have recorded, total audio, word 
 - Record up to 15 minutes per answer, or type. Recordings are transcribed locally and you can edit the text or go back to the original transcript.
 - Unsaved text is kept as a draft per question and restored when you come back.
 - Attach up to five photos to an answer.
+- Instead of recording, upload an audio file such as a voice message (up to 15 minutes); it is kept as the recording and transcribed. Or take the text from a Word, PDF or other document.
 </details>
 
 <details>
 <summary><b>Memories</b></summary>
 
 - Date a memory to a day, or, when you don't remember it, to a month, season, year, your age or a span of years. A day can hold several memories, and a memory's time can be changed later.
-- Record a spoken memory (up to 15 minutes) or type one, and attach photos.
+- Record a spoken memory (up to 15 minutes) or type one, and attach photos. An audio file or a document works too.
 - Search the text and filter by a date range; memories with an approximate time show up in every range they may fall into.
 </details>
 
@@ -276,9 +280,19 @@ Everything at a glance: how many questions you have recorded, total audio, word 
 
 - Import audio recordings (for example from a wearable recorder) or text transcripts, or paste a transcript.
 - Audio is transcribed, speakers are separated, and your own voice is recognized as **Me** once you have marked it.
-- Click a speaker to name them; BlackShard remembers people across conversations.
+- Click a speaker to pick who they are from your people, or add someone new; BlackShard remembers people across conversations.
 - Play the recording, jump to any line, and fix individual lines.
 - Filter by person, type and date, and sort by date, length or when you added them.
+</details>
+
+<details>
+<summary><b>People</b></summary>
+
+- Everyone in your life in one place: people you add, people you import from your phone or e-mail contacts (vCard), and the people you named in your conversations.
+- Each person has a nickname, who they are to you in your own words, their work, a description, any number of important days (a birthday, an anniversary or anything else) and their phone numbers, e-mail addresses and addresses, plus a photo.
+- When you import contacts you choose who to add, with search, filters and sorting; people who are already there only get their empty details filled in.
+- Anecdotes: things the people close to you remember about you, recorded as they tell them, uploaded from a voice message or typed, dated like memories. Your clone knows them as someone else's view of you, never as its own memories.
+- Search, filter and sort both lists, and add an anecdote from anywhere with a single button.
 </details>
 
 <details>
@@ -371,7 +385,7 @@ Adding a language means adding one dictionary per language in `src/i18n/locales/
 | Linux | `~/.local/share/com.blackshard.desktop/` |
 
 - `profiles.db` lists the users on this computer.
-- `users/<user-id>/` holds each user's database, recordings, photos, voice and face clones and chats.
+- `users/<user-id>/` holds each user's database, recordings, photos, voice, face and body clones and chats.
 - `models/` holds the downloaded models, shared by all users.
 
 ## Building from source
@@ -416,6 +430,7 @@ cd blackshard-engram
 
 bash scripts/build-audio8-runtime.sh   # builds the voice engine sidecar (audio8-worker)
 bash scripts/build-face-engine.sh      # prepares the face engine sources and the uv sidecar
+bash scripts/build-body-engine.sh      # prepares the body engine sources
 
 npm install
 npm run dev                            # run the app in development mode

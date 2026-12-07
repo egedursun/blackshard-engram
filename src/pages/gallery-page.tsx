@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ImageOff, ImagePlus, RotateCcw } from "lucide-react";
+import { ImageOff, ImagePlus, RotateCcw, ScanEye } from "lucide-react";
 
-import type { Photo } from "@/lib/api";
+import type { Photo, VisionStatus } from "@/lib/api";
+import type { VisionDownload } from "@/lib/use-vision-download";
+import { DownloadBanner } from "@/components/download-banner";
 import type { MemoryOwners } from "@/lib/memory-when";
 import { formatInteger } from "@/lib/format";
 import { cn, prefs } from "@/lib/utils";
@@ -21,6 +23,8 @@ import { TABS, filterPhotos, filtersActive as hasActiveFilters, loadView, yearsO
 
 interface Props {
   photos: Photo[];
+  vision: VisionStatus | null;
+  visionDownload: VisionDownload;
   birthDate: string | null;
   onPhotoAdded: (photo: Photo) => void;
   onPhotoUpdated: (photo: Photo) => void;
@@ -31,6 +35,10 @@ interface Props {
   writingTitles: Record<string, string>;
   memoryOwners: MemoryOwners;
   onOpenExperience: (id: string) => void;
+  onOpenPerson: (id: string) => void;
+  onOpenAnecdote: (id: string) => void;
+  peopleTitles: Record<string, string>;
+  anecdoteTitles: Record<string, string>;
   experienceTitles: Record<string, string>;
   profileId: string;
 }
@@ -42,6 +50,8 @@ interface LightboxState {
 
 export function GalleryPage({
   photos,
+  vision,
+  visionDownload,
   birthDate,
   onPhotoAdded,
   onPhotoUpdated,
@@ -52,6 +62,10 @@ export function GalleryPage({
   writingTitles,
   memoryOwners,
   onOpenExperience,
+  onOpenPerson,
+  onOpenAnecdote,
+  peopleTitles,
+  anecdoteTitles,
   experienceTitles,
   profileId,
 }: Props) {
@@ -59,7 +73,10 @@ export function GalleryPage({
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.gallery`);
   const [view, setView] = useState<GalleryView>(() => loadView(storageKey));
   const [adding, setAdding] = useState(false);
-  const titles = useMemo(() => ({ writings: writingTitles, experiences: experienceTitles, memories: memoryOwners }), [writingTitles, experienceTitles, memoryOwners]);
+  const titles = useMemo(
+    () => ({ writings: writingTitles, experiences: experienceTitles, memories: memoryOwners, people: peopleTitles, anecdotes: anecdoteTitles }),
+    [writingTitles, experienceTitles, memoryOwners, peopleTitles, anecdoteTitles],
+  );
   const [lightbox, setLightbox] = useState<LightboxState | null>(() => {
     const param = isPreview ? new URLSearchParams(window.location.search).get("lightbox") : null;
     return param === null ? null : { ids: filterPhotos(photos, view, titles).map((p) => p.id), index: Number(param) };
@@ -116,6 +133,11 @@ export function GalleryPage({
     <div className="flex h-full flex-col">
       <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-12")}>
         <PageHeader title={t.gallery.title} description={t.gallery.description} />
+        {vision && vision.supported && !vision.ready && (
+          <div className="pt-4 pb-2">
+            <DownloadBanner icon={<ScanEye className="size-5" />} copy={t.gallery.vision} status={vision} task={visionDownload} />
+          </div>
+        )}
         <GalleryToolbar view={view} counts={counts} years={years} onChange={patch} onAdd={() => setAdding(true)} />
         <div className="flex h-6 items-center justify-between">
           <Text variant="caption" className="tabular-nums" aria-live="polite">
@@ -176,6 +198,10 @@ export function GalleryPage({
         memoryOwners={memoryOwners}
         onOpenExperience={closeThen(onOpenExperience)}
         experienceTitles={experienceTitles}
+        onOpenPerson={closeThen(onOpenPerson)}
+        onOpenAnecdote={closeThen(onOpenAnecdote)}
+        peopleTitles={peopleTitles}
+        anecdoteTitles={anecdoteTitles}
         birthDate={birthDate}
         onPhotoUpdated={onPhotoUpdated}
         onPhotoRemoved={onPhotoRemoved}

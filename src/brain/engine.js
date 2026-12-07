@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { createOrb } from "./orb.js";
 
-const NCAT = 18;
+const NCAT = 19;
 const NU = NCAT + 2;
 const EMIT = 0.045;
 const BIRTH = 0.55;

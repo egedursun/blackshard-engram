@@ -705,6 +705,114 @@ const MIGRATIONS: &[(i64, &str)] = &[
     ALTER TABLE face_clone_v2 RENAME TO face_clone;
     ",
 ),
+(
+    27,
+    "
+    CREATE TABLE body_clone (
+        id            INTEGER PRIMARY KEY CHECK (id = 1),
+        height_cm     REAL    NOT NULL CHECK (height_cm BETWEEN 50 AND 260),
+        weight_kg     REAL             CHECK (weight_kg IS NULL OR weight_kg BETWEEN 2 AND 400),
+        coverage      REAL    NOT NULL CHECK (coverage BETWEEN 0 AND 1),
+        generation_ms INTEGER NOT NULL CHECK (generation_ms >= 0),
+        created_at    INTEGER NOT NULL
+    );
+    ",
+),
+(
+    28,
+    "
+    CREATE TABLE people_v2 (
+        id           TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        name         TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+        nickname     TEXT    CHECK (nickname IS NULL OR length(nickname) BETWEEN 1 AND 80),
+        relation     TEXT    CHECK (relation IS NULL OR length(relation) BETWEEN 1 AND 80),
+        title        TEXT    CHECK (title IS NULL OR length(title) BETWEEN 1 AND 120),
+        organization TEXT    CHECK (organization IS NULL OR length(organization) BETWEEN 1 AND 120),
+        description  TEXT    CHECK (description IS NULL OR length(description) BETWEEN 1 AND 8000),
+        source       TEXT    NOT NULL CHECK (source IN ('manual', 'vcard', 'speaker')),
+        voiceprint   BLOB,
+        voice_model  TEXT,
+        samples      INTEGER NOT NULL DEFAULT 0,
+        created_at   INTEGER NOT NULL,
+        updated_at   INTEGER NOT NULL
+    );
+    INSERT INTO people_v2 (id, name, source, voiceprint, voice_model, samples, created_at, updated_at)
+        SELECT id, name, 'speaker', voiceprint, voice_model, samples, created_at, updated_at FROM people;
+    DROP TABLE people;
+    ALTER TABLE people_v2 RENAME TO people;
+    CREATE INDEX idx_people_name ON people(name COLLATE NOCASE);
+    CREATE TABLE person_dates (
+        person_id    TEXT    NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+        seq          INTEGER NOT NULL CHECK (seq >= 0),
+        label        TEXT    NOT NULL CHECK (length(label) BETWEEN 1 AND 60),
+        year         INTEGER CHECK (year IS NULL OR year BETWEEN 1800 AND 9999),
+        month        INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+        day          INTEGER NOT NULL CHECK (day BETWEEN 1 AND 31),
+        PRIMARY KEY (person_id, seq)
+    );
+    CREATE TABLE person_contacts (
+        person_id    TEXT    NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+        seq          INTEGER NOT NULL CHECK (seq >= 0),
+        kind         TEXT    NOT NULL CHECK (kind IN ('phone', 'email', 'address')),
+        label        TEXT    CHECK (label IS NULL OR length(label) BETWEEN 1 AND 40),
+        value        TEXT    NOT NULL CHECK (length(value) BETWEEN 1 AND 500),
+        PRIMARY KEY (person_id, seq)
+    );
+    CREATE INDEX idx_person_contacts_value ON person_contacts(kind, value COLLATE NOCASE);
+    CREATE TABLE anecdotes (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        date_spec       TEXT    NOT NULL CHECK (length(date_spec) BETWEEN 4 AND 24),
+        date_from       TEXT    NOT NULL CHECK (length(date_from) = 10 AND date_from GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        date_to         TEXT    NOT NULL CHECK (length(date_to) = 10 AND date_to GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date_to >= date_from),
+        audio_file      TEXT,
+        duration_ms     INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+        raw_text        TEXT,
+        edited_text     TEXT,
+        transcribed_at  INTEGER,
+        edited_at       INTEGER,
+        transcription_ms INTEGER,
+        word_count      INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        CHECK (edited_text IS NULL OR raw_text IS NOT NULL),
+        CHECK (transcribed_at IS NULL OR raw_text IS NOT NULL),
+        CHECK (audio_file IS NOT NULL OR raw_text IS NOT NULL)
+    );
+    CREATE INDEX idx_anecdotes_when ON anecdotes(date_from, date_to);
+    CREATE TABLE anecdote_tellers (
+        anecdote_id  TEXT    PRIMARY KEY NOT NULL REFERENCES anecdotes(id) ON DELETE CASCADE,
+        person_id    TEXT    REFERENCES people(id) ON DELETE SET NULL,
+        name         TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 120)
+    );
+    CREATE INDEX idx_anecdote_tellers_person ON anecdote_tellers(person_id);
+    CREATE TABLE people_index_state (
+        record_key    TEXT    PRIMARY KEY NOT NULL CHECK (length(record_key) BETWEEN 3 AND 64),
+        content_hash  TEXT    NOT NULL CHECK (length(content_hash) = 64),
+        chunk_count   INTEGER NOT NULL CHECK (chunk_count >= 1),
+        indexed_at    INTEGER NOT NULL
+    );
+    CREATE TABLE photos_v8 (
+        id          TEXT    PRIMARY KEY NOT NULL
+                            CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        owner_kind  TEXT    NOT NULL CHECK (owner_kind IN ('answer', 'memory', 'writing', 'standalone', 'experience', 'person', 'anecdote')),
+        owner_key   TEXT    NOT NULL CHECK (length(owner_key) BETWEEN 1 AND 32),
+        file_name   TEXT    NOT NULL UNIQUE,
+        mime        TEXT    NOT NULL,
+        byte_size   INTEGER NOT NULL CHECK (byte_size > 0),
+        caption     TEXT    CHECK (caption IS NULL OR length(caption) <= 32000),
+        position    INTEGER NOT NULL,
+        taken_on    TEXT    CHECK (taken_on IS NULL OR (length(taken_on) = 10 AND taken_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')),
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    INSERT INTO photos_v8 (id, owner_kind, owner_key, file_name, mime, byte_size, caption, position, taken_on, created_at, updated_at)
+        SELECT id, owner_kind, owner_key, file_name, mime, byte_size, caption, position, taken_on, created_at, updated_at FROM photos;
+    DROP TABLE photos;
+    ALTER TABLE photos_v8 RENAME TO photos;
+    CREATE INDEX idx_photos_owner ON photos(owner_kind, owner_key, position);
+    CREATE INDEX idx_photos_taken_on ON photos(taken_on);
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
@@ -929,7 +1037,8 @@ pub fn clear_audio(conn: &Connection, question_id: &str, now_ms: i64) -> AppResu
 pub fn list_audio_file_names(conn: &Connection) -> AppResult<Vec<String>> {
     let mut stmt = conn.prepare(
         "SELECT audio_file FROM answers WHERE audio_file IS NOT NULL
-         UNION SELECT audio_file FROM memories WHERE audio_file IS NOT NULL",
+         UNION SELECT audio_file FROM memories WHERE audio_file IS NOT NULL
+         UNION SELECT audio_file FROM anecdotes WHERE audio_file IS NOT NULL",
     )?;
     let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
@@ -1025,6 +1134,10 @@ pub fn insert_photo(conn: &Connection, file: &PhotoFile<'_>, owner_kind: &str, o
              SELECT 1 FROM writings WHERE ?2 = 'writing' AND id = ?3
              UNION ALL
              SELECT 1 FROM experiences WHERE ?2 = 'experience' AND id = ?3
+             UNION ALL
+             SELECT 1 FROM anecdotes WHERE ?2 = 'anecdote' AND id = ?3
+             UNION ALL
+             SELECT 1 FROM people WHERE ?2 = 'person' AND id = ?3
            )",
         params![file.id, owner_kind, owner_key, file.file_name, file.mime, file.byte_size, now_ms, max_per_owner],
     )?;
@@ -1102,6 +1215,7 @@ pub struct IndexedRecord {
 pub enum IndexState {
     Engram,
     Agent,
+    People,
 }
 
 impl IndexState {
@@ -1109,13 +1223,14 @@ impl IndexState {
         match self {
             IndexState::Engram => "search_index_state",
             IndexState::Agent => "agent_index_state",
+            IndexState::People => "people_index_state",
         }
     }
 
     fn image_prefix(self) -> &'static str {
         match self {
             IndexState::Engram => "photo:%",
-            IndexState::Agent => "image:%",
+            IndexState::Agent | IndexState::People => "image:%",
         }
     }
 }
@@ -1330,7 +1445,7 @@ mod tests {
 
         let memory_id = "e".repeat(32);
         let when = memory::resolve("2020-05", Some("1990-01-01")).unwrap();
-        memory::set_manual_text(&conn, &memory_id, &when, "anı", 1, 9).unwrap();
+        memory::set_manual_text(&conn, crate::memory::Book::Memories, &memory_id, &when, "anı", 1, 9).unwrap();
         assert!(insert_photo(&conn, &file(2, "z.jpg"), "memory", "2020-05", 5, 9).is_err());
         assert!(insert_photo(&conn, &file(2, "z.jpg"), "memory", &memory_id, 5, 9).is_ok());
         let standalone = insert_standalone_photo(&conn, &file(3, "s.jpg"), Some("Deniz"), Some("2019-07-01"), 10).unwrap();
@@ -1361,7 +1476,7 @@ mod tests {
         )
         .unwrap();
         migrate(&conn, MIGRATIONS).unwrap();
-        let rows = memory::list_memories(&conn).unwrap();
+        let rows = memory::list_entries(&conn, crate::memory::Book::Memories).unwrap();
         assert_eq!(rows.len(), 2);
         let first = rows.iter().find(|m| m.date_spec == "2015-03-12").unwrap();
         assert_eq!((first.date_from.as_str(), first.date_to.as_str(), first.raw_text.as_deref()), ("2015-03-12", "2015-03-12", Some("deniz")));

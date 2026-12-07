@@ -46,7 +46,9 @@ export function SplitPage({
   footer,
   framed,
   expanded,
+  banner,
 }: HeaderProps & {
+  banner?: ReactNode;
   aside: ReactNode;
   children: ReactNode;
   mainKey?: string;
@@ -61,6 +63,7 @@ export function SplitPage({
       <div className={cn(container, "shrink-0 pt-12")}>
         <PageHeader title={title} description={description} />
       </div>
+      {banner && <div className={cn(container, "shrink-0 pt-4")}>{banner}</div>}
       <div className={cn(container, "grid min-h-0 flex-1 gap-10 pt-4 pb-8", expanded ? "grid-cols-1" : ASIDE_WIDTH)}>
         {!expanded && <aside className="flex min-h-0 flex-col gap-4">{aside}</aside>}
         <section className="flex min-h-0 min-w-0 flex-col">

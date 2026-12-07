@@ -12,8 +12,11 @@ pub struct BrainStats {
     pub writing_words: i64,
     pub memories: i64,
     pub photos: i64,
+    pub people: i64,
+    pub anecdotes: i64,
     pub voice: bool,
     pub face: bool,
+    pub body: bool,
     pub last_export: Option<i64>,
 }
 
@@ -30,9 +33,16 @@ pub fn stats(conn: &rusqlite::Connection) -> AppResult<BrainStats> {
         experience_words: one("SELECT COALESCE(SUM(word_count), 0) FROM experiences WHERE status = 'ready'")?,
         writing_words: one("SELECT COALESCE(SUM(word_count), 0) FROM writings")?,
         memories: one("SELECT COUNT(*) FROM memories")?,
-        photos: one("SELECT COUNT(*) FROM photos")?,
+        photos: one("SELECT COUNT(*) FROM photos WHERE owner_kind NOT IN ('person', 'anecdote')")?,
+        people: one(
+            "SELECT COUNT(*) FROM people p WHERE p.relation IS NOT NULL OR p.description IS NOT NULL
+                OR EXISTS (SELECT 1 FROM anecdote_tellers t WHERE t.person_id = p.id)
+                OR EXISTS (SELECT 1 FROM experience_speakers s WHERE s.person_id = p.id)",
+        )?,
+        anecdotes: one("SELECT COUNT(*) FROM anecdotes")?,
         voice: one("SELECT COUNT(*) FROM voice_clone")? > 0,
         face: one("SELECT COUNT(*) FROM face_clone")? > 0,
+        body: one("SELECT COUNT(*) FROM body_clone")? > 0,
         last_export: crate::db::get_setting(conn, "engram.last_export")?.and_then(|v| v.parse().ok()),
     })
 }

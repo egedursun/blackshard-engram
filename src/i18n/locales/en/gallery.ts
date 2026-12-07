@@ -2,8 +2,18 @@ import type { Messages } from "../tr";
 import { plural } from "@/i18n/runtime";
 
 export const gallery: Messages["gallery"] = {
+  vision: {
+    title: "Photo analysis models",
+    body: (size: string) =>
+      `To search your photos by meaning and describe them on this computer, the Qwen3-VL and SigLIP 2 models (${size} in total) are downloaded once. Your photos never leave your computer. If you skip this, they download on their own when the first photo is analyzed.`,
+    speed: (value: string) => `${value}/s`,
+    downloading: "Downloading",
+    connecting: "Connecting…",
+    resume: "Resume download",
+    download: "Download models",
+  },
   title: "Gallery",
-  description: "Your photo memories, plus every photo you've added to answers, memories, experiences and writings. Search captions, text or dates.",
+  description: "Your photo memories, plus every photo you've added to answers, memories, experiences, writings, people and anecdotes. Search captions, text or dates.",
   tabs: {
     all: "All",
     answers: "Answers",
@@ -11,6 +21,7 @@ export const gallery: Messages["gallery"] = {
     writings: "Writings",
     experiences: "Experiences",
     standalone: "Photo memories",
+    people: "People",
   },
   categories: {
     answer: "Answers",
@@ -18,6 +29,8 @@ export const gallery: Messages["gallery"] = {
     writing: "Writings",
     experience: "Experiences",
     standalone: "Photo memory",
+    person: "Person",
+    anecdote: "Anecdote",
   },
   sorts: {
     newest: "Newest",
@@ -31,6 +44,8 @@ export const gallery: Messages["gallery"] = {
     undated: "undated",
     experience: "experience",
     writing: "writing",
+    person: "person",
+    anecdote: "anecdote",
   },
   categoriesLabel: "Categories",
   addPhotoMemory: "Add photo memory",
@@ -60,5 +75,7 @@ export const gallery: Messages["gallery"] = {
   noPhotosBody: "Add a photo memory, or start by adding a photo to a question, memory or writing.",
   experience: "Experience",
   writing: "Writing",
+  person: "Person",
+  anecdote: "Anecdote",
   noCaption: "No caption",
 };

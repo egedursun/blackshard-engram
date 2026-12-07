@@ -8,6 +8,8 @@ use crate::user_data::UserData;
 
 pub const SETTING: &str = "chat.tools";
 pub const MEMORY: &str = "memory";
+pub const PHOTOS: &str = "photos";
+pub const PEOPLE: &str = "people";
 pub const DOCUMENTS: &str = "documents";
 pub const ARTIFACTS: &str = "artifacts";
 pub const SYSTEM: &str = "system";
@@ -17,7 +19,7 @@ pub const TRIGGERS: &str = "triggers";
 pub const AGENTS: &str = "agents";
 pub const WEB: &str = "web";
 pub const CONVERSATION: &str = "conversation";
-pub const BUILTINS: [&str; 10] = [MEMORY, DOCUMENTS, ARTIFACTS, CONVERSATION, TASKS, TRIGGERS, AGENTS, SYSTEM, SCREEN, WEB];
+pub const BUILTINS: [&str; 12] = [MEMORY, PHOTOS, PEOPLE, DOCUMENTS, ARTIFACTS, CONVERSATION, TASKS, TRIGGERS, AGENTS, SYSTEM, SCREEN, WEB];
 const MAX_SERVERS: usize = 40;
 const MAX_PAIRS: usize = 32;
 
@@ -96,6 +98,7 @@ fn builtin_entry(id: &str) -> ServerEntry {
         id: id.into(),
         name: match id {
             MEMORY => crate::t!("core.registry.memory_name"),
+            PHOTOS => crate::t!("core.registry.photos_name"),
             DOCUMENTS => crate::t!("core.registry.documents_name"),
             ARTIFACTS => crate::t!("core.registry.artifacts_name"),
             SYSTEM => crate::t!("core.registry.system_name"),
@@ -104,7 +107,9 @@ fn builtin_entry(id: &str) -> ServerEntry {
             TASKS => crate::t!("core.registry.tasks_name"),
             TRIGGERS => crate::t!("core.registry.triggers_name"),
             AGENTS => crate::t!("core.registry.agents_name"),
-            _ => "Web".into(),
+            PEOPLE => crate::t!("core.registry.people_name"),
+            WEB => "Web".into(),
+            other => other.to_string(),
         },
         enabled: !matches!(id, SYSTEM | SCREEN),
         transport: Transport::Builtin,
@@ -149,6 +154,23 @@ pub fn conversation_tool_on(data: &UserData, tool: &str) -> bool {
 
 fn builtin_tool_on(data: &UserData, id: &str, tool: &str) -> bool {
     load(data).ok().and_then(|list| list.into_iter().find(|e| e.id == id)).map(|e| e.enabled && e.tool_enabled(tool)).unwrap_or(true)
+}
+
+pub fn photos_tool_on(data: &UserData, tool: &str) -> bool {
+    builtin_tool_on(data, PHOTOS, tool)
+}
+
+pub fn photos_entry(data: &UserData) -> Option<ServerEntry> {
+    load(data).ok()?.into_iter().find(|e| e.id == PHOTOS)
+}
+
+pub fn people_entry(data: &UserData) -> Option<ServerEntry> {
+    load(data).ok()?.into_iter().find(|e| e.id == PEOPLE)
+}
+
+pub fn people_enabled_in(conn: &rusqlite::Connection) -> bool {
+    let entries: Vec<serde_json::Value> = db::get_setting(conn, SETTING).ok().flatten().and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default();
+    entries.iter().find(|e| e["id"] == PEOPLE).and_then(|e| e["enabled"].as_bool()).unwrap_or(true)
 }
 
 pub fn documents_enabled(data: &UserData) -> bool {

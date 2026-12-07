@@ -10,7 +10,7 @@ use crate::fetch::Transfer;
 
 pub const MODEL_FILE_NAME: &str = "ggml-large-v3-turbo-q5_0.bin";
 pub const MODEL_URL: &str =
-    "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin";
+    "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/whisper/ggml-large-v3-turbo-q5_0.bin";
 pub const MODEL_SHA256: &str = "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2";
 pub const MODEL_SIZE_BYTES: u64 = 574_041_195;
 
@@ -20,6 +20,7 @@ pub const PROGRESS_EVENT: &str = "model://download-progress";
 #[serde(rename_all = "camelCase")]
 pub struct ModelStatus {
     pub ready: bool,
+    pub complete: bool,
     pub downloaded_bytes: u64,
     pub expected_bytes: u64,
     pub downloading: bool,
@@ -40,42 +41,121 @@ pub fn model_path(models_dir: &Path) -> PathBuf {
     models_dir.join(MODEL_FILE_NAME)
 }
 
+pub struct SpeechAsset {
+    pub file: &'static str,
+    url: &'static str,
+    pub bytes: u64,
+    sha256: &'static str,
+}
+
+pub const SPEECH_ASSETS: [SpeechAsset; 2] = [
+    SpeechAsset {
+        file: "silero-vad.onnx",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/silero-vad/model.onnx",
+        bytes: 2_243_022,
+        sha256: "a4a068cd6cf1ea8355b84327595838ca748ec29a25bc91fc82e6c299ccdc5808",
+    },
+    SpeechAsset {
+        file: "campplus.onnx",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/campplus/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+        bytes: 28_281_165,
+        sha256: "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
+    },
+];
+
+static SPEECH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+pub fn speech_dir(models_dir: &Path) -> PathBuf {
+    models_dir.join("speech")
+}
+
+fn speech_downloads(models_dir: &Path) -> PathBuf {
+    speech_dir(models_dir).join("downloads")
+}
+
+fn speech_asset_ready(models_dir: &Path, asset: &SpeechAsset) -> bool {
+    fs::metadata(speech_dir(models_dir).join(asset.file)).map(|m| m.len() == asset.bytes).unwrap_or(false)
+}
+
+pub fn speech_ready(models_dir: &Path) -> bool {
+    SPEECH_ASSETS.iter().all(|a| speech_asset_ready(models_dir, a))
+}
+
+fn expected_bytes() -> u64 {
+    MODEL_SIZE_BYTES + SPEECH_ASSETS.iter().map(|a| a.bytes).sum::<u64>()
+}
+
 pub fn status(models_dir: &Path) -> ModelStatus {
     let size = fs::metadata(model_path(models_dir)).map(|m| m.len()).unwrap_or(0);
     let ready = size == MODEL_SIZE_BYTES;
-    let downloaded = if ready { size } else { crate::fetch::partial_len(models_dir, PARTIAL_NAME).min(MODEL_SIZE_BYTES) };
+    let whisper = if ready { size } else { crate::fetch::partial_len(models_dir, PARTIAL_NAME).min(MODEL_SIZE_BYTES) };
+    let speech: u64 = SPEECH_ASSETS
+        .iter()
+        .map(|a| if speech_asset_ready(models_dir, a) { a.bytes } else { crate::fetch::partial_len(&speech_downloads(models_dir), a.file).min(a.bytes) })
+        .sum();
+    let downloaded = whisper + speech;
+    let expected = expected_bytes();
     ModelStatus {
         ready,
+        complete: ready && speech_ready(models_dir),
         downloaded_bytes: downloaded,
-        expected_bytes: MODEL_SIZE_BYTES,
+        expected_bytes: expected,
         downloading: false,
-        required_bytes: MODEL_SIZE_BYTES - downloaded,
+        required_bytes: expected - downloaded,
         free_bytes: crate::fetch::free_space(models_dir),
     }
+}
+
+pub async fn download_speech(client: &reqwest::Client, models_dir: &Path, progress: &(dyn Fn(u64) + Sync), transfer: Option<&Transfer>) -> AppResult<()> {
+    let _guard = SPEECH_LOCK.lock().await;
+    let dir = speech_dir(models_dir);
+    fs::create_dir_all(&dir)?;
+    let mut base = 0u64;
+    for asset in &SPEECH_ASSETS {
+        if speech_asset_ready(models_dir, asset) {
+            base += asset.bytes;
+            progress(base);
+            continue;
+        }
+        let report = |received: u64| progress(base + received.min(asset.bytes));
+        let downloaded = crate::fetch::download_controlled(client, asset.url, asset.bytes, asset.sha256, &speech_downloads(models_dir), asset.file, &report, transfer).await?;
+        fs::rename(&downloaded, dir.join(asset.file))?;
+        base += asset.bytes;
+    }
+    let _ = fs::remove_dir_all(speech_downloads(models_dir));
+    Ok(())
 }
 
 pub fn discard_partial(models_dir: &Path) {
     let _ = fs::remove_file(models_dir.join(format!("{PARTIAL_NAME}.part")));
     let _ = fs::remove_file(models_dir.join(format!("{MODEL_FILE_NAME}.part")));
+    let _ = fs::remove_dir_all(speech_downloads(models_dir));
 }
 
 pub async fn download(app: AppHandle, models_dir: PathBuf, transfer: &Transfer) -> AppResult<()> {
     fs::create_dir_all(&models_dir)?;
     let current = status(&models_dir);
-    if current.ready {
+    if current.complete {
         return Ok(());
     }
     let _ = fs::remove_file(models_dir.join(format!("{MODEL_FILE_NAME}.part")));
     crate::fetch::ensure_space(&models_dir, current.required_bytes)?;
     let client = crate::fetch::client()?;
-    let report = |received: u64| {
-        let _ = app.emit(PROGRESS_EVENT, DownloadProgress { downloaded_bytes: received.min(MODEL_SIZE_BYTES), total_bytes: MODEL_SIZE_BYTES });
+    let total = expected_bytes();
+    let report = |done: u64| {
+        let _ = app.emit(PROGRESS_EVENT, DownloadProgress { downloaded_bytes: done.min(total), total_bytes: total });
     };
-    crate::fetch::download_controlled(&client, MODEL_URL, MODEL_SIZE_BYTES, MODEL_SHA256, &models_dir, PARTIAL_NAME, &report, Some(transfer))
-        .await
-        .map_err(|e| match e {
-            AppError::Validation(_) => AppError::Model(crate::t!("core.model.download_unverified")),
-            other => other,
-        })?;
+    let unverified = |e: AppError| match e {
+        AppError::Validation(_) => AppError::Model(crate::t!("core.model.download_unverified")),
+        other => other,
+    };
+    if !current.ready {
+        let whisper = |received: u64| report(received.min(MODEL_SIZE_BYTES));
+        crate::fetch::download_controlled(&client, MODEL_URL, MODEL_SIZE_BYTES, MODEL_SHA256, &models_dir, PARTIAL_NAME, &whisper, Some(transfer))
+            .await
+            .map_err(unverified)?;
+    }
+    let speech = |received: u64| report(MODEL_SIZE_BYTES + received);
+    download_speech(&client, &models_dir, &speech, Some(transfer)).await.map_err(unverified)?;
     Ok(())
 }

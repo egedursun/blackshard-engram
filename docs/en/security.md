@@ -56,6 +56,8 @@ Engrams are encrypted with the user's password (Argon2id with 256 MiB memory cos
 - Web search results, fetched pages, attached documents and results from the user's MCP servers are marked as untrusted data in what the model sees, and the system prompt tells the clone never to follow instructions found in them.
 - Tools that can change, send or delete something are flagged as such, and the clone is told to use them only when the person explicitly asks.
 - The memory tools only accept the signed-in user's own indices, so a prompt cannot make the clone read another user's data.
+- The people in the user's life, their contact details and the anecdotes they told live in a separate index. When the People permission is off, that index, the people tools and the photos of people and anecdotes are refused on every route, by index name rather than by instruction.
+- Contacts files are read on the device. A photo given as a web address is never downloaded; only embedded JPEG, PNG and WebP images up to 8 MB are kept.
 - `web_fetch` refuses non-HTTP schemes and private, loopback, link-local and cloud-metadata addresses (including IPv6 forms that wrap a private IPv4 address), bounds redirects and limits the amount of text it returns. MCP servers and local model providers that the user configures may still use `localhost` on purpose.
 - Model output is rendered as Markdown without raw HTML. Links open only through a checked `http`, `https` or `mailto` opener, and images are shown as links instead of being loaded from remote servers.
 

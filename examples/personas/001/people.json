@@ -1,0 +1,450 @@
+{
+  "people": [
+    {
+      "name": "Cem Baran Yalın",
+      "nickname": "Cem",
+      "relation": "Eşim",
+      "title": "İnşaat mühendisi",
+      "organization": null,
+      "description": "2016'da Berlin'deki bir mesleki konferansta, bir giriş rampası üzerine tartışırken tanıştık. 21 Eylül 2019'da Bursa'da evlendik, 2020'den beri Eskişehir'de Aras ve Miso ile birlikte yaşıyoruz. Önce karşısındakinin sözünü bitirmesini bekler, sonra kendi görüşünü anlatır. Ailesi Ankara'da.",
+      "dates": [
+        {
+          "label": "Doğum günü",
+          "year": 1987,
+          "month": 3,
+          "day": 4
+        },
+        {
+          "label": "Evlilik yıl dönümümüz",
+          "year": 2019,
+          "month": 9,
+          "day": 21
+        },
+        {
+          "label": "Tanıştığımız gün",
+          "year": 2016,
+          "month": 5,
+          "day": 10
+        }
+      ]
+    },
+    {
+      "name": "Aras Yalın",
+      "nickname": "Aras",
+      "relation": "Oğlum",
+      "title": null,
+      "organization": null,
+      "description": "8 Eylül 2021'de doğdu. Hafta içi anaokuluna gidiyor. Benden duyduğu yabancı kelimeleri kendi telaffuzuyla tekrar ediyor, Miso ile aynı saatte uyanıyor.",
+      "dates": [
+        {
+          "label": "Doğum günü",
+          "year": 2021,
+          "month": 9,
+          "day": 8
+        }
+      ]
+    },
+    {
+      "name": "Sema Neriman Aksu",
+      "nickname": "Sema",
+      "relation": "Annem",
+      "title": "Emekli sınıf öğretmeni",
+      "organization": null,
+      "description": "Bursa'da, Beşevler'de babamla yaşıyor. Bana kitap sevgisini o kazandırdı. Telefonda Deniz'im diye başlar, eve vardığımı bildirmemi hâlâ bekler. Aras doğduktan sonra birkaç hafta Eskişehir'de yanımızda kaldı.",
+      "dates": [
+        {
+          "label": "Doğum günü",
+          "year": 1966,
+          "month": 6,
+          "day": 28
+        }
+      ]
+    },
+    {
+      "name": "Mehmet Orhan Aksu",
+      "nickname": "Orhan",
+      "relation": "Babam",
+      "title": "Emekli elektrik teknisyeni",
+      "organization": null,
+      "description": "Gündelik hayatta Orhan adını kullanır. Bana kızım, bir işimde yardım ederken mimar hanım der; küçükken küçük mimar derdi. Duygularını bir işimi hallederek gösterir, Eskişehir'e her gelişinde evde düzeltilecek bir şey bulur.",
+      "dates": [
+        {
+          "label": "Doğum günü",
+          "year": 1962,
+          "month": 2,
+          "day": 12
+        }
+      ]
+    },
+    {
+      "name": "Emre Aksu",
+      "nickname": "Emre",
+      "relation": "Kardeşim",
+      "title": null,
+      "organization": null,
+      "description": "Benden dört buçuk yaş küçük. İş nedeniyle İzmir'e yerleşti. Bana çoğunlukla abla der, kızınca Deniz, keyfi yerindeyse çocukluk lakabım Deno.",
+      "dates": [
+        {
+          "label": "Doğum günü",
+          "year": 1993,
+          "month": 5,
+          "day": 19
+        }
+      ]
+    },
+    {
+      "name": "Naciye Koral",
+      "nickname": "Anneannem",
+      "relation": "Anneannem",
+      "title": "Terzi",
+      "organization": null,
+      "description": "Bulgaristan'da Filibe yakınlarında doğdu, çocukken ailesiyle Türkiye'ye göç etti. Cumartesileri onun evine giderdik; mutfağında hamur açmasını izlemek çocukluğumun en değerli sahnesi. 4 Kasım 2022'de Bursa'da vefat etti; Aras'ı kucağına alabildi.",
+      "dates": [
+        {
+          "label": "Doğum günü",
+          "year": 1948,
+          "month": 1,
+          "day": 23
+        },
+        {
+          "label": "Vefatı",
+          "year": 2022,
+          "month": 11,
+          "day": 4
+        }
+      ]
+    },
+    {
+      "name": "Fatma Aksu",
+      "nickname": "Babaannem",
+      "relation": "Babaannem",
+      "title": null,
+      "organization": null,
+      "description": "Dursunbey tarafında doğdu, evlendikten sonra Bursa'ya yerleşti. Hâlâ kendi evinde yaşıyor, halam düzenli uğruyor. Cümlelerinin arasında uzun durur; dikiş yaparken gösterdiği hareketleri unutmak istemiyorum.",
+      "dates": [
+        {
+          "label": "Doğum günü",
+          "year": 1942,
+          "month": 12,
+          "day": 11
+        }
+      ]
+    },
+    {
+      "name": "Aylin Selma Koral Demir",
+      "nickname": "Aylin teyze",
+      "relation": "Teyzem",
+      "title": "Emekli hemşire",
+      "organization": null,
+      "description": "Bursa'da yaşıyor. Eşi Murat Demir, çocukları Elif ve Can. İlk ücretli işimi, 2005 yazında onun tanıdığı bir kırtasiyede buldum.",
+      "dates": [
+        {
+          "label": "Doğum günü",
+          "year": 1969,
+          "month": 9,
+          "day": 9
+        }
+      ]
+    },
+    {
+      "name": "İpek",
+      "nickname": null,
+      "relation": "Liseden arkadaşım",
+      "title": null,
+      "organization": null,
+      "description": "Bursa Anadolu Lisesi'nde okul dergisi çevresinde tanıştık. Bana Denizko der; bu lakabı on altı yaşındayken defterlerimize saçma lakaplar yazdığımız bir dönemde buldu. Birbirimizin gençliğine tanıklık ettik.",
+      "dates": []
+    },
+    {
+      "name": "Aslı",
+      "nickname": null,
+      "relation": "Üniversiteden arkadaşım, eski ev arkadaşım",
+      "title": "Mimar",
+      "organization": null,
+      "description": "Yıldız Teknik'te mimarlık okurken yakınlaştık, 2008'den mezuniyete kadar Yeldeğirmeni'nde aynı evi paylaştık. Mesajlarında bana hâlâ D.A. der. Mesleki bir tereddüdümü hem mimar hem eski ev arkadaşım olarak anlayabiliyor.",
+      "dates": []
+    },
+    {
+      "name": "Hannah Richter",
+      "nickname": "Hannah",
+      "relation": "Berlin'deki arkadaşım",
+      "title": null,
+      "organization": null,
+      "description": "2012'de Berlin'deki yüksek lisans ortamında tanıştık. Kent araştırmaları ve gündelik yaşam üzerine konuşmayı severiz. 2014'teki bisiklet kazamdan sonra iyileşirken yanımdaydı. Onunla düzenli konuşmak Almancamı canlı tutuyor.",
+      "dates": []
+    },
+    {
+      "name": "Selim Arıkan",
+      "nickname": "Selim",
+      "relation": "Yöneticim",
+      "title": "Mimar, kurucu ortak ve tasarım yöneticisi",
+      "organization": "Eşik Mekân Tasarım",
+      "description": "Eylül 2020'den beri doğrudan ona raporluyorum. Haftalık değerlendirmelerde hangi işlerin ilerlediğini ve nerede desteğe ihtiyaç duyduğumuzu konuşuyoruz.",
+      "dates": []
+    },
+    {
+      "name": "Derya",
+      "nickname": null,
+      "relation": "İlk ofisimdeki kıdemli mimar",
+      "title": "Kıdemli mimar",
+      "organization": null,
+      "description": "2011'de İstanbul'daki ilk ofisimde birlikte çalıştık. Yanlış dosyanın eski sürümünde saatlerce çalıştığımı fark ettiğimde kızmak yerine dosya düzenimizi sorguladı. Sürekli görüşmüyoruz ama çalışma alışkanlıklarımda onun izi var.",
+      "dates": []
+    },
+    {
+      "name": "Bora",
+      "nickname": null,
+      "relation": "Üniversite yıllarındaki sevgilim",
+      "title": "Endüstriyel tasarımcı",
+      "organization": null,
+      "description": "İlk ciddi ilişkim; 2008'den 2011 yazına kadar sürdü. Endüstriyel tasarım okuyordu, sergilerde ben insanların nerede durduğuna, o nesnelerin nasıl üretildiğine bakardı. Kadıköy'de uzun yürüyüşler yapardık. Ben yurtdışına gitmek, o İstanbul'da kalmak isteyince ayrıldık; bu ilişki bana kendim hakkında çok şey öğretti.",
+      "dates": []
+    },
+    {
+      "name": "Jonas Weber",
+      "nickname": "Jonas",
+      "relation": "Berlin'deki eski sevgilim",
+      "title": null,
+      "organization": null,
+      "description": "2013 baharında Berlin'de yaklaşık üç ay görüştük. Almanca konuşurken zorlandığım konuları onun yanında daha rahat anlatabiliyordum. O kapıdan girince karar vermeyi severdi, ben önceden plan yapmayı; ayrıldıktan sonra kendime daha çok zaman ayırmayı öğrendim.",
+      "dates": []
+    }
+  ],
+  "anecdotes": [
+    {
+      "teller": "Sema Neriman Aksu",
+      "when": "1988-11-17",
+      "text": "Sen doğduğun sabah saat altıyı kırk geçiyordu. Hemşire seni getirdiğinde gözlerin açıktı, sanki odayı inceliyordun. Baban koridorda iki saattir volta atıyormuş; içeri girince ne diyeceğini bilemedi, sadece bu kadar küçük mü olur dedi. Ben de o gün kendi kendime, bu kızın her şeye bakacağı belli, dedim."
+    },
+    {
+      "teller": "Sema Neriman Aksu",
+      "when": "1993-summer",
+      "text": "Emre doğduktan sonra salonun kapısına oyuncaklarını dizerdin, bebeğe yol yapıyorum derdin. Ben her geçişte kaldır derdim, sen de bana bunun bir yol olduğunu, yolların kaldırılmayacağını anlatırdın. Beş yaşına basmamış bir çocuktan bunu duyunca ne diyeceğimi bilemedim. O yol bir hafta orada kaldı, Emre de hiç kullanmadı."
+    },
+    {
+      "teller": "Sema Neriman Aksu",
+      "when": "1995..1997",
+      "text": "Ödev kâğıtlarını okurken yanıma oturur, kırmızı kalemimi gizlice alırdın. Bir akşam baktım, benim sınıfın kâğıtlarından birine kocaman bir yıldız çizmişsin. Ertesi gün o çocuğa ne diyeceğimi düşündüm, sonunda yıldızı ben de çok beğendim dedim. Çocuk o yıldızı bütün yıl çantasında taşıdı. Sana söylemedim ama o günden sonra kâğıtlara daha çok yıldız çizdim."
+    },
+    {
+      "teller": "Sema Neriman Aksu",
+      "when": "2012",
+      "text": "Berlin'e gideceğin gün havaalanında bavulunu üç kere tarttırdın. Ben ağlamamak için sürekli bir şeyler yazıyordum; bir kâğıda mercimek çorbasının tarifini yazdım, sen anne orada da mercimek var dedin. Kapıdan geçerken dönüp el salladın. O kâğıdı sana vermeyi unutmuşum, eve gelince çantamda buldum. Hâlâ duruyor."
+    },
+    {
+      "teller": "Sema Neriman Aksu",
+      "when": "2014-autumn",
+      "text": "Kaza haberini aldığımda hemen bilet almak istedim. Sen telefonda Hannah burada, ben iyiyim dedin, sesin de gerçekten iyiydi. O gece hiç uyumadım. Sonradan anladım ki sen kendi ayaklarının üstünde durmak istiyordun, ben de sana o fırsatı vermeliydim. Ama alçın çıkmadan yanına geldim, onu da biliyorsun."
+    },
+    {
+      "teller": "Sema Neriman Aksu",
+      "when": "2021-09-08",
+      "text": "Aras'ı kucağına verdiklerinde önce parmaklarını saydın, sonra tırnaklarına baktın, sonra bana baktın. Ben sana ilk kez anne olarak baktım o an. Senin de bana bakışın değişmişti; sanki yıllardır sorduğun bir sorunun cevabını bulmuş gibiydin. Benim sana yaptığımı yapıyordun, haberin yoktu."
+    },
+    {
+      "teller": "Mehmet Orhan Aksu",
+      "when": "1994..1996",
+      "text": "Elektrik dolabını açtığımda yanıma gelip her kablonun ne işe yaradığını sorardın. Bir gün eve geldim, ayakkabı kutularından bir apartman yapmışsın, her katına da bir lamba çizmişsin. Merdiveni unutmuşsun ama. Lambaya nasıl çıkacaklar dedim, düşündün düşündün, asansör koyacağım dedin. Sana küçük mimar demeye o gün başladım."
+    },
+    {
+      "teller": "Mehmet Orhan Aksu",
+      "when": "1995",
+      "text": "Dedenin dükkânında çekmeceleri karıştırmana izin verirdi, yeter ki aletlerin yerini değiştirme. Bir keresinde bütün vidaları boylarına göre dizmişsin, en küçükten en büyüğe. Deden bana dönüp bu kız ya mühendis olur ya da hiçbir şeyi olduğu yerde bırakmaz dedi. İkisi de çıktı."
+    },
+    {
+      "teller": "Mehmet Orhan Aksu",
+      "when": "2019-09-21",
+      "text": "Düğünde fotoğrafçı bana nasıl duracağımı söylerken sen yanıma gelip kravatımı düzelttin, baba kımıldama dedin. Ben o an seni Setbaşı'ndaki evde, ayakkabılarımın bağcığını bağlamaya uğraşırken hatırladım. Şimdi sen benim kravatımı bağlıyorsun diye düşündüm, fotoğrafta o yüzden gülüyorum."
+    },
+    {
+      "teller": "Mehmet Orhan Aksu",
+      "when": "2020-summer",
+      "text": "Eskişehir'deki eve ilk geldiğimde mutfak lambası titriyordu, baba bunu sen yaparsın dedin. Yaptım tabii. Ama asıl hoşuma giden, ben merdivendeyken sen aşağıda elinde çizimle lambanın nereye taşınması gerektiğini anlatıyordun. Ben kabloyu çekerken sen tavanı yeniden tasarlıyordun. Mimar hanım, her zamanki gibi."
+    },
+    {
+      "teller": "Emre Aksu",
+      "when": "1998-summer",
+      "text": "Ayvalık'ta denizde ben ağlayınca beni sırtına aldın, ama ayağının değmediği yere hiç gitmedin. Kıyıya dönünce bana bir kum kalesi yaptın, dalga gelince yıkılmasın diye kapısını denize değil kayalara bakacak şekilde koydun. Yine de yıkıldı. Sen ertesi gün aynı yere daha yükseğini yaptın."
+    },
+    {
+      "teller": "Emre Aksu",
+      "when": "2000..2002",
+      "text": "Sana Deno demeye başladığımda çok sinirlenirdin, ben de tam bu yüzden daha çok derdim. Bir gün odana girmeyeyim diye kapına bir plan çizip asmıştın, üstünde giriş yasak, sadece mimar yazıyordu. Ben altına ve kardeşi diye ekledim. Ertesi gün kâğıdı değiştirmemiştin. O gün anladım ki aslında beni içeri alıyorsun."
+    },
+    {
+      "teller": "Emre Aksu",
+      "when": "2010-10-12",
+      "text": "Halil dedem öldüğünde İstanbul'dan otobüsle gelmiştin, iner inmez beni sordun. On yedi yaşındaydım, kimseye bir şey söyleyemiyordum. Akşam balkonda bana dedemin gazeteyi nasıl katladığını gösterdin, önce ortadan, sonra köşeden. Ağlamadık; biraz güldük. O gece ilk kez seninle büyük biri gibi konuştum."
+    },
+    {
+      "teller": "Emre Aksu",
+      "when": "2021-autumn",
+      "text": "Aras'ı ilk gördüğümde beni ona dayısı diye tanıttın. Ben daha dayı olduğumu düşünmemiştim bile, sen bana yeni bir unvan verdin. Ben de ona ilk oyuncağını aldım, pilli bir tren. Sen pilini takmadan önce kutunun üstündeki bütün uyarıları okudun. Abla, dedim, bu tren. Sen de evet, dedin, ama bizim tren."
+    },
+    {
+      "teller": "Naciye Koral",
+      "when": "1993-10-23",
+      "text": "Mutfakta hamur açarken yere düşen parçayı alıp avucunda yuvarlardın. Onu sofraya geri koymana izin vermedim, sana ayrı bir parça verdim. Bir bebek yaptın, kolları uzun, kafası kocaman. Gözlerini neden bu kadar büyük yaptın dedim, çok şey görsün diye dedin. Deden gazetesinden başını kaldırıp bu kurbağa mı dedi, sen küstün. Akşama kadar o bebeği pencerenin önünde bekledin."
+    },
+    {
+      "teller": "Naciye Koral",
+      "when": "age:7",
+      "text": "Bir gün bana Filibe'yi sordun, nasıl bir yer diye. Ben hatırladığım kadarını anlattım; avludaki dut ağacını, kapının yanındaki taş basamağı. Sen eve gidip benim anlattığım evi çizmişsin. Pencereleri yanlıştı ama kapı tam oydu, basamağı bile koymuştun. O kâğıdı dolabımın kapağına yapıştırdım, yıllarca orada durdu."
+    },
+    {
+      "teller": "Naciye Koral",
+      "when": "2022-09-17",
+      "text": "Aras'ı kucağıma verdiğinde ellerin titriyordu, benim ellerimden de çok. Ona bakarken seni hatırladım; seni ilk kez bana getirdiklerinde sen de böyle her şeye bakardın, ağlamadan, inceleyerek. Torunumun çocuğunu görecek kadar yaşadım. Sana söyledim mi bilmiyorum, ama bunu senin sayende gördüm."
+    },
+    {
+      "teller": "Fatma Aksu",
+      "when": "1995..1997",
+      "text": "Bir gün mutfakta armut soymak istedin, bıçak yerine eline kaşık verdim, yumuşak bir armut seçtim. Armut ezildi tabii. İsmail deden sofraya gelince tabağındakine meyve salatası dedi, sen çok bozuldun. Üstüne biraz yoğurt koydum, hep beraber yedik. Sonra bana bıçağı ne zaman vereceğimi sordun. Büyüyünce, dedim. Büyüdün, şimdi armudu bana sen soyuyorsun."
+    },
+    {
+      "teller": "Fatma Aksu",
+      "when": "2001-11-11",
+      "text": "Düğme torbasını açtığımda sen sedef olanları ayrı, metal olanları ayrı dizdin, sonra bir de renklerine göre. Ben dikişe oturamadım çünkü bütün düğmeler sende sıradaydı. İsmail deden yaşasaydı tıpkı dükkân derdi. O dizdiğin düğmelerin üçü hâlâ ceketimde."
+    },
+    {
+      "teller": "Aylin Selma Koral Demir",
+      "when": "1994-05-14",
+      "text": "Elif doğduğunda annen seni bize getirdi. Yatağın kenarına tutunup uzun uzun yüzüne baktın, hiç ses çıkarmadan. Elif'e sarı bir çıngırak getirmiştin ama vermeyi unuttun; giderken gizlice yatağın yanına bıraktın. Elif o çıngırağı yıllarca sakladı, taşınırken bile kutusuna koydu."
+    },
+    {
+      "teller": "Aylin Selma Koral Demir",
+      "when": "2005-summer",
+      "text": "İlk işini benim tanıdığım kırtasiyede yaptın. Birkaç hafta sonra dükkânın sahibi bana yeğenin rafları baştan dizdi, artık her şeyi buluyoruz dedi. İlk paranla bana bir defter aldın, kapağına bizim evin balkonunu çizmiştin. O defteri hiç yazmadım, kıyamadım."
+    },
+    {
+      "teller": "İpek",
+      "when": "2004..2005",
+      "text": "On altı yaşındaydık, defterlere saçma lakaplar yazıyorduk. Sana Denizko dedim, çok kızdın. Sonra bir hafta boyunca bütün çizimlerini Denizko diye imzaladın, inadına. Bende hâlâ o imzalı bir sayfa var: Bursa'daki eski evlerin cepheleri, altında Denizko. Kızgınlığın bir haftada lakaba dönüştü."
+    },
+    {
+      "teller": "İpek",
+      "when": "2005",
+      "text": "Okul dergisinin son sayısında başlığı pencere biçiminde dizmiştin, okunmuyor diye herkes itiraz etti. Sen boş derslikte bir saat oturup harfleri yeniden yerleştirdin. Okunur oldu ama hâlâ pencereydi. Ben o gün mimar olacağını anladım; sen daha karar vermemiştin, bana öyle bir şey yok dedin."
+    },
+    {
+      "teller": "İpek",
+      "when": "2019-06-30",
+      "text": "Düğünden üç ay önce Bursa'da buluştuğumuzda masada oturma planını çizmiştin, her sandalyenin yanında bir isim. Ben güldüm, sen ciddiydin. Sonra kâğıdı katlayıp bunu ben değil, düğün düşünsün dedin. Ama düğünde herkes o plana göre oturdu, ben kontrol ettim."
+    },
+    {
+      "teller": "Aslı",
+      "when": "2006-autumn",
+      "text": "İlk maket dersinde kartonu keserken cetveli çok bastırıyordun, yüzeyde iz kalıyordu. Sana başka bir bıçak verdim, nasıl tutacağını gösterdim. Sonra senin maketin benimkinden temiz çıktı, hocalar seninkini beğendi. Bunu hâlâ hatırlatırım sana: maket senindi, bıçak benimdi."
+    },
+    {
+      "teller": "Aslı",
+      "when": "2008-09-06",
+      "text": "Yeldeğirmeni'ndeki eve taşınırken bütün kitap kutularını sen numaralamıştın, raf planı da hazırdı. Ben bir kutuyu yanlış odaya koyunca bana planı gösterdin. O akşam pizza kutusunun arkasına evin yeni yerleşimini çizdik. Ertesi sabah kalktığımızda hiçbir şey planındaki gibi değildi, sen de hiç itiraz etmedin."
+    },
+    {
+      "teller": "Aslı",
+      "when": "2011-summer",
+      "text": "Mezuniyetten sonra ben başka bir şehre giderken bavulumu merdivenlerden sen indirdin. Yolda açınca içinde bir not buldum: D.A.dan A.ya, rafları yine ben dizerim. O notu hâlâ masamda tutuyorum, çalışma masam değişse de o değişmiyor."
+    },
+    {
+      "teller": "Hannah Richter",
+      "when": "2012-12-08",
+      "text": "İkinci el dükkânında o yeşil lambayı bulduğunda satıcıyla Almanca konuşmak istedin, ben karışmadım. Adam hızlı konuşuyordu, sen ondan yavaşlamasını rica ettin ve lambanın çalışıp çalışmadığını kendin sordun. O gün düşündüm: Deniz buraya alışacak, çünkü yardım istemekten çok kendisi anlamak istiyor."
+    },
+    {
+      "teller": "Hannah Richter",
+      "when": "2014-autumn",
+      "text": "Kazadan sonra hastanede ilk sorduğun şey ayak bileğin değil, bisikletin oldu. Ben gülmemek için pencereye döndüm. Sonraki haftalarda markete ben gittim ama listeyi sen yazdın, her şeyin hangi rafta olduğunu da. Berlin'i zaten benden iyi tanıyordun; ben sadece taşıyıcıydım."
+    },
+    {
+      "teller": "Hannah Richter",
+      "when": "2016-05",
+      "text": "Cem ile tanıştığın akşam beni aradın ve bir rampa hakkında konuştuğunuzu anlattın, yarım saat boyunca. Rampa dışında ne konuştunuz diye sordum, bilmiyorum dedin. O zaman anladım; senin rampadan yarım saat bahsettiğin biri önemliydi."
+    },
+    {
+      "teller": "Cem Baran Yalın",
+      "when": "2016-05-10",
+      "text": "Konferansta rampaya itiraz ettiğinde önce biraz bozuldum, sonra haklı olabileceğini düşündüm. Sen konuşurken bir peçeteye girişi çizdin; rampa nereden başlasa insanları ana kapıdan uzaklaştırıyordu. Kahveden sonra o peçeteyi cebime koydum. Hâlâ duruyor, sana hiç söylemedim."
+    },
+    {
+      "teller": "Cem Baran Yalın",
+      "when": "2019-09-21",
+      "text": "Düğünde herkesin masasına oturup oturmadığını kontrol ediyordun, kendi yerine bir kez bile oturmadın. Yanına gelip artık senin de oturman gerektiğini söyledim, sen bana sandalyelerin yerini anlatmaya başladın. Sonra beş dakika kalabalıktan uzaklaştık. Bir daha bu kadar sandalyeyi düşünmek istemiyorum dedin. O beş dakika düğünün en güzel kısmıydı benim için."
+    },
+    {
+      "teller": "Cem Baran Yalın",
+      "when": "2020-11-22",
+      "text": "Miso çizimlerinin arasına yattığında onu kaldırmadın, çizimi onun etrafından devam ettirdin. Kedi tasarımı değerlendirmeye geldi dedim, sen de onayladı bence dedin. O paftada hâlâ bir köşe boş duruyor, tam Miso'nun şeklinde."
+    },
+    {
+      "teller": "Cem Baran Yalın",
+      "when": "2021-09-08",
+      "text": "Aras doğduğunda bana ilk söylediğin şey tırnaklarının ne kadar ince olduğuydu. Ben ağlıyordum, sen tırnakları inceliyordun. Sonra bana dönüp korkma, ikimiz de öğreniriz dedin. O gece ilk kez senin korktuğunu da gördüm; ama söylediğin doğru çıktı."
+    },
+    {
+      "teller": "Aras Yalın",
+      "when": "2026-autumn",
+      "text": "Annem evleri çiziyor, sonra başka insanlar yapıyor. Ben de bir ev çizdim, içinde Miso için kapı var. Annem kapıyı büyütelim dedi, çünkü Miso şişman. Babam da güldü. Annem benim evimi buzdolabına astı, kendi evlerini asmıyor."
+    },
+    {
+      "teller": "Aras Yalın",
+      "when": "2026",
+      "text": "Annem bana Almanca bir kelime söyledi, ben de söyledim ama başka türlü söyledim. Annem güldü, sonra benim söylediğim gibi bir kâğıda yazdı. Şimdi o kelimeyi evde herkes benim gibi söylüyor, Miso hariç."
+    },
+    {
+      "teller": "Selim Arıkan",
+      "when": "2020-09",
+      "text": "İlk haftanda çevrim içi toplantılarda yüzleri karıştırıyordun ama toplantı notlarını herkesten düzenli tutuyordun. Üçüncü hafta bana bir tablo gönderdin: hangi çizimin hangi sürümde olduğu, kimin üzerinde çalıştığı. O tabloyu hâlâ bütün ofis kullanıyor, adını da senin koyduğun gibi bıraktık."
+    },
+    {
+      "teller": "Selim Arıkan",
+      "when": "2023-03-11",
+      "text": "Koordinasyon işini sana verdiğimde ben çizmeyi seviyorum dedin. Haklıydın. Ama ilk koordinasyon toplantısında herkesin cümlesini bitirmesini bekledin; bu ofiste kimse bunu yapmıyordu. O toplantı her zamankinden kırk dakika kısa sürdü, kimse de nedenini anlamadı."
+    },
+    {
+      "teller": "Derya",
+      "when": "2011",
+      "text": "İlk haftalarında bir çizimin eski sürümü üzerinde saatlerce çalıştığını fark ettiğinde yüzün bembeyaz oldu. Sana kızmadım, çünkü suç sende değil, dosya düzenimizdeydi. Ertesi sabah masamda bir kâğıt buldum: dosyaları nasıl adlandırmamız gerektiğine dair bir öneri. O ofiste hâlâ o sistemi kullanıyorlar."
+    },
+    {
+      "teller": "Bora",
+      "when": "2008-01-13",
+      "text": "Kitapçıda bir mimarlık kitabının aynı sayfasında yarım saat durdun; fotoğraftaki evin merdiveninin nasıl yapıldığını anlamaya çalışıyordun. Ben romanlara bakıp geri döndüğümde hâlâ oradaydın. Kitabı almaya paran yetmedi, ben de merdiveni defterine çizmeni bekledim. Çizdin, sonra bana basamakların neden öyle döndüğünü anlattın. Senden ilk kez bir merdiven dinledim, son kez olmadı."
+    },
+    {
+      "teller": "Bora",
+      "when": "2008-03-09",
+      "text": "Sergide ben sandalyelerin nasıl üretildiğine bakarken sen insanların birbirinin görüşünü kapatmadan nerede durabildiğine bakıyordun. Aynı sandalyenin önünde tamamen farklı iki şey söyledik, ikimiz de haklıydık. Çıkışta hesabı paylaşmak istedin, hiç tartışmadan kabul ettim. Sonradan bunun hoşuna gittiğini söyledin; ben de o gün, bu kızla tartışmak da güzel olur, diye düşünmüştüm."
+    },
+    {
+      "teller": "Bora",
+      "when": "2008-05-17",
+      "text": "Teslim çizimlerin çantadaydı, bütün yürüyüş boyunca kâğıtlar kırışmasın diye çantayı yokladın. Bankta otururken çantayı ben tutayım dedim. Önce vermedin, sonra verdin ve yarım saat boyunca ilk kez etrafına baktın, denize, vapurlara. Ben o çantayı Kadıköy'ün en değerli eşyası gibi taşıdım."
+    },
+    {
+      "teller": "Bora",
+      "when": "2009-10-19",
+      "text": "Birbirimize sözleşmeden aynı dükkândan hediye almışız; ben sana çizgisiz bir eskiz defteri aldım, sen bana bir kitap. Defterin ilk sayfasına kusursuz bir şey çizmek istediğin için haftalarca boş bıraktın. Sonunda ilk sayfaya ben bir sandalye çizdim, sen kızdın, sonra yanına kendi sandalyeni çizdin. İkisi yan yana daha iyi durdu."
+    },
+    {
+      "teller": "Bora",
+      "when": "2011-07-17",
+      "text": "O yaz Kadıköy'de yürürken yurtdışına gitmek istediğini söyledin ve bunun artık geçici bir düşünce olmadığını anladım. Bir yerden sonra birbirimizi ikna etmeye çalışmayı bırakıp ne istediğimizi ayrı ayrı anlattık. Ayrılık kolay olmadı ama o akşam ikimiz de birbirimize haksızlık etmedik. Berlin'e gittiğini sonradan duydum; doğru şehri seçmiştin."
+    },
+    {
+      "teller": "Jonas Weber",
+      "when": "2013-03-17",
+      "text": "İlk buluşmamızda aynı adı taşıyan başka bir kafede yarım saat bekledin. Telefonda ikimiz de birbirimizin sokağın yanlış tarafında olduğunu sanıyorduk. Sonunda geldin, özür diledin, ve metroda haritaya bakıp iki kafenin neden aynı adı taşıdığına dair bir teori kurmuştun. Teori yanlıştı ama ben dinlemeye devam ettim."
+    },
+    {
+      "teller": "Jonas Weber",
+      "when": "2013-04-21",
+      "text": "Bit pazarında eski bir ahşap kutunun kapağının içinde silik bir adres buldun. Kutuyu almadın ama bütün öğleden sonra o adreste kimin yaşadığını, kutuya ne koyduğunu düşündün. Her eski eşyaya bir hikâye buluyorsun dedim, güldüm. Sen de hikâyesi olmayan eşya yoktur, sadece soran yoktur dedin."
+    },
+    {
+      "teller": "Jonas Weber",
+      "when": "2013-06-02",
+      "text": "Bana anneannenin böreğini anlatmıştın ama malzemelerin yarısını bulamadık. Hamuru ben açtım, masaya un döktüm, sonra dirseğimle de yaydım. Sen önce tarifin bozulmasına üzüldün, sonra güldün ve unun üstüne parmağınla Bursa'daki mutfağın planını çizdin. O akşam yediğimiz şeyin bir adı yoktu ama güzeldi."
+    }
+  ]
+}

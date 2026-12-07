@@ -14,6 +14,8 @@ const loaders = {
   gallery: () => import("@/pages/gallery-page").then((m) => ({ default: m.GalleryPage })),
   voice: () => import("@/pages/voice-page").then((m) => ({ default: m.VoicePage })),
   face: () => import("@/pages/face-page").then((m) => ({ default: m.FacePage })),
+  body: () => import("@/pages/body-page").then((m) => ({ default: m.BodyPage })),
+  people: () => import("@/pages/people-page").then((m) => ({ default: m.PeoplePage })),
 };
 
 export const OverviewPage = lazy(loaders.overview);
@@ -26,6 +28,8 @@ export const WritingsPage = lazy(loaders.writings);
 export const GalleryPage = lazy(loaders.gallery);
 export const VoicePage = lazy(loaders.voice);
 export const FacePage = lazy(loaders.face);
+export const BodyPage = lazy(loaders.body);
+export const PeoplePage = lazy(loaders.people);
 
 export function preloadPages() {
   for (const load of Object.values(loaders)) void load().catch(() => undefined);

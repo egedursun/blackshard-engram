@@ -9,7 +9,9 @@
       "invalid_file_name": "The file name isn't valid.",
       "audio_raw_body": "Audio data must be sent as a raw body.",
       "invalid_question_id": "Invalid question ID: {id}",
-      "thread_failed": "Background task failed: {error}"
+      "thread_failed": "Background task failed: {error}",
+      "import_too_long": "This recording is longer than {minutes} minutes. You can import long recordings into Experiences.",
+      "import_silent": "No audible sound was found in this file."
     },
     "recording": {
       "no_audio_add": "This entry has no audio. Add a voice recording first.",
@@ -40,7 +42,8 @@
     "profile": {
       "invalid_id": "Invalid user ID.",
       "birth_after_memory": "With this date of birth, some memories would fall before your birth or at an age you haven't reached yet.",
-      "unreadable": "The user couldn't be read."
+      "unreadable": "The user couldn't be read.",
+      "birth_after_anecdote": "With this date of birth, some anecdotes would fall before your birth or at an age you haven't reached yet."
     },
     "memory": {
       "text_exists": "This memory already has text. Edit it to continue.",
@@ -62,7 +65,8 @@
       "answer_missing": "To add a photo, first add a recording or text to this question.",
       "memory_missing": "To add a photo, first add a recording or text to this memory.",
       "experience_missing": "This experience couldn't be found.",
-      "writing_missing": "Save the writing before adding images."
+      "writing_missing": "Save the writing before adding images.",
+      "anecdote_missing": "Save the anecdote before adding images."
     },
     "writing": {
       "invalid_id": "Invalid writing ID."
@@ -93,6 +97,16 @@
       "photo_unreadable": "The photo couldn't be read. Choose a JPEG, PNG or WebP photo.",
       "photo_too_small": "This photo is too small. It needs to be at least {min}×{min} pixels.",
       "sample_not_found": "Voice sample not found."
+    },
+    "body": {
+      "invalid_slot": "Invalid photo slot.",
+      "photo_too_large": "The photo is too large; it can be at most 40 MB.",
+      "photo_unreadable": "The photo could not be read. Use a JPEG, PNG or WebP photo.",
+      "photo_too_small": "The photo is too small; its short side must be at least {min} pixels.",
+      "photo_missing": "Photo {photo} is missing. A photo from each of the eight directions is needed.",
+      "height_range": "Height must be between {min} and {max} cm.",
+      "weight_range": "Weight must be between {min} and {max} kg.",
+      "install_first": "Install the body engine first."
     },
     "chat": {
       "claude_installing": "Claude Code is already being installed.",
@@ -127,6 +141,11 @@
       "speaker_length": "A name can be at most {max} characters.",
       "rewind_running": "Stop the reply first, then go back.",
       "rewind_only_questions": "You can only go back to a message you wrote."
+    },
+    "anecdote": {
+      "not_found": "Anecdote not found.",
+      "invalid_id": "Invalid anecdote id.",
+      "missing_teller": "Choose who told this anecdote."
     }
   },
   "face": {
@@ -149,6 +168,27 @@
     "start_failed": "Couldn't start the face engine.",
     "busy": "The face engine is busy with another task. Wait for it to finish.",
     "request_failed": "Couldn't send the request to the face engine."
+  },
+  "body": {
+    "app_dir_missing": "The app folder could not be found.",
+    "installer_missing": "The body engine installer is missing from this installation. Try reinstalling the app.",
+    "download_unverified": "A downloaded body model file could not be verified. Try again.",
+    "installer_start_failed": "The body engine installer could not start: {error}",
+    "components_failed": "The body engine components could not be installed. Check your internet connection and try again.\n{tail}",
+    "engine_missing": "The body engine is missing from this installation.",
+    "cancelled": "Cancelled.",
+    "no_person": "No one was found in photo {photo}. Use a photo of just you, with your whole body visible from head to feet.",
+    "bad_image": "Photo {photo} could not be read. Try another photo.",
+    "engine_error": "The body engine failed: {detail}",
+    "unknown_error": "unknown error",
+    "stopped": "The body engine stopped unexpectedly.",
+    "start_failed_detail": "The body engine could not start: {error}",
+    "stdin_failed": "The body engine's input could not be opened.",
+    "stdout_failed": "The body engine's output could not be opened.",
+    "start_failed": "The body engine could not start.",
+    "busy": "The body engine is building your body right now; wait for it to finish.",
+    "request_failed": "The request could not be sent to the body engine.",
+    "unsupported": "The body clone isn't supported on Intel Macs; it needs an Apple Silicon Mac, Windows or Linux."
   },
   "tts": {
     "app_dir_missing": "Couldn't find the app folder.",
@@ -505,6 +545,8 @@
     "too_many_servers": "You can add up to {max} tool servers.",
     "builtin_undeletable": "Built-in tools can't be deleted, but you can turn them off.",
     "memory_name": "Agent memory",
+    "photos_name": "Photos and appearance",
+    "people_name": "People",
     "artifacts_name": "Artifacts",
     "system_name": "Shell and files",
     "screen_name": "Screen control",
@@ -795,5 +837,36 @@
     "invalid_crop": "The crop area isn't valid. Crop the photo again.",
     "missing": "No profile photo was found. Add one on the Account page.",
     "save_failed": "The profile photo couldn't be saved."
+  },
+  "people": {
+    "invalid_name": "The name can't be empty and can be at most 120 characters.",
+    "invalid_nickname": "The nickname can be at most 80 characters.",
+    "invalid_relation": "The relationship can be at most 80 characters.",
+    "invalid_title": "The title can be at most 120 characters.",
+    "invalid_organization": "The organization can be at most 120 characters.",
+    "description_too_long": "The description can be at most 8,000 characters.",
+    "invalid_date": "That date doesn't exist on the calendar.",
+    "invalid_date_label": "Every date needs a name (at most 60 characters).",
+    "invalid_contact": "A contact detail is invalid or too long.",
+    "too_many_dates": "A person can have at most 20 dates.",
+    "too_many_contacts": "A person can have at most 40 contact details.",
+    "not_found": "Person not found.",
+    "vcard_unreadable": "The contacts file couldn't be read.",
+    "vcard_too_large": "The contacts file is larger than 64 MB.",
+    "vcard_empty": "No contacts were found in this file. Choose a contacts file in vCard (.vcf) format.",
+    "vcard_expired": "The import session ended; choose the file again.",
+    "label": {
+      "mobile": "Mobile",
+      "home": "Home",
+      "work": "Work",
+      "main": "Main",
+      "other": "Other",
+      "fax": "Fax",
+      "pager": "Pager",
+      "school": "School",
+      "birthday": "Birthday",
+      "anniversary": "Anniversary",
+      "other_date": "Important day"
+    }
   }
 }

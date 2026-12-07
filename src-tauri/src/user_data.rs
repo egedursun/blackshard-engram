@@ -49,6 +49,7 @@ pub struct UserData {
     pub photos_dir: PathBuf,
     pub voice_dir: PathBuf,
     pub face_dir: PathBuf,
+    pub body_dir: PathBuf,
     pub profile_dir: PathBuf,
     pub vault: crate::vault::Vault,
     db: Mutex<Connection>,
@@ -68,6 +69,8 @@ impl UserData {
         fs::create_dir_all(voice_dir.join("samples"))?;
         let face_dir = root.join("face");
         fs::create_dir_all(face_dir.join("expressions"))?;
+        let body_dir = root.join("body");
+        fs::create_dir_all(&body_dir)?;
         let profile_dir = root.join("profile");
         fs::create_dir_all(&profile_dir)?;
         let conn = db::open(&root.join("blackshard.db"))?;
@@ -77,6 +80,7 @@ impl UserData {
             photos_dir,
             voice_dir,
             face_dir,
+            body_dir,
             profile_dir,
             vault,
             db: Mutex::new(conn),

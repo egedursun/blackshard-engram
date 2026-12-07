@@ -139,18 +139,21 @@ The clone works the same way as in the app: it searches its memory, may look at 
 | Instructions | Sent on `initialize` | The person's identity and how to use the memory, depending on the [mode](#modes). |
 | Tool | `become_persona` | The full identity and the rules for speaking as the person: the same system prompt the app's chat uses, identity card included. Read-only. |
 | Tool | `read_instructions` | Only in the *tells about the person* mode: the server instructions in full, identity card included. Read-only. |
-| Tools | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Search the written memory (answers, memories, writings, experiences). They work only on the person's own indices. |
+| Tools | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Search the written memory (answers, memories, writings, experiences) and, while the People permission is on, the people index (people and anecdotes). They work only on the person's own indices. |
 | Tools | `search_photos`, `view_photos` | Find photos by what they show and look at them. |
 | Tool | `see_own_face` | Look at the person's own face: the photo their face was made from and their profile photo. |
+| Tool | `see_own_body` | Look at the person's whole body from one of eight sides (`view`: `front`, `front_right`, `right`, `back_right`, `back`, `back_left`, `left`, `front_left`; default `front`): one of the eight photos the body clone was built from, with the height and weight they entered. |
+| Tool | `find_people` | Find people in the person's life by name, nickname, relationship, workplace, phone number or e-mail; every match comes with what tells it apart (relationship, work, description, important days, contact details, recorded conversations, anecdotes, photos). |
+| Tool | `read_person` | Everything about one person: their card, the anecdotes they told about the person and the recorded conversations with them. |
 | Tools | `memory_search`, `memory_list`, `memory_read` | Read the clone's agent memory: summaries of its conversations and the memories it saved, after the engram. |
 | Tools | `memory_store`, `memory_update`, `memory_delete` | Save, rewrite and forget memories in the agent memory. Conversation summaries and the engram can't be changed. |
-| Tool | `speaker_set` | Records who is using this key; the clone's memories tied to that person then become visible, and new ones belong to them. The name is saved with the key, shown on its card under Chat settings → API & MCP where it can be removed, and forgotten when the key is revoked. The same name applies to API requests through that key that have no `user` field. |
+| Tool | `speaker_set` | Records who is using this key; the clone's memories tied to that person then become visible, and new ones belong to them. The result also lists the people in the person's life with that name, while the People permission is on. The name is saved with the key, shown on its card under Chat settings → API & MCP where it can be removed, and forgotten when the key is revoked. The same name applies to API requests through that key that have no `user` field. |
 | Tools | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_view` | Read the documents and images people showed the clone in its conversations. |
 | Tools | `artifact_create`, `artifact_view`, `artifact_str_replace`, `artifact_insert`, `artifact_list` | Write, read and edit the pieces the clone writes for people, such as letters, lists or code. Every change is a version, and they appear in the app's artifact library. See [Artifacts](ai-pipeline.md#artifacts). |
 | Prompt | `persona` | "Talk to …": the full identity as a message, for clients that support prompts. |
 | Resources | `blackshard://persona`, `blackshard://profile` | The full identity as Markdown, and basic facts as JSON. |
 
-The engram is read-only; only the agent memory and artifact tools write, and only to their own records. The agent memory, document and artifact tools follow **Chat settings → Tools**. The memory tools that could list other users' indices are not offered.
+The engram is read-only; only the agent memory and artifact tools write, and only to their own records. The agent memory, photo (`search_photos`, `view_photos`, `see_own_face`, `see_own_body`), people (`find_people`, `read_person`), document and artifact tools follow **Chat settings → Tools**; a tool turned off there is neither listed nor callable. While People is off, the people index and the photos of people and anecdotes are closed too. The memory tools that could list other users' indices are not offered.
 
 ### Modes
 

@@ -1,4 +1,4 @@
-import { api, type AnswerDto, type AnswerStatus, type MemoryDto } from "@/lib/api";
+import { api, type AnecdoteDto, type AnswerDto, type AnswerStatus, type MemoryDto } from "@/lib/api";
 
 export interface EntryRecord {
   hasAudio: boolean;
@@ -15,6 +15,7 @@ export interface EntryRecord {
 
 export interface EntryAdapter<T extends EntryRecord> {
   save(samples: Float32Array): Promise<T>;
+  importAudio(file: File): Promise<T>;
   transcribe(force: boolean): Promise<T>;
   saveEdit(text: string): Promise<T>;
   saveText(text: string): Promise<T>;
@@ -28,6 +29,7 @@ export interface EntryAdapter<T extends EntryRecord> {
 export function answerAdapter(questionId: string): EntryAdapter<AnswerDto> {
   return {
     save: (samples) => api.saveRecording(questionId, samples),
+    importAudio: (file) => api.importAnswerAudio(questionId, file),
     transcribe: (force) => api.transcribeAnswer(questionId, force),
     saveEdit: (text) => api.saveEdit(questionId, text),
     saveText: (text) => api.saveAnswerText(questionId, text),
@@ -45,6 +47,7 @@ export function answerAdapter(questionId: string): EntryAdapter<AnswerDto> {
 export function memoryAdapter(memoryId: string, when: () => string): EntryAdapter<MemoryDto> {
   return {
     save: (samples) => api.memorySaveRecording(memoryId, when(), samples),
+    importAudio: (file) => api.memoryImportAudio(memoryId, when(), file),
     transcribe: (force) => api.memoryTranscribe(memoryId, force),
     saveEdit: (text) => api.memorySaveEdit(memoryId, text),
     saveText: (text) => api.memorySaveText(memoryId, when(), text),
@@ -55,6 +58,24 @@ export function memoryAdapter(memoryId: string, when: () => string): EntryAdapte
     onProgress: (handler) =>
       api.onMemoryProgress((p) => {
         if (p.memoryId === memoryId) handler(p.percent);
+      }),
+  };
+}
+
+export function anecdoteAdapter(anecdoteId: string, when: () => string, teller: () => string | null): EntryAdapter<AnecdoteDto> {
+  return {
+    save: (samples) => api.anecdoteSaveRecording(anecdoteId, when(), teller(), samples),
+    importAudio: (file) => api.anecdoteImportAudio(anecdoteId, when(), teller(), file),
+    transcribe: (force) => api.anecdoteTranscribe(anecdoteId, force),
+    saveEdit: (text) => api.anecdoteSaveEdit(anecdoteId, text),
+    saveText: (text) => api.anecdoteSaveText(anecdoteId, when(), teller(), text),
+    remove: () => api.anecdoteDelete(anecdoteId),
+    removeAudio: () => api.anecdoteRemoveAudio(anecdoteId),
+    recordingFile: () => api.anecdoteRecordingFile(anecdoteId),
+    peaks: (bins) => api.anecdoteRecordingPeaks(anecdoteId, bins),
+    onProgress: (handler) =>
+      api.onAnecdoteProgress((p) => {
+        if (p.memoryId === anecdoteId) handler(p.percent);
       }),
   };
 }

@@ -2,12 +2,16 @@ import { useMemo } from "react";
 
 import { t } from "@/i18n";
 import type { MemoryOwners } from "@/lib/memory-when";
-import type { AnswerDto, FaceClone, FaceStatus, MemoryDto, ModelStatus, Photo, VoiceClone, VoiceModelStatus, VoiceSample, WritingDto } from "@/lib/api";
+import type { AnecdoteDto, AnswerDto, BodyClone, BodyStatus, FaceClone, FaceStatus, MemoryDto, ModelStatus, Photo, PersonRecord, VisionStatus, VoiceClone, VoiceModelStatus, VoiceSample, WritingDto } from "@/lib/api";
 import type { PageKey } from "@/shell/app-shell";
 import { ALL_QUESTIONS } from "@/lib/questions";
 import { useScrollMemory } from "@/lib/use-scroll-memory";
 import { useSearchStatus } from "@/lib/use-search-status";
 import type { ModelDownload } from "@/lib/use-model-download";
+import type { VisionDownload } from "@/lib/use-vision-download";
+import type { VoiceModelDownload } from "@/lib/use-voice-model";
+import type { FaceInstall } from "@/lib/use-face-install";
+import type { BodyInstall } from "@/lib/use-body-install";
 import { BrainOverviewCard } from "@/brain/brain-overview-card";
 import { ChatOverviewCard } from "@/components/chat-overview-card";
 import { ExperienceOverviewCard } from "@/components/experience/experience-overview-card";
@@ -17,11 +21,13 @@ import { ModelBanner } from "@/components/model-banner";
 import { Page } from "@/components/layout/page";
 import { Section } from "@/components/ui/section";
 
-import { FaceCard, SpeedCard, VoiceCard } from "./overview/clone-cards";
+import { BodyCard, FaceCard, SpeedCard, VoiceCard } from "./overview/clone-cards";
 import { AgentMemoryCard } from "./overview/agent-memory-card";
 import { AutomationCard } from "./overview/automation-card";
 import { EngraveOverviewCard } from "./overview/engrave-card";
 import { GalleryCard } from "./overview/gallery-card";
+import { PeopleCard } from "./overview/people-card";
+import { ModelsCard } from "./overview/models-card";
 import { MemoryTimeline } from "./overview/memory-timeline";
 import { OverviewHero } from "./overview/overview-hero";
 import { PartsCard } from "./overview/parts-card";
@@ -34,6 +40,12 @@ interface Props {
   profileId: string;
   answers: Record<string, AnswerDto>;
   memories: MemoryDto[];
+  people: PersonRecord[];
+  anecdotes: AnecdoteDto[];
+  peopleTitles: Record<string, string>;
+  anecdoteTitles: Record<string, string>;
+  onOpenPerson: (id: string) => void;
+  onOpenAnecdote: (id: string) => void;
   birthDate: string | null;
   writings: WritingDto[];
   photos: Photo[];
@@ -45,7 +57,14 @@ interface Props {
   voiceSamples: VoiceSample[];
   faceStatus: FaceStatus | null;
   faceClone: FaceClone | null;
+  bodyStatus: BodyStatus | null;
+  bodyClone: BodyClone | null;
+  bodyInstall: BodyInstall;
   model: ModelStatus | null;
+  vision: VisionStatus | null;
+  visionDownload: VisionDownload;
+  voiceDownload: VoiceModelDownload;
+  faceInstall: FaceInstall;
   onOpenQuestion: (id: string) => void;
   onOpenMemory: (id: string) => void;
   onOpenWriting: (id: string) => void;
@@ -57,6 +76,12 @@ interface Props {
 export function OverviewPage({
   answers,
   memories,
+  people,
+  anecdotes,
+  peopleTitles,
+  anecdoteTitles,
+  onOpenPerson,
+  onOpenAnecdote,
   birthDate,
   writings,
   photos,
@@ -68,7 +93,14 @@ export function OverviewPage({
   voiceSamples,
   faceStatus,
   faceClone,
+  bodyStatus,
+  bodyClone,
+  bodyInstall,
   model,
+  vision,
+  visionDownload,
+  voiceDownload,
+  faceInstall,
   onOpenQuestion,
   onOpenMemory,
   onOpenWriting,
@@ -93,7 +125,9 @@ export function OverviewPage({
     else if (photo.ownerKind === "memory") onOpenMemory(photo.ownerKey);
     else if (photo.ownerKind === "standalone") onNavigate("gallery");
     else if (photo.ownerKind === "experience") onOpenExperience(photo.ownerKey);
-    else onOpenWriting(photo.ownerKey);
+    else if (photo.ownerKind === "writing") onOpenWriting(photo.ownerKey);
+    else if (photo.ownerKind === "person") onOpenPerson(photo.ownerKey);
+    else if (photo.ownerKind === "anecdote") onOpenAnecdote(photo.ownerKey);
   }
 
   return (
@@ -130,12 +164,16 @@ export function OverviewPage({
         <ExperienceOverviewCard onOpen={() => onNavigate("experiences")} onOpenExperience={onOpenExperience} />
       </div>
 
+      <PeopleCard people={people} anecdotes={anecdotes} photos={photos} onOpen={() => onNavigate("people")} onOpenPerson={onOpenPerson} onOpenAnecdote={onOpenAnecdote} />
+
       <GalleryCard
         total={photos.length}
         stats={photoStats}
         writingTitles={writingTitles}
         memoryOwners={memoryOwners}
         experienceTitles={experienceTitles}
+        peopleTitles={peopleTitles}
+        anecdoteTitles={anecdoteTitles}
         onOpenGallery={() => onNavigate("gallery")}
         onOpenPhoto={openPhoto}
       />
@@ -157,11 +195,26 @@ export function OverviewPage({
 
       <AgentMemoryCard onOpen={() => onNavigate("account")} />
 
-      <div className="grid items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid items-start gap-6 md:grid-cols-2">
         <VoiceCard state={voiceState} samples={voiceSamples} onOpen={() => onNavigate("voice")} />
         <FaceCard status={faceStatus} clone={faceClone} onOpen={() => onNavigate("face")} />
+        <BodyCard status={bodyStatus} clone={bodyClone} onOpen={() => onNavigate("body")} />
         <SpeedCard ratio={totals.speedRatio} text={totals.speedText} />
       </div>
+
+      <ModelsCard
+        speech={model}
+        speechTask={modelDownload}
+        vision={vision}
+        visionTask={visionDownload}
+        voice={voiceModel}
+        voiceTask={voiceDownload}
+        face={faceStatus}
+        faceTask={faceInstall}
+        body={bodyStatus}
+        bodyTask={bodyInstall}
+        onNavigate={onNavigate}
+      />
     </Page>
   );
 }

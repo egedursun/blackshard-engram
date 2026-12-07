@@ -28,6 +28,16 @@ export const experiences = {
     added: "Son eklenen",
     longest: "En uzun",
   },
+  models: {
+    title: "Yaşantılar için ses modelleri",
+    body: (size: string) =>
+      `Kayıtlarını metne dökmek için Whisper, konuşulan bölümleri bulup kimin konuştuğunu ayırt etmek için Silero VAD ve CAM++ (toplam ${size}) bir kez indirilir. Şimdi indirmezsen, ilk ses kaydın işlenirken kendiliğinden iner.`,
+    speed: (value: string) => `${value}/sn`,
+    downloading: "İndiriliyor",
+    connecting: "Bağlanılıyor…",
+    resume: "İndirmeye devam et",
+    download: "Modelleri indir",
+  },
   page: {
     title: "Yaşantılar",
     description: "Gündelik hayatından konuşmalar, olduğu gibi. Kaydettiğin sesleri ve dökümleri içe aktar.",
@@ -94,6 +104,7 @@ export const experiences = {
     rememberKnown: (name: string) => `${name} sesinden zaten tanınıyor; bu kayıt da ses izine eklenir.`,
     rememberHint: "Sonraki yaşantılarda bu kişi sesinden kendiliğinden tanınır; önceki yaşantılarda da aranır.",
     thisIsMe: "Bu ses benim",
+    clearName: "Adını kaldır",
   },
   speakers: {
     title: "Konuşanlar",

@@ -95,6 +95,14 @@ const SessionItem = memo(function SessionItem({
             aria-current={active ? "true" : undefined}
           >
             <span className="flex items-center gap-1.5">
+              {session.proactive && (
+                <span
+                  role="img"
+                  aria-label={t.chat.originProactive}
+                  title={t.chat.originProactive}
+                  className="size-2 shrink-0 rounded-full bg-[radial-gradient(circle_at_35%_30%,color-mix(in_oklab,white_70%,var(--color-brand-pink))_0%,var(--color-brand-pink)_55%,color-mix(in_oklab,black_35%,var(--color-brand-pink))_100%)] shadow-[0_0_6px_color-mix(in_oklab,var(--color-brand-pink)_70%,transparent)]"
+                />
+              )}
               {waiting ? <Hand className="size-3 shrink-0 text-brand-lavender" aria-label={t.chat.approvals.waiting(1)} /> : running && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" />}
               <span className="truncate text-[13.5px] font-medium text-foreground/90">{shown}</span>
             </span>

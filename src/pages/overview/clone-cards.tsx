@@ -1,9 +1,9 @@
-import { useMemo, type ReactNode } from "react";
-import { AudioLines, ScanFace } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { AudioLines, PersonStanding, ScanFace } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api, convertFileSrc, type FaceClone, type FaceStatus, type VoiceSample } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { api, convertFileSrc, type BodyClone, type BodyStatus, type FaceClone, type FaceStatus, type VoiceSample } from "@/lib/api";
+import { formatDateTime, formatDecimal } from "@/lib/format";
 import { ArcGauge } from "@/components/icons";
 import { RecordingPlayer } from "@/components/recording-player";
 import { Section } from "@/components/ui/section";
@@ -85,6 +85,44 @@ export function SpeedCard({ ratio, text }: { ratio: number; text: string }) {
     <Section title={s.title} description={s.description}>
       <div className="flex justify-center py-2">
         <ArcGauge value={ratio} max={12} label={s.average} display={text} size={160} />
+      </div>
+    </Section>
+  );
+}
+
+export function BodyCard({ status, clone, onOpen }: { status: BodyStatus | null; clone: BodyClone | null; onOpen: () => void }) {
+  const b = t.overview.body;
+  const [photos, setPhotos] = useState(0);
+  useEffect(() => {
+    if (clone) return;
+    let live = true;
+    api
+      .bodyPhotos()
+      .then((list) => live && setPhotos(list.filter(Boolean).length))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [clone]);
+  return (
+    <Section
+      title={b.title}
+      description={clone ? b.ready : status?.ready ? b.engineReady : b.noEngine}
+      actions={<SectionLink label={t.common.open} onClick={onOpen} />}
+    >
+      <div className="flex items-center gap-4">
+        <IconTile>
+          <PersonStanding className="size-5" />
+        </IconTile>
+        <Text variant="small">
+          {clone
+            ? b.created(formatDateTime(clone.createdAt), formatDecimal(clone.heightCm))
+            : status?.ready
+              ? photos > 0
+                ? b.photos(photos)
+                : b.hintReady
+              : b.hintNoEngine}
+        </Text>
       </div>
     </Section>
   );

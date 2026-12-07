@@ -204,3 +204,35 @@ pub fn read_all(path: &Path, limit_samples: usize) -> AppResult<Vec<f32>> {
     }
     Ok(out)
 }
+
+pub fn decode_upload(bytes: &[u8], file_name: &str, max_ms: i64) -> AppResult<Vec<f32>> {
+    let ext = Path::new(file_name).extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+    if !AUDIO_EXTENSIONS.contains(&ext.as_str()) && ext != "opus" {
+        return Err(AppError::Validation(crate::t!("core.experience.format_unknown")));
+    }
+    struct Upload(std::path::PathBuf);
+    impl Drop for Upload {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+    let upload = Upload(std::env::temp_dir().join(format!("bs-audio-{}.{ext}", crate::chat::store::new_id())));
+    {
+        use std::io::Write;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        options.open(&upload.0)?.write_all(bytes)?;
+    }
+    let limit = (max_ms as usize) * RATE / 1000;
+    let samples = read_all(&upload.0, limit + RATE)?;
+    drop(upload);
+    if samples.len() > limit {
+        return Err(AppError::Validation(crate::t!("core.commands.common.import_too_long", minutes = max_ms / 60_000)));
+    }
+    if samples.is_empty() || crate::audio::is_effectively_silent(&samples) {
+        return Err(AppError::Validation(crate::t!("core.commands.common.import_silent")));
+    }
+    Ok(samples)
+}

@@ -323,16 +323,26 @@ pub fn people(conn: &Connection) -> AppResult<Vec<Person>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+fn people_named(conn: &Connection, name: &str) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT p.id FROM people p WHERE p.name = ?1 COLLATE NOCASE
+         ORDER BY p.source = 'speaker' DESC, p.voiceprint IS NOT NULL DESC, (SELECT COUNT(*) FROM experience_speakers s WHERE s.person_id = p.id) DESC, p.created_at, p.id",
+    )?;
+    let rows = stmt.query_map(params![name.trim()], |r| r.get::<_, String>(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 pub fn person_by_name(conn: &Connection, name: &str) -> AppResult<Option<String>> {
-    Ok(conn.query_row("SELECT id FROM people WHERE name = ?1 COLLATE NOCASE", params![name.trim()], |r| r.get(0)).optional()?)
+    let found = people_named(conn, name)?;
+    Ok(if found.len() == 1 { found.into_iter().next() } else { None })
 }
 
 pub fn ensure_person(conn: &Connection, name: &str, now: i64) -> AppResult<String> {
-    if let Some(id) = person_by_name(conn, name)? {
+    if let Some(id) = people_named(conn, name)?.into_iter().next() {
         return Ok(id);
     }
     let id = crate::chat::store::new_id();
-    conn.execute("INSERT INTO people (id, name, samples, created_at, updated_at) VALUES (?1, ?2, 0, ?3, ?3)", params![id, name.trim(), now])?;
+    conn.execute("INSERT INTO people (id, name, source, samples, created_at, updated_at) VALUES (?1, ?2, 'speaker', 0, ?3, ?3)", params![id, name.trim(), now])?;
     Ok(id)
 }
 
@@ -403,4 +413,22 @@ pub fn rendered(conn: &Connection) -> AppResult<Vec<Rendered>> {
 
 pub fn count(conn: &Connection) -> AppResult<i64> {
     Ok(conn.query_row("SELECT COUNT(*) FROM experiences WHERE status = 'ready'", [], |r| r.get(0))?)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_name_shared_by_two_people_is_not_guessed() {
+        let dir = std::env::temp_dir().join(format!("bs-store-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let conn = crate::db::open(&dir.join("t.db")).unwrap();
+        let input = crate::people::PersonInput { name: "Ahmet".into(), ..Default::default() };
+        let first = crate::people::create(&conn, &input, "vcard", 1).unwrap();
+        assert_eq!(super::person_by_name(&conn, "ahmet").unwrap(), Some(first.clone()));
+        crate::people::create(&conn, &input, "manual", 2).unwrap();
+        assert_eq!(super::person_by_name(&conn, "Ahmet").unwrap(), None, "a transcript speaker called Ahmet stays unlinked when two people share the name");
+        assert_eq!(super::ensure_person(&conn, "Ahmet", 3).unwrap(), super::ensure_person(&conn, "Ahmet", 4).unwrap(), "remembering a voice picks the same person every time");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
