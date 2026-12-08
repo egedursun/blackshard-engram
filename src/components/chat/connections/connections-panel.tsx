@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ConnectionForm, ProviderPicker } from "@/components/chat/connections/api-connection-form";
 import { openSafe, WEB_ONLY } from "@/components/chat/links";
-import { EmptyHint, ErrorNote, Monogram, SuccessNote } from "@/components/chat/shared";
+import { EmptyHint, ErrorNote, Monogram, SuccessNote, WarningNote } from "@/components/chat/shared";
 
 export function SubscriptionCard({
   conn,
@@ -105,7 +105,7 @@ type Mode = { type: "list" } | { type: "pick" } | { type: "form"; provider: ApiP
 export function ApiConnectionsSection({ apis }: { apis: ApiConnections }) {
   const L = t.chat.connections;
   const [mode, setMode] = useState<Mode>({ type: "list" });
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; warning: boolean } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -138,8 +138,8 @@ export function ApiConnectionsSection({ apis }: { apis: ApiConnections }) {
           existing={list.find((c) => c.kind === mode.provider.kind) ?? null}
           apis={apis}
           onBack={() => setMode({ type: "list" })}
-          onDone={(message) => {
-            setNotice(message);
+          onDone={(message, warning = false) => {
+            setNotice({ text: message, warning });
             setMode({ type: "list" });
           }}
         />
@@ -206,7 +206,7 @@ export function ApiConnectionsSection({ apis }: { apis: ApiConnections }) {
           })}
         </ul>
       )}
-      {notice && <SuccessNote>{notice}</SuccessNote>}
+      {notice && (notice.warning ? <WarningNote>{notice.text}</WarningNote> : <SuccessNote>{notice.text}</SuccessNote>)}
       {error && <ErrorNote>{error}</ErrorNote>}
       <Button
         variant="outline"

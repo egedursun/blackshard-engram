@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AudioLines, Film, Pause, Play, X } from "lucide-react";
+import { Film, Pause, Play, X } from "lucide-react";
 
 import { fileUrl, type MediaItem } from "@/lib/api";
 import { formatClock } from "@/lib/format";
@@ -125,14 +125,6 @@ export function VideoThumb({ item, onOpen, label, className }: { item: MediaItem
         </span>
       </span>
     </button>
-  );
-}
-
-export function AudioTile({ className }: { className?: string }) {
-  return (
-    <span className={cn("grid place-items-center rounded-lg bg-gradient-to-br from-brand-cyan/20 to-brand-violet/15 ring-1 ring-inset ring-border/70", className)}>
-      <AudioLines className="size-7 text-brand-cyan" />
-    </span>
   );
 }
 

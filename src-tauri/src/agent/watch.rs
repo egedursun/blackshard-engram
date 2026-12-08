@@ -15,8 +15,7 @@ use crate::state::AppState;
 use crate::user_data::UserData;
 
 pub const MIN_GAP: Duration = Duration::from_secs(60);
-const EVENT_CHARS: usize = 20_000;
-const LINE_CHARS: usize = 2_000;
+const KEEP_BYTES: usize = 32 * 1024 * 1024;
 
 pub fn spec(args: &Value) -> Result<Value, String> {
     let command = args.get("command").and_then(Value::as_str).map(str::trim).filter(|c| !c.is_empty());
@@ -38,13 +37,12 @@ struct Pending {
 
 impl Pending {
     fn push(&mut self, line: String) {
-        let line: String = line.chars().take(LINE_CHARS).collect();
         if line.trim().is_empty() {
             return;
         }
         self.bytes += line.len() + 1;
         self.lines.push_back(line);
-        while self.bytes > EVENT_CHARS && self.lines.len() > 1 {
+        while self.bytes > KEEP_BYTES && self.lines.len() > 1 {
             if let Some(old) = self.lines.pop_front() {
                 self.bytes -= old.len() + 1;
                 self.dropped += 1;
@@ -347,11 +345,20 @@ mod tests {
         assert!(spec(&json!({ "url": "https://example.com" })).is_err() && spec(&json!({})).is_err());
         assert!(spec(&json!({ "command": "x", "url": "wss://y" })).is_err());
         let mut pending = Pending::default();
+        let long = "ş".repeat(50_000);
         for i in 0..20_000 {
             pending.push(format!("satır {i}"));
         }
+        pending.push(long.clone());
         let (lines, dropped) = pending.take().unwrap();
-        assert!(lines.last().unwrap() == "satır 19999" && dropped > 0 && lines.len() + dropped == 20_000, "nothing is lost silently: the newest lines stay and the rest is counted");
+        assert_eq!((lines.len(), dropped), (20_001, 0), "every line of a busy minute is kept");
+        assert_eq!(lines.last().unwrap(), &long, "a long line is kept whole");
+        let flood = "x".repeat(1024 * 1024);
+        for _ in 0..40 {
+            pending.push(flood.clone());
+        }
+        let (lines, dropped) = pending.take().unwrap();
+        assert!(dropped > 0 && lines.len() + dropped == 40, "only past 32 MB in a minute are lines let go, and they are counted");
         assert!(pending.take().is_none());
     }
 }

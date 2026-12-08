@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from "react";
-import { AudioLines, Film, ImagePlus, Images } from "lucide-react";
+import { AudioLines, BookHeart, Contact, Film, ImagePlus, Images, LayoutGrid, MessagesSquare, ScrollText, Waves, type LucideIcon } from "lucide-react";
 
 import { formatInteger } from "@/lib/format";
 import { QUESTION_TREE } from "@/lib/questions";
@@ -37,6 +37,7 @@ interface Props {
 }
 
 const MEDIA_ICONS = { photos: Images, videos: Film, audio: AudioLines } as const;
+const SOURCE_ICONS: Record<Exclude<TabKey, "standalone">, LucideIcon> = { all: LayoutGrid, answers: MessagesSquare, memories: BookHeart, writings: ScrollText, experiences: Waves, people: Contact };
 
 export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onAdd }: Props) {
   const mediaRefs = useRef<Partial<Record<MediaTab, HTMLButtonElement | null>>>({});
@@ -114,6 +115,8 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
       <div role="radiogroup" aria-label={t.gallery.categoriesLabel} className="flex flex-wrap gap-2">
         {TABS.map((x, i) => {
           const active = x.key === tab;
+          const Icon = x.key === "standalone" ? MEDIA_ICONS[view.media] : SOURCE_ICONS[x.key];
+          const empty = counts[x.key] === 0 && !active;
           return (
             <button
               key={x.key}
@@ -127,10 +130,12 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
               onClick={() => onChange({ tab: x.key })}
               onKeyDown={(e) => onSourceKeyDown(e, i)}
               className={cn(
-                "flex cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3.5 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "flex cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 active ? "bg-brand-violet/15 font-medium text-foreground ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70 hover:bg-accent/60 hover:text-foreground",
+                empty && "opacity-60",
               )}
             >
+              <Icon className={cn("size-3.5", active ? "text-brand-lavender" : "text-muted-foreground")} aria-hidden="true" />
               {sourceLabel(x.key)}
               <span className={cn("min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] tabular-nums", active ? "bg-brand-violet/25 text-brand-lavender" : "bg-accent text-muted-foreground")}>
                 {formatInteger(counts[x.key])}

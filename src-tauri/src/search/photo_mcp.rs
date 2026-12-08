@@ -3,7 +3,6 @@ use std::sync::Arc;
 use base64::Engine as _;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::handler::server::router::tool::ToolRouter;
-use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock as Content, Implementation, ListToolsResult, PaginatedRequestParams, ServerCapabilities,
     ServerConfig, Tool,
@@ -680,6 +679,10 @@ pub fn normalize_arguments(name: &str, arguments: serde_json::Value) -> serde_js
             if let Some(q) = args.get_mut("query_dsl") {
                 fix_fields(q);
             }
+            let inner = args.get_mut("query_dsl").and_then(|q| q.as_object_mut()).and_then(|q| q.remove("size"));
+            if let Some(size) = inner.filter(|_| !args.contains_key("size")) {
+                args.insert("size".into(), size);
+            }
         }
         "search_photos" => {
             if let Some(n) = args.get("limit").and_then(as_number) {
@@ -795,6 +798,13 @@ impl PhotoTools {
     }
 
     pub async fn invoke(&self, name: &str, arguments: serde_json::Value) -> CallToolResult {
+        if name == crate::tools::pages::RESULT_PAGE {
+            return crate::tools::pages::call(&arguments);
+        }
+        crate::tools::pages::page(self.invoke_once(name, arguments).await)
+    }
+
+    async fn invoke_once(&self, name: &str, arguments: serde_json::Value) -> CallToolResult {
         let unwrap = |r: Result<CallToolResult, ErrorData>| r.unwrap_or_else(|e| CallToolResult::error(vec![Content::text(e.message.to_string())]));
         let arguments = normalize_arguments(name, arguments);
         if !self.allowed(name) {
@@ -836,7 +846,12 @@ impl PhotoTools {
                     Ok(p) => p,
                     Err(e) => return CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),
                 };
-                bridge.call(params).await.unwrap_or_else(|e| CallToolResult::error(vec![Content::text(e)]))
+                let mut result = bridge.call(params).await.unwrap_or_else(|e| CallToolResult::error(vec![Content::text(e)]));
+                let timeout = crate::t!("core.search.bridge_call_timeout");
+                if result.is_error == Some(true) && result.content.iter().any(|c| c.as_text().is_some_and(|t| t.text.contains("Response size exceeded") || t.text == timeout)) {
+                    result.content.push(Content::text("The answer was larger than one search may return (64 MB). Ask for fewer hits with size and read on with from (for example size 200, then from 200, from 400 and so on), or leave out fields you don't need with _source."));
+                }
+                result
             }
         }
     }
@@ -854,37 +869,20 @@ impl ServerHandler for PhotoTools {
     }
 
     async fn list_tools(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
-        Ok(ListToolsResult::with_all_items(self.tool_list()))
+        let mut tools = self.tool_list();
+        tools.push(crate::tools::pages::tool());
+        Ok(ListToolsResult::with_all_items(tools))
     }
 
-    async fn call_tool(&self, request: CallToolRequestParams, context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
-        let mut request = request;
-        if let Some(arguments) = request.arguments.take() {
-            if let serde_json::Value::Object(map) = normalize_arguments(&request.name, serde_json::Value::Object(arguments)) {
-                request.arguments = Some(map);
+    async fn call_tool(&self, request: CallToolRequestParams, _context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
+        let name = request.name.to_string();
+        if name != crate::tools::pages::RESULT_PAGE && !self.router.has_route(&name) && !self.service.bridge().is_some_and(|b| b.has(&name)) {
+            if self.service.bridge().is_none() {
+                return Ok(CallToolResult::error(vec![Content::text("Memory search is starting; try again in a few seconds.")]).into());
             }
+            return Err(ErrorData::invalid_params(format!("Unknown tool: {name}"), None));
         }
-        if !self.allowed(&request.name) {
-            return Ok(CallToolResult::error(vec![Content::text(turned_off(&request.name))]).into());
-        }
-        if self.router.has_route(&request.name) {
-            request.arguments.get_or_insert_with(Default::default);
-            return self.router.call(ToolCallContext::new(self, request, context)).await;
-        }
-        let Some(bridge) = self.service.bridge() else {
-            return Ok(CallToolResult::error(vec![Content::text("Memory search is starting; try again in a few seconds.")]).into());
-        };
-        if !bridge.has(&request.name) {
-            return Err(ErrorData::invalid_params(format!("Unknown tool: {}", request.name), None));
-        }
-        let arguments = serde_json::Value::Object(request.arguments.clone().unwrap_or_default());
-        if let Some(message) = self.out_of_scope(&request.name, &arguments) {
-            return Ok(CallToolResult::error(vec![Content::text(message)]).into());
-        }
-        match bridge.call(request).await {
-            Ok(result) => Ok(result.into()),
-            Err(e) => Ok(CallToolResult::error(vec![Content::text(e)]).into()),
-        }
+        Ok(self.invoke(&name, serde_json::Value::Object(request.arguments.unwrap_or_default())).await.into())
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
@@ -969,6 +967,8 @@ mod normalize_tests {
         let mm = normalize_arguments("MsearchTool", json!({ "index": "a", "body": [{}, { "query": { "multi_match": { "query": "baba", "size": 10 } } }] }));
         assert_eq!(mm["body"][1]["query"]["multi_match"]["fields"][2], json!("content^3"));
         assert!(mm["body"][1]["query"]["multi_match"].get("size").is_none());
+        let sized = normalize_arguments("SearchIndexTool", json!({ "index": "a", "query_dsl": { "query": { "match_all": {} }, "size": 500, "from": 100 } }));
+        assert_eq!((sized["size"].clone(), sized["query_dsl"].get("size").cloned(), sized["query_dsl"]["from"].clone()), (json!(500), None, json!(100)), "size goes where the search tool reads it; from stays in the query");
         assert_eq!(normalize_arguments("view_photos", json!({ "photo_ids": "a, b" }))["photo_ids"], json!(["a", "b"]));
         assert_eq!(normalize_arguments("view_photos", json!({ "photo_id": "a" }))["photo_ids"], json!(["a"]));
     }

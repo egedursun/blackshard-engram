@@ -18,6 +18,8 @@ import { GenerationTab } from "./generation-tab";
 import { CLAUDE_MODELS, ModelTab } from "./model-tab";
 import { ServerTab } from "./server-tab";
 
+const CONTEXT_MIN = 200_000;
+const CONTEXT_MAX = 1_000_000;
 const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, summaryEvery: 5 };
 
 export type SettingsTab = "connection" | "model" | "tools" | "generation" | "research" | "voice" | "server";
@@ -200,11 +202,11 @@ export function ChatSettingsDialog({
                       label={L.research.context.label}
                       hint={draft.provider === "codex" ? L.research.context.codexHint : L.research.context.hint}
                       value={draft.contextTokens}
-                      min={20000}
-                      max={1000000}
+                      min={CONTEXT_MIN}
+                      max={CONTEXT_MAX}
                       step={10000}
                       onChange={(contextTokens) => patch({ contextTokens })}
-                      unit={L.research.tokenRange((20000).toLocaleString(locale()), (1000000).toLocaleString(locale()))}
+                      unit={L.research.tokenRange(CONTEXT_MIN.toLocaleString(locale()), CONTEXT_MAX.toLocaleString(locale()))}
                     />
                     <Stepper label={L.research.summary.label} hint={L.research.summary.hint} value={draft.summaryEvery} min={1} max={50} onChange={(summaryEvery) => patch({ summaryEvery })} unit={L.research.summary.unit} />
                   </div>

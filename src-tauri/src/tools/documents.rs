@@ -10,9 +10,6 @@ use crate::user_data::UserData;
 
 pub const EMBED_LIMIT: usize = 30_000;
 pub const FILE_SEND: &str = "file_send";
-pub const CUT_LIMIT: usize = 300_000;
-const READ_DEFAULT: usize = 12_000;
-const READ_MAX: usize = 30_000;
 const SECTION: usize = 6_000;
 const MAX_SECTIONS: usize = 200;
 const MAX_VIEW: usize = 6;
@@ -56,7 +53,7 @@ pub fn tools() -> Vec<Tool> {
             schema(json!({ "type": "object", "properties": {
                 "document_id": { "type": "string", "description": "document_id of the document." },
                 "offset": { "type": "integer", "description": "Character offset to start from. Default 0." },
-                "length": { "type": "integer", "description": "How many characters to read, up to 30000. Default 12000." }
+                "length": { "type": "integer", "description": "How many characters to read at most. Without it, as much as fits in one page; next_offset says where to continue." }
             }, "required": ["document_id"] })),
         )
         .with_title(crate::t!("core.documents.read_title"))
@@ -574,8 +571,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
             if offset >= text.len() {
                 return fail(format!("offset is past the end; the document has {} characters.", text.len()));
             }
-            let length = number(args, "length").unwrap_or(READ_DEFAULT).clamp(200, READ_MAX);
-            let end = (offset + length).min(text.len());
+            let end = crate::tools::pages::window(&text, offset, number(args, "length"));
             let chunk: String = text[offset..end].iter().collect();
             ok(json!({ "document_id": doc.id, "name": doc.title, "offset": offset, "end": end, "total_chars": text.len(), "next_offset": if end < text.len() { json!(end) } else { Value::Null }, "text": chunk }))
         }

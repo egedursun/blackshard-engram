@@ -377,7 +377,8 @@
       "logout_failed": "Couldn't sign out of Claude. {detail}",
       "not_logged_in": "Your Claude account isn't connected. Sign in with Claude Code in the chat settings.",
       "rate_limit": "You've hit your Claude usage limit. {detail}",
-      "model_unavailable": "This model isn't available. Check the model name in the chat settings. ({detail})"
+      "model_unavailable": "This model isn't available. Check the model name in the chat settings. ({detail})",
+      "context_full": "The conversation filled its context window: a tool output or image was too large to fit. Raise the context size under Chat settings → Research, or start a new chat."
     },
     "start_failed": "Couldn't start {name}: {detail}",
     "output_unreadable": "Couldn't read the output from {name}.",

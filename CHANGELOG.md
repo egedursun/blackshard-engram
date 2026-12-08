@@ -30,6 +30,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Saving an API connection, an MCP server or a server card no longer leaves its spinner turning forever in the development build: the form now notices that it is still open and shows the result. A connection that was saved but returned no models is shown as a warning, not as a success.
+- `SearchIndexTool` returns as many hits as asked for, up to OpenSearch's own limit of 10,000, instead of stopping at 100 without saying so, and a `size` written inside the query is honoured. A search too large to return at once explains how to read it in parts.
+- No tool result is cut any more. A result longer than a page comes in pages that the clone reads with the new `result_page` tool; this covers every tool, the person's own MCP servers and MCP clients, including `become_persona`. Shell output, background command output, long lines in files, folder listings, helper reports, messages to helpers, reached-out messages, trigger history and webhook and watch events were cut before; they are now kept whole. `file_view`, `artifact_view`, `doc_read`, `web_fetch` and `shell_output` read one page at a time and say where to continue, and the activity panel reads a background command's output to the end.
+- With document tools turned off, an attached document is given to the clone whole instead of being cut at 300,000 characters, and a web page larger than 10 MB says that only its first 10 MB were downloaded instead of ending silently.
+- The context size in Chat settings can't be set below 200,000 tokens; a lower saved value is raised instead of resetting the other chat settings. Claude Code compacts at the same size, and its own error note is no longer shown twice: a full context is explained in the app's language.
+- `drawing_search` returns at most 24 drawings, as its description says.
+- The Gallery's photo, video and audio cards now share one card design with the Archive, and audio cards line up in the same grid with their players aligned. The source filters have icons, and empty ones are dimmed.
+- In an experience's transcript, the border under each speaker's last line is no longer cut off.
+- Triggers: commands are shown and edited with shell syntax colours, a schedule is picked with a simple builder (every day, weekdays, chosen days, every hour or every month) or typed as a cron expression with each field labelled, and the next three runs, or what is wrong with the expression, show as you type. A web address trigger shows its address with the method, the secret part shortened and a copy button, and a ready-to-run curl example.
 - Web search no longer answers with an empty list when the search engine returns only ads or redirect links; such results are unwrapped or skipped, other engines are tried, and when nothing usable is found the clone is told so.
 - Over the API and MCP, the clone still answers after it sends you a message with `reach_out`, instead of returning an empty reply.
 - `file_send` over MCP reads a relative path from the workspace folder, like the file tools.

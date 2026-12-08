@@ -377,7 +377,8 @@
       "logout_failed": "Claude oturumu kapatılamadı. {detail}",
       "not_logged_in": "Claude hesabın bağlı değil. Sohbet ayarlarından Claude Code ile giriş yap.",
       "rate_limit": "Claude kullanım sınırına ulaşıldı. {detail}",
-      "model_unavailable": "Model kullanılamıyor; sohbet ayarlarından model adını kontrol et. ({detail})"
+      "model_unavailable": "Model kullanılamıyor; sohbet ayarlarından model adını kontrol et. ({detail})",
+      "context_full": "Konuşma bağlam penceresini doldurdu: bir araç çıktısı ya da görsel sığmayacak kadar büyüktü. Sohbet ayarları → Araştırma'daki bağlam boyutunu büyüt ya da yeni bir sohbet başlat."
     },
     "start_failed": "{name} başlatılamadı: {detail}",
     "output_unreadable": "{name} çıktısı okunamadı.",

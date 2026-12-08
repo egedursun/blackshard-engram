@@ -22,6 +22,11 @@ export interface AgentTask {
   notes: TaskNote[];
 }
 
+export interface CronPreview {
+  next: number[];
+  error: string | null;
+}
+
 export type TriggerKind = "at" | "cron" | "webhook" | "folder" | "watch";
 
 export interface AgentTrigger {
@@ -171,6 +176,7 @@ export interface ShellJobOutput {
   job: ShellJob;
   output: string;
   offset: number;
+  more: boolean;
 }
 
 export interface TriggerRun {
@@ -293,6 +299,7 @@ export const automationApi = {
   onShellJob: (handler: (job: ShellJob) => void) => subscribe<ShellJob>("shell://job", handler),
   triggerUpdate: (id: string, input: TriggerInput) => call<AgentTrigger>("trigger_update", { id, input }),
   triggerRuns: (id: string) => call<TriggerRun[]>("trigger_runs", { id }),
+  cronPreview: (expr: string) => call<CronPreview>("cron_preview", { expr }),
   notifications: () => call<NotificationSettings>("notifications_get"),
   notificationsSave: (settings: NotificationSettings) => call<NotificationSettings>("notifications_save", { settings }),
   permissions: () => call<Permissions>("permissions_get"),

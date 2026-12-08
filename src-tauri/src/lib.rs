@@ -217,6 +217,7 @@ pub fn run() {
             commands::automation::trigger_set_enabled,
             commands::automation::trigger_update,
             commands::automation::trigger_runs,
+            commands::automation::cron_preview,
             commands::automation::notifications_get,
             commands::automation::notifications_save,
             commands::automation::trigger_delete,

@@ -18,7 +18,7 @@ pub const OUTPUT: &str = "shell_output";
 pub const STOP: &str = "shell_stop";
 pub const EVENT: &str = "shell://job";
 const MAX_PER_SESSION: usize = 8;
-const READ_CHARS: usize = 30_000;
+const READ_BYTES: u64 = 512 * 1024;
 const MAX_WAIT: u64 = 600;
 
 #[derive(Debug, Clone, Serialize)]
@@ -76,21 +76,27 @@ impl Jobs {
         self.get(id).map(|j| Self::snapshot(&j))
     }
 
-    pub fn read(&self, id: &str, since: u64) -> Option<(String, u64, JobView)> {
+    pub fn read(&self, id: &str, since: u64) -> Option<(String, u64, bool, JobView)> {
         let job = self.get(id)?;
         let total = size(&job.log);
         let from = since.min(total);
-        let mut text = String::new();
+        let mut bytes = Vec::new();
         if let Ok(mut file) = std::fs::File::open(&job.log) {
-            let start = from.max(total.saturating_sub((READ_CHARS * 4) as u64));
-            if file.seek(SeekFrom::Start(start)).is_ok() {
-                let mut bytes = Vec::new();
-                let _ = file.take(total - start).read_to_end(&mut bytes);
-                text = String::from_utf8_lossy(&bytes).into_owned();
+            if file.seek(SeekFrom::Start(from)).is_ok() {
+                let _ = file.take((total - from).min(READ_BYTES)).read_to_end(&mut bytes);
             }
         }
-        let (clipped, _) = crate::tools::text::clip(&text, READ_CHARS);
-        Some((clipped, total, Self::snapshot(&job)))
+        let valid = match std::str::from_utf8(&bytes) {
+            Ok(_) => bytes.len(),
+            Err(e) if e.error_len().is_none() => e.valid_up_to(),
+            Err(_) => bytes.len(),
+        };
+        let text = String::from_utf8_lossy(&bytes[..valid]).into_owned();
+        let end = crate::tools::pages::prefix_within(&text, crate::tools::pages::WINDOW_TOKENS);
+        let shown = text[..end].to_string();
+        let consumed = if end == text.len() { valid } else { shown.len() };
+        let next = from + consumed as u64;
+        Some((shown, next, next < total, Self::snapshot(&job)))
     }
 
     pub fn stop(&self, id: &str) -> bool {
@@ -232,10 +238,15 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
             let cancel = ctx.cancel();
             let deadline = tokio::time::Instant::now() + wait;
             loop {
-                let Some((text, offset, view)) = ctx.machine.jobs.read(&id, since) else { return fail("The command is gone.") };
+                let Some((text, offset, more, view)) = ctx.machine.jobs.read(&id, since) else { return fail("The command is gone.") };
                 let done = view.status != "running";
                 if !text.is_empty() || done || tokio::time::Instant::now() >= deadline || cancel.is_cancelled() {
-                    return ok(json!({ "job_id": id, "status": view.status, "exit_code": view.exit_code, "output": text, "since": offset }));
+                    let mut result = json!({ "job_id": id, "status": view.status, "exit_code": view.exit_code, "output": text, "since": offset });
+                    if more {
+                        result["more"] = json!(true);
+                        result["note"] = json!(format!("More output follows; read it with shell_output and since {offset}."));
+                    }
+                    return ok(result);
                 }
                 tokio::time::sleep(Duration::from_millis(300)).await;
             }

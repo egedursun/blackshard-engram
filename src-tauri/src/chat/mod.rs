@@ -34,7 +34,6 @@ pub const MESSAGE_EVENT: &str = "chat://message";
 pub const SESSION_EVENT: &str = "chat://session";
 pub const SESSIONS_EVENT: &str = "chat://sessions";
 pub const SUMMARY_ROLE: &str = "summary";
-const MAX_RESULT_CHARS: usize = 60_000;
 
 pub fn turn_reminder() -> String {
     crate::t!("ai.chat.turn_reminder", now = prompt::now_line())
@@ -92,7 +91,7 @@ impl ChatSettings {
         if !EFFORTS.contains(&self.effort.as_str()) {
             return Err(AppError::Validation(crate::t!("core.chat.settings.effort")));
         }
-        if !(20_000..=1_000_000).contains(&self.context_tokens) {
+        if !(CONTEXT_MIN..=CONTEXT_MAX).contains(&self.context_tokens) {
             return Err(AppError::Validation(crate::t!("core.chat.settings.context")));
         }
         if !(1..=100).contains(&self.max_turns) {
@@ -111,9 +110,16 @@ impl ChatSettings {
     }
 }
 
+pub const CONTEXT_MIN: u32 = 200_000;
+pub const CONTEXT_MAX: u32 = 1_000_000;
+
 pub fn load_settings(data: &UserData) -> AppResult<ChatSettings> {
     let raw = crate::db::get_setting(&*data.conn()?, SETTINGS_KEY)?;
-    Ok(raw.and_then(|r| serde_json::from_str::<ChatSettings>(&r).ok()).and_then(|s| s.validate().ok()).unwrap_or_default())
+    Ok(raw
+        .and_then(|r| serde_json::from_str::<ChatSettings>(&r).ok())
+        .map(|s| ChatSettings { context_tokens: s.context_tokens.clamp(CONTEXT_MIN, CONTEXT_MAX), ..s })
+        .and_then(|s| s.validate().ok())
+        .unwrap_or_default())
 }
 
 pub fn save_settings(data: &UserData, settings: ChatSettings) -> AppResult<ChatSettings> {
@@ -436,13 +442,9 @@ impl Live {
                 true
             }
             TurnEvent::ToolResult { id, text, is_error } => {
-                let mut clipped: String = text.chars().take(MAX_RESULT_CHARS).collect();
                 if let Some(block) = self.blocks.iter_mut().find(|b| b.get("id").and_then(Value::as_str) == Some(id.as_str())) {
-                    if clipped.len() < text.len() && block.get("name").and_then(Value::as_str) == Some(crate::agent::subagents::RUN) {
-                        clipped = crate::agent::subagents::compact(&text, MAX_RESULT_CHARS);
-                    }
                     block["status"] = json!(if is_error { "error" } else { "done" });
-                    block["result"] = json!(clipped);
+                    block["result"] = json!(text);
                     if !is_error && block.get("name").and_then(Value::as_str).is_some_and(crate::agent::conversation::is_silence) {
                         self.silent = true;
                     }
@@ -553,9 +555,6 @@ fn missing_session(outcome: &TurnOutcome) -> bool {
     }).unwrap_or(false)
 }
 
-pub(crate) fn tool_output_tokens(context_tokens: u32) -> u32 {
-    (context_tokens / 2).max(25_000)
-}
 
 pub(crate) struct RunContext<'a> {
     pub settings: &'a ChatSettings,
@@ -602,7 +601,6 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 model: model.clone(),
                 effort: effort.clone(),
                 max_turns: rc.max_turns,
-                context_tokens: rc.settings.context_tokens,
                 parent,
                 input,
                 reminder: rc.reminder.clone(),
@@ -820,6 +818,21 @@ pub fn speech_text(content: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_saved_context_below_the_minimum_is_lifted_without_losing_other_settings() {
+        let root = std::env::temp_dir().join(format!("bs-chat-settings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let old = ChatSettings { context_tokens: 20_000, max_turns: 7, ..ChatSettings::default() };
+        crate::db::set_setting(&data.conn().unwrap(), SETTINGS_KEY, &serde_json::to_string(&old).unwrap()).unwrap();
+        let loaded = load_settings(&data).unwrap();
+        assert_eq!((loaded.context_tokens, loaded.max_turns), (CONTEXT_MIN, 7));
+        assert!(save_settings(&data, ChatSettings { context_tokens: 100_000, ..loaded }).is_err());
+        drop(data);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn a_running_reply_can_be_read_back_until_it_is_stored() {

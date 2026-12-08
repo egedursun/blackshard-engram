@@ -238,7 +238,7 @@ const TurnBlock = memo(function TurnBlock({
   const tone = speakerTone(experience.speakers, turn.speaker);
   const name = speaker ? speakerName(speaker) : null;
   return (
-    <li className={cn("flex gap-2.5 [content-visibility:auto] [contain-intrinsic-size:auto_120px]", mine ? "flex-row-reverse" : "flex-row")}>
+    <li className={cn("flex gap-2.5 pb-2 [content-visibility:auto] [contain-intrinsic-size:auto_120px]", mine ? "flex-row-reverse" : "flex-row")}>
       {!mine && (
         <span className={cn("mt-6 grid size-8 shrink-0 place-items-center rounded-full text-[11.5px] font-semibold ring-1 ring-inset", turn.speaker ? cn(tone.soft, tone.text, tone.ring) : "bg-muted text-muted-foreground ring-border")} aria-hidden="true">
           {name ? initials(name) : <UserRound className="size-3.5" />}
@@ -394,7 +394,7 @@ export function Dialogue({
       ) : segments.length === 0 ? (
         <p className="py-6 text-[13px] text-muted-foreground">{processing ? t.experiences.dialogue.firstLinesSoon : t.experiences.dialogue.noSpeech}</p>
       ) : (
-        <ol ref={list} className="space-y-5 pb-2">
+        <ol ref={list} className="space-y-3 pb-2">
           {turns.map((turn) => (
             <Fragment key={turn.segments[0].seq}>
               {turn.gapBefore > 0 && (

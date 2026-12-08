@@ -1,0 +1,199 @@
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+
+use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, ToolAnnotations};
+use serde_json::{json, Value};
+
+pub const RESULT_PAGE: &str = "result_page";
+pub const PAGE_TOKENS: usize = 20_000;
+pub const WINDOW_TOKENS: usize = PAGE_TOKENS * 4 / 5;
+pub const CLIENT_TOOL_TOKENS: u32 = (PAGE_TOKENS * 2) as u32;
+const KEPT_RESULTS: usize = 64;
+const NOTE_TOKENS: usize = 200;
+
+struct Stored {
+    id: String,
+    pages: Vec<String>,
+}
+
+static STORE: Mutex<VecDeque<Stored>> = Mutex::new(VecDeque::new());
+
+pub fn tokens(text: &str) -> usize {
+    crate::search::chunk::token_count(text)
+}
+
+pub fn prefix_within(text: &str, budget: usize) -> usize {
+    let mut bound = text.len().min(budget.saturating_mul(8).max(64));
+    while bound < text.len() && !text.is_char_boundary(bound) {
+        bound += 1;
+    }
+    crate::search::chunk::token_prefix(&text[..bound], budget)
+}
+
+pub fn window(chars: &[char], offset: usize, requested: Option<usize>) -> usize {
+    let budget = WINDOW_TOKENS;
+    let limit = requested.map(|r| r.max(1)).unwrap_or(budget * 16);
+    let end = (offset + limit).min(chars.len());
+    let candidate: String = chars[offset..end].iter().collect();
+    let fits = prefix_within(&candidate, budget);
+    offset + candidate[..fits].chars().count().max(1).min(end - offset)
+}
+
+pub fn split(text: &str, budget: usize) -> Vec<String> {
+    let mut pages = Vec::new();
+    let mut current = String::new();
+    let mut used = 0usize;
+    for line in text.split_inclusive('\n') {
+        let cost = tokens(line);
+        if cost > budget {
+            if !current.is_empty() {
+                pages.push(std::mem::take(&mut current));
+                used = 0;
+            }
+            let mut rest = line;
+            while !rest.is_empty() {
+                let end = prefix_within(rest, budget).max(rest.chars().next().map(char::len_utf8).unwrap_or(1));
+                pages.push(rest[..end].to_string());
+                rest = &rest[end..];
+            }
+            continue;
+        }
+        if used + cost > budget && !current.is_empty() {
+            pages.push(std::mem::take(&mut current));
+            used = 0;
+        }
+        current.push_str(line);
+        used += cost;
+    }
+    if !current.is_empty() || pages.is_empty() {
+        pages.push(current);
+    }
+    pages
+}
+
+fn note(id: &str, page: usize, total: usize) -> String {
+    if page < total {
+        format!("[Page {page} of {total} of this result. Nothing was left out: read page {} with result_page (id \"{id}\", page {}) and go on until page {total} before relying on it.]", page + 1, page + 1)
+    } else {
+        format!("[Page {page} of {total}: the end of this result.]")
+    }
+}
+
+fn remember(pages: Vec<String>) -> String {
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let mut store = crate::state::lock(&STORE);
+    store.retain(|s| s.id != id);
+    store.push_back(Stored { id: id.clone(), pages });
+    while store.len() > KEPT_RESULTS {
+        store.pop_front();
+    }
+    id
+}
+
+pub fn first_page(text: &str, budget: usize) -> String {
+    let pages = split(text, budget.max(1));
+    if pages.len() == 1 {
+        return text.to_string();
+    }
+    let total = pages.len();
+    let opening = pages[0].clone();
+    let id = remember(pages);
+    format!("{opening}\n\n{}", note(&id, 1, total))
+}
+
+pub fn page(mut result: CallToolResult) -> CallToolResult {
+    let texts: Vec<&str> = result.content.iter().filter_map(|c| c.as_text().map(|t| t.text.as_str())).collect();
+    if texts.is_empty() {
+        return result;
+    }
+    let joined = texts.join("\n\n");
+    if tokens(&joined) <= PAGE_TOKENS {
+        return result;
+    }
+    let first = first_page(&joined, PAGE_TOKENS - NOTE_TOKENS);
+    let others: Vec<Content> = result.content.drain(..).filter(|c| c.as_text().is_none()).collect();
+    result.content = std::iter::once(Content::text(first)).chain(others).collect();
+    result
+}
+
+pub fn tool() -> Tool {
+    let schema = json!({ "type": "object", "properties": {
+        "id": { "type": "string", "description": "The id given at the end of a result that came in pages." },
+        "page": { "type": "integer", "description": "Which page to read, starting at 1." }
+    }, "required": ["id", "page"] });
+    let mut annotations = ToolAnnotations::new();
+    annotations.read_only_hint = Some(true);
+    annotations.destructive_hint = Some(false);
+    annotations.open_world_hint = Some(false);
+    Tool::new(
+        RESULT_PAGE,
+        "Reads the next page of a tool result that was too long to come at once. A result like that ends with its page number and an id; read every page in turn before relying on it.",
+        Arc::new(schema.as_object().cloned().unwrap_or_else(JsonObject::new)),
+    )
+    .with_annotations(annotations)
+}
+
+pub fn call(args: &Value) -> CallToolResult {
+    let id = args.get("id").and_then(Value::as_str).unwrap_or("").trim();
+    let page = args.get("page").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let mut store = crate::state::lock(&STORE);
+    let Some(at) = store.iter().position(|s| s.id == id) else {
+        return CallToolResult::error(vec![Content::text("No paged result with that id is kept any more; call the tool again.")]);
+    };
+    if let Some(read) = store.remove(at) {
+        store.push_back(read);
+    }
+    let Some(stored) = store.back() else {
+        return CallToolResult::error(vec![Content::text("No paged result with that id is kept any more; call the tool again.")]);
+    };
+    let total = stored.pages.len();
+    if page == 0 || page > total {
+        return CallToolResult::error(vec![Content::text(format!("That result has pages 1 to {total}."))]);
+    }
+    CallToolResult::success(vec![Content::text(format!("{}\n\n{}", stored.pages[page - 1], note(id, page, total)))])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_result_comes_in_pages_that_fit_and_lose_nothing() {
+        let line = "Bugün sabah erkenden kalktım, kahvemi aldım ve deniz kenarında uzun bir yürüyüşe çıktım.\n";
+        let long = line.repeat(4_000);
+        let one_line = "x".repeat(400_000);
+        for text in [long.as_str(), one_line.as_str()] {
+            let pages = split(text, PAGE_TOKENS);
+            assert!(pages.len() > 1);
+            assert!(pages.iter().all(|p| tokens(p) <= PAGE_TOKENS), "every page fits");
+            assert_eq!(pages.concat(), text, "joined back, the pages are the whole result");
+        }
+        let paged = page(CallToolResult::success(vec![Content::text(long.clone())]));
+        let first = paged.content[0].as_text().unwrap().text.clone();
+        assert!(tokens(&first) <= PAGE_TOKENS + 100 && first.contains("result_page"));
+        let id = first.split("id \"").nth(1).unwrap().split('"').next().unwrap().to_string();
+        let mut joined = first.rsplit_once("\n\n[Page").unwrap().0.to_string();
+        let mut n = 2;
+        loop {
+            let next = call(&json!({ "id": id, "page": n }));
+            let text = next.content[0].as_text().unwrap().text.clone();
+            joined.push_str(text.rsplit_once("\n\n[Page").unwrap().0);
+            if text.contains("the end of this result") {
+                break;
+            }
+            n += 1;
+        }
+        assert_eq!(joined, long, "reading every page gives back the whole result");
+        let second = call(&json!({ "id": id, "page": 2 }));
+        assert!(tokens(&second.content[0].as_text().unwrap().text) <= PAGE_TOKENS, "a page with its note stays within one page");
+        let again = page(second.clone());
+        assert_eq!(again.content[0].as_text().unwrap().text, second.content[0].as_text().unwrap().text, "a page read with result_page is never paged again");
+        for _ in 0..KEPT_RESULTS + 5 {
+            page(CallToolResult::success(vec![Content::text(long.clone())]));
+            assert!(call(&json!({ "id": id, "page": 1 })).is_error != Some(true), "a result being read is kept while newer ones arrive");
+        }
+        let small = page(CallToolResult::success(vec![Content::text("kısa")]));
+        assert_eq!(small.content[0].as_text().unwrap().text, "kısa", "a short result is left as it is");
+    }
+}
+

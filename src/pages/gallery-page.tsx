@@ -22,7 +22,7 @@ import { AddPhotoMemoriesDialog } from "@/components/add-photo-memories-dialog";
 import { Text } from "@/components/ui/typography";
 import { PAGE_CONTAINER } from "@/components/layout/page";
 import { GalleryToolbar } from "@/pages/gallery/gallery-toolbar";
-import { PhotoCard } from "@/pages/gallery/photo-card";
+import { PhotoCard, photoDetail } from "@/pages/gallery/photo-card";
 import { TABS, filterPhotos, filtersActive as hasActiveFilters, galleryViewKey, itemsFor, loadView, ownerLabel, yearsOf, type GalleryView, type MediaTab, type TabKey } from "@/pages/gallery/gallery-view";
 
 interface Props {
@@ -209,14 +209,14 @@ export function GalleryPage({
             <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {visible.flatMap((p) => {
                 const item = mediaById.get(p.id);
-                return item ? [<li key={p.id}><VideoCard item={item} label={ownerLabel(p, titles)} category={p.ownerKind === "standalone" ? t.gallery.standaloneKind[view.media] : t.gallery.categories[p.ownerKind]} onOpen={setDetail} /></li>] : [];
+                return item ? [<li key={p.id}><VideoCard item={item} label={photoDetail(p, titles)} category={p.ownerKind === "standalone" ? t.gallery.standaloneKind[view.media] : t.gallery.categories[p.ownerKind]} onOpen={setDetail} /></li>] : [];
               })}
             </ul>
           ) : (
-            <ul className="grid gap-4 lg:grid-cols-2">
+            <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {visible.flatMap((p) => {
                 const item = mediaById.get(p.id);
-                return item ? [<li key={p.id}><AudioCard item={item} label={ownerLabel(p, titles)} category={p.ownerKind === "standalone" ? t.gallery.standaloneKind[view.media] : t.gallery.categories[p.ownerKind]} onOpen={setDetail} /></li>] : [];
+                return item ? [<li key={p.id}><AudioCard item={item} label={photoDetail(p, titles)} category={p.ownerKind === "standalone" ? t.gallery.standaloneKind[view.media] : t.gallery.categories[p.ownerKind]} onOpen={setDetail} /></li>] : [];
               })}
             </ul>
           )}

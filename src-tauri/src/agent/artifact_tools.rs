@@ -197,9 +197,6 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                             result["computed"] = json!(computed);
                         }
                     }
-                    if let Some(note) = view.cut_note() {
-                        result["note"] = json!(note);
-                    }
                     if let Some(next) = view.continue_note() {
                         result["continue"] = json!(next);
                     }

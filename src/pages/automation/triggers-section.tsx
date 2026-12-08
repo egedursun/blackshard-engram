@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlarmClock, CalendarClock, Check, CircleMinus, Copy, FolderSearch, Loader2, MessageSquare, Pencil, Plus, Radar, Trash2, Webhook, X, Zap } from "lucide-react";
+import { AlarmClock, CalendarClock, Check, CircleMinus, FolderSearch, Loader2, MessageSquare, Pencil, Plus, Radar, Trash2, Webhook, X, Zap } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, type AgentTrigger, type TriggerKind, type TriggerRun } from "@/lib/api";
 import { formatDateTime, formatTotalDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useCopy } from "@/components/chat/use-copy";
+import { CodeBlock } from "@/components/code";
+import { Endpoint, EndpointExample } from "@/components/endpoint";
+import { CronFields, describeCron } from "@/pages/automation/cron-field";
 import { Toggle } from "@/components/chat/toggle";
 import { IconButton } from "@/pages/chat/controls";
 import { Button } from "@/components/ui/button";
@@ -120,7 +122,6 @@ function Runs({ trigger, onOpenChat }: { trigger: AgentTrigger; onOpenChat: (id:
 
 function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger: AgentTrigger; act: (fn: () => Promise<unknown>) => Promise<boolean>; onOpenChat: (id: string) => void; onEdit: () => void; onDelete: () => void }) {
   const L = t.automation.triggers;
-  const [copied, copy] = useCopy();
   const running = trigger.lastStatus === "running";
   const schedule = scheduleOf(trigger);
   return (
@@ -164,7 +165,7 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
       <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5 scrollbar-thin">
         <Facts
           items={[
-            ...(schedule ? [{ label: trigger.kind === "watch" || trigger.kind === "folder" ? L.facts.watched : L.facts.schedule, value: <span className={cn(trigger.kind !== "at" && "font-mono text-[12.5px] break-all")}>{schedule}</span> }] : []),
+            ...(schedule && (trigger.kind === "at" || trigger.kind === "cron") ? [{ label: L.facts.schedule, value: trigger.kind === "cron" ? <span className="font-medium">{describeCron(schedule) ?? <span className="font-mono text-[12.5px]">{schedule}</span>}</span> : schedule }] : []),
             {
               label: L.facts.next,
               value:
@@ -182,6 +183,12 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
             { label: L.facts.runs, value: String(trigger.runs) },
           ]}
         />
+        {schedule && trigger.kind === "cron" && <CronFields expr={schedule} />}
+        {schedule && (trigger.kind === "watch" || trigger.kind === "folder") && (
+          <Block title={L.facts.watched}>
+            <CodeBlock code={schedule} lang={trigger.kind === "watch" && trigger.spec.command ? "bash" : null} wrap />
+          </Block>
+        )}
         {endedWatch(trigger) && <p className="rounded-lg bg-muted/40 px-3 py-2 text-[12.5px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/60">{L.endedHint}</p>}
         {trigger.lastStatus === "error" && trigger.lastError && <p className="rounded-lg bg-destructive/[0.06] px-3 py-2 text-[12.5px] leading-5 text-destructive ring-1 ring-inset ring-destructive/20">{trigger.lastError}</p>}
         <Block title={L.prompt}>
@@ -190,11 +197,9 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
         {trigger.kind === "webhook" && (
           <Block title={L.url}>
             {trigger.url ? (
-              <div className="flex items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-lg bg-background/60 px-3 py-2 font-mono text-[12px] text-foreground/85 ring-1 ring-inset ring-border/60">{trigger.url}</code>
-                <Button size="sm" variant="outline" onClick={() => copy(trigger.url!)}>
-                  <Copy /> {copied ? t.common.copied : L.copyUrl}
-                </Button>
+              <div className="space-y-3">
+                <Endpoint url={trigger.url} />
+                <EndpointExample url={trigger.url} sample={t.automation.dialog.webhookSample} title={t.automation.dialog.webhookTry} />
               </div>
             ) : (
               <p className="text-[12.5px] text-warning">{L.urlNeedsServer}</p>

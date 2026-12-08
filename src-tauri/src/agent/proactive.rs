@@ -291,7 +291,7 @@ pub fn sent(conn: &rusqlite::Connection, viewer: &super::Viewer, from: Option<i6
         }
         let value: Value = serde_json::from_str(&content).unwrap_or(Value::Null);
         let text: String = value["blocks"].as_array().into_iter().flatten().filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join("\n\n");
-        out.push(SentMessage { sent: crate::chat::iso_time(at), conversation: title, to: speaker, text: crate::tools::text::clip(text.trim(), 2000).0 });
+        out.push(SentMessage { sent: crate::chat::iso_time(at), conversation: title, to: speaker, text: text.trim().to_string() });
         if out.len() >= limit {
             break;
         }

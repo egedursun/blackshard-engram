@@ -529,7 +529,7 @@ async fn hook(State(ctx): State<Ctx>, axum::extract::Path(token): axum::extract:
     if token.len() != 64 || !token.chars().all(|c| c.is_ascii_hexdigit()) {
         return not_found().await;
     }
-    let text: String = String::from_utf8_lossy(&body).chars().take(20_000).collect();
+    let text = String::from_utf8_lossy(&body).into_owned();
     match crate::agent::triggers::fire_webhook(&ctx.app, &token, text).await {
         Ok(true) => json_response(StatusCode::ACCEPTED, &serde_json::json!({ "accepted": true })),
         Ok(false) => not_found().await,

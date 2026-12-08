@@ -21,6 +21,18 @@ pub fn token_count(text: &str) -> usize {
     BPE.encode_ordinary(text).len()
 }
 
+pub fn token_prefix(text: &str, budget: usize) -> usize {
+    let ids = BPE.encode_ordinary(text);
+    if ids.len() <= budget {
+        return text.len();
+    }
+    let mut end = BPE.decode_bytes(&ids[..budget]).map(|b| b.len()).unwrap_or(0).min(text.len());
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    end
+}
+
 pub fn split_indexed(text: &str) -> Vec<(usize, Chunk)> {
     let mut out = Vec::new();
     let mut byte_at = 0usize;

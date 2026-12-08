@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Copy, FolderOpen, Loader2, TriangleAlert } from "lucide-react";
+import { CheckCircle2, FolderOpen, Loader2, TriangleAlert } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, toBackendError, type AgentTrigger, type TriggerKind } from "@/lib/api";
 import { todayIso } from "@/lib/format";
 import { useServe } from "@/lib/use-serve";
-import { useCopy } from "@/components/chat/use-copy";
-import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/chat/shared";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -14,9 +12,12 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
+import { CodeField } from "@/components/code";
+import { Endpoint, EndpointExample } from "@/components/endpoint";
+import { CronField } from "@/pages/automation/cron-field";
 
 const KINDS: TriggerKind[] = ["at", "cron", "webhook", "folder", "watch"];
-const PRESETS = { weekdays: "0 9 * * 1-5", daily: "0 8 * * *", weekly: "0 10 * * 1", hourly: "0 * * * *" } as const;
+const DEFAULT_CRON = "0 9 * * 1-5";
 
 function Field({ label, htmlFor, children, help }: { label: string; htmlFor?: string; children: React.ReactNode; help?: string }) {
   return (
@@ -37,7 +38,8 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
   const [kind, setKind] = useState<TriggerKind>("cron");
   const [day, setDay] = useState(todayIso());
   const [time, setTime] = useState("09:00");
-  const [cron, setCron] = useState<string>(PRESETS.weekdays);
+  const [cron, setCron] = useState<string>(DEFAULT_CRON);
+  const [cronValid, setCronValid] = useState(true);
   const [folder, setFolder] = useState<string | null>(null);
   const [source, setSource] = useState<"command" | "url">("command");
   const [command, setCommand] = useState("");
@@ -47,7 +49,6 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<AgentTrigger | null>(null);
   const serve = useServe();
-  const [copied, copy] = useCopy();
   const serving = Boolean(serve.status?.running);
   const origin = (() => {
     const address = serve.status?.config.lan ? (serve.status?.lanAddress ?? serve.status?.address) : serve.status?.address;
@@ -65,7 +66,7 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
     setKind(editing?.kind ?? "cron");
     setDay(at ? at.slice(0, 10) : todayIso());
     setTime(at ? at.slice(11, 16) : "09:00");
-    setCron(editing?.spec.cron ?? PRESETS.weekdays);
+    setCron(editing?.spec.cron ?? DEFAULT_CRON);
     setFolder(editing?.spec.folder ?? null);
     setSource(editing?.spec.url ? "url" : "command");
     setCommand(editing?.spec.command ?? "");
@@ -76,7 +77,7 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
   }, [open, editing]);
 
   const watchReady = source === "command" ? command.trim() !== "" : /^wss?:\/\/\S+$/.test(url.trim());
-  const ready = name.trim() && prompt.trim() && (kind !== "folder" || folder) && (kind !== "cron" || cron.trim()) && (kind !== "at" || (day && time)) && (kind !== "watch" || watchReady);
+  const ready = name.trim() && prompt.trim() && (kind !== "folder" || folder) && (kind !== "cron" || (cron.trim() && cronValid)) && (kind !== "at" || (day && time)) && (kind !== "watch" || watchReady);
 
   const submit = async () => {
     if (!ready || saving) return;
@@ -125,18 +126,10 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
                 <div className="space-y-4">
                   <div className="space-y-1.5">
                     <p className="text-[12.5px] font-medium text-foreground/90">{L.webhookUrl}</p>
-                    <div className="flex items-center gap-2">
-                      <code className="min-w-0 flex-1 truncate rounded-md bg-background/70 px-2.5 py-2 font-mono text-[12px] text-foreground/90 ring-1 ring-inset ring-border/60">{created.url}</code>
-                      <Button size="sm" variant="outline" onClick={() => copy(created.url!)}>
-                        <Copy /> {copied ? t.common.copied : K.copyUrl}
-                      </Button>
-                    </div>
+                    <Endpoint url={created.url} />
                     <p className="text-[11.5px] leading-5 text-muted-foreground">{L.webhookSecret}</p>
                   </div>
-                  <div className="space-y-1.5">
-                    <p className="text-[12.5px] font-medium text-foreground/90">{L.webhookTry}</p>
-                    <pre className="overflow-x-auto rounded-md bg-background/70 px-3 py-2.5 font-mono text-[11.5px] leading-5 text-foreground/85 ring-1 ring-inset ring-border/60 scrollbar-thin">{`curl -X POST '${created.url}' \\\n  -H 'Content-Type: application/json' \\\n  -d '{"event": "${L.webhookSample}"}'`}</pre>
-                  </div>
+                  <EndpointExample url={created.url} sample={L.webhookSample} title={L.webhookTry} />
                 </div>
               ) : (
                 <p className="flex items-start gap-2 rounded-lg bg-warning/[0.07] px-3 py-2.5 text-[12px] leading-5 text-warning ring-1 ring-inset ring-warning/25">
@@ -179,20 +172,8 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
               </Field>
             )}
             {kind === "cron" && (
-              <Field label={L.cron} htmlFor="trigger-cron" help={L.cronHelp}>
-                <Input id="trigger-cron" value={cron} onChange={(e) => setCron(e.target.value)} placeholder={L.cronPlaceholder} className="font-mono" spellCheck={false} />
-                <div className="flex flex-wrap gap-1.5">
-                  {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setCron(PRESETS[key])}
-                      className={cn("cursor-pointer rounded-full px-2.5 py-1 text-[11.5px] ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", cron === PRESETS[key] ? "bg-brand-violet/15 text-brand-lavender ring-brand-violet/35" : "text-muted-foreground ring-border hover:bg-accent")}
-                    >
-                      {L.cronPresets[key]}
-                    </button>
-                  ))}
-                </div>
+              <Field label={K.kinds.cron}>
+                <CronField key={open ? (editing?.id ?? "new") : "closed"} value={cron} onChange={setCron} onValidity={setCronValid} />
               </Field>
             )}
             {kind === "folder" && (
@@ -221,7 +202,7 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
               <Field label={L.watchSource} help={source === "command" ? L.commandHelp : L.urlHelp}>
                 <Segmented value={source} onChange={setSource} label={L.watchSource} options={[{ value: "command", label: L.sources.command }, { value: "url", label: L.sources.url }]} />
                 {source === "command" ? (
-                  <Textarea value={command} onChange={(e) => setCommand(e.target.value)} placeholder={L.commandPlaceholder} rows={3} className="min-h-20 font-mono text-[12.5px]" spellCheck={false} aria-label={L.sources.command} />
+                  <CodeField value={command} onChange={setCommand} lang="bash" placeholder={L.commandPlaceholder} rows={3} label={L.sources.command} />
                 ) : (
                   <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="wss://…" className="font-mono" spellCheck={false} aria-label={L.sources.url} />
                 )}
@@ -229,16 +210,12 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
             )}
             {kind === "webhook" &&
               (editing?.url ? (
-                <div className="flex items-center gap-2">
-                  <code className="min-w-0 flex-1 truncate rounded-md bg-background/70 px-2.5 py-2 font-mono text-[12px] text-foreground/90 ring-1 ring-inset ring-border/60">{editing.url}</code>
-                  <Button type="button" size="sm" variant="outline" onClick={() => copy(editing.url!)}>
-                    <Copy /> {copied ? t.common.copied : K.copyUrl}
-                  </Button>
-                </div>
+                <Endpoint url={editing.url} />
               ) : serving && origin ? (
-                <p className="rounded-lg bg-background/50 px-3 py-2.5 text-[12px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/50">
-                  {L.webhookOn} <code className="font-mono text-[11.5px] text-foreground/85">{`${origin}/hooks/…`}</code>
-                </p>
+                <div className="space-y-1.5">
+                  <Endpoint url={`${origin}/hooks/pending`} pendingLabel={L.webhookPending} />
+                  <p className="text-[11.5px] leading-5 text-muted-foreground">{L.webhookOn}</p>
+                </div>
               ) : (
                 <p className="flex items-start gap-2 rounded-lg bg-warning/[0.07] px-3 py-2.5 text-[12px] leading-5 text-warning ring-1 ring-inset ring-warning/25">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" /> {L.webhookOff}

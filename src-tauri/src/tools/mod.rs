@@ -3,6 +3,7 @@ pub mod computer;
 pub mod documents;
 pub mod draw;
 pub mod listen;
+pub mod pages;
 pub mod question;
 pub mod registry;
 pub mod remote;
@@ -109,6 +110,7 @@ enum Owner {
     Triggers,
     Agents,
     Web,
+    Pages,
     Remote(String),
 }
 
@@ -461,6 +463,8 @@ impl Hub {
             let tool = draw::draw_tool();
             out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Draw });
         }
+        let tool = pages::tool();
+        out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Pages });
         out
     }
 
@@ -530,6 +534,14 @@ impl Hub {
     }
 
     pub async fn call(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
+        let result = self.dispatch(data, caller, name, arguments).await;
+        if name == pages::RESULT_PAGE {
+            return result;
+        }
+        pages::page(result)
+    }
+
+    async fn dispatch(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
         let Some(exposed) = self.catalog_for(data, caller).into_iter().find(|e| e.tool.name == name) else {
             return CallToolResult::error(vec![Content::text(format!("Unknown or disabled tool: {name}"))]);
         };
@@ -565,6 +577,7 @@ impl Hub {
                 computer::call(&machine, &exposed.original, &arguments).await
             }
             Owner::Web => self.0.web.call(&exposed.original, &arguments).await,
+            Owner::Pages => pages::call(&arguments),
             Owner::Remote(id) => {
                 let Some(remote) = self.remote(&id) else {
                     return CallToolResult::error(vec![Content::text("This service disconnected; try again in a moment.")]);
@@ -895,7 +908,7 @@ mod tests {
         for tool in ["artifact_create", "artifact_view", "artifact_str_replace", "artifact_insert", "artifact_list"] {
             assert!(names.contains(&tool.to_string()), "{tool}");
         }
-        let body: String = (1..=3000).map(|i| format!("Satır {i}: anılarımızdan bir parça.")).collect::<Vec<_>>().join("\n");
+        let body: String = (1..=3000).map(|i| format!("Satır {i}: anılarımızdan bir parça; o yaz Ayvalık'ta her sabah denize girer, akşamları iskelede balık tutardık.")).collect::<Vec<_>>().join("\n");
         let made = call("artifact_create", serde_json::json!({ "title": "Uzun anı defteri", "kind": "document", "content": body })).await;
         let start = made.find("\\\"id\\\":\\\"").unwrap() + 9;
         let id = made[start..start + 32].to_string();
@@ -903,7 +916,7 @@ mod tests {
         assert!(first.contains("continue with view_range"), "a long piece is shown in parts");
         let middle = call("artifact_view", serde_json::json!({ "id": id, "view_range": [1500, 1502] })).await;
         assert!(middle.contains("Satır 1500") && middle.contains("Satır 1502") && !middle.contains("Satır 1503:"), "{middle}");
-        let changed = call("artifact_str_replace", serde_json::json!({ "id": id, "old_str": "Satır 1501: anılarımızdan bir parça.", "new_str": "Satır 1501: Kapadokya'da balona bindik." })).await;
+        let changed = call("artifact_str_replace", serde_json::json!({ "id": id, "old_str": "Satır 1501: anılarımızdan bir parça; o yaz Ayvalık'ta her sabah denize girer, akşamları iskelede balık tutardık.", "new_str": "Satır 1501: Kapadokya'da balona bindik." })).await;
         assert!(changed.contains("1501-1501") && changed.contains("Kapadokya"), "{changed}");
         let missing = call("artifact_str_replace", serde_json::json!({ "id": id, "old_str": "yok böyle bir satır", "new_str": "x" })).await;
         assert!(missing.contains("not found") && missing.contains("isError"), "{missing}");
@@ -1109,7 +1122,7 @@ mod tests {
         if let Ok(model) = std::env::var("BS_CODEX_MODEL") {
             let exe = crate::chat::codex::locate().await.expect("codex");
             for (label, input, prefix, needles) in [("codex belge", doc_input(), "doc_", vec!["6.15", "6:15", "230"]), ("codex web", web_input(), "web_", vec!["1.560", "1560", "1.074", "1074"])] {
-                let spec = crate::chat::codex::TurnSpec { exe: exe.clone(), cwd: root.clone(), system_prompt: prompt_path.clone(), mcp_url: "http://127.0.0.1:9/mcp".into(), tools_url: Some(url.clone()), model: model.clone(), effort: "low".into(), max_turns: 12, context_tokens: crate::chat::ChatSettings::default().context_tokens, parent: None, input, reminder: crate::chat::turn_reminder() };
+                let spec = crate::chat::codex::TurnSpec { exe: exe.clone(), cwd: root.clone(), system_prompt: prompt_path.clone(), mcp_url: "http://127.0.0.1:9/mcp".into(), tools_url: Some(url.clone()), model: model.clone(), effort: "low".into(), max_turns: 12, parent: None, input, reminder: crate::chat::turn_reminder() };
                 let mut events = Vec::new();
                 let outcome = crate::chat::codex::run_turn(spec, CancellationToken::new(), |e| events.push(e)).await;
                 let (tools, text) = report(label, &events, &outcome);

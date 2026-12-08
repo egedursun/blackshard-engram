@@ -320,17 +320,17 @@ impl ServerHandler for PersonaServer {
         let name = request.name.to_string();
         let _activity = Activity::begin(&self.stats, &self.app);
         if name == BECOME {
-            return Ok(CallToolResult::success(vec![Content::text(self.persona_text()?)]).into());
+            return Ok(crate::tools::pages::page(CallToolResult::success(vec![Content::text(self.persona_text()?)])).into());
         }
         if name == INSTRUCTIONS {
             let s = self.scope()?;
             let text = crate::chat::render_mcp_instructions(&s.data, &s.persona, &s.settings, s.mode == McpMode::Narrator).map_err(internal)?;
-            return Ok(CallToolResult::success(vec![Content::text(text)]).into());
+            return Ok(crate::tools::pages::page(CallToolResult::success(vec![Content::text(text)])).into());
         }
         let s = self.scope()?;
         if name == crate::tools::documents::FILE_SEND && self.data_tools(&s.data).iter().any(|t| t.name == name) {
             let arguments = Value::Object(request.arguments.unwrap_or_default());
-            return Ok(self.send_file(&s, &context, &arguments).await.into());
+            return Ok(crate::tools::pages::page(self.send_file(&s, &context, &arguments).await).into());
         }
         if self.data_tools(&s.data).iter().any(|t| t.name == name) {
             let arguments = Value::Object(request.arguments.unwrap_or_default());

@@ -101,12 +101,12 @@ export function ServerCard({ server, tools, onEdit }: { server: ToolServer; tool
   const [error, setError] = useState<string | null>(null);
   const [loginUrl, setLoginUrl] = useState<string | null>(null);
   const alive = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   const L = t.chat.tools;
   const meta = server.builtin ? builtinMeta(server.id) : null;
   const name = serverName(server);

@@ -1,13 +1,12 @@
 import { Children, isValidElement, memo, useMemo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Check, Copy, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { openSafe, safeHref } from "@/components/chat/links";
-import { useCopy } from "@/components/chat/use-copy";
-import { HighlightedCode } from "@/components/chat/highlighted-code";
+import { CodeBlock } from "@/components/code";
 
 const REMARK_PLUGINS = [remarkGfm];
 
@@ -23,27 +22,8 @@ function languageOf(node: ReactNode): string | null {
   return /language-([\w#+.-]+)/.exec(className)?.[1] ?? null;
 }
 
-function CodeBlock({ children }: { children: ReactNode }) {
-  const [copied, copy] = useCopy();
-  const label = copied ? t.common.copied : t.common.copy;
-  const code = textOf(children).replace(/\n$/, "");
-  const lang = languageOf(children);
-  return (
-    <div className="group/code relative my-3">
-      <pre className="overflow-x-auto rounded-lg bg-background/70 p-3 pr-10 font-mono text-[12.5px] leading-5 whitespace-pre text-foreground/90 ring-1 ring-inset ring-border/70 scrollbar-thin">
-        <code>{lang ? <HighlightedCode code={code} lang={lang} /> : code}</code>
-      </pre>
-      <button
-        type="button"
-        onClick={() => copy(code)}
-        aria-label={label}
-        title={label}
-        className="absolute top-2 right-2 grid size-7 cursor-pointer place-items-center rounded-md bg-card/80 text-muted-foreground opacity-0 ring-1 ring-inset ring-border/70 outline-none transition-opacity group-hover/code:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-      </button>
-    </div>
-  );
+function MarkdownCode({ children }: { children: ReactNode }) {
+  return <CodeBlock code={textOf(children).replace(/\n$/, "")} lang={languageOf(children)} className="my-3" />;
 }
 
 function ExternalLink({ href, children, title }: { href: string; children: ReactNode; title?: string }) {
@@ -86,7 +66,7 @@ const components: Components = {
   h6: ({ children }) => <h4 className="mt-3 mb-1.5 text-[14.5px] font-semibold text-foreground first:mt-0">{children}</h4>,
   blockquote: ({ children }) => <blockquote className="my-3 border-l-2 border-brand-violet/60 pl-3 text-foreground/80">{children}</blockquote>,
   code: ({ children, className }) => <code className={cn("rounded bg-background/70 px-1 py-0.5 font-mono text-[12.5px] ring-1 ring-inset ring-border/60", className)}>{children}</code>,
-  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
+  pre: ({ children }) => <MarkdownCode>{children}</MarkdownCode>,
   hr: () => <hr className="my-4 border-border/70" />,
   table: ({ children }) => (
     <div className="my-3 overflow-x-auto scrollbar-thin">

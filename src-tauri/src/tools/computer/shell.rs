@@ -13,12 +13,11 @@ use tokio::sync::mpsc;
 
 use super::{annotations, fail, ok, schema, Ctx, Mode, Settings};
 use crate::tools::approval::Scope;
-use crate::tools::text;
 
 pub const NAME: &str = "shell_run";
 const DEFAULT_TIMEOUT: u64 = 120;
 const MAX_TIMEOUT: u64 = 600;
-const OUTPUT_CHARS: usize = 30_000;
+const KEEP_BYTES: usize = 32 * 1024 * 1024;
 
 pub fn tool() -> Tool {
     Tool::new(
@@ -189,33 +188,30 @@ struct Ran {
 }
 
 struct Capture {
-    head: String,
-    tail: String,
+    text: String,
     dropped: usize,
 }
 
 impl Capture {
     fn push(&mut self, piece: &str) {
-        let half = OUTPUT_CHARS / 2;
-        let head_room = half.saturating_sub(self.head.chars().count());
-        let (front, back): (String, String) = (piece.chars().take(head_room).collect(), piece.chars().skip(head_room).collect());
-        self.head.push_str(&front);
-        if back.is_empty() {
+        let room = KEEP_BYTES.saturating_sub(self.text.len());
+        if piece.len() <= room {
+            self.text.push_str(piece);
             return;
         }
-        self.tail.push_str(&back);
-        let extra = self.tail.chars().count().saturating_sub(half);
-        if extra > 0 {
-            self.dropped += extra;
-            self.tail = self.tail.chars().skip(extra).collect();
+        let mut end = room;
+        while !piece.is_char_boundary(end) {
+            end -= 1;
         }
+        self.text.push_str(&piece[..end]);
+        self.dropped += piece.len() - end;
     }
 
     fn text(self) -> String {
         if self.dropped == 0 {
-            format!("{}{}", self.head, self.tail)
+            self.text
         } else {
-            format!("{}\n\n[… {} characters cut from the middle …]\n\n{}", self.head, self.dropped, self.tail)
+            format!("{}\n\n[The command printed {} more bytes after the first {} MB, which weren't kept. For output this large, run it with background: true and read all of it with shell_output.]", self.text, self.dropped, KEEP_BYTES / (1024 * 1024))
         }
     }
 }
@@ -230,7 +226,7 @@ async fn run(shell: &mut Shell, command: &str, timeout: Duration, cancel: &tokio
     shell.stdin.write_all(line.as_bytes()).await.map_err(|e| format!("The shell closed: {e}"))?;
     shell.stdin.flush().await.map_err(|e| e.to_string())?;
     let mut pending = String::new();
-    let mut capture = Capture { head: String::new(), tail: String::new(), dropped: 0 };
+    let mut capture = Capture { text: String::new(), dropped: 0 };
     let deadline = tokio::time::sleep(timeout);
     tokio::pin!(deadline);
     loop {
@@ -331,8 +327,7 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
     if ran.timed_out || ran.stopped {
         *guard = None;
     }
-    let (output, _) = text::clip(&ran.output, OUTPUT_CHARS);
-    let mut result = json!({ "exit_code": ran.exit, "output": output, "cwd": ran.cwd, "sandboxed": sandbox });
+    let mut result = json!({ "exit_code": ran.exit, "output": ran.output, "cwd": ran.cwd, "sandboxed": sandbox });
     if ran.timed_out {
         result["note"] = json!(format!("Stopped after {} seconds. The shell was restarted in the workspace folder, so earlier directory changes and variables are gone. Give a longer timeout or run it with background: true.", timeout.as_secs()));
     }

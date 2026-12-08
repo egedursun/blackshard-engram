@@ -18,7 +18,7 @@ export function useReveal<T extends HTMLElement>() {
   return ref;
 }
 
-export function ConnectionForm({ provider, existing, apis, onDone, onBack }: { provider: ApiProviderInfo; existing: ApiConnection | null; apis: ApiConnections; onDone: (message: string) => void; onBack: () => void }) {
+export function ConnectionForm({ provider, existing, apis, onDone, onBack }: { provider: ApiProviderInfo; existing: ApiConnection | null; apis: ApiConnections; onDone: (message: string, warning?: boolean) => void; onBack: () => void }) {
   const L = t.chat.connections;
   const label = providerLabel(provider.kind, provider.label);
   const reveal = useReveal<HTMLFormElement>();
@@ -28,12 +28,12 @@ export function ConnectionForm({ provider, existing, apis, onDone, onBack }: { p
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   const needsKey = provider.auth === "key";
   const allowsKey = provider.auth !== "url";
   const needsUrl = provider.auth !== "key";
@@ -62,7 +62,7 @@ export function ConnectionForm({ provider, existing, apis, onDone, onBack }: { p
       setKey("");
       const models = await apis.loadModels(true);
       const count = models?.filter((m) => m.provider === provider.kind).length ?? 0;
-      if (alive.current) onDone(models === null ? L.savedNoModels(label) : count > 0 ? L.connectedModels(label, count) : L.savedEmpty(label));
+      if (alive.current) onDone(models === null ? L.savedNoModels(label) : count > 0 ? L.connectedModels(label, count) : L.savedEmpty(label), models === null || count === 0);
     } catch (err) {
       if (!alive.current) return;
       setError(toBackendError(err).message);

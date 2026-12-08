@@ -27,13 +27,14 @@ impl Bridge {
     pub async fn start(exe: &Path, cwd: &Path, http_port: u16, creds: &Credentials, log: &Path, pid_file: PathBuf) -> AppResult<Self> {
         let mut command = tokio::process::Command::new(procs::short(exe));
         command
+            .arg("--tool.SearchIndexTool.max_size_limit=10000")
             .env("OPENSEARCH_URL", format!("http://127.0.0.1:{http_port}"))
             .env("OPENSEARCH_USERNAME", &creds.user)
             .env("OPENSEARCH_PASSWORD", &creds.password)
             .env("OPENSEARCH_SSL_VERIFY", "false")
             .env("OPENSEARCH_SETTINGS_ALLOW_WRITE", "false")
             .env("OPENSEARCH_DISABLED_TOOLS", READ_ONLY_DISABLED)
-            .env("OPENSEARCH_MAX_RESPONSE_SIZE", "4000000")
+            .env("OPENSEARCH_MAX_RESPONSE_SIZE", (64 * 1024 * 1024).to_string())
             .env("PYTHONUNBUFFERED", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .env("PYTHONUTF8", "1")

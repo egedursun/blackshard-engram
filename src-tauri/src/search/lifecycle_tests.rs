@@ -303,7 +303,6 @@ fn live_service_lifecycle() {
                     model: model.clone(),
                     effort: "low".into(),
                     max_turns: 24,
-                    context_tokens: crate::chat::ChatSettings::default().context_tokens,
                     parent: parent.clone(),
                     input: crate::chat::turn_input(q, &[]).unwrap(),
                     reminder: crate::chat::turn_reminder(),

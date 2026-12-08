@@ -247,10 +247,7 @@ fn document_block(a: &Attachment, content: &str, documents_tool: bool) -> String
             crate::t!("ai.chat.long_document", id = a.id)
         );
     }
-    let cut = crate::tools::documents::CUT_LIMIT;
-    let kept: String = content.chars().take(cut).collect();
-    let truncated = total > cut || a.truncated;
-    format!("<document id=\"{}\" name=\"{name}\" chars=\"{total}\"{}>\n{kept}\n</document>\n\n", a.id, if truncated { " truncated=\"true\"" } else { "" })
+    format!("<document id=\"{}\" name=\"{name}\" chars=\"{total}\"{}>\n{content}\n</document>\n\n", a.id, if a.truncated { " truncated=\"true\"" } else { "" })
 }
 
 pub(crate) fn compose(text: &str, attachments: &[Attachment], documents_tool: bool, paths: bool) -> AppResult<TurnInput> {

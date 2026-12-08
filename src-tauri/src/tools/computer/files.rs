@@ -287,8 +287,7 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
                 return fail(e);
             }
             if path.is_dir() {
-                let (list, cut) = text::clip(&listing(&path), text::VIEW_CHARS);
-                return ok(json!({ "path": path, "kind": "folder", "entries": list, "note": cut.then_some("The listing was cut; view a subfolder to see more.") }));
+                return ok(json!({ "path": path, "kind": "folder", "entries": listing(&path) }));
             }
             if !path.exists() {
                 return fail(format!("{} doesn't exist.", path.display()));
@@ -310,9 +309,6 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
                     let mut result = json!({ "path": path, "kind": kind, "lines": view.lines_label(), "text": view.text });
                     if kind == "document" {
                         result["note"] = json!("This is the text taken out of the document; it can't be edited in place.");
-                    }
-                    if let Some(note) = view.cut_note() {
-                        result["note"] = json!(note);
                     }
                     if let Some(next) = view.continue_note() {
                         result["continue"] = json!(next);

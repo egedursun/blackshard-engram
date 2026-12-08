@@ -56,7 +56,6 @@
     "api": {
       "old_result_trimmed": "[This older tool result was shortened to fit the context limit; run the same search again if you need it.]",
       "old_photos_removed": "[Earlier photos were removed to fit the context limit.]",
-      "result_trimmed": "{kept}\n[The rest of the result was cut to fit the context limit.]",
       "no_vision_note": "\n\n(The message included photos, but the selected model can't see images.)",
       "photos_next": "\n[The photos are shown in the next message.]",
       "photos_text_only": "\n[The selected model can't see images, so only the details given with them are available.]",
@@ -99,7 +98,7 @@
   },
   "mcp": {
     "become_header": "The user wants to talk with {name}. From now on, speak as {name}'s digital clone, as described below. The memory tools of this server are your memory.",
-    "tool_become": "Loads who {name} is: their identity, basic facts and the rules for speaking as them. Call it once before you speak as {name}, and follow what it returns for the rest of the conversation.",
+    "tool_become": "Loads who {name} is: their identity, basic facts and the rules for speaking as them. Call it once before you speak as {name}, and follow what it returns for the rest of the conversation. It is long and may come in pages: read every page in turn with result_page before you start speaking.",
     "tool_instructions": "Returns this server's instructions in full: basic facts about {name}, their identity card, how to search their memory and the research rules. If you can't see all of the instructions, call it once before your first reply.",
     "instructions_title": "Instructions about {name}",
     "prompt_title": "Talk to {name}",
@@ -242,10 +241,11 @@
     "webhook_empty": "A program called the trigger's address without any content.",
     "manual_event": "The person started this run by hand.",
     "watch_event": "New lines came from what you are watching:\n\n{lines}",
-    "watch_event_more": "New lines came from what you are watching ({dropped} earlier lines didn't fit and aren't shown):\n\n{lines}",
+    "watch_event_more": "New lines came from what you are watching (more than 32 MB arrived within a minute, so {dropped} earlier lines couldn't be kept):\n\n{lines}",
     "watch_ended": "The watch ended: the command exited (exit code {code}). The end of its error output:\n{errors}\n\nRestart it with trigger_update if it should keep going.",
     "watch_closed": "The watch ended: the WebSocket connection closed. {detail}\n\nRestart it with trigger_update if it should keep going.",
-    "watch_failed": "The watch couldn't start: {detail}"
+    "watch_failed": "The watch couldn't start: {detail}",
+    "event_continues": "[The rest of the event didn't fit in this message; nothing was dropped. Read all of it with trigger_history (id \"{id}\") in this run's event.]"
   },
   "proactive": {
     "nothing_yet": "(nothing yet)",

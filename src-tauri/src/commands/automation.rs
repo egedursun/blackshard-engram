@@ -148,6 +148,21 @@ pub async fn trigger_runs(state: State<'_, AppState>, id: String) -> AppResult<V
     blocking(move || triggers::runs(&*tenant.conn()?, &id, 100)).await
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CronPreview {
+    next: Vec<i64>,
+    error: Option<String>,
+}
+
+#[tauri::command]
+pub fn cron_preview(expr: String) -> CronPreview {
+    match triggers::cron_runs(&expr, now_ms(), 3) {
+        Ok(next) => CronPreview { next, error: None },
+        Err(e) => CronPreview { next: Vec::new(), error: Some(e) },
+    }
+}
+
 #[tauri::command]
 pub async fn notifications_get(state: State<'_, AppState>) -> AppResult<crate::alerts::Settings> {
     let tenant = state.active_data()?;

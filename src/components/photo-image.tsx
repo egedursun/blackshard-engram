@@ -8,7 +8,7 @@ import { t } from "@/i18n";
 
 export function photoSource(photo: Photo): string | null {
   if (!photo.path) return null;
-  if (isPreview) return photo.path.startsWith("/") ? photo.path : null;
+  if (isPreview) return photo.path.startsWith("/") || /^https?:\/\//.test(photo.path) ? photo.path : null;
   return convertFileSrc(photo.path);
 }
 

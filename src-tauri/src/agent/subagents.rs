@@ -22,8 +22,6 @@ pub const MESSAGE: &str = "agent_message";
 pub const LIST: &str = "agent_list";
 pub const STATUS: &str = "agent_status";
 pub const PROGRESS_EVENT: &str = "agents://progress";
-const REPORT_CHARS: usize = 30_000;
-const RESULT_CHARS: usize = 4_000;
 const MAX_HELPERS: usize = 10;
 const MAX_WAIT: u64 = 600;
 
@@ -250,7 +248,7 @@ pub enum Sent {
 }
 
 pub fn message(app: &AppHandle, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool, report_back: bool) -> AppResult<Sent> {
-    let text: String = text.trim().chars().take(8000).collect();
+    let text = text.trim().to_string();
     if text.is_empty() {
         return Err(crate::error::AppError::Validation(crate::t!("core.subagents.empty_message")));
     }
@@ -333,7 +331,7 @@ impl Steps {
             TurnEvent::ToolResult { id, text, is_error } => {
                 if let Some(block) = self.blocks.iter_mut().rev().find(|b| b["id"] == json!(id)) {
                     block["status"] = json!(if is_error { "error" } else { "done" });
-                    block["result"] = json!(text.chars().take(RESULT_CHARS).collect::<String>());
+                    block["result"] = json!(text);
                 }
                 self.tool = None;
             }
@@ -473,7 +471,7 @@ async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, start: 
     let Some(outcome) = outcome.filter(|_| !helper.stopped.is_cancelled()) else {
         return finish(&steps, false, crate::t!("core.subagents.stopped"), "stopped");
     };
-    let (report, _) = crate::tools::text::clip(steps.last_text.trim(), REPORT_CHARS);
+    let report = steps.last_text.trim().to_string();
     if outcome.ok && !report.is_empty() {
         return finish(&steps, true, report, "done");
     }
@@ -483,21 +481,6 @@ async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, start: 
 
 fn reports_json(views: &[HelperView]) -> Value {
     json!(views.iter().map(|h| json!({ "index": h.index, "title": h.title, "status": h.status, "ok": h.status == "done", "report": h.report, "steps": h.steps })).collect::<Vec<_>>())
-}
-
-pub fn compact(result: &str, limit: usize) -> String {
-    let Ok(mut value) = serde_json::from_str::<Value>(result) else { return result.chars().take(limit).collect() };
-    let count = value.get("reports").and_then(Value::as_array).map(Vec::len).unwrap_or(1).max(1);
-    let each = limit.saturating_sub(4_000) / count;
-    if let Some(reports) = value.get_mut("reports").and_then(Value::as_array_mut) {
-        for report in reports {
-            if let Some(text) = report.get("report").and_then(Value::as_str) {
-                let (short, _) = crate::tools::text::clip(text, each);
-                report["report"] = json!(short);
-            }
-        }
-    }
-    value.to_string()
 }
 
 async fn deliver(app: AppHandle, data: Arc<UserData>, session: String, run_id: String) {
@@ -633,7 +616,11 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
                 })
                 .take(limit)
                 .map(|h| {
-                    let (preview, _) = crate::tools::text::clip(h.report.as_deref().unwrap_or("").trim(), 300);
+                    let full = h.report.as_deref().unwrap_or("").trim();
+                    let mut preview: String = full.chars().take(300).collect();
+                    if preview.len() < full.len() {
+                        preview.push('…');
+                    }
                     json!({ "run_id": h.run_id, "index": h.index, "title": h.title, "status": h.status, "steps": h.steps, "doing": h.tool, "started": crate::chat::iso_time(h.started_at), "finished": h.finished_at.map(crate::chat::iso_time), "report_start": (!preview.is_empty()).then_some(preview) })
                 })
                 .collect();
@@ -652,7 +639,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
                     let blocks = ctx.data.conn().ok().and_then(|c| transcript(&c, &h.run_id, h.index).ok().flatten()).map(|t| t.blocks).unwrap_or_else(|| json!([]));
                     let list = blocks.as_array().cloned().unwrap_or_default();
                     let recent: Vec<Value> = list.iter().filter(|b| b["type"] == "tool").rev().take(6).map(|b| json!({ "tool": b["name"], "status": b["status"], "input": b["input"] })).collect::<Vec<_>>().into_iter().rev().collect();
-                    let latest = list.iter().rev().find(|b| b["type"] == "text").and_then(|b| b["text"].as_str()).map(|t| crate::tools::text::clip(t.trim(), 1500).0);
+                    let latest = list.iter().rev().find(|b| b["type"] == "text").and_then(|b| b["text"].as_str()).map(|t| t.trim().to_string());
                     let finished = h.status != "running";
                     json!({
                         "index": h.index, "title": h.title, "status": h.status, "steps": h.steps, "doing": h.tool,
@@ -747,17 +734,6 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn many_long_reports_are_stored_as_valid_json() {
-        let reports: Vec<_> = (0..10).map(|i| serde_json::json!({ "title": format!("parça {i}"), "ok": true, "report": "ş".repeat(30_000), "steps": 3 })).collect();
-        let result = serde_json::json!({ "run_id": "r", "reports": reports }).to_string();
-        let stored = super::compact(&result, 60_000);
-        assert!(stored.chars().count() <= 60_000);
-        let parsed: serde_json::Value = serde_json::from_str(&stored).unwrap();
-        assert_eq!(parsed["reports"].as_array().unwrap().len(), 10);
-        assert_eq!(parsed["reports"][9]["title"], "parça 9");
-    }
-
     #[test]
     fn a_resumed_helper_is_delivered_alone_and_earlier_reports_are_not_sent_twice() {
         let root = std::env::temp_dir().join(format!("bs-helpers-{}", std::process::id()));

@@ -217,7 +217,7 @@ async fn search(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
         }
         Err(_) => None,
     };
-    let limit = args.get("limit").and_then(Value::as_u64).map(|n| n as usize).unwrap_or(8);
+    let limit = args.get("limit").and_then(Value::as_u64).map(|n| n as usize).unwrap_or(8).clamp(1, 24);
     match drawings::search(&client, &ctx.data.profile_id, &viewer, &DrawingQuery { vector, text: query, limit }).await {
         Ok(hits) if hits.is_empty() && ctx.data.conn().ok().and_then(|c| drawings::count(&c).ok()) == Some(0) => fail("You haven't drawn anything yet."),
         Ok(hits) => CallToolResult::success(vec![Content::text(NOTICE), Content::text(serde_json::to_string(&json!({ "query": query, "count": hits.len(), "drawings": hits })).unwrap_or_default())]),

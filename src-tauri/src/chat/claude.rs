@@ -136,8 +136,6 @@ pub fn title_prompt() -> String {
     crate::t!("ai.chat.title_prompt")
 }
 
-const AUTOCOMPACT_MIN: u32 = 100_000;
-const AUTOCOMPACT_MAX: u32 = 1_000_000;
 
 pub async fn quick_complete(exe: &Path, cwd: &Path, model: &str, system: &str, input: &str, timeout: Duration) -> Option<String> {
     let mut command = Command::new(exe);
@@ -242,6 +240,9 @@ fn friendly(error: &str) -> (String, bool) {
     if lower.contains("rate limit") || lower.contains("usage limit") || lower.contains("limit reached") {
         return (crate::t!("core.chat.claude.rate_limit", detail = error.trim()), false);
     }
+    if lower.contains("autocompact") || lower.contains("prompt is too long") || lower.contains("context window") {
+        return (crate::t!("core.chat.claude.context_full"), false);
+    }
     if lower.contains("model") && (lower.contains("not found") || lower.contains("invalid") || lower.contains("not available")) {
         return (crate::t!("core.chat.claude.model_unavailable", detail = error.trim()), false);
     }
@@ -261,7 +262,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     command
         .args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"])
         .args(["--model", &spec.model, "--effort", &spec.effort])
-        .args(["--autocompact", &spec.context_tokens.clamp(AUTOCOMPACT_MIN, AUTOCOMPACT_MAX).to_string(), "--max-turns", &spec.max_turns.to_string()])
+        .args(["--autocompact", &spec.context_tokens.clamp(super::CONTEXT_MIN, super::CONTEXT_MAX).to_string(), "--max-turns", &spec.max_turns.to_string()])
         .arg("--system-prompt-file")
         .arg(&spec.system_prompt)
         .args(["--mcp-config", &mcp, "--strict-mcp-config", "--tools", "", "--allowedTools", &allowed])
@@ -278,7 +279,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         .env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")
         .env("CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING", "1")
         .env("MCP_TOOL_TIMEOUT", "86400000")
-        .env("MAX_MCP_OUTPUT_TOKENS", super::tool_output_tokens(spec.context_tokens).to_string())
+        .env("MAX_MCP_OUTPUT_TOKENS", crate::tools::pages::CLIENT_TOOL_TOKENS.to_string())
         .env_remove("ANTHROPIC_API_KEY")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -374,8 +375,11 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 }
             }
             Some("assistant") => {
+                let synthetic = event.pointer("/message/model").and_then(Value::as_str) == Some("<synthetic>")
+                    || event.pointer("/message/usage").is_some_and(|u| u.get("input_tokens").and_then(Value::as_u64) == Some(0) && u.get("output_tokens").and_then(Value::as_u64) == Some(0));
                 for block in event.pointer("/message/content").and_then(Value::as_array).cloned().unwrap_or_default() {
                     match block.get("type").and_then(Value::as_str) {
+                        Some("text") if synthetic => {}
                         Some("text") => {
                             if let Some(text) = block.get("text").and_then(Value::as_str) {
                                 on_event(TurnEvent::TextBlock(text.to_string()));

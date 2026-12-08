@@ -183,7 +183,6 @@ pub struct TurnSpec {
     pub model: String,
     pub effort: String,
     pub max_turns: u32,
-    pub context_tokens: u32,
     pub parent: Option<String>,
     pub input: TurnInput,
     pub reminder: String,
@@ -238,7 +237,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         servers.push(("tools", url.as_str()));
     }
     base_args(&mut command, &spec.model, &spec.effort, Some(&spec.system_prompt), &servers);
-    command.args(["-c", &format!("tool_output_token_limit={}", super::tool_output_tokens(spec.context_tokens))]);
+    command.args(["-c", &format!("tool_output_token_limit={}", crate::tools::pages::CLIENT_TOOL_TOKENS)]);
     for image in &spec.input.images {
         let mut flag = std::ffi::OsString::from("--image=");
         flag.push(image.as_os_str());

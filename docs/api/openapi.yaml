@@ -5161,6 +5161,37 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/cron_preview":
+    post:
+      tags:
+        - Automation
+      operationId: cron_preview
+      summary: Cron preview
+      x-client-method: api.cronPreview
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                expr:
+                  type: string
+              required:
+                - expr
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CronPreview"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/data_clear":
     post:
       tags:
@@ -9684,6 +9715,20 @@ components:
         - kind
         - label
         - value
+    CronPreview:
+      type: object
+      properties:
+        next:
+          type: array
+          items:
+            type: number
+        error:
+          type:
+            - string
+            - "null"
+      required:
+        - next
+        - error
     DataStats:
       type: object
       properties:
@@ -11670,10 +11715,13 @@ components:
           type: string
         offset:
           type: number
+        more:
+          type: boolean
       required:
         - job
         - output
         - offset
+        - more
     StandaloneMediaItem:
       type: object
       properties:

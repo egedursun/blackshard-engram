@@ -134,10 +134,12 @@ fn fit(messages: &mut Vec<Value>, budget: usize, prompt_index: &mut usize, pinne
             return;
         }
         if role(&messages[i]) == "tool" {
-            if let Some(content) = messages[i].get("content").and_then(Value::as_str) {
-                if content.chars().count() > 4000 {
-                    let kept: String = content.chars().take(4000).collect();
-                    messages[i]["content"] = json!(crate::t!("ai.chat.api.result_trimmed", kept = kept));
+            if let Some(content) = messages[i].get("content").and_then(Value::as_str).map(str::to_string) {
+                let over = estimate(messages).saturating_sub(budget);
+                let room = (content.len() / 3).saturating_sub(over).max(1_000);
+                let paged = crate::tools::pages::first_page(&content, room);
+                if paged.len() < content.len() {
+                    messages[i]["content"] = json!(paged);
                 }
             }
         }
@@ -513,7 +515,11 @@ mod tests {
         fit(&mut pinned, 3_000, &mut at, 1);
         assert!(pinned[1]["content"].as_str().unwrap().starts_with("eski soru"), "the first message survives trimming");
         assert!(messages[3]["content"].as_str().unwrap().len() < 200, "eski araç sonucu kısaltılmalı");
-        assert!(messages[5]["content"].as_str().unwrap().contains("kısaltıldı"));
+        let last = messages[5]["content"].as_str().unwrap();
+        assert!(last.contains("result_page") && last.len() < 30_000, "a result that doesn't fit comes in pages, nothing is cut away");
+        let id = last.split("id \"").nth(1).unwrap().split('"').next().unwrap();
+        let second = crate::tools::pages::call(&json!({ "id": id, "page": 2 }));
+        assert!(second.content[0].as_text().unwrap().text.starts_with('y'), "the rest can be read");
         assert_eq!(messages.iter().filter(|m| m["role"] == "tool").count(), 2, "araç mesajları silinmemeli");
     }
 

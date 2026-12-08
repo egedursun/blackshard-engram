@@ -756,7 +756,7 @@ const builtinTools = {
   ],
 };
 
-let serveConfig: ServeConfig = { enabled: previewParams().page === "chat" && new URLSearchParams(window.location.search).has("serve"), port: 7731, lan: false, openai: true, mcp: true, mcpMode: "persona" };
+let serveConfig: ServeConfig = { enabled: new URLSearchParams(window.location.search).has("serve"), port: 7731, lan: false, openai: true, mcp: true, mcpMode: "persona" };
 let serveKeys: ServeKey[] = [
   { id: "k".repeat(32), name: "Open WebUI", hint: "bsk_…9f3a", createdAt: NOW - 6 * DAY, lastUsedAt: NOW - 40 * 60_000, rateLimit: 60, expiresAt: NOW + 84 * DAY, speaker: null },
   { id: "l".repeat(32), name: "Claude Desktop", hint: "bsk_…02c1", createdAt: NOW - 2 * DAY, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: "Deniz" },
@@ -1418,7 +1418,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       if (!job) return null;
       const all = "Veriler okunuyor…\nBanka 1: %3,5\nBanka 2: %4,2\n" + (job.status === "running" ? "" : "Bitti.\n");
       const since = Number(args?.since ?? 0);
-      return { job, output: all.slice(since), offset: all.length };
+      return { job, output: all.slice(since), offset: all.length, more: false };
     }
     case "shell_job_stop": {
       const job = previewJobs.find((j) => j.id === args?.id);
@@ -1431,6 +1431,15 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       previewTriggers = previewTriggers.map((x) => (x.id === args?.id ? { ...x, name: String((args?.input as { name?: string })?.name ?? x.name), prompt: String((args?.input as { prompt?: string })?.prompt ?? x.prompt), updatedAt: Date.now() } : x));
       previewEmit("triggers://changed", null);
       return previewTriggers.find((x) => x.id === args?.id);
+    case "cron_preview": {
+      const parts = String(args?.expr ?? "").trim().split(/\s+/);
+      const [minute, hour] = parts.map(Number);
+      if (parts.length !== 5 || !(minute >= 0 && minute < 60) || !(hour >= 0 && hour < 24)) return { next: [], error: "Geçersiz ifade." };
+      const first = new Date();
+      first.setHours(hour, minute, 0, 0);
+      if (first.getTime() <= Date.now()) first.setDate(first.getDate() + 1);
+      return { next: [0, 1, 2].map((d) => first.getTime() + d * 86_400_000), error: null };
+    }
     case "trigger_runs": {
       const trigger = previewTriggers.find((x) => x.id === args?.id);
       if (!trigger || trigger.runs === 0) return [];

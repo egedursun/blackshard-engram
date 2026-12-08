@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowLeft, CheckCircle2, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CheckCircle2, TriangleAlert, type LucideIcon } from "lucide-react";
 
 import { locale } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,14 @@ export function SuccessNote({ children }: { children: ReactNode }) {
   return (
     <p className="flex items-start gap-2 rounded-lg bg-success/[0.07] px-3 py-2 text-[12.5px] leading-5 text-success ring-1 ring-inset ring-success/25" role="status">
       <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" /> <span className="min-w-0">{children}</span>
+    </p>
+  );
+}
+
+export function WarningNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 rounded-lg bg-warning/[0.07] px-3 py-2 text-[12.5px] leading-5 text-warning ring-1 ring-inset ring-warning/25" role="status">
+      <TriangleAlert className="mt-0.5 size-3.5 shrink-0" /> <span className="min-w-0">{children}</span>
     </p>
   );
 }

@@ -1,4 +1,3 @@
-pub const VIEW_CHARS: usize = 30_000;
 const CONTEXT_LINES: usize = 3;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -82,7 +81,6 @@ pub struct View {
     pub end: usize,
     pub total: usize,
     pub text: String,
-    pub cut_line: Option<usize>,
 }
 
 impl View {
@@ -94,10 +92,6 @@ impl View {
         }
     }
 
-    pub fn cut_note(&self) -> Option<String> {
-        self.cut_line.map(|line| format!("Line {line} is longer than {VIEW_CHARS} characters and was cut there. Change it with a str_replace on a short part that appears only once."))
-    }
-
     pub fn continue_note(&self) -> Option<String> {
         (self.stop < self.end).then(|| format!("Shown up to line {}; continue with view_range [{}, {}].", self.stop, self.stop + 1, if self.end == self.total { -1 } else { self.end as i64 }))
     }
@@ -107,7 +101,7 @@ pub fn view(text: &str, range: Option<(i64, i64)>) -> Result<View, EditError> {
     let lines = lines_of(text);
     let total = lines.len();
     if total == 0 {
-        return Ok(View { start: 0, stop: 0, end: 0, total, text: String::new(), cut_line: None });
+        return Ok(View { start: 0, stop: 0, end: 0, total, text: String::new() });
     }
     let (start, end) = match range {
         Some((s, e)) => {
@@ -120,31 +114,18 @@ pub fn view(text: &str, range: Option<(i64, i64)>) -> Result<View, EditError> {
         }
         None => (1, total),
     };
+    let budget = crate::tools::pages::WINDOW_TOKENS;
     let mut shown = 0usize;
     let mut stop = start - 1;
     for line in &lines[start - 1..end] {
-        let size = line.chars().count() + 8;
-        if stop >= start && shown + size > VIEW_CHARS {
+        let size = crate::tools::pages::tokens(line) + 3;
+        if stop >= start && shown + size > budget {
             break;
         }
         shown += size;
         stop += 1;
     }
-    let mut cut_line = None;
-    let picked: Vec<String> = lines[start - 1..stop]
-        .iter()
-        .enumerate()
-        .map(|(i, line)| {
-            if line.chars().count() > VIEW_CHARS {
-                cut_line = Some(start + i);
-                line.chars().take(VIEW_CHARS).collect()
-            } else {
-                line.to_string()
-            }
-        })
-        .collect();
-    let refs: Vec<&str> = picked.iter().map(String::as_str).collect();
-    Ok(View { start, stop, end, total, text: numbered(&refs, start), cut_line })
+    Ok(View { start, stop, end, total, text: numbered(&lines[start - 1..stop], start) })
 }
 
 pub fn view_range(args: &serde_json::Value) -> Option<(i64, i64)> {
@@ -155,15 +136,6 @@ pub fn view_range(args: &serde_json::Value) -> Option<(i64, i64)> {
     Some((start, end))
 }
 
-pub fn clip(text: &str, limit: usize) -> (String, bool) {
-    let total = text.chars().count();
-    if total <= limit {
-        return (text.to_string(), false);
-    }
-    let head: String = text.chars().take(limit / 2).collect();
-    let tail: String = text.chars().skip(total - limit / 2).collect();
-    (format!("{head}\n\n[… {} characters cut from the middle …]\n\n{tail}", total - limit), true)
-}
 
 #[cfg(test)]
 mod tests {
@@ -180,9 +152,8 @@ mod tests {
         let long: String = (1..=5000).map(|i| format!("satır {i}")).collect::<Vec<_>>().join("\n");
         let shown = view(&long, None).unwrap();
         assert!(shown.stop < 5000 && shown.continue_note().unwrap().contains(&format!("[{}, -1]", shown.stop + 1)));
-        let wide = "x".repeat(VIEW_CHARS * 2);
-        assert_eq!(view(&wide, None).unwrap().cut_line, Some(1));
-        assert!(clip(&"y".repeat(100), 40).1);
+        let wide = "x".repeat(400_000);
+        assert_eq!(view(&wide, None).unwrap().text.len(), "   1\t".len() + 400_000, "a long line is never cut; the result comes in pages instead");
         assert_eq!(line_count("süt\nekmek\nerik\n"), 3, "a final line break doesn't make an extra line");
         assert_eq!(insert("a\nb\n", 2, "c").unwrap().text, "a\nb\nc\n");
         assert_eq!(view("a\nb\n", None).unwrap().total, 2);

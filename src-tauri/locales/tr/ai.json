@@ -56,7 +56,6 @@
     "api": {
       "old_result_trimmed": "[Bu eski araç sonucu bağlam sınırı nedeniyle kısaltıldı; gerekirse aynı aramayı yeniden yap.]",
       "old_photos_removed": "[Önceki fotoğraflar bağlam sınırı nedeniyle kaldırıldı.]",
-      "result_trimmed": "{kept}\n[Sonucun geri kalanı bağlam sınırı nedeniyle kısaltıldı.]",
       "no_vision_note": "\n\n(Mesajda fotoğraf vardı ama seçili model görsel göremiyor.)",
       "photos_next": "\n[Fotoğraflar bir sonraki mesajda gösteriliyor.]",
       "photos_text_only": "\n[Seçili model görsel göremediği için bu görüntüler gösterilemiyor; yalnızca yanlarındaki bilgiler kullanılabilir.]",
@@ -99,7 +98,7 @@
   },
   "mcp": {
     "become_header": "Kullanıcı {name} ile konuşmak istiyor. Bundan sonra aşağıda anlatıldığı gibi {name} kişisinin dijital klonu olarak konuş. Bu sunucunun hafıza araçları senin hafızandır.",
-    "tool_become": "{name} kişisinin kim olduğunu yükler: kimliğini, temel bilgilerini ve onun ağzından konuşmanın kurallarını. {name} olarak konuşmadan önce bir kez çağır ve konuşmanın geri kalanında döndürdüklerine uy.",
+    "tool_become": "{name} kişisinin kim olduğunu yükler: kimliğini, temel bilgilerini ve onun ağzından konuşmanın kurallarını. {name} olarak konuşmadan önce bir kez çağır ve konuşmanın geri kalanında döndürdüklerine uy. Uzun olduğu için sayfalar hâlinde gelebilir: konuşmaya başlamadan önce bütün sayfaları result_page ile sırayla oku.",
     "tool_instructions": "Bu sunucunun talimatlarını eksiksiz döndürür: {name} hakkında temel bilgiler, kimlik kartı, hafızasının nasıl aranacağı ve araştırma kuralları. Talimatların tamamını göremiyorsan ilk cevabından önce bir kez çağır.",
     "instructions_title": "{name} hakkında talimatlar",
     "prompt_title": "{name} ile konuş",
@@ -242,10 +241,11 @@
     "webhook_empty": "Bir program tetikleyicinin adresini içeriksiz çağırdı.",
     "manual_event": "Bu çalışmayı kişi elle başlattı.",
     "watch_event": "İzlediğin şeyden yeni satırlar geldi:\n\n{lines}",
-    "watch_event_more": "İzlediğin şeyden yeni satırlar geldi (öncesindeki {dropped} satır sığmadığı için gösterilmiyor):\n\n{lines}",
+    "watch_event_more": "İzlediğin şeyden yeni satırlar geldi (bir dakika içinde 32 MB'tan fazlası geldiği için öncesindeki {dropped} satır saklanamadı):\n\n{lines}",
     "watch_ended": "İzleme sona erdi: komut kapandı (çıkış kodu {code}). Hata çıktısının sonu:\n{errors}\n\nGerekirse trigger_update ile yeniden başlatabilirsin.",
     "watch_closed": "İzleme sona erdi: WebSocket bağlantısı kapandı. {detail}\n\nGerekirse trigger_update ile yeniden başlatabilirsin.",
-    "watch_failed": "İzleme başlatılamadı: {detail}"
+    "watch_failed": "İzleme başlatılamadı: {detail}",
+    "event_continues": "[Olayın devamı bu mesaja sığmadı; hiçbir şey atılmadı. Tamamını trigger_history ile (id \"{id}\") bu çalışmanın olayında oku.]"
   },
   "proactive": {
     "nothing_yet": "(henüz yok)",

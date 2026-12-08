@@ -156,6 +156,7 @@ pub struct JobOutput {
     pub job: crate::tools::computer::jobs::JobView,
     pub output: String,
     pub offset: u64,
+    pub more: bool,
 }
 
 #[tauri::command]
@@ -194,7 +195,7 @@ pub fn shell_jobs(state: State<'_, AppState>, session_id: String) -> Vec<crate::
 
 #[tauri::command]
 pub fn shell_job_output(state: State<'_, AppState>, id: String, since: Option<u64>) -> Option<JobOutput> {
-    state.tools.jobs().read(&id, since.unwrap_or(0)).map(|(output, offset, job)| JobOutput { job, output, offset })
+    state.tools.jobs().read(&id, since.unwrap_or(0)).map(|(output, offset, more, job)| JobOutput { job, output, offset, more })
 }
 
 #[tauri::command]

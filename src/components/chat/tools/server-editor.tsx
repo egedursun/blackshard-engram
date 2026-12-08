@@ -89,12 +89,12 @@ export function ServerEditor({ initial, tools, onClose, onSaved }: { initial: Dr
   const ref = useReveal<HTMLFormElement>();
   const alive = useRef(true);
   const testRun = useRef(0);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const patch = (p: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...p }));

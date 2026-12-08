@@ -140,7 +140,8 @@ export function JobDialog({ job, onClose }: { job: ShellJob | null; onClose: () 
       if (read.output) setOutput((text) => (text + read.output).slice(-200_000));
       offset.current = read.offset;
       setCurrent(read.job);
-      if (read.job.status === "running") timer = window.setTimeout(() => void tick(), 900);
+      if (read.more) timer = window.setTimeout(() => void tick(), 0);
+      else if (read.job.status === "running") timer = window.setTimeout(() => void tick(), 900);
     };
     void tick();
     return () => {

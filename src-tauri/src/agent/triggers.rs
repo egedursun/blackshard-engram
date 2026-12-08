@@ -27,7 +27,6 @@ const MISSED_MAX: usize = 50;
 pub const KINDS: [&str; 5] = ["at", "cron", "webhook", "folder", "watch"];
 const TICK: Duration = Duration::from_secs(15);
 const SETTLE: Duration = Duration::from_secs(3);
-const EVENT_CHARS: usize = 20_000;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -98,6 +97,18 @@ pub fn next_run(kind: &str, spec: &Value, after_ms: i64) -> Result<Option<i64>, 
         }
         _ => Ok(None),
     }
+}
+
+pub fn cron_runs(expr: &str, after_ms: i64, count: usize) -> Result<Vec<i64>, String> {
+    let cron: croner::Cron = expr.trim().parse().map_err(|e| format!("{e}"))?;
+    let mut at = Local.timestamp_millis_opt(after_ms).single().ok_or("Bad time.")?;
+    let mut out = Vec::new();
+    for _ in 0..count {
+        let next = cron.find_next_occurrence(&at, false).map_err(|e| format!("{e}"))?;
+        out.push(next.timestamp_millis());
+        at = next;
+    }
+    Ok(out)
 }
 
 pub fn spec_of(kind: &str, args: &Value, settings: Option<&crate::tools::computer::Settings>) -> Result<Value, String> {
@@ -499,7 +510,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
                     let when = |ms: i64| Local.timestamp_millis_opt(ms).single().map(|t| t.format("%Y-%m-%d %H:%M").to_string());
                     let list: Vec<Value> = all
                         .into_iter()
-                        .map(|r| json!({ "started": when(r.started_at), "finished": r.finished_at.and_then(when), "reason": r.reason, "status": r.status, "error": r.error, "event": r.event.map(|e| crate::tools::text::clip(&e, 4000).0) }))
+                        .map(|r| json!({ "started": when(r.started_at), "finished": r.finished_at.and_then(when), "reason": r.reason, "status": r.status, "error": r.error, "event": r.event }))
                         .collect();
                     json!({ "trigger": summary(&t), "runs": list })
                 }),
@@ -711,11 +722,18 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
         let _ = app.emit(CHANGED_EVENT, ());
         return;
     }
-    let clipped = event.map(|e| e.chars().take(EVENT_CHARS).collect::<String>());
-    let origin = json!({ "kind": "trigger", "id": trigger.id, "name": trigger.name, "trigger": trigger.kind, "event": clipped });
+    let shown = event.as_deref().map(|e| {
+        let end = crate::tools::pages::prefix_within(e, crate::tools::pages::PAGE_TOKENS);
+        if end == e.len() {
+            e.to_string()
+        } else {
+            format!("{}\n\n{}", &e[..end], crate::t!("ai.triggers.event_continues", id = trigger.id))
+        }
+    });
+    let origin = json!({ "kind": "trigger", "id": trigger.id, "name": trigger.name, "trigger": trigger.kind, "event": shown });
     if let Ok(conn) = data.conn() {
         let _ = conn.execute("UPDATE agent_triggers SET last_run_at = ?2, last_status = CASE WHEN kind = 'watch' AND last_status = 'ended' THEN 'ended' ELSE 'running' END, last_error = NULL, runs = runs + 1 WHERE id = ?1", params![trigger.id, now]);
-        let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: clipped.as_deref(), reason, status: "running", error: None, session: Some(&session), due_at }, now);
+        let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "running", error: None, session: Some(&session), due_at }, now);
     }
     let _ = app.emit(CHANGED_EVENT, ());
     let sent = crate::commands::chat::send(app, state, session, trigger.prompt.clone(), Vec::new(), None, Some(origin)).await;
@@ -804,6 +822,9 @@ mod tests {
         let saturday = Local.with_ymd_and_hms(2026, 12, 12, 10, 0, 0).single().unwrap().timestamp_millis();
         let monday = next_run("cron", &json!({ "cron": "0 9 * * 1-5" }), saturday).unwrap().unwrap();
         assert_eq!(Local.timestamp_millis_opt(monday).single().unwrap().format("%Y-%m-%d %H:%M").to_string(), "2026-12-14 09:00");
+        let shown: Vec<String> = cron_runs("0 9 * * 1-5", saturday, 3).unwrap().into_iter().map(|ms| Local.timestamp_millis_opt(ms).single().unwrap().format("%a %H:%M").to_string()).collect();
+        assert_eq!(shown, ["Mon 09:00", "Tue 09:00", "Wed 09:00"], "the preview lists the coming runs in order");
+        assert!(cron_runs("0 9 * *", saturday, 3).is_err() && cron_runs("61 9 * * *", saturday, 3).is_err());
         assert_eq!(next_run("at", &json!({ "at": "2026-12-07 08:00" }), now).unwrap(), None);
         assert!(next_run("at", &json!({ "at": "2026-12-07 21:15" }), now).unwrap().is_some());
         assert!(next_run("cron", &json!({ "cron": "her sabah" }), now).is_err());
