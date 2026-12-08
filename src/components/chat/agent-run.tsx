@@ -180,13 +180,13 @@ export function HelperDialog({ target, onClose }: { target: { runId: string; ind
             )}
             <div ref={bottom} />
           </div>
-          {running && (
+          {helper && (
             <form onSubmit={(e) => void send(e)} className="flex shrink-0 items-center gap-2 border-t border-border/70 px-6 py-3">
               <MessageSquareText className="size-4 shrink-0 text-muted-foreground" />
               <input
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder={L.notePlaceholder}
+                placeholder={running ? L.notePlaceholder : L.resumePlaceholder}
                 aria-label={L.note}
                 disabled={sending}
                 className="h-9 min-w-0 flex-1 rounded-lg bg-background/70 px-3 text-[13px] text-foreground ring-1 ring-inset ring-border/60 outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"

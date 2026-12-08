@@ -16,13 +16,15 @@ pub struct Session {
     pub speaker: Option<String>,
     pub speaker_source: Option<String>,
     pub proactive: bool,
+    pub connection: bool,
 }
 
 const SESSION_COLUMNS: &str = "s.id, s.title, s.created_at, s.updated_at,
     (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id),
     (SELECT m.content FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq DESC LIMIT 1),
     s.speaker, s.speaker_source,
-    COALESCE((SELECT CASE WHEN json_valid(m.content) THEN json_extract(m.content, '$.origin.kind') END FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq LIMIT 1) = 'proactive', 0)";
+    COALESCE((SELECT CASE WHEN json_valid(m.content) THEN json_extract(m.content, '$.origin.kind') END FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq LIMIT 1) = 'proactive', 0),
+    EXISTS (SELECT 1 FROM settings w WHERE w.key LIKE 'serve.work.%' AND w.value = s.id)";
 
 fn map_session(r: &rusqlite::Row<'_>) -> rusqlite::Result<Session> {
     let content: Option<String> = r.get(5)?;
@@ -36,6 +38,7 @@ fn map_session(r: &rusqlite::Row<'_>) -> rusqlite::Result<Session> {
         speaker: r.get(6)?,
         speaker_source: r.get(7)?,
         proactive: r.get(8)?,
+        connection: r.get(9)?,
     })
 }
 
@@ -122,7 +125,7 @@ pub fn get_session(conn: &Connection, id: &str) -> AppResult<Option<Session>> {
 pub fn create_session(conn: &Connection, title: &str, now: i64) -> AppResult<Session> {
     let id = new_id();
     conn.execute("INSERT INTO chat_sessions (id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)", params![id, title, now])?;
-    Ok(Session { id, title: title.into(), created_at: now, updated_at: now, message_count: 0, preview: None, speaker: None, speaker_source: None, proactive: false })
+    Ok(Session { id, title: title.into(), created_at: now, updated_at: now, message_count: 0, preview: None, speaker: None, speaker_source: None, proactive: false, connection: false })
 }
 
 pub fn rename_session(conn: &Connection, id: &str, title: &str, now: i64) -> AppResult<()> {

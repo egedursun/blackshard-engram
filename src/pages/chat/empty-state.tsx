@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Loader2, UserRound } from "lucide-react";
+import { Cable, Check, Loader2, UserRound } from "lucide-react";
 
 import { t } from "@/i18n";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -61,6 +61,21 @@ function SpeakerField({ speaker, onSave }: { speaker: string | null; onSave: (na
         {speaker ? S.remembered(speaker) : S.hint}
       </p>
     </form>
+  );
+}
+
+export function ConnectionState() {
+  const P = t.chat.page;
+  return (
+    <div className="flex flex-col items-center pt-12 text-center">
+      <span className="grid size-14 place-items-center rounded-2xl bg-brand-cyan/10 text-brand-cyan ring-1 ring-inset ring-brand-cyan/25">
+        <Cable className="size-6" />
+      </span>
+      <h2 className="mt-4 text-[20px] font-semibold text-foreground">{P.connectionTitle}</h2>
+      <Text variant="small" className="mt-1.5 max-w-md leading-5">
+        {P.connectionHint}
+      </Text>
+    </div>
   );
 }
 

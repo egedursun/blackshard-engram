@@ -9433,6 +9433,8 @@ components:
             - agent
         proactive:
           type: boolean
+        connection:
+          type: boolean
       required:
         - id
         - title
@@ -9443,6 +9445,7 @@ components:
         - speaker
         - speakerSource
         - proactive
+        - connection
     ChatSettings:
       type: object
       properties:

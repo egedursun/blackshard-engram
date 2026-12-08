@@ -171,7 +171,14 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
             let Some(app) = ctx.app else { return fail("Messages can only be sent from the app.") };
             let person = ctx.data.conn().ok().and_then(|c| ctx.caller.viewer(&c).ok()).and_then(|v| v.speaker);
             match crate::agent::proactive::reach(app, ctx.data, person.as_deref(), message).await {
-                Ok(conversation) => CallToolResult::success(vec![Content::text(json!({ "sent": true, "conversation": conversation, "note": "Delivered to them as your message, with a notification. Don't repeat it in your reply." }).to_string())]),
+                Ok(conversation) => {
+                    let note = if matches!(ctx.caller, Caller::Api(_) | Caller::Mcp(_)) {
+                        "Delivered to them in BlackShard as your message, with a notification. Your reply here is still read: answer what was asked and say in a few words that you sent it."
+                    } else {
+                        "Delivered to them as your message, with a notification. Don't repeat it in your reply."
+                    };
+                    CallToolResult::success(vec![Content::text(json!({ "sent": true, "conversation": conversation, "note": note }).to_string())])
+                }
                 Err(e) => fail(e.to_string()),
             }
         }

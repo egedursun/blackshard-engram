@@ -30,6 +30,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Web search no longer answers with an empty list when the search engine returns only ads or redirect links; such results are unwrapped or skipped, other engines are tried, and when nothing usable is found the clone is told so.
+- Over the API and MCP, the clone still answers after it sends you a message with `reach_out`, instead of returning an empty reply.
+- `file_send` over MCP reads a relative path from the workspace folder, like the file tools.
+- An ended watch shows as ended rather than paused, its source is labelled as what it watches, and its history shows what your digital twin was told.
+- A finished helper can be picked up again from its window by writing to it, as the clone can with `agent_message`.
+- An API or MCP key's work conversation is marked in the chat list and explains what it is when it is empty.
 - A spreadsheet written with semicolons between cells, as Turkish Excel does, now computes its formulas instead of showing every row in one cell, and reads decimal commas as numbers.
 - Creating the first face clone no longer downloads a 1.2 GB DINOv2 file from the internet behind the scenes. The face model's own weights already replace it, so the clone is unchanged, and the face clone now works fully offline once it is installed.
 - Searching photos by meaning no longer waits forever when the photo analysis models are missing; the search now starts their download and reports its progress.

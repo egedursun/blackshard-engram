@@ -221,7 +221,7 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
               <Field label={L.watchSource} help={source === "command" ? L.commandHelp : L.urlHelp}>
                 <Segmented value={source} onChange={setSource} label={L.watchSource} options={[{ value: "command", label: L.sources.command }, { value: "url", label: L.sources.url }]} />
                 {source === "command" ? (
-                  <Textarea value={command} onChange={(e) => setCommand(e.target.value)} placeholder={L.commandPlaceholder} rows={3} className="font-mono text-[12.5px]" spellCheck={false} aria-label={L.sources.command} />
+                  <Textarea value={command} onChange={(e) => setCommand(e.target.value)} placeholder={L.commandPlaceholder} rows={3} className="min-h-20 font-mono text-[12.5px]" spellCheck={false} aria-label={L.sources.command} />
                 ) : (
                   <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="wss://…" className="font-mono" spellCheck={false} aria-label={L.sources.url} />
                 )}

@@ -378,8 +378,8 @@ function engraveStatus(): EngraveStatus {
 }
 
 let chatSessions: ChatSession[] = [
-  { id: "c".repeat(32), title: "Babamın dükkânı", createdAt: chatNow - 3_600_000, updatedAt: chatNow - 60_000, messageCount: 2, preview: "Dükkânın kapandığı gün…", speaker: "Deniz", speakerSource: "user", proactive: false },
-  { id: "d".repeat(32), title: "Bodrum tatili", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 80_000_000, messageCount: 4, preview: "O akşam gün batımını…", speaker: null, speakerSource: null, proactive: false },
+  { id: "c".repeat(32), title: "Babamın dükkânı", createdAt: chatNow - 3_600_000, updatedAt: chatNow - 60_000, messageCount: 2, preview: "Dükkânın kapandığı gün…", speaker: "Deniz", speakerSource: "user", proactive: false, connection: false },
+  { id: "d".repeat(32), title: "Bodrum tatili", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 80_000_000, messageCount: 4, preview: "O akşam gün batımını…", speaker: null, speakerSource: null, proactive: false, connection: false },
 ];
 const searchResult = JSON.stringify({
   took: 4,
@@ -474,11 +474,13 @@ let previewTriggers: AgentTrigger[] = [
   { id: "g1".repeat(16), name: "Sabah özeti", kind: "cron", spec: { cron: "0 9 * * 1-5" }, prompt: "Bugünkü planlarıma ve açık görevlerime bak, kısaca özetle.", enabled: true, sessionId: workSession, speaker: null, nextRunAt: chatNow + 14 * 3_600_000, lastRunAt: chatNow - 10 * 3_600_000, lastStatus: "done", lastError: null, runs: 12, createdAt: chatNow - 20 * 86_400_000, updatedAt: chatNow - 10 * 3_600_000, url: null },
   { id: "g2".repeat(16), name: "Fatura klasörü", kind: "folder", spec: { folder: "/Users/elif/Belgeler/Faturalar" }, prompt: "Yeni gelen faturayı oku, tutarını ve son ödeme gününü bir göreve yaz.", enabled: true, sessionId: null, speaker: null, nextRunAt: null, lastRunAt: null, lastStatus: null, lastError: null, runs: 0, createdAt: chatNow - 86_400_000, updatedAt: chatNow - 86_400_000, url: null },
   { id: "g3".repeat(16), name: "Kapı zili", kind: "webhook", spec: {}, prompt: "Kapıya kim geldiyse bana haber ver.", enabled: true, sessionId: null, speaker: null, nextRunAt: null, lastRunAt: chatNow - 2 * 86_400_000, lastStatus: "error", lastError: "Sağlayıcı yanıt vermedi.", runs: 3, createdAt: chatNow - 30 * 86_400_000, updatedAt: chatNow - 2 * 86_400_000, url: "http://127.0.0.1:7731/hooks/" + "ab".repeat(32) },
+  { id: "g4".repeat(16), name: "Sunucu günlüğü", kind: "watch", spec: { command: "tail -F /var/log/uygulama.log | grep --line-buffered HATA" }, prompt: "Günlükte bir hata görünürse ne olduğunu anlat; aynı hata tekrar ederse bir görev aç.", enabled: true, sessionId: workSession, speaker: null, nextRunAt: null, lastRunAt: chatNow - 25 * 60_000, lastStatus: "done", lastError: null, runs: 2, createdAt: chatNow - 3 * 86_400_000, updatedAt: chatNow - 25 * 60_000, url: null },
+  { id: "g5".repeat(16), name: "Derleme bitince", kind: "watch", spec: { command: "npm run build" }, prompt: "Derleme bitince sonucunu bana söyle.", enabled: false, sessionId: workSession, speaker: null, nextRunAt: null, lastRunAt: chatNow - 5 * 3_600_000, lastStatus: "ended", lastError: null, runs: 1, createdAt: chatNow - 6 * 3_600_000, updatedAt: chatNow - 5 * 3_600_000, url: null },
 ];
 let computerSettings: ComputerSettings = { workspace: "/Users/elif/Documents/BlackShard", mode: "workspace", network: false };
-chatSessions.push({ id: workSession, title: "Sabah özeti", createdAt: chatNow - 20 * 86_400_000, updatedAt: chatNow - 10 * 3_600_000, messageCount: 2, preview: "Bugün üç işin var…", speaker: null, speakerSource: null, proactive: false });
+chatSessions.push({ id: workSession, title: "Sabah özeti", createdAt: chatNow - 20 * 86_400_000, updatedAt: chatNow - 10 * 3_600_000, messageCount: 2, preview: "Bugün üç işin var…", speaker: null, speakerSource: null, proactive: false, connection: false });
 const webSession = "wb".repeat(16);
-chatSessions.push({ id: webSession, title: "Kapadokya gezisi", createdAt: chatNow - 4 * 3_600_000, updatedAt: chatNow - 4 * 3_600_000, messageCount: 2, preview: "Balon turları sabah…", speaker: null, speakerSource: null, proactive: false });
+chatSessions.push({ id: webSession, title: "Kapadokya gezisi", createdAt: chatNow - 4 * 3_600_000, updatedAt: chatNow - 4 * 3_600_000, messageCount: 2, preview: "Balon turları sabah…", speaker: null, speakerSource: null, proactive: false, connection: false });
 chatMessages[webSession] = [
   { id: "wu".repeat(16), sessionId: webSession, seq: 1, role: "user", content: { text: "Kapadokya'da balon turları ne zaman yapılıyor?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 4 * 3_600_000, updatedAt: chatNow - 4 * 3_600_000 },
   { id: "wa".repeat(16), sessionId: webSession, seq: 2, role: "assistant", content: { blocks: [
@@ -488,7 +490,8 @@ chatMessages[webSession] = [
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, createdAt: chatNow - 4 * 3_600_000 + 30_000, updatedAt: chatNow - 4 * 3_600_000 + 30_000 },
 ];
 const proactiveSession = "pr".repeat(16);
-chatSessions.push({ id: proactiveSession, title: "Kendiliğinden", createdAt: chatNow - 2 * 86_400_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 1, preview: "Deniz'in doğum günü yarın…", speaker: null, speakerSource: null, proactive: true });
+chatSessions.push({ id: "e".repeat(32), title: "Asistanım · bağlantı", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 30 * 60_000, messageCount: 0, preview: null, speaker: "Deniz", speakerSource: "user", proactive: false, connection: true });
+chatSessions.push({ id: proactiveSession, title: "Kendiliğinden", createdAt: chatNow - 2 * 86_400_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 1, preview: "Deniz'in doğum günü yarın…", speaker: null, speakerSource: null, proactive: true, connection: false });
 chatMessages[proactiveSession] = [
   { id: "pm".repeat(16), sessionId: proactiveSession, seq: 1, role: "assistant", content: { blocks: [{ type: "text", text: "Deniz'in doğum günü yarın, unutmadın değil mi? Mektubu bitirdiysen bir okuyalım istersen." }], origin: { kind: "proactive" } }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
 ];
@@ -1199,7 +1202,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "chat_list_sessions":
       return chatSessions;
     case "chat_create_session": {
-      const session: ChatSession = { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), title: "Yeni sohbet", createdAt: Date.now(), updatedAt: Date.now(), messageCount: 0, preview: null, speaker: null, speakerSource: null, proactive: false };
+      const session: ChatSession = { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), title: "Yeni sohbet", createdAt: Date.now(), updatedAt: Date.now(), messageCount: 0, preview: null, speaker: null, speakerSource: null, proactive: false, connection: false };
       chatSessions = [session, ...chatSessions];
       chatMessages[session.id] = [];
       return session;
@@ -1308,11 +1311,13 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return String(args?.text ?? "")
         .split(/\n---\n/)
         .map((part) => {
-          const lines = part.split("\n");
+          const cut = part.search(/^Notes:/m);
+          const notes = cut >= 0 ? part.slice(cut).replace(/^Notes:\s*/, "").trim() : "";
+          const lines = (cut >= 0 ? part.slice(0, cut) : part).split("\n");
           const heading = lines.findIndex((l) => l.startsWith("#"));
           const title = heading >= 0 ? lines[heading].replace(/^#+\s*/, "") : null;
           const body = lines.filter((_, i) => i !== heading && lines[i].trim()).map((l) => (/^\s*[-*] /.test(l) ? { type: "bullet", level: Math.floor((l.length - l.trimStart().length) / 2), text: l.trim().slice(2) } : { type: "para", text: l.trim() }));
-          return { title, body, notes: "" };
+          return { title, body, notes };
         });
     case "sheet_evaluate":
       return String(args?.text ?? "")
@@ -1393,8 +1398,19 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       previewHelpers = previewHelpers.map((h) => (h.runId === args?.runId && (args?.index === null || h.index === args?.index) && h.status === "running" ? { ...h, status: "stopped", finishedAt: Date.now() } : h));
       previewHelpers.forEach((h) => previewEmit("agents://progress", h));
       return 1;
-    case "helper_message":
+    case "helper_message": {
+      const at = previewHelpers.findIndex((h) => h.runId === args?.runId && h.index === args?.index);
+      if (at < 0) return false;
+      if (previewHelpers[at].status !== "running") {
+        previewHelpers[at] = { ...previewHelpers[at], status: "running", tool: "web_search", report: null, finishedAt: null };
+        previewEmit("agents://progress", previewHelpers[at]);
+        window.setTimeout(() => {
+          previewHelpers[at] = { ...previewHelpers[at], status: "done", tool: null, steps: previewHelpers[at].steps + 2, report: `${String(args?.text ?? "")}: kamu bankalarında %3,8, özel bankalarda %4,2.`, finishedAt: Date.now() };
+          previewEmit("agents://progress", previewHelpers[at]);
+        }, 2500);
+      }
       return true;
+    }
     case "shell_jobs":
       return previewJobs.filter((j) => j.sessionId === args?.sessionId);
     case "shell_job_output": {
@@ -1418,6 +1434,13 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "trigger_runs": {
       const trigger = previewTriggers.find((x) => x.id === args?.id);
       if (!trigger || trigger.runs === 0) return [];
+      if (trigger.kind === "watch") {
+        const at = trigger.lastRunAt ?? chatNow;
+        const lines = trigger.lastStatus === "ended" ? ["İzlediğin şeyden yeni satırlar geldi:", "", "> blackshard@0.0.0 build", "✓ 2140 modules transformed.", "", "İzleme sona erdi: komut kapandı (çıkış kodu 0)."] : ["İzlediğin şeyden yeni satırlar geldi:", "", "2026-12-08 21:04:12 HATA ödeme servisi zaman aşımı (5000 ms)", "2026-12-08 21:04:13 HATA ödeme servisi zaman aşımı (5000 ms)"];
+        const runs: TriggerRun[] = [{ event: lines.join("\n"), id: "w1".repeat(16), reason: "watch", status: "done", error: null, sessionId: trigger.sessionId, dueAt: null, startedAt: at, finishedAt: at + 18_000 }];
+        if (trigger.runs > 1) runs.push({ event: "İzlediğin şeyden yeni satırlar geldi:\n\n2026-12-08 19:40:02 HATA veritabanı bağlantısı koptu", id: "w2".repeat(16), reason: "watch", status: "done", error: null, sessionId: trigger.sessionId, dueAt: null, startedAt: at - 90 * 60_000, finishedAt: at - 90 * 60_000 + 21_000 });
+        return runs;
+      }
       const runs: TriggerRun[] = [
         { event: null, id: "u1".repeat(16), reason: "schedule", status: trigger.lastStatus === "error" ? "error" : "done", error: trigger.lastStatus === "error" ? trigger.lastError : null, sessionId: trigger.sessionId, dueAt: trigger.lastRunAt, startedAt: trigger.lastRunAt ?? chatNow, finishedAt: (trigger.lastRunAt ?? chatNow) + 42_000 },
         { event: null, id: "u2".repeat(16), reason: "missed", status: "skipped", error: "Bu saatte BlackShard kapalıydı.", sessionId: null, dueAt: (trigger.lastRunAt ?? chatNow) - 86_400_000, startedAt: (trigger.lastRunAt ?? chatNow) - 86_400_000, finishedAt: (trigger.lastRunAt ?? chatNow) - 86_400_000 },

@@ -89,6 +89,7 @@ export interface ChatSession {
   speaker: string | null;
   speakerSource: "user" | "agent" | null;
   proactive: boolean;
+  connection: boolean;
 }
 
 export type AgentMemoryKind = "summary" | "note" | "document" | "image" | "audio" | "video" | "package" | "file";

@@ -307,6 +307,25 @@ mod tests {
     }
 
     #[test]
+    fn each_key_keeps_one_work_conversation_marked_as_a_connection() {
+        let root = std::env::temp_dir().join(format!("bs-serve-work-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let conn = data.conn().unwrap();
+        let key = create_key(&conn, "Open WebUI", KeyLimits::default(), 1).unwrap().key.id;
+        let work = work_session(&conn, &key, Some("Ayşe"), 2).unwrap();
+        assert_eq!(work_session(&conn, &key, None, 3).unwrap(), work, "the same key always works in the same conversation");
+        let plain = crate::chat::store::create_session(&conn, "Sohbet", 4).unwrap();
+        let listed = crate::chat::store::list_sessions(&conn).unwrap();
+        let found = listed.iter().find(|s| s.id == work).unwrap();
+        assert!(found.connection && found.title.contains("Open WebUI") && found.speaker.as_deref() == Some("Ayşe"));
+        assert!(!listed.iter().find(|s| s.id == plain.id).unwrap().connection);
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn keys_can_expire_and_carry_a_rate_limit() {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch("CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)").unwrap();

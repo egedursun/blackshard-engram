@@ -47,6 +47,10 @@ function scheduleOf(trigger: AgentTrigger): string | null {
   return null;
 }
 
+function endedWatch(trigger: AgentTrigger): boolean {
+  return trigger.kind === "watch" && !trigger.enabled && trigger.lastStatus === "ended";
+}
+
 function KindIcon({ trigger, size = "md" }: { trigger: AgentTrigger; size?: "md" | "lg" }) {
   const Icon = ICONS[trigger.kind];
   return (
@@ -95,7 +99,12 @@ function Runs({ trigger, onOpenChat }: { trigger: AgentTrigger; onOpenChat: (id:
                 {took && <span className="text-muted-foreground">{took}</span>}
               </p>
               {run.error && <p className="mt-0.5 text-[11.5px] text-muted-foreground">{run.error}</p>}
-              {run.event && run.reason === "watch" && <pre className="mt-1 max-h-28 overflow-auto rounded-md bg-background/60 px-2 py-1.5 font-mono text-[11px] leading-4 whitespace-pre-wrap text-foreground/75 ring-1 ring-inset ring-border/50 scrollbar-thin">{run.event}</pre>}
+              {run.event && run.reason === "watch" && (
+                <figure className="mt-1.5">
+                  <figcaption className="mb-1 text-[11px] text-muted-foreground">{L.told}</figcaption>
+                  <pre className="max-h-28 overflow-auto rounded-md bg-background/60 px-2.5 py-1.5 font-mono text-[11px] leading-4 whitespace-pre-wrap text-foreground/75 ring-1 ring-inset ring-border/50 scrollbar-thin">{run.event}</pre>
+                </figure>
+              )}
             </div>
             {run.sessionId && run.status !== "skipped" && (
               <IconButton label={L.openChat} onClick={() => onOpenChat(run.sessionId!)}>
@@ -122,7 +131,7 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
         meta={
           <>
             <span className="rounded-full bg-muted px-2 py-px text-[11px] font-medium text-muted-foreground ring-1 ring-inset ring-border">{L.kinds[trigger.kind]}</span>
-            {!trigger.enabled && <span className="text-[12px] text-muted-foreground">{L.paused}</span>}
+            {!trigger.enabled && <span className="text-[12px] text-muted-foreground">{endedWatch(trigger) ? L.ended : L.paused}</span>}
           </>
         }
         actions={
@@ -155,8 +164,16 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
       <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5 scrollbar-thin">
         <Facts
           items={[
-            ...(schedule ? [{ label: L.facts.schedule, value: <span className={cn(trigger.kind !== "at" && "font-mono text-[12.5px]")}>{schedule}</span> }] : []),
-            { label: L.facts.next, value: trigger.enabled && trigger.nextRunAt ? formatDateTime(trigger.nextRunAt) : <span className="text-muted-foreground">{trigger.enabled ? L.none : L.paused}</span> },
+            ...(schedule ? [{ label: trigger.kind === "watch" || trigger.kind === "folder" ? L.facts.watched : L.facts.schedule, value: <span className={cn(trigger.kind !== "at" && "font-mono text-[12.5px] break-all")}>{schedule}</span> }] : []),
+            {
+              label: L.facts.next,
+              value:
+                trigger.enabled && trigger.nextRunAt ? (
+                  formatDateTime(trigger.nextRunAt)
+                ) : (
+                  <span className="text-muted-foreground">{endedWatch(trigger) ? L.none : !trigger.enabled ? L.paused : trigger.kind === "at" || trigger.kind === "cron" ? L.none : L.onEvent}</span>
+                ),
+            },
             { label: L.facts.last, value: trigger.lastRunAt ? formatDateTime(trigger.lastRunAt) : <span className="text-muted-foreground">{L.never}</span> },
             {
               label: L.facts.status,
@@ -165,6 +182,7 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
             { label: L.facts.runs, value: String(trigger.runs) },
           ]}
         />
+        {endedWatch(trigger) && <p className="rounded-lg bg-muted/40 px-3 py-2 text-[12.5px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/60">{L.endedHint}</p>}
         {trigger.lastStatus === "error" && trigger.lastError && <p className="rounded-lg bg-destructive/[0.06] px-3 py-2 text-[12.5px] leading-5 text-destructive ring-1 ring-inset ring-destructive/20">{trigger.lastError}</p>}
         <Block title={L.prompt}>
           <p className="rounded-xl bg-background/40 px-4 py-3 text-[13.5px] leading-6 whitespace-pre-wrap text-foreground/85 ring-1 ring-inset ring-border/50">{trigger.prompt}</p>
@@ -266,7 +284,7 @@ export function TriggersPanel({ triggers, act, onOpenChat, onChanged }: { trigge
                     <span className={cn("block truncate text-[13px] font-medium", trigger.enabled ? "text-foreground/90" : "text-muted-foreground")}>{trigger.name}</span>
                     <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11.5px] text-muted-foreground tabular-nums">
                       {trigger.lastStatus === "running" && <Loader2 className="size-3 animate-spin text-brand-cyan" />}
-                      {!trigger.enabled ? L.paused : trigger.nextRunAt ? L.next(formatDateTime(trigger.nextRunAt)) : L.kinds[trigger.kind]}
+                      {endedWatch(trigger) ? L.ended : !trigger.enabled ? L.paused : trigger.nextRunAt ? L.next(formatDateTime(trigger.nextRunAt)) : L.kinds[trigger.kind]}
                     </span>
                   </span>
                   {trigger.lastStatus === "error" && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-destructive" aria-label={L.lastStatus.error} />}

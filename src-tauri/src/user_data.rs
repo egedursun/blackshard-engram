@@ -94,6 +94,8 @@ impl UserData {
     pub fn conn(&self) -> AppResult<Conn<'_>> {
         let key = &self.db as *const Mutex<Connection> as usize;
         if HELD.with(|held| held.borrow().contains(&key)) {
+            #[cfg(debug_assertions)]
+            eprintln!("database connection taken twice:\n{}", std::backtrace::Backtrace::force_capture());
             debug_assert!(false, "the database connection is already held on this thread; taking it again would deadlock");
             return Err(AppError::Internal(crate::t!("core.db.busy")));
         }

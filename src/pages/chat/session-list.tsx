@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, useState } from "react";
-import { Hand, Loader2, Pencil, Trash2, UserRound } from "lucide-react";
+import { Cable, Hand, Loader2, Pencil, Trash2, UserRound } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatSession } from "@/lib/api";
@@ -103,10 +103,11 @@ const SessionItem = memo(function SessionItem({
                   className="size-2 shrink-0 rounded-full bg-[radial-gradient(circle_at_35%_30%,color-mix(in_oklab,white_70%,var(--color-brand-pink))_0%,var(--color-brand-pink)_55%,color-mix(in_oklab,black_35%,var(--color-brand-pink))_100%)] shadow-[0_0_6px_color-mix(in_oklab,var(--color-brand-pink)_70%,transparent)]"
                 />
               )}
+              {session.connection && <Cable className="size-3 shrink-0 text-brand-cyan" role="img" aria-label={t.chat.originConnection} />}
               {waiting ? <Hand className="size-3 shrink-0 text-brand-lavender" aria-label={t.chat.approvals.waiting(1)} /> : running && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" />}
               <span className="truncate text-[13.5px] font-medium text-foreground/90">{shown}</span>
             </span>
-            <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{session.preview ?? P.noMessagesYet}</span>
+            <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{session.preview ?? (session.connection ? P.connectionTitle : P.noMessagesYet)}</span>
             <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground/80 tabular-nums">
               <span className="shrink-0">{formatRelative(session.updatedAt)}</span>
               {session.speaker && (

@@ -95,7 +95,8 @@ impl PersonaServer {
                 if !Self::local(context) {
                     return fail("A path works only when you are connected from this computer; send the file's bytes as base64 in data, with name.".into());
                 }
-                let path = crate::tools::computer::expand(&raw, &dirs::home_dir().unwrap_or_default());
+                let base = crate::tools::computer::load(&s.data).map(|c| c.workspace()).ok().filter(|w| w.is_dir()).or_else(dirs::home_dir).unwrap_or_default();
+                let path = crate::tools::computer::expand(&raw, &base);
                 if !path.is_file() {
                     return fail(format!("There is no file at {}.", path.display()));
                 }

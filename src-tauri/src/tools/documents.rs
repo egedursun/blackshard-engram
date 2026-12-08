@@ -84,7 +84,7 @@ pub fn tools() -> Vec<Tool> {
             FILE_SEND,
             "Gives a file to the person you embody, the way someone attaches a file in their chat: a document, an image, a recording, a video, an archive or any other file. It is kept in their archive and memory, tied to whoever you are talking with. Give either path (a file on this computer, only when you are connected from this computer) or data (the file's bytes as base64) with name. Returns what the file holds, as they would see it: a document's text, an image to look at, what was said in a recording or video, or the files inside an archive.",
             schema(json!({ "type": "object", "properties": {
-                "path": { "type": "string", "description": "Full path of a file on this computer." },
+                "path": { "type": "string", "description": "Path of a file on this computer; a relative path is read from your workspace folder, as the file tools do." },
                 "data": { "type": "string", "description": "The file's bytes as base64, when the file isn't on this computer." },
                 "name": { "type": "string", "description": "File name with its extension, such as kira.pdf. Required with data." },
                 "mime": { "type": "string", "description": "Media type, such as application/pdf. Optional." }

@@ -35,7 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { EmptyState } from "./chat/empty-state";
+import { ConnectionState, EmptyState } from "./chat/empty-state";
 import { artifactActivity, hasSpokenText } from "./chat/helpers";
 import { AssistantMessage, UserMessage } from "./chat/message-row";
 import { SessionList } from "./chat/session-list";
@@ -307,6 +307,8 @@ export function ChatPage({
                   <div className="flex justify-center py-24" role="status" aria-label={P.loading}>
                     <Loader2 className="size-5 animate-spin text-muted-foreground" />
                   </div>
+                ) : messages.length === 0 && activeSession?.connection ? (
+                  <ConnectionState />
                 ) : messages.length === 0 ? (
                   <EmptyState
                     profileId={profileId}

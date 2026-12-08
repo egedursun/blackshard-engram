@@ -303,7 +303,7 @@ export function SheetView({ text, onEditCell }: { text: string; onEditCell?: (ro
         {saving && <Loader2 className="size-3.5 animate-spin text-brand-cyan" />}
       </div>
       <div className="overflow-auto outline-none scrollbar-thin" tabIndex={0} onKeyDown={onKey} role="grid" aria-label={L.label} aria-rowcount={rows} aria-colcount={cols}>
-        <table className="border-separate border-spacing-0 font-mono text-[12.5px]">
+        <table className="border-separate border-spacing-0 text-[13px]">
           <thead>
             <tr>
               <th className="sticky top-0 left-0 z-10 h-7 w-10 border-r border-b border-border/60 bg-muted/60" />
