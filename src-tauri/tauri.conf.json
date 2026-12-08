@@ -106,7 +106,9 @@
     },
     "externalBin": [
       "binaries/audio8-worker",
-      "binaries/uv"
+      "binaries/uv",
+      "binaries/ffmpeg",
+      "binaries/ffprobe"
     ],
     "resources": {
       "resources/face-engine/": "face-engine/",

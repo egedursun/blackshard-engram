@@ -86,7 +86,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev libpipewire-0.3-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev rpm gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+          sudo apt-get install -y build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev libpipewire-0.3-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev rpm gstreamer1.0-plugins-base gstreamer1.0-plugins-good nasm zlib1g-dev
 
       - name: Install Windows dependencies
         if: runner.os == 'Windows'
@@ -116,6 +116,33 @@ jobs:
         env:
           AUDIO8_TARGET: ${{ matrix.target }}
         run: bash scripts/build-audio8-runtime.sh
+
+      - name: Cache the FFmpeg build
+        uses: actions/cache@v4
+        with:
+          path: .build/ffmpeg
+          key: ffmpeg-${{ matrix.target }}-${{ hashFiles('scripts/build-ffmpeg.sh') }}
+
+      - name: Build FFmpeg
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          FFMPEG_TARGET: ${{ matrix.target }}
+        run: bash scripts/build-ffmpeg.sh
+
+      - name: Build FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          FFMPEG_TARGET: ${{ matrix.target }}
+          MSYSTEM: MINGW64
+          CHERE_INVOKING: "1"
+          MSYS2_PATH_TYPE: inherit
+        run: |
+          C:\msys64\usr\bin\bash.exe -lc "pacman -S --noconfirm --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm mingw-w64-x86_64-zlib mingw-w64-x86_64-pkgconf make diffutils tar xz"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          C:\msys64\usr\bin\bash.exe -lc "bash scripts/build-ffmpeg.sh"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Prepare the face engine and uv
         shell: bash
@@ -180,6 +207,8 @@ jobs:
               cp "$RELEASE/blackshard.exe" "$DIR/BlackShard.exe"
               cp "src-tauri/binaries/audio8-worker-$TRIPLE.exe" "$DIR/audio8-worker.exe"
               cp "src-tauri/binaries/uv-$TRIPLE.exe" "$DIR/uv.exe"
+              cp "src-tauri/binaries/ffmpeg-$TRIPLE.exe" "$DIR/ffmpeg.exe"
+              cp "src-tauri/binaries/ffprobe-$TRIPLE.exe" "$DIR/ffprobe.exe"
               cp -R src-tauri/resources/face-engine "$DIR/face-engine"
               cp -R src-tauri/resources/body-engine "$DIR/body-engine"
               cp -R src-tauri/resources/search "$DIR/search"
@@ -194,6 +223,8 @@ jobs:
               cp "$RELEASE/blackshard" "$DIR/bin/blackshard"
               cp "src-tauri/binaries/audio8-worker-$TRIPLE" "$DIR/bin/audio8-worker"
               cp "src-tauri/binaries/uv-$TRIPLE" "$DIR/bin/uv"
+              cp "src-tauri/binaries/ffmpeg-$TRIPLE" "$DIR/bin/ffmpeg"
+              cp "src-tauri/binaries/ffprobe-$TRIPLE" "$DIR/bin/ffprobe"
               chmod 755 "$DIR/bin/"*
               cp -R src-tauri/resources/face-engine "$DIR/lib/BlackShard/face-engine"
               cp -R src-tauri/resources/body-engine "$DIR/lib/BlackShard/body-engine"

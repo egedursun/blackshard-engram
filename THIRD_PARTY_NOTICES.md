@@ -39,6 +39,7 @@ These files are not part of the BlackShard source code or installers. When the u
 |---|---|---|
 | `audio8-worker`, built from Audio8_TTS and llama.cpp at pinned commits by `scripts/build-audio8-runtime.sh` | [Edge0-AI/Audio8_TTS](https://github.com/Edge0-AI/Audio8_TTS), [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | Apache-2.0 and MIT |
 | `uv` | [astral-sh/uv](https://github.com/astral-sh/uv) | Apache-2.0 or MIT |
+| `ffmpeg` and `ffprobe`, built from the FFmpeg 9.1 release by `scripts/build-ffmpeg.sh`, with no GPL or non-free components; the script lists the exact configuration | [FFmpeg](https://ffmpeg.org), source: [ffmpeg-9.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz) | LGPL-2.1-or-later |
 | Face engine sources from LAM and LAM Audio2Expression (`src-tauri/resources/face-engine`) | [aigc3d/LAM](https://github.com/aigc3d/LAM), [aigc3d/LAM_Audio2Expression](https://github.com/aigc3d/LAM_Audio2Expression) | Apache-2.0 (code); license files are kept next to the sources |
 | PyTorch3D compatibility code (`src-tauri/resources/face-engine/compat/pytorch3d`) | [facebookresearch/pytorch3d](https://github.com/facebookresearch/pytorch3d) | BSD-3-Clause |
 | Body engine sources from SAM 3D Body (`src-tauri/resources/body-engine/sam3d`), prepared at a pinned commit by `scripts/build-body-engine.sh` | [facebookresearch/sam-3d-body](https://github.com/facebookresearch/sam-3d-body) | SAM License; the license file is kept next to the sources |

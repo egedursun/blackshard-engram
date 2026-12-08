@@ -115,20 +115,54 @@ fn summaries_are_due_every_n_finished_replies_and_after_the_conversation_goes_qu
     assert!(!summary::due_after_turn(&conn, &session, 5).unwrap());
     last = turn(&conn, &session, "beşinci", "beşinci cevap", 20).max(last);
     assert!(summary::due_after_turn(&conn, &session, 5).unwrap(), "the fifth finished reply triggers a summary");
-    save_summary(&conn, &SummaryInput { session: &session, content: "Özet.", message_count: 10, covered_seq: last, started_at: 1, last_message_at: 20 }, 21).unwrap();
-    assert!(!summary::due_after_turn(&conn, &session, 5).unwrap(), "a summary resets the count");
-    assert!(summary::idle_sessions(&conn, 1_000, 10).unwrap().is_empty(), "nothing new since the summary");
-    turn(&conn, &session, "yeni", "yeni cevap", 30);
+    summary::add_part(&conn, &session, 0, last, "İlk beş tur.", 21).unwrap();
+    assert!(summary::sync_memory(&conn, &session, true, 21).unwrap());
+    assert!(!summary::due_after_turn(&conn, &session, 5).unwrap(), "a piece resets the count");
+    assert!(summary::idle_sessions(&conn, 1_000, 10).unwrap().is_empty(), "nothing new since the piece");
+    let sixth = turn(&conn, &session, "yeni", "yeni cevap", 30);
     assert_eq!(summary::idle_sessions(&conn, 29, 10).unwrap(), Vec::<String>::new(), "still active within the idle window");
     assert_eq!(summary::idle_sessions(&conn, 30, 10).unwrap(), vec![session.clone()], "quiet with unsummarized replies");
-    invalidate_summary(&conn, &session).unwrap();
-    assert_eq!(summary::finished_cycles(&conn, &session, summary_of(&conn, &session).unwrap().unwrap().covered_seq).unwrap(), 6, "a regenerated reply makes the whole conversation count again");
+    summary::add_part(&conn, &session, last, sixth, "Altıncı tur.", 31).unwrap();
+    summary::sync_memory(&conn, &session, true, 31).unwrap();
+    assert_eq!(summary_of(&conn, &session).unwrap().unwrap().content, "İlk beş tur.\n\nAltıncı tur.", "pieces are appended, never rewritten");
+    invalidate_summary(&conn, &session, sixth - 1).unwrap();
+    assert_eq!(summary::covered(&conn, &session).unwrap(), last, "a regenerated reply drops only the pieces that covered it");
+    assert_eq!(summary_of(&conn, &session).unwrap().unwrap().content, "İlk beş tur.");
 
-    let transcript = summary::transcript(&conn, &session, "Deniz").unwrap().unwrap();
-    assert!(transcript.text.contains("Deniz: yeni cevap") && transcript.text.contains("soru 0"));
-    assert_eq!(transcript.message_count, 12);
+    let transcript = summary::transcript(&conn, &session, "Deniz", 0, i64::MAX).unwrap();
+    assert!(transcript.contains("Deniz: yeni cevap") && transcript.contains("soru 0"));
     assert_eq!(summary::clean("```\n# Başlık\nBugün Ayşe ile konuştum.\n```").as_deref(), Some("Bugün Ayşe ile konuştum."));
     assert_eq!(summary::clean("   "), None);
+}
+
+#[test]
+fn compaction_replaces_the_oldest_part_with_a_summary_and_keeps_the_first_message_and_the_tail() {
+    let data = temp_data("compact");
+    let conn = data.conn().unwrap();
+    let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
+    let mut ends = Vec::new();
+    for i in 0..20usize {
+        ends.push(turn(&conn, &session, &format!("soru {i} {}", "uzun bir kelime ".repeat(100)), &format!("cevap {i} {}", "başka bir cümle ".repeat(100)), 10 + i as i64));
+        if (i + 1) % 5 == 0 {
+            let from = if i < 5 { 0 } else { ends[i - 5] };
+            summary::add_part(&conn, &session, from, ends[i], &format!("parça {}", i / 5), 50).unwrap();
+        }
+    }
+    assert_eq!(summary::plan(&conn, &session, 0, 1_000_000, &Default::default()).unwrap(), None, "far below the window nothing happens");
+    let cut = summary::plan(&conn, &session, 0, 5_000, &Default::default()).unwrap().expect("over 80% of the window");
+    assert!(ends.contains(&cut) && [ends[4], ends[9]].contains(&cut), "the cut lands on a piece boundary near a third of the middle");
+    summary::replace_compact(&conn, &session, cut, "Önceki kısmın anısı.", 60).unwrap();
+    let left: Vec<i64> = summary::parts(&conn, &session).unwrap().iter().filter(|p| p.kind == "part").map(|p| p.from_seq).collect();
+    assert!(left.iter().all(|from| *from >= cut), "pieces under the summary are gone, later ones stay");
+    summary::sync_memory(&conn, &session, true, 60).unwrap();
+    assert!(summary_of(&conn, &session).unwrap().unwrap().content.starts_with("Önceki kısmın anısı.\n\nparça"));
+
+    let history = crate::chat::history(&conn, &session, i64::MAX).unwrap();
+    assert!(history[0].1.starts_with("soru 0"), "the first message stays verbatim");
+    assert_eq!(history[1].0, crate::chat::SUMMARY_ROLE);
+    assert!(history[1].1.contains("Önceki kısmın anısı."));
+    assert!(history[2].1.starts_with(&format!("soru {}", ends.iter().position(|e| *e == cut).unwrap() + 1)), "the tail resumes right after the cut");
+    assert!(history.iter().all(|(_, t)| !t.starts_with("soru 1 ")), "compacted messages are not sent again");
 }
 
 #[test]

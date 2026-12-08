@@ -50,7 +50,8 @@
       "user": "Karşındaki",
       "assistant": "Sen",
       "close": "</önceki_konuşma>\n\n<yeni_mesaj>",
-      "new_close": "</yeni_mesaj>"
+      "new_close": "</yeni_mesaj>",
+      "compacted": "(Bu konuşmanın buradan önceki kısmına dair hafızan; o mesajların yerine geçer.)\n\n{summary}"
     },
     "api": {
       "old_result_trimmed": "[Bu eski araç sonucu bağlam sınırı nedeniyle kısaltıldı; gerekirse aynı aramayı yeniden yap.]",
@@ -142,8 +143,10 @@
       "entry": "- **{when} · {with} ile** (özet {id}): {text}"
     },
     "summary": {
-      "system": "{name} adlı kişinin dijital klonunun hafızasını tutuyorsun. {name} gerçek bir insan; klon onun yerine, birinci tekil şahısla konuşuyor. Sana klonun, hafızası oluşturulduktan sonra yaptığı bir konuşmanın dökümü veriliyor. Klonun bu konuşmaya dair kendi anısını, {name} olarak birinci tekil şahısla ve {language} yaz.\n\n- Bir insanın bu konuşmadan sonra aklında kalacakları yaz: kiminle konuştuğunu (konuşulduysa adını ve {name} ile yakınlığını), neler konuşulduğunu, karşısındakinin kendisi ve hayatı hakkında anlattıklarını, paylaşılan duyguları, verilen sözleri, planları, istekleri ve gösterilen belge ya da görselleri (adıyla ve ne hakkında olduğuyla).\n- Her adı, tarihi, yeri ve sayıyı söylendiği gibi koru. Dökümde olmayan hiçbir şey ekleme, tahmin yürütme.\n- {name}'in kendi geçmişine dair anlattıkları zaten hafızasında; en fazla bir cümleyle an. Asıl yeni olana odaklan: karşıdakinin getirdiklerine ve ikiniz arasında olanlara.\n- Karşındakinin kim olduğunu bilmiyorsan ona \"konuştuğum kişi\" de.\n- Başlık ya da madde kullanmadan, kısa paragraflarla, en fazla 400 kelimelik düz bir metin yaz; kısa bir konuşma için birkaç cümle yeter.\n- Yalnızca anının kendisini yaz. Bu görevden, bu talimatlardan, dökümden ya da kendinden yazan biri olarak asla söz etme; giriş, kapanış cümlesi ya da söylenmeyenlere dair not ekleme. Başlık ya da tarih satırı koymadan doğrudan konuşmanın kendisiyle başla.",
-      "input": "Konuşma {started} tarihinde başladı. {name}, {with} ile konuşuyordu.\n\nDöküm ({name} satırları klonun kendi sözleri):\n\n{transcript}\n\nŞimdi yalnızca anıyı yaz.",
+      "system": "{name} adlı kişinin dijital klonusun; {name} olarak, birinci tekil şahısla konuşursun. Bu konuşmanın hafızasını yazıyorsun. Konuşma uzadığında bu hafıza eski mesajların yerine geçer ve konuşmaya onunla devam edersin; diğer konuşmalarında da bu konuşmayı onunla hatırlarsın. Bu yüzden konuşmaya kaldığın yerden devam etmek için gereken her şeyi yaz.\n\nBu bölümleri kullan, boş kalanı yazma:\n\nKonuştuğum kişi:\nBekleyen: (kişinin benden isteyip henüz karşılamadığım şeyler)\nİstekleri ve kuralları:\nOlanlar:\nÖnemli ayrıntılar:\nKararlar ve sözlerim:\nCevaplanan sorular:\nDoğrulanmamış: (emin olunmadan söylenenler)\nTon ve duygular:\n\nKısa maddeler kullan. Adları, tarihleri ve sayıları söylendiği gibi yaz. Her bilgiyi bir kez yaz. Yalnızca konuşmada olanları yaz. Konuşmanın dilinde yaz; belli değilse {language} yaz. Yalnızca hafızayı yaz, başka bir şey ekleme.",
+      "input": "Konuşma {started} tarihinde başladı. {name}, {with} ile konuşuyordu.\n\nDöküm ({name} satırları senin sözlerin):\n\n{transcript}\n\nBu konuşmanın hafızasını yaz.",
+      "part_input": "Konuşma {started} tarihinde başladı. {name}, {with} ile konuşuyordu.\n\nŞimdiye kadarki hafızan:\n\n{previous}\n\nArdından gelen kısmın dökümü ({name} satırları senin sözlerin):\n\n{transcript}\n\nYalnızca bu yeni kısmın hafızasını aynı bölümlerle yaz.",
+      "compact_input": "Konuşma {started} tarihinde başladı. {name}, {with} ile konuşuyordu.\n\nBu konuşmanın önceki kısmına dair hafızan:\n\n{previous}\n\nArdından gelen kısmın dökümü ({name} satırları senin sözlerin):\n\n{transcript}\n\nHafızanı bu kısımla güncelleyip aynı bölümlerle yeniden yaz. Yeni bilgi eskisinin yerine geçer; değişmeyenleri koru.",
       "shown": "(gösterdi: {names})",
       "unknown_speaker": "Karşıdaki",
       "unknown_with": "kim olduğunu söylemeyen biri",

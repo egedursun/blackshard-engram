@@ -264,7 +264,6 @@ impl Inner {
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
         self.tools.reset();
-        self.summaries.reset();
         self.triggers.reset();
         self.experiences.stop();
         *lock(&self.media_pick) = None;

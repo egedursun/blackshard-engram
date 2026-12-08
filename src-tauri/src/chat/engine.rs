@@ -387,6 +387,10 @@ pub fn render_history(turns: &[(String, String)]) -> Option<String> {
     }
     let mut out = crate::t!("ai.chat.history.open");
     for (role, text) in turns {
+        if role == crate::chat::SUMMARY_ROLE {
+            out.push_str(&format!("\n{}\n", text.trim()));
+            continue;
+        }
         let who = if role == "user" { crate::t!("ai.chat.history.user") } else { crate::t!("ai.chat.history.assistant") };
         out.push_str(&format!("\n[{who}]\n{}\n", text.trim()));
     }

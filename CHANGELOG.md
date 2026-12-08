@@ -36,6 +36,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The sidebar no longer lists Account separately: the profile picture at its bottom opens the account page, as it already did, and is highlighted while that page is open.
 - Models now download from BlackShard's own copy on Hugging Face ([egedursun/blackshard-models](https://huggingface.co/egedursun/blackshard-models)), so speech, photo, voice and face features keep installing if an original source goes offline. The files are unchanged, so models you already have are not downloaded again.
 - Chats your digital clone started on its own carry a small pink orb before their title in the chat list, so you can tell them apart from the ones you started.
+- The app now includes FFmpeg and FFprobe, so your clone can look into videos and sound files you attach in chat without anything else to install, on macOS, Windows and Linux.
+- Long conversations are compacted instead of losing their oldest messages. Once a conversation fills 80% of the context size in Chat settings, the oldest part after the first message is rewritten, together with any earlier one, into the clone's own memory of it, and the clone sees the first message, that memory and the rest of the conversation as it was. See [Compaction](docs/en/ai-pipeline.md).
+- Conversation summaries grow piece by piece instead of being rewritten each time: every few replies, and after 15 quiet minutes instead of 30, only the new turns are added. They have no length limit, also when they appear in the instructions of other conversations.
 
 ## [0.3.0] - 2026-12-07
 

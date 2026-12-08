@@ -91,22 +91,26 @@ fn image_part(bytes: &[u8], mime: &str) -> Value {
     json!({ "type": "image_url", "image_url": { "url": format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)) } })
 }
 
-fn estimate(messages: &[Value]) -> usize {
+fn measure(messages: &[Value], count: impl Fn(&str) -> usize) -> usize {
     messages
         .iter()
         .map(|m| match m.get("content") {
-            Some(Value::String(s)) => s.len() / 3,
-            Some(Value::Array(parts)) => parts.iter().map(|p| if p.get("type").and_then(Value::as_str) == Some("image_url") { 1200 } else { p.get("text").and_then(Value::as_str).map(|t| t.len() / 3).unwrap_or(0) }).sum(),
+            Some(Value::String(s)) => count(s),
+            Some(Value::Array(parts)) => parts.iter().map(|p| if p.get("type").and_then(Value::as_str) == Some("image_url") { 1200 } else { p.get("text").and_then(Value::as_str).map(&count).unwrap_or(0) }).sum(),
             _ => 0,
-        } + m.get("tool_calls").map(|t| t.to_string().len() / 3).unwrap_or(0))
+        } + m.get("tool_calls").map(|t| count(&t.to_string())).unwrap_or(0))
         .sum()
+}
+
+fn estimate(messages: &[Value]) -> usize {
+    measure(messages, |s| s.len() / 3)
 }
 
 fn role(m: &Value) -> &str {
     m.get("role").and_then(Value::as_str).unwrap_or_default()
 }
 
-fn fit(messages: &mut Vec<Value>, budget: usize, prompt_index: &mut usize) {
+fn fit(messages: &mut Vec<Value>, budget: usize, prompt_index: &mut usize, pinned: usize) {
     if estimate(messages) <= budget {
         return;
     }
@@ -125,8 +129,9 @@ fn fit(messages: &mut Vec<Value>, budget: usize, prompt_index: &mut usize) {
             _ => {}
         }
     }
-    while estimate(messages) > budget && *prompt_index > 1 {
-        messages.remove(1);
+    let keep = 1 + pinned;
+    while estimate(messages) > budget && *prompt_index > keep {
+        messages.remove(keep);
         *prompt_index -= 1;
     }
     for i in (*prompt_index + 1)..messages.len() {
@@ -262,9 +267,13 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         .map(|t| json!({ "type": "function", "function": { "name": t.get("name"), "description": t.get("description").cloned().unwrap_or(json!("")), "parameters": t.get("inputSchema").cloned().unwrap_or(json!({ "type": "object", "properties": {} })) } }))
         .collect();
     let mut messages = vec![json!({ "role": "system", "content": spec.system_prompt })];
+    let mut pinned = 0;
     for (role, text) in &spec.history {
         if !text.trim().is_empty() {
-            messages.push(json!({ "role": if role == "user" { "user" } else { "assistant" }, "content": text }));
+            messages.push(json!({ "role": if role == "assistant" { "assistant" } else { "user" }, "content": text }));
+            if role == crate::chat::SUMMARY_ROLE || messages.len() == 2 {
+                pinned = messages.len() - 1;
+            }
         }
     }
     let prompt = spec.input.prompt_text(&spec.reminder);
@@ -291,6 +300,11 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
     };
     let (mut input_tokens, mut output_tokens) = (0u64, 0u64);
+    let mut context_tokens: Option<u64> = None;
+    let tool_json = serde_json::to_string(&tool_defs).unwrap_or_default();
+    let tool_estimate = tool_json.len() / 3;
+    let counted = crate::search::chunk::token_count(&tool_json) + measure(&messages, crate::search::chunk::token_count);
+    let mut scale = (counted as f64 / (estimate(&messages) + tool_estimate).max(1) as f64).max(1.0);
     let mut steps = 0u32;
     let wants_research = !tool_defs.is_empty() && needs_research(&spec.input.text);
     let mut force_research = wants_research;
@@ -302,7 +316,9 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             break;
         }
         steps += 1;
-        fit(&mut messages, budget, &mut prompt_index);
+        let room = ((budget as f64 / scale) as usize).saturating_sub(tool_estimate);
+        fit(&mut messages, room, &mut prompt_index, pinned);
+        let sent = estimate(&messages) + tool_estimate;
         let max_tokens = spec.options.max_output_tokens.map(|m| m.min(MAX_OUTPUT_TOKENS)).unwrap_or(MAX_OUTPUT_TOKENS);
         let mut body = json!({ "model": spec.model, "messages": messages, "stream": true, "stream_options": { "include_usage": true }, "max_tokens": max_tokens });
         for (key, value) in &spec.options.sampling {
@@ -389,6 +405,12 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         input_tokens += step.input_tokens;
         output_tokens += step.output_tokens;
+        if step.input_tokens > 0 {
+            context_tokens.get_or_insert(step.input_tokens);
+            if sent > 0 {
+                scale = (step.input_tokens as f64 / sent as f64).max(1.0);
+            }
+        }
         if !outcome.stopped && step.error.is_none() && !step.finished {
             step.error = Some(crate::t!("core.chat.api.response_cut"));
         }
@@ -466,16 +488,18 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             messages.push(json!({ "role": "user", "content": parts }));
         }
     }
-    outcome.usage = Some(json!({ "inputTokens": input_tokens, "outputTokens": output_tokens, "turns": steps, "durationMs": started.elapsed().as_millis() as u64 }));
+    outcome.usage = Some(json!({ "inputTokens": input_tokens, "outputTokens": output_tokens, "contextTokens": context_tokens, "turns": steps, "durationMs": started.elapsed().as_millis() as u64 }));
     outcome
 }
 
-pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, system: &str, input: &str, max_tokens: u32, timeout: Duration) -> Option<String> {
+pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, system: &str, input: &str, max_tokens: Option<u32>, timeout: Duration) -> Option<String> {
     let mut body = json!({
         "model": model,
         "messages": [{ "role": "system", "content": system }, { "role": "user", "content": input }],
-        "max_tokens": max_tokens,
     });
+    if let Some(max) = max_tokens {
+        body["max_tokens"] = json!(max);
+    }
     if let Some(effort) = model_info.and_then(|m| map_effort("low", &m.efforts)) {
         body["reasoning_effort"] = json!(effort);
     }
@@ -487,7 +511,7 @@ pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option
 
 pub async fn quick_title(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, first_message: &str) -> Option<String> {
     let excerpt: String = first_message.chars().take(2000).collect();
-    let raw = quick_complete(endpoint, model, model_info, &crate::chat::claude::title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), 2000, Duration::from_secs(60)).await?;
+    let raw = quick_complete(endpoint, model, model_info, &crate::chat::claude::title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Some(2000), Duration::from_secs(60)).await?;
     crate::chat::claude::clean_title(&raw)
 }
 
@@ -507,10 +531,14 @@ mod tests {
             json!({ "role": "assistant", "content": null, "tool_calls": [{ "id": "b" }] }),
             json!({ "role": "tool", "tool_call_id": "b", "content": "y".repeat(30_000) }),
         ];
+        let mut pinned = messages.clone();
         let mut prompt = 3;
-        fit(&mut messages, 3_000, &mut prompt);
+        fit(&mut messages, 3_000, &mut prompt, 0);
         assert_eq!(prompt, 1);
         assert_eq!(messages[1]["content"], "son soru");
+        let mut at = 3;
+        fit(&mut pinned, 3_000, &mut at, 1);
+        assert!(pinned[1]["content"].as_str().unwrap().starts_with("eski soru"), "the first message survives trimming");
         assert!(messages[3]["content"].as_str().unwrap().len() < 200, "eski araç sonucu kısaltılmalı");
         assert!(messages[5]["content"].as_str().unwrap().contains("kısaltıldı"));
         assert_eq!(messages.iter().filter(|m| m["role"] == "tool").count(), 2, "araç mesajları silinmemeli");

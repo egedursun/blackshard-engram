@@ -9,6 +9,7 @@ git clone https://github.com/egedursun/blackshard-engram.git
 cd blackshard-engram
 bash scripts/build-audio8-runtime.sh
 bash scripts/build-face-engine.sh
+bash scripts/build-ffmpeg.sh
 bash scripts/build-body-engine.sh
 npm install
 npm run dev

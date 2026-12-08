@@ -22,9 +22,7 @@ use crate::user_data::UserData;
 pub const CHANGED_EVENT: &str = "agent://changed";
 pub const MAX_SPEAKER: usize = 80;
 pub const MAX_NOTE: usize = 4000;
-pub const MAX_SUMMARY: usize = 20_000;
 pub const DIGEST_LIMIT: usize = 5;
-const DIGEST_CHARS: usize = 1500;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -212,7 +210,6 @@ pub struct Record {
     pub chars: i64,
     pub message_count: i64,
     #[serde(skip)]
-    pub covered_seq: i64,
     pub started_at: Option<i64>,
     pub last_message_at: Option<i64>,
     pub created_at: i64,
@@ -247,7 +244,6 @@ fn map(r: &rusqlite::Row<'_>) -> rusqlite::Result<Record> {
         byte_size: r.get(9)?,
         chars: r.get(10)?,
         message_count: r.get(11)?,
-        covered_seq: r.get(12)?,
         started_at: r.get(13)?,
         last_message_at: r.get(14)?,
         created_at: r.get(15)?,
@@ -412,7 +408,7 @@ pub fn summary_of(conn: &Connection, session: &str) -> AppResult<Option<Record>>
 }
 
 pub fn save_summary(conn: &Connection, input: &SummaryInput<'_>, now: i64) -> AppResult<Record> {
-    let text: String = input.content.trim().chars().take(MAX_SUMMARY).collect();
+    let text = input.content.trim();
     if text.is_empty() {
         return Err(AppError::Validation(crate::t!("core.agent.summary_empty")));
     }
@@ -430,8 +426,9 @@ pub fn save_summary(conn: &Connection, input: &SummaryInput<'_>, now: i64) -> Ap
     get_any(conn, &id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))
 }
 
-pub fn invalidate_summary(conn: &Connection, session: &str) -> AppResult<()> {
-    conn.execute("UPDATE agent_memory SET covered_seq = -1 WHERE kind = 'summary' AND session_id = ?1", params![session])?;
+pub fn invalidate_summary(conn: &Connection, session: &str, from_seq: i64) -> AppResult<()> {
+    summary::drop_from(conn, session, from_seq)?;
+    summary::sync_memory(conn, session, false, crate::commands::now_ms())?;
     Ok(())
 }
 
@@ -587,10 +584,7 @@ pub fn digest(conn: &Connection, viewer: &Viewer) -> AppResult<String> {
         .map(|s| {
             let when = crate::chat::day_label(s.when());
             let with = s.speaker.clone().unwrap_or_else(|| crate::t!("ai.agent.digest.unknown_person"));
-            let mut text: String = s.content.chars().take(DIGEST_CHARS).collect();
-            if s.content.chars().count() > DIGEST_CHARS {
-                text.push('…');
-            }
+            let text = s.content.trim();
             crate::t!("ai.agent.digest.entry", when = when, with = with, id = s.id, text = text)
         })
         .collect();
@@ -615,13 +609,14 @@ pub fn browse(conn: &Connection, kind: Option<Kind>, query: &str, limit: usize, 
 pub fn edit_any(conn: &Connection, id: &str, content: &str, now: i64) -> AppResult<Record> {
     let record = get_any(conn, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.agent.not_found")))?;
     let text = content.trim();
-    let limit = match record.kind {
-        Kind::Note => MAX_NOTE,
-        Kind::Summary => MAX_SUMMARY,
+    match record.kind {
+        Kind::Note if text.is_empty() || text.chars().count() > MAX_NOTE => return Err(AppError::Validation(crate::t!("core.agent.edit_length", max = MAX_NOTE))),
+        Kind::Summary if text.is_empty() => return Err(AppError::Validation(crate::t!("core.agent.summary_empty"))),
+        Kind::Note | Kind::Summary => {}
         _ => return Err(AppError::Validation(crate::t!("core.agent.read_only"))),
-    };
-    if text.is_empty() || text.chars().count() > limit {
-        return Err(AppError::Validation(crate::t!("core.agent.edit_length", max = limit)));
+    }
+    if let (Kind::Summary, Some(session)) = (&record.kind, &record.session_id) {
+        summary::override_memory(conn, session, text, now)?;
     }
     conn.execute("UPDATE agent_memory SET content = ?2, chars = ?3, updated_at = ?4 WHERE id = ?1", params![record.id, text, text.chars().count() as i64, now])?;
     get_any(conn, &record.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))

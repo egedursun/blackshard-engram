@@ -416,7 +416,7 @@ brew install cmake
 - Visual Studio Build Tools with the "Desktop development with C++" workload
 - `winget install Kitware.CMake LLVM.LLVM Git.Git Python.Python.3.12`
 - The static zlib from [vcpkg](https://vcpkg.io): `vcpkg install zlib:x64-windows-static-md`, with `VCPKG_ROOT` set to your vcpkg folder.
-- Run the build scripts from Git Bash.
+- Run the build scripts from Git Bash, except `scripts/build-ffmpeg.sh`: run that one in an [MSYS2](https://www.msys2.org) MINGW64 shell after `pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm mingw-w64-x86_64-zlib mingw-w64-x86_64-pkgconf make diffutils`.
 </details>
 
 <details>
@@ -425,7 +425,8 @@ brew install cmake
 ```bash
 sudo apt install build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev \
   librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev \
-  libpipewire-0.3-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev
+  libpipewire-0.3-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev \
+  nasm zlib1g-dev
 ```
 </details>
 
@@ -437,6 +438,7 @@ cd blackshard-engram
 
 bash scripts/build-audio8-runtime.sh   # builds the voice engine sidecar (audio8-worker)
 bash scripts/build-face-engine.sh      # prepares the face engine sources and the uv sidecar
+bash scripts/build-ffmpeg.sh           # builds the ffmpeg and ffprobe sidecars
 bash scripts/build-body-engine.sh      # prepares the body engine sources
 
 npm install

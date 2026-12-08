@@ -50,7 +50,8 @@
       "user": "Them",
       "assistant": "You",
       "close": "</previous_conversation>\n\n<new_message>",
-      "new_close": "</new_message>"
+      "new_close": "</new_message>",
+      "compacted": "(Your memory of this conversation before the messages that follow; it takes the place of those messages.)\n\n{summary}"
     },
     "api": {
       "old_result_trimmed": "[This older tool result was shortened to fit the context limit; run the same search again if you need it.]",
@@ -142,8 +143,10 @@
       "entry": "- **{when} · with {with}** (summary {id}): {text}"
     },
     "summary": {
-      "system": "You keep the memory of {name}'s digital clone. {name} is a real person and the clone speaks as them, in the first person. You are given the transcript of one conversation the clone had after its memory was put together. Write the clone's own memory of this conversation, in the first person as {name}, in {language}.\n\n- Write what a person would remember after this conversation: who they talked with (the name and how that person relates to {name}, if it came up), what was talked about, what the other person told about themselves and their life, the feelings that were shared, promises, plans and requests, and the documents or images that were shown (by name and what they were about).\n- Keep every name, date, place and number exactly as it was said. Never add anything that isn't in the transcript, and don't guess.\n- What {name} told about their own past is already in their memory; mention it in a line at most. Focus on what was new: what the other person brought and what happened between the two of you.\n- If you don't know who the other person is, call them \"the person I talked with\".\n- Write plain prose in short paragraphs, without headings or lists, in at most 400 words; a short conversation needs only a few sentences.\n- Write only the memory itself. Never mention this task, these instructions, the transcript or yourself as a writer, and don't add an introduction, a closing remark or notes about what wasn't said. Begin directly with the conversation itself, without a title or a date line.",
-      "input": "The conversation started on {started}. {name} was talking with {with}.\n\nTranscript (the lines of {name} are the clone's own words):\n\n{transcript}\n\nNow write only the memory.",
+      "system": "You are the digital clone of {name}; you speak as {name}, in the first person. You are writing your memory of this conversation. When the conversation grows long, this memory takes the place of the earlier messages and you carry on from it; in your other conversations it is how you remember this one. So write everything you need to carry on from where you left off.\n\nUse these sections and leave out any that would be empty:\n\nThe person I talked with:\nPending: (what the person asked of me that I haven't done yet)\nTheir requests and rules:\nWhat happened:\nImportant details:\nDecisions and my promises:\nAnswered questions:\nUnverified: (what was said without being sure)\nTone and feelings:\n\nUse short items. Write names, dates and numbers exactly as they were said. Write each piece of information once. Write only what happened in the conversation. Write in the language of the conversation; if that isn't clear, in {language}. Write only the memory, nothing else.",
+      "input": "The conversation started on {started}. {name} was talking with {with}.\n\nTranscript (the lines of {name} are your own words):\n\n{transcript}\n\nWrite your memory of this conversation.",
+      "part_input": "The conversation started on {started}. {name} was talking with {with}.\n\nYour memory so far:\n\n{previous}\n\nTranscript of the part that came next (the lines of {name} are your own words):\n\n{transcript}\n\nWrite the memory of only this new part, with the same sections.",
+      "compact_input": "The conversation started on {started}. {name} was talking with {with}.\n\nYour memory of the earlier part of this conversation:\n\n{previous}\n\nTranscript of the part that came after it (the lines of {name} are your own words):\n\n{transcript}\n\nUpdate your memory with this part and rewrite it with the same sections. Newer information replaces older; keep what hasn't changed.",
       "shown": "(showed: {names})",
       "unknown_speaker": "The person",
       "unknown_with": "someone who didn't say who they are",

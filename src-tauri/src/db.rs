@@ -834,6 +834,57 @@ const MIGRATIONS: &[(i64, &str)] = &[
     CREATE INDEX idx_media_owner ON media(owner_kind, owner_key, position);
     ",
 ),
+(
+    30,
+    "
+    CREATE TABLE agent_memory_v30 (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        kind            TEXT    NOT NULL CHECK (kind IN ('summary', 'note', 'document', 'image')),
+        session_id      TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker         TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key     TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source          TEXT    NOT NULL CHECK (source IN ('auto', 'chat', 'api', 'mcp')),
+        title           TEXT    CHECK (title IS NULL OR length(title) <= 200),
+        content         TEXT    NOT NULL,
+        file_name       TEXT    UNIQUE,
+        mime            TEXT,
+        byte_size       INTEGER NOT NULL DEFAULT 0 CHECK (byte_size >= 0),
+        chars           INTEGER NOT NULL DEFAULT 0 CHECK (chars >= 0),
+        message_count   INTEGER NOT NULL DEFAULT 0 CHECK (message_count >= 0),
+        covered_seq     INTEGER NOT NULL DEFAULT 0,
+        started_at      INTEGER,
+        last_message_at INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL)),
+        CHECK (kind IN ('document', 'image', 'summary') OR length(content) BETWEEN 1 AND 20000),
+        CHECK (kind <> 'summary' OR length(content) >= 1),
+        CHECK (kind NOT IN ('document', 'image') OR file_name IS NOT NULL)
+    );
+    INSERT INTO agent_memory_v30 SELECT id, kind, session_id, speaker, speaker_key, source, title, content, file_name, mime, byte_size, chars, message_count, covered_seq, started_at, last_message_at, created_at, updated_at FROM agent_memory;
+    DROP TABLE agent_memory;
+    ALTER TABLE agent_memory_v30 RENAME TO agent_memory;
+    CREATE UNIQUE INDEX idx_agent_memory_summary ON agent_memory(session_id) WHERE kind = 'summary';
+    CREATE INDEX idx_agent_memory_kind ON agent_memory(kind, updated_at);
+    CREATE INDEX idx_agent_memory_session ON agent_memory(session_id);
+    CREATE TABLE chat_summary_parts (
+        id         INTEGER PRIMARY KEY,
+        session_id TEXT    NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+        kind       TEXT    NOT NULL CHECK (kind IN ('compact', 'part')),
+        from_seq   INTEGER NOT NULL CHECK (from_seq >= 0),
+        to_seq     INTEGER NOT NULL,
+        content    TEXT    NOT NULL CHECK (length(content) >= 1),
+        created_at INTEGER NOT NULL,
+        CHECK (to_seq > from_seq)
+    );
+    CREATE UNIQUE INDEX idx_summary_parts_compact ON chat_summary_parts(session_id) WHERE kind = 'compact';
+    CREATE INDEX idx_summary_parts_session ON chat_summary_parts(session_id, to_seq);
+    INSERT INTO chat_summary_parts (session_id, kind, from_seq, to_seq, content, created_at)
+        SELECT a.session_id, 'part', 0, a.covered_seq, a.content, a.updated_at FROM agent_memory a
+        JOIN chat_sessions s ON s.id = a.session_id
+        WHERE a.kind = 'summary' AND a.covered_seq > 0;
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)

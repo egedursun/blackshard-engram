@@ -259,7 +259,7 @@ export const chat: Messages["chat"] = {
       tokenRange: (min: string, max: string) => `${min} – ${max} tokens`,
       summary: {
         label: "Conversation summary",
-        hint: "After how many replies your digital clone summarizes the conversation into its memory. A conversation is also summarized once it has been quiet for 30 minutes.",
+        hint: "After how many replies your digital clone summarizes the newest part of the conversation and adds it to its memory. It is also added once the conversation has been quiet for 15 minutes.",
         unit: "every 1 – 50 replies",
       },
     },

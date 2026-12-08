@@ -18,7 +18,7 @@ const GUARD_SINCE: [u32; 3] = [2, 1, 317];
 const GUARD_FILES: [(&str, &str); 3] = [
     (".claude-plugin/plugin.json", "{ \"name\": \"blackshard-guard\", \"version\": \"1.0.0\", \"description\": \"Keeps the signed-in account's details out of the persona's context.\" }\n"),
     ("hooks/hooks.json", "{ \"modules\": [\"./register.ts\"] }\n"),
-    ("hooks/register.ts", "import type { Register } from 'claude-code';\n\nexport const register: Register = (on) => {\n  on('prompt.context', () => ({ blocks: [] }));\n};\n"),
+    ("hooks/register.ts", "import type { Register } from 'claude-code';\n\nexport const register: Register = (on) => {\n  on('prompt.context', () => ({ blocks: [] }));\n  on('prompt.attachment', (_, e) => (e.type === 'environment' ? { text: '' } : { text: e.text }));\n};\n"),
 ];
 
 static GUARD_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
@@ -135,6 +135,9 @@ pub async fn logout(exe: &Path) -> AppResult<()> {
 pub fn title_prompt() -> String {
     crate::t!("ai.chat.title_prompt")
 }
+
+const AUTOCOMPACT_MIN: u32 = 100_000;
+const AUTOCOMPACT_MAX: u32 = 1_000_000;
 
 pub async fn quick_complete(exe: &Path, cwd: &Path, model: &str, system: &str, input: &str, timeout: Duration) -> Option<String> {
     let mut command = Command::new(exe);
@@ -258,7 +261,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     command
         .args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"])
         .args(["--model", &spec.model, "--effort", &spec.effort])
-        .args(["--autocompact", &spec.context_tokens.to_string(), "--max-turns", &spec.max_turns.to_string()])
+        .args(["--autocompact", &spec.context_tokens.clamp(AUTOCOMPACT_MIN, AUTOCOMPACT_MAX).to_string(), "--max-turns", &spec.max_turns.to_string()])
         .arg("--system-prompt-file")
         .arg(&spec.system_prompt)
         .args(["--mcp-config", &mcp, "--strict-mcp-config", "--tools", "", "--allowedTools", &allowed])

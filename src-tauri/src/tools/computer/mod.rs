@@ -91,6 +91,18 @@ pub fn sandbox_available() -> bool {
     })
 }
 
+pub fn bundled_path() -> Option<std::ffi::OsString> {
+    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    if !dir.join(if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" }).is_file() {
+        return None;
+    }
+    let mut dirs = vec![dir];
+    if let Some(path) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&path));
+    }
+    std::env::join_paths(dirs).ok()
+}
+
 fn which(program: &str) -> Option<PathBuf> {
     std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|p| p.join(program)).find(|p| p.is_file()))
 }

@@ -418,7 +418,7 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
         }
         let dropped: Vec<String> = store::messages(&conn, &target.session_id)?.into_iter().filter(|m| m.seq >= target.seq).map(|m| m.id).collect();
         let audio = store::delete_from(&conn, &target.session_id, target.seq)?;
-        crate::agent::invalidate_summary(&conn, &target.session_id)?;
+        crate::agent::invalidate_summary(&conn, &target.session_id, target.seq)?;
         let reverted = crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())?;
         if !reverted.is_empty() {
             let _ = emitter.emit(crate::agent::CHANGED_EVENT, ());
@@ -501,7 +501,7 @@ pub async fn chat_rewind(app: AppHandle, state: State<'_, AppState>, message_id:
             tauri::async_runtime::spawn(chat::engine::forget(discarded, transcripts));
             let dropped: Vec<String> = store::messages(&conn, &target.session_id)?.into_iter().filter(|m| m.seq >= target.seq).map(|m| m.id).collect();
             let audio = store::delete_from(&conn, &target.session_id, target.seq)?;
-            crate::agent::invalidate_summary(&conn, &target.session_id)?;
+            crate::agent::invalidate_summary(&conn, &target.session_id, target.seq)?;
             for change in crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())? {
                 let _ = emitter.emit(crate::agent::artifacts::CHANGED_EVENT, change);
             }

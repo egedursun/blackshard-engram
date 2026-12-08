@@ -230,6 +230,9 @@ fn parse_arguments(raw: &Value) -> Value {
 
 pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: impl FnMut(TurnEvent)) -> TurnOutcome {
     let mut command = Command::new(&spec.exe);
+    if let Some(path) = crate::tools::computer::bundled_path() {
+        command.env("PATH", path);
+    }
     let mut servers = vec![("memory", spec.mcp_url.as_str())];
     if let Some(url) = &spec.tools_url {
         servers.push(("tools", url.as_str()));

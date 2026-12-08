@@ -257,7 +257,7 @@ export const chat = {
       tokenRange: (min: string, max: string) => `${min} – ${max} token`,
       summary: {
         label: "Sohbet özeti",
-        hint: "Dijital ikizin konuşmayı kaç cevapta bir özetleyip hafızasına yazacağı. Konuşma 30 dakika sessiz kalınca da özetlenir.",
+        hint: "Dijital ikizin kaç cevapta bir konuşmanın yeni kısmını özetleyip hafızasına ekleyeceği. Konuşma 15 dakika sessiz kalınca da eklenir.",
         unit: "her 1 – 50 cevapta",
       },
     },

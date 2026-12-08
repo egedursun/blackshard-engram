@@ -69,7 +69,7 @@ jobs:
           EXT=""; case "$TRIPLE" in *windows*) EXT=".exe" ;; esac
           mkdir -p src-tauri/binaries src-tauri/resources/face-engine src-tauri/resources/body-engine dist
           echo "<!doctype html>" > dist/index.html
-          touch "src-tauri/binaries/audio8-worker-$TRIPLE$EXT" "src-tauri/binaries/uv-$TRIPLE$EXT"
+          touch "src-tauri/binaries/audio8-worker-$TRIPLE$EXT" "src-tauri/binaries/uv-$TRIPLE$EXT" "src-tauri/binaries/ffmpeg-$TRIPLE$EXT" "src-tauri/binaries/ffprobe-$TRIPLE$EXT"
       - name: Clippy
         working-directory: src-tauri
         run: cargo clippy --all-targets ${{ runner.os == 'macOS' && '-- -D warnings' || '' }}

@@ -1,29 +1,31 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use rusqlite::{params, Connection};
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::chat::store;
 use crate::error::AppResult;
 use crate::state::AppState;
 use crate::user_data::UserData;
 
-pub const IDLE: Duration = Duration::from_secs(30 * 60);
+pub const IDLE: Duration = Duration::from_secs(15 * 60);
 const SWEEP_EVERY: Duration = Duration::from_secs(120);
 const FIRST_SWEEP: Duration = Duration::from_secs(20);
-const RETRY_AFTER: Duration = Duration::from_secs(15 * 60);
 const SWEEP_BATCH: usize = 12;
-const MAX_TRANSCRIPT_CHARS: usize = 3_000_000;
+const TRIGGER_PERCENT: usize = 80;
+const COMPACT_PERCENT: usize = 35;
 
 #[derive(Default)]
 pub struct Summarizer {
     running: Mutex<HashSet<String>>,
-    failed: Mutex<HashMap<String, Instant>>,
     started: AtomicBool,
+    prompts: Mutex<HashMap<String, usize>>,
+    counts: Mutex<HashMap<String, usize>>,
+    compacting: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 struct Claim<'a> {
@@ -39,28 +41,38 @@ impl Drop for Claim<'_> {
 
 impl Summarizer {
     fn claim(&self, session: &str) -> Option<Claim<'_>> {
-        if crate::state::lock(&self.failed).get(session).map(|at| at.elapsed() < RETRY_AFTER).unwrap_or(false) {
-            return None;
-        }
         if !crate::state::lock(&self.running).insert(session.to_string()) {
             return None;
         }
         Some(Claim { owner: self, session: session.to_string() })
     }
 
-    fn failed(&self, session: &str) {
-        crate::state::lock(&self.failed).insert(session.to_string(), Instant::now());
+
+    pub fn note_prompt(&self, session: &str, prompt: &str) {
+        let tokens = tokens(prompt);
+        crate::state::lock(&self.prompts).insert(session.to_string(), tokens);
     }
 
-    fn succeeded(&self, session: &str) {
-        crate::state::lock(&self.failed).remove(session);
+    fn prompt_tokens(&self, session: &str) -> usize {
+        crate::state::lock(&self.prompts).get(session).copied().unwrap_or(0)
     }
 
-    pub fn reset(&self) {
-        crate::state::lock(&self.failed).clear();
+    fn hold(&self, session: &str) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+        let lock = Arc::clone(crate::state::lock(&self.compacting).entry(session.to_string()).or_default());
+        lock.try_lock_owned().ok()
     }
 
-    pub fn start(&self, app: AppHandle) {
+    pub async fn wait(&self, session: &str) -> bool {
+        let lock = crate::state::lock(&self.compacting).get(session).cloned();
+        let Some(lock) = lock else { return false };
+        if lock.try_lock().is_ok() {
+            return false;
+        }
+        drop(lock.lock().await);
+        true
+    }
+
+    pub fn start<R: Runtime>(&self, app: AppHandle<R>) {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
         }
@@ -78,6 +90,159 @@ pub fn enabled(data: &UserData) -> bool {
     crate::tools::registry::agent_memory_enabled(data)
 }
 
+pub struct Part {
+    pub kind: String,
+    pub from_seq: i64,
+    pub to_seq: i64,
+    pub content: String,
+}
+
+pub fn parts(conn: &Connection, session: &str) -> AppResult<Vec<Part>> {
+    let mut stmt = conn.prepare("SELECT kind, from_seq, to_seq, content FROM chat_summary_parts WHERE session_id = ?1 ORDER BY to_seq, kind DESC")?;
+    let rows = stmt.query_map(params![session], |r| Ok(Part { kind: r.get(0)?, from_seq: r.get(1)?, to_seq: r.get(2)?, content: r.get(3)? }))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn compact_of(conn: &Connection, session: &str) -> AppResult<Option<Part>> {
+    Ok(parts(conn, session)?.into_iter().find(|p| p.kind == "compact"))
+}
+
+pub fn memory_text(parts: &[Part]) -> String {
+    let compact_to = parts.iter().find(|p| p.kind == "compact").map(|p| p.to_seq);
+    let overridden = compact_to.is_some_and(|to| parts.iter().any(|p| p.kind == "part" && p.from_seq < to));
+    parts
+        .iter()
+        .filter(|p| p.kind == "part" || !overridden)
+        .map(|p| p.content.trim())
+        .filter(|t| !t.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+pub fn add_part(conn: &Connection, session: &str, from_seq: i64, to_seq: i64, content: &str, now: i64) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO chat_summary_parts (session_id, kind, from_seq, to_seq, content, created_at) VALUES (?1, 'part', ?2, ?3, ?4, ?5)",
+        params![session, from_seq, to_seq, content, now],
+    )?;
+    Ok(())
+}
+
+pub fn replace_compact(conn: &Connection, session: &str, cut: i64, content: &str, now: i64) -> AppResult<()> {
+    crate::db::atomically(conn, || {
+        let straddles: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM chat_summary_parts WHERE session_id = ?1 AND kind = 'part' AND from_seq < ?2 AND to_seq > ?2)",
+            params![session, cut],
+            |r| r.get(0),
+        )?;
+        if straddles {
+            conn.execute("DELETE FROM chat_summary_parts WHERE session_id = ?1 AND kind = 'part'", params![session])?;
+        } else {
+            conn.execute("DELETE FROM chat_summary_parts WHERE session_id = ?1 AND kind = 'part' AND from_seq < ?2", params![session, cut])?;
+        }
+        conn.execute("DELETE FROM chat_summary_parts WHERE session_id = ?1 AND kind = 'compact'", params![session])?;
+        conn.execute(
+            "INSERT INTO chat_summary_parts (session_id, kind, from_seq, to_seq, content, created_at) VALUES (?1, 'compact', 0, ?2, ?3, ?4)",
+            params![session, cut, content, now],
+        )?;
+        Ok(())
+    })
+}
+
+pub fn drop_from(conn: &Connection, session: &str, seq: i64) -> AppResult<()> {
+    conn.execute("DELETE FROM chat_summary_parts WHERE session_id = ?1 AND to_seq >= ?2", params![session, seq])?;
+    Ok(())
+}
+
+pub fn override_memory(conn: &Connection, session: &str, content: &str, now: i64) -> AppResult<()> {
+    let covered = covered(conn, session)?;
+    if covered <= 0 {
+        return Ok(());
+    }
+    conn.execute("DELETE FROM chat_summary_parts WHERE session_id = ?1 AND kind = 'part'", params![session])?;
+    add_part(conn, session, 0, covered, content, now)
+}
+
+pub fn sync_memory(conn: &Connection, session: &str, create: bool, now: i64) -> AppResult<bool> {
+    let all = parts(conn, session)?;
+    let text = memory_text(&all);
+    if text.is_empty() {
+        conn.execute("DELETE FROM agent_memory WHERE kind = 'summary' AND session_id = ?1", params![session])?;
+        return Ok(false);
+    }
+    if !create && super::summary_of(conn, session)?.is_none() {
+        return Ok(false);
+    }
+    let Some(meta) = store::get_session(conn, session)? else { return Ok(false) };
+    let covered = all.iter().map(|p| p.to_seq).max().unwrap_or(0);
+    let (count, last): (i64, Option<i64>) = conn.query_row(
+        "SELECT COUNT(*), MAX(created_at) FROM chat_messages WHERE session_id = ?1 AND seq <= ?2",
+        params![session, covered],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    super::save_summary(
+        conn,
+        &super::SummaryInput { session, content: &text, message_count: count, covered_seq: covered, started_at: meta.created_at, last_message_at: last.unwrap_or(meta.updated_at) },
+        now,
+    )?;
+    Ok(true)
+}
+
+fn tokens(text: &str) -> usize {
+    crate::search::chunk::token_count(text)
+}
+
+fn message_tokens(cache: &Mutex<HashMap<String, usize>>, message: &store::Message) -> usize {
+    if let Some(known) = crate::state::lock(cache).get(&message.id) {
+        return *known;
+    }
+    let counted = tokens(&crate::chat::message_text(message));
+    crate::state::lock(cache).insert(message.id.clone(), counted);
+    counted
+}
+
+fn turn_end(message: &store::Message) -> bool {
+    message.role == "assistant" && matches!(message.status.as_str(), "done" | "stopped")
+}
+
+pub fn plan(conn: &Connection, session: &str, prompt_tokens: usize, window: usize, cache: &Mutex<HashMap<String, usize>>) -> AppResult<Option<i64>> {
+    let messages: Vec<store::Message> = store::messages(conn, session)?.into_iter().filter(|m| m.status != "streaming" && !(m.role == "assistant" && m.status == "error")).collect();
+    let Some(first) = messages.first() else { return Ok(None) };
+    let all = parts(conn, session)?;
+    let compact = all.iter().find(|p| p.kind == "compact");
+    let compact_to = compact.map(|c| c.to_seq).unwrap_or(0);
+    let compact_tokens = compact.map(|c| tokens(&c.content)).unwrap_or(0);
+    let tail: Vec<(&store::Message, usize)> = messages.iter().skip(1).filter(|m| m.seq > compact_to).map(|m| (m, message_tokens(cache, m))).collect();
+    let middle = compact_tokens + tail.iter().map(|(_, t)| t).sum::<usize>();
+    let head = prompt_tokens + message_tokens(cache, first);
+    let measured = messages
+        .iter()
+        .rev()
+        .find(|m| turn_end(m))
+        .filter(|m| m.provider.as_deref() == Some("api"))
+        .and_then(|m| m.usage.as_ref()?.get("contextTokens")?.as_u64())
+        .map(|t| t as usize);
+    if measured.unwrap_or(head + middle) * 100 <= window * TRIGGER_PERCENT {
+        return Ok(None);
+    }
+    let target = middle * COMPACT_PERCENT / 100;
+    let last_end = tail.iter().rev().find(|(m, _)| turn_end(m)).map(|(m, _)| m.seq).unwrap_or(i64::MAX);
+    let bounds: HashSet<i64> = all.iter().filter(|p| p.kind == "part").map(|p| p.to_seq).collect();
+    let mut sum = compact_tokens;
+    let mut candidates: Vec<(i64, usize, bool)> = Vec::new();
+    for (m, t) in &tail {
+        sum += t;
+        if turn_end(m) && m.seq < last_end {
+            candidates.push((m.seq, sum, bounds.contains(&m.seq)));
+        }
+    }
+    let aligned: Vec<&(i64, usize, bool)> = candidates.iter().filter(|c| c.2).collect();
+    let pool: Vec<&(i64, usize, bool)> = if aligned.is_empty() { candidates.iter().collect() } else { aligned };
+    if compact.is_some() && compact_tokens >= target {
+        return Ok(Some(compact_to));
+    }
+    Ok(pool.into_iter().min_by_key(|c| c.1.abs_diff(target)).map(|c| c.0))
+}
+
 pub fn finished_cycles(conn: &Connection, session: &str, after_seq: i64) -> AppResult<i64> {
     Ok(conn.query_row(
         "SELECT COUNT(*) FROM chat_messages WHERE session_id = ?1 AND role = 'assistant' AND status IN ('done', 'stopped') AND seq > ?2",
@@ -86,8 +251,8 @@ pub fn finished_cycles(conn: &Connection, session: &str, after_seq: i64) -> AppR
     )?)
 }
 
-fn covered(conn: &Connection, session: &str) -> AppResult<i64> {
-    Ok(super::summary_of(conn, session)?.map(|r| r.covered_seq).unwrap_or(0))
+pub fn covered(conn: &Connection, session: &str) -> AppResult<i64> {
+    Ok(conn.query_row("SELECT COALESCE(MAX(to_seq), 0) FROM chat_summary_parts WHERE session_id = ?1", params![session], |r| r.get(0))?)
 }
 
 pub fn due_after_turn(conn: &Connection, session: &str, every: u32) -> AppResult<bool> {
@@ -99,7 +264,7 @@ pub fn idle_sessions(conn: &Connection, cutoff_ms: i64, limit: usize) -> AppResu
         "SELECT s.id FROM chat_sessions s
          WHERE EXISTS (
              SELECT 1 FROM chat_messages m WHERE m.session_id = s.id AND m.role = 'assistant' AND m.status IN ('done', 'stopped')
-               AND m.seq > COALESCE((SELECT a.covered_seq FROM agent_memory a WHERE a.kind = 'summary' AND a.session_id = s.id), 0))
+               AND m.seq > COALESCE((SELECT MAX(p.to_seq) FROM chat_summary_parts p WHERE p.session_id = s.id), 0))
            AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id AND m.status = 'streaming')
            AND (SELECT MAX(m.updated_at) FROM chat_messages m WHERE m.session_id = s.id) <= ?1
          ORDER BY s.updated_at DESC LIMIT ?2",
@@ -108,21 +273,29 @@ pub fn idle_sessions(conn: &Connection, cutoff_ms: i64, limit: usize) -> AppResu
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-pub fn after_turn(app: &AppHandle, data: &Arc<UserData>, session: &str) {
-    let every = crate::chat::load_settings(data).map(|s| s.summary_every).unwrap_or(5);
-    let due = enabled(data) && data.conn().ok().map(|c| due_after_turn(&c, session, every).unwrap_or(false)).unwrap_or(false);
-    if !due {
-        return;
-    }
+pub fn after_turn<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let Ok(settings) = crate::chat::load_settings(data) else { return };
+    let prompt = state.summaries.prompt_tokens(session);
+    let Some(hold) = state.summaries.hold(session) else { return };
     let app = app.clone();
     let data = Arc::clone(data);
     let session = session.to_string();
     tauri::async_runtime::spawn(async move {
-        summarize(&app, &data, &session).await;
+        let state = app.state::<AppState>();
+        let cut = data.conn().ok().and_then(|c| plan(&c, &session, prompt, settings.context_tokens as usize, &state.summaries.counts).ok().flatten());
+        if let Some(cut) = cut {
+            compact(&app, &data, &session, cut).await;
+        }
+        drop(hold);
+        let due = enabled(&data) && data.conn().ok().map(|c| due_after_turn(&c, &session, settings.summary_every).unwrap_or(false)).unwrap_or(false);
+        if due {
+            summarize(&app, &data, &session).await;
+        }
     });
 }
 
-async fn sweep(app: &AppHandle) {
+async fn sweep<R: Runtime>(app: &AppHandle<R>) {
     let Some(state) = app.try_state::<AppState>() else { return };
     let Ok(data) = state.active_data() else { return };
     if !enabled(&data) {
@@ -178,40 +351,23 @@ fn speaker_line(message: &store::Message, speaker: &str, persona: &str) -> Optio
     }
 }
 
-pub struct Transcript {
-    pub text: String,
-    pub message_count: i64,
-    pub covered_seq: i64,
-    pub started_at: i64,
-    pub last_message_at: i64,
-    pub speaker: Option<String>,
+pub fn transcript(conn: &Connection, session: &str, persona: &str, after: i64, upto: i64) -> AppResult<String> {
+    let speaker = super::session_speaker(conn, session)?.map(|s| s.0);
+    let label = speaker.unwrap_or_else(|| crate::t!("ai.agent.summary.unknown_speaker"));
+    let lines: Vec<String> = store::messages(conn, session)?.iter().filter(|m| m.seq > after && m.seq <= upto).filter_map(|m| speaker_line(m, &label, persona)).collect();
+    Ok(lines.join("\n\n"))
 }
 
-pub fn transcript(conn: &Connection, session: &str, persona: &str) -> AppResult<Option<Transcript>> {
-    let Some(meta) = store::get_session(conn, session)? else { return Ok(None) };
-    let messages = store::messages(conn, session)?;
-    let last_done = messages.iter().filter(|m| m.role == "assistant" && matches!(m.status.as_str(), "done" | "stopped")).map(|m| m.seq).max();
-    let Some(last_done) = last_done else { return Ok(None) };
-    let speaker = super::session_speaker(conn, session)?.map(|s| s.0);
-    let label = speaker.clone().unwrap_or_else(|| crate::t!("ai.agent.summary.unknown_speaker"));
-    let included: Vec<&store::Message> = messages.iter().filter(|m| m.seq <= last_done).collect();
-    let mut lines: Vec<String> = included.iter().filter_map(|m| speaker_line(m, &label, persona)).collect();
-    let mut total: usize = lines.iter().map(|l| l.chars().count() + 1).sum();
-    while total > MAX_TRANSCRIPT_CHARS && lines.len() > 2 {
-        let dropped = lines.remove(0);
-        total -= dropped.chars().count() + 1;
-    }
-    if lines.is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(Transcript {
-        text: lines.join("\n\n"),
-        message_count: included.len() as i64,
-        covered_seq: last_done,
-        started_at: meta.created_at,
-        last_message_at: included.last().map(|m| m.created_at).unwrap_or(meta.updated_at),
-        speaker,
-    }))
+fn last_finished(conn: &Connection, session: &str) -> AppResult<Option<i64>> {
+    Ok(conn.query_row(
+        "SELECT MAX(seq) FROM chat_messages WHERE session_id = ?1 AND role = 'assistant' AND status IN ('done', 'stopped')",
+        params![session],
+        |r| r.get(0),
+    )?)
+}
+
+async fn write(data: &UserData, helper: &Helper, input: &str) -> Option<String> {
+    crate::chat::complete(data, &helper.backend, &helper.system, input).await.as_deref().and_then(clean)
 }
 
 pub fn clean(raw: &str) -> Option<String> {
@@ -222,69 +378,95 @@ pub fn clean(raw: &str) -> Option<String> {
     }
     let lines: Vec<&str> = text.lines().map(|l| l.trim_end()).filter(|l| !l.trim_start().starts_with('#')).collect();
     let joined = lines.join("\n").trim().to_string();
-    (!joined.is_empty()).then(|| joined.chars().take(super::MAX_SUMMARY).collect())
+    (!joined.is_empty()).then_some(joined)
 }
 
-pub async fn summarize(app: &AppHandle, data: &Arc<UserData>, session: &str) -> bool {
-    let Some(state) = app.try_state::<AppState>() else { return false };
-    let Some(_claim) = state.summaries.claim(session) else { return false };
-    let Ok(persona) = crate::commands::common::persona(&state) else { return false };
-    let built = data.conn().and_then(|c| transcript(&c, session, &persona.name));
-    let Ok(Some(transcript)) = built else { return false };
-    if data.conn().map(|c| covered(&c, session).map(|seq| seq >= transcript.covered_seq).unwrap_or(false)).unwrap_or(false) {
-        return false;
-    }
-    let settings = match crate::chat::load_settings(data) {
-        Ok(s) => s,
-        Err(_) => return false,
-    };
-    let backend = match crate::commands::chat::helper_backend(&state, data, &settings).await {
-        Ok(b) => b,
-        Err(_) => {
-            state.summaries.failed(session);
-            return false;
-        }
-    };
+struct Helper {
+    backend: crate::chat::TitleBackend,
+    system: String,
+    name: String,
+    with: String,
+    started: String,
+}
+
+async fn helper(state: &AppState, data: &Arc<UserData>, session: &str) -> Option<(Helper, String)> {
+    let persona = crate::commands::common::persona(state).ok()?;
+    let settings = crate::chat::load_settings(data).ok()?;
+    let backend = crate::commands::chat::helper_backend(state, data, &settings).await.ok()?;
+    let conn = data.conn().ok()?;
+    let meta = store::get_session(&conn, session).ok()??;
+    let with = super::session_speaker(&conn, session).ok()?.map(|s| s.0).unwrap_or_else(|| crate::t!("ai.agent.summary.unknown_with"));
     let system = crate::t!("ai.agent.summary.system", name = persona.name, language = crate::i18n::current().native_name());
-    let with = transcript.speaker.clone().unwrap_or_else(|| crate::t!("ai.agent.summary.unknown_with"));
-    let input = crate::t!("ai.agent.summary.input", name = persona.name, with = with, started = crate::chat::day_label(transcript.started_at), transcript = transcript.text);
-    let Some(raw) = crate::chat::complete(data, &backend, &system, &input).await else {
-        state.summaries.failed(session);
-        return false;
-    };
-    let Some(text) = clean(&raw) else {
-        state.summaries.failed(session);
-        return false;
-    };
-    let saved = data.conn().and_then(|c| {
-        if store::get_session(&c, session)?.is_none() {
-            return Ok(None);
-        }
-        super::save_summary(
-            &c,
-            &super::SummaryInput {
-                session,
-                content: &text,
-                message_count: transcript.message_count,
-                covered_seq: transcript.covered_seq,
-                started_at: transcript.started_at,
-                last_message_at: transcript.last_message_at,
-            },
-            crate::commands::now_ms(),
-        )
-        .map(Some)
-    });
-    match saved {
-        Ok(Some(_)) => {
-            state.summaries.succeeded(session);
+    Some((Helper { backend, system, name: persona.name.clone(), with, started: crate::chat::day_label(meta.created_at) }, persona.name))
+}
+
+fn finish<R: Runtime>(app: &AppHandle<R>, wrote: AppResult<bool>) -> bool {
+    let Some(state) = app.try_state::<AppState>() else { return false };
+    match wrote {
+        Ok(true) => {
             state.search.agent_changed();
             let _ = app.emit(super::CHANGED_EVENT, ());
             true
         }
-        Ok(None) => false,
-        Err(_) => {
-            state.summaries.failed(session);
-            false
-        }
+        Ok(false) | Err(_) => false,
     }
+}
+
+pub async fn summarize<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str) -> bool {
+    let Some(state) = app.try_state::<AppState>() else { return false };
+    let Some(_claim) = state.summaries.claim(session) else { return false };
+    let (after, upto, previous) = match data.conn().and_then(|c| Ok((covered(&c, session)?, last_finished(&c, session)?, memory_text(&parts(&c, session)?)))) {
+        Ok((after, Some(upto), previous)) if upto > after => (after, upto, previous),
+        _ => return false,
+    };
+    let Some((helper, persona)) = helper(&state, data, session).await else { return false };
+    let Ok(text) = data.conn().and_then(|c| transcript(&c, session, &persona, after, upto)) else { return false };
+    if text.is_empty() {
+        return false;
+    }
+    let input = if previous.is_empty() {
+        crate::t!("ai.agent.summary.input", name = helper.name, with = helper.with, started = helper.started, transcript = text)
+    } else {
+        crate::t!("ai.agent.summary.part_input", name = helper.name, with = helper.with, started = helper.started, previous = previous, transcript = text)
+    };
+    let Some(written) = write(data, &helper, &input).await else { return false };
+    let memory = enabled(data);
+    let wrote = data.conn().and_then(|c| {
+        if store::get_session(&c, session)?.is_none() || covered(&c, session)? != after {
+            return Ok(false);
+        }
+        let now = crate::commands::now_ms();
+        add_part(&c, session, after, upto, &written, now)?;
+        sync_memory(&c, session, memory, now)
+    });
+    finish(app, wrote)
+}
+
+pub async fn compact<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, cut: i64) -> bool {
+    let Some(state) = app.try_state::<AppState>() else { return false };
+    let Some(_claim) = state.summaries.claim(session) else { return false };
+    let Ok(previous) = data.conn().and_then(|c| compact_of(&c, session)) else { return false };
+    let after = previous.as_ref().map(|p| p.to_seq).unwrap_or(0);
+    if cut < after || (cut == after && previous.is_none()) {
+        return false;
+    }
+    let Some((helper, persona)) = helper(&state, data, session).await else { return false };
+    let Ok(text) = data.conn().and_then(|c| transcript(&c, session, &persona, after, cut)) else { return false };
+    let input = match &previous {
+        Some(p) => crate::t!("ai.agent.summary.compact_input", name = helper.name, with = helper.with, started = helper.started, previous = p.content, transcript = text),
+        None if !text.is_empty() => crate::t!("ai.agent.summary.input", name = helper.name, with = helper.with, started = helper.started, transcript = text),
+        None => return false,
+    };
+    let Some(written) = write(data, &helper, &input).await else { return false };
+    let memory = enabled(data);
+    let wrote = data.conn().and_then(|c| {
+        if store::get_session(&c, session)?.is_none() || compact_of(&c, session)?.map(|p| p.to_seq).unwrap_or(0) != after {
+            return Ok(false);
+        }
+        let now = crate::commands::now_ms();
+        replace_compact(&c, session, cut, &written, now)?;
+        sync_memory(&c, session, memory, now)?;
+        Ok(true)
+    });
+    finish(app, wrote)
 }

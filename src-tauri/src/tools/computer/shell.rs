@@ -135,6 +135,9 @@ fn command_for(shape: &Shape) -> tokio::process::Command {
 
 fn spawn(shape: &Shape, script_dir: &Path, key: &str) -> Result<Shell, String> {
     let mut cmd = command_for(shape);
+    if let Some(path) = super::bundled_path() {
+        cmd.env("PATH", path);
+    }
     cmd.current_dir(&shape.workspace)
         .env("TERM", "dumb")
         .env("PAGER", "cat")

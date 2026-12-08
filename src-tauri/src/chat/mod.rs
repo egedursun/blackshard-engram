@@ -31,6 +31,7 @@ use crate::user_data::UserData;
 pub const MESSAGE_EVENT: &str = "chat://message";
 pub const SESSION_EVENT: &str = "chat://session";
 pub const SESSIONS_EVENT: &str = "chat://sessions";
+pub const SUMMARY_ROLE: &str = "summary";
 const MAX_RESULT_CHARS: usize = 60_000;
 
 pub fn turn_reminder() -> String {
@@ -270,7 +271,7 @@ pub fn is_silent(content: &Value) -> bool {
     content.get("silent").and_then(Value::as_bool).unwrap_or(false)
 }
 
-fn message_text(message: &store::Message) -> String {
+pub(crate) fn message_text(message: &store::Message) -> String {
     if message.role == "user" {
         let mut text = message.content.get("text").and_then(Value::as_str).unwrap_or("").to_string();
         if let (Some(id), Some(title)) = (message.content.pointer("/artifact/id").and_then(Value::as_str), message.content.pointer("/artifact/title").and_then(Value::as_str)) {
@@ -313,6 +314,7 @@ fn message_text(message: &store::Message) -> String {
 }
 
 pub fn history(conn: &rusqlite::Connection, session: &str, before_seq: i64) -> AppResult<Vec<(String, String)>> {
+    let compact = crate::agent::summary::compact_of(conn, session)?.filter(|c| c.to_seq < before_seq);
     let mut out: Vec<(String, String)> = Vec::new();
     for m in store::messages(conn, session)? {
         if m.seq >= before_seq || (m.role == "assistant" && m.status == "error") {
@@ -322,18 +324,24 @@ pub fn history(conn: &rusqlite::Connection, session: &str, before_seq: i64) -> A
         if text.trim().is_empty() {
             continue;
         }
+        if out.is_empty() {
+            out.push((m.role.clone(), text));
+            if let Some(c) = &compact {
+                out.push((SUMMARY_ROLE.to_string(), crate::t!("ai.chat.history.compacted", summary = c.content.trim())));
+            }
+            continue;
+        }
+        if compact.as_ref().is_some_and(|c| m.seq <= c.to_seq) {
+            continue;
+        }
         out.push((m.role.clone(), text));
     }
-    let mut total = 0usize;
-    let mut keep = out.len();
-    for (i, (_, t)) in out.iter().enumerate().rev() {
-        total += t.len();
-        if total > 400_000 {
-            break;
-        }
-        keep = i;
-    }
-    Ok(out.split_off(keep))
+    Ok(out)
+}
+
+pub fn reply_history(conn: &rusqlite::Connection, session: &str, reply_seq: i64) -> AppResult<Vec<(String, String)>> {
+    let asked: Option<i64> = conn.query_row("SELECT MAX(seq) FROM chat_messages WHERE session_id = ?1 AND role = 'user' AND seq < ?2", rusqlite::params![session, reply_seq], |r| r.get(0))?;
+    history(conn, session, asked.unwrap_or(reply_seq))
 }
 
 #[derive(Default)]
@@ -619,7 +627,7 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
     }
 }
 
-pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, mut input: TurnInput, history: Vec<(String, String)>) {
+pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, mut input: TurnInput, mut history: Vec<(String, String)>) {
     tauri::async_runtime::spawn(async move {
         let token = ctx.guard.token.clone();
         let workdir = turn_dir(&ctx.data);
@@ -627,6 +635,16 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let prompt_path = chat_dir(&ctx.data).join(format!("system-{}.md", assistant.id));
         let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None, present: true, replies: true });
         let rendered = render_prompt(&ctx.data, &ctx.persona, &ctx.settings, &viewer);
+        let state = tauri::Manager::state::<crate::state::AppState>(&ctx.app);
+        let summaries = &state.summaries;
+        if let Ok(prompt) = &rendered {
+            summaries.note_prompt(&session, prompt);
+        }
+        if summaries.wait(&session).await {
+            if let Ok(fresh) = ctx.data.conn().and_then(|c| reply_history(&c, &session, assistant.seq)) {
+                history = fresh;
+            }
+        }
         let mut message = assistant.clone();
         let mut live = Live::default();
         let mut last_emit = Instant::now() - Duration::from_secs(1);
@@ -761,10 +779,9 @@ pub fn spawn_title(app: AppHandle, data: Arc<UserData>, backend: TitleBackend, s
 }
 
 const COMPLETE_TIMEOUT: Duration = Duration::from_secs(600);
-const COMPLETE_TOKENS: u32 = 8_000;
 
 pub async fn complete(data: &UserData, backend: &TitleBackend, system: &str, input: &str) -> Option<String> {
-    let (timeout, max_tokens) = (COMPLETE_TIMEOUT, COMPLETE_TOKENS);
+    let timeout = COMPLETE_TIMEOUT;
     let workdir = chat_dir(data).join("workspace");
     let _ = std::fs::create_dir_all(&workdir);
     match backend {
@@ -776,7 +793,7 @@ pub async fn complete(data: &UserData, backend: &TitleBackend, system: &str, inp
             let _ = std::fs::remove_file(&prompt);
             text
         }
-        TitleBackend::Api { endpoint, model, info } => api::quick_complete(endpoint, model, info.as_ref(), system, input, max_tokens, timeout).await,
+        TitleBackend::Api { endpoint, model, info } => api::quick_complete(endpoint, model, info.as_ref(), system, input, None, timeout).await,
     }
 }
 
