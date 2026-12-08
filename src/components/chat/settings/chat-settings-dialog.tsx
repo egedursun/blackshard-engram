@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Blocks, Brain, Link2, Loader2, Network, RotateCcw, Search, Volume2 } from "lucide-react";
+import { Blocks, Brain, Link2, Loader2, Network, RotateCcw, Search, Sparkles, Volume2 } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, toBackendError, type ChatSettings, type CodexModel } from "@/lib/api";
@@ -14,17 +14,19 @@ import { ErrorNote } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
 import { ToolsPanel } from "@/components/chat/tools/tools-panel";
 import { Field, Stepper } from "./fields";
+import { GenerationTab } from "./generation-tab";
 import { CLAUDE_MODELS, ModelTab } from "./model-tab";
 import { ServerTab } from "./server-tab";
 
 const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, summaryEvery: 5 };
 
-export type SettingsTab = "connection" | "model" | "tools" | "research" | "voice" | "server";
+export type SettingsTab = "connection" | "model" | "tools" | "generation" | "research" | "voice" | "server";
 
 const TABS: { key: SettingsTab; icon: typeof Link2 }[] = [
   { key: "connection", icon: Link2 },
   { key: "model", icon: Brain },
   { key: "tools", icon: Blocks },
+  { key: "generation", icon: Sparkles },
   { key: "research", icon: Search },
   { key: "voice", icon: Volume2 },
   { key: "server", icon: Network },
@@ -101,7 +103,7 @@ export function ChatSettingsDialog({
   const dirty = !same(draft, settings ?? DEFAULT_SETTINGS);
   const providerReady = connections.isConnected(draft.provider);
   const invalid = draft.provider === "claude" && custom && !draft.model.trim();
-  const appliesLive = tab === "tools" || tab === "connection" || tab === "server";
+  const appliesLive = tab === "tools" || tab === "connection" || tab === "server" || tab === "generation";
   const serveStatus = serve.status;
 
   async function save() {
@@ -183,6 +185,8 @@ export function ChatSettingsDialog({
 
               {tab === "tools" && <ToolsPanel tools={tools} />}
 
+              {tab === "generation" && <GenerationTab />}
+
               {tab === "server" && <ServerTab serve={serve} onChooseModel={() => setTab("model")} />}
 
               {tab === "research" && (
@@ -221,7 +225,7 @@ export function ChatSettingsDialog({
 
             <div className="flex items-center justify-between gap-3 border-t border-border/70 px-7 py-4">
               {appliesLive ? (
-                <p className="min-w-0 text-[12px] text-muted-foreground">{tab === "tools" ? L.toolsApplied : tab === "server" ? L.server.applied : L.connectionsApplied}</p>
+                <p className="min-w-0 text-[12px] text-muted-foreground">{tab === "tools" ? L.toolsApplied : tab === "server" ? L.server.applied : tab === "generation" ? L.generation.applied : L.connectionsApplied}</p>
               ) : (
                 <Button
                   variant="ghost"

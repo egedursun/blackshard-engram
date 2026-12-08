@@ -76,6 +76,10 @@
   50% { transform: translateY(1.5px); }
 }
 
+@keyframes trace {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -100; }
+}
 @keyframes shimmer {
   from { background-position: 0% 50%; }
   to { background-position: 200% 50%; }

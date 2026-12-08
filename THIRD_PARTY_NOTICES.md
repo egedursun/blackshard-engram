@@ -19,6 +19,7 @@ These files are not part of the BlackShard source code or installers. When the u
 | LaMa (ONNX) | Body clone (completing the texture no photo shows) | [Carve/LaMa-ONNX](https://huggingface.co/Carve/LaMa-ONNX), from [advimman/lama](https://github.com/advimman/lama) | Apache-2.0 |
 | Qwen3-VL-2B-Instruct (GGUF) | Describing photos | [Qwen/Qwen3-VL-2B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF) | Apache-2.0 |
 | SigLIP 2 base patch16-256 (ONNX) | Searching photos by meaning | [onnx-community/siglip2-base-patch16-256-ONNX](https://huggingface.co/onnx-community/siglip2-base-patch16-256-ONNX), from [google/siglip2-base-patch16-256](https://huggingface.co/google/siglip2-base-patch16-256) | Apache-2.0 |
+| Z-Image-Turbo (4-bit bitsandbytes quantization) | Image generation: the drawings the digital clone makes | [unsloth/Z-Image-Turbo-unsloth-bnb-4bit](https://huggingface.co/unsloth/Z-Image-Turbo-unsloth-bnb-4bit), from [Tongyi-MAI/Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | Apache-2.0 |
 
 > **Non-commercial notice.** The LAM model weights are published by their authors under the Creative Commons Attribution-NonCommercial 4.0 International license ([text](https://creativecommons.org/licenses/by-nc/4.0/legalcode)). The face clone feature may therefore only be used for non-commercial purposes. Everything else in BlackShard is free for any use under the terms above.
 
@@ -32,6 +33,7 @@ These files are not part of the BlackShard source code or installers. When the u
 | llama.cpp (release b12971) | Running the photo description model | [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT |
 | Bifrost gateway v2.6.0 | Connecting to API-key and local model providers | [maximhq/bifrost](https://github.com/maximhq/bifrost) | Apache-2.0 |
 | Python 3.10 and the face engine's Python packages (PyTorch and others) | Running the face engine | Installed by uv from PyPI and download.pytorch.org, pinned in `src-tauri/resources/face-engine/requirements.txt` | Each package under its own license (PyTorch: BSD-3-Clause) |
+| Python 3.12 and the image engine's Python packages (PyTorch, diffusers, transformers, bitsandbytes and others) | Running the image engine | Installed by uv from PyPI and download.pytorch.org, pinned in `src-tauri/resources/image-engine/requirements.txt`, or `requirements-cuda.txt` on computers with an NVIDIA graphics card | Each package under its own license (PyTorch: BSD-3-Clause; diffusers and transformers: Apache-2.0; bitsandbytes: MIT; the NVIDIA CUDA libraries installed with the CUDA build: NVIDIA's own license terms) |
 
 ## Bundled with the app
 

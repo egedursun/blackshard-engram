@@ -113,6 +113,7 @@
     "resources": {
       "resources/face-engine/": "face-engine/",
       "resources/body-engine/": "body-engine/",
+      "resources/image-engine/": "image-engine/",
       "resources/search/": "search/",
       "../LICENSE": "licenses/LICENSE",
       "../NOTICE": "licenses/NOTICE",

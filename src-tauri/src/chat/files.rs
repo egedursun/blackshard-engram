@@ -145,7 +145,7 @@ mod tests {
         assert_eq!((kept_kind("x.tar.gz"), kept_kind("y.psd"), kept_kind("Makefile")), (Kind::Package, Kind::File, Kind::File));
         assert_eq!((mime_of("Kira.PDF"), mime_of("notlar.txt"), mime_of("gezi.zip"), mime_of("Makefile")), ("application/pdf", "text/plain", "application/zip", "application/octet-stream"));
         assert_eq!((kept_name("ab", "x.tar.gz"), kept_name("ab", "Makefile"), kept_name("ab", "a.j/son")), ("ab.file.gz".to_string(), "ab.file".to_string(), "ab.file".to_string()));
-        let dir = std::env::temp_dir().join(format!("bs-files-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("bs-chat-files-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("p.file.zip");
         {

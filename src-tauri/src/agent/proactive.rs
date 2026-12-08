@@ -393,6 +393,7 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     let quiet = if tool_on(crate::agent::conversation::SILENT) { crate::t!("ai.proactive.quiet_tool") } else { crate::t!("ai.proactive.quiet_text") };
     let person = person.map(|name| crate::t!("ai.proactive.person", name = name)).unwrap_or_default();
     let input = TurnInput { text: crate::t!("ai.proactive.prompt", now = when, person = person, send = send, quiet = quiet, earlier = recent), images: Vec::new(), history: None };
+    let started = crate::commands::now_ms();
     let mut words: Vec<String> = Vec::new();
     let mut sent: Option<String> = None;
     let mut silent = false;
@@ -432,10 +433,19 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     }
     let provider = backend.provider().as_str().to_string();
     let model = backend.model_label(&settings);
-    let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": "proactive" } });
+    let drawn = crate::agent::drawings::unattached(&*data.conn()?, &session, started).unwrap_or_default();
+    let mut blocks = vec![json!({ "type": "text", "text": text })];
+    for d in &drawn {
+        let orientation = if d.width > d.height { "landscape" } else if d.width < d.height { "portrait" } else { "square" };
+        blocks.push(json!({ "type": "tool", "id": format!("draw-{}", d.id), "name": crate::tools::draw::DRAW, "input": { "title": d.title, "orientation": orientation }, "status": "done", "result": json!({ "drawing_id": d.id, "title": d.title }).to_string() }));
+    }
+    let content = json!({ "blocks": blocks, "origin": { "kind": "proactive" } });
     let message = {
         let conn = data.conn()?;
-        store::insert_message(&conn, store::NewMessage { session_id: &session, role: "assistant", content: &content, status: "done", parent_session: None, model: Some(&model), provider: Some(&provider), now: crate::commands::now_ms() })?
+        let message = store::insert_message(&conn, store::NewMessage { session_id: &session, role: "assistant", content: &content, status: "done", parent_session: None, model: Some(&model), provider: Some(&provider), now: crate::commands::now_ms() })?;
+        let ids: Vec<String> = drawn.iter().map(|d| d.id.clone()).collect();
+        crate::agent::drawings::attach(&conn, &ids, &message.id)?;
+        message
     };
     let _ = app.emit(crate::chat::MESSAGE_EVENT, &message);
     if let Ok(Some(updated)) = store::get_session(&*data.conn()?, &session) {

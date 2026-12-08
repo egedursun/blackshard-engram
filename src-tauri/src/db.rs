@@ -932,6 +932,53 @@ const MIGRATIONS: &[(i64, &str)] = &[
     CREATE UNIQUE INDEX idx_agent_memory_original ON agent_memory(original_name) WHERE original_name IS NOT NULL;
     ",
 ),
+(
+    33,
+    "
+    CREATE TABLE drawings (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        session_id  TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker     TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source      TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp')),
+        reason      TEXT    NOT NULL CHECK (reason IN ('request', 'proactive')),
+        title       TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+        prompt      TEXT    NOT NULL CHECK (length(prompt) BETWEEN 1 AND 8000),
+        depicts     TEXT    CHECK (depicts IS NULL OR length(depicts) <= 2000),
+        seed        INTEGER NOT NULL CHECK (seed >= 0),
+        model       TEXT    NOT NULL,
+        revision    TEXT    NOT NULL,
+        width       INTEGER NOT NULL CHECK (width > 0),
+        height      INTEGER NOT NULL CHECK (height > 0),
+        steps       INTEGER NOT NULL CHECK (steps > 0),
+        file_name   TEXT    NOT NULL UNIQUE,
+        byte_size   INTEGER NOT NULL DEFAULT 0 CHECK (byte_size >= 0),
+        message_id  TEXT,
+        created_at  INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    CREATE INDEX idx_drawings_created ON drawings(created_at);
+    CREATE INDEX idx_drawings_session ON drawings(session_id);
+    CREATE TABLE drawing_ai (
+        photo_id       TEXT    PRIMARY KEY NOT NULL REFERENCES drawings(id) ON DELETE CASCADE,
+        embed_model    TEXT,
+        embedding      BLOB    CHECK (embedding IS NULL OR length(embedding) = 3072),
+        embedded_at    INTEGER,
+        caption_model  TEXT,
+        ai_caption     TEXT    CHECK (ai_caption IS NULL OR length(ai_caption) BETWEEN 1 AND 4000),
+        captioned_at   INTEGER,
+        failures       INTEGER NOT NULL DEFAULT 0,
+        last_error     TEXT,
+        embed_failures INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE drawing_index_state (
+        record_key    TEXT    PRIMARY KEY NOT NULL CHECK (length(record_key) BETWEEN 3 AND 64),
+        content_hash  TEXT    NOT NULL CHECK (length(content_hash) = 64),
+        chunk_count   INTEGER NOT NULL CHECK (chunk_count >= 1),
+        indexed_at    INTEGER NOT NULL
+    );
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
@@ -1478,6 +1525,7 @@ pub enum IndexState {
     Engram,
     Agent,
     People,
+    Drawings,
 }
 
 impl IndexState {
@@ -1486,6 +1534,7 @@ impl IndexState {
             IndexState::Engram => "search_index_state",
             IndexState::Agent => "agent_index_state",
             IndexState::People => "people_index_state",
+            IndexState::Drawings => "drawing_index_state",
         }
     }
 
@@ -1493,6 +1542,7 @@ impl IndexState {
         match self {
             IndexState::Engram => "photo:%",
             IndexState::Agent | IndexState::People => "image:%",
+            IndexState::Drawings => "drawing:%",
         }
     }
 }
@@ -1540,6 +1590,7 @@ pub struct PhotoAi {
 pub enum AiTable {
     Photos,
     Agent,
+    Drawings,
 }
 
 impl AiTable {
@@ -1547,6 +1598,7 @@ impl AiTable {
         match self {
             AiTable::Photos => "photo_ai",
             AiTable::Agent => "agent_image_ai",
+            AiTable::Drawings => "drawing_ai",
         }
     }
 }

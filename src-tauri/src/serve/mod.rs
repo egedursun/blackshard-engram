@@ -1,3 +1,4 @@
+mod files;
 pub mod mcp;
 pub mod openai;
 pub mod stdio;
@@ -96,6 +97,7 @@ struct Ctx {
     cancel: CancellationToken,
     slots: Arc<Semaphore>,
     limiter: Arc<Limiter>,
+    port: u16,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -174,10 +176,11 @@ impl Server {
             cancel: cancel.clone(),
             slots: Arc::new(Semaphore::new(MAX_CONCURRENT)),
             limiter: Arc::clone(&self.limiter),
+            port: config.port,
         };
         let mut router: Router<Ctx> = Router::new().route("/hooks/{token}", post(hook));
         if config.openai {
-            router = router.route("/v1/models", get(models)).route("/v1/chat/completions", post(completions));
+            router = router.route("/v1/models", get(models)).route("/v1/chat/completions", post(completions)).route("/v1/files/{name}", get(files::file));
         }
         if config.mcp {
             let persona = mcp::PersonaServer::new(app, owner.clone(), Arc::clone(&self.stats));
@@ -371,6 +374,8 @@ async fn models(State(ctx): State<Ctx>, headers: HeaderMap) -> Response {
 struct Prepared {
     spec: crate::chat::api::TurnSpec,
     keep: Option<KeySpeaker>,
+    made: Arc<crate::agent::SpeakerCell>,
+    data: Arc<crate::user_data::UserData>,
 }
 
 struct KeySpeaker {
@@ -393,7 +398,8 @@ impl KeySpeaker {
                 let _ = self.app.emit(STATUS_EVENT, ());
             }
             if let Some(name) = now.as_deref() {
-                if crate::agent::claim(&conn, &self.sent, name).is_ok_and(|n| n > 0) {
+                let drawn = crate::agent::drawings::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0);
+                if crate::agent::claim(&conn, &self.sent, name).is_ok_and(|n| n > 0) || drawn {
                     self.app.state::<AppState>().search.agent_changed();
                     let _ = self.app.emit(crate::agent::CHANGED_EVENT, ());
                 }
@@ -477,7 +483,7 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
         context_tokens: settings.context_tokens,
         options: crate::chat::api::TurnOptions { max_output_tokens: options.max_tokens, sampling: options.sampling },
     };
-    Ok(Prepared { spec, keep })
+    Ok(Prepared { spec, keep, made: speaker, data })
 }
 
 struct Activity(Arc<Stats>, AppHandle);
@@ -554,6 +560,8 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
     let id = format!("chatcmpl-{}", crate::chat::store::new_id());
     let created = now_ms() / 1000;
     let token = ctx.cancel.child_token();
+    let made = Arc::clone(&prepared.made);
+    let prepared_data = Arc::clone(&prepared.data);
     if !stream {
         let mut answer: openai::Answer;
         let keep = prepared.keep;
@@ -579,6 +587,7 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
             return error_response(&failure(outcome.error));
         }
         let (text, _) = answer.finish();
+        let text = format!("{text}{}", files::appended(&prepared_data, &headers, ctx.port, &made.made()));
         return json_response(StatusCode::OK, &openai::completion(&id, created, &text, openai::usage(outcome.usage.as_ref())));
     }
     let (tx, rx) = mpsc::unbounded_channel::<Event>();
@@ -617,6 +626,10 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
         if outcome.ok {
             if let (_, Some(rest)) = answer.finish() {
                 let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": rest }), None)));
+            }
+            let links = files::appended(&prepared_data, &headers, ctx.port, &made.made());
+            if !links.is_empty() {
+                let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": links }), None)));
             }
             let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({}), Some("stop"))));
             if include_usage {

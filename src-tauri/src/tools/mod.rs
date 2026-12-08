@@ -1,6 +1,7 @@
 pub mod approval;
 pub mod computer;
 pub mod documents;
+pub mod draw;
 pub mod listen;
 pub mod question;
 pub mod registry;
@@ -24,7 +25,7 @@ use crate::agent::Caller;
 use crate::error::{AppError, AppResult};
 use crate::search::photo_mcp::PhotoTools;
 use crate::user_data::UserData;
-use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, CONVERSATION, DOCUMENTS, MEMORY, PEOPLE, PHOTOS, SCREEN, SYSTEM, TASKS, TRIGGERS, WEB};
+use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, CONVERSATION, DOCUMENTS, DRAWINGS, MEMORY, PEOPLE, PHOTOS, SCREEN, SYSTEM, TASKS, TRIGGERS, WEB};
 use remote::{Failure, Remote};
 
 pub const CHANGED_EVENT: &str = "tools://changed";
@@ -98,6 +99,8 @@ enum Owner {
     Memory,
     Documents,
     Audio,
+    Drawings,
+    Draw,
     Artifacts,
     Conversation,
     System,
@@ -167,6 +170,7 @@ fn tool_view(tool: &Tool, exposed: String, enabled: bool) -> ToolView {
 
 impl Hub {
     pub fn configure(&self, app: AppHandle, engine: PathBuf, search: crate::search::Service) {
+        crate::commands::generation::bind(app.clone());
         let _ = self.0.app.set(app);
         let _ = self.0.search.set(search);
         self.0.web.set_engine(engine);
@@ -328,6 +332,7 @@ impl Hub {
                 PEOPLE => (State::Ready, None, PhotoTools::people_definitions().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 DOCUMENTS => (State::Ready, None, documents::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 AUDIO => (State::Ready, None, listen::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
+                DRAWINGS => (State::Ready, None, draw::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 ARTIFACTS => (State::Ready, None, crate::agent::artifact_tools::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 CONVERSATION => (State::Ready, None, crate::agent::conversation::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 SYSTEM => (State::Ready, None, computer::system_tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
@@ -390,6 +395,11 @@ impl Hub {
                         out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Audio });
                     }
                 }
+                DRAWINGS => {
+                    for tool in draw::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
+                        out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Drawings });
+                    }
+                }
                 ARTIFACTS => {
                     for tool in crate::agent::artifact_tools::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
                         out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Artifacts });
@@ -447,7 +457,15 @@ impl Hub {
                 }
             }
         }
+        if self.drawing_on(data) {
+            let tool = draw::draw_tool();
+            out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Draw });
+        }
         out
+    }
+
+    fn drawing_on(&self, data: &Arc<UserData>) -> bool {
+        crate::commands::generation::drawing_available(data)
     }
 
     fn search(&self) -> Option<crate::search::Service> {
@@ -455,7 +473,7 @@ impl Hub {
     }
 
     pub fn data_catalog(&self, data: &Arc<UserData>) -> Vec<Tool> {
-        self.catalog(data).into_iter().filter(|e| matches!(e.owner, Owner::Memory | Owner::Documents | Owner::Artifacts)).map(|e| e.tool).collect()
+        self.catalog(data).into_iter().filter(|e| matches!(e.owner, Owner::Memory | Owner::Documents | Owner::Artifacts | Owner::Drawings | Owner::Draw)).map(|e| e.tool).collect()
     }
 
     pub fn approvals(&self) -> &approval::Approvals {
@@ -495,6 +513,10 @@ impl Hub {
             Owner::System | Owner::Tasks | Owner::Triggers | Owner::Audio => caller.session().is_some(),
             Owner::Screen | Owner::Agents => matches!(caller, Caller::Chat(_)),
             Owner::Artifacts => !matches!(caller, Caller::Api(_)),
+            Owner::Draw => match caller {
+                Caller::Agent(_, lane) => lane == crate::agent::conversation::REACH_LANE,
+                _ => true,
+            },
             Owner::Documents if exposed.original == documents::FILE_SEND => matches!(caller, Caller::Mcp(_)),
             _ => true,
         }
@@ -515,6 +537,7 @@ impl Hub {
             Owner::Memory => crate::agent::tools::call(&ctx, &exposed.original, &arguments).await,
             Owner::Documents => documents::call(&ctx, &exposed.original, &arguments).await,
             Owner::Audio => listen::call(&ctx, &arguments).await,
+            Owner::Drawings | Owner::Draw => draw::call(&ctx, &exposed.original, &arguments).await,
             Owner::Artifacts => crate::agent::artifact_tools::call(&ctx, &exposed.original, &arguments).await,
             Owner::Tasks => crate::agent::tasks::call(&ctx, &exposed.original, &arguments).await,
             Owner::Triggers => crate::agent::triggers::call(&ctx, &exposed.original, &arguments).await,

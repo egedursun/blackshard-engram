@@ -13,6 +13,7 @@ import { fetched, webHits } from "@/components/chat/trace/tool-results";
 import { ResearchTrace } from "@/components/chat/trace/research-trace";
 import { ArtifactCard } from "@/components/chat/artifacts/artifact-card";
 import { AgentRunCard } from "@/components/chat/agent-run";
+import { DrawingCard } from "@/components/chat/drawing-card";
 import { AskedCard } from "@/components/chat/question-bar";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Button } from "@/components/ui/button";
@@ -281,6 +282,8 @@ export const AssistantMessage = memo(function AssistantMessage({
                   <AgentRunCard key={b.id} block={b} helpers={helpers} onOpen={onOpenHelper} />
                 ) : b.type === "tool" && b.name === "ask_user" && b.status !== "running" ? (
                   <AskedCard key={b.id} block={b} />
+                ) : b.type === "tool" && b.name === "draw" && b.status !== "error" ? (
+                  <DrawingCard key={b.id} block={b} />
                 ) : null,
               )}
               {written[i].map((a) => (

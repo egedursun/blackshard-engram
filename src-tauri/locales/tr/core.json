@@ -551,7 +551,8 @@
     "triggers_name": "Tetikleyiciler",
     "agents_name": "Yardımcılar",
     "conversation_name": "Sohbet",
-    "audio_name": "Ses ve video"
+    "audio_name": "Ses ve video",
+    "drawings_name": "Çizimler"
   },
   "remote": {
     "command_missing": "\"{command}\" bu bilgisayarda bulunamadı. Gerekli programın (ör. Node.js, uv, Docker) kurulu olduğundan emin ol.",
@@ -729,7 +730,8 @@
     "file_unreadable": "Gönderilen dosya okunamadı; file_data base64 olmalı.",
     "file_name": "Dosya",
     "too_many_files": "Bir mesajda en fazla {max} dosya ya da ses kaydı olabilir.",
-    "file_failed": "Gönderilen dosya alınamadı: {error}"
+    "file_failed": "Gönderilen dosya alınamadı: {error}",
+    "file_not_found": "Dosya bulunamadı."
   },
   "engrave": {
     "model_unavailable": "Modele ulaşılamıyor. Bağlantını kontrol edip devam ettir.",
@@ -906,5 +908,33 @@
   },
   "archive": {
     "file_missing": "Bu dosya artık bulunamıyor."
+  },
+  "image": {
+    "app_dir_missing": "Uygulama klasörü bulunamadı.",
+    "installer_missing": "Çizim motoru kurucusu bu kurulumda bulunamadı. Uygulamayı yeniden kurmayı dene.",
+    "installer_start_failed": "Çizim motoru kurucusu başlatılamadı: {error}",
+    "components_failed": "Çizim motoru bileşenleri kurulamadı. İnternet bağlantını kontrol edip yeniden dene.\n{tail}",
+    "cancelled": "İşlem iptal edildi.",
+    "stopped": "Çizim motoru beklenmedik şekilde durdu.",
+    "start_failed": "Çizim motoru başlatılamadı.",
+    "start_failed_detail": "Çizim motoru başlatılamadı: {error}",
+    "stdin_failed": "Çizim motoru girişi açılamadı.",
+    "stdout_failed": "Çizim motoru çıkışı açılamadı.",
+    "busy": "Şu an başka bir çizim yapılıyor; bitmesini bekle.",
+    "request_failed": "Çizim motoruna istek gönderilemedi.",
+    "unsupported": "Görsel üretimi Intel işlemcili Mac'lerde desteklenmiyor; Apple Silicon bir Mac, Windows ya da Linux gerekiyor.",
+    "engine_missing": "Çizim motoru bu kurulumda bulunamadı.",
+    "download_unverified": "İndirilen çizim modeli dosyası doğrulanamadı. Yeniden dene.",
+    "engine_error": "Çizim motoru hata verdi: {detail}",
+    "unknown_error": "bilinmeyen hata",
+    "memory": "Çizim için yeterli bellek yok. Diğer uygulamaları kapatıp yeniden dene.",
+    "bad_request": "Çizim isteği geçersiz: {detail}",
+    "not_installed": "Görsel üretimi kurulu değil. Sohbet ayarlarındaki Üretim sekmesinden açabilirsin.",
+    "disabled": "Görsel üretimi kapalı. Sohbet ayarlarındaki Üretim sekmesinden açabilirsin."
+  },
+  "drawings": {
+    "draw_title": "Çiz",
+    "search_title": "Çizimlerde ara",
+    "view_title": "Çizimlere bak"
   }
 }

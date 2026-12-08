@@ -23,7 +23,7 @@ com.blackshard.desktop/
 │       ├── face/              Face clone package and facial animation tracks (face/expressions)
 │       ├── body/              Body clone: the eight original photos (body/photos) and the rigged model (body/model)
 │       ├── profile/           Profile photo (profile/photo.jpg)
-│       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), attachments not sent yet (chat/staging) and the subscription providers' working folders
+│       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), every drawing as a PNG (chat/drawings), attachments not sent yet (chat/staging) and the subscription providers' working folders
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition
@@ -109,6 +109,9 @@ What the clone has lived since its identity snapshot, kept apart from the engram
 | `agent_image_ai` | Per chat image: the image embedding, the generated caption, the models that produced them and failure counts (the same columns as `photo_ai`). |
 | `agent_index_state` | Content hash and chunk count of each agent memory record and artifact in its indices. |
 | `artifacts` | One row per artifact the clone wrote: `kind` (`document`, `code`, `html`, `svg`), `language` (for code), `title`, the current `version` with its `chars` and `lines`, `session_id` (cleared when the chat is deleted), `speaker` and `speaker_key`, and `source` (`chat`, `api` or `mcp`). |
+| `drawings` | One row per drawing the clone made: `title`, the English `prompt`, `depicts`, `seed`, `model` and `revision`, `width`, `height`, `steps`, `reason` (`request` or `proactive`), `file_name` in `chat/drawings`, `byte_size`, `session_id` and `message_id`, `speaker` and `speaker_key`, and `source` (`chat`, `api` or `mcp`). |
+| `drawing_ai` | The SigLIP 2 vector of each drawing (same columns as `agent_image_ai`). |
+| `drawing_index_state` | What is already in the drawings index. |
 | `artifact_versions` | Every version of every artifact: its zstd-compressed `content`, the operation that made it (`create`, `rewrite`, `replace`, `insert`, `edit` by the person, `restore`) and the assistant `message_id` that wrote it, used to take a regenerated reply's versions back. |
 
 A record tied to a person is visible only when the clone is talking with that person; anonymous records are visible to everyone. Deleting a chat deletes its summary, documents and images; the memories the clone saved in it and the artifacts it wrote stay.
@@ -149,6 +152,7 @@ Each user has five OpenSearch indices, reached through aliases so they can be re
 | People | `bs-people-<user-id>-v<schema>-<language>`, alias `bs-people-<user-id>` | One card per person and the anecdotes, split into chunks of about 500 tokens. Kept separate so that the People permission can close it completely. |
 | Agent memory | `bs-agentmem-<user-id>-v<schema>-<language>`, alias `bs-agentmem-<user-id>` | Conversation summaries, saved memories, documents and artifacts, split into chunks of about 500 tokens. |
 | Agent images | `bs-agentimg-<user-id>-v<schema>-<language>`, alias `bs-agentimg-<user-id>` | One document per chat image with its caption and a SigLIP 2 image vector. |
+| Drawings | `bs-drawings-<user-id>-v<schema>-<language>`, alias `bs-drawings-<user-id>` | One document per drawing the clone made with its title, what it depicts, its prompt and a SigLIP 2 image vector. Kept apart from the engram and from images people sent. |
 
 **Text fields:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (with `content.exact` and `content.prefix` sub-fields), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
 

@@ -138,6 +138,7 @@ export const overview: Messages["overview"] = {
     description: "The AI models that run on this computer. Each is downloaded once, and your records never leave your computer.",
     summary: (ready: number, total: number) => `${ready}/${total} ready`,
     open: (page: string) => `Open ${page}`,
+    openGeneration: "Open the Generation tab in chat settings",
     disk: (used: string, total: string) => `${used} of ${total} on disk`,
     rows: {
       speech: { name: "Speech recognition", models: "Whisper · Silero VAD · CAM++" },
@@ -145,6 +146,7 @@ export const overview: Messages["overview"] = {
       voice: { name: "Voice clone", models: "Audio8" },
       face: { name: "Face clone", models: "LAM" },
       body: { name: "Body clone", models: "SAM 3D Body · LaMa" },
+      image: { name: "Image generation", models: "Z-Image-Turbo" },
     },
     state: {
       ready: "Ready",
@@ -152,6 +154,7 @@ export const overview: Messages["overview"] = {
       paused: (p: number) => `Paused · ${p}%`,
       missing: "Not downloaded",
       unsupported: "Not supported",
+      off: "Off",
     },
   },
   memoryIndex: {

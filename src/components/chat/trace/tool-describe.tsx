@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlarmClock, AudioLines, BookHeart, BookOpenText, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Send, NotebookPen, PersonStanding, Plug, ScanFace, Search, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
+import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
@@ -252,6 +252,12 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       const name = path.split(/[\\/]/).filter(Boolean).pop() ?? null;
       return { icon: <AudioLines className="size-3.5" />, title: running ? L.audioListening : done(L.audioListened, name) };
     }
+    case "draw":
+      return { icon: <Brush className="size-3.5" />, title: running ? L.drawing : failed ? L.failed(L.drawing) : L.drew };
+    case "drawing_search":
+      return { icon: <Brush className="size-3.5" />, title: running ? L.drawingSearching : done(L.drawingSearched) };
+    case "drawing_view":
+      return { icon: <Eye className="size-3.5" />, title: running ? L.drawingViewing : done(L.drawingViewed) };
     case "see_own_body": {
       const view = BODY_VIEWS.indexOf(String((block.input as { view?: unknown } | null)?.view ?? "front"));
       return { icon: <PersonStanding className="size-3.5" />, title: running ? L.bodyViewing : done(L.bodyViewed, view >= 0 ? t.body.directions[view] : null) };

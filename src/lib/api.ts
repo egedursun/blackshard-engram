@@ -8,6 +8,7 @@ import { engraveApi } from "./api/engrave";
 import { entryApi } from "./api/entries";
 import { experienceApi } from "./api/experiences";
 import { faceApi } from "./api/face";
+import { generationApi } from "./api/generation";
 import { bodyApi } from "./api/body";
 import { photoApi } from "./api/photos";
 import { peopleApi } from "./api/people";
@@ -27,6 +28,7 @@ export type * from "./api/automation";
 export type * from "./api/chat";
 export type * from "./api/engram";
 export type * from "./api/engrave";
+export type * from "./api/generation";
 export type * from "./api/entries";
 export type * from "./api/experiences";
 export type * from "./api/face";
@@ -53,6 +55,7 @@ export const api = {
   ...voiceApi,
   ...faceApi,
   ...bodyApi,
+  ...generationApi,
   ...chatApi,
   ...artifactApi,
   ...archiveApi,

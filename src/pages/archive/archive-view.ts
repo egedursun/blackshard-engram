@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AudioLines, Code2, File, FileText, Film, Images, LayoutGrid, Package, PenLine, type LucideIcon } from "lucide-react";
+import { AudioLines, Code2, File, FileText, Film, Images, LayoutGrid, Package, type LucideIcon } from "lucide-react";
 
 import { api, toBackendError, type ArchiveCategory, type ArchivePage, type ArchiveSide, type ArchiveSort } from "@/lib/api";
 import { prefs } from "@/lib/utils";
 
 export const SIDES: ArchiveSide[] = ["sent", "made"];
-export const CATEGORIES: Record<ArchiveSide, ArchiveCategory[]> = {
-  sent: ["all", "documents", "images", "audio", "videos", "packages", "other"],
-  made: ["all", "writings", "code", "images"],
-};
+export const CATEGORIES: ArchiveCategory[] = ["all", "documents", "code", "images", "audio", "videos", "packages", "other"];
 export const CATEGORY_ICONS: Record<ArchiveCategory, LucideIcon> = {
   all: LayoutGrid,
   documents: FileText,
@@ -17,7 +14,6 @@ export const CATEGORY_ICONS: Record<ArchiveCategory, LucideIcon> = {
   videos: Film,
   packages: Package,
   other: File,
-  writings: PenLine,
   code: Code2,
 };
 export const SORTS: ArchiveSort[] = ["newest", "oldest", "updated", "name", "largest"];
@@ -51,7 +47,7 @@ export function loadView(key: string): ArchiveView {
     const side = SIDES.includes(v.side as ArchiveSide) ? (v.side as ArchiveSide) : DEFAULT_VIEW.side;
     return {
       side,
-      category: CATEGORIES[side].includes(v.category as ArchiveCategory) ? (v.category as ArchiveCategory) : "all",
+      category: CATEGORIES.includes(v.category as ArchiveCategory) ? (v.category as ArchiveCategory) : "all",
       query: typeof v.query === "string" ? v.query : "",
       sort: SORTS.includes(v.sort as ArchiveSort) ? (v.sort as ArchiveSort) : DEFAULT_VIEW.sort,
       person: typeof v.person === "string" ? v.person : "",

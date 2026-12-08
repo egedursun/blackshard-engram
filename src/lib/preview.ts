@@ -292,9 +292,22 @@ const mockTransfers: Record<string, { running: boolean; stop: boolean; discard: 
   speech: { running: false, stop: false, discard: false, done: 0 },
   vision: { running: false, stop: false, discard: false, done: 0 },
   body: { running: false, stop: false, discard: false, done: 0 },
+  image: { running: false, stop: false, discard: false, done: 0 },
 };
 
-async function mockTransfer(kind: "voice" | "face" | "speech" | "vision" | "body", total: number) {
+const IMAGE_BYTES = 6_785_095_943;
+let imageEnabled = false;
+
+function generationStatus() {
+  const tr = mockTransfers.image;
+  const ready = tr.done >= IMAGE_BYTES;
+  return {
+    image: { supported: true, ready, modelsReady: ready, runtimeReady: ready, installing: tr.running, engineAvailable: true, downloadedBytes: tr.done, expectedBytes: IMAGE_BYTES, requiredBytes: ready ? 0 : IMAGE_BYTES - tr.done + 2_147_483_648, freeBytes: 182_000_000_000, accelerator: "mps" },
+    imageEnabled: imageEnabled && ready,
+  };
+}
+
+async function mockTransfer(kind: "voice" | "face" | "speech" | "vision" | "body" | "image", total: number) {
   const tr = mockTransfers[kind];
   tr.running = true;
   tr.stop = false;
@@ -544,7 +557,7 @@ let previewMemory: AgentMemoryRecord[] = [
 
 function previewDataStats(): DataStats {
   const kind = (k: string) => previewMemory.filter((r) => r.kind === k).length;
-  return { summaries: kind("summary"), notes: kind("note"), documents: kind("document"), images: kind("image"), audio: kind("audio"), videos: kind("video"), packages: kind("package"), files: kind("file"), sessions: chatSessions.length, messages: Object.values(chatMessages).flat().length, artifacts: previewArtifacts.length, tasks: previewTasks.length, triggers: previewTriggers.length };
+  return { summaries: kind("summary"), notes: kind("note"), documents: kind("document"), images: kind("image"), audio: kind("audio"), videos: kind("video"), packages: kind("package"), files: kind("file"), sessions: chatSessions.length, messages: Object.values(chatMessages).flat().length, artifacts: previewArtifacts.length, drawings: 0, tasks: previewTasks.length, triggers: previewTriggers.length };
 }
 
 let previewMulti = false;
@@ -677,6 +690,10 @@ const builtinTools = {
   audio: [
     { name: "listen_audio", exposed: "listen_audio", title: "Ses dinleme", description: "Listens to an audio or video file on this computer all the way through.", enabled: true, destructive: false },
   ],
+  drawings: [
+    { name: "drawing_search", exposed: "drawing_search", title: "Çizimlerde ara", description: "Finds drawings it made earlier by what they show.", enabled: true, destructive: false },
+    { name: "drawing_view", exposed: "drawing_view", title: "Çizimlere bak", description: "Shows its own earlier drawings with their prompts.", enabled: true, destructive: false },
+  ],
   artifacts: [
     { name: "artifact_create", exposed: "artifact_create", title: "Yaz", description: "Writes something substantial for the person.", enabled: true, destructive: false },
     { name: "artifact_view", exposed: "artifact_view", title: "Yazdığını oku", description: "Reads one of the pieces it wrote, by line.", enabled: true, destructive: false },
@@ -755,6 +772,7 @@ let toolServers: ToolServer[] = [
   { id: "people", name: "Kişiler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.people, signedIn: false },
   { id: "documents", name: "Belgeler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.documents, signedIn: false },
   { id: "audio", name: "Ses ve video", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.audio, signedIn: false },
+  { id: "drawings", name: "Çizimler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.drawings, signedIn: false },
   { id: "artifacts", name: "Yapıtlar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.artifacts, signedIn: false },
   { id: "tasks", name: "Görevler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.tasks, signedIn: false },
   { id: "triggers", name: "Tetikleyiciler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.triggers, signedIn: false },
@@ -1500,6 +1518,21 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         return { supported: true, ready: false, modelsReady: false, runtimeReady: false, installing: tr.running, engineAvailable: true, downloadedBytes: tr.done, expectedBytes: BODY_BYTES, requiredBytes: BODY_BYTES - tr.done + 2_147_483_648, freeBytes: 182_000_000_000 };
       return { supported: true, ready: true, modelsReady: true, runtimeReady: true, installing: false, engineAvailable: true, downloadedBytes: BODY_BYTES, expectedBytes: BODY_BYTES, requiredBytes: 0, freeBytes: 182_000_000_000 };
     }
+    case "generation_status":
+      return generationStatus();
+    case "generation_image_install":
+      await mockTransfer("image", IMAGE_BYTES);
+      imageEnabled = true;
+      return generationStatus();
+    case "generation_image_set":
+      imageEnabled = Boolean(args?.enabled);
+      return generationStatus();
+    case "generation_image_remove":
+      imageEnabled = false;
+      mockTransfers.image.done = 0;
+      return generationStatus();
+    case "archive_drawing_delete":
+      return undefined;
     case "body_install":
       await mockTransfer("body", BODY_BYTES);
       return previewInvoke("body_status");

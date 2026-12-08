@@ -1,6 +1,7 @@
 pub mod artifact_tools;
 pub mod artifacts;
 pub mod conversation;
+pub mod drawings;
 pub mod proactive;
 pub mod subagents;
 pub mod tasks;
@@ -89,13 +90,22 @@ impl Source {
 #[derive(Default)]
 pub struct SpeakerCell {
     value: Mutex<(Option<String>, bool)>,
+    made: Mutex<Vec<String>>,
 }
 
 impl SpeakerCell {
     pub fn new(speaker: Option<String>, locked: bool) -> Arc<Self> {
         let speaker = speaker.as_deref().and_then(clean_speaker);
         let locked = locked && speaker.is_some();
-        Arc::new(Self { value: Mutex::new((speaker, locked)) })
+        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()) })
+    }
+
+    pub fn note_made(&self, id: &str) {
+        crate::state::lock(&self.made).push(id.to_string());
+    }
+
+    pub fn made(&self) -> Vec<String> {
+        crate::state::lock(&self.made).clone()
     }
 
     pub fn get(&self) -> Option<String> {
@@ -494,6 +504,7 @@ pub fn set_session_speaker(conn: &Connection, session: &str, raw: Option<&str>, 
         let key = wanted.as_deref().map(speaker_key);
         conn.execute("UPDATE agent_memory SET speaker = ?2, speaker_key = ?3, updated_at = ?4 WHERE session_id = ?1", params![session, wanted, key, now])?;
         artifacts::retag(conn, session, wanted.as_deref())?;
+        drawings::retag(conn, session, wanted.as_deref())?;
         tasks::retag(conn, session, wanted.as_deref())?;
     }
     Ok(SpeakerChange::Changed)

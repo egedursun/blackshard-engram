@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { AudioLines, Captions, ChevronRight, PersonStanding, ScanEye, ScanFace } from "lucide-react";
+import { AudioLines, Brush, Captions, ChevronRight, PersonStanding, ScanEye, ScanFace } from "lucide-react";
 
 import { t } from "@/i18n";
-import type { BodyStatus, FaceStatus, ModelStatus, VisionStatus, VoiceModelStatus } from "@/lib/api";
+import type { BodyStatus, FaceStatus, ImageStatus, ModelStatus, VisionStatus, VoiceModelStatus } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import type { InstallTask } from "@/lib/use-install-task";
 import { cn } from "@/lib/utils";
@@ -10,11 +10,12 @@ import type { PageKey } from "@/shell/app-shell";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 
-type RowState = "ready" | "downloading" | "paused" | "missing" | "unsupported";
+type RowState = "ready" | "downloading" | "paused" | "missing" | "unsupported" | "off";
 
 interface Row {
-  key: "speech" | "vision" | "voice" | "face" | "body";
+  key: "speech" | "vision" | "voice" | "face" | "body" | "image";
   page: PageKey;
+  open?: () => void;
   icon: ReactNode;
   state: RowState;
   percent: number;
@@ -28,6 +29,7 @@ const PILL: Record<RowState, { pill: string; dot: string }> = {
   paused: { pill: "bg-warning/10 text-warning ring-warning/30", dot: "bg-warning" },
   missing: { pill: "bg-muted text-muted-foreground ring-border", dot: "bg-muted-foreground/70" },
   unsupported: { pill: "bg-muted text-muted-foreground/80 ring-border", dot: "bg-muted-foreground/40" },
+  off: { pill: "bg-muted text-muted-foreground ring-border", dot: "bg-muted-foreground/40" },
 };
 
 interface Source {
@@ -36,6 +38,7 @@ interface Source {
   downloadedBytes: number;
   expectedBytes: number;
   paused?: boolean;
+  optional?: boolean;
 }
 
 function rowOf(key: Row["key"], page: PageKey, icon: ReactNode, source: Source | null, task: InstallTask<{ downloadedBytes: number; totalBytes: number }>): Row | null {
@@ -51,7 +54,9 @@ function rowOf(key: Row["key"], page: PageKey, icon: ReactNode, source: Source |
         ? "downloading"
         : source.paused || source.downloadedBytes > 0
           ? "paused"
-          : "missing";
+          : source.optional
+            ? "off"
+            : "missing";
   return { key, page, icon, state, percent, done, total };
 }
 
@@ -78,6 +83,9 @@ export function ModelsCard({
   faceTask,
   body,
   bodyTask,
+  image,
+  imageTask,
+  onOpenGeneration,
   onNavigate,
 }: {
   speech: ModelStatus | null;
@@ -90,6 +98,9 @@ export function ModelsCard({
   faceTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
   body: BodyStatus | null;
   bodyTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
+  image: ImageStatus | null;
+  imageTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
+  onOpenGeneration: () => void;
   onNavigate: (page: PageKey) => void;
 }) {
   const m = t.overview.models;
@@ -99,10 +110,13 @@ export function ModelsCard({
     rowOf("voice", "voice", <AudioLines className="size-[18px]" />, voice && { ready: voice.ready, supported: voice.runtimeAvailable, downloadedBytes: voice.downloadedBytes, expectedBytes: voice.expectedBytes }, voiceTask),
     rowOf("face", "face", <ScanFace className="size-[18px]" />, face && { ready: face.ready, supported: face.engineAvailable, downloadedBytes: face.downloadedBytes, expectedBytes: face.expectedBytes }, faceTask),
     rowOf("body", "body", <PersonStanding className="size-[18px]" />, body && { ready: body.ready, supported: body.engineAvailable && body.supported, downloadedBytes: body.downloadedBytes, expectedBytes: body.expectedBytes }, bodyTask),
-  ].filter((r): r is Row => r !== null);
+    rowOf("image", "chat", <Brush className="size-[18px]" />, image && { ready: image.ready, supported: image.engineAvailable && image.supported, downloadedBytes: image.downloadedBytes, expectedBytes: image.expectedBytes, optional: true }, imageTask),
+  ]
+    .filter((r): r is Row => r !== null)
+    .map((r) => (r.key === "image" ? { ...r, open: onOpenGeneration } : r));
   if (rows.length === 0) return null;
 
-  const counted = rows.filter((r) => r.state !== "unsupported");
+  const counted = rows.filter((r) => r.state !== "unsupported" && r.state !== "off");
   const ready = counted.filter((r) => r.state === "ready").length;
   const allReady = ready === counted.length;
   const busy = rows.some((r) => r.state === "downloading");
@@ -130,8 +144,8 @@ export function ModelsCard({
               <li key={row.key} className="relative">
                 <button
                   type="button"
-                  onClick={() => onNavigate(row.page)}
-                  aria-label={`${name} · ${m.open(t.shell.nav[row.page as keyof typeof t.shell.nav])}`}
+                  onClick={() => (row.open ? row.open() : onNavigate(row.page))}
+                  aria-label={`${name} · ${row.open ? m.openGeneration : m.open(t.shell.nav[row.page as keyof typeof t.shell.nav])}`}
                   className="group flex w-full cursor-pointer items-center gap-3.5 px-4 py-3 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 >
                   <span

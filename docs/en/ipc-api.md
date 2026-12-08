@@ -61,6 +61,10 @@ Messages are translated into the active language on the Rust side. The client tu
 | `face://progress` | `FaceJobProgress` | A face clone or animation job advanced. |
 | `body://install-progress` | `BodyInstallProgress` | The body engine is downloading or installing. |
 | `body://progress` | `BodyJobProgress` | A body clone job advanced. |
+| `image://install-progress` | `ImageInstallProgress` | The drawing model is downloading or the image engine is installing. |
+| `image://progress` | `DrawProgress` | A drawing is being made: the engine loading, the steps of the drawing and saving it. |
+| `generation://changed` | `GenerationStatus` | Image generation was turned on or off, installed or removed. |
+| `drawing://changed` | `DrawingChange` | A drawing was made or deleted. |
 | `anecdote://progress` | `{ memoryId, percent }` | An anecdote's recording is being transcribed. |
 | `vision://download-progress` | `DownloadProgress` | The photo analysis models are downloading. |
 | `chat://session` | `ChatSession` | A chat session was created or renamed. |

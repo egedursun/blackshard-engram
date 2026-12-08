@@ -32,7 +32,7 @@ export function ArchiveToolbar({ view, sideCounts, counts, speakers, sources, on
   const A = t.archive;
   const sideRefs = useRef<Partial<Record<ArchiveSide, HTMLButtonElement | null>>>({});
   const categoryRefs = useRef<Partial<Record<ArchiveCategory, HTMLButtonElement | null>>>({});
-  const categories = CATEGORIES[view.side];
+  const categories = CATEGORIES;
   const pickSide = (side: ArchiveSide) => onChange({ side, category: "all", person: "", source: "" });
 
   function onSideKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {

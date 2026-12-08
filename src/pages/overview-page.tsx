@@ -14,6 +14,8 @@ import type { VisionDownload } from "@/lib/use-vision-download";
 import type { VoiceModelDownload } from "@/lib/use-voice-model";
 import type { FaceInstall } from "@/lib/use-face-install";
 import type { BodyInstall } from "@/lib/use-body-install";
+import { useGeneration } from "@/lib/use-generation";
+import { requestSettings } from "@/lib/settings-request";
 import { BrainOverviewCard } from "@/brain/brain-overview-card";
 import { ChatOverviewCard } from "@/components/chat-overview-card";
 import { ExperienceOverviewCard } from "@/components/experience/experience-overview-card";
@@ -116,6 +118,7 @@ export function OverviewPage({
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.overview`);
   const search = useSearchStatus();
   const totals = useTotals(answers, memories, writings);
+  const generation = useGeneration();
   const writingStats = useWritingStats(writings);
   const photoStats = usePhotoStats(photos);
   const voiceState = !voiceModel?.ready ? "model" : !voiceClone ? "sample" : "ready";
@@ -228,6 +231,12 @@ export function OverviewPage({
         faceTask={faceInstall}
         body={bodyStatus}
         bodyTask={bodyInstall}
+        image={generation.status?.image ?? null}
+        imageTask={generation.imageTask}
+        onOpenGeneration={() => {
+          requestSettings("generation");
+          onNavigate("chat");
+        }}
         onNavigate={onNavigate}
       />
     </Page>

@@ -154,6 +154,10 @@ jobs:
         shell: bash
         run: bash scripts/build-body-engine.sh
 
+      - name: Prepare the image engine
+        shell: bash
+        run: bash scripts/build-image-engine.sh
+
       - name: Enable macOS signing when certificates are configured
         if: runner.os == 'macOS'
         shell: bash
@@ -211,6 +215,7 @@ jobs:
               cp "src-tauri/binaries/ffprobe-$TRIPLE.exe" "$DIR/ffprobe.exe"
               cp -R src-tauri/resources/face-engine "$DIR/face-engine"
               cp -R src-tauri/resources/body-engine "$DIR/body-engine"
+              cp -R src-tauri/resources/image-engine "$DIR/image-engine"
               cp -R src-tauri/resources/search "$DIR/search"
               cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$DIR/licenses/"
               (cd "$OUT" && 7z a -tzip "$NAME.zip" "$NAME" > /dev/null)
@@ -228,6 +233,7 @@ jobs:
               chmod 755 "$DIR/bin/"*
               cp -R src-tauri/resources/face-engine "$DIR/lib/BlackShard/face-engine"
               cp -R src-tauri/resources/body-engine "$DIR/lib/BlackShard/body-engine"
+              cp -R src-tauri/resources/image-engine "$DIR/lib/BlackShard/image-engine"
               cp -R src-tauri/resources/search "$DIR/lib/BlackShard/search"
               cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$DIR/lib/BlackShard/licenses/"
               (cd "$OUT" && tar -czf "$NAME.tar.gz" "$NAME")

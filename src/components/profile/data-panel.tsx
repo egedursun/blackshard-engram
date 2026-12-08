@@ -329,7 +329,7 @@ const CLEAR_ROWS: { scope: Exclude<DataScope, "all">; icon: LucideIcon; count: (
   { scope: "memory", icon: BookHeart, count: (s) => s.summaries + s.notes },
   { scope: "sent", icon: Inbox, count: sentCount },
   { scope: "chats", icon: MessagesSquare, count: (s) => s.sessions },
-  { scope: "artifacts", icon: PenLine, count: (s) => s.artifacts },
+  { scope: "artifacts", icon: PenLine, count: (s) => s.artifacts + (s.drawings ?? 0) },
   { scope: "tasks", icon: ListChecks, count: (s) => s.tasks },
   { scope: "triggers", icon: AlarmClock, count: (s) => s.triggers },
 ];

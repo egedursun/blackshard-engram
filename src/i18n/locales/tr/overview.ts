@@ -135,6 +135,7 @@ export const overview = {
     description: "Bu bilgisayarda çalışan yapay zekâ modelleri. Her biri bir kez indirilir; kayıtların bilgisayarından çıkmaz.",
     summary: (ready: number, total: number) => `${ready}/${total} hazır`,
     open: (page: string) => `${page} sayfasını aç`,
+    openGeneration: "Sohbet ayarlarında Üretim sekmesini aç",
     disk: (used: string, total: string) => `Diskte ${used} / ${total}`,
     rows: {
       speech: { name: "Ses tanıma", models: "Whisper · Silero VAD · CAM++" },
@@ -142,6 +143,7 @@ export const overview = {
       voice: { name: "Ses klonu", models: "Audio8" },
       face: { name: "Yüz klonu", models: "LAM" },
       body: { name: "Beden klonu", models: "SAM 3D Body · LaMa" },
+      image: { name: "Görsel üretimi", models: "Z-Image-Turbo" },
     },
     state: {
       ready: "Hazır",
@@ -149,6 +151,7 @@ export const overview = {
       paused: (p: number) => `Duraklatıldı · %${p}`,
       missing: "İndirilmedi",
       unsupported: "Desteklenmiyor",
+      off: "Kapalı",
     },
   },
   memoryIndex: {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, Download, FolderOpen, Loader2, MessageSquare, Save, Trash2 } from "lucide-react";
+import { Check, Copy, Download, FolderOpen, Loader2, MessageSquare, Save, Trash2 } from "lucide-react";
 
 import { api, fileUrl, toBackendError, type ArchiveItem, type ArtifactKind } from "@/lib/api";
 import { formatBytes, formatClock, formatDateTime, formatInteger } from "@/lib/format";
@@ -307,6 +307,58 @@ function PackageContents({ entries }: { entries: string[] }) {
   );
 }
 
+function DrawingBody({ item }: { item: ArchiveItem }) {
+  const D = t.archive.detail;
+  const [failed, setFailed] = useState(false);
+  const src = item.path ? fileUrl(item.path) : "";
+  return (
+    <div className="space-y-5">
+      {src && !failed ? (
+        <div className="grid place-items-center rounded-xl bg-black/30 p-2 ring-1 ring-inset ring-border/70">
+          <img src={src} alt={item.title} onError={() => setFailed(true)} className="max-h-[58vh] max-w-full rounded-lg object-contain" />
+        </div>
+      ) : (
+        <Notice>{D.cannotPlay}</Notice>
+      )}
+      {item.excerpt && (
+        <section className="space-y-1.5">
+          <h3 className="text-[12px] font-medium text-muted-foreground">{D.depicts}</h3>
+          <p className="text-[13.5px] leading-6 break-words text-foreground/90">{item.excerpt}</p>
+        </section>
+      )}
+      {item.prompt && (
+        <section className="space-y-1.5">
+          <h3 className="flex items-center justify-between gap-3 text-[12px] font-medium text-muted-foreground">
+            <span>{D.prompt}</span>
+            <CopyText text={item.prompt} />
+          </h3>
+          <p className="max-h-48 overflow-auto rounded-xl bg-background/40 px-3.5 py-3 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap text-foreground/85 ring-1 ring-inset ring-border/60 scrollbar-thin" lang="en">
+            {item.prompt}
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function CopyText({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => {
+        void navigator.clipboard.writeText(text).then(() => {
+          setDone(true);
+          window.setTimeout(() => setDone(false), 1500);
+        });
+      }}
+    >
+      {done ? <Check /> : <Copy />} {done ? t.archive.detail.copied : t.archive.detail.copy}
+    </Button>
+  );
+}
+
 function MadeBody({ item }: { item: ArchiveItem }) {
   const D = t.archive.detail;
   const [content, setContent] = useState<string | null>(null);
@@ -353,7 +405,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem | null; onClose: () => void; onOpenChat: (sessionId: string) => void }) {
+export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem | null; onClose: () => void; onOpenChat?: (sessionId: string) => void }) {
   const D = t.archive.detail;
   const [confirm, setConfirm] = useState(false);
   const [running, setRunning] = useState<"delete" | "reveal" | "keep" | null>(null);
@@ -371,8 +423,10 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
   if (!item) return null;
   const Icon = itemIcon(item);
   const sent = item.side === "sent";
+  const drawing = item.kind === "drawing";
   const length = item.durationMs !== null ? formatClock(item.durationMs) : null;
-  const size = sent ? formatBytes(item.bytes) : item.lines ? t.archive.card.lines(formatInteger(item.lines)) : null;
+  const size = sent || drawing ? formatBytes(item.bytes) : item.lines ? t.archive.card.lines(formatInteger(item.lines)) : null;
+  const confirmKey = drawing ? "drawing" : item.side;
 
   async function run(which: "delete" | "reveal" | "keep", action: () => Promise<void>) {
     setRunning(which);
@@ -390,13 +444,14 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
     run("delete", async () => {
       setConfirm(false);
       if (sent) await api.agentMemoryRemove(item.id);
+      else if (drawing) await api.drawingDelete(item.id);
       else await api.artifactDelete(item.id);
       onClose();
     });
 
   const keep = () =>
     run("keep", async () => {
-      const path = sent ? await api.archiveSaveCopy(item.id) : await api.artifactExport(item.id);
+      const path = sent || drawing ? await api.archiveSaveCopy(item.id) : await api.artifactExport(item.id);
       if (path) setSaved(path);
     });
 
@@ -421,12 +476,15 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
             <Fact label={sent ? D.from : D.by}>{personName(item)}</Fact>
             <Fact label={D.chat}>{chatName(item)}</Fact>
             <Fact label={D.source}>{t.archive.source[item.source] ?? item.source}</Fact>
-            <Fact label={sent ? D.date : D.updated}>{formatDateTime(sent ? item.createdAt : item.updatedAt)}</Fact>
+            <Fact label={sent ? D.date : drawing ? D.drawn : D.updated}>{formatDateTime(sent || drawing ? item.createdAt : item.updatedAt)}</Fact>
             {length && <Fact label={D.length}>{length}</Fact>}
-            {size && <Fact label={sent ? D.size : D.extent}>{size}</Fact>}
+            {size && <Fact label={sent || drawing ? D.size : D.extent}>{size}</Fact>}
+            {drawing && item.width && item.height && <Fact label={D.dimensions}>{`${item.width} × ${item.height}`}</Fact>}
+            {drawing && item.reason && <Fact label={D.why}>{item.reason === "proactive" ? D.whyProactive : D.whyAsked}</Fact>}
+            {drawing && item.seed !== null && <Fact label={D.seed}>{String(item.seed)}</Fact>}
             {sent && item.mime && <Fact label={D.type}>{item.mime}</Fact>}
           </dl>
-          {sent ? <SentBody key={item.id} item={item} /> : <MadeBody key={item.id} item={item} />}
+          {sent ? <SentBody key={item.id} item={item} /> : drawing ? <DrawingBody key={item.id} item={item} /> : <MadeBody key={item.id} item={item} />}
           {saved && (
             <p role="status" className="flex items-center gap-1.5 text-[12.5px] break-all text-success">
               <Check className="size-3.5 shrink-0" /> {D.savedTo(saved)}
@@ -439,7 +497,7 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
             {running === "delete" ? <Loader2 className="animate-spin" /> : <Trash2 />} {D.delete}
           </Button>
           <div className="flex flex-wrap items-center gap-2">
-            {item.sessionId && item.sessionTitle && (
+            {onOpenChat && item.sessionId && item.sessionTitle && (
               <Button variant="ghost" onClick={() => onOpenChat(item.sessionId as string)} disabled={busy}>
                 <MessageSquare /> {D.openChat}
               </Button>
@@ -450,7 +508,7 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
               </Button>
             )}
             <Button variant="secondary" onClick={() => void keep()} disabled={busy}>
-              {running === "keep" ? <Loader2 className="animate-spin" /> : sent ? <Save /> : <Download />} {sent ? D.saveCopy : D.export}
+              {running === "keep" ? <Loader2 className="animate-spin" /> : sent || drawing ? <Save /> : <Download />} {sent || drawing ? D.saveCopy : D.export}
             </Button>
           </div>
         </DialogFooter>
@@ -458,8 +516,8 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{D.confirmTitle[item.side]}</AlertDialogTitle>
-            <AlertDialogDescription>{D.confirmBody[item.side]}</AlertDialogDescription>
+            <AlertDialogTitle>{D.confirmTitle[confirmKey]}</AlertDialogTitle>
+            <AlertDialogDescription>{D.confirmBody[confirmKey]}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>

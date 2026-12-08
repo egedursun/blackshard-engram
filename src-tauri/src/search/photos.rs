@@ -152,6 +152,14 @@ pub fn pending(data: &UserData) -> AppResult<(Work, PhotoStats)> {
         let job = ImageJob { table: db::AiTable::Agent, path, id: id.clone() };
         plan(&mut work, job, agent_ai.get(&id));
     }
+    let drawing_ai = db::load_photo_ai(&conn, db::AiTable::Drawings)?;
+    for (id, path) in crate::agent::drawings::image_files(data, &conn)? {
+        let row = drawing_ai.get(&id);
+        let (embedded, _) = ai_ready(row);
+        if !embedded && !row.map(|r| r.embed_failures >= MAX_FAILURES).unwrap_or(false) {
+            work.embed.push(ImageJob { table: db::AiTable::Drawings, path, id });
+        }
+    }
     Ok((work, stats))
 }
 

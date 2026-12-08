@@ -215,6 +215,7 @@ export interface DataStats {
   sessions: number;
   messages: number;
   artifacts: number;
+  drawings: number;
   tasks: number;
   triggers: number;
 }

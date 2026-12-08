@@ -45,6 +45,7 @@ import { useChatSettings } from "./chat/use-chat-settings";
 import { useSpeech } from "./chat/use-speech";
 import { useStickToBottom } from "./chat/use-stick-to-bottom";
 import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
+import { takeSettingsRequest } from "@/lib/settings-request";
 
 export function ChatPage({
   profileId,
@@ -154,6 +155,11 @@ export function ChatPage({
     setSettingsTab(tab);
     setSettingsOpen(true);
   }, []);
+
+  useEffect(() => {
+    const requested = takeSettingsRequest();
+    if (requested) openSettings(requested);
+  }, [openSettings]);
 
   const photoMap = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
   const { messages, running, sending, streaming, activeId } = chat;

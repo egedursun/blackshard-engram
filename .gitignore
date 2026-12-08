@@ -23,6 +23,7 @@ __pycache__/
 src-tauri/binaries/
 src-tauri/resources/face-engine/
 src-tauri/resources/body-engine/
+src-tauri/resources/image-engine/
 _site/
 
 # local notes

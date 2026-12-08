@@ -35,6 +35,7 @@ pub struct Local(pub bool);
 
 pub const ARCHIVE_URI: &str = "blackshard://archive/";
 pub const ARTIFACT_URI: &str = "blackshard://artifact/";
+pub const DRAWING_URI: &str = "blackshard://drawing/";
 
 #[derive(Clone)]
 pub struct PersonaServer {
@@ -166,6 +167,10 @@ impl PersonaServer {
         for a in made {
             out.push(Resource::new(format!("{ARTIFACT_URI}{}", a.id), a.title.clone()).with_mime_type(artifact_mime(&a)).with_description(format!("{} written {}", a.kind, crate::chat::iso_day(a.updated_at))));
         }
+        let drawn = if crate::tools::registry::drawings_enabled(&s.data) { crate::agent::drawings::all(&*s.data.conn().map_err(internal)?).map_err(internal)? } else { Vec::new() };
+        for d in drawn.into_iter().filter(|d| crate::agent::drawings::sees(viewer, d)) {
+            out.push(Resource::new(format!("{DRAWING_URI}{}", d.id), d.title.clone()).with_mime_type("image/png").with_size(d.byte_size as u64).with_description(format!("drawing made {}", crate::chat::iso_day(d.created_at))));
+        }
         Ok(out)
     }
 
@@ -198,6 +203,15 @@ impl PersonaServer {
             let Some(artifact) = crate::agent::artifacts::get(&conn, viewer, id).map_err(internal)? else { return Ok(None) };
             let content = crate::agent::artifacts::content(&conn, &artifact.id, None).map_err(internal)?;
             return Ok(Some(ResourceContents::text(content, uri).with_mime_type(artifact_mime(&artifact))));
+        }
+        if let Some(id) = uri.strip_prefix(DRAWING_URI) {
+            if !crate::tools::registry::drawings_enabled(&s.data) {
+                return Ok(None);
+            }
+            let Some(drawing) = crate::agent::drawings::get(&*s.data.conn().map_err(internal)?, viewer, id).map_err(internal)? else { return Ok(None) };
+            let path = crate::agent::drawings::file_path(&s.data, &drawing);
+            let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(path)).await.map_err(internal)?.map_err(internal)?;
+            return Ok(Some(ResourceContents::blob(base64::engine::general_purpose::STANDARD.encode(bytes), uri).with_mime_type("image/png")));
         }
         Ok(None)
     }
@@ -270,6 +284,7 @@ impl PersonaServer {
             "textIndex": crate::search::schema::text_alias(&s.data.profile_id),
             "photoIndex": crate::search::photos::alias(&s.data.profile_id),
             "peopleIndex": crate::tools::registry::people_entry(&s.data).is_none_or(|e| e.enabled).then(|| crate::search::people_index::alias(&s.data.profile_id)),
+            "draws": crate::commands::generation::drawing_available(&s.data),
         })
     }
 }
@@ -326,12 +341,22 @@ impl ServerHandler for PersonaServer {
             };
             let cell = crate::agent::SpeakerCell::new(known.clone(), false);
             let result = hub.call(&s.data, &crate::agent::Caller::Mcp(Arc::clone(&cell)), &name, arguments).await;
+            if let (Some(id), None) = (&key, &known) {
+                let made = cell.made();
+                if !made.is_empty() {
+                    crate::state::lock(&self.unclaimed).entry(id.clone()).or_default().extend(made);
+                }
+            }
             if let (Some(id), true) = (&key, cell.get() != known) {
                 store::set_key_speaker(&*s.data.conn().map_err(internal)?, id, cell.get().as_deref()).map_err(internal)?;
                 let _ = self.app.emit(super::STATUS_EVENT, ());
                 let waiting = crate::state::lock(&self.unclaimed).remove(id).unwrap_or_default();
                 if let Some(name) = cell.get() {
-                    if crate::agent::claim(&*s.data.conn().map_err(internal)?, &waiting, &name).map_err(internal)? > 0 {
+                    let conn = s.data.conn().map_err(internal)?;
+                    let drawn = crate::agent::drawings::claim(&conn, &waiting, &name).map_err(internal)?;
+                    let sent = crate::agent::claim(&conn, &waiting, &name).map_err(internal)?;
+                    drop(conn);
+                    if drawn + sent > 0 {
                         self.app.state::<AppState>().search.agent_changed();
                         let _ = self.app.emit(crate::agent::CHANGED_EVENT, ());
                     }

@@ -1,12 +1,11 @@
-import { call } from "./core";
+import { call, subscribe } from "./core";
 
 export type ArchiveSide = "sent" | "made";
-export type SentCategory = "documents" | "images" | "audio" | "videos" | "packages" | "other";
-export type MadeCategory = "writings" | "code" | "images";
-export type ArchiveCategory = "all" | SentCategory | MadeCategory;
+export type Category = "documents" | "code" | "images" | "audio" | "videos" | "packages" | "other";
+export type ArchiveCategory = "all" | Category;
 export type ArchiveSort = "newest" | "oldest" | "updated" | "name" | "largest";
 export type ArchiveSentKind = "document" | "image" | "audio" | "video" | "package" | "file";
-export type ArchiveMadeKind = "document" | "code" | "html" | "svg";
+export type ArchiveMadeKind = "document" | "code" | "html" | "svg" | "drawing";
 
 export interface ArchiveItem {
   id: string;
@@ -32,6 +31,11 @@ export interface ArchiveItem {
   svg: string | null;
   thumb: string | null;
   textOnly: boolean;
+  prompt: string | null;
+  seed: number | null;
+  reason: "request" | "proactive" | string | null;
+  width: number | null;
+  height: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -64,4 +68,12 @@ export const archiveApi = {
   archiveText: (id: string) => call<string>("archive_text", { id }),
   archiveSaveCopy: (id: string) => call<string | null>("archive_save_copy", { id }),
   archiveReveal: (id: string) => call<void>("archive_reveal", { id }),
+  drawingDelete: (id: string) => call<void>("archive_drawing_delete", { id }),
+  onDrawingChanged: (handler: (change: DrawingChange) => void) => subscribe<DrawingChange>("drawing://changed", handler),
 };
+
+export interface DrawingChange {
+  id: string;
+  sessionId: string | null;
+  messageId: string | null;
+}

@@ -20,6 +20,7 @@ mod voice;
 mod tts_engine;
 mod face;
 mod body;
+mod imagegen;
 mod pyengine;
 mod search;
 mod fetch;
@@ -100,6 +101,10 @@ pub fn run() {
             commands::search::vision_install,
             commands::body::body_status,
             commands::body::body_install,
+            commands::generation::generation_status,
+            commands::generation::generation_image_install,
+            commands::generation::generation_image_set,
+            commands::generation::generation_image_remove,
             commands::body::body_photos,
             commands::body::save_body_photo,
             commands::body::delete_body_photo,
@@ -256,6 +261,7 @@ pub fn run() {
             commands::archive::archive_text,
             commands::archive::archive_save_copy,
             commands::archive::archive_reveal,
+            commands::archive::archive_drawing_delete,
             commands::chat::chat_messages,
             commands::chat::chat_attach,
             commands::chat::chat_send,

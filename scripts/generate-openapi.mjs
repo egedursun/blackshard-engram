@@ -6,7 +6,7 @@ import ts from "typescript";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API_DIR = join(ROOT, "src/lib/api");
 const OUT = join(ROOT, "docs/api/openapi.yaml");
-const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "people", "chat", "artifacts", "archive", "automation", "tools", "serve", "experiences", "search", "engram", "engrave"];
+const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "generation", "people", "chat", "artifacts", "archive", "automation", "tools", "serve", "experiences", "search", "engram", "engrave"];
 const TAGS = {
   profiles: ["Users", "Users, sign-in, passwords and language."],
   "profile-photo": ["Profile photo", "The user's profile photo and the square crop used as the avatar."],
@@ -16,6 +16,7 @@ const TAGS = {
   voice: ["Voice clone", "Voice model download, voice sample and speech generation."],
   face: ["Face clone", "Face engine installation, face clone creation and facial animation tracks."],
   body: ["Body clone", "Body engine installation, the eight body photos and body clone creation."],
+  generation: ["Generation", "Local generation models turned on in the chat settings: image generation status, download and install, turning it on or off, and removing the model."],
   media: ["Video and audio", "Video and audio attachments of answers, memories, anecdotes, writings and experiences, and standalone video and audio memories. They are only kept, never processed."],
   people: ["People and anecdotes", "The people in the user's life, contacts import from vCard files, and the anecdotes they told about the user."],
   chat: ["Chat", "Chat sessions with the digital clone, providers, connections and settings."],

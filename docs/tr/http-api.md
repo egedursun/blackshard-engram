@@ -24,7 +24,7 @@ OpenAI uyumlu API yalnızca sohbet modeli bir **API anahtarı** ya da **yerel mo
 |---|---|---|
 | Bağlantı noktası | `7731` | 1024 ile 65535 arasında herhangi bir bağlantı noktası. |
 | Yerel ağdan erişime izin ver | Kapalı | Açıkken sunucu, sekmede gösterilen ağ adresinden de dinler. Her istek yine bir anahtar ister. Yalnızca güvendiğin ağlarda kullan. |
-| OpenAI uyumlu API | Açık | `/v1/models` ve `/v1/chat/completions` uç noktalarını sunar. |
+| OpenAI uyumlu API | Açık | `/v1/models`, `/v1/chat/completions` ve `/v1/files/{id}.png` uç noktalarını sunar. |
 | MCP sunucusu | Açık | `/mcp` uç noktasını sunar. |
 | Bağlanan yapay zekâ | Kişinin kendisi olur | MCP için: bağlanan yapay zekânın kişinin kendisi mi olacağı, yoksa onu mu anlatacağı. Bkz. [Modlar](#modlar). |
 
@@ -108,6 +108,23 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 
 Kullanım, ikizin cevabını araştırırken yaptığı bütün model çağrılarının toplamıdır.
 
+Görsel üretimi açıksa (Sohbet ayarları → Üretim) ve ikiz cevap verirken bir şey çizerse, her çizim `content`'in sonuna bir Markdown görseli olarak eklenir:
+
+```markdown
+![Çizimin başlığı](http://127.0.0.1:7731/v1/files/<id>.png?sig=<imza>)
+```
+
+Bağlantı bu sunucudaki [`GET /v1/files/{id}.png`](#get-v1filesidpng) uç noktasını, isteğin gönderildiği adresle gösterir: `Host` başlığı ya da BlackShard'ın önündeki bir vekil sunucu koyuyorsa `X-Forwarded-Host` ve `X-Forwarded-Proto`. İkiz bu bağlantıları kendisi yazmaz; sunucu cevaptan sonra ekler, bu yüzden her zaman gerçek dosyaları gösterirler.
+
+### `GET /v1/files/{id}.png`
+
+İkizin yaptığı bir çizimi `image/png` olarak döndürür. İki şekilde açılır:
+
+- **Bağlantıdaki `sig` ile.** İmza, çizimin kimliğinin kullanıcı verisinde saklanan bir gizli anahtarla alınmış HMAC-SHA256'sıdır; böylece bağlantı tarayıcıda ya da bir Markdown görüntüleyicide anahtarsız açılır ve yalnızca o çizim için geçerlidir. Yanlış imza `404` döner.
+- **Bir anahtarla** (`Authorization: Bearer …`), `sig` olmadan. Çizim anahtarın kişisine görünür olmalıdır: onun için çizilmiş ya da kimseye bağlı olmayan bir çizim. Değilse cevap `404`'tür. İkisi de yoksa istek `401` ile reddedilir.
+
+Bağlantıya sahip olan herkes, sunucu açıkken o çizimi açabilir; bu yüzden bağlantıyı yalnızca resmi paylaşacağın yerlerde paylaş.
+
 #### Akış
 
 `"stream": true` ile cevap `text/event-stream` olarak gelir:
@@ -150,10 +167,12 @@ Kullanım, ikizin cevabını araştırırken yaptığı bütün model çağrıla
 | Araç | `speaker_set` | Bu anahtarı kimin kullandığını kaydeder; ikizin o kişiye bağlı anıları görünür olur, yenileri ona ait olur. Kişiler izni açıkken sonuç, kişinin hayatında bu ada sahip insanları da listeler. Ad anahtarla birlikte saklanır, Sohbet ayarları → API ve MCP bölümünde anahtarın kartında görünür ve oradan kaldırılabilir; anahtar iptal edilince unutulur. Aynı ad, o anahtarla gelen ve `user` alanı olmayan API isteklerinde de geçerlidir. |
 | Araçlar | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_view` | İnsanların konuşmalarda ikize gösterdiği belgeleri ve görselleri okur. |
 | Araç | `file_send` | İkize, sohbetine ek ekler gibi bir dosya verir: bu bilgisayardaki bir dosya için `path` (yalnızca bağlantı bu bilgisayardan geliyorsa) ya da `name` ile birlikte `data` (base64), isteğe bağlı `mime`. Dosya sohbet ekiyle aynı adımlardan geçer: arşivde ve ajan hafızasında anahtarın kişisine bağlı olarak saklanır, belgenin metni çıkarılır, ses kaydı ya da video dinlenir, paketin içindeki dosya adları okunur. Sonuç dosyada ne olduğudur: belgenin metni (ya da başı ve gerisini okumak için kimlikler), görselin kendisi, söylenenler ya da içindeki dosyalar. |
+| Araç | `draw` | Yalnızca görsel üretimi açıkken: ikiz elle bir resim çizer (İngilizce `prompt`, `title`, `orientation`: `landscape` 1280×720, `portrait` 720×1280 ya da `square` 1024×1024, isteğe bağlı `depicts`). Sonuç, kimliğiyle birlikte görsel olarak çizimin kendisidir; çizim arşivde de saklanır. |
+| Araçlar | `drawing_search`, `drawing_view` | İkizin önceki çizimlerini gösterdikleri şeye göre bulur ve tarifleriyle birlikte onlara yeniden bakar. |
 | Araçlar | `artifact_create`, `artifact_view`, `artifact_str_replace`, `artifact_insert`, `artifact_list` | İkizin insanlar için yazdığı mektup, liste ya da kod gibi parçaları yazar, okur ve düzenler. Her değişiklik bir sürümdür; uygulamanın yapıt kütüphanesinde görünürler. Bkz. [Yapıtlar](ai-pipeline.md#yapıtlar). |
 | Prompt | `persona` | "… ile konuş": prompt destekleyen istemciler için tam kimlik, bir mesaj olarak. |
 | Kaynaklar | `blackshard://persona`, `blackshard://profile` | Markdown olarak tam kimlik ve JSON olarak temel bilgiler. |
-| Kaynaklar | `blackshard://archive/<id>`, `blackshard://artifact/<id>` | Anahtarın kişisinin görebildiği arşivdeki her dosya özgün hâliyle (metin ya da base64) ve ikizin yazdığı her parça kendi biçiminde metin olarak. |
+| Kaynaklar | `blackshard://archive/<id>`, `blackshard://artifact/<id>`, `blackshard://drawing/<id>` | Anahtarın kişisinin görebildiği arşivdeki her dosya özgün hâliyle (metin ya da base64), ikizin yazdığı her parça kendi biçiminde metin olarak ve yaptığı her çizim PNG (base64) olarak. |
 
 Engram yalnızca okunur; yalnızca ajan hafızası ve yapıt araçları yazar, o da yalnızca kendi kayıtlarına. Ajan hafızası, fotoğraf (`search_photos`, `view_photos`, `see_own_face`, `see_own_body`), kişiler (`find_people`, `read_person`), belge ve yapıt araçları **Sohbet ayarları → Araçlar** bölümüne uyar; orada kapatılan bir araç ne listelenir ne de çağrılabilir. Kişiler kapalıyken kişiler dizini ile kişi ve anekdot fotoğrafları da kapanır. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
 
@@ -202,6 +221,7 @@ Hatalar OpenAI biçimindedir:
 | 403 | | Tarayıcıdan gelen bir istek bu bilgisayar dışındaki bir siteden geldi (MCP). |
 | 429 | `rate_limit_exceeded` | Anahtarın istek sınırına ulaşıldı; `Retry-After` kaç saniye bekleneceğini söyler. |
 | 404 | `not_found` | Bilinmeyen uç nokta. |
+| 404 | `file_not_found` | Çizim yok, imza tutmuyor ya da anahtarın kişisi onu göremiyor. |
 | 409 | `subscription_provider` | Sohbet modeli bir abonelik; bir API ya da yerel model seç. |
 | 502 | `model_error` | Model başarısız oldu ya da hata döndürdü. Akışta hata, `[DONE]` öncesindeki son olay olarak gönderilir. |
 | 503 | `unavailable` | Sahibi oturumu kapatmış, hafıza dizini hazır değil ya da model bağlantısı hazır değil. |

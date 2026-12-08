@@ -551,7 +551,8 @@
     "triggers_name": "Triggers",
     "agents_name": "Helpers",
     "conversation_name": "Conversation",
-    "audio_name": "Audio and video"
+    "audio_name": "Audio and video",
+    "drawings_name": "Drawings"
   },
   "remote": {
     "command_missing": "\"{command}\" wasn't found on this computer. Make sure the program it needs (e.g. Node.js, uv, Docker) is installed.",
@@ -729,7 +730,8 @@
     "file_unreadable": "The file sent couldn't be read; file_data must be base64.",
     "file_name": "File",
     "too_many_files": "A message can carry at most {max} files or recordings.",
-    "file_failed": "The file sent couldn't be taken in: {error}"
+    "file_failed": "The file sent couldn't be taken in: {error}",
+    "file_not_found": "File not found."
   },
   "engrave": {
     "model_unavailable": "The model can't be reached. Check your connection and resume.",
@@ -906,5 +908,33 @@
   },
   "archive": {
     "file_missing": "This file can no longer be found."
+  },
+  "image": {
+    "app_dir_missing": "The app folder couldn't be found.",
+    "installer_missing": "The drawing engine installer is missing from this installation. Try reinstalling the app.",
+    "installer_start_failed": "The drawing engine installer couldn't start: {error}",
+    "components_failed": "The drawing engine components couldn't be installed. Check your internet connection and try again.\n{tail}",
+    "cancelled": "Cancelled.",
+    "stopped": "The drawing engine stopped unexpectedly.",
+    "start_failed": "The drawing engine couldn't start.",
+    "start_failed_detail": "The drawing engine couldn't start: {error}",
+    "stdin_failed": "The drawing engine's input couldn't be opened.",
+    "stdout_failed": "The drawing engine's output couldn't be opened.",
+    "busy": "Another drawing is being made right now; wait for it to finish.",
+    "request_failed": "The request couldn't be sent to the drawing engine.",
+    "unsupported": "Image generation isn't supported on Intel Macs; it needs an Apple Silicon Mac, Windows or Linux.",
+    "engine_missing": "The drawing engine is missing from this installation.",
+    "download_unverified": "A downloaded drawing model file couldn't be verified. Try again.",
+    "engine_error": "The drawing engine failed: {detail}",
+    "unknown_error": "unknown error",
+    "memory": "There isn't enough memory to draw. Close other apps and try again.",
+    "bad_request": "The drawing request isn't valid: {detail}",
+    "not_installed": "Image generation isn't installed. You can turn it on in the Generation tab of the chat settings.",
+    "disabled": "Image generation is off. You can turn it on in the Generation tab of the chat settings."
+  },
+  "drawings": {
+    "draw_title": "Draw",
+    "search_title": "Search drawings",
+    "view_title": "Look at drawings"
   }
 }

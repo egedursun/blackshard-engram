@@ -32,6 +32,8 @@ tags:
     description: Face engine installation, face clone creation and facial animation tracks.
   - name: Body clone
     description: Body engine installation, the eight body photos and body clone creation.
+  - name: Generation
+    description: "Local generation models turned on in the chat settings: image generation status, download and install, turning it on or off, and removing the model."
   - name: People and anecdotes
     description: "The people in the user's life, contacts import from vCard files, and the anecdotes they told about the user."
   - name: Chat
@@ -524,6 +526,7 @@ paths:
                     - face
                     - vision
                     - body
+                    - image
                 discard:
                   type: boolean
               required:
@@ -2476,6 +2479,97 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/generation_image_install":
+    post:
+      tags:
+        - Generation
+      operationId: generation_image_install
+      summary: Generation image install
+      x-client-method: api.generationImageInstall
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GenerationStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/generation_image_remove":
+    post:
+      tags:
+        - Generation
+      operationId: generation_image_remove
+      summary: Generation image remove
+      x-client-method: api.generationImageRemove
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GenerationStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/generation_image_set":
+    post:
+      tags:
+        - Generation
+      operationId: generation_image_set
+      summary: Generation image set
+      x-client-method: api.generationImageSet
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+              required:
+                - enabled
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GenerationStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/generation_status":
+    post:
+      tags:
+        - Generation
+      operationId: generation_status
+      summary: Generation status
+      x-client-method: api.generationStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GenerationStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/anecdote_delete":
     post:
       tags:
@@ -4363,6 +4457,33 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Artifact"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/archive_drawing_delete":
+    post:
+      tags:
+        - Archive
+      operationId: archive_drawing_delete
+      summary: Drawing delete
+      x-client-method: api.drawingDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
         default:
           description: The command failed.
           content:
@@ -7374,6 +7495,21 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "drawing://changed":
+    post:
+      tags:
+        - Archive
+      operationId: event_drawing_changed
+      summary: Drawing changed
+      x-client-method: api.onDrawingChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/DrawingChange"
+      responses:
+        "200":
+          description: Events need no response.
   "engram://progress":
     post:
       tags:
@@ -7461,6 +7597,51 @@ webhooks:
           "application/json":
             schema:
               $ref: "#/components/schemas/FaceJobProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "generation://changed":
+    post:
+      tags:
+        - Generation
+      operationId: event_generation_changed
+      summary: Generation changed
+      x-client-method: api.onGenerationChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/GenerationStatus"
+      responses:
+        "200":
+          description: Events need no response.
+  "image://install-progress":
+    post:
+      tags:
+        - Generation
+      operationId: event_image_install_progress
+      summary: Image install progress
+      x-client-method: api.onImageInstallProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ImageInstallProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "image://progress":
+    post:
+      tags:
+        - Generation
+      operationId: event_image_progress
+      summary: Draw progress
+      x-client-method: api.onDrawProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/DrawProgress"
       responses:
         "200":
           description: Events need no response.
@@ -7711,12 +7892,12 @@ components:
         kind:
           type: string
           enum:
+            - image
             - video
             - audio
             - document
             - summary
             - note
-            - image
             - package
             - file
         sessionId:
@@ -8196,15 +8377,16 @@ components:
         kind:
           type: string
           enum:
+            - image
             - video
             - audio
             - code
             - document
-            - image
             - package
             - file
             - html
             - svg
+            - drawing
         title:
           type: string
         mime:
@@ -8275,6 +8457,26 @@ components:
             - "null"
         textOnly:
           type: boolean
+        prompt:
+          type:
+            - string
+            - "null"
+        seed:
+          type:
+            - number
+            - "null"
+        reason:
+          type:
+            - string
+            - "null"
+        width:
+          type:
+            - number
+            - "null"
+        height:
+          type:
+            - number
+            - "null"
         createdAt:
           type: number
         updatedAt:
@@ -8303,6 +8505,11 @@ components:
         - svg
         - thumb
         - textOnly
+        - prompt
+        - seed
+        - reason
+        - width
+        - height
         - createdAt
         - updatedAt
     ArchivePage:
@@ -8718,10 +8925,10 @@ components:
         kind:
           type: string
           enum:
+            - image
             - video
             - audio
             - document
-            - image
             - package
             - file
         name:
@@ -8751,10 +8958,10 @@ components:
         kind:
           type: string
           enum:
+            - image
             - video
             - audio
             - document
-            - image
             - package
             - file
         name:
@@ -9278,6 +9485,8 @@ components:
           type: number
         artifacts:
           type: number
+        drawings:
+          type: number
         tasks:
           type: number
         triggers:
@@ -9294,6 +9503,7 @@ components:
         - sessions
         - messages
         - artifacts
+        - drawings
         - tasks
         - triggers
     DownloadProgress:
@@ -9306,6 +9516,36 @@ components:
       required:
         - downloadedBytes
         - totalBytes
+    DrawingChange:
+      type: object
+      properties:
+        id:
+          type: string
+        sessionId:
+          type:
+            - string
+            - "null"
+        messageId:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - sessionId
+        - messageId
+    DrawProgress:
+      type: object
+      properties:
+        job:
+          type: string
+        stage:
+          type: string
+        progress:
+          type: number
+      required:
+        - job
+        - stage
+        - progress
     EngramEstimate:
       type: object
       properties:
@@ -9871,6 +10111,16 @@ components:
         - running
         - error
         - version
+    GenerationStatus:
+      type: object
+      properties:
+        image:
+          $ref: "#/components/schemas/ImageStatus"
+        imageEnabled:
+          type: boolean
+      required:
+        - image
+        - imageEnabled
     HelperBlock:
       type: object
       properties:
@@ -9957,6 +10207,62 @@ components:
         - report
         - startedAt
         - finishedAt
+    ImageInstallProgress:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum:
+            - download
+            - runtime
+            - done
+        downloadedBytes:
+          type: number
+        totalBytes:
+          type: number
+      required:
+        - stage
+        - downloadedBytes
+        - totalBytes
+    ImageStatus:
+      type: object
+      properties:
+        supported:
+          type: boolean
+        ready:
+          type: boolean
+        modelsReady:
+          type: boolean
+        runtimeReady:
+          type: boolean
+        installing:
+          type: boolean
+        engineAvailable:
+          type: boolean
+        downloadedBytes:
+          type: number
+        expectedBytes:
+          type: number
+        requiredBytes:
+          type: number
+        freeBytes:
+          type:
+            - number
+            - "null"
+        accelerator:
+          type: string
+      required:
+        - supported
+        - ready
+        - modelsReady
+        - runtimeReady
+        - installing
+        - engineAvailable
+        - downloadedBytes
+        - expectedBytes
+        - requiredBytes
+        - freeBytes
+        - accelerator
     MediaCandidate:
       type: object
       properties:

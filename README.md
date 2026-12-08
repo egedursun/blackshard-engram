@@ -318,6 +318,7 @@ Your photos, videos and recordings in one place, under **Photos**, **Videos** an
 - Archive: one page for everything people sent your clone and everything it made, with search, filters and sorting. Deleting a chat doesn't delete its files.
 - Agent memory: your clone summarizes its conversations and keeps what it judges worth remembering, apart from your engram and never changing it. Tell it who you are (or type your name above the first message) and what you share stays private to you.
 - Artifacts: ask for a letter, a story, a list or a program and your clone writes it beside the chat. It changes only what you ask for, keeps every version, and lets you select a part and ask for a change right there.
+- Drawings: turn on image generation in Chat settings → Generation and your clone draws for you by hand, in charcoal, watercolor, oil or any other medium, on your own computer. Its drawings stay in the Archive and in a visual memory of their own.
 - Let your clone work on your computer: run commands, read and edit files and, if you allow it, use the screen. It works freely in a sandboxed workspace folder and asks before anything else.
 - Tasks and triggers: your clone keeps track of promises over time and can start work by itself on a schedule, from a web address or when files change in a folder. Turn on writing first and it reaches out on its own when it has something to say.
 - Read, correct and forget what your clone remembers, or start over from your Engram, from your account.

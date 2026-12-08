@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import { AlertTriangle, AudioLines, Code2, File, FileText, Film, ImageOff, LayoutTemplate, Loader2, Package, PenLine, Play, Shapes, type LucideIcon } from "lucide-react";
+import { AlertTriangle, AudioLines, Brush, Code2, File, FileText, Film, ImageOff, LayoutTemplate, Loader2, Package, PenLine, Play, Shapes, type LucideIcon } from "lucide-react";
 
 import { fileUrl, type ArchiveItem } from "@/lib/api";
 import { formatBytes, formatClock, formatInteger, formatRelative } from "@/lib/format";
@@ -8,13 +8,15 @@ import { t } from "@/i18n";
 import { svgUrl } from "@/components/chat/artifacts/artifact-body";
 
 const SENT_ICONS: Record<string, LucideIcon> = { document: FileText, image: ImageOff, audio: AudioLines, video: Film, package: Package, file: File };
-const MADE_ICONS: Record<string, LucideIcon> = { document: PenLine, code: Code2, html: LayoutTemplate, svg: Shapes };
+const MADE_ICONS: Record<string, LucideIcon> = { document: PenLine, code: Code2, html: LayoutTemplate, svg: Shapes, drawing: Brush };
 
 export function itemIcon(item: ArchiveItem): LucideIcon {
+  if (item.side === "sent" && item.category === "code") return Code2;
   return (item.side === "made" ? MADE_ICONS[item.kind] : SENT_ICONS[item.kind]) ?? File;
 }
 
 export function kindName(item: ArchiveItem): string {
+  if (item.side === "sent" && item.category === "code") return t.archive.made.code;
   return item.side === "made" ? (t.archive.made[item.kind] ?? item.kind) : (t.archive.kinds[item.kind] ?? item.kind);
 }
 
@@ -38,6 +40,7 @@ export function extensionOf(name: string): string | null {
 function badge(item: ArchiveItem): string | null {
   const C = t.archive.card;
   if (item.durationMs !== null && (item.kind === "audio" || item.kind === "video")) return formatClock(item.durationMs);
+  if (item.kind === "drawing") return item.reason === "proactive" ? C.proactive : null;
   if (item.side === "made") return item.kind === "code" && item.language ? item.language : item.lines ? C.lines(formatInteger(item.lines)) : null;
   if (item.kind === "document") return C.chars(formatInteger(item.chars));
   if (item.kind === "package") return item.files ? C.files(item.files) : extensionOf(item.title);
@@ -52,7 +55,7 @@ function Tile({ item }: { item: ArchiveItem }) {
   const label = badge(item);
 
   let body;
-  if (item.kind === "image" && item.side === "sent" && src && !failed) {
+  if ((item.kind === "image" || item.kind === "drawing") && src && !failed) {
     body = <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />;
   } else if (item.kind === "video" && src && !failed) {
     body = (
@@ -105,7 +108,7 @@ function Tile({ item }: { item: ArchiveItem }) {
 export const ArchiveCard = memo(function ArchiveCard({ item, onOpen }: { item: ArchiveItem; onOpen: (item: ArchiveItem) => void }) {
   const C = t.archive.card;
   const said = item.heard === "ready" ? (item.excerpt ?? C.noSpeech) : null;
-  const size = item.side === "sent" ? formatBytes(item.bytes) : item.version && item.version > 1 ? C.version(item.version) : null;
+  const size = item.side === "sent" || item.kind === "drawing" ? formatBytes(item.bytes) : item.version && item.version > 1 ? C.version(item.version) : null;
   return (
     <button type="button" onClick={() => onOpen(item)} aria-label={C.open(item.title)} className="group flex w-full cursor-pointer flex-col gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background">
       <Tile item={item} />

@@ -23,6 +23,7 @@ pub struct DataStats {
     pub sessions: i64,
     pub messages: i64,
     pub artifacts: i64,
+    pub drawings: i64,
     pub tasks: i64,
     pub triggers: i64,
 }
@@ -69,6 +70,7 @@ pub async fn data_stats(state: State<'_, AppState>) -> AppResult<DataStats> {
             sessions,
             messages,
             artifacts: count(&conn, "SELECT COUNT(*) FROM artifacts")?,
+            drawings: count(&conn, "SELECT COUNT(*) FROM drawings")?,
             tasks: count(&conn, "SELECT COUNT(*) FROM agent_tasks")?,
             triggers: count(&conn, "SELECT COUNT(*) FROM agent_triggers")?,
         })
@@ -153,6 +155,7 @@ pub async fn data_clear(app: AppHandle, state: State<'_, AppState>, scope: Scope
         if all || scope == Scope::Artifacts {
             conn.execute("DELETE FROM artifacts", [])?;
             agent::artifacts::mirror_all(&tenant, &conn)?;
+            agent::drawings::remove_all(&tenant, &conn)?;
         }
         if all || scope == Scope::Tasks {
             conn.execute("DELETE FROM agent_tasks", [])?;

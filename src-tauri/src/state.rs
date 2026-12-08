@@ -33,6 +33,9 @@ pub struct Inner {
     pub body_engine: crate::body::Engine,
     pub body_installing: AtomicBool,
     pub body_transfer: Arc<crate::fetch::Transfer>,
+    pub image_engine: crate::imagegen::Engine,
+    pub image_installing: AtomicBool,
+    pub image_transfer: Arc<crate::fetch::Transfer>,
     pub vcard_import: std::sync::Mutex<Option<(String, Vec<crate::vcard::Card>)>>,
     pub media_pick: std::sync::Mutex<Option<(String, Vec<std::path::PathBuf>)>>,
     pub speech_transfer: Arc<crate::fetch::Transfer>,
@@ -238,6 +241,7 @@ impl Inner {
         crate::chat::clear_staging(&data, None);
         if let Ok(conn) = data.conn() {
             let _ = crate::agent::artifacts::mirror_all(&data, &conn);
+            let _ = crate::agent::drawings::sweep_orphan_files(&data, &conn);
             let _ = crate::agent::sweep_orphan_files(&data, &conn);
         }
         let data = Arc::new(data);
@@ -365,6 +369,9 @@ impl AppState {
                 body_engine: crate::body::engine(),
                 body_installing: AtomicBool::new(false),
                 body_transfer: Arc::default(),
+                image_engine: crate::imagegen::engine(),
+                image_installing: AtomicBool::new(false),
+                image_transfer: Arc::default(),
                 vcard_import: std::sync::Mutex::new(None),
                 media_pick: std::sync::Mutex::new(None),
                 speech_transfer: Arc::default(),

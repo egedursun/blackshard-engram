@@ -60,7 +60,7 @@ export interface TranscriptionProgress {
 export const entryApi = {
   modelStatus: () => call<ModelStatus>("model_status"),
   downloadModel: () => call<ModelStatus>("download_model"),
-  downloadStop: (kind: "speech" | "voice" | "face" | "vision" | "body", discard: boolean) => call<void>("download_stop", { kind, discard }),
+  downloadStop: (kind: "speech" | "voice" | "face" | "vision" | "body" | "image", discard: boolean) => call<void>("download_stop", { kind, discard }),
   onModelProgress: (handler: (p: DownloadProgress) => void) => subscribe<DownloadProgress>("model://download-progress", handler),
   onTranscriptionProgress: (handler: (p: TranscriptionProgress) => void) => subscribe<TranscriptionProgress>("transcription://progress", handler),
 

@@ -23,7 +23,7 @@ com.blackshard.desktop/
 │       ├── face/              Yüz klonu paketi ve yüz animasyon izleri (face/expressions)
 │       ├── body/              Beden klonu: sekiz orijinal fotoğraf (body/photos) ve iskeletli model (body/model)
 │       ├── profile/           Profil fotoğrafı (profile/photo.jpg)
-│       ├── chat/              Klona gönderilen bütün dosyalar ve belgelerle görsellerin özgünleri dahil ajan hafızası dosyaları (chat/memory), gerçek dosya olarak her yapıt (chat/artifacts), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
+│       ├── chat/              Klona gönderilen bütün dosyalar ve belgelerle görsellerin özgünleri dahil ajan hafızası dosyaları (chat/memory), gerçek dosya olarak her yapıt (chat/artifacts), PNG olarak her çizim (chat/drawings), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
 ├── models/                    İndirilen modeller ve çalışma ortamları; tüm kullanıcılar için ortak
 │   ├── ggml-large-v3-turbo-q5_0.bin   Konuşma tanıma
@@ -109,6 +109,9 @@ Klonun kimlik anlık görüntüsünden sonra yaşadıkları; yukarıdaki engram 
 | `agent_image_ai` | Her sohbet görseli için görüntü gömmesi, üretilen açıklama, bunları üreten modeller ve hata sayıları (`photo_ai` ile aynı sütunlar). |
 | `agent_index_state` | Her ajan hafızası kaydının ve yapıtın dizinlerdeki içerik özeti ve parça sayısı. |
 | `artifacts` | Klonun yazdığı her yapıt için bir satır: `kind` (`document`, `code`, `html`, `svg`), `language` (kod için), `title`, güncel `version` ile `chars` ve `lines`, `session_id` (sohbet silinince boşaltılır), `speaker` ve `speaker_key`, `source` (`chat`, `api` ya da `mcp`). |
+| `drawings` | Klonun yaptığı her çizim için bir satır: `title`, İngilizce `prompt`, `depicts`, `seed`, `model` ve `revision`, `width`, `height`, `steps`, `reason` (`request` ya da `proactive`), `chat/drawings` içindeki `file_name`, `byte_size`, `session_id` ve `message_id`, `speaker` ve `speaker_key`, `source` (`chat`, `api` ya da `mcp`). |
+| `drawing_ai` | Her çizimin SigLIP 2 vektörü (`agent_image_ai` ile aynı sütunlar). |
+| `drawing_index_state` | Çizimler dizininde zaten bulunanlar. |
 | `artifact_versions` | Her yapıtın her sürümü: zstd ile sıkıştırılmış `content`, onu oluşturan işlem (`create`, `rewrite`, `replace`, `insert`, kişinin yaptığı `edit`, `restore`) ve onu yazan asistan mesajının `message_id` değeri; yeniden üretilen bir cevabın sürümlerini geri almak için kullanılır. |
 
 Bir kişiye bağlı kayıt yalnızca klon o kişiyle konuşurken görünür; anonim kayıtlar herkese görünür. Bir sohbet silinince özeti, belgeleri ve görselleri de silinir; klonun o sohbette kaydettiği anılar ve yazdığı yapıtlar kalır.
@@ -149,6 +152,7 @@ Her kullanıcının beş OpenSearch dizini vardır; kesinti olmadan yeniden kuru
 | Kişiler | `bs-people-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-people-<kullanıcı-kimliği>` | Her kişi için bir kart ve yaklaşık 500 belirteçlik parçalara bölünmüş anekdotlar. Kişiler izni kapatıldığında tamamen kapanabilmesi için ayrı tutulur. |
 | Ajan hafızası | `bs-agentmem-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-agentmem-<kullanıcı-kimliği>` | Yaklaşık 500 belirteçlik parçalara bölünmüş konuşma özetleri, kaydedilen anılar, belgeler ve yapıtlar. |
 | Ajan görselleri | `bs-agentimg-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-agentimg-<kullanıcı-kimliği>` | Her sohbet görseli için açıklamasını ve SigLIP 2 görüntü vektörünü içeren bir belge. |
+| Çizimler | `bs-drawings-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-drawings-<kullanıcı-kimliği>` | Klonun yaptığı her çizim için başlığını, neyi gösterdiğini, promptunu ve SigLIP 2 görüntü vektörünü içeren bir belge. Engramdan ve insanların gönderdiği görsellerden ayrı tutulur. |
 
 **Metin alanları:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (`content.exact` ve `content.prefix` alt alanlarıyla), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
 

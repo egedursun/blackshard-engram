@@ -28,6 +28,11 @@ function sent(id: string, partial: Partial<ArchiveItem> & Pick<ArchiveItem, "kin
     svg: null,
     thumb: null,
     textOnly: false,
+    prompt: null,
+    seed: null,
+    reason: null,
+    width: null,
+    height: null,
     createdAt: now - hour,
     updatedAt: now - hour,
     ...partial,
@@ -44,7 +49,7 @@ let items: ArchiveItem[] = [
   sent("e5", { kind: "file", category: "other", title: "ev-plani.psd", mime: "image/vnd.adobe.photoshop", bytes: 27_400_000, speaker: "Mehmet", sessionId: null, sessionTitle: null, createdAt: now - 2 * day }),
   sent("f6", { kind: "image", category: "images", title: "Görsel 1.jpg", mime: "image/jpeg", bytes: 380_000, source: "api", speaker: null, sessionId: null, sessionTitle: null, createdAt: now - 3 * day }),
   sent("a7", { kind: "audio", category: "audio", title: "telefon-kaydı.mp3", mime: "audio/mpeg", bytes: 6_100_000, durationMs: 402_000, heard: "failed", sessionTitle: null, createdAt: now - 5 * day }),
-  sent("b8", { kind: "document", category: "documents", title: "hesap.py", mime: "text/x-python", bytes: 2_100, chars: 2_048, speaker: "Mehmet", sessionTitle: "Emeklilik", createdAt: now - 8 * day }),
+  sent("b8", { kind: "document", category: "code", title: "hesap.py", mime: "text/x-python", bytes: 2_100, chars: 2_048, speaker: "Mehmet", sessionTitle: "Emeklilik", createdAt: now - 8 * day }),
 ];
 
 const TEXTS: Record<string, string> = {
@@ -58,7 +63,7 @@ function made(a: Artifact, content: string): ArchiveItem {
   return {
     id: a.id,
     side: "made",
-    category: a.kind === "document" ? "writings" : a.kind === "svg" ? "images" : "code",
+    category: a.kind === "document" ? "documents" : a.kind === "svg" ? "images" : "code",
     kind: a.kind,
     title: a.title,
     mime: null,
@@ -79,6 +84,11 @@ function made(a: Artifact, content: string): ArchiveItem {
     svg: a.kind === "svg" ? content : null,
     thumb: null,
     textOnly: false,
+    prompt: null,
+    seed: null,
+    reason: null,
+    width: null,
+    height: null,
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
   };
@@ -105,8 +115,7 @@ export function archivePreview(cmd: string, args: Record<string, unknown> | unde
       const q = args?.query as ArchiveQuery;
       const madeItems = artifacts().map((a) => made(a.artifact, a.content));
       const side = q.side === "made" ? madeItems : items;
-      const sentCats = ["documents", "images", "audio", "videos", "packages", "other"];
-      const madeCats = ["writings", "code", "images"];
+      const cats = ["documents", "code", "images", "audio", "videos", "packages", "other"];
       let pool = side.slice();
       const speakers = [...new Set(pool.flatMap((i) => (i.speaker ? [i.speaker] : [])))].sort();
       const sources = [...new Set(pool.map((i) => i.source))].sort();
@@ -116,7 +125,7 @@ export function archivePreview(cmd: string, args: Record<string, unknown> | unde
       const needle = fold(q.query.trim());
       const words = needle.split(/\s+/).filter(Boolean);
       if (words.length) pool = pool.filter((i) => words.every((w) => fold([i.title, i.speaker ?? "", i.sessionTitle ?? "", i.excerpt ?? "", TEXTS[i.id] ?? ""].join(" ")).includes(w)));
-      const shown = tally(pool, q.side === "made" ? madeCats : sentCats);
+      const shown = tally(pool, cats);
       if (q.category !== "all") pool = pool.filter((i) => i.category === q.category);
       const order: Record<string, (a: ArchiveItem, b: ArchiveItem) => number> = {
         oldest: (a, b) => a.createdAt - b.createdAt,
@@ -131,7 +140,7 @@ export function archivePreview(cmd: string, args: Record<string, unknown> | unde
         items: pool.slice(offset, offset + q.limit),
         total: pool.length,
         offset,
-        counts: { sent: tally(items, sentCats), made: tally(madeItems, madeCats), shown },
+        counts: { sent: tally(items, cats), made: tally(madeItems, cats), shown },
         speakers,
         sources,
         listening: items.filter((i) => i.heard === "pending").length,

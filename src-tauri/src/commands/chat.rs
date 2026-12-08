@@ -420,6 +420,10 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
         let audio = store::delete_from(&conn, &target.session_id, target.seq)?;
         crate::agent::invalidate_summary(&conn, &target.session_id, target.seq)?;
         let reverted = crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())?;
+        for gone in crate::agent::drawings::rollback_messages(&data, &conn, &dropped)? {
+            let _ = emitter.emit(crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
+            let _ = emitter.emit(crate::agent::CHANGED_EVENT, ());
+        }
         if !reverted.is_empty() {
             let _ = emitter.emit(crate::agent::CHANGED_EVENT, ());
         }
@@ -506,6 +510,9 @@ pub async fn chat_rewind(app: AppHandle, state: State<'_, AppState>, message_id:
             for change in crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())? {
                 let _ = crate::agent::artifacts::mirror(&tenant, &conn, &change.id);
                 let _ = emitter.emit(crate::agent::artifacts::CHANGED_EVENT, change);
+            }
+            for gone in crate::agent::drawings::rollback_messages(&tenant, &conn, &dropped)? {
+                let _ = emitter.emit(crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
             }
             remove_files_in(&audio_dir(&tenant, &target.session_id)?, audio);
             if let Ok(Some(session)) = store::get_session(&conn, &target.session_id) {
