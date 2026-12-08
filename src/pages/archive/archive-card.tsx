@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import { AlertTriangle, AudioLines, Brush, Code2, File, FileText, Film, ImageOff, LayoutTemplate, Loader2, Package, PenLine, Play, Shapes, type LucideIcon } from "lucide-react";
+import { AlertTriangle, AudioLines, Brush, Code2, File, FileText, Film, ImageOff, LayoutTemplate, Loader2, Package, PenLine, Play, Presentation, Shapes, Sheet, type LucideIcon } from "lucide-react";
 
 import { fileUrl, type ArchiveItem } from "@/lib/api";
 import { formatBytes, formatClock, formatInteger, formatRelative } from "@/lib/format";
@@ -8,7 +8,7 @@ import { t } from "@/i18n";
 import { svgUrl } from "@/components/chat/artifacts/artifact-body";
 
 const SENT_ICONS: Record<string, LucideIcon> = { document: FileText, image: ImageOff, audio: AudioLines, video: Film, package: Package, file: File };
-const MADE_ICONS: Record<string, LucideIcon> = { document: PenLine, code: Code2, html: LayoutTemplate, svg: Shapes, drawing: Brush };
+const MADE_ICONS: Record<string, LucideIcon> = { document: PenLine, code: Code2, html: LayoutTemplate, svg: Shapes, slides: Presentation, sheet: Sheet, drawing: Brush };
 
 export function itemIcon(item: ArchiveItem): LucideIcon {
   if (item.side === "sent" && item.category === "code") return Code2;

@@ -13,6 +13,8 @@ pub const VIEW: &str = "file_view";
 pub const CREATE: &str = "file_create";
 pub const REPLACE: &str = "file_str_replace";
 pub const INSERT: &str = "file_insert";
+pub const MOVE: &str = "file_move";
+pub const DELETE: &str = "file_delete";
 const LIST_DEPTH: usize = 2;
 const IMAGE_EDGE: u32 = 1568;
 const IMAGE_EXTS: [&str; 7] = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff"];
@@ -47,6 +49,20 @@ pub fn tools() -> Vec<Tool> {
             schema(json!({ "type": "object", "properties": { "path": path, "insert_line": { "type": "integer", "description": "The line after which the text goes." }, "new_str": { "type": "string", "description": "The text to add." } }, "required": ["path", "insert_line", "new_str"] })),
         )
         .with_title(crate::t!("core.computer.tools.file_insert"))
+        .with_annotations(annotations(false, true)),
+        Tool::new(
+            MOVE,
+            "Moves or renames a file or a whole folder on the person's computer. new_path is the full new path, including the name; missing folders are created, and it never overwrites something that is already there. Rewinding this conversation to before this message moves it back.",
+            schema(json!({ "type": "object", "properties": { "path": path.clone(), "new_path": { "type": "string", "description": "Where it goes, including its name. Relative paths start in your workspace folder." } }, "required": ["path", "new_path"] })),
+        )
+        .with_title(crate::t!("core.computer.tools.file_move"))
+        .with_annotations(annotations(false, true)),
+        Tool::new(
+            DELETE,
+            "Deletes a file or a whole folder on the person's computer. It is kept aside, so rewinding this conversation to before this message brings it back exactly as it was; once the conversation moves past that point for good, it is gone. Prefer this to rm or del in shell_run, which can't be undone.",
+            schema(json!({ "type": "object", "properties": { "path": path } , "required": ["path"] })),
+        )
+        .with_title(crate::t!("core.computer.tools.file_delete"))
         .with_annotations(annotations(false, true)),
     ]
 }
@@ -185,10 +201,87 @@ fn remember(ctx: &Ctx<'_>, path: &Path) {
     }
 }
 
+fn forbidden(real: &Path, workspace: &Path, own: &Path, home: Option<&Path>) -> Option<String> {
+    if real.parent().is_none() || home == Some(real) || real == workspace {
+        return Some(format!("{} is too fundamental to move or delete with this tool.", real.display()));
+    }
+    if own.starts_with(real) || (real.starts_with(own) && !real.starts_with(workspace)) {
+        return Some(format!("{} holds your own stored data; it can't be moved or deleted with file tools, and nothing can be moved into it.", real.display()));
+    }
+    None
+}
+
+fn guarded(ctx: &Ctx<'_>, settings: &Settings, path: &Path, must_exist: bool) -> Result<PathBuf, String> {
+    let real = super::real_path(path);
+    let workspace = super::real_path(&settings.workspace());
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).map(|h| super::real_path(&h));
+    if let Some(reason) = forbidden(&real, &workspace, &super::real_path(&ctx.data.profile_dir), home.as_deref()) {
+        return Err(reason);
+    }
+    if must_exist && !real.exists() {
+        return Err(format!("{} doesn't exist.", path.display()));
+    }
+    Ok(real)
+}
+
+async fn relocate_tracked(ctx: &Ctx<'_>, from: &Path, to: &Path) -> Result<(), String> {
+    let Some(session) = ctx.session() else { return Err("Moving and deleting files needs a conversation in the app.".into()) };
+    let (from, to) = (from.to_path_buf(), to.to_path_buf());
+    let moved = tauri::async_runtime::spawn_blocking({
+        let (from, to) = (from.clone(), to.clone());
+        move || super::checkpoints::relocate(&from, &to)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    moved.map_err(|e| format!("{} couldn't be moved: {e}", from.display()))?;
+    if let Ok(conn) = ctx.data.conn() {
+        let _ = super::checkpoints::moved(&conn, session, &from, &to, crate::commands::now_ms());
+    }
+    Ok(())
+}
+
 pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) -> CallToolResult {
     let Some(raw) = args.get("path").and_then(Value::as_str).filter(|p| !p.trim().is_empty()) else { return fail("path is required.") };
     let path: PathBuf = expand(raw, &settings.workspace());
     match name {
+        MOVE => {
+            let Some(raw_to) = args.get("new_path").and_then(Value::as_str).filter(|p| !p.trim().is_empty()) else { return fail("new_path is required: the full new path, including the name.") };
+            let (from, to) = match (guarded(ctx, settings, &path, true), guarded(ctx, settings, &expand(raw_to, &settings.workspace()), false)) {
+                (Ok(a), Ok(b)) => (a, b),
+                (Err(e), _) | (_, Err(e)) => return fail(e),
+            };
+            if to.exists() {
+                return fail(format!("{} already exists; choose another name or delete it first.", to.display()));
+            }
+            if to.starts_with(&from) {
+                return fail("A folder can't be moved inside itself.");
+            }
+            for target in [&from, &to] {
+                if let Err(e) = allow_write(ctx, settings, MOVE, target).await {
+                    return fail(e);
+                }
+            }
+            match relocate_tracked(ctx, &from, &to).await {
+                Ok(()) => ok(json!({ "moved": from, "to": to, "kind": if to.is_dir() { "folder" } else { "file" } })),
+                Err(e) => fail(e),
+            }
+        }
+        DELETE => {
+            let target = match guarded(ctx, settings, &path, true) {
+                Ok(p) => p,
+                Err(e) => return fail(e),
+            };
+            if let Err(e) = allow_write(ctx, settings, DELETE, &target).await {
+                return fail(e);
+            }
+            let name = target.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+            let held = super::checkpoints::held_dir(ctx.data).join(crate::chat::store::new_id()).join(name);
+            let kind = if target.is_dir() { "folder" } else { "file" };
+            match relocate_tracked(ctx, &target, &held).await {
+                Ok(()) => ok(json!({ "deleted": target, "kind": kind, "note": "Kept aside: rewinding this conversation to before this message brings it back." })),
+                Err(e) => fail(e),
+            }
+        }
         VIEW => {
             if let Err(e) = allow_read(ctx, settings, &path).await {
                 return fail(e);
@@ -281,6 +374,15 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_home_folder_the_workspace_and_the_clones_own_data_are_never_moved_or_deleted() {
+        let (workspace, own, home) = (Path::new("/u/me/data/users/p/chat/turns"), Path::new("/u/me/data/users/p"), Path::new("/u/me"));
+        let blocked = |p: &str| forbidden(Path::new(p), workspace, own, Some(home)).is_some();
+        assert!(blocked("/") && blocked("/u/me") && blocked("/u/me/data/users/p/chat/turns"));
+        assert!(blocked("/u/me/data") && blocked("/u/me/data/users/p/data.db") && blocked("/u/me/data/users/p/chat/memory/x.txt"));
+        assert!(!blocked("/u/me/data/users/p/chat/turns/rapor.md") && !blocked("/u/me/Desktop/eski"), "work files and the person's own files are fine");
+    }
 
     #[test]
     fn files_keep_their_line_endings_and_folders_list_two_levels() {

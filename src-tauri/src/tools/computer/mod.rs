@@ -46,13 +46,19 @@ impl Settings {
     }
 }
 
+impl Default for Settings {
+    fn default() -> Self {
+        Settings { workspace: default_workspace().to_string_lossy().into_owned(), mode: Mode::default(), network: false }
+    }
+}
+
 fn default_workspace() -> PathBuf {
     dirs::document_dir().or_else(dirs::home_dir).unwrap_or_else(std::env::temp_dir).join("BlackShard")
 }
 
 pub fn load(data: &UserData) -> AppResult<Settings> {
     let stored = crate::db::get_setting(&*data.conn()?, SETTING)?.and_then(|raw| serde_json::from_str::<Settings>(&raw).ok());
-    Ok(stored.filter(|s| !s.workspace.trim().is_empty()).unwrap_or_else(|| Settings { workspace: default_workspace().to_string_lossy().into_owned(), mode: Mode::default(), network: false }))
+    Ok(stored.filter(|s| !s.workspace.trim().is_empty()).unwrap_or_default())
 }
 
 pub fn save(data: &UserData, settings: &Settings) -> AppResult<Settings> {

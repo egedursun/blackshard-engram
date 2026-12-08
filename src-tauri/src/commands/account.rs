@@ -47,15 +47,51 @@ pub async fn sign_in(app: AppHandle, state: State<'_, AppState>, profile_id: Str
     let state = state.inner().clone();
     let shared = state.clone();
     let profile = blocking(move || state.sign_in(&profile_id, &password, now_ms())).await?;
-    let _ = shared.serve.sync(&shared).await;
-    crate::engrave::resume_pending(&app, &shared);
+    after_sign_in(&app, &shared).await;
+    Ok(profile)
+}
+
+async fn after_sign_in(app: &AppHandle, shared: &AppState) {
+    let _ = shared.serve.sync(shared).await;
+    crate::engrave::resume_pending(app, shared);
     if let Ok(data) = shared.active_data() {
         if let Ok(conn) = data.conn() {
             let _ = crate::agent::retry_failed_hearing(&conn);
         }
     }
-    crate::tools::listen::kick(&app);
-    Ok(profile)
+    crate::tools::listen::kick(app);
+}
+
+pub const SIGNED_IN_EVENT: &str = "account://signed-in";
+
+#[cfg(debug_assertions)]
+pub fn dev_sign_in(app: AppHandle) {
+    use tauri::{Emitter, Manager};
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".dev-signin.json");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        eprintln!("dev sign-in: no {}", path.display());
+        return;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else { return };
+    let field = |k: &str| value.get(k).and_then(serde_json::Value::as_str).map(str::to_string);
+    let (Some(name), Some(password)) = (field("profile"), field("password")) else { return };
+    let password = Zeroizing::new(password);
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<AppState>().inner().clone();
+        let worker = state.clone();
+        let signed = blocking(move || {
+            let profile = worker.list_profiles()?.into_iter().find(|p| p.id == name || p.display_name.eq_ignore_ascii_case(&name)).ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
+            worker.sign_in(&profile.id, &password, now_ms())
+        })
+        .await;
+        match signed {
+            Ok(profile) => {
+                after_sign_in(&app, &state).await;
+                let _ = app.emit(SIGNED_IN_EVENT, profile);
+            }
+            Err(e) => eprintln!("dev sign-in failed: {e}"),
+        }
+    });
 }
 
 #[tauri::command]

@@ -60,7 +60,7 @@ export function ApprovalBar({ approval, waiting, name, onDecide }: { approval: T
         </span>
         <div className="min-w-0 flex-1">
           <p id={`approval-${approval.id}`} className="text-[13.5px] font-semibold text-foreground">
-            {L.title[approval.scope](name, approval.detail)}
+            {approval.tool === "file_delete" ? L.deleteTitle(name) : approval.tool === "file_move" ? L.moveTitle(name) : L.title[approval.scope](name, approval.detail)}
           </p>
           {(approval.agent || waiting > 1) && (
             <p className="flex flex-wrap items-center gap-x-2 text-[11.5px] text-muted-foreground">

@@ -237,6 +237,70 @@ fn session_for(conn: &rusqlite::Connection, stored: &mut Stored, person: Option<
     Ok(session.id)
 }
 
+pub async fn reach(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, text: &str) -> AppResult<String> {
+    let now = crate::commands::now_ms();
+    let (session, title) = {
+        let conn = data.conn()?;
+        let mut stored = load(data)?;
+        let session = session_for(&conn, &mut stored, person, now)?;
+        drop(conn);
+        store(data, &stored)?;
+        let title = store::get_session(&*data.conn()?, &session)?.map(|s| s.title).unwrap_or_default();
+        (session, title)
+    };
+    let state = app.state::<AppState>();
+    let started = std::time::Instant::now();
+    while state.chat.is_running(&session) && started.elapsed() < std::time::Duration::from_secs(3600) {
+        tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    }
+    let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": "proactive" } });
+    let message = store::insert_message(&*data.conn()?, store::NewMessage { session_id: &session, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now: crate::commands::now_ms() })?;
+    let _ = app.emit(crate::chat::MESSAGE_EVENT, &message);
+    if let Ok(Some(updated)) = store::get_session(&*data.conn()?, &session) {
+        let _ = app.emit(crate::chat::SESSION_EVENT, updated);
+    }
+    let name = crate::commands::common::persona(&state).map(|p| p.name).unwrap_or_default();
+    let preview: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect();
+    crate::alerts::send(app, crate::alerts::Kind::Proactive, &name, &preview);
+    crate::agent::summary::after_turn(app, data, &session);
+    Ok(title)
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct SentMessage {
+    pub sent: String,
+    pub conversation: String,
+    pub to: Option<String>,
+    pub text: String,
+}
+
+pub fn sent(conn: &rusqlite::Connection, viewer: &super::Viewer, from: Option<i64>, to: Option<i64>, limit: usize) -> AppResult<Vec<SentMessage>> {
+    let mut stmt = conn.prepare(
+        "SELECT m.session_id, m.created_at, m.content, s.title FROM chat_messages m JOIN chat_sessions s ON s.id = m.session_id
+         WHERE m.role = 'assistant' AND json_extract(m.content, '$.origin.kind') = 'proactive' AND m.created_at >= ?1 AND m.created_at <= ?2
+         ORDER BY m.created_at DESC",
+    )?;
+    let rows: Vec<(String, i64, String, String)> = stmt.query_map(rusqlite::params![from.unwrap_or(0), to.unwrap_or(i64::MAX)], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<Result<_, _>>()?;
+    let mut out = Vec::new();
+    for (session, at, content, title) in rows {
+        let speaker = super::session_speaker(conn, &session)?.map(|s| s.0);
+        let visible = match speaker.as_deref() {
+            None => true,
+            Some(owner) => viewer.key().as_deref() == Some(super::speaker_key(owner).as_str()),
+        };
+        if !visible {
+            continue;
+        }
+        let value: Value = serde_json::from_str(&content).unwrap_or(Value::Null);
+        let text: String = value["blocks"].as_array().into_iter().flatten().filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join("\n\n");
+        out.push(SentMessage { sent: crate::chat::iso_time(at), conversation: title, to: speaker, text: crate::tools::text::clip(text.trim(), 2000).0 });
+        if out.len() >= limit {
+            break;
+        }
+    }
+    Ok(out)
+}
+
 fn people(conn: &rusqlite::Connection, now: i64) -> AppResult<Vec<String>> {
     let since = now - PEOPLE_DAYS * 86_400_000;
     let mut stmt = conn.prepare(
@@ -460,6 +524,33 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sent_list_shows_what_the_clone_wrote_first_and_only_to_whom_it_belongs() {
+        let root = std::env::temp_dir().join(format!("bs-sent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let conn = data.conn().unwrap();
+        let write = |speaker: Option<&str>, text: &str, origin: &str, at: i64| {
+            let id = store::create_session(&conn, "x", at).unwrap().id;
+            if let Some(name) = speaker {
+                super::super::set_session_speaker(&conn, &id, Some(name), true, at).unwrap();
+            }
+            let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": origin } });
+            store::insert_message(&conn, store::NewMessage { session_id: &id, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap();
+        };
+        write(Some("Deniz"), "Deniz'e özel", "proactive", 10);
+        write(None, "Herkese açık", "proactive", 20);
+        write(Some("Ali"), "Ali'ye", "proactive", 30);
+        write(Some("Ali"), "Normal cevap", "trigger", 40);
+        let ali = super::super::Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true };
+        let seen: Vec<String> = sent(&conn, &ali, None, None, 10).unwrap().into_iter().map(|m| m.text).collect();
+        assert_eq!(seen, vec!["Ali'ye".to_string(), "Herkese açık".to_string()], "newest first, never another person's, never ordinary replies");
+        assert_eq!(sent(&conn, &ali, Some(25), None, 10).unwrap().len(), 1, "the date range is applied");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn only_people_who_wrote_lately_get_their_own_private_check_in() {

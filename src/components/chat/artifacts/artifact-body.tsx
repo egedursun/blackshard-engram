@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import type { ArtifactKind } from "@/lib/api";
 import { Markdown } from "@/components/chat/markdown";
 import { CodeLines, useCodeLines } from "@/components/chat/highlighted-code";
+import { SheetView, SlidesView } from "./office-views";
 
 export const CodeView = memo(function CodeView({ text, lang }: { text: string; lang: string | null }) {
   const { lines, tokens } = useCodeLines(text, lang);
@@ -30,7 +31,24 @@ function sourceLanguage(kind: ArtifactKind, language: string | null): string | n
   return language;
 }
 
-export function ArtifactBody({ kind, language, text, source, title }: { kind: ArtifactKind; language: string | null; text: string; source: boolean; title: string }) {
+export function ArtifactBody({
+  kind,
+  language,
+  text,
+  source,
+  title,
+  onEditCell,
+}: {
+  kind: ArtifactKind;
+  language: string | null;
+  text: string;
+  source: boolean;
+  title: string;
+  onEditCell?: (row: number, col: number, value: string) => Promise<void>;
+}) {
+  if (kind === "slides" && !source) return <SlidesView text={text} />;
+  if (kind === "sheet" && !source) return <SheetView text={text} onEditCell={onEditCell} />;
+  if (kind === "slides" || kind === "sheet") return <CodeView text={text} lang={kind === "slides" ? "markdown" : "csv"} />;
   if (kind === "document") {
     return (
       <div data-selectable className="mx-auto w-full max-w-[720px] px-8 py-7">

@@ -41,6 +41,10 @@ pub fn iso_day(ms: i64) -> String {
     local_day(ms).format("%Y-%m-%d").to_string()
 }
 
+pub fn iso_time(ms: i64) -> String {
+    chrono::TimeZone::timestamp_millis_opt(&Local, ms).single().map(|t| t.format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default()
+}
+
 pub fn day_bounds(day: &str) -> Option<(i64, i64)> {
     let date = NaiveDate::parse_from_str(day.trim(), "%Y-%m-%d").ok()?;
     let start = date.and_hms_opt(0, 0, 0)?.and_local_timezone(Local).earliest()?.timestamp_millis();
@@ -132,6 +136,7 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
     let (system, screen, tasks, triggers, agents) = (on(crate::tools::registry::SYSTEM), on(crate::tools::registry::SCREEN), on(crate::tools::registry::TASKS), on(crate::tools::registry::TRIGGERS), on(crate::tools::registry::AGENTS));
     let mcp = viewer.is_some_and(|v| v.session.is_none() && !v.replies);
     let drawing = tools_on && viewer.is_some() && crate::commands::generation::drawing_available(data);
+    let telling = tools_on && viewer.is_some_and(|v| v.session.is_some()) && crate::tools::registry::conversation_tool_on(data, crate::agent::conversation::REACH);
     let remembering = tools_on && crate::tools::registry::find(data, crate::tools::registry::DRAWINGS).is_ok_and(|e| e.enabled && e.tool_enabled(crate::tools::draw::SEARCH));
     let giving = tools_on && mcp && crate::tools::registry::find(data, crate::tools::registry::DOCUMENTS).is_ok_and(|e| e.enabled && e.tool_enabled(crate::tools::documents::FILE_SEND));
     let listening = on(crate::tools::registry::AUDIO) && crate::tools::registry::find(data, crate::tools::registry::AUDIO).is_ok_and(|e| e.tool_enabled(crate::tools::listen::LISTEN));
@@ -147,6 +152,7 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
         pick("ai.agent.prompt.images", "ai.agent.prompt.images_ref", images),
         pick("ai.agent.prompt.file_send", "ai.agent.prompt.file_send_ref", giving),
         pick("ai.agent.prompt.draw", "ai.agent.prompt.draw_ref", drawing),
+        pick("ai.agent.prompt.reach", "ai.agent.prompt.reach_ref", telling),
         pick("ai.agent.prompt.drawings", "ai.agent.prompt.drawings_ref", remembering),
         if listening { (crate::i18n::t("ai.agent.prompt.audio"), String::new()) } else { (String::new(), String::new()) },
         match pick("ai.agent.prompt.artifacts", "ai.agent.prompt.artifacts_ref", writings) {

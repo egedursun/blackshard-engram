@@ -22,20 +22,20 @@ export interface AgentTask {
   notes: TaskNote[];
 }
 
-export type TriggerKind = "at" | "cron" | "webhook" | "folder";
+export type TriggerKind = "at" | "cron" | "webhook" | "folder" | "watch";
 
 export interface AgentTrigger {
   id: string;
   name: string;
   kind: TriggerKind;
-  spec: { at?: string; cron?: string; folder?: string };
+  spec: { at?: string; cron?: string; folder?: string; command?: string; url?: string };
   prompt: string;
   enabled: boolean;
   sessionId: string | null;
   speaker: string | null;
   nextRunAt: number | null;
   lastRunAt: number | null;
-  lastStatus: "running" | "done" | "error" | "skipped" | null;
+  lastStatus: "running" | "done" | "error" | "skipped" | "ended" | null;
   lastError: string | null;
   runs: number;
   createdAt: number;
@@ -50,6 +50,8 @@ export interface TriggerInput {
   at?: string | null;
   cron?: string | null;
   folder?: string | null;
+  command?: string | null;
+  url?: string | null;
 }
 
 export interface AutomationStats {
@@ -145,6 +147,7 @@ export interface HelperBlock {
   status?: "running" | "done" | "error";
   result?: string;
   text?: string;
+  from?: "clone" | "person";
 }
 
 export interface HelperTranscript {
@@ -172,9 +175,10 @@ export interface ShellJobOutput {
 
 export interface TriggerRun {
   id: string;
-  reason: "schedule" | "missed" | "manual" | "webhook" | "folder";
+  reason: "schedule" | "missed" | "manual" | "webhook" | "folder" | "watch";
   status: "running" | "done" | "error" | "skipped";
   error: string | null;
+  event: string | null;
   sessionId: string | null;
   dueAt: number | null;
   startedAt: number;

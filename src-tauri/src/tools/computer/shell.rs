@@ -262,6 +262,18 @@ async fn run(shell: &mut Shell, command: &str, timeout: Duration, cancel: &tokio
     }
 }
 
+pub struct Background {
+    pub command: tokio::process::Command,
+    pub workspace: PathBuf,
+    pub sandboxed: bool,
+}
+
+pub fn background(settings: &Settings) -> Background {
+    let sandboxed = settings.mode == Mode::Workspace && super::sandbox_available();
+    let shape = Shape { workspace: super::real_path(&settings.workspace()), sandbox: sandboxed, network: settings.network };
+    Background { command: command_for(&shape), workspace: shape.workspace, sandboxed }
+}
+
 pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolResult {
     let command = args.get("command").and_then(Value::as_str).unwrap_or("").to_string();
     let restart = args.get("restart").and_then(Value::as_bool).unwrap_or(false);

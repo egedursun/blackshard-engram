@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 
-const KINDS: TriggerKind[] = ["at", "cron", "webhook", "folder"];
+const KINDS: TriggerKind[] = ["at", "cron", "webhook", "folder", "watch"];
 const PRESETS = { weekdays: "0 9 * * 1-5", daily: "0 8 * * *", weekly: "0 10 * * 1", hourly: "0 * * * *" } as const;
 
 function Field({ label, htmlFor, children, help }: { label: string; htmlFor?: string; children: React.ReactNode; help?: string }) {
@@ -39,6 +39,9 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
   const [time, setTime] = useState("09:00");
   const [cron, setCron] = useState<string>(PRESETS.weekdays);
   const [folder, setFolder] = useState<string | null>(null);
+  const [source, setSource] = useState<"command" | "url">("command");
+  const [command, setCommand] = useState("");
+  const [url, setUrl] = useState("");
   const [prompt, setPrompt] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,18 +67,31 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
     setTime(at ? at.slice(11, 16) : "09:00");
     setCron(editing?.spec.cron ?? PRESETS.weekdays);
     setFolder(editing?.spec.folder ?? null);
+    setSource(editing?.spec.url ? "url" : "command");
+    setCommand(editing?.spec.command ?? "");
+    setUrl(editing?.spec.url ?? "");
     setPrompt(editing?.prompt ?? "");
     setError(null);
     setCreated(null);
   }, [open, editing]);
 
-  const ready = name.trim() && prompt.trim() && (kind !== "folder" || folder) && (kind !== "cron" || cron.trim()) && (kind !== "at" || (day && time));
+  const watchReady = source === "command" ? command.trim() !== "" : /^wss?:\/\/\S+$/.test(url.trim());
+  const ready = name.trim() && prompt.trim() && (kind !== "folder" || folder) && (kind !== "cron" || cron.trim()) && (kind !== "at" || (day && time)) && (kind !== "watch" || watchReady);
 
   const submit = async () => {
     if (!ready || saving) return;
     setSaving(true);
     try {
-      const input = { name: name.trim(), kind, prompt: prompt.trim(), at: kind === "at" ? `${day} ${time}` : null, cron: kind === "cron" ? cron.trim() : null, folder: kind === "folder" ? folder : null };
+      const input = {
+        name: name.trim(),
+        kind,
+        prompt: prompt.trim(),
+        at: kind === "at" ? `${day} ${time}` : null,
+        cron: kind === "cron" ? cron.trim() : null,
+        folder: kind === "folder" ? folder : null,
+        command: kind === "watch" && source === "command" ? command.trim() : null,
+        url: kind === "watch" && source === "url" ? url.trim() : null,
+      };
       if (editing) {
         await api.triggerUpdate(editing.id, input);
         onCreated();
@@ -199,6 +215,16 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
                     <FolderOpen /> {L.pickFolder}
                   </Button>
                 </div>
+              </Field>
+            )}
+            {kind === "watch" && (
+              <Field label={L.watchSource} help={source === "command" ? L.commandHelp : L.urlHelp}>
+                <Segmented value={source} onChange={setSource} label={L.watchSource} options={[{ value: "command", label: L.sources.command }, { value: "url", label: L.sources.url }]} />
+                {source === "command" ? (
+                  <Textarea value={command} onChange={(e) => setCommand(e.target.value)} placeholder={L.commandPlaceholder} rows={3} className="font-mono text-[12.5px]" spellCheck={false} aria-label={L.sources.command} />
+                ) : (
+                  <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="wss://…" className="font-mono" spellCheck={false} aria-label={L.sources.url} />
+                )}
               </Field>
             )}
             {kind === "webhook" &&

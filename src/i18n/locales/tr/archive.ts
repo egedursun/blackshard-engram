@@ -71,6 +71,8 @@ export const archive = {
     code: "Kod",
     html: "Sayfa",
     svg: "Vektör görsel",
+    slides: "Sunum",
+    sheet: "Tablo",
     drawing: "Çizim",
   } as Record<string, string>,
   detail: {

@@ -4306,9 +4306,14 @@ paths:
                   type:
                     - number
                     - "null"
+                format:
+                  type:
+                    - string
+                    - "null"
               required:
                 - id
                 - version
+                - format
       responses:
         "200":
           description: Success.
@@ -4318,6 +4323,39 @@ paths:
                 type:
                   - string
                   - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/artifact_formats":
+    post:
+      tags:
+        - Artifacts
+      operationId: artifact_formats
+      summary: Artifact formats
+      x-client-method: api.artifactFormats
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: string
         default:
           description: The command failed.
           content:
@@ -4457,6 +4495,166 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Artifact"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/deck_parse":
+    post:
+      tags:
+        - Artifacts
+      operationId: deck_parse
+      summary: Deck parse
+      x-client-method: api.deckParse
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+              required:
+                - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeckSlide"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/sheet_evaluate":
+    post:
+      tags:
+        - Artifacts
+      operationId: sheet_evaluate
+      summary: Sheet evaluate
+      x-client-method: api.sheetEvaluate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+              required:
+                - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: array
+                  items:
+                    oneOf:
+                      - type: object
+                        properties:
+                          type:
+                            type: string
+                            enum:
+                              - empty
+                        required:
+                          - type
+                      - type: object
+                        properties:
+                          type:
+                            type: string
+                            enum:
+                              - number
+                          value:
+                            type: number
+                        required:
+                          - type
+                          - value
+                      - type: object
+                        properties:
+                          type:
+                            type: string
+                            enum:
+                              - text
+                          value:
+                            type: string
+                        required:
+                          - type
+                          - value
+                      - type: object
+                        properties:
+                          type:
+                            type: string
+                            enum:
+                              - bool
+                          value:
+                            type: boolean
+                        required:
+                          - type
+                          - value
+                      - type: object
+                        properties:
+                          type:
+                            type: string
+                            enum:
+                              - error
+                          value:
+                            type: string
+                        required:
+                          - type
+                          - value
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/sheet_set_cell":
+    post:
+      tags:
+        - Artifacts
+      operationId: sheet_set_cell
+      summary: Sheet set cell
+      x-client-method: api.sheetSetCell
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                row:
+                  type: number
+                col:
+                  type: number
+                value:
+                  type: string
+              required:
+                - text
+                - row
+                - col
+                - value
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
         default:
           description: The command failed.
           content:
@@ -7277,6 +7475,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/AppError"
 webhooks:
+  "account://signed-in":
+    post:
+      tags:
+        - Users
+      operationId: event_account_signed_in
+      summary: Signed in
+      x-client-method: api.onSignedIn
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/Profile"
+      responses:
+        "200":
+          description: Events need no response.
   "agent://changed":
     post:
       tags:
@@ -8057,6 +8270,7 @@ components:
             - cron
             - webhook
             - folder
+            - watch
         spec:
           type: object
           properties:
@@ -8065,6 +8279,10 @@ components:
             cron:
               type: string
             folder:
+              type: string
+            command:
+              type: string
+            url:
               type: string
         prompt:
           type: string
@@ -8095,6 +8313,7 @@ components:
             - running
             - error
             - skipped
+            - ended
         lastError:
           type:
             - string
@@ -8373,7 +8592,6 @@ components:
             - videos
             - packages
             - other
-            - writings
         kind:
           type: string
           enum:
@@ -8386,6 +8604,8 @@ components:
             - file
             - html
             - svg
+            - slides
+            - sheet
             - drawing
         title:
           type: string
@@ -8579,7 +8799,6 @@ components:
             - videos
             - packages
             - other
-            - writings
         query:
           type: string
         sort:
@@ -8636,6 +8855,8 @@ components:
             - document
             - html
             - svg
+            - slides
+            - sheet
         language:
           type:
             - string
@@ -9506,6 +9727,59 @@ components:
         - drawings
         - tasks
         - triggers
+    DeckSlide:
+      type: object
+      properties:
+        title:
+          type:
+            - string
+            - "null"
+        body:
+          type: array
+          items:
+            oneOf:
+              - type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - bullet
+                  level:
+                    type: number
+                  text:
+                    type: string
+                required:
+                  - type
+                  - level
+                  - text
+              - type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - para
+                  text:
+                    type: string
+                required:
+                  - type
+                  - text
+              - type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - code
+                  text:
+                    type: string
+                required:
+                  - type
+                  - text
+        notes:
+          type: string
+      required:
+        - title
+        - body
+        - notes
     DownloadProgress:
       type: object
       properties:
@@ -10145,6 +10419,11 @@ components:
           type: string
         text:
           type: string
+        from:
+          type: string
+          enum:
+            - person
+            - clone
       required:
         - type
     HelperTranscript:
@@ -11724,6 +12003,7 @@ components:
             - cron
             - webhook
             - folder
+            - watch
         prompt:
           type: string
         at:
@@ -11735,6 +12015,14 @@ components:
             - string
             - "null"
         folder:
+          type:
+            - string
+            - "null"
+        command:
+          type:
+            - string
+            - "null"
+        url:
           type:
             - string
             - "null"
@@ -11753,6 +12041,7 @@ components:
             - manual
             - webhook
             - folder
+            - watch
             - schedule
             - missed
         status:
@@ -11763,6 +12052,10 @@ components:
             - error
             - skipped
         error:
+          type:
+            - string
+            - "null"
+        event:
           type:
             - string
             - "null"
@@ -11785,6 +12078,7 @@ components:
         - reason
         - status
         - error
+        - event
         - sessionId
         - dueAt
         - startedAt

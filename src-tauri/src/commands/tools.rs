@@ -182,8 +182,9 @@ pub fn helper_stop(run_id: String, index: Option<usize>) -> usize {
 }
 
 #[tauri::command]
-pub fn helper_message(run_id: String, index: usize, text: String) -> bool {
-    crate::agent::subagents::message(&run_id, index, &text)
+pub fn helper_message(app: tauri::AppHandle, state: State<'_, AppState>, run_id: String, index: usize, text: String) -> bool {
+    let Ok(data) = state.active_data() else { return false };
+    crate::agent::subagents::message(&app, &data, &run_id, index, &text, false).is_ok()
 }
 
 #[tauri::command]

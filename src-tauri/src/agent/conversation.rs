@@ -12,6 +12,7 @@ pub const ASK: &str = "ask_user";
 pub const SILENT: &str = "stay_silent";
 pub const PROACTIVE: &str = "proactive_update";
 pub const REACH: &str = "reach_out";
+pub const SENT: &str = "reach_out_list";
 pub const REACH_LANE: &str = "proactive";
 const MAX_OPTIONS: usize = 4;
 const MAX_QUESTIONS: usize = 4;
@@ -59,7 +60,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations()),
         Tool::new(
             REACH,
-            "Sends a message to the person on your own, in a moment you set aside to think of them. The text is delivered exactly as you write it, as your message.",
+            "Sends a message to the person on your own: in a moment you set aside to think of them, or whenever something you are doing (a task, a trigger, a watch, a helper's work) is worth telling them about right away. The text is delivered exactly as you write it, as your message, in your conversation with that person, and they get a notification. In a conversation you are already having with them, just answer instead.",
             schema(json!({ "type": "object", "properties": {
                 "message": { "type": "string", "description": "The message, exactly as they will read it." }
             }, "required": ["message"] })),
@@ -70,6 +71,17 @@ pub fn tools() -> Vec<Tool> {
             a.read_only_hint = Some(false);
             a
         }),
+        Tool::new(
+            SENT,
+            "Lists the messages you sent on your own (with reach_out or when you wrote first), newest first: when, in which conversation, to whom and what you wrote, so you know what you already told them.",
+            schema(json!({ "type": "object", "properties": {
+                "from": { "type": "string", "description": "Only from this day on (YYYY-MM-DD)." },
+                "to": { "type": "string", "description": "Only up to this day (YYYY-MM-DD)." },
+                "limit": { "type": "integer", "description": "How many, 1 to 50. Default 20." }
+            } })),
+        )
+        .with_title(crate::t!("core.conversation.tools.sent"))
+        .with_annotations(annotations()),
         Tool::new(
             PROACTIVE,
             "Changes whether and how often you write to the person on your own, when they ask for it: more or less often, not at certain hours, or only when they write first. Fields you leave out stay as they are.",
@@ -92,10 +104,11 @@ pub fn tools() -> Vec<Tool> {
 
 pub fn allowed(caller: &Caller, name: &str) -> bool {
     match name {
+        SENT => true,
         ASK => matches!(caller, Caller::Chat(_)),
         SILENT => !matches!(caller, Caller::Mcp(_)),
         PROACTIVE => matches!(caller, Caller::Chat(_)),
-        REACH => matches!(caller, Caller::Agent(_, lane) if lane == REACH_LANE),
+        REACH => matches!(caller, Caller::Chat(_) | Caller::Agent(..)),
         _ => false,
     }
 }
@@ -150,9 +163,29 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
         REACH => {
             let message = args.get("message").and_then(Value::as_str).unwrap_or("").trim();
             if message.is_empty() {
-                fail("message is required.")
-            } else {
-                CallToolResult::success(vec![Content::text("Sent. End your turn now without writing anything else.")])
+                return fail("message is required.");
+            }
+            if matches!(ctx.caller, Caller::Agent(_, lane) if lane == REACH_LANE) {
+                return CallToolResult::success(vec![Content::text("Sent. End your turn now without writing anything else.")]);
+            }
+            let Some(app) = ctx.app else { return fail("Messages can only be sent from the app.") };
+            let person = ctx.data.conn().ok().and_then(|c| ctx.caller.viewer(&c).ok()).and_then(|v| v.speaker);
+            match crate::agent::proactive::reach(app, ctx.data, person.as_deref(), message).await {
+                Ok(conversation) => CallToolResult::success(vec![Content::text(json!({ "sent": true, "conversation": conversation, "note": "Delivered to them as your message, with a notification. Don't repeat it in your reply." }).to_string())]),
+                Err(e) => fail(e.to_string()),
+            }
+        }
+        SENT => {
+            let viewer = match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| ctx.caller.viewer(&c).map_err(|e| e.to_string())) {
+                Ok(v) => v,
+                Err(e) => return fail(e),
+            };
+            let day = |k: &str, end: bool| args.get(k).and_then(Value::as_str).and_then(crate::chat::day_bounds).map(|(a, b)| if end { b } else { a });
+            let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20).clamp(1, 50) as usize;
+            match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| crate::agent::proactive::sent(&c, &viewer, day("from", false), day("to", true), limit).map_err(|e| e.to_string())) {
+                Ok(list) if list.is_empty() => CallToolResult::success(vec![Content::text("You haven't sent anyone a message on your own in this period.")]),
+                Ok(list) => CallToolResult::success(vec![Content::text(json!({ "count": list.len(), "messages": list }).to_string())]),
+                Err(e) => fail(e),
             }
         }
         PROACTIVE => {

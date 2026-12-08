@@ -18,6 +18,9 @@ use crate::user_data::UserData;
 pub const RUN: &str = "agent_run";
 pub const WAIT: &str = "agent_wait";
 pub const STOP: &str = "agent_stop";
+pub const MESSAGE: &str = "agent_message";
+pub const LIST: &str = "agent_list";
+pub const STATUS: &str = "agent_status";
 pub const PROGRESS_EVENT: &str = "agents://progress";
 const REPORT_CHARS: usize = 30_000;
 const RESULT_CHARS: usize = 4_000;
@@ -71,6 +74,37 @@ pub fn tools() -> Vec<Tool> {
         )
         .with_title(crate::t!("core.subagents.tools.stop"))
         .with_annotations(annotations(false)),
+        Tool::new(
+            MESSAGE,
+            "Sends a message to one helper you started with agent_run. A helper that is still working reads it at once and carries on with it in mind. A helper that has finished, failed or was stopped picks up again from where it left off, with everything it did and found so far, and sends a new report that arrives in this conversation like the first one (or call agent_wait). Use it to correct a helper, narrow or widen its part, or ask it to dig deeper into its report instead of starting a new helper from nothing.",
+            schema(json!({ "type": "object", "properties": {
+                "run_id": { "type": "string" },
+                "index": { "type": "integer", "description": "Which helper, from 0." },
+                "message": { "type": "string", "description": "What you want to tell it, with everything it needs to act on it." }
+            }, "required": ["run_id", "index", "message"] })),
+        )
+        .with_title(crate::t!("core.subagents.tools.message"))
+        .with_annotations(annotations(false)),
+        Tool::new(
+            LIST,
+            "Lists the helpers you started in this conversation, newest first: their run_id and index, title, status (running, done, error or stopped), how many steps they took, what a running helper is doing right now, and the start of each report.",
+            schema(json!({ "type": "object", "properties": {
+                "status": { "type": "string", "enum": ["running", "finished", "all"], "description": "Default all." },
+                "limit": { "type": "integer", "description": "How many, 1 to 50. Default 20." }
+            } })),
+        )
+        .with_title(crate::t!("core.subagents.tools.list"))
+        .with_annotations(annotations(true)),
+        Tool::new(
+            STATUS,
+            "Shows where helpers stand right now without waiting: for each one its status, steps, the tool it is using, its latest actions and what it last wrote, and the full report once it has finished. Give run_id, and index for just one of them.",
+            schema(json!({ "type": "object", "properties": {
+                "run_id": { "type": "string" },
+                "index": { "type": "integer", "description": "Which helper, from 0; leave out for all of them." }
+            }, "required": ["run_id"] })),
+        )
+        .with_title(crate::t!("core.subagents.tools.status"))
+        .with_annotations(annotations(true)),
     ]
 }
 
@@ -137,8 +171,11 @@ pub fn transcript(conn: &Connection, run_id: &str, index: usize) -> AppResult<Op
     Ok(row.map(|(helper, raw)| Transcript { helper, blocks: serde_json::from_str(&raw).unwrap_or_else(|_| json!([])) }))
 }
 
-fn take_delivery(conn: &Connection, run_id: &str) -> AppResult<bool> {
-    Ok(conn.execute("UPDATE agent_helper_runs SET delivered = 1 WHERE run_id = ?1 AND delivered = 0", params![run_id])? > 0)
+fn take_delivery(conn: &Connection, run_id: &str) -> AppResult<Vec<usize>> {
+    let mut stmt = conn.prepare("SELECT idx FROM agent_helper_runs WHERE run_id = ?1 AND delivered = 0")?;
+    let claimed: Vec<usize> = stmt.query_map(params![run_id], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?.into_iter().map(|i| i as usize).collect();
+    conn.execute("UPDATE agent_helper_runs SET delivered = 1 WHERE run_id = ?1 AND delivered = 0", params![run_id])?;
+    Ok(claimed)
 }
 
 struct Live {
@@ -148,7 +185,7 @@ struct Live {
     index: usize,
     stopped: CancellationToken,
     attempt: Mutex<CancellationToken>,
-    steer: Mutex<Vec<String>>,
+    steer: Mutex<Vec<(String, bool)>>,
 }
 
 fn live() -> &'static Mutex<HashMap<String, Arc<Live>>> {
@@ -195,15 +232,78 @@ pub fn stop_all() {
     }
 }
 
-pub fn message(run_id: &str, index: usize, text: &str) -> bool {
-    let text = text.trim();
+fn steer(run_id: &str, index: usize, text: &str, from_clone: bool) -> bool {
     let Some(helper) = find(run_id, Some(index)).into_iter().next() else { return false };
-    if text.is_empty() || helper.stopped.is_cancelled() {
+    if helper.stopped.is_cancelled() {
         return false;
     }
-    lock(&helper.steer).push(text.chars().take(4000).collect());
+    lock(&helper.steer).push((text.to_string(), from_clone));
     lock(&helper.attempt).cancel();
     true
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Sent {
+    Running,
+    Resumed,
+}
+
+pub fn message(app: &AppHandle, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool) -> AppResult<Sent> {
+    let text: String = text.trim().chars().take(8000).collect();
+    if text.is_empty() {
+        return Err(crate::error::AppError::Validation(crate::t!("core.subagents.empty_message")));
+    }
+    if steer(run_id, index, &text, from_clone) {
+        return Ok(Sent::Running);
+    }
+    let session = resume(app, data, run_id, index, &text, from_clone)?;
+    let (app, data, run) = (app.clone(), Arc::clone(data), run_id.to_string());
+    tauri::async_runtime::spawn(async move {
+        loop {
+            let running = data.conn().ok().and_then(|c| of_run(&c, &run).ok()).is_some_and(|v| v.iter().any(|h| h.status == "running"));
+            if !running {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(800)).await;
+        }
+        deliver(app, data, session, run).await;
+    });
+    Ok(Sent::Resumed)
+}
+
+fn resume(app: &AppHandle, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool) -> AppResult<String> {
+    let not_found = || crate::error::AppError::Validation(crate::t!("core.subagents.not_found"));
+    let (view, blocks, engine) = {
+        let conn = data.conn()?;
+        let row = conn
+            .query_row(&format!("SELECT {COLUMNS}, blocks, engine FROM agent_helper_runs WHERE run_id = ?1 AND idx = ?2"), params![run_id, index as i64], |r| Ok((map(r)?, r.get::<_, String>(11)?, r.get::<_, Option<String>>(12)?)))
+            .optional()?
+            .ok_or_else(not_found)?;
+        if row.0.status == "running" || find(run_id, Some(index)).iter().any(|l| !l.stopped.is_cancelled()) {
+            return Err(crate::error::AppError::Validation(crate::t!("core.subagents.still_running")));
+        }
+        conn.execute("UPDATE agent_helper_runs SET status = 'running', delivered = 0, finished_at = NULL, tool = NULL WHERE run_id = ?1 AND idx = ?2", params![run_id, index as i64])?;
+        row
+    };
+    let helper = Arc::new(Live { title: view.title.clone(), session: view.session_id.clone(), run_id: run_id.to_string(), index, stopped: CancellationToken::new(), attempt: Mutex::new(CancellationToken::new()), steer: Mutex::new(Vec::new()) });
+    let lane = lane_of(run_id, index);
+    lock(live()).insert(lane.clone(), Arc::clone(&helper));
+    let mut steps = Steps { blocks: serde_json::from_str::<Vec<Value>>(&blocks).unwrap_or_default(), count: view.steps, tool: None, last_text: view.report.clone().unwrap_or_default() };
+    steps.note(text, from_clone);
+    let first = crate::t!("ai.agent.subagent", title = view.title, prompt = view.prompt);
+    let history = vec![("user".to_string(), first), ("assistant".to_string(), view.report.clone().unwrap_or_default())];
+    let key = if from_clone { "ai.agent.followup_clone" } else { "ai.agent.followup" };
+    let input = TurnInput { text: crate::i18n::tf(key, &[("text", &text as &dyn std::fmt::Display)]), images: Vec::new(), history: None };
+    save(data, &helper, "running", &steps, None, None);
+    emit(app, data, &helper);
+    let start = Start { input, parent: engine, history, steps };
+    let (app, data, session) = (app.clone(), Arc::clone(data), view.session_id.clone());
+    tokio::spawn(async move {
+        run_one(app, data, helper, start).await;
+        lock(live()).remove(&lane);
+    });
+    Ok(session)
 }
 
 fn short_name(name: &str) -> String {
@@ -242,8 +342,8 @@ impl Steps {
         }
     }
 
-    fn note(&mut self, text: &str) {
-        self.blocks.push(json!({ "type": "steer", "text": text }));
+    fn note(&mut self, text: &str, from_clone: bool) {
+        self.blocks.push(json!({ "type": "steer", "text": text, "from": if from_clone { "clone" } else { "person" } }));
     }
 }
 
@@ -267,10 +367,27 @@ struct Outcome {
     ok: bool,
 }
 
-async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, prompt: String) -> Outcome {
+struct Start {
+    input: TurnInput,
+    parent: Option<String>,
+    history: Vec<(String, String)>,
+    steps: Steps,
+}
+
+fn remember_engine(data: &UserData, helper: &Live, session: Option<&str>) {
+    if let (Some(session), Ok(conn)) = (session, data.conn()) {
+        let _ = conn.execute("UPDATE agent_helper_runs SET engine = ?3 WHERE run_id = ?1 AND idx = ?2", params![helper.run_id, helper.index as i64, session]);
+    }
+}
+
+fn steering_text(items: &[(String, bool)]) -> String {
+    items.iter().map(|(text, from_clone)| crate::i18n::tf(if *from_clone { "ai.agent.steer_clone" } else { "ai.agent.steer" }, &[("text", text as &dyn std::fmt::Display)])).collect::<Vec<_>>().join("\n\n")
+}
+
+async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, start: Start) -> Outcome {
     let state = app.state::<AppState>();
     let lane = lane_of(&helper.run_id, helper.index);
-    let mut steps = Steps::default();
+    let Start { input: first, parent: resumed_from, history: earlier, mut steps } = start;
     let finish = |steps: &Steps, ok: bool, report: String, status: &str| {
         save(&data, &helper, status, steps, Some(&report), Some(crate::commands::now_ms()));
         emit(&app, &data, &helper);
@@ -293,10 +410,13 @@ async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, prompt:
     let dir = crate::chat::chat_dir(&data);
     let workdir = crate::chat::turn_dir(&data);
     let prompt_path = dir.join(format!("system-agent-{}-{}.md", helper.run_id, helper.index));
-    let mut input = TurnInput { text: crate::t!("ai.agent.subagent", title = helper.title, prompt = prompt), images: Vec::new(), history: None };
-    let mut history: Vec<(String, String)> = Vec::new();
-    let mut parent: Option<String> = None;
     let api = matches!(backend, crate::chat::Backend::Api { .. });
+    let mut input = first;
+    let mut history: Vec<(String, String)> = earlier;
+    let mut parent: Option<String> = if api { None } else { resumed_from };
+    if !api && parent.is_none() && !history.is_empty() {
+        input.history = crate::chat::engine::render_history(&history);
+    }
     let outcome = loop {
         let attempt = CancellationToken::new();
         *lock(&helper.attempt) = attempt.clone();
@@ -314,13 +434,24 @@ async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, prompt:
                 emit(&app, &data, &helper);
             }
         };
-        let outcome = crate::chat::run_backend(&backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
-        let steering: Vec<String> = std::mem::take(&mut *lock(&helper.steer));
+        let outcome = crate::chat::run_backend(&backend, &rc, parent.clone(), input.clone(), if api { history.clone() } else { Vec::new() }, &mut on_event).await;
+        if !api {
+            remember_engine(&data, &helper, outcome.session.as_deref());
+        }
+        let steering: Vec<(String, bool)> = std::mem::take(&mut *lock(&helper.steer));
         if helper.stopped.is_cancelled() || steering.is_empty() {
+            if api && outcome.ok {
+                history.push(("user".into(), asked));
+                if !steps.last_text.is_empty() {
+                    history.push(("assistant".into(), steps.last_text.clone()));
+                }
+            }
             break Some(outcome);
         }
-        let joined = steering.join("\n\n");
-        steps.note(&joined);
+        for (text, from_clone) in &steering {
+            steps.note(text, *from_clone);
+        }
+        let joined = steering_text(&steering);
         save(&data, &helper, "running", &steps, None, None);
         emit(&app, &data, &helper);
         if api || outcome.session.is_none() {
@@ -332,7 +463,7 @@ async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, prompt:
         } else {
             parent = outcome.session.clone();
         }
-        input = TurnInput { text: crate::t!("ai.agent.steer", text = joined), images: Vec::new(), history: if parent.is_none() && !api { crate::chat::engine::render_history(&history) } else { None } };
+        input = TurnInput { text: joined, images: Vec::new(), history: if parent.is_none() && !api { crate::chat::engine::render_history(&history) } else { None } };
     };
     let _ = std::fs::remove_file(&prompt_path);
     state.tools.end_lane(&helper.session, &lane);
@@ -375,12 +506,15 @@ async fn deliver(app: AppHandle, data: Arc<UserData>, session: String, run_id: S
         }
         tokio::time::sleep(Duration::from_millis(800)).await;
     }
-    let claimed = {
+    let views = {
         let Ok(conn) = data.conn() else { return };
         let views = of_run(&conn, &run_id).unwrap_or_default();
-        take_delivery(&conn, &run_id).unwrap_or(false).then_some(views)
+        let claimed = take_delivery(&conn, &run_id).unwrap_or_default();
+        views.into_iter().filter(|h| claimed.contains(&h.index)).collect::<Vec<_>>()
     };
-    let Some(views) = claimed else { return };
+    if views.is_empty() {
+        return;
+    }
     let Some(state) = app.try_state::<AppState>() else { return };
     let titles: Vec<String> = views.iter().map(|h| h.title.clone()).collect();
     let body = views
@@ -425,8 +559,9 @@ fn start(app: &AppHandle, data: &Arc<UserData>, session: &str, tasks: Vec<(Strin
         lock(live()).insert(lane.clone(), Arc::clone(&helper));
         emit(app, data, &helper);
         let (app, data) = (app.clone(), Arc::clone(data));
+        let start = Start { input: TurnInput { text: crate::t!("ai.agent.subagent", title = helper.title, prompt = prompt), images: Vec::new(), history: None }, parent: None, history: Vec::new(), steps: Steps::default() };
         handles.push(tokio::spawn(async move {
-            let outcome = run_one(app, data, helper, prompt).await;
+            let outcome = run_one(app, data, helper, start).await;
             lock(live()).remove(&lane);
             outcome
         }));
@@ -466,6 +601,67 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
             }
             let body = json!({ "run_id": run_id, "done": done, "reports": reports_json(&views) }).to_string();
             CallToolResult::success(vec![Content::text(body)])
+        }
+        MESSAGE => {
+            let run_id = args.get("run_id").and_then(Value::as_str).unwrap_or("").trim().to_string();
+            let Some(views) = owned(&run_id) else { return fail(format!("No helpers with run_id {run_id} in this conversation.")) };
+            let Some(index) = args.get("index").and_then(Value::as_u64).map(|i| i as usize).filter(|i| views.iter().any(|h| h.index == *i)) else {
+                return fail(format!("index must be one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
+            };
+            let text = args.get("message").and_then(Value::as_str).unwrap_or("");
+            match message(app, ctx.data, &run_id, index, text, true) {
+                Ok(Sent::Running) => CallToolResult::success(vec![Content::text(json!({ "run_id": run_id, "index": index, "sent": "running", "note": "The helper got your message while working and carries on with it in mind." }).to_string())]),
+                Ok(Sent::Resumed) => CallToolResult::success(vec![Content::text(json!({ "run_id": run_id, "index": index, "sent": "resumed", "note": "The helper picked up again from where it left off. Its new report will arrive in this conversation when it finishes; call agent_wait if you need it before you answer." }).to_string())]),
+                Err(e) => fail(e.to_string()),
+            }
+        }
+        LIST => {
+            let wanted = args.get("status").and_then(Value::as_str).unwrap_or("all");
+            let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20).clamp(1, 50) as usize;
+            let views = ctx.data.conn().ok().and_then(|c| of_session(&c, session).ok()).unwrap_or_default();
+            let helpers: Vec<Value> = views
+                .into_iter()
+                .filter(|h| match wanted {
+                    "running" => h.status == "running",
+                    "finished" => h.status != "running",
+                    _ => true,
+                })
+                .take(limit)
+                .map(|h| {
+                    let (preview, _) = crate::tools::text::clip(h.report.as_deref().unwrap_or("").trim(), 300);
+                    json!({ "run_id": h.run_id, "index": h.index, "title": h.title, "status": h.status, "steps": h.steps, "doing": h.tool, "started": crate::chat::iso_time(h.started_at), "finished": h.finished_at.map(crate::chat::iso_time), "report_start": (!preview.is_empty()).then_some(preview) })
+                })
+                .collect();
+            let note = if helpers.is_empty() { "You haven't started any helpers in this conversation." } else { "Use agent_status for one run's details and full reports, agent_message to talk to a helper." };
+            CallToolResult::success(vec![Content::text(json!({ "count": helpers.len(), "helpers": helpers, "note": note }).to_string())])
+        }
+        STATUS => {
+            let run_id = args.get("run_id").and_then(Value::as_str).unwrap_or("").trim().to_string();
+            let Some(views) = owned(&run_id) else { return fail(format!("No helpers with run_id {run_id} in this conversation.")) };
+            let index = args.get("index").and_then(Value::as_u64).map(|i| i as usize);
+            let now = crate::commands::now_ms();
+            let details: Vec<Value> = views
+                .iter()
+                .filter(|h| index.is_none_or(|i| h.index == i))
+                .map(|h| {
+                    let blocks = ctx.data.conn().ok().and_then(|c| transcript(&c, &h.run_id, h.index).ok().flatten()).map(|t| t.blocks).unwrap_or_else(|| json!([]));
+                    let list = blocks.as_array().cloned().unwrap_or_default();
+                    let recent: Vec<Value> = list.iter().filter(|b| b["type"] == "tool").rev().take(6).map(|b| json!({ "tool": b["name"], "status": b["status"], "input": b["input"] })).collect::<Vec<_>>().into_iter().rev().collect();
+                    let latest = list.iter().rev().find(|b| b["type"] == "text").and_then(|b| b["text"].as_str()).map(|t| crate::tools::text::clip(t.trim(), 1500).0);
+                    let finished = h.status != "running";
+                    json!({
+                        "index": h.index, "title": h.title, "status": h.status, "steps": h.steps, "doing": h.tool,
+                        "seconds": (h.finished_at.unwrap_or(now) - h.started_at) / 1000,
+                        "recent_actions": recent,
+                        "latest_text": if finished { None } else { latest },
+                        "report": if finished { h.report.clone() } else { None },
+                    })
+                })
+                .collect();
+            if details.is_empty() {
+                return fail(format!("index must be one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
+            }
+            CallToolResult::success(vec![Content::text(json!({ "run_id": run_id, "helpers": details }).to_string())])
         }
         STOP => {
             let run_id = args.get("run_id").and_then(Value::as_str).unwrap_or("").trim().to_string();
@@ -549,16 +745,37 @@ mod tests {
     }
 
     #[test]
+    fn a_resumed_helper_is_delivered_alone_and_earlier_reports_are_not_sent_twice() {
+        let root = std::env::temp_dir().join(format!("bs-helpers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let conn = data.conn().unwrap();
+        let session = crate::chat::store::create_session(&conn, "x", 1).unwrap().id;
+        for idx in 0..3 {
+            conn.execute("INSERT INTO agent_helper_runs (run_id, idx, session_id, title, prompt, status, started_at) VALUES ('r', ?1, ?2, 't', 'p', 'done', 1)", rusqlite::params![idx, session]).unwrap();
+        }
+        assert_eq!(super::take_delivery(&conn, "r").unwrap(), vec![0, 1, 2]);
+        assert!(super::take_delivery(&conn, "r").unwrap().is_empty(), "reports go out once");
+        conn.execute("UPDATE agent_helper_runs SET delivered = 0 WHERE idx = 1", []).unwrap();
+        assert_eq!(super::take_delivery(&conn, "r").unwrap(), vec![1], "only the helper that was picked up again reports");
+        let text = super::steering_text(&[("<<one>>".into(), true), ("<<two>>".into(), false)]);
+        assert!(text.find("<<one>>").zip(text.find("<<two>>")).is_some_and(|(a, b)| a < b), "every note reaches the helper, in order");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn steering_a_helper_records_the_message_and_restarts_only_the_current_attempt() {
         let mut steps = super::Steps::default();
         steps.apply(crate::chat::TurnEvent::ToolUse { id: "1".into(), name: "mcp__tools__web_search".into(), input: serde_json::json!({ "query": "x" }) });
         steps.apply(crate::chat::TurnEvent::ToolResult { id: "1".into(), text: "ok".into(), is_error: false });
         steps.apply(crate::chat::TurnEvent::TextBlock("Buldum.".into()));
-        steps.note("Sadece 2026'ya bak");
+        steps.note("Sadece 2026'ya bak", true);
         assert_eq!(steps.count, 1);
         assert_eq!(steps.blocks[0]["name"], "web_search");
         assert_eq!(steps.blocks[0]["status"], "done");
-        assert_eq!(steps.blocks[2]["type"], "steer");
+        assert_eq!((steps.blocks[2]["type"].as_str(), steps.blocks[2]["from"].as_str()), (Some("steer"), Some("clone")), "a note from the clone is told apart from one by the person");
         assert_eq!(steps.last_text, "Buldum.");
     }
 }

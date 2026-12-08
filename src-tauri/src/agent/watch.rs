@@ -1,0 +1,335 @@
+use std::collections::HashMap;
+use std::path::Path;
+use std::process::Stdio;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use futures_util::StreamExt;
+use process_wrap::tokio::{ChildWrapper, CommandWrap};
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter, Manager};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio_util::sync::CancellationToken;
+
+use crate::state::AppState;
+use crate::user_data::UserData;
+
+pub const MIN_GAP: Duration = Duration::from_secs(60);
+const EVENT_CHARS: usize = 20_000;
+const LINE_CHARS: usize = 2_000;
+
+pub fn spec(args: &Value) -> Result<Value, String> {
+    let command = args.get("command").and_then(Value::as_str).map(str::trim).filter(|c| !c.is_empty());
+    let url = args.get("url").and_then(Value::as_str).map(str::trim).filter(|u| !u.is_empty());
+    match (command, url) {
+        (Some(command), None) => Ok(json!({ "command": command })),
+        (None, Some(url)) if url.starts_with("ws://") || url.starts_with("wss://") => Ok(json!({ "url": url })),
+        (None, Some(_)) => Err("url must be a WebSocket address starting with ws:// or wss://.".into()),
+        _ => Err("A watch needs exactly one of command (a shell command or script whose every output line is an event) or url (a WebSocket address whose every message is an event).".into()),
+    }
+}
+
+#[derive(Default)]
+struct Pending {
+    lines: std::collections::VecDeque<String>,
+    bytes: usize,
+    dropped: usize,
+}
+
+impl Pending {
+    fn push(&mut self, line: String) {
+        let line: String = line.chars().take(LINE_CHARS).collect();
+        if line.trim().is_empty() {
+            return;
+        }
+        self.bytes += line.len() + 1;
+        self.lines.push_back(line);
+        while self.bytes > EVENT_CHARS && self.lines.len() > 1 {
+            if let Some(old) = self.lines.pop_front() {
+                self.bytes -= old.len() + 1;
+                self.dropped += 1;
+            }
+        }
+    }
+
+    fn take(&mut self) -> Option<(Vec<String>, usize)> {
+        if self.lines.is_empty() {
+            return None;
+        }
+        self.bytes = 0;
+        Some((std::mem::take(&mut self.lines).into(), std::mem::take(&mut self.dropped)))
+    }
+}
+
+fn event_text(lines: &[String], dropped: usize) -> String {
+    let body = lines.join("\n");
+    if dropped == 0 {
+        crate::t!("ai.triggers.watch_event", lines = body)
+    } else {
+        crate::t!("ai.triggers.watch_event_more", lines = body, dropped = dropped)
+    }
+}
+
+#[derive(Default)]
+pub struct Watches {
+    running: Mutex<HashMap<String, (Value, CancellationToken)>>,
+}
+
+impl Watches {
+    pub fn reset(&self) {
+        for (_, (_, token)) in crate::state::lock(&self.running).drain() {
+            token.cancel();
+        }
+    }
+
+    pub fn sync(&self, app: &AppHandle, data: &Arc<UserData>, wanted: HashMap<String, Value>) {
+        let mut running = crate::state::lock(&self.running);
+        running.retain(|id, (spec, token)| {
+            let keep = wanted.get(id) == Some(spec);
+            if !keep {
+                token.cancel();
+            }
+            keep
+        });
+        for (id, spec) in wanted {
+            if running.contains_key(&id) {
+                continue;
+            }
+            let token = CancellationToken::new();
+            running.insert(id.clone(), (spec.clone(), token.clone()));
+            let (app, data) = (app.clone(), Arc::clone(data));
+            tauri::async_runtime::spawn(async move {
+                run(app, data, id, spec, token).await;
+            });
+        }
+    }
+
+    fn finished(&self, id: &str) {
+        crate::state::lock(&self.running).remove(id);
+    }
+}
+
+async fn run(app: AppHandle, data: Arc<UserData>, id: String, spec: Value, token: CancellationToken) {
+    let pending = Arc::new(Mutex::new(Pending::default()));
+    let arrived = Arc::new(tokio::sync::Notify::new());
+    let flusher = {
+        let (app, data, id, pending, arrived, token) = (app.clone(), Arc::clone(&data), id.clone(), Arc::clone(&pending), Arc::clone(&arrived), token.clone());
+        tauri::async_runtime::spawn(async move {
+            let mut last: Option<Instant> = None;
+            loop {
+                tokio::select! {
+                    _ = arrived.notified() => {}
+                    _ = token.cancelled() => return,
+                }
+                if let Some(at) = last {
+                    let wait = MIN_GAP.saturating_sub(at.elapsed());
+                    tokio::select! {
+                        _ = tokio::time::sleep(wait) => {}
+                        _ = token.cancelled() => return,
+                    }
+                }
+                let Some((lines, dropped)) = crate::state::lock(&pending).take() else { continue };
+                last = Some(Instant::now());
+                super::triggers::fire_when_free(&app, &data, &id, event_text(&lines, dropped), "watch").await;
+            }
+        })
+    };
+    let push = {
+        let (pending, arrived) = (Arc::clone(&pending), Arc::clone(&arrived));
+        move |line: String| {
+            crate::state::lock(&pending).push(line);
+            arrived.notify_one();
+        }
+    };
+    let ended = match (spec.get("command").and_then(Value::as_str), spec.get("url").and_then(Value::as_str)) {
+        (Some(command), _) => watch_command(&data, &id, command, &token, push).await,
+        (None, Some(url)) => watch_socket(url, &token, push).await,
+        _ => Some(crate::t!("ai.triggers.watch_failed", detail = "no source")),
+    };
+    flusher.abort();
+    if let Some(state) = app.try_state::<AppState>() {
+        state.triggers.watches.finished(&id);
+    }
+    let Some(note) = ended else { return };
+    let rest = crate::state::lock(&pending).take();
+    let text = match rest {
+        Some((lines, dropped)) => format!("{}\n\n{note}", event_text(&lines, dropped)),
+        None => note,
+    };
+    if let Ok(conn) = data.conn() {
+        let _ = super::triggers::end_watch(&conn, &id);
+    }
+    let _ = app.emit(super::triggers::CHANGED_EVENT, ());
+    super::triggers::fire_when_free(&app, &data, &id, text, "watch").await;
+}
+
+async fn watch_command(data: &UserData, id: &str, command: &str, token: &CancellationToken, push: impl Fn(String)) -> Option<String> {
+    let settings = crate::tools::computer::load(data).unwrap_or_default();
+    let shell = crate::tools::computer::shell::background(&settings);
+    let log_dir = crate::chat::chat_dir(data).join("watches");
+    let _ = std::fs::create_dir_all(&log_dir);
+    let log = log_dir.join(format!("{id}.log"));
+    let Ok(errors) = std::fs::File::create(&log) else { return Some(crate::t!("ai.triggers.watch_failed", detail = log.display())) };
+    let mut cmd = shell.command;
+    cmd.current_dir(&shell.workspace).env("TERM", "dumb").env("PAGER", "cat").env("NO_COLOR", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::from(errors));
+    let mut wrap = CommandWrap::from(cmd);
+    #[cfg(unix)]
+    wrap.wrap(process_wrap::tokio::ProcessGroup::leader());
+    #[cfg(windows)]
+    {
+        wrap.wrap(process_wrap::tokio::CreationFlags(0x0800_0000));
+        wrap.wrap(process_wrap::tokio::JobObject);
+    }
+    wrap.wrap(process_wrap::tokio::KillOnDrop);
+    let mut child: Box<dyn ChildWrapper> = match wrap.spawn() {
+        Ok(c) => c,
+        Err(e) => return Some(crate::t!("ai.triggers.watch_failed", detail = e)),
+    };
+    let pid = child.id();
+    if let Some(pid) = pid {
+        crate::procs::register(pid);
+    }
+    if let Some(mut stdin) = child.stdin().take() {
+        let _ = stdin.write_all(command.as_bytes()).await;
+        let _ = stdin.write_all(b"\n").await;
+        drop(stdin);
+    }
+    let Some(stdout) = child.stdout().take() else { return Some(crate::t!("ai.triggers.watch_failed", detail = "no output")) };
+    let mut lines = BufReader::new(stdout).lines();
+    let ended = loop {
+        tokio::select! {
+            line = lines.next_line() => match line {
+                Ok(Some(line)) => push(line),
+                Ok(None) | Err(_) => break true,
+            },
+            _ = token.cancelled() => break false,
+        }
+    };
+    let code = if ended { child.wait().await.ok().and_then(|s| s.code()) } else { None };
+    let _ = Box::into_pin(child.kill()).await;
+    if let Some(pid) = pid {
+        crate::procs::unregister(pid);
+    }
+    if !ended {
+        return None;
+    }
+    let errors = last_lines(&log, 20);
+    Some(crate::t!("ai.triggers.watch_ended", code = code.map(|c| c.to_string()).unwrap_or_else(|| "-".into()), errors = errors))
+}
+
+fn last_lines(path: &Path, count: usize) -> String {
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(count)..].join("\n")
+}
+
+async fn watch_socket(url: &str, token: &CancellationToken, push: impl Fn(String)) -> Option<String> {
+    crate::tools::remote::crypto();
+    let connected = tokio::select! {
+        c = tokio_tungstenite::connect_async(url) => c,
+        _ = token.cancelled() => return None,
+    };
+    let (mut stream, _) = match connected {
+        Ok(v) => v,
+        Err(e) => return Some(crate::t!("ai.triggers.watch_failed", detail = e)),
+    };
+    loop {
+        tokio::select! {
+            message = stream.next() => match message {
+                Some(Ok(tokio_tungstenite::tungstenite::Message::Text(text))) => push(text.to_string()),
+                Some(Ok(tokio_tungstenite::tungstenite::Message::Binary(bytes))) => push(format!("[binary message, {} bytes]", bytes.len())),
+                Some(Ok(tokio_tungstenite::tungstenite::Message::Close(frame))) => {
+                    let detail = frame.map(|f| format!("{} {}", u16::from(f.code), f.reason)).unwrap_or_default();
+                    return Some(crate::t!("ai.triggers.watch_closed", detail = detail));
+                }
+                Some(Ok(_)) => {}
+                Some(Err(e)) => return Some(crate::t!("ai.triggers.watch_closed", detail = e)),
+                None => return Some(crate::t!("ai.triggers.watch_closed", detail = "")),
+            },
+            _ = token.cancelled() => {
+                let _ = stream.close(None).await;
+                return None;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_command_watch_turns_each_line_into_an_event_and_reports_how_it_ended() {
+        let root = std::env::temp_dir().join(format!("bs-watch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let workspace = root.join("workspace");
+        let settings = crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), ..Default::default() };
+        crate::tools::computer::save(&data, &settings).unwrap();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let push = {
+            let seen = Arc::clone(&seen);
+            move |line: String| crate::state::lock(&seen).push(line)
+        };
+        let script = if cfg!(windows) { "1..3 | ForEach-Object { \"olay $_\" }; [Console]::Error.WriteLine('bitti'); exit 3" } else { "for i in 1 2 3; do echo \"olay $i\"; done; echo bitti >&2; exit 3" };
+        let ended = watch_command(&data, "w", script, &CancellationToken::new(), push).await.unwrap();
+        assert_eq!(*crate::state::lock(&seen), vec!["olay 1", "olay 2", "olay 3"]);
+        assert!(ended.contains('3') && ended.contains("bitti"), "the exit code and the error output reach the clone: {ended}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn a_socket_watch_turns_each_message_into_an_event_and_reports_the_close() {
+        use std::io::{BufRead, Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let mut reader = std::io::BufReader::new(socket.try_clone().unwrap());
+            let mut key = String::new();
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if let Some(v) = line.strip_prefix("Sec-WebSocket-Key:").or_else(|| line.strip_prefix("sec-websocket-key:")) {
+                    key = v.trim().to_string();
+                }
+                if line == "\r\n" {
+                    break;
+                }
+            }
+            let accept = tokio_tungstenite::tungstenite::handshake::derive_accept_key(key.as_bytes());
+            write!(socket, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n").unwrap();
+            for text in ["fiyat 100", "fiyat 90"] {
+                socket.write_all(&[0x81, text.len() as u8]).unwrap();
+                socket.write_all(text.as_bytes()).unwrap();
+            }
+            socket.write_all(&[0x88, 0x02, 0x03, 0xE8]).unwrap();
+            let mut rest = [0u8; 64];
+            let _ = socket.read(&mut rest);
+        });
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let push = {
+            let seen = Arc::clone(&seen);
+            move |line: String| crate::state::lock(&seen).push(line)
+        };
+        let ended = watch_socket(&format!("ws://127.0.0.1:{port}/akis"), &CancellationToken::new(), push).await.unwrap();
+        assert_eq!(*crate::state::lock(&seen), vec!["fiyat 100", "fiyat 90"]);
+        assert!(ended.contains("1000"), "the close reaches the clone: {ended}");
+    }
+
+    #[test]
+    fn a_watch_takes_exactly_one_source_and_keeps_the_newest_lines_when_flooded() {
+        assert!(spec(&json!({ "command": "tail -f x.log | grep --line-buffered ERROR" })).is_ok());
+        assert!(spec(&json!({ "url": "wss://events.example.com/stream" })).is_ok());
+        assert!(spec(&json!({ "url": "https://example.com" })).is_err() && spec(&json!({})).is_err());
+        assert!(spec(&json!({ "command": "x", "url": "wss://y" })).is_err());
+        let mut pending = Pending::default();
+        for i in 0..20_000 {
+            pending.push(format!("satır {i}"));
+        }
+        let (lines, dropped) = pending.take().unwrap();
+        assert!(lines.last().unwrap() == "satır 19999" && dropped > 0 && lines.len() + dropped == 20_000, "nothing is lost silently: the newest lines stay and the rest is counted");
+        assert!(pending.take().is_none());
+    }
+}

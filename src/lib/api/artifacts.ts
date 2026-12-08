@@ -1,6 +1,6 @@
 import { call, subscribe } from "./core";
 
-export type ArtifactKind = "document" | "code" | "html" | "svg";
+export type ArtifactKind = "document" | "code" | "html" | "svg" | "slides" | "sheet";
 
 export interface Artifact {
   id: string;
@@ -37,6 +37,16 @@ export interface ArtifactChange {
   sessionId: string | null;
 }
 
+export type SheetValue = { type: "empty" } | { type: "number"; value: number } | { type: "text"; value: string } | { type: "bool"; value: boolean } | { type: "error"; value: string };
+
+export type DeckBlock = { type: "bullet"; level: number; text: string } | { type: "para"; text: string } | { type: "code"; text: string };
+
+export interface DeckSlide {
+  title: string | null;
+  body: DeckBlock[];
+  notes: string;
+}
+
 export interface ArtifactFocus {
   id: string;
   version: number | null;
@@ -49,6 +59,10 @@ export const artifactApi = {
   artifactSave: (id: string, content: string) => call<ArtifactView>("artifact_save", { id, content }),
   artifactRestore: (id: string, version: number) => call<ArtifactView>("artifact_restore", { id, version }),
   artifactDelete: (id: string) => call<void>("artifact_delete", { id }),
-  artifactExport: (id: string, version?: number) => call<string | null>("artifact_export", { id, version: version ?? null }),
+  artifactExport: (id: string, version?: number, format?: string) => call<string | null>("artifact_export", { id, version: version ?? null, format: format ?? null }),
+  artifactFormats: (id: string) => call<string[]>("artifact_formats", { id }),
+  sheetEvaluate: (text: string) => call<SheetValue[][]>("sheet_evaluate", { text }),
+  sheetSetCell: (text: string, row: number, col: number, value: string) => call<string>("sheet_set_cell", { text, row, col, value }),
+  deckParse: (text: string) => call<DeckSlide[]>("deck_parse", { text }),
   onArtifactChanged: (handler: (change: ArtifactChange) => void) => subscribe<ArtifactChange>("artifact://changed", handler),
 };

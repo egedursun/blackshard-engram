@@ -81,6 +81,8 @@ pub fn run() {
             state.triggers.start(app.handle().clone());
             app.manage(state);
             external::watch(app.handle().clone());
+            #[cfg(debug_assertions)]
+            commands::account::dev_sign_in(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -256,6 +258,10 @@ pub fn run() {
             commands::artifacts::artifact_restore,
             commands::artifacts::artifact_delete,
             commands::artifacts::artifact_export,
+            commands::artifacts::artifact_formats,
+            commands::artifacts::sheet_evaluate,
+            commands::artifacts::deck_parse,
+            commands::artifacts::sheet_set_cell,
             commands::archive::archive_list,
             commands::archive::archive_item,
             commands::archive::archive_text,

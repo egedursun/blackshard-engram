@@ -100,7 +100,7 @@ fn sent_category(kind: Kind, name: &str) -> &'static str {
 
 fn made_category(kind: &str) -> &'static str {
     match kind {
-        "document" => "documents",
+        "document" | "slides" | "sheet" => "documents",
         "code" | "html" => "code",
         "svg" | "drawing" => "images",
         _ => "other",

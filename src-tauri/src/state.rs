@@ -242,6 +242,7 @@ impl Inner {
         if let Ok(conn) = data.conn() {
             let _ = crate::agent::artifacts::mirror_all(&data, &conn);
             let _ = crate::agent::drawings::sweep_orphan_files(&data, &conn);
+            let _ = crate::tools::computer::checkpoints::sweep_held(&data, &conn);
             let _ = crate::agent::sweep_orphan_files(&data, &conn);
         }
         let data = Arc::new(data);

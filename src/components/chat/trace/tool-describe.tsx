@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
+import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, FolderInput, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
@@ -174,6 +174,10 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       return { icon: <FilePen className="size-3.5" />, title: running ? L.fileEditing : done(L.fileEdited, fileName(block)) };
     case "file_insert":
       return { icon: <FilePen className="size-3.5" />, title: running ? L.fileAdding : done(L.fileAdded, fileName(block)) };
+    case "file_move":
+      return { icon: <FolderInput className="size-3.5" />, title: running ? L.fileMoving : done(L.fileMoved, fileName(block)) };
+    case "file_delete":
+      return { icon: <Trash2 className="size-3.5" />, title: running ? L.fileDeleting : done(L.fileDeleted, fileName(block)) };
     case "computer": {
       const action = (block.input as { action?: unknown } | null)?.action;
       const label = typeof action === "string" ? ((t.chat.computerLive.actions as Record<string, string>)[action] ?? action) : null;
@@ -191,6 +195,8 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       const name = (block.input as { name?: unknown } | null)?.name;
       return { icon: <AlarmClock className="size-3.5" />, title: running || typeof name !== "string" ? L.triggerCreating : failed ? L.failed(L.triggerCreating) : L.triggerCreated(name) };
     }
+    case "trigger_history":
+      return { icon: <AlarmClock className="size-3.5" />, title: running ? L.triggerHistoryReading : done(L.triggerHistoryRead) };
     case "trigger_list":
       return { icon: <AlarmClock className="size-3.5" />, title: running ? L.triggerListing : done(L.triggerListed) };
     case "trigger_delete":
@@ -208,12 +214,22 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       return { icon: <Users className="size-3.5" />, title: running ? L.helpersWaiting : done(L.helpersWaited) };
     case "agent_stop":
       return { icon: <Users className="size-3.5" />, title: running ? L.helpersStopping : done(L.helpersStopped) };
+    case "agent_message": {
+      const sent = resultField(block, ["sent"]);
+      return { icon: <Users className="size-3.5" />, title: running ? L.helperMessaging : failed ? L.failed(L.helperMessaging) : sent === "resumed" ? L.helperResumed : L.helperMessaged };
+    }
+    case "agent_list":
+      return { icon: <Users className="size-3.5" />, title: running ? L.helpersListing : done(L.helpersListed) };
+    case "agent_status":
+      return { icon: <Users className="size-3.5" />, title: running ? L.helpersChecking : done(L.helpersChecked) };
     case "trigger_update": {
       const name = resultField(block, ["trigger", "name"]);
       return { icon: <AlarmClock className="size-3.5" />, title: running ? L.triggerUpdating : done(L.triggerUpdated, typeof name === "string" ? name : null) };
     }
     case "reach_out":
       return { icon: <Send className="size-3.5" />, title: running ? L.reaching : done(L.reached) };
+    case "reach_out_list":
+      return { icon: <Send className="size-3.5" />, title: running ? L.sentListing : done(L.sentListed) };
     case "proactive_update":
       return { icon: <AlarmClock className="size-3.5" />, title: running ? L.proactiveUpdating : done(L.proactiveUpdated) };
     case "ask_user":

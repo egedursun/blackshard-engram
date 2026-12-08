@@ -979,6 +979,78 @@ const MIGRATIONS: &[(i64, &str)] = &[
     );
     ",
 ),
+(
+    34,
+    "
+    ALTER TABLE agent_file_checkpoints ADD COLUMN moved_to TEXT;
+    CREATE TABLE agent_triggers_v2 (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        name        TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+        kind        TEXT    NOT NULL CHECK (kind IN ('at', 'cron', 'webhook', 'folder', 'watch')),
+        spec        TEXT    NOT NULL,
+        prompt      TEXT    NOT NULL CHECK (length(prompt) >= 1),
+        enabled     INTEGER NOT NULL DEFAULT 1,
+        token       TEXT    NOT NULL,
+        session_id  TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker     TEXT,
+        speaker_key TEXT,
+        next_run_at INTEGER,
+        last_run_at INTEGER,
+        last_status TEXT    CHECK (last_status IS NULL OR last_status IN ('running', 'done', 'error', 'skipped', 'ended')),
+        last_error  TEXT,
+        runs        INTEGER NOT NULL DEFAULT 0,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    INSERT INTO agent_triggers_v2 SELECT id, name, kind, spec, prompt, enabled, token, session_id, speaker, speaker_key, next_run_at, last_run_at, last_status, last_error, runs, created_at, updated_at FROM agent_triggers;
+    CREATE TABLE agent_trigger_runs_v2 (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        trigger_id  TEXT    NOT NULL REFERENCES agent_triggers(id) ON DELETE CASCADE,
+        reason      TEXT    NOT NULL CHECK (reason IN ('schedule', 'missed', 'manual', 'webhook', 'folder', 'watch')),
+        status      TEXT    NOT NULL CHECK (status IN ('running', 'done', 'error', 'skipped')),
+        error       TEXT,
+        session_id  TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        due_at      INTEGER,
+        started_at  INTEGER NOT NULL,
+        finished_at INTEGER,
+        event       TEXT
+    );
+    INSERT INTO agent_trigger_runs_v2 (id, trigger_id, reason, status, error, session_id, due_at, started_at, finished_at) SELECT id, trigger_id, reason, status, error, session_id, due_at, started_at, finished_at FROM agent_trigger_runs;
+    DROP TABLE agent_trigger_runs;
+    DROP TABLE agent_triggers;
+    ALTER TABLE agent_triggers_v2 RENAME TO agent_triggers;
+    ALTER TABLE agent_trigger_runs_v2 RENAME TO agent_trigger_runs;
+    CREATE INDEX idx_agent_triggers_next ON agent_triggers(enabled, next_run_at);
+    CREATE INDEX idx_agent_trigger_runs ON agent_trigger_runs(trigger_id, started_at);
+    ",
+),
+(
+    35,
+    "
+    CREATE TABLE artifacts_v2 (
+        id           TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        session_id   TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker      TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key  TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source       TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp')),
+        kind         TEXT    NOT NULL CHECK (kind IN ('document', 'code', 'html', 'svg', 'slides', 'sheet')),
+        language     TEXT    CHECK (language IS NULL OR length(language) BETWEEN 1 AND 40),
+        title        TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+        version      INTEGER NOT NULL CHECK (version >= 1),
+        chars        INTEGER NOT NULL DEFAULT 0 CHECK (chars >= 0),
+        lines        INTEGER NOT NULL DEFAULT 0 CHECK (lines >= 0),
+        created_at   INTEGER NOT NULL,
+        updated_at   INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    INSERT INTO artifacts_v2 SELECT id, session_id, speaker, speaker_key, source, kind, language, title, version, chars, lines, created_at, updated_at FROM artifacts;
+    DROP TABLE artifacts;
+    ALTER TABLE artifacts_v2 RENAME TO artifacts;
+    CREATE INDEX idx_artifacts_updated ON artifacts(updated_at);
+    CREATE INDEX idx_artifacts_session ON artifacts(session_id);
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)

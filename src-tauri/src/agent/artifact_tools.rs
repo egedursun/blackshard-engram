@@ -14,6 +14,7 @@ pub const VIEW: &str = "artifact_view";
 pub const REPLACE: &str = "artifact_str_replace";
 pub const INSERT: &str = "artifact_insert";
 pub const LIST: &str = "artifact_list";
+pub const EXPORT: &str = "artifact_export";
 
 fn schema(value: Value) -> Arc<JsonObject> {
     Arc::new(value.as_object().cloned().unwrap_or_default())
@@ -34,7 +35,7 @@ pub fn tools() -> Vec<Tool> {
             "Writes something substantial for the person that they will want to keep, reread or use: a letter, a story, a recipe, a list, a plan, a poem, a family tree, a timeline, a piece of code or a small page. Use it for self-contained pieces of more than about 15 lines and for any program or script the person asks for, not for ordinary answers or short examples inside an explanation. It opens beside the conversation for the person to read, edit and save. Pass id to replace the whole content of one you wrote before. A long piece can be written in parts: create it with the beginning, then add the rest with artifact_insert.",
             schema(json!({ "type": "object", "properties": {
                 "title": { "type": "string", "description": "A short name for it." },
-                "kind": { "type": "string", "enum": artifacts::KINDS, "description": "document: Markdown text (letters, stories, lists, recipes). code: source code. html: a styled page; scripts don't run. svg: a drawing." },
+                "kind": { "type": "string", "enum": artifacts::KINDS, "description": "document: Markdown text (letters, stories, lists, recipes). code: source code. html: a styled page; scripts don't run. svg: a drawing. slides: a presentation in Markdown; put a line with only --- between slides, start each slide with a # heading, use - bullets (indent two spaces for a sub-bullet), and put speaker notes after a line starting with Notes:. sheet: a spreadsheet as CSV, one row per line; a cell starting with = is a formula (A1 references, ranges like B2:B9, + - * / ^ & and comparisons, SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, MEDIAN, PRODUCT, ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, SQRT, IF, AND, OR, NOT, CONCAT, LEN, UPPER, LOWER, TRIM); separate function arguments with ; so the commas stay cell separators, and put any cell that contains a comma or a quote in double quotes. Use a first row of column names." },
                 "language": { "type": "string", "description": "Only for code: the language, e.g. python." },
                 "content": { "type": "string", "description": "The whole content." },
                 "id": { "type": "string", "description": "Only to rewrite one you wrote before entirely." }
@@ -86,6 +87,17 @@ pub fn tools() -> Vec<Tool> {
         )
         .with_title(crate::t!("core.artifacts.tools.list"))
         .with_annotations(annotations(true)),
+        Tool::new(
+            EXPORT,
+            "Saves one of the pieces you wrote as a file in your workspace folder, ready to hand over: a presentation as pptx (or md), a spreadsheet as xlsx with its formulas (or csv with the computed values), anything else in its own format. Returns the file's path, so you can attach it, move it with file_move or use it with your other tools. Rewinding the conversation to before this removes the file again.",
+            schema(json!({ "type": "object", "properties": {
+                "id": { "type": "string", "description": "id of the artifact." },
+                "format": { "type": "string", "enum": ["pptx", "xlsx", "csv", "md", "html", "svg", "txt"], "description": "pptx or md for slides, xlsx or csv for sheets; other kinds have one format and can leave it out." },
+                "name": { "type": "string", "description": "Optional file name without folders; the extension is added. Default: the title." }
+            }, "required": ["id"] })),
+        )
+        .with_title(crate::t!("core.artifacts.tools.export"))
+        .with_annotations(annotations(false)),
     ]
 }
 
@@ -177,6 +189,11 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                 Ok(view) if view.total == 0 => ok(json!({ "artifact": summary(&artifact), "lines": view.lines_label(), "text": "", "note": "It is empty; add text with artifact_insert at line 0." })),
                 Ok(view) => {
                     let mut result = json!({ "artifact": summary(&artifact), "lines": view.lines_label(), "text": view.text });
+                    if artifact.kind == "sheet" {
+                        if let Some(computed) = super::sheet::computed_note(&text) {
+                            result["computed"] = json!(computed);
+                        }
+                    }
                     if let Some(note) = view.cut_note() {
                         result["note"] = json!(note);
                     }
@@ -264,6 +281,40 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                     let hint = if results.is_empty() { "Nothing matched. Try other keywords, or list without a query." } else { "Read around a passage with artifact_view and the line number." };
                     ok(json!({ "query": query, "results": results, "hint": hint }))
                 }
+            }
+        }
+        EXPORT => {
+            let Some(id) = text_arg(args, "id") else { return fail("id is required.") };
+            let Some(session) = ctx.caller.session() else { return fail("Exporting needs a conversation in the app.") };
+            let loaded = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| {
+                let artifact = artifacts::get(&conn, &viewer, id).map_err(|e| e.to_string())?.ok_or_else(|| format!("No artifact with id {} exists for you. Find yours with artifact_list.", id.trim()))?;
+                let text = artifacts::content(&conn, &artifact.id, None).map_err(|e| e.to_string())?;
+                Ok((artifact, text))
+            });
+            let (artifact, content) = match loaded {
+                Ok(v) => v,
+                Err(e) => return fail(e),
+            };
+            let formats = artifacts::formats(&artifact);
+            let format = text_arg(args, "format").map(|f| f.trim().trim_start_matches('.').to_ascii_lowercase()).unwrap_or_else(|| formats[0].to_string());
+            let bytes = match artifacts::export_bytes(&artifact, &content, &format) {
+                Ok(b) => b,
+                Err(e) => return fail(e.to_string()),
+            };
+            let base = text_arg(args, "name").map(|n| n.rsplit(['/', '\\']).next().unwrap_or(n).trim_end_matches(&format!(".{format}")).to_string()).filter(|n| !n.trim().is_empty() && n != "." && n != "..").unwrap_or_else(|| artifacts::base_name(&artifact));
+            let settings = crate::tools::computer::load(ctx.data).unwrap_or_default();
+            let workspace = settings.workspace();
+            let path = workspace.join(format!("{base}.{format}"));
+            let written = (|| -> Result<(), String> {
+                std::fs::create_dir_all(&workspace).map_err(|e| e.to_string())?;
+                if let Ok(conn) = ctx.data.conn() {
+                    let _ = crate::tools::computer::checkpoints::save(&conn, session, &path, now);
+                }
+                std::fs::write(&path, &bytes).map_err(|e| e.to_string())
+            })();
+            match written {
+                Ok(()) => ok(json!({ "path": path, "format": format, "bytes": bytes.len() })),
+                Err(e) => fail(format!("{} couldn't be written: {e}", path.display())),
             }
         }
         _ => fail(format!("Unknown tool: {name}")),

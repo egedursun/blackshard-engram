@@ -1,10 +1,10 @@
-import { Code2, FileText, LayoutTemplate, Shapes, type LucideIcon } from "lucide-react";
+import { Code2, FileText, LayoutTemplate, Presentation, Shapes, Sheet, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { ArtifactKind } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const ICONS: Record<ArtifactKind, LucideIcon> = { document: FileText, code: Code2, html: LayoutTemplate, svg: Shapes };
+const ICONS: Record<ArtifactKind, LucideIcon> = { document: FileText, code: Code2, html: LayoutTemplate, svg: Shapes, slides: Presentation, sheet: Sheet };
 
 export function kindLabel(kind: ArtifactKind, language?: string | null): string {
   const label = (t.chat.artifacts.kinds as Record<string, string>)[kind] ?? kind;

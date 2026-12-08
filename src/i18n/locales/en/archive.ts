@@ -73,6 +73,8 @@ export const archive: Messages["archive"] = {
     code: "Code",
     html: "Page",
     svg: "Vector image",
+    slides: "Presentation",
+    sheet: "Spreadsheet",
     drawing: "Drawing",
   },
   detail: {

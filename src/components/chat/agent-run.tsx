@@ -59,7 +59,7 @@ function Step({ block }: { block: HelperBlock }) {
   if (block.type === "steer")
     return (
       <div className="ml-auto max-w-[85%] rounded-xl bg-brand-violet/10 px-3 py-2 text-[13px] leading-5 text-foreground ring-1 ring-inset ring-brand-violet/30">
-        <span className="mb-0.5 block text-[11px] font-medium text-brand-lavender">{L.yourNote}</span>
+        <span className="mb-0.5 block text-[11px] font-medium text-brand-lavender">{block.from === "clone" ? L.cloneNote : L.yourNote}</span>
         <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{block.text}</span>
       </div>
     );

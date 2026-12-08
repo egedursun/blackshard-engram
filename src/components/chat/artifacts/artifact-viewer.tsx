@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, History, Library, Loader2, MessageSquare, Pencil, RotateCcw, Trash2, X } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api, toBackendError, type ArtifactFocus, type ArtifactView } from "@/lib/api";
+import { api, toBackendError, type ArtifactFocus, type ArtifactKind, type ArtifactView } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,56 @@ import { ArtifactBody } from "./artifact-body";
 import { KindIcon, kindLabel } from "./artifact-meta";
 import { SelectionAsk } from "./selection-ask";
 import type { ArtifactPanel } from "./use-artifact-panel";
+
+const FORMATS: Partial<Record<ArtifactKind, string[]>> = { slides: ["pptx", "md"], sheet: ["xlsx", "csv"] };
+
+function ExportButton({ kind, onExport }: { kind: ArtifactKind; onExport: (format?: string) => void }) {
+  const L = t.chat.artifacts;
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const formats = FORMATS[kind];
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [open]);
+  if (!formats) {
+    return (
+      <IconButton label={L.download} onClick={() => onExport()}>
+        <Download className="size-3.5" />
+      </IconButton>
+    );
+  }
+  return (
+    <div ref={ref} className="relative">
+      <IconButton label={L.download} onClick={() => setOpen((v) => !v)}>
+        <Download className="size-3.5" />
+      </IconButton>
+      {open && (
+        <div role="menu" aria-label={L.download} className="absolute top-full right-0 z-30 mt-1 w-56 overflow-hidden rounded-lg bg-popover p-1 shadow-lg ring-1 ring-border" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+          {formats.map((format) => (
+            <button
+              key={format}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onExport(format);
+              }}
+              className="flex w-full cursor-pointer flex-col items-start rounded-md px-2.5 py-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent"
+            >
+              <span className="text-[12.5px] text-foreground">{L.formats[format as keyof typeof L.formats].title}</span>
+              <span className="text-[11px] text-muted-foreground">{L.formats[format as keyof typeof L.formats].note}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function ArtifactViewer({
   id,
@@ -182,7 +232,21 @@ export function ArtifactViewer({
   const shown = versions[position];
   const latest = view.version === artifact.version;
   const editing = draft !== null;
-  const visual = artifact.kind === "html" || artifact.kind === "svg";
+  const visual = artifact.kind === "html" || artifact.kind === "svg" || artifact.kind === "slides" || artifact.kind === "sheet";
+  const editCell =
+    latest && !changing && artifact.kind === "sheet"
+      ? async (row: number, col: number, value: string) => {
+          try {
+            const next = await api.sheetSetCell(view.content, row, col, value);
+            const saved = await api.artifactSave(id, next);
+            setView(saved);
+            shownRef.current = saved.version;
+            following.current = true;
+          } catch (err) {
+            setError(toBackendError(err).message);
+          }
+        }
+      : undefined;
   const meta = [kindLabel(artifact.kind, artifact.language), L.lines(view.content ? view.content.split("\n").length : 0), shown ? `${(L.ops as Record<string, string>)[shown.op] ?? shown.op} · ${formatRelative(shown.createdAt)}` : null].filter(Boolean).join(" · ");
   const step = (delta: number) => {
     const target = versions[position + delta];
@@ -238,17 +302,15 @@ export function ArtifactViewer({
               </IconButton>
             )}
             <CopyButton text={view.content} />
-            <IconButton
-              label={L.download}
-              onClick={() =>
+            <ExportButton
+              kind={artifact.kind}
+              onExport={(format) =>
                 void api
-                  .artifactExport(artifact.id, view.version)
+                  .artifactExport(artifact.id, view.version, format)
                   .then((path) => path && setNotice(L.downloaded(path)))
                   .catch((err) => setError(toBackendError(err).message))
               }
-            >
-              <Download className="size-3.5" />
-            </IconButton>
+            />
             <IconButton label={L.delete} onClick={() => setDeleting(true)}>
               <Trash2 className="size-3.5" />
             </IconButton>
@@ -332,7 +394,7 @@ export function ArtifactViewer({
       ) : (
         <div className={cn("min-h-0 flex-1 scrollbar-thin", artifact.kind === "html" && !source ? "flex flex-col overflow-hidden" : "overflow-auto")}>
           <div ref={bodyRef} className={cn("relative flex flex-col", artifact.kind === "html" && !source ? "min-h-0 flex-1" : "min-h-full")}>
-            <ArtifactBody kind={artifact.kind} language={artifact.language} text={view.content} source={source} title={artifact.title} />
+            <ArtifactBody kind={artifact.kind} language={artifact.language} text={view.content} source={source} title={artifact.title} onEditCell={editCell} />
             {latest && <SelectionAsk key={`${artifact.id}:${view.version}:${source}`} rootRef={bodyRef} name={name} disabledReason={askDisabledReason} onAsk={ask} />}
           </div>
         </div>

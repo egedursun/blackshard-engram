@@ -65,6 +65,7 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | `image://progress` | `DrawProgress` | Bir çizim yapılıyor: motorun yüklenmesi, çizimin adımları ve kaydedilmesi. |
 | `generation://changed` | `GenerationStatus` | Görsel üretimi açıldı, kapandı, kuruldu ya da kaldırıldı. |
 | `drawing://changed` | `DrawingChange` | Bir çizim yapıldı ya da silindi. |
+| `account://signed-in` | `Profile` | Yalnızca geliştirme sürümünde: uygulama `src-tauri/.dev-signin.json` ile kendiliğinden giriş yaptı. |
 | `anecdote://progress` | `{ memoryId, percent }` | Bir anekdotun ses kaydı yazıya dökülüyor. |
 | `vision://download-progress` | `DownloadProgress` | Fotoğraf analizi modelleri iniyor. |
 | `chat://session` | `ChatSession` | Bir sohbet oturumu oluşturuldu ya da adı değişti. |

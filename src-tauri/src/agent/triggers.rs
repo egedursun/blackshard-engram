@@ -21,9 +21,10 @@ pub const CREATE: &str = "trigger_create";
 pub const LIST: &str = "trigger_list";
 pub const DELETE: &str = "trigger_delete";
 pub const UPDATE: &str = "trigger_update";
+pub const HISTORY: &str = "trigger_history";
 const MISSED_DAYS: i64 = 7;
 const MISSED_MAX: usize = 50;
-pub const KINDS: [&str; 4] = ["at", "cron", "webhook", "folder"];
+pub const KINDS: [&str; 5] = ["at", "cron", "webhook", "folder", "watch"];
 const TICK: Duration = Duration::from_secs(15);
 const SETTLE: Duration = Duration::from_secs(3);
 const EVENT_CHARS: usize = 20_000;
@@ -113,6 +114,7 @@ pub fn spec_of(kind: &str, args: &Value, settings: Option<&crate::tools::compute
             }
             json!({ "folder": path })
         }
+        "watch" => super::watch::spec(args)?,
         _ => return Err(format!("kind must be one of {}.", KINDS.join(", "))),
     })
 }
@@ -203,6 +205,7 @@ pub fn update(conn: &Connection, id: &str, change: &Change<'_>, now: i64) -> App
 #[serde(rename_all = "camelCase")]
 pub struct Run {
     pub id: String,
+    pub event: Option<String>,
     pub reason: String,
     pub status: String,
     pub error: Option<String>,
@@ -213,15 +216,16 @@ pub struct Run {
 }
 
 pub fn runs(conn: &Connection, trigger: &str, limit: usize) -> AppResult<Vec<Run>> {
-    let mut stmt = conn.prepare("SELECT id, reason, status, error, session_id, due_at, started_at, finished_at FROM agent_trigger_runs WHERE trigger_id = ?1 ORDER BY started_at DESC, rowid DESC LIMIT ?2")?;
+    let mut stmt = conn.prepare("SELECT id, reason, status, error, session_id, due_at, started_at, finished_at, event FROM agent_trigger_runs WHERE trigger_id = ?1 ORDER BY started_at DESC, rowid DESC LIMIT ?2")?;
     let rows = stmt.query_map(params![trigger, limit as i64], |r| {
-        Ok(Run { id: r.get(0)?, reason: r.get(1)?, status: r.get(2)?, error: r.get(3)?, session_id: r.get(4)?, due_at: r.get(5)?, started_at: r.get(6)?, finished_at: r.get(7)? })
+        Ok(Run { id: r.get(0)?, reason: r.get(1)?, status: r.get(2)?, error: r.get(3)?, session_id: r.get(4)?, due_at: r.get(5)?, started_at: r.get(6)?, finished_at: r.get(7)?, event: r.get(8)? })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
 struct NewRun<'a> {
     trigger: &'a str,
+    event: Option<&'a str>,
     reason: &'a str,
     status: &'a str,
     error: Option<&'a str>,
@@ -230,12 +234,12 @@ struct NewRun<'a> {
 }
 
 fn record_run(conn: &Connection, run: NewRun<'_>, now: i64) -> AppResult<String> {
-    let NewRun { trigger, reason, status, error, session, due_at } = run;
+    let NewRun { trigger, event, reason, status, error, session, due_at } = run;
     let id = crate::chat::store::new_id();
     let finished = (status != "running").then_some(now);
     conn.execute(
-        "INSERT INTO agent_trigger_runs (id, trigger_id, reason, status, error, session_id, due_at, started_at, finished_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-        params![id, trigger, reason, status, error, session, due_at, now, finished],
+        "INSERT INTO agent_trigger_runs (id, trigger_id, reason, status, error, session_id, due_at, started_at, finished_at, event) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        params![id, trigger, reason, status, error, session, due_at, now, finished, event],
     )?;
     conn.execute("DELETE FROM agent_trigger_runs WHERE trigger_id = ?1 AND id NOT IN (SELECT id FROM agent_trigger_runs WHERE trigger_id = ?1 ORDER BY started_at DESC LIMIT 200)", params![trigger])?;
     Ok(id)
@@ -294,6 +298,7 @@ pub fn digest(conn: &Connection, viewer: &Viewer) -> AppResult<String> {
                 "cron" => t.spec.get("cron").and_then(Value::as_str).map(|c| format!("cron {c}")),
                 "at" => t.spec.get("at").and_then(Value::as_str).map(|a| format!("at {a}")),
                 "folder" => t.spec.get("folder").and_then(Value::as_str).map(|f| format!("folder {f}")),
+                "watch" => t.spec.get("command").or_else(|| t.spec.get("url")).and_then(Value::as_str).map(|w| format!("watch {}", w.chars().take(120).collect::<String>())),
                 _ => Some("web address".into()),
             }
             .unwrap_or_default();
@@ -312,6 +317,17 @@ fn due(conn: &Connection, now: i64) -> AppResult<Vec<Trigger>> {
     let mut stmt = conn.prepare(&format!("SELECT {COLUMNS} FROM agent_triggers WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ?1"))?;
     let rows = stmt.query_map(params![now], map)?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn watches(conn: &Connection) -> AppResult<Vec<Trigger>> {
+    let mut stmt = conn.prepare(&format!("SELECT {COLUMNS} FROM agent_triggers WHERE enabled = 1 AND kind = 'watch'"))?;
+    let rows = stmt.query_map([], map)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn end_watch(conn: &Connection, id: &str) -> AppResult<()> {
+    conn.execute("UPDATE agent_triggers SET enabled = 0, last_status = 'ended' WHERE id = ?1 AND kind = 'watch'", params![id])?;
+    Ok(())
 }
 
 fn folders(conn: &Connection) -> AppResult<Vec<Trigger>> {
@@ -346,21 +362,23 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             CREATE,
-            "Sets something up to run by itself later, when the person asks for it: once at a time (kind at), on a schedule (kind cron), when another program calls a web address (kind webhook), or when files appear or change in a folder (kind folder). When it fires you get the prompt in a conversation of its own, with the event details, and can use all your tools; the person is notified when you finish. It runs while BlackShard is open and the person is signed in; a run missed while it was closed happens once when it opens again. If you already set up a trigger for the same thing, change it with trigger_update instead of making another one.",
+            "Sets something up to run by itself later, when the person asks for it or when watching something is the right way to get a job done: once at a time (kind at), on a schedule (kind cron), when another program calls a web address (kind webhook), when files appear or change in a folder (kind folder), or whenever something you watch happens (kind watch). A watch runs a shell command or script in the background, in your workspace and with the same permissions as shell_run, and every line it prints is an event; or it listens to a WebSocket (url) and every message is an event. Filter inside the command so it prints only the lines worth acting on, including failures: tail -f app.log | grep --line-buffered -E 'ERROR|Traceback'; a loop that checks a web page, an API or a price every few minutes and prints a line only when it changes or crosses a limit (handle failed requests so one error doesn't end it); a loop that waits for a build or a job and prints its outcome, then exits. Events wake you at most once a minute, gathered together; when the command exits or the socket closes, you get its last lines and exit code and the watch ends. When it fires you get the prompt in a conversation of its own, with the event details, and can use all your tools; the person is notified when you finish. It runs while BlackShard is open and the person is signed in; watches start again when it opens, and a scheduled run missed while it was closed happens once when it opens again. If you already set up a trigger for the same thing, change it with trigger_update instead of making another one.",
             schema(json!({ "type": "object", "properties": {
                 "name": { "type": "string", "description": "A short name, such as Morning summary." },
                 "kind": { "type": "string", "enum": KINDS },
                 "prompt": { "type": "string", "description": "What to do each time, written to yourself in full; you won't see this conversation then." },
                 "at": { "type": "string", "description": "For at: local time, YYYY-MM-DD HH:MM." },
                 "cron": { "type": "string", "description": "For cron: five fields in local time, minute hour day month weekday, such as \"0 9 * * 1-5\" for 9:00 on weekdays." },
-                "folder": { "type": "string", "description": "For folder: the folder to watch; relative paths start in your workspace folder." }
+                "folder": { "type": "string", "description": "For folder: the folder to watch; relative paths start in your workspace folder." },
+                "command": { "type": "string", "description": "For watch: a shell command or script (bash, or PowerShell on Windows) that keeps running and prints one line per event, or exits when the thing it waited for happened. Flush every line (grep --line-buffered, awk fflush())." },
+                "url": { "type": "string", "description": "For watch, instead of command: a ws:// or wss:// address; every message it sends is an event." }
             }, "required": ["name", "kind", "prompt"] })),
         )
         .with_title(crate::t!("core.triggers.tools.create"))
         .with_annotations(annotations(false, false)),
         Tool::new(
             UPDATE,
-            "Changes one of your triggers when the person asks: its name, what to do (prompt), or when it runs (kind with at, cron or folder). Fields you leave out stay as they are. To stop it for a while, the person can pause it on the Tasks page; to stop it for good, use trigger_delete.",
+            "Changes one of your triggers: its name, what to do (prompt), or when it runs (kind with at, cron, folder, or command or url for a watch). Changing a watch's command or url, or a watch that has ended, starts it again. Fields you leave out stay as they are. To stop it for a while, the person can pause it on the Tasks page; to stop it for good, use trigger_delete.",
             schema(json!({ "type": "object", "properties": {
                 "id": { "type": "string", "description": "id of the trigger, from trigger_list." },
                 "name": { "type": "string" },
@@ -368,7 +386,9 @@ pub fn tools() -> Vec<Tool> {
                 "kind": { "type": "string", "enum": KINDS, "description": "Only when changing when it runs; give at, cron or folder with it." },
                 "at": { "type": "string", "description": "For at: local time, YYYY-MM-DD HH:MM." },
                 "cron": { "type": "string", "description": "For cron: minute hour day month weekday in local time." },
-                "folder": { "type": "string", "description": "For folder: the folder to watch." }
+                "folder": { "type": "string", "description": "For folder: the folder to watch." },
+                "command": { "type": "string", "description": "For watch: the new command." },
+                "url": { "type": "string", "description": "For watch: the new WebSocket address." }
             }, "required": ["id"] })),
         )
         .with_title(crate::t!("core.triggers.tools.update"))
@@ -376,6 +396,16 @@ pub fn tools() -> Vec<Tool> {
         Tool::new(LIST, "Lists the triggers you set up, with when each runs next and how its last run went.", schema(json!({ "type": "object", "properties": {} })))
             .with_title(crate::t!("core.triggers.tools.list"))
             .with_annotations(annotations(true, false)),
+        Tool::new(
+            HISTORY,
+            "Shows how one of your triggers ran, newest first: when, why (schedule, missed, webhook, folder, watch), how it went and the event it carried, such as the lines a watch printed or the files that changed.",
+            schema(json!({ "type": "object", "properties": {
+                "id": { "type": "string", "description": "id of the trigger, from trigger_list." },
+                "limit": { "type": "integer", "description": "How many runs, 1 to 50. Default 10." }
+            }, "required": ["id"] })),
+        )
+        .with_title(crate::t!("core.triggers.tools.history"))
+        .with_annotations(annotations(true, false)),
         Tool::new(DELETE, "Removes one of your triggers so it no longer runs.", schema(json!({ "type": "object", "properties": { "id": { "type": "string", "description": "id of the trigger." } }, "required": ["id"] })))
             .with_title(crate::t!("core.triggers.tools.delete"))
             .with_annotations(annotations(false, true)),
@@ -437,14 +467,23 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
             let id = args.get("id").and_then(Value::as_str).unwrap_or("");
             match get(&conn, id) {
                 Ok(Some(t)) if owned(&t) => {
-                    let kind = args.get("kind").and_then(Value::as_str).map(|k| k.trim().to_ascii_lowercase()).or_else(|| ["at", "cron", "folder"].iter().find(|k| args.get(**k).is_some()).map(|k| k.to_string()));
+                    let kind = args
+                        .get("kind")
+                        .and_then(Value::as_str)
+                        .map(|k| k.trim().to_ascii_lowercase())
+                        .or_else(|| ["at", "cron", "folder"].iter().find(|k| args.get(**k).is_some()).map(|k| k.to_string()))
+                        .or_else(|| (args.get("command").is_some() || args.get("url").is_some()).then(|| "watch".to_string()));
                     let spec = match kind {
                         Some(kind) => spec_of(&kind, args, settings.as_ref()).map(|spec| Some((kind, spec))),
                         None => Ok(None),
                     };
                     spec.and_then(|spec| {
                         let change = Change { name: args.get("name").and_then(Value::as_str), prompt: args.get("prompt").and_then(Value::as_str), spec };
-                        update(&conn, &t.id, &change, now).map_err(|e| e.to_string()).map(|t| json!({ "trigger": summary(&t) }))
+                        let restart = t.kind == "watch" && (change.spec.is_some() || !t.enabled);
+                        update(&conn, &t.id, &change, now)
+                            .and_then(|updated| if restart && updated.kind == "watch" { set_enabled(&conn, &updated.id, true, now) } else { Ok(updated) })
+                            .map_err(|e| e.to_string())
+                            .map(|t| json!({ "trigger": summary(&t) }))
                     })
                 }
                 Ok(_) => Err(format!("No trigger with id {} exists for you. Find yours with trigger_list.", id.trim())),
@@ -452,6 +491,22 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
             }
         }
         LIST => list(&conn, Some(&viewer)).map_err(|e| e.to_string()).map(|all| json!({ "triggers": all.iter().map(summary).collect::<Vec<_>>() })),
+        HISTORY => {
+            let id = args.get("id").and_then(Value::as_str).unwrap_or("");
+            let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(10).clamp(1, 50) as usize;
+            match get(&conn, id) {
+                Ok(Some(t)) if owned(&t) => runs(&conn, &t.id, limit).map_err(|e| e.to_string()).map(|all| {
+                    let when = |ms: i64| Local.timestamp_millis_opt(ms).single().map(|t| t.format("%Y-%m-%d %H:%M").to_string());
+                    let list: Vec<Value> = all
+                        .into_iter()
+                        .map(|r| json!({ "started": when(r.started_at), "finished": r.finished_at.and_then(when), "reason": r.reason, "status": r.status, "error": r.error, "event": r.event.map(|e| crate::tools::text::clip(&e, 4000).0) }))
+                        .collect();
+                    json!({ "trigger": summary(&t), "runs": list })
+                }),
+                Ok(_) => Err(format!("No trigger with id {} exists for you. Find yours with trigger_list.", id.trim())),
+                Err(e) => Err(e.to_string()),
+            }
+        }
         DELETE => {
             let id = args.get("id").and_then(Value::as_str).unwrap_or("");
             match get(&conn, id) {
@@ -465,7 +520,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
     drop(conn);
     match result {
         Ok(value) => {
-            if name != LIST {
+            if name != LIST && name != HISTORY {
                 if let Some(app) = ctx.app {
                     let _ = app.emit(CHANGED_EVENT, ());
                     if let Some(state) = app.try_state::<AppState>() {
@@ -481,6 +536,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
 
 #[derive(Default)]
 pub struct Runner {
+    pub watches: super::watch::Watches,
     started: AtomicBool,
     wake: tokio::sync::Notify,
     watchers: Mutex<HashMap<String, (PathBuf, notify::RecommendedWatcher)>>,
@@ -493,6 +549,7 @@ impl Runner {
     }
 
     pub fn reset(&self) {
+        self.watches.reset();
         crate::state::lock(&self.watchers).clear();
         crate::state::lock(&self.pending).clear();
     }
@@ -577,7 +634,7 @@ impl Runner {
                         let changed = crate::state::lock(&state.triggers.pending).remove(&trigger).unwrap_or_default();
                         let Ok(data) = state.active_data() else { return };
                         let event = crate::t!("ai.triggers.folder_event", paths = changed.join("\n"));
-                        fire(&app, &state, &data, &trigger, Some(event), "folder", None).await;
+                        fire_when_free(&app, &data, &trigger, event, "folder").await;
                     });
                 }
             };
@@ -593,6 +650,8 @@ impl Runner {
 
 async fn tick(app: &AppHandle, state: &AppState, data: &Arc<UserData>) {
     state.triggers.sync_watchers(app, data);
+    let wanted: HashMap<String, Value> = data.conn().ok().and_then(|c| watches(&c).ok()).unwrap_or_default().into_iter().map(|t| (t.id, t.spec)).collect();
+    state.triggers.watches.sync(app, data, wanted);
     let now = crate::commands::now_ms();
     super::proactive::tick(app, data, now);
     let ready = data.conn().ok().and_then(|c| due(&c, now).ok()).unwrap_or_default();
@@ -606,7 +665,7 @@ async fn tick(app: &AppHandle, state: &AppState, data: &Arc<UserData>) {
             if let Ok(conn) = data.conn() {
                 let closed = crate::t!("core.triggers.closed");
                 for slot in missed_slots(&trigger, now) {
-                    let _ = record_run(&conn, NewRun { trigger: &trigger.id, reason: "missed", status: "skipped", error: Some(&closed), session: None, due_at: Some(slot) }, slot);
+                    let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: None, reason: "missed", status: "skipped", error: Some(&closed), session: None, due_at: Some(slot) }, slot);
                 }
             }
         }
@@ -646,7 +705,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
         let busy = crate::t!("core.triggers.busy");
         if let Ok(conn) = data.conn() {
             let _ = mark(&conn, &trigger.id, "skipped", Some(&busy));
-            let _ = record_run(&conn, NewRun { trigger: &trigger.id, reason, status: "skipped", error: Some(&busy), session: Some(&session), due_at }, now);
+            let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "skipped", error: Some(&busy), session: Some(&session), due_at }, now);
         }
         notify(app, &trigger.name, &crate::t!("core.triggers.skipped_note", detail = busy));
         let _ = app.emit(CHANGED_EVENT, ());
@@ -656,7 +715,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
     let origin = json!({ "kind": "trigger", "id": trigger.id, "name": trigger.name, "trigger": trigger.kind, "event": clipped });
     if let Ok(conn) = data.conn() {
         let _ = conn.execute("UPDATE agent_triggers SET last_run_at = ?2, last_status = 'running', last_error = NULL, runs = runs + 1 WHERE id = ?1", params![trigger.id, now]);
-        let _ = record_run(&conn, NewRun { trigger: &trigger.id, reason, status: "running", error: None, session: Some(&session), due_at }, now);
+        let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: clipped.as_deref(), reason, status: "running", error: None, session: Some(&session), due_at }, now);
     }
     let _ = app.emit(CHANGED_EVENT, ());
     let sent = crate::commands::chat::send(app, state, session, trigger.prompt.clone(), Vec::new(), None, Some(origin)).await;
@@ -668,6 +727,21 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
         notify(app, &trigger.name, &crate::t!("core.triggers.failed", detail = e));
         let _ = app.emit(CHANGED_EVENT, ());
     }
+}
+
+pub async fn fire_when_free(app: &AppHandle, data: &Arc<UserData>, id: &str, event: String, reason: &str) {
+    let started = std::time::Instant::now();
+    loop {
+        let Some(state) = app.try_state::<AppState>() else { return };
+        let session = data.conn().ok().and_then(|c| get(&c, id).ok().flatten()).and_then(|t| t.session_id);
+        let busy = session.as_deref().is_some_and(|s| state.chat.is_running(s));
+        if !busy || started.elapsed() > Duration::from_secs(3600) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(800)).await;
+    }
+    let Some(state) = app.try_state::<AppState>() else { return };
+    fire(app, &state, data, id, Some(event), reason, None).await;
 }
 
 pub async fn fire_webhook(app: &AppHandle, token: &str, body: String) -> AppResult<bool> {

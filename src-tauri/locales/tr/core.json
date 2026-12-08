@@ -767,7 +767,8 @@
       "view": "Yazdığını oku",
       "replace": "Bir kısmını değiştir",
       "insert": "Ekle",
-      "list": "Yazdıklarını bul"
+      "list": "Yazdıklarını bul",
+      "export": "Dosya olarak dışa aktar"
     }
   },
   "computer": {
@@ -781,7 +782,9 @@
       "file_insert": "Dosyaya ekle",
       "computer": "Ekranı kullan",
       "shell_output": "Arka plan çıktısını oku",
-      "shell_stop": "Arka plan komutunu durdur"
+      "shell_stop": "Arka plan komutunu durdur",
+      "file_move": "Dosya taşıma",
+      "file_delete": "Dosya silme"
     },
     "rule_too_wide": "Bu kural her şeye izin verir; neye izin verileceğini yaz, örneğin git status *.",
     "rule_limit": "En fazla {max} kural olabilir."
@@ -804,7 +807,8 @@
       "create": "Tetikleyici kur",
       "list": "Tetikleyicilere bak",
       "delete": "Tetikleyiciyi kaldır",
-      "update": "Tetikleyiciyi değiştir"
+      "update": "Tetikleyiciyi değiştir",
+      "history": "Tetikleyici geçmişi"
     },
     "closed": "Bu saatte BlackShard kapalıydı.",
     "skipped_note": "Atlandı: {detail}"
@@ -813,11 +817,17 @@
     "tools": {
       "run": "Paralel çalış",
       "wait": "Yardımcıları bekle",
-      "stop": "Yardımcıları durdur"
+      "stop": "Yardımcıları durdur",
+      "message": "Yardımcıya yaz",
+      "list": "Yardımcıları listele",
+      "status": "Yardımcıların durumu"
     },
     "no_report": "Yardımcı bir rapor bırakmadan bitti.",
     "stopped": "Yardımcı durduruldu.",
-    "finished": "Yardımcıların işini bitirdi ({count})."
+    "finished": "Yardımcıların işini bitirdi ({count}).",
+    "empty_message": "Mesaj boş olamaz.",
+    "not_found": "Böyle bir yardımcı bulunamadı.",
+    "still_running": "Bu yardımcı hâlâ çalışıyor."
   },
   "approvals": {
     "waiting": "Dijital ikizin devam etmek için iznini bekliyor.",
@@ -828,7 +838,8 @@
       "ask": "Seçenekle sor",
       "silent": "Sessiz kal",
       "proactive": "Önce yazmayı değiştir",
-      "reach": "Önce mesaj gönder"
+      "reach": "Önce mesaj gönder",
+      "sent": "Gönderdiği mesajlar"
     }
   },
   "questions": {

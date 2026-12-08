@@ -473,7 +473,8 @@ impl Hub {
     }
 
     pub fn data_catalog(&self, data: &Arc<UserData>) -> Vec<Tool> {
-        self.catalog(data).into_iter().filter(|e| matches!(e.owner, Owner::Memory | Owner::Documents | Owner::Artifacts | Owner::Drawings | Owner::Draw)).map(|e| e.tool).collect()
+        let mcp = Caller::Mcp(crate::agent::SpeakerCell::new(None, false));
+        self.catalog(data).into_iter().filter(|e| matches!(e.owner, Owner::Memory | Owner::Documents | Owner::Artifacts | Owner::Drawings | Owner::Draw) && Self::allowed_for(&mcp, e)).map(|e| e.tool).collect()
     }
 
     pub fn approvals(&self) -> &approval::Approvals {
@@ -512,6 +513,7 @@ impl Hub {
             Owner::Conversation => crate::agent::conversation::allowed(caller, &exposed.original),
             Owner::System | Owner::Tasks | Owner::Triggers | Owner::Audio => caller.session().is_some(),
             Owner::Screen | Owner::Agents => matches!(caller, Caller::Chat(_)),
+            Owner::Artifacts if exposed.original == crate::agent::artifact_tools::EXPORT => caller.session().is_some(),
             Owner::Artifacts => !matches!(caller, Caller::Api(_)),
             Owner::Draw => match caller {
                 Caller::Agent(_, lane) => lane == crate::agent::conversation::REACH_LANE,
@@ -540,7 +542,20 @@ impl Hub {
             Owner::Drawings | Owner::Draw => draw::call(&ctx, &exposed.original, &arguments).await,
             Owner::Artifacts => crate::agent::artifact_tools::call(&ctx, &exposed.original, &arguments).await,
             Owner::Tasks => crate::agent::tasks::call(&ctx, &exposed.original, &arguments).await,
-            Owner::Triggers => crate::agent::triggers::call(&ctx, &exposed.original, &arguments).await,
+            Owner::Triggers => {
+                let command = arguments.get("command").and_then(serde_json::Value::as_str).map(str::trim).filter(|c| !c.is_empty());
+                if let Some(command) = command.filter(|_| matches!(exposed.original.as_str(), crate::agent::triggers::CREATE | crate::agent::triggers::UPDATE)) {
+                    let settings = computer::load(data).unwrap_or_default();
+                    let shell = computer::shell::background(&settings);
+                    if settings.mode != computer::Mode::Full && !shell.sandboxed {
+                        let machine = computer::Ctx { data, caller, app: self.0.app.get(), approvals: &self.0.approvals, machine: &self.0.machine };
+                        if let Err(e) = machine.permit(approval::Scope::Shell, &exposed.original, command, Some(&shell.workspace)).await {
+                            return CallToolResult::error(vec![Content::text(e)]);
+                        }
+                    }
+                }
+                crate::agent::triggers::call(&ctx, &exposed.original, &arguments).await
+            }
             Owner::Agents => crate::agent::subagents::call(&ctx, &exposed.original, &arguments).await,
             Owner::Conversation => crate::agent::conversation::call(&ctx, &exposed.original, &arguments).await,
             Owner::System | Owner::Screen => {
@@ -924,7 +939,8 @@ mod tests {
         assert!(api.iter().all(|n| !["shell_run", "file_view", "computer", "task_create", "trigger_create", "agent_run"].contains(&n.as_str())), "{api:?}");
         assert!(chat.contains(&"ask_user".to_string()) && chat.contains(&"stay_silent".to_string()));
         assert!(!helper.contains(&"ask_user".to_string()) && helper.contains(&"stay_silent".to_string()), "nobody is there to answer a helper");
-        assert!(!helper.contains(&"reach_out".to_string()) && !chat.contains(&"reach_out".to_string()), "only the moment set aside to write first can send a message");
+        assert!(helper.contains(&"reach_out".to_string()) && chat.contains(&"reach_out".to_string()), "any work in the app can let the person know");
+        assert!(["reach_out_list", "agent_message", "agent_list", "agent_status"].iter().all(|t| chat.contains(&t.to_string())));
         assert!(names(Caller::Agent(session.clone(), "proactive".into())).contains(&"reach_out".to_string()));
         assert!(!api.contains(&"ask_user".to_string()) && api.contains(&"stay_silent".to_string()), "API clients get silence, not questions");
         let mcp = names(Caller::Mcp(crate::agent::SpeakerCell::new(None, false)));
@@ -953,7 +969,7 @@ mod tests {
         assert!(!in_helper.contains("`ask_user`"), "the prompt never offers a tool the caller lacks");
         let in_api = prompt_for(Caller::Api(crate::agent::SpeakerCell::new(None, false)));
         assert!(in_api.contains("`stay_silent`") && !in_api.contains("`ask_user`") && !in_api.contains("listen_audio"));
-        assert!(in_chat.contains("`proactive_update`") && !in_api.contains("proactive_update") && !in_api.contains("reach_out") && !in_chat.contains("reach_out"));
+        assert!(in_chat.contains("`proactive_update`") && !in_api.contains("proactive_update") && !in_api.contains("reach_out") && in_chat.contains("`reach_out`"), "the app's chat is told it can let the person know, API clients are not");
         assert!(!in_chat.contains("file_send") && !in_api.contains("file_send"));
         for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_instructions(&data, &persona, &settings, true).unwrap()] {
             assert!(text.contains("`file_send`") && text.contains("blackshard://archive/"), "MCP clients are told how to hand over files and read them back");

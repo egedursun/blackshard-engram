@@ -440,6 +440,13 @@ let previewArtifacts: { artifact: Artifact; versions: { version: number; op: Art
   {
     artifact: { id: "b2".repeat(16), sessionId: null, speaker: null, source: "mcp", kind: "code", language: "python", title: "Emeklilik birikimi hesabı", version: 1, chars: 120, lines: 6, createdAt: chatNow - 86_400_000, updatedAt: chatNow - 86_400_000 },
     versions: [{ version: 1, op: "create", byAssistant: true, createdAt: chatNow - 86_400_000, content: "aylik = 2500\nyil = 15\nfaiz = 0.04\ntoplam = 0\nfor _ in range(yil * 12):\n    toplam = toplam * (1 + faiz / 12) + aylik" }],
+  },  {
+    artifact: { id: "c3".repeat(16), sessionId: "c".repeat(32), speaker: "Deniz", source: "chat", kind: "slides", language: null, title: "Yaz planı", version: 1, chars: 260, lines: 17, createdAt: chatNow - 3_600_000, updatedAt: chatNow - 3_600_000 },
+    versions: [{ version: 1, op: "create", byAssistant: true, createdAt: chatNow - 3_600_000, content: "# Yaz planı\nAile toplantısı · Ağustos 2026\n\n---\n\n## Nereye gidiyoruz\n- Kapadokya: **balon turu** sabah altıda\n  - Göreme'de iki gece\n- Ege kıyısı: Ayvalık, *sakin* bir hafta\n- Bütçe: kişi başı `18.000 TL`\n\nNotes: Önce bütçeyi sor.\n\n---\n\n## Takvim\n1. Haziran sonu: biletler\n2. Temmuz: oteller" }],
+  },
+  {
+    artifact: { id: "d4".repeat(16), sessionId: "c".repeat(32), speaker: "Deniz", source: "chat", kind: "sheet", language: null, title: "Alışveriş", version: 1, chars: 70, lines: 4, createdAt: chatNow - 7_200_000, updatedAt: chatNow - 7_200_000 },
+    versions: [{ version: 1, op: "create", byAssistant: true, createdAt: chatNow - 7_200_000, content: "Ürün,Adet,Fiyat,Tutar\nÇay,2,15.5,31\nSimit,3,10,30\nToplam,5,,61" }],
   },
 ];
 const previewListeners = new Map<string, Set<(payload: unknown) => void>>();
@@ -709,6 +716,8 @@ const builtinTools = {
     { name: "file_create", exposed: "file_create", title: "Dosya yaz", description: "Writes a file.", enabled: true, destructive: true },
     { name: "file_str_replace", exposed: "file_str_replace", title: "Dosyanın bir kısmını değiştir", description: "Changes part of a file.", enabled: true, destructive: true },
     { name: "file_insert", exposed: "file_insert", title: "Dosyaya ekle", description: "Adds to a file.", enabled: true, destructive: true },
+    { name: "file_move", exposed: "file_move", title: "Dosya taşıma", description: "Moves or renames a file or folder.", enabled: true, destructive: true },
+    { name: "file_delete", exposed: "file_delete", title: "Dosya silme", description: "Deletes a file or folder, undoable by rewinding.", enabled: true, destructive: true },
   ],
   screen: [{ name: "computer", exposed: "computer", title: "Ekranı kullan", description: "Uses the screen.", enabled: true, destructive: true }],
   tasks: [
@@ -720,18 +729,23 @@ const builtinTools = {
     { name: "trigger_create", exposed: "trigger_create", title: "Tetikleyici kur", description: "Sets up a trigger.", enabled: true, destructive: false },
     { name: "trigger_update", exposed: "trigger_update", title: "Tetikleyiciyi değiştir", description: "Changes a trigger.", enabled: true, destructive: false },
     { name: "trigger_list", exposed: "trigger_list", title: "Tetikleyicilere bak", description: "Lists triggers.", enabled: true, destructive: false },
+    { name: "trigger_history", exposed: "trigger_history", title: "Tetikleyici geçmişi", description: "Shows how a trigger ran and its events.", enabled: true, destructive: false },
     { name: "trigger_delete", exposed: "trigger_delete", title: "Tetikleyiciyi kaldır", description: "Removes a trigger.", enabled: true, destructive: true },
   ],
   agents: [
     { name: "agent_run", exposed: "agent_run", title: "Paralel çalış", description: "Runs helpers in parallel.", enabled: true, destructive: false },
     { name: "agent_wait", exposed: "agent_wait", title: "Yardımcıları bekle", description: "Waits for helpers.", enabled: true, destructive: false },
     { name: "agent_stop", exposed: "agent_stop", title: "Yardımcıları durdur", description: "Stops helpers.", enabled: true, destructive: false },
+    { name: "agent_message", exposed: "agent_message", title: "Yardımcıya yaz", description: "Messages a helper or picks it up again.", enabled: true, destructive: false },
+    { name: "agent_list", exposed: "agent_list", title: "Yardımcıları listele", description: "Lists helpers.", enabled: true, destructive: false },
+    { name: "agent_status", exposed: "agent_status", title: "Yardımcıların durumu", description: "Shows where helpers stand.", enabled: true, destructive: false },
   ],
   conversation: [
     { name: "ask_user", exposed: "ask_user", title: "Seçenekle sor", description: "Asks with choices.", enabled: true, destructive: false },
     { name: "stay_silent", exposed: "stay_silent", title: "Sessiz kal", description: "Stays silent.", enabled: true, destructive: false },
     { name: "proactive_update", exposed: "proactive_update", title: "Önce yazmayı değiştir", description: "Changes writing first.", enabled: true, destructive: false },
     { name: "reach_out", exposed: "reach_out", title: "Önce mesaj gönder", description: "Sends a message first.", enabled: true, destructive: false },
+    { name: "reach_out_list", exposed: "reach_out_list", title: "Gönderdiği mesajlar", description: "Lists messages it sent on its own.", enabled: true, destructive: false },
   ],
   web: [
     { name: "web_search", exposed: "web_search", title: "İnternette ara", description: "Searches the public internet and returns result titles, links and short snippets.", enabled: true, destructive: false },
@@ -1288,6 +1302,30 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "artifact_delete":
       previewArtifacts = previewArtifacts.filter((a) => a.artifact.id !== args?.id);
       return undefined;
+    case "artifact_formats":
+      return ["md"];
+    case "deck_parse":
+      return String(args?.text ?? "")
+        .split(/\n---\n/)
+        .map((part) => {
+          const lines = part.split("\n");
+          const heading = lines.findIndex((l) => l.startsWith("#"));
+          const title = heading >= 0 ? lines[heading].replace(/^#+\s*/, "") : null;
+          const body = lines.filter((_, i) => i !== heading && lines[i].trim()).map((l) => (/^\s*[-*] /.test(l) ? { type: "bullet", level: Math.floor((l.length - l.trimStart().length) / 2), text: l.trim().slice(2) } : { type: "para", text: l.trim() }));
+          return { title, body, notes: "" };
+        });
+    case "sheet_evaluate":
+      return String(args?.text ?? "")
+        .split("\n")
+        .map((line) => line.split(",").map((cell) => (cell === "" ? { type: "empty" } : Number.isFinite(Number(cell)) ? { type: "number", value: Number(cell) } : { type: "text", value: cell })));
+    case "sheet_set_cell": {
+      const rows = String(args?.text ?? "").split("\n").map((l) => l.split(","));
+      const [r, c] = [Number(args?.row), Number(args?.col)];
+      while (rows.length <= r) rows.push([]);
+      while (rows[r].length <= c) rows[r].push("");
+      rows[r][c] = String(args?.value ?? "");
+      return rows.map((row) => row.join(",")).join("\n");
+    }
     case "artifact_export":
       return null;
     case "agent_memory_stats":
@@ -1381,9 +1419,9 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       const trigger = previewTriggers.find((x) => x.id === args?.id);
       if (!trigger || trigger.runs === 0) return [];
       const runs: TriggerRun[] = [
-        { id: "u1".repeat(16), reason: "schedule", status: trigger.lastStatus === "error" ? "error" : "done", error: trigger.lastStatus === "error" ? trigger.lastError : null, sessionId: trigger.sessionId, dueAt: trigger.lastRunAt, startedAt: trigger.lastRunAt ?? chatNow, finishedAt: (trigger.lastRunAt ?? chatNow) + 42_000 },
-        { id: "u2".repeat(16), reason: "missed", status: "skipped", error: "Bu saatte BlackShard kapalıydı.", sessionId: null, dueAt: (trigger.lastRunAt ?? chatNow) - 86_400_000, startedAt: (trigger.lastRunAt ?? chatNow) - 86_400_000, finishedAt: (trigger.lastRunAt ?? chatNow) - 86_400_000 },
-        { id: "u3".repeat(16), reason: "manual", status: "done", error: null, sessionId: trigger.sessionId, dueAt: null, startedAt: (trigger.lastRunAt ?? chatNow) - 2 * 86_400_000, finishedAt: (trigger.lastRunAt ?? chatNow) - 2 * 86_400_000 + 65_000 },
+        { event: null, id: "u1".repeat(16), reason: "schedule", status: trigger.lastStatus === "error" ? "error" : "done", error: trigger.lastStatus === "error" ? trigger.lastError : null, sessionId: trigger.sessionId, dueAt: trigger.lastRunAt, startedAt: trigger.lastRunAt ?? chatNow, finishedAt: (trigger.lastRunAt ?? chatNow) + 42_000 },
+        { event: null, id: "u2".repeat(16), reason: "missed", status: "skipped", error: "Bu saatte BlackShard kapalıydı.", sessionId: null, dueAt: (trigger.lastRunAt ?? chatNow) - 86_400_000, startedAt: (trigger.lastRunAt ?? chatNow) - 86_400_000, finishedAt: (trigger.lastRunAt ?? chatNow) - 86_400_000 },
+        { event: null, id: "u3".repeat(16), reason: "manual", status: "done", error: null, sessionId: trigger.sessionId, dueAt: null, startedAt: (trigger.lastRunAt ?? chatNow) - 2 * 86_400_000, finishedAt: (trigger.lastRunAt ?? chatNow) - 2 * 86_400_000 + 65_000 },
       ];
       return runs;
     }

@@ -54,6 +54,26 @@ function Screens() {
   };
 
   useEffect(() => {
+    let off: (() => void) | undefined;
+    let alive = true;
+    api
+      .onSignedIn((signed) => {
+        if (lastProfile) return;
+        setProfile(signed);
+        setReady(true);
+      })
+      .then((fn) => {
+        if (alive) off = fn;
+        else fn();
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      off?.();
+    };
+  }, []);
+
+  useEffect(() => {
     if (lastProfile) return;
     let alive = true;
     api

@@ -63,7 +63,7 @@ function made(a: Artifact, content: string): ArchiveItem {
   return {
     id: a.id,
     side: "made",
-    category: a.kind === "document" ? "documents" : a.kind === "svg" ? "images" : "code",
+    category: a.kind === "document" || a.kind === "slides" || a.kind === "sheet" ? "documents" : a.kind === "svg" ? "images" : "code",
     kind: a.kind,
     title: a.title,
     mime: null,

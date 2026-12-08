@@ -5,7 +5,7 @@ export type Category = "documents" | "code" | "images" | "audio" | "videos" | "p
 export type ArchiveCategory = "all" | Category;
 export type ArchiveSort = "newest" | "oldest" | "updated" | "name" | "largest";
 export type ArchiveSentKind = "document" | "image" | "audio" | "video" | "package" | "file";
-export type ArchiveMadeKind = "document" | "code" | "html" | "svg" | "drawing";
+export type ArchiveMadeKind = "document" | "code" | "html" | "svg" | "slides" | "sheet" | "drawing";
 
 export interface ArchiveItem {
   id: string;

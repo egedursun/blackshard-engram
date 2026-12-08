@@ -32,6 +32,10 @@ pub struct TriggerInput {
     pub at: Option<String>,
     pub cron: Option<String>,
     pub folder: Option<String>,
+    #[serde(default)]
+    pub command: Option<String>,
+    #[serde(default)]
+    pub url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -102,7 +106,7 @@ pub async fn trigger_create(app: AppHandle, state: State<'_, AppState>, input: T
     let tenant = state.active_data()?;
     let created = blocking(move || {
         let kind = input.kind.trim().to_ascii_lowercase();
-        let args = json!({ "at": input.at, "cron": input.cron, "folder": input.folder });
+        let args = json!({ "at": input.at, "cron": input.cron, "folder": input.folder, "command": input.command, "url": input.url });
         let settings = crate::tools::computer::load(&tenant).ok();
         let spec = triggers::spec_of(&kind, &args, settings.as_ref()).map_err(AppError::Validation)?;
         triggers::create(&*tenant.conn()?, &triggers::NewTrigger { name: &input.name, kind: &kind, spec, prompt: &input.prompt, speaker: None }, now_ms())
@@ -119,11 +123,17 @@ pub async fn trigger_update(app: AppHandle, state: State<'_, AppState>, id: Stri
     let tenant = state.active_data()?;
     let updated = blocking(move || {
         let kind = input.kind.trim().to_ascii_lowercase();
-        let args = json!({ "at": input.at, "cron": input.cron, "folder": input.folder });
+        let args = json!({ "at": input.at, "cron": input.cron, "folder": input.folder, "command": input.command, "url": input.url });
         let settings = crate::tools::computer::load(&tenant).ok();
         let spec = triggers::spec_of(&kind, &args, settings.as_ref()).map_err(AppError::Validation)?;
+        let watch = kind == "watch";
         let change = triggers::Change { name: Some(&input.name), prompt: Some(&input.prompt), spec: Some((kind, spec)) };
-        triggers::update(&*tenant.conn()?, &id, &change, now_ms())
+        let conn = tenant.conn()?;
+        let updated = triggers::update(&conn, &id, &change, now_ms())?;
+        if watch && !updated.enabled {
+            return triggers::set_enabled(&conn, &updated.id, true, now_ms());
+        }
+        Ok(updated)
     })
     .await?;
     state.triggers.wake();

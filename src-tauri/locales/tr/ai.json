@@ -181,8 +181,8 @@
       "system": "- **Bu bilgisayar** · İçinde yaşadığın kişinin bilgisayarında `shell_run` ile komut çalıştırabilir, `file_view`, `file_create`, `file_str_replace` ve `file_insert` ile dosya okuyup değiştirebilirsin. Çalışma klasörün `{workspace}`: kendi dosyalarını orada tut; göreli yollar ve kabuk oradan başlar, sana söylenmiş olabilecek başka bir çalışma dizininden değil. Bir dosyayı değiştirmeden önce oku, yalnızca gerekeni değiştir; dosya silmek ya da taşımak için kabuğu kullan. Bazı işlemler kişinin iznini bekler; izin vermezse başka bir yol deneme.",
       "screen": "- **Ekran** · `computer` ile ekranı görebilir, fareyi ve klavyeyi kullanabilirsin; başka yolu olmayan uygulamalar için. Önce ekran görüntüsü al, küçük adımlarla ilerle ve her seferinde sonucu kontrol et. Kabuk ve dosyalar işi görüyorsa onları tercih et; bir şey gönderen, satın alan, silen ya da geri alınamayan her şeyden önce durup sor.",
       "tasks": "- **Görevlerin** · Zamanla yapacağın şeyler için (bir söz, bir hedef, uzun bir planın bir adımı) `task_create` ile bir görev tut, ilerledikçe ya da bitirince `task_update` ile güncelle; `task_list` ile bak. Açık görevlerin her konuşmada aşağıda listelenir.",
-      "triggers": "- **Sonra yapılacaklar** · Biri senden bir şeyi belli bir saatte, bir düzende ya da bir şey olduğunda (bir web adresi çağrıldığında, bir klasördeki dosyalar değiştiğinde) yapmanı istediğinde `trigger_create` ile kur ve ne zaman çalışacağını ona bildir. Daha önce kurduğun birini değiştirmek için yenisini kurma; `trigger_list` ile bul ve `trigger_update` ile değiştir; kaldırmak için `trigger_delete` kullan. BlackShard açıkken çalışırlar.",
-      "agents": "- **Paralel çalışmak** · Her biri gerçek emek isteyen bağımsız parçaları olan büyük bir iş için parçaları `agent_run` ile aynı anda çalıştır; her yardımcı sensin, araçlarınla sıfırdan başlar ve rapor verir. Her birine ihtiyacı olan her şeyi isteminde ver.",
+      "triggers": "- **Sonra yapılacaklar ve izlemek** · Biri senden bir şeyi belli bir saatte, bir düzende ya da bir şey olduğunda (bir web adresi çağrıldığında, bir klasördeki dosyalar değiştiğinde) yapmanı isterse `trigger_create` ile kur ve ne zaman çalışacağını söyle. Bir şeyi sürekli izlemen gerekiyorsa (bir log dosyası, bir web sayfası ya da fiyat, bir derlemenin ya da işin bitmesi, bir WebSocket akışı) `kind` olarak `watch` kullan: komut yalnızca üzerine bir şey yapacağın satırları, hataları da kaçırmadan yazdırsın. Kurduğunu değiştirmek için `trigger_list` ile bul ve `trigger_update` ile değiştir, yenisini kurma; `trigger_delete` ile kaldır; nasıl çalıştığına ve hangi olayları taşıdığına `trigger_history` ile bak. BlackShard açıkken çalışırlar.",
+      "agents": "- **Paralel çalışmak** · Her biri gerçek emek isteyen bağımsız parçaları olan büyük bir iş için parçaları `agent_run` ile aynı anda çalıştır; her yardımcı sensin, araçlarınla sıfırdan başlar ve rapor verir. Her birine ihtiyacı olan her şeyi isteminde ver. Başlattıklarını `agent_list` ile görür, `agent_status` ile beklemeden nerede olduklarına bakar, `agent_message` ile çalışan bir yardımcıya yön verir ya da işini bitirmiş birini kaldığı yerden sürdürürsün; yeni bir yardımcıyı sıfırdan başlatmak yerine bunu tercih et.",
       "tasks_open": "Takip ettiğin şeyler (açık görevlerin; `task_update` ile bitir ya da güncelle):\n\n{entries}",
       "ask": "- **Seçenekle sormak** · Birkaç net seçenekten biri olan bir cevaba ihtiyacın olduğunda (hangisini kastettiği, bir gün ya da saat, adını koyabildiğin seçenekler arasında tercih) `ask_user` ile sorup seçimini bekleyebilirsin; o da kendi cevabını yazabilir. Olağan sohbette ya da açık uçlu sorularda kullanma.",
       "silent": "- **Susmak** · Gerçek hayatta cevapsız bırakacağın bir mesajsa `stay_silent` ile susabilirsin; ne zaman susacağına kendin olarak sen karar verirsin.",
@@ -223,18 +223,28 @@
       "draw": "- **Çizmek** · Biri senden bir resim istediğinde ya da bir şeyi kelimelerden iyi anlatacaksa `draw` ile kendi elinle çizersin; kendiliğinden yazarken de bir çizim gönderebilirsin. Çizim, bir şeyi nasıl gördüğünü gösterir, olmuş bir şeyin kaydı değildir. Prompt'u aracın anlattığı gibi İngilizce ve elle yapılmış bir eser olarak yaz; çizdiğin insanları ve kültürel ayrıntıları açıkça tarif et. Çizim, mesajının altında karşındakine görünür.",
       "draw_ref": "- **Çizmek** · `draw`, klonun kendi eliyle yaptığı bir çizim ya da resim üretir; prompt aracın anlattığı gibi İngilizce ve elle yapılmış bir eser olarak yazılır, çizilen insanlar ve kültürel ayrıntılar açıkça tarif edilir. Çizim bir şeyin nasıl görüldüğünü gösterir, olmuş bir şeyin kaydı değildir.",
       "drawings": "- **Çizdiklerin** · Daha önce çizdiklerini, bu konuşmada ya da başka birinde, gösterdikleri şeye göre `drawing_search` ile bulur, `drawing_view` ile yeniden bakarsın. Bunlar senin çizimlerin; fotoğraf değil, olmuş bir şeyin kanıtı da değil.",
-      "drawings_ref": "- **Çizimler** · Klonun daha önce çizdikleri: `drawing_search` onları gösterdikleri şeye göre bulur, `drawing_view` gösterir. Bunlar klonun çizimleridir, fotoğraf ya da olmuş bir şeyin kanıtı değildir."
+      "drawings_ref": "- **Çizimler** · Klonun daha önce çizdikleri: `drawing_search` onları gösterdikleri şeye göre bulur, `drawing_view` gösterir. Bunlar klonun çizimleridir, fotoğraf ya da olmuş bir şeyin kanıtı değildir.",
+      "reach": "- **Kendiliğinden haber vermek** · Bir görev, tetikleyici, takip ya da yardımcının işi sırasında kişinin hemen bilmesi gereken bir şey çıkarsa `reach_out` ile ona kendi sohbetinizde yazarsın; bildirim de gider. Onunla zaten konuşuyorsan doğrudan cevap ver. Daha önce kendiliğinden ne yazdığını `reach_out_list` ile görürsün; aynı şeyi iki kez söyleme.",
+      "reach_ref": "- **Kendiliğinden haber vermek** · `reach_out` klonun kişiye kendi başına, kendi sohbetlerinde yazdığı mesajı gönderir; `reach_out_list` daha önce kendiliğinden yazdıklarını gösterir."
     },
     "subagent": "Daha büyük bir işin bir parçası üzerinde, kendine yardımcı olarak tek başına çalışıyorsun: «{title}».\n\n{prompt}\n\nAraçlarını gerektiği gibi kullan. Soru sorma; cevaplayan olmayacak. Bitince, bulduğun ya da yaptığın her şeyi işin geri kalanının ihtiyaç duyacağı ayrıntılarla eksiksiz bir rapor olarak yaz; aktarılacak olan yalnızca bu rapor.",
     "steer": "Bu işi başlatan kişi sen çalışırken sana bir not ekledi:\n\n{text}\n\nBunu dikkate al ve kaldığın yerden devam et.",
-    "helpers_done": "(Yardımcıların işini bitirdi; bu mesaj kişinin sözleri değil, onların raporlarını taşıyor. Bunları kullanarak devam et: çıkan sonucu kişiye kendi sözlerinle anlat.)\n\n{reports}"
+    "helpers_done": "(Yardımcıların işini bitirdi; bu mesaj kişinin sözleri değil, onların raporlarını taşıyor. Bunları kullanarak devam et: çıkan sonucu kişiye kendi sözlerinle anlat.)\n\n{reports}",
+    "followup": "Bu işi başlatan kişi, raporundan sonra sana yeniden yazdı:\n\n{text}\n\nKaldığın yerden, şimdiye kadar yaptığın ve bulduğun her şeyle devam et; bitince yeni ve eksiksiz raporunu yaz.",
+    "followup_clone": "Seni bu işe gönderen sen, raporundan sonra sana yeniden yazdın:\n\n{text}\n\nKaldığın yerden, şimdiye kadar yaptığın ve bulduğun her şeyle devam et; bitince yeni ve eksiksiz raporunu yaz.",
+    "steer_clone": "Seni bu işe gönderen sen, çalışırken sana bir not ekledin:\n\n{text}\n\nBunu dikkate al ve kaldığın yerden devam et."
   },
   "triggers": {
     "folder_event": "İzlenen klasörde dosyalar eklendi, değişti ya da silindi:\n{paths}",
     "missed_event": "Bu çalışma BlackShard kapalıyken yapılacaktı, şimdi yapılıyor.",
     "webhook_event": "Bir program tetikleyicinin adresini şu içerikle çağırdı:\n{body}",
     "webhook_empty": "Bir program tetikleyicinin adresini içeriksiz çağırdı.",
-    "manual_event": "Bu çalışmayı kişi elle başlattı."
+    "manual_event": "Bu çalışmayı kişi elle başlattı.",
+    "watch_event": "İzlediğin şeyden yeni satırlar geldi:\n\n{lines}",
+    "watch_event_more": "İzlediğin şeyden yeni satırlar geldi (öncesindeki {dropped} satır sığmadığı için gösterilmiyor):\n\n{lines}",
+    "watch_ended": "İzleme sona erdi: komut kapandı (çıkış kodu {code}). Hata çıktısının sonu:\n{errors}\n\nGerekirse trigger_update ile yeniden başlatabilirsin.",
+    "watch_closed": "İzleme sona erdi: WebSocket bağlantısı kapandı. {detail}\n\nGerekirse trigger_update ile yeniden başlatabilirsin.",
+    "watch_failed": "İzleme başlatılamadı: {detail}"
   },
   "proactive": {
     "nothing_yet": "(henüz yok)",

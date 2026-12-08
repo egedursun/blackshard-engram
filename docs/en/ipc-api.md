@@ -65,6 +65,7 @@ Messages are translated into the active language on the Rust side. The client tu
 | `image://progress` | `DrawProgress` | A drawing is being made: the engine loading, the steps of the drawing and saving it. |
 | `generation://changed` | `GenerationStatus` | Image generation was turned on or off, installed or removed. |
 | `drawing://changed` | `DrawingChange` | A drawing was made or deleted. |
+| `account://signed-in` | `Profile` | Development builds only: the app signed in by itself from `src-tauri/.dev-signin.json`. |
 | `anecdote://progress` | `{ memoryId, percent }` | An anecdote's recording is being transcribed. |
 | `vision://download-progress` | `DownloadProgress` | The photo analysis models are downloading. |
 | `chat://session` | `ChatSession` | A chat session was created or renamed. |

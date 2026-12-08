@@ -767,7 +767,8 @@
       "view": "Read what it wrote",
       "replace": "Change part of it",
       "insert": "Add to it",
-      "list": "Find what it wrote"
+      "list": "Find what it wrote",
+      "export": "Export as a file"
     }
   },
   "computer": {
@@ -781,7 +782,9 @@
       "file_insert": "Add to a file",
       "computer": "Use the screen",
       "shell_output": "Read background output",
-      "shell_stop": "Stop a background command"
+      "shell_stop": "Stop a background command",
+      "file_move": "Move a file",
+      "file_delete": "Delete a file"
     },
     "rule_too_wide": "That rule would allow everything; name what to allow, such as git status *.",
     "rule_limit": "There can be at most {max} rules."
@@ -804,7 +807,8 @@
       "create": "Set up a trigger",
       "list": "See triggers",
       "delete": "Remove a trigger",
-      "update": "Change a trigger"
+      "update": "Change a trigger",
+      "history": "Trigger history"
     },
     "closed": "BlackShard was closed at this time.",
     "skipped_note": "Skipped: {detail}"
@@ -813,11 +817,17 @@
     "tools": {
       "run": "Work in parallel",
       "wait": "Wait for helpers",
-      "stop": "Stop helpers"
+      "stop": "Stop helpers",
+      "message": "Message a helper",
+      "list": "List helpers",
+      "status": "Helper status"
     },
     "no_report": "The helper finished without a report.",
     "stopped": "The helper was stopped.",
-    "finished": "Your helpers finished ({count})."
+    "finished": "Your helpers finished ({count}).",
+    "empty_message": "The message can't be empty.",
+    "not_found": "No such helper was found.",
+    "still_running": "This helper is still working."
   },
   "approvals": {
     "waiting": "Your digital clone is waiting for your permission to continue.",
@@ -828,7 +838,8 @@
       "ask": "Ask with choices",
       "silent": "Stay silent",
       "proactive": "Change writing first",
-      "reach": "Send a message first"
+      "reach": "Send a message first",
+      "sent": "Messages it sent"
     }
   },
   "questions": {

@@ -1,4 +1,4 @@
-import { call } from "./core";
+import { call, subscribe } from "./core";
 
 export interface Profile {
   id: string;
@@ -21,4 +21,5 @@ export const profileApi = {
   signOut: () => call<void>("sign_out"),
   deleteProfile: (profileId: string, password: string) => call<void>("delete_profile", { profileId, password }),
   activeProfile: () => call<Profile | null>("active_profile"),
+  onSignedIn: (handler: (profile: Profile) => void) => subscribe<Profile>("account://signed-in", handler),
 };

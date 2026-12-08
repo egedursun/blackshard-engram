@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlarmClock, CalendarClock, Check, CircleMinus, Copy, FolderSearch, Loader2, MessageSquare, Pencil, Plus, Trash2, Webhook, X, Zap } from "lucide-react";
+import { AlarmClock, CalendarClock, Check, CircleMinus, Copy, FolderSearch, Loader2, MessageSquare, Pencil, Plus, Radar, Trash2, Webhook, X, Zap } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, type AgentTrigger, type TriggerKind, type TriggerRun } from "@/lib/api";
@@ -22,7 +22,7 @@ import {
 import { Block, DetailHeader, EmptyState, Facts, ListControls, ListFooter, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
 import { TriggerDialog } from "./trigger-dialog";
 
-const KINDS = ["all", "at", "cron", "webhook", "folder"] as const;
+const KINDS = ["all", "at", "cron", "webhook", "folder", "watch"] as const;
 const STATES = ["all", "enabled", "paused", "failed"] as const;
 const SORTS = ["next", "last", "name", "newest"] as const;
 
@@ -35,14 +35,15 @@ interface View {
 
 const DEFAULT_VIEW: View = { query: "", kind: "all", state: "all", sort: "next" };
 
-const ICONS: Record<TriggerKind, typeof AlarmClock> = { at: CalendarClock, cron: AlarmClock, webhook: Webhook, folder: FolderSearch };
-const STATUS_TONE = { running: "text-brand-cyan", done: "text-success", error: "text-destructive", skipped: "text-muted-foreground" } as const;
+const ICONS: Record<TriggerKind, typeof AlarmClock> = { at: CalendarClock, cron: AlarmClock, webhook: Webhook, folder: FolderSearch, watch: Radar };
+const STATUS_TONE = { running: "text-brand-cyan", done: "text-success", error: "text-destructive", skipped: "text-muted-foreground", ended: "text-muted-foreground" } as const;
 const RUN_ICON = { running: Loader2, done: Check, error: X, skipped: CircleMinus } as const;
 
 function scheduleOf(trigger: AgentTrigger): string | null {
   if (trigger.kind === "cron" && trigger.spec.cron) return trigger.spec.cron;
   if (trigger.kind === "at" && trigger.spec.at) return formatDateTime(new Date(trigger.spec.at.replace(" ", "T")).getTime());
   if (trigger.kind === "folder" && trigger.spec.folder) return trigger.spec.folder;
+  if (trigger.kind === "watch") return trigger.spec.command ?? trigger.spec.url ?? null;
   return null;
 }
 
@@ -94,6 +95,7 @@ function Runs({ trigger, onOpenChat }: { trigger: AgentTrigger; onOpenChat: (id:
                 {took && <span className="text-muted-foreground">{took}</span>}
               </p>
               {run.error && <p className="mt-0.5 text-[11.5px] text-muted-foreground">{run.error}</p>}
+              {run.event && run.reason === "watch" && <pre className="mt-1 max-h-28 overflow-auto rounded-md bg-background/60 px-2 py-1.5 font-mono text-[11px] leading-4 whitespace-pre-wrap text-foreground/75 ring-1 ring-inset ring-border/50 scrollbar-thin">{run.event}</pre>}
             </div>
             {run.sessionId && run.status !== "skipped" && (
               <IconButton label={L.openChat} onClick={() => onOpenChat(run.sessionId!)}>

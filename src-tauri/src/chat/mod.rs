@@ -25,7 +25,7 @@ pub(crate) use attachments::{compose, turn_input};
 pub use engine::{Provider, TurnEvent, TurnInput, TurnOutcome};
 #[cfg(test)]
 pub(crate) use prompt::extra_tools;
-pub use prompt::{day_bounds, day_label, iso_day, render_engrave_prompt, render_mcp_instructions, render_mcp_persona, render_prompt, render_prompt_with, Persona};
+pub use prompt::{day_bounds, day_label, iso_day, iso_time, render_engrave_prompt, render_mcp_instructions, render_mcp_persona, render_prompt, render_prompt_with, Persona};
 use crate::error::{AppError, AppResult};
 use crate::i18n::Lang;
 use crate::user_data::UserData;

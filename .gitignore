@@ -28,3 +28,4 @@ _site/
 
 # local notes
 FINDINGS.md
+src-tauri/.dev-signin.json

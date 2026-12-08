@@ -377,7 +377,7 @@ function MadeBody({ item }: { item: ArchiveItem }) {
   }, [item.id, item.version]);
   if (failed) return <Notice>{D.loadFailed}</Notice>;
   if (content === null) return <Notice icon={<Loader2 className="size-4 animate-spin" />}>{D.loading}</Notice>;
-  const switchable = item.kind === "html" || item.kind === "svg";
+  const switchable = item.kind === "html" || item.kind === "svg" || item.kind === "slides" || item.kind === "sheet";
   return (
     <div className="space-y-3">
       {switchable && (

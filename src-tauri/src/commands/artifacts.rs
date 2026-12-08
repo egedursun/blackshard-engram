@@ -91,30 +91,43 @@ pub async fn artifact_delete(app: AppHandle, state: State<'_, AppState>, id: Str
     Ok(())
 }
 
-fn extension(artifact: &Artifact) -> &'static str {
-    artifacts::extension(artifact)
-}
-
-fn file_name(artifact: &Artifact) -> String {
-    let base: String = artifact.title.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { ' ' }).collect();
-    let base = base.split_whitespace().collect::<Vec<_>>().join(" ");
-    let base = if base.is_empty() { "artifact".to_string() } else { base.chars().take(80).collect() };
-    format!("{base}.{}", extension(artifact))
+#[tauri::command]
+pub fn artifact_formats(state: State<'_, AppState>, id: String) -> AppResult<Vec<String>> {
+    valid(&id)?;
+    let tenant = state.active_data()?;
+    let artifact = crate::agent::artifacts::get_any(&*tenant.conn()?, &id)?.ok_or_else(|| AppError::Validation(crate::t!("core.artifacts.not_found")))?;
+    Ok(crate::agent::artifacts::formats(&artifact).into_iter().map(str::to_string).collect())
 }
 
 #[tauri::command]
-pub async fn artifact_export(app: AppHandle, state: State<'_, AppState>, id: String, version: Option<i64>) -> AppResult<Option<String>> {
+pub fn sheet_evaluate(text: String) -> Vec<Vec<crate::agent::sheet::V>> {
+    crate::agent::sheet::evaluate(&crate::agent::sheet::parse_csv(&text))
+}
+
+#[tauri::command]
+pub fn sheet_set_cell(text: String, row: usize, col: usize, value: String) -> String {
+    crate::agent::sheet::set_cell(&text, row, col, &value)
+}
+
+#[tauri::command]
+pub fn deck_parse(text: String) -> Vec<crate::agent::deck::Slide> {
+    crate::agent::deck::parse(&text)
+}
+
+#[tauri::command]
+pub async fn artifact_export(app: AppHandle, state: State<'_, AppState>, id: String, version: Option<i64>, format: Option<String>) -> AppResult<Option<String>> {
     use tauri_plugin_dialog::DialogExt;
     valid(&id)?;
     let tenant = state.active_data()?;
     let shown = blocking(move || view(&*tenant.conn()?, &id, version)).await?;
-    let name = file_name(&shown.artifact);
-    let ext = extension(&shown.artifact).to_string();
+    let ext = format.unwrap_or_else(|| crate::agent::artifacts::formats(&shown.artifact)[0].to_string());
+    let bytes = crate::agent::artifacts::export_bytes(&shown.artifact, &shown.content, &ext)?;
+    let name = format!("{}.{ext}", crate::agent::artifacts::base_name(&shown.artifact));
     let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_file_name(&name).add_filter(ext.to_uppercase(), &[ext.as_str()]).blocking_save_file())
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
     let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
-    std::fs::write(&path, shown.content.as_bytes())?;
+    std::fs::write(&path, bytes)?;
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
@@ -128,9 +141,14 @@ mod tests {
 
     #[test]
     fn exported_files_get_a_safe_name_and_the_right_extension() {
-        assert_eq!(file_name(&artifact("document", None, "Torunuma mektup: ilk gün!")), "Torunuma mektup ilk gün.md");
-        assert_eq!(file_name(&artifact("code", Some("python"), "hesap/makinesi")), "hesap makinesi.py");
-        assert_eq!(file_name(&artifact("svg", None, "///")), "artifact.svg");
-        assert_eq!(file_name(&artifact("code", Some("brainfuck"), "x")), "x.txt");
+        let name = |a: Artifact| format!("{}.{}", artifacts::base_name(&a), artifacts::formats(&a)[0]);
+        assert_eq!(name(artifact("document", None, "Torunuma mektup: ilk gün!")), "Torunuma mektup ilk gün.md");
+        assert_eq!(name(artifact("code", Some("python"), "hesap/makinesi")), "hesap makinesi.py");
+        assert_eq!(name(artifact("svg", None, "///")), "artifact.svg");
+        assert_eq!(name(artifact("code", Some("brainfuck"), "x")), "x.txt");
+        assert_eq!((artifacts::formats(&artifact("slides", None, "x")), artifacts::formats(&artifact("sheet", None, "x"))), (vec!["pptx", "md"], vec!["xlsx", "csv"]));
+        let sheet = artifact("sheet", None, "Bütçe");
+        assert_eq!(artifacts::export_bytes(&sheet, "A,B\n1,=A2*2", "csv").unwrap(), b"A,B\n1,2");
+        assert!(artifacts::export_bytes(&sheet, "x", "pptx").is_err(), "a sheet can't become a presentation");
     }
 }

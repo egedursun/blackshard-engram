@@ -6,7 +6,7 @@ use crate::error::{AppError, AppResult};
 use crate::tools::text::{self, EditError};
 
 pub const CHANGED_EVENT: &str = "artifact://changed";
-pub const KINDS: [&str; 4] = ["document", "code", "html", "svg"];
+pub const KINDS: [&str; 6] = ["document", "code", "html", "svg", "slides", "sheet"];
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -112,9 +112,36 @@ fn language_of(raw: Option<&str>) -> Option<String> {
     raw.map(|l| l.trim().to_ascii_lowercase()).filter(|l| !l.is_empty() && l.len() <= 40 && l.chars().all(|c| c.is_ascii_alphanumeric() || "+#-_.".contains(c)))
 }
 
+pub fn formats(artifact: &Artifact) -> Vec<&'static str> {
+    match artifact.kind.as_str() {
+        "slides" => vec!["pptx", "md"],
+        "sheet" => vec!["xlsx", "csv"],
+        _ => vec![extension(artifact)],
+    }
+}
+
+pub fn base_name(artifact: &Artifact) -> String {
+    let base: String = artifact.title.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { ' ' }).collect();
+    let base = base.split_whitespace().collect::<Vec<_>>().join(" ");
+    if base.is_empty() { "artifact".to_string() } else { base.chars().take(80).collect() }
+}
+
+pub fn export_bytes(artifact: &Artifact, content: &str, format: &str) -> AppResult<Vec<u8>> {
+    let lang = if crate::i18n::current().code() == "tr" { "tr-TR" } else { "en-US" };
+    let made = match (artifact.kind.as_str(), format) {
+        ("slides", "pptx") => super::deck::pptx(content, &artifact.title, lang),
+        ("sheet", "xlsx") => super::sheet::xlsx(content, &artifact.title),
+        ("sheet", "csv") => Ok(super::sheet::values_csv(content).into_bytes()),
+        (_, f) if formats(artifact).contains(&f) => Ok(content.as_bytes().to_vec()),
+        _ => return Err(AppError::Validation(format!("format must be one of {}.", formats(artifact).join(", ")))),
+    };
+    made.map_err(|e| AppError::Internal(e.to_string()))
+}
+
 pub fn extension(artifact: &Artifact) -> &'static str {
     match artifact.kind.as_str() {
-        "document" => "md",
+        "document" | "slides" => "md",
+        "sheet" => "csv",
         "html" => "html",
         "svg" => "svg",
         _ => match artifact.language.as_deref().unwrap_or("") {
