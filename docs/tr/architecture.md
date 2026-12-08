@@ -85,7 +85,7 @@ src-tauri/src/
 ├── commands/           Özelliğe göre gruplanmış Tauri komutları ve ortak yardımcılar
 ├── profiles.rs         Kullanıcı kaydı (profiles.db)
 ├── vault.rs            Şifreden türetilen anahtarlar ve şifreli gizli bilgiler
-├── user_data.rs        Giriş yapmış kullanıcının klasörleri ve veritabanı bağlantısı
+├── user_data.rs        Giriş yapmış kullanıcının klasörleri ve veritabanı bağlantısı (kullanıcı başına bir tane; tutan iş parçacığı yeniden alabilir)
 ├── db.rs               Kullanıcı veritabanının şeması ve sorguları
 ├── memory.rs           Tarihli anılar ve anekdotlar (aynı kod, iki tablo)
 ├── people.rs           Kişiler: kartlar, önemli günler, iletişim bilgileri, anekdotu anlatanlar

@@ -23,7 +23,7 @@ const answers = await api.listAnswers();
 - **Argümanlar** camelCase anahtarlı bir JSON nesnesidir. Tauri bunları Rust işlevinin snake_case parametrelerine çevirir.
 - **Sonuçlar** JSON'dur. Değer döndürmeyen komutlar `null` ile sonuçlanır.
 - **İkili yüklemeler** (kayıtlar, fotoğraflar, içe aktarılan dosyalar) ham baytları istek gövdesinde, ek bilgileri `x-…` başlıklarında gönderir. Kayıtlar, 16 kHz tek kanallı, little-endian 32 bit kayan noktalı PCM verisidir. Şartnamede bu işlemler `application/octet-stream` kullanır.
-- **Diskteki dosyalar** mutlak yol olarak döner ve yalnızca kullanıcılar klasörüyle sınırlı olan Tauri varlık protokolüyle (`convertFileSrc`) gösterilir.
+- **Diskteki dosyalar** mutlak yol olarak döner ve yalnızca kullanıcılar klasörüyle ve klonun çalışma klasöründe oluşturduğu dosyalarla sınırlı olan Tauri varlık protokolüyle (`convertFileSrc`) gösterilir.
 
 ## Hatalar
 
@@ -65,6 +65,7 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | `image://progress` | `DrawProgress` | Bir çizim yapılıyor: motorun yüklenmesi, çizimin adımları ve kaydedilmesi. |
 | `generation://changed` | `GenerationStatus` | Görsel üretimi açıldı, kapandı, kuruldu ya da kaldırıldı. |
 | `drawing://changed` | `DrawingChange` | Bir çizim yapıldı ya da silindi. |
+| `made-file://changed` | yok | Klon çalışma klasöründe bir dosya oluşturdu, taşıdı ya da düzenledi, ya da biri listeden kaldırıldı. |
 | `account://signed-in` | `Profile` | Yalnızca geliştirme sürümünde: uygulama `src-tauri/.dev-signin.json` ile kendiliğinden giriş yaptı. |
 | `anecdote://progress` | `{ memoryId, percent }` | Bir anekdotun ses kaydı yazıya dökülüyor. |
 | `vision://download-progress` | `DownloadProgress` | Fotoğraf analizi modelleri iniyor. |
@@ -86,7 +87,7 @@ stop();
 
 ## Yeni bir komut eklemek
 
-1. Komutu `src-tauri/src/commands/` altındaki doğru modüle (ya da özelliğin kendi `commands.rs` dosyasına) yaz. `AppResult<T>` döndür, her argümanı doğrula ve engelleyici işleri `blocking(...)` ile çalıştır.
+1. Komutu `src-tauri/src/commands/` altındaki doğru modüle (ya da özelliğin kendi `commands.rs` dosyasına) yaz. Komutu `async` yaz ve `AppResult<T>` döndür, her argümanı doğrula ve engelleyici işleri `blocking(...)` ile çalıştır. Senkron bir komut ana iş parçacığında çalışır ve oradaki her bekleme bütün pencereyi dondurur; bu yüzden hiç senkron komut yoktur.
 2. Kullanıcının göreceği mesajları her dil için `src-tauri/locales/<dil>/core.json` dosyasına ekle ve `crate::t!(...)` ile kullan.
 3. Komutu `src-tauri/src/lib.rs` içindeki `tauri::generate_handler!` listesine kaydet.
 4. `src/lib/api/` altındaki ilgili modüle tipli bir yöntem ekle; tarayıcı önizlemesinin ihtiyacı varsa `src/lib/preview.ts` dosyasına bir örnek cevap yaz.

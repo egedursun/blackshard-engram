@@ -1,7 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { PenLine, Plus, RotateCcw } from "lucide-react";
+import { PenLine, Plus } from "lucide-react";
 
-import type { Photo, Profile, WritingCategory, WritingDto } from "@/lib/api";
+import type { Photo, Profile, SourceKind, WritingCategory, WritingDto } from "@/lib/api";
 import { formatInteger } from "@/lib/format";
 import { locale, t } from "@/i18n";
 import { cn, prefs } from "@/lib/utils";
@@ -22,7 +22,9 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { SplitPage } from "@/components/layout/page";
-import { SearchField } from "@/components/ui/search-field";
+import { ListToolbar } from "@/components/list-toolbar";
+import { DateField } from "@/components/ui/date-field";
+import { experienceMonth, todayIso } from "@/lib/experiences";
 import { usePaged } from "@/lib/use-paged";
 import { Pagination } from "@/components/ui/pagination";
 
@@ -38,13 +40,32 @@ const sorts = (): { key: SortKey; label: string }[] => [
   { key: "title", label: t.writings.sorts.title },
 ];
 
+type OriginKey = "" | "typed" | SourceKind;
+const ORIGINS: OriginKey[] = ["", "typed", "document", "text", "code"];
+
 interface ViewState {
   query: string;
   category: WritingCategory | "";
+  platform: string;
+  origin: OriginKey;
+  from: string;
+  to: string;
   sort: SortKey;
 }
 
-const DEFAULT_VIEW: ViewState = { query: "", category: "", sort: "added-desc" };
+const DEFAULT_VIEW: ViewState = { query: "", category: "", platform: "", origin: "", from: "", to: "", sort: "added-desc" };
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const date = (v: unknown) => (typeof v === "string" && ISO_DATE.test(v) ? v : "");
+
+function writtenRange(value: string | null): [string, string] | null {
+  if (!value) return null;
+  return value.length === 4 ? [`${value}-01-01`, `${value}-12-31`] : [value, value];
+}
+
+function addedDay(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 function loadView(key: string): ViewState {
   try {
@@ -54,6 +75,10 @@ function loadView(key: string): ViewState {
     return {
       query: typeof v.query === "string" ? v.query : "",
       category: isWritingCategory(v.category) ? v.category : "",
+      platform: typeof v.platform === "string" ? v.platform : "",
+      origin: ORIGINS.some((o) => o === v.origin) ? (v.origin as OriginKey) : "",
+      from: date(v.from),
+      to: date(v.to),
       sort: SORT_KEYS.some((k) => k === v.sort) ? (v.sort as SortKey) : "added-desc",
     };
   } catch {
@@ -125,11 +150,25 @@ export function WritingsPage({
     return out;
   }, [writings]);
 
+  const platforms = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const w of writings) if (w.platform?.trim()) out.set(w.platform.trim(), (out.get(w.platform.trim()) ?? 0) + 1);
+    return [...out.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], locale()));
+  }, [writings]);
+
   const deferredQuery = useDeferredValue(view.query);
   const filtered = useMemo(() => {
     const q = deferredQuery.trim().toLocaleLowerCase(locale());
     const result = writings.filter((w) => {
       if (view.category && w.category !== view.category) return false;
+      if (view.platform && w.platform?.trim() !== view.platform) return false;
+      if (view.origin && (view.origin === "typed" ? w.sourceKind !== null : w.sourceKind !== view.origin)) return false;
+      if (view.from || view.to) {
+        const range = writtenRange(w.writtenOn);
+        if (!range) return false;
+        if (view.from && range[1] < view.from) return false;
+        if (view.to && range[0] > view.to) return false;
+      }
       if (!q) return true;
       return [w.title ?? "", w.platform ?? "", w.body, w.sourceName ?? "", w.sourceFormat ?? "", ...w.links, CATEGORY_BY_KEY.get(w.category)?.label ?? ""]
         .join(" ")
@@ -162,10 +201,25 @@ export function WritingsPage({
         break;
     }
     return sorted;
-  }, [writings, view.category, view.sort, deferredQuery]);
+  }, [writings, view.category, view.platform, view.origin, view.from, view.to, view.sort, deferredQuery]);
 
   const paged = usePaged(filtered, 40, filtered.findIndex((w) => w.id === editorId), JSON.stringify(view));
-  const filtersActive = view.query.trim() !== "" || view.category !== "";
+  const filterCount = (view.category ? 1 : 0) + (view.platform ? 1 : 0) + (view.origin ? 1 : 0) + (view.from || view.to ? 1 : 0);
+  const filtersActive = view.query.trim() !== "" || filterCount > 0;
+  const today = todayIso();
+
+  const groups = useMemo(() => {
+    const out: { label: string; items: WritingDto[] }[] = [];
+    for (const w of paged.visible) {
+      let label = "";
+      if (view.sort === "added-desc" || view.sort === "added-asc") label = experienceMonth(addedDay(w.createdAt));
+      else if (view.sort === "written-desc" || view.sort === "written-asc") label = !w.writtenOn ? t.writings.page.undated : w.writtenOn.length === 4 ? w.writtenOn : experienceMonth(w.writtenOn);
+      const last = out[out.length - 1];
+      if (last && last.label === label) last.items.push(w);
+      else out.push({ label, items: [w] });
+    }
+    return out;
+  }, [paged.visible, view.sort]);
 
   const handleDraftChange = useCallback((id: string, hasDraft: boolean) => {
     setDraftIds((prev) => {
@@ -215,50 +269,52 @@ export function WritingsPage({
             {newHasDraft && <DraftBadge label={t.writings.page.hasDraft} className="ml-auto" />}
           </Button>
 
-          <div className="space-y-2.5">
-            <SearchField value={view.query} onChange={(v) => patchView({ query: v })} placeholder={t.writings.page.searchPlaceholder} label={t.writings.page.searchLabel} />
-            <div className="grid grid-cols-2 gap-2">
-              <Select
-                aria-label={t.writings.page.filterByCategory}
-                value={view.category}
-                onChange={(e) => patchView({ category: e.target.value as WritingCategory | "" })}
-                className="h-9 text-[13px]"
-              >
-                <option value="">{t.writings.page.all(formatInteger(writings.length))}</option>
-                {WRITING_CATEGORIES.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label} ({formatInteger(counts.get(c.key) ?? 0)})
-                  </option>
-                ))}
-              </Select>
-              <Select
-                aria-label={t.writings.page.sort}
-                value={view.sort}
-                onChange={(e) => patchView({ sort: e.target.value as SortKey })}
-                className="h-9 text-[13px]"
-              >
-                {sorts().map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="flex h-5 items-center justify-between">
-              <Text variant="caption" className="tabular-nums" aria-live="polite">
-                {t.writings.page.count(filtered.length)}
-              </Text>
-              {filtersActive && (
-                <button
-                  type="button"
-                  onClick={() => patchView({ query: "", category: "" })}
-                  className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <RotateCcw className="size-3.5" /> {t.common.clear}
-                </button>
-              )}
-            </div>
-          </div>
+          <ListToolbar
+            query={view.query}
+            onQueryChange={(v) => patchView({ query: v })}
+            placeholder={t.writings.page.searchPlaceholder}
+            searchLabel={t.writings.page.searchLabel}
+            sort={{ value: view.sort, options: sorts(), onChange: (sort) => patchView({ sort }), label: t.writings.page.sort }}
+            filters={{
+              active: filterCount,
+              children: (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <DateField label={t.writings.page.fromLabel} placeholder={t.writings.page.fromPlaceholder} value={view.from} onChange={(v) => patchView({ from: v })} min={profile.birthDate ?? undefined} max={view.to || today} clearable />
+                    <DateField label={t.writings.page.toLabel} placeholder={t.writings.page.toPlaceholder} value={view.to} onChange={(v) => patchView({ to: v })} min={view.from || profile.birthDate || undefined} max={today} clearable align="right" />
+                  </div>
+                  <Select aria-label={t.writings.page.filterByCategory} value={view.category} onChange={(e) => patchView({ category: e.target.value as WritingCategory | "" })} className="h-9 text-[13px]">
+                    <option value="">{t.writings.page.all(formatInteger(writings.length))}</option>
+                    {WRITING_CATEGORIES.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.label} ({formatInteger(counts.get(c.key) ?? 0)})
+                      </option>
+                    ))}
+                  </Select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Select aria-label={t.writings.page.filterByPlatform} value={view.platform} onChange={(e) => patchView({ platform: e.target.value })} className="h-9 text-[13px]" disabled={platforms.length === 0 && view.platform === ""}>
+                      <option value="">{t.writings.page.allPlatforms}</option>
+                      {view.platform && !platforms.some(([name]) => name === view.platform) && <option value={view.platform}>{view.platform}</option>}
+                      {platforms.map(([name, count]) => (
+                        <option key={name} value={name}>
+                          {name} ({formatInteger(count)})
+                        </option>
+                      ))}
+                    </Select>
+                    <Select aria-label={t.writings.page.filterByOrigin} value={view.origin} onChange={(e) => patchView({ origin: e.target.value as OriginKey })} className="h-9 text-[13px]">
+                      {ORIGINS.map((o) => (
+                        <option key={o || "all"} value={o}>
+                          {t.writings.page.origins[o || "all"]}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </>
+              ),
+            }}
+            status={filtersActive ? t.writings.page.countFiltered(filtered.length, writings.length) : t.writings.page.count(writings.length)}
+            onClear={filtersActive ? () => setView({ ...DEFAULT_VIEW, sort: view.sort }) : null}
+          />
 
           <div ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
             {filtered.length === 0 ? (
@@ -269,50 +325,57 @@ export function WritingsPage({
                 </Text>
               </div>
             ) : (
-              <ul className="flex flex-col gap-0.5">
-                {paged.visible.map((w) => {
-                  const active = w.id === editorId;
-                  const meta = [
-                    CATEGORY_BY_KEY.get(w.category)?.label,
-                    w.sourceKind === "code" && w.sourceFormat ? t.writings.codeOf(w.sourceFormat) : null,
-                    formatWrittenOn(w.writtenOn),
-                    w.platform,
-                  ].filter(Boolean);
-                  return (
-                    <li key={w.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(w.id)}
-                        aria-current={active ? "true" : undefined}
-                        className={cn(
-                          "relative flex w-full cursor-pointer flex-col gap-1 rounded-xl px-3.5 py-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                          active ? "bg-accent" : "hover:bg-accent/50",
-                        )}
-                      >
-                        {active && (
-                          <span className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />
-                        )}
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="truncate text-[11.5px] text-muted-foreground">{meta.join(" · ")}</span>
-                          {draftIds.has(w.id) && <DraftBadge />}
-                        </span>
-                        <span className="line-clamp-1 text-[14px] font-medium break-words text-foreground">{writingHeadline(w)}</span>
-                        {w.title && (
-                          <span
-                            className={cn(
-                              "line-clamp-2 leading-5 break-words",
-                              w.sourceKind === "code" ? "font-mono text-[11.5px]" : "text-[12.5px]",
-                              active ? "text-foreground/80" : "text-muted-foreground",
-                            )}
-                          >
-                            {w.body}
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <div className="space-y-4">
+                {groups.map((g, gi) => (
+                  <section key={`${g.label}-${gi}`} className="space-y-0.5">
+                    {g.label && <h3 className="px-3.5 pt-1 pb-1.5 text-[12px] font-medium text-muted-foreground">{g.label}</h3>}
+                    <ul className="flex flex-col gap-0.5">
+                      {g.items.map((w) => {
+                        const active = w.id === editorId;
+                        const meta = [
+                          CATEGORY_BY_KEY.get(w.category)?.label,
+                          w.sourceKind === "code" && w.sourceFormat ? t.writings.codeOf(w.sourceFormat) : null,
+                          formatWrittenOn(w.writtenOn),
+                          w.platform,
+                        ].filter(Boolean);
+                        return (
+                          <li key={w.id}>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedId(w.id)}
+                              aria-current={active ? "true" : undefined}
+                              className={cn(
+                                "relative flex w-full cursor-pointer flex-col gap-1 rounded-xl px-3.5 py-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                                active ? "bg-accent" : "hover:bg-accent/50",
+                              )}
+                            >
+                              {active && (
+                                <span className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />
+                              )}
+                              <span className="flex items-center justify-between gap-2">
+                                <span className="truncate text-[11.5px] text-muted-foreground">{meta.join(" · ")}</span>
+                                {draftIds.has(w.id) && <DraftBadge />}
+                              </span>
+                              <span className="line-clamp-1 text-[14px] font-medium break-words text-foreground">{writingHeadline(w)}</span>
+                              {w.title && (
+                                <span
+                                  className={cn(
+                                    "line-clamp-2 leading-5 break-words",
+                                    w.sourceKind === "code" ? "font-mono text-[11.5px]" : "text-[12.5px]",
+                                    active ? "text-foreground/80" : "text-muted-foreground",
+                                  )}
+                                >
+                                  {w.body}
+                                </span>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ))}
+              </div>
             )}
           </div>
           {paged.pageCount > 1 && (

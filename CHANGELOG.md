@@ -27,9 +27,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A Models card near the bottom of the Overview lists every model the app runs on this computer, whether it is ready, downloading or paused, and how much disk it uses; each row opens the page where it is installed.
 - The app notices when another process, such as a development seed, writes to the signed-in user's data, and reloads what it shows by itself.
 - The in-app guide and FAQ cover the body clone, People and anecdotes, contact import and audio or document import.
+- The artifacts panel beside the chat lists everything your clone made for you, not only its written pieces: its drawings and the files it creates in its workspace folder with `file_create`, a shell command or `artifact_export` show there too, and in **Archive → Made**. Editing an existing file or working in another folder, such as a repository, adds nothing. A new folder is one item that opens as a tree with file sizes and a preview of each file (images, audio, video, text and code with highlighting); zip and tar packages open in the same tree. An item whose file was moved away says so, and **Remove from list** leaves the file alone.
 
 ### Fixed
 
+- The window could stop responding to clicks after closing a window from inside another one, such as removing or deleting something from the Archive or the Gallery: the details window disappeared before it had closed and left the page locked. Such windows now close properly, and the app lifts a leftover lock by itself when no window is open.
+- The database connection can no longer be taken twice: a step that already holds it gets the same connection instead of an error or a stuck request, and no command runs on the main thread any more, so a busy database can't freeze the window.
+- Asking the clone to stay silent over the OpenAI-compatible API ends the turn at once with an empty reply, instead of calling `stay_silent` again and again until the research turn limit returned an error.
+- Right after the app starts or a connection changes, the first message to an API model no longer fails with “failed to get config for provider”: the gateway is used only once it has loaded every connection, and a request that still arrives too early is retried.
 - Saving an API connection, an MCP server or a server card no longer leaves its spinner turning forever in the development build: the form now notices that it is still open and shows the result. A connection that was saved but returned no models is shown as a warning, not as a success.
 - `SearchIndexTool` returns as many hits as asked for, up to OpenSearch's own limit of 10,000, instead of stopping at 100 without saying so, and a `size` written inside the query is honoured. A search too large to return at once explains how to read it in parts.
 - No tool result is cut any more. A result longer than a page comes in pages that the clone reads with the new `result_page` tool; this covers every tool, the person's own MCP servers and MCP clients, including `become_persona`. Shell output, background command output, long lines in files, folder listings, helper reports, messages to helpers, reached-out messages, trigger history and webhook and watch events were cut before; they are now kept whole. `file_view`, `artifact_view`, `doc_read`, `web_fetch` and `shell_output` read one page at a time and say where to continue, and the activity panel reads a background command's output to the end.
@@ -50,6 +55,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Searching photos by meaning no longer waits forever when the photo analysis models are missing; the search now starts their download and reports its progress.
 
 ### Changed
+
+- The lists on Experiences, Writings, Questions, Memories and People share one toolbar: search, sort, a **Filters** button that folds the filters away, and a count with **Clear filters**. Writings gain filters by date written, place and source, and are grouped by month or year when sorted by date; Questions can be filtered by status (unanswered, recorded, saved, with a draft) and by part; Memories keep their date range and People their filters behind the same button.
 
 - The Archive's Sent and Made tabs now share one set of categories: Documents, Code, Images, Audio, Videos, Packages and Other. A code file someone sends is filed under Code, like the code your clone writes, and the clone's writings are under Documents.
 - The recording section of answers, memories and anecdotes is now called Spoken account, and its upload button Upload a recorded account, so it can't be confused with attachments.

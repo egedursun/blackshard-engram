@@ -413,7 +413,7 @@ export const chat = {
   },
   artifacts: {
     library: "Yapıtlar",
-    libraryHint: "Dijital ikizinin senin için yazdıkları",
+    libraryHint: "Dijital ikizinin senin için ürettiği her şey",
     open: "Yapıtları aç",
     search: "Yapıtlarda ara",
     empty: "Dijital ikizin senin için bir mektup, liste ya da hikâye yazdığında burada birikir.",

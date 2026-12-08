@@ -33,6 +33,8 @@ function sent(id: string, partial: Partial<ArchiveItem> & Pick<ArchiveItem, "kin
     reason: null,
     width: null,
     height: null,
+    written: false,
+    missing: false,
     createdAt: now - hour,
     updatedAt: now - hour,
     ...partial,
@@ -52,7 +54,17 @@ let items: ArchiveItem[] = [
   sent("b8", { kind: "document", category: "code", title: "hesap.py", mime: "text/x-python", bytes: 2_100, chars: 2_048, speaker: "Mehmet", sessionTitle: "Emeklilik", createdAt: now - 8 * day }),
 ];
 
+const SEA = new URL("./preview-assets/sea.png", import.meta.url).href;
+const OWN_MADE: ArchiveItem[] = [
+  sent("dd", { side: "made", kind: "drawing", category: "images", title: "Denize bakan iskele", mime: "image/png", bytes: 1_240_000, path: SEA, thumb: SEA, prompt: "Suluboya, sakin bir sabah; denize uzanan ahşap bir iskele, açık turkuaz deniz, hafif bulutlu gökyüzü.", seed: 482913, reason: "request", width: 1024, height: 768, createdAt: now - 2 * hour, updatedAt: now - 2 * hour }),
+  sent("ee", { side: "made", written: true, kind: "folder", category: "other", title: "tatil-sitesi", path: "/Users/elif/Documents/BlackShard/tatil-sitesi", reason: "shell", createdAt: now - 30 * 60_000, updatedAt: now - 30 * 60_000 }),
+  sent("ef", { side: "made", written: true, kind: "document", category: "documents", title: "kapadokya-rotası.md", mime: "text/markdown", bytes: 2_310, path: "/Users/elif/Documents/BlackShard/kapadokya-rotası.md", reason: "file", createdAt: now - 50 * 60_000, updatedAt: now - 50 * 60_000 }),
+  sent("fa", { side: "made", written: true, missing: true, kind: "video", category: "videos", title: "balon-turu.mp4", mime: "video/mp4", path: "/Users/elif/Documents/BlackShard/balon-turu.mp4", reason: "shell", createdAt: now - 4 * hour, updatedAt: now - 4 * hour }),
+];
+
 const TEXTS: Record<string, string> = {
+  ["ee".repeat(16)]: ["tatil-sitesi", "index.html", "style.css", ...Array.from({ length: 298 }, (_, i) => `img/foto-${String(i + 1).padStart(3, "0")}.jpg`)].join("\n"),
+  ["ef".repeat(16)]: "# Kapadokya rotası\n\n1. Gün: Göreme, balon turu, Açık Hava Müzesi.\n2. Gün: Ihlara Vadisi ve Derinkuyu yeraltı şehri.",
   ["a1".repeat(16)]: TRANSCRIPT,
   ["c3".repeat(16)]: "KİRA SÖZLEŞMESİ\n\nKiraya veren: Ayşe Yılmaz\nKiracı: Deniz Kaya\n\n1. Aylık kira bedeli 18.000 TL olup her ayın beşinde ödenir.\n2. Depozito iki aylık kira bedelidir.",
   ["d4".repeat(16)]: "tatil-fotograflari.zip\nkapadokya/balon.jpg\nkapadokya/peri-bacalari.jpg\nnotlar.txt",
@@ -89,6 +101,8 @@ function made(a: Artifact, content: string): ArchiveItem {
     reason: null,
     width: null,
     height: null,
+    written: false,
+    missing: false,
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
   };
@@ -113,7 +127,7 @@ export function archivePreview(cmd: string, args: Record<string, unknown> | unde
   switch (cmd) {
     case "archive_list": {
       const q = args?.query as ArchiveQuery;
-      const madeItems = artifacts().map((a) => made(a.artifact, a.content));
+      const madeItems = [...artifacts().map((a) => made(a.artifact, a.content)), ...OWN_MADE];
       const side = q.side === "made" ? madeItems : items;
       const cats = ["documents", "code", "images", "audio", "videos", "packages", "other"];
       let pool = side.slice();
@@ -147,11 +161,22 @@ export function archivePreview(cmd: string, args: Record<string, unknown> | unde
       };
     }
     case "archive_item": {
-      const madeItems = artifacts().map((a) => made(a.artifact, a.content));
+      const madeItems = [...artifacts().map((a) => made(a.artifact, a.content)), ...OWN_MADE];
       return [...items, ...madeItems].find((i) => i.id === args?.id) ?? null;
     }
     case "archive_text":
       return TEXTS[String(args?.id)] ?? "";
+    case "archive_entries": {
+      const lines = (TEXTS[String(args?.id)] ?? "").split("\n").slice(1).filter(Boolean);
+      return lines.map((path, i) => ({ path, bytes: String(args?.id).startsWith("ee") ? 18_000 + i * 731 : null }));
+    }
+    case "archive_entry_text":
+      return String(args?.path).endsWith(".css") ? "h1 {\n  color: teal;\n  font-family: Georgia, serif;\n}\n" : '<!doctype html>\n<html lang="tr">\n  <head>\n    <title>Kapadokya</title>\n    <link rel="stylesheet" href="style.css" />\n  </head>\n  <body>\n    <h1>Kapadokya tatili</h1>\n  </body>\n</html>\n';
+    case "archive_entry_reveal":
+      return undefined;
+    case "archive_file_forget":
+      OWN_MADE.splice(OWN_MADE.findIndex((i) => i.id === args?.id) >>> 0, 1);
+      return undefined;
     case "archive_save_copy":
       return "/Users/elif/Masaüstü/" + (items.find((i) => i.id === args?.id)?.title ?? "dosya");
     case "archive_reveal":

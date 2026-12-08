@@ -191,7 +191,7 @@ pub async fn chat_list_sessions(state: State<'_, AppState>) -> AppResult<Vec<sto
 }
 
 #[tauri::command]
-pub fn chat_running(state: State<'_, AppState>) -> AppResult<Vec<String>> {
+pub async fn chat_running(state: State<'_, AppState>) -> AppResult<Vec<String>> {
     state.active_data()?;
     Ok(state.chat.running_sessions())
 }
@@ -529,8 +529,9 @@ pub async fn chat_rewind(app: AppHandle, state: State<'_, AppState>, message_id:
 }
 
 #[tauri::command]
-pub fn chat_stop(state: State<'_, AppState>, session_id: String) {
+pub async fn chat_stop(state: State<'_, AppState>, session_id: String) -> AppResult<()> {
     state.chat.stop(&session_id);
+    Ok(())
 }
 
 #[tauri::command]

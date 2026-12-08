@@ -13,7 +13,7 @@ fn validate_profile_id(id: &str) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub fn list_profiles(state: State<'_, AppState>) -> AppResult<Vec<Profile>> {
+pub async fn list_profiles(state: State<'_, AppState>) -> AppResult<Vec<Profile>> {
     state.list_profiles()
 }
 
@@ -26,7 +26,7 @@ pub async fn create_profile(state: State<'_, AppState>, name: String, birth_date
 }
 
 #[tauri::command]
-pub fn set_ui_language(state: State<'_, AppState>, language: String) -> AppResult<()> {
+pub async fn set_ui_language(state: State<'_, AppState>, language: String) -> AppResult<()> {
     if state.active_profile_id()?.is_none() {
         i18n::set(i18n::parse_or_default(&language));
     }
@@ -120,7 +120,7 @@ pub async fn delete_profile(state: State<'_, AppState>, profile_id: String, pass
 }
 
 #[tauri::command]
-pub fn active_profile(state: State<'_, AppState>) -> AppResult<Option<Profile>> {
+pub async fn active_profile(state: State<'_, AppState>) -> AppResult<Option<Profile>> {
     match state.active_profile_id()? {
         None => Ok(None),
         Some(id) => {

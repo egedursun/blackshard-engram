@@ -20,6 +20,8 @@ export const people: Messages["people"] = {
     searchAnecdotesLabel: "Search anecdotes",
     count: (n: number) => `${n} ${n === 1 ? "person" : "people"}`,
     anecdoteCount: (n: number) => `${n} ${n === 1 ? "anecdote" : "anecdotes"}`,
+    countFiltered: (shown: number, total: number) => `${shown} of ${total} ${total === 1 ? "person" : "people"}`,
+    anecdoteCountFiltered: (shown: number, total: number) => `${shown} of ${total} ${total === 1 ? "anecdote" : "anecdotes"}`,
     emptyPeople: "Nobody here yet. Add someone or import your contacts.",
     emptyAnecdotes: "No anecdotes yet. Add something a person close to you told about you.",
     noMatches: "Nothing matches these filters.",

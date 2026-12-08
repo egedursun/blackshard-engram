@@ -150,11 +150,13 @@ pub(super) fn wav_duration_ms(path: &Path) -> AppResult<i64> {
 }
 
 #[tauri::command]
-pub fn voice_model_status(state: State<'_, AppState>) -> voice::VoiceModelStatus {
+pub async fn voice_model_status(state: State<'_, AppState>) -> AppResult<voice::VoiceModelStatus> {
+    Ok({
     voice::VoiceModelStatus {
         downloading: state.voice_downloading.load(Ordering::SeqCst),
         ..voice::status(&state.models_dir)
     }
+})
 }
 
 #[tauri::command]
@@ -318,8 +320,9 @@ pub async fn synthesize_voice(app: AppHandle, state: State<'_, AppState>, text: 
 }
 
 #[tauri::command]
-pub fn cancel_voice(state: State<'_, AppState>) {
+pub async fn cancel_voice(state: State<'_, AppState>) -> AppResult<()> {
     state.voice_engine.cancel();
+    Ok(())
 }
 
 #[tauri::command]

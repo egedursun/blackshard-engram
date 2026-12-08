@@ -27,6 +27,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useLatched } from "@/lib/use-latched";
 
 type KindFilter = "all" | AgentMemoryKind;
 
@@ -78,8 +79,9 @@ export function useDataStats() {
   return { stats, error, refresh, setStats };
 }
 
-function RecordDialog({ item, onClose, onSaved, onForget }: { item: AgentMemoryRecord | null; onClose: () => void; onSaved: (r: AgentMemoryRecord) => void; onForget: (r: AgentMemoryRecord) => void }) {
+function RecordDialog({ item: current, onClose, onSaved, onForget }: { item: AgentMemoryRecord | null; onClose: () => void; onSaved: (r: AgentMemoryRecord) => void; onForget: (r: AgentMemoryRecord) => void }) {
   const L = t.account.memory;
+  const item = useLatched(current);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
@@ -105,7 +107,7 @@ function RecordDialog({ item, onClose, onSaved, onForget }: { item: AgentMemoryR
     }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
+    <Dialog open={current !== null} onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent className="w-[min(94vw,40rem)]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5">

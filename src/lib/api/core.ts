@@ -79,7 +79,8 @@ export function subscribe<T>(event: string, handler: (payload: T) => void): Prom
 }
 
 export function fileUrl(path: string): string {
-  if (isPreview || !path) return "";
+  if (!path) return "";
+  if (isPreview) return /^https?:\/\//.test(path) ? path : "";
   return convertFileSrc(path);
 }
 

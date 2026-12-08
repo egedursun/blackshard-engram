@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Contact, MessageSquarePlus, RotateCcw, UserRoundPlus, X } from "lucide-react";
+import { CalendarDays, Contact, MessageSquarePlus, UserRoundPlus, X } from "lucide-react";
 
 import { api, type AnecdoteDto, type Photo, type PersonRecord, type Profile, type VcardResult } from "@/lib/api";
 import { anecdoteAdapter } from "@/lib/entries";
@@ -15,7 +15,7 @@ import { entryDraftPrefix, useEntryDrafts } from "@/components/entry/drafts";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
-import { SearchField } from "@/components/ui/search-field";
+import { ListToolbar } from "@/components/list-toolbar";
 import { Section } from "@/components/ui/section";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
@@ -364,37 +364,27 @@ export function PeoplePage({
           <Contact /> {P.page.importContacts}
         </Button>
       </div>
-      <div className="space-y-3">
-        <SearchField value={peopleView.query} onChange={(query) => setPeopleView((v) => ({ ...v, query }))} placeholder={P.list.searchPeople} label={P.list.searchPeopleLabel} />
-        <div className="grid grid-cols-2 gap-2">
-          <Select aria-label={P.list.filterLabel} value={peopleView.filter} onChange={(e) => setPeopleView((v) => ({ ...v, filter: e.target.value as PersonFilter }))}>
-            {PERSON_FILTERS.map((k) => (
-              <option key={k} value={k}>
-                {P.list.filters[k]}
-              </option>
-            ))}
-          </Select>
-          <Select aria-label={P.list.sortLabel} value={peopleView.sort} onChange={(e) => setPeopleView((v) => ({ ...v, sort: e.target.value as PersonSort }))}>
-            {PERSON_SORTS.map((k) => (
-              <option key={k} value={k}>
-                {P.list.sorts[k]}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          {peopleFiltersActive ? (
-            <button type="button" onClick={() => setPeopleView((v) => ({ ...v, query: "", filter: "all" }))} className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-              <RotateCcw className="size-3.5" /> {t.common.clear}
-            </button>
-          ) : (
-            <span />
-          )}
-          <Text variant="caption" className="tabular-nums" aria-live="polite">
-            {P.list.count(filteredPeople.length)}
-          </Text>
-        </div>
-      </div>
+      <ListToolbar
+        query={peopleView.query}
+        onQueryChange={(query) => setPeopleView((v) => ({ ...v, query }))}
+        placeholder={P.list.searchPeople}
+        searchLabel={P.list.searchPeopleLabel}
+        sort={{ value: peopleView.sort, options: PERSON_SORTS.map((k) => ({ key: k, label: P.list.sorts[k] })), onChange: (sort) => setPeopleView((v) => ({ ...v, sort })), label: P.list.sortLabel }}
+        filters={{
+          active: peopleView.filter !== "all" ? 1 : 0,
+          children: (
+            <Select aria-label={P.list.filterLabel} value={peopleView.filter} onChange={(e) => setPeopleView((v) => ({ ...v, filter: e.target.value as PersonFilter }))} className="h-9 text-[13px]">
+              {PERSON_FILTERS.map((k) => (
+                <option key={k} value={k}>
+                  {P.list.filters[k]}
+                </option>
+              ))}
+            </Select>
+          ),
+        }}
+        status={peopleFiltersActive ? P.list.countFiltered(filteredPeople.length, people.length) : P.list.count(people.length)}
+        onClear={peopleFiltersActive ? () => setPeopleView((v) => ({ ...v, query: "", filter: "all" })) : null}
+      />
       <div ref={peopleScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
         {filteredPeople.length === 0 ? (
           <Text variant="small" className="py-8 text-center">
@@ -424,38 +414,28 @@ export function PeoplePage({
       <Button variant={anecdoteId === NEW ? "secondary" : "default"} onClick={() => setQuickOpen(true)} disabled={busy || needsBirth} className="w-full justify-center">
         <MessageSquarePlus /> {P.page.addAnecdote}
       </Button>
-      <div className="space-y-3">
-        <SearchField value={anecdoteView.query} onChange={(query) => setAnecdoteView((v) => ({ ...v, query }))} placeholder={P.list.searchAnecdotes} label={P.list.searchAnecdotesLabel} />
-        <div className="grid grid-cols-2 gap-2">
-          <Select aria-label={P.list.filterLabel} value={anecdoteView.teller} onChange={(e) => setAnecdoteView((v) => ({ ...v, teller: e.target.value }))}>
-            <option value="">{P.list.anecdoteFilterAll}</option>
-            {tellers.map(([key, name]) => (
-              <option key={key} value={key}>
-                {name}
-              </option>
-            ))}
-          </Select>
-          <Select aria-label={P.list.sortLabel} value={anecdoteView.sort} onChange={(e) => setAnecdoteView((v) => ({ ...v, sort: e.target.value as AnecdoteSort }))}>
-            {ANECDOTE_SORTS.map((k) => (
-              <option key={k} value={k}>
-                {P.list.anecdoteSorts[k]}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          {anecdoteFiltersActive ? (
-            <button type="button" onClick={() => setAnecdoteView((v) => ({ ...v, query: "", teller: "" }))} className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-              <RotateCcw className="size-3.5" /> {t.common.clear}
-            </button>
-          ) : (
-            <span />
-          )}
-          <Text variant="caption" className="tabular-nums" aria-live="polite">
-            {P.list.anecdoteCount(filteredAnecdotes.length)}
-          </Text>
-        </div>
-      </div>
+      <ListToolbar
+        query={anecdoteView.query}
+        onQueryChange={(query) => setAnecdoteView((v) => ({ ...v, query }))}
+        placeholder={P.list.searchAnecdotes}
+        searchLabel={P.list.searchAnecdotesLabel}
+        sort={{ value: anecdoteView.sort, options: ANECDOTE_SORTS.map((k) => ({ key: k, label: P.list.anecdoteSorts[k] })), onChange: (sort) => setAnecdoteView((v) => ({ ...v, sort })), label: P.list.sortLabel }}
+        filters={{
+          active: anecdoteView.teller ? 1 : 0,
+          children: (
+            <Select aria-label={P.list.filterLabel} value={anecdoteView.teller} onChange={(e) => setAnecdoteView((v) => ({ ...v, teller: e.target.value }))} className="h-9 text-[13px]">
+              <option value="">{P.list.anecdoteFilterAll}</option>
+              {tellers.map(([key, name]) => (
+                <option key={key} value={key}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          ),
+        }}
+        status={anecdoteFiltersActive ? P.list.anecdoteCountFiltered(filteredAnecdotes.length, anecdotes.length) : P.list.anecdoteCount(anecdotes.length)}
+        onClear={anecdoteFiltersActive ? () => setAnecdoteView((v) => ({ ...v, query: "", teller: "" })) : null}
+      />
       <div ref={anecdoteScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
         {filteredAnecdotes.length === 0 ? (
           <Text variant="small" className="py-8 text-center">

@@ -317,14 +317,15 @@ Your photos, videos and recordings in one place, under **Photos**, **Videos** an
 - Attach any file to a message: documents, images, recordings, videos, zip archives and more. They stay with your clone, so it can search a long document, look at an image again or recall what was said in a recording in a later conversation; recordings and videos are listened to on your computer.
 - Archive: one page for everything people sent your clone and everything it made, with search, filters and sorting. Deleting a chat doesn't delete its files.
 - Agent memory: your clone summarizes its conversations and keeps what it judges worth remembering, apart from your engram and never changing it. Tell it who you are (or type your name above the first message) and what you share stays private to you.
-- Artifacts: ask for a letter, a story, a list or a program and your clone writes it beside the chat. It changes only what you ask for, keeps every version, and lets you select a part and ask for a change right there.
+- Artifacts: ask for a letter, a story, a list, a program, a presentation or a spreadsheet and your clone writes it beside the chat. Decks show as slides with speaker notes, sheets as a grid whose formulas compute and whose cells you can edit. It changes only what you ask for, keeps every version, lets you select a part and ask for a change right there, and exports to PowerPoint, Excel, CSV or Markdown. The artifacts panel lists everything your clone made for you: these pieces, its drawings and the files it creates in its workspace folder, with a new folder shown as one item you browse as a tree and preview file by file. Editing existing files or working in another folder, such as a repository, adds nothing.
 - Drawings: turn on image generation in Chat settings → Generation and your clone draws for you by hand, in charcoal, watercolor, oil or any other medium, on your own computer. Its drawings stay in the Archive and in a visual memory of their own.
-- Let your clone work on your computer: run commands, read and edit files and, if you allow it, use the screen. It works freely in a sandboxed workspace folder and asks before anything else.
-- Tasks and triggers: your clone keeps track of promises over time and can start work by itself on a schedule, from a web address or when files change in a folder. Turn on writing first and it reaches out on its own when it has something to say.
+- Let your clone work on your computer: run commands, read, edit, move and delete files and, if you allow it, use the screen. It works freely in a sandboxed workspace folder and asks before anything else; rewinding a conversation undoes its file changes. It can also start helpers that work in parallel, follow their progress and send them new instructions, even after they finish.
+- Tasks and triggers: your clone keeps track of promises over time and can start work by itself on a schedule, from a web address, when files change in a folder, or when something it watches (a command's output or a WebSocket feed) has news. Schedules are picked with a simple builder that shows the next runs. Turn on writing first and it reaches out on its own when it has something to say.
 - Read, correct and forget what your clone remembers, or start over from your Engram, from your account.
 - Turn on read-aloud to hear replies in your voice clone.
 - Optional tools: internet search, web page reading and your own MCP servers. The **People** and **Photos and appearance** tool groups are on by default; turn either off, or single tools in it, in Chat settings → Tools and your clone can no longer reach that data on any route.
-- Open your clone to other apps and AI tools through an OpenAI-compatible API and an MCP server (Chat settings → API & MCP).
+- Open your clone to other apps and AI tools through an OpenAI-compatible API and an MCP server (Chat settings → API & MCP), with the same tools as the chat in the app.
+- Long results are never cut: a tool result longer than a page comes in pages that your clone reads in turn.
 </details>
 
 <details>
@@ -369,7 +370,7 @@ Turn on the local server in **Chat settings → API & MCP**, create a key, and o
 - **OpenAI-compatible API:** point Open WebUI, LibreChat, the OpenAI SDKs or your own scripts at `http://127.0.0.1:7731/v1` with the model `blackshard`. The clone answers itself with the same memory, tools and model as the chat. It works with API keys and local models, not with subscriptions, whose terms forbid sharing.
 - **MCP server:** connect Claude Code, Claude Desktop, Cursor, VS Code or Codex to `http://127.0.0.1:7731/mcp`. The connected AI either becomes the person, using the same prompt as the chat, or stays itself and tells about them from their memory. Claude Desktop and Codex use the app itself as a bridge (`blackshard mcp`).
 
-Every key can have an active period (7 days to 1 year, or no expiry) and a per-minute request limit. The server is read-only and listens only on your computer unless you allow your local network. See [OpenAI-compatible API and MCP](docs/en/http-api.md).
+Both get the same tools as the chat in the app, except asking you a question on screen. What a key starts on your computer (commands, file changes, tasks, triggers, helpers) lives in a conversation of its own in the app, under the same permission mode, and anything that needs your approval waits for you there with a notification. Your engram is never changed. Every key can have an active period (7 days to 1 year, or no expiry) and a per-minute request limit. The server listens only on your computer unless you allow your local network. See [OpenAI-compatible API and MCP](docs/en/http-api.md).
 
 ## Engram: backup and transfer
 

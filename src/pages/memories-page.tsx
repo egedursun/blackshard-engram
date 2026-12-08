@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, RotateCcw } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import { api, type MemoryDto, type Photo, type Profile } from "@/lib/api";
 import { memoryAdapter } from "@/lib/entries";
@@ -15,11 +15,10 @@ import { DraftBadge } from "@/components/draft-badge";
 import { STATUS_STYLE } from "@/components/question-sidebar";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
-import { Select } from "@/components/ui/select";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { SplitPage } from "@/components/layout/page";
-import { SearchField } from "@/components/ui/search-field";
+import { ListToolbar } from "@/components/list-toolbar";
 import { usePaged } from "@/lib/use-paged";
 import { Pagination } from "@/components/ui/pagination";
 
@@ -242,60 +241,24 @@ export function MemoriesPage({
             {pendingDraft && <DraftBadge label={t.questions.draft} className="absolute right-2.5" />}
           </Button>
 
-          <div className="space-y-3">
-            <SearchField value={view.query} onChange={(v) => patchView({ query: v })} placeholder={t.memories.page.searchPlaceholder} label={t.memories.page.searchLabel} />
-
-            <div className="grid grid-cols-2 gap-2">
-              <DateField
-                label={t.memories.page.fromLabel}
-                placeholder={t.memories.page.fromPlaceholder}
-                value={view.from}
-                onChange={(v) => patchView({ from: v })}
-                min={birthDate ?? undefined}
-                max={view.to || today}
-                clearable
-              />
-              <DateField
-                label={t.memories.page.toLabel}
-                placeholder={t.memories.page.toPlaceholder}
-                value={view.to}
-                onChange={(v) => patchView({ to: v })}
-                min={view.from || birthDate || undefined}
-                max={today}
-                clearable
-                align="right"
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <Select
-                aria-label={t.memories.page.sort}
-                value={view.sort}
-                onChange={(e) => patchView({ sort: e.target.value as SortKey })}
-                className="h-9 w-36 text-[13px]"
-              >
-                {sorts().map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.label}
-                  </option>
-                ))}
-              </Select>
-              <div className="flex items-center gap-3">
-                {filtersActive && (
-                  <button
-                    type="button"
-                    onClick={() => setView((prev) => ({ ...prev, query: "", from: "", to: "" }))}
-                    className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <RotateCcw className="size-3.5" /> {t.common.clear}
-                  </button>
-                )}
-                <Text variant="caption" className="tabular-nums" aria-live="polite">
-                  {t.memories.page.count(filtered.length)}
-                </Text>
-              </div>
-            </div>
-          </div>
+          <ListToolbar
+            query={view.query}
+            onQueryChange={(v) => patchView({ query: v })}
+            placeholder={t.memories.page.searchPlaceholder}
+            searchLabel={t.memories.page.searchLabel}
+            sort={{ value: view.sort, options: sorts(), onChange: (sort) => patchView({ sort }), label: t.memories.page.sort }}
+            filters={{
+              active: view.from || view.to ? 1 : 0,
+              children: (
+                <div className="grid grid-cols-2 gap-2">
+                  <DateField label={t.memories.page.fromLabel} placeholder={t.memories.page.fromPlaceholder} value={view.from} onChange={(v) => patchView({ from: v })} min={birthDate ?? undefined} max={view.to || today} clearable />
+                  <DateField label={t.memories.page.toLabel} placeholder={t.memories.page.toPlaceholder} value={view.to} onChange={(v) => patchView({ to: v })} min={view.from || birthDate || undefined} max={today} clearable align="right" />
+                </div>
+              ),
+            }}
+            status={filtersActive ? t.memories.page.countFiltered(filtered.length, memories.length) : t.memories.page.count(memories.length)}
+            onClear={filtersActive ? () => setView((prev) => ({ ...prev, query: "", from: "", to: "" })) : null}
+          />
 
           <div ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
             {filtered.length === 0 ? (

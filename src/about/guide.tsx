@@ -1,4 +1,4 @@
-import { Archive, ArrowRight, AudioLines, BookHeart, Brain, Contact, Clock, FileArchive, Images, KeyRound, Lightbulb, MessageCircleHeart, MessagesSquare, Mic, ScanFace, ScrollText, ShieldCheck, Sparkles, UserPlus, Volume2, Waves, type LucideIcon, PersonStanding } from "lucide-react";
+import { Archive, ArrowRight, AudioLines, BookHeart, Brain, Contact, Clock, FileArchive, Images, KeyRound, Lightbulb, ListTodo, MessageCircleHeart, MessagesSquare, Mic, ScanFace, ScrollText, ShieldCheck, Sparkles, UserPlus, Volume2, Waves, type LucideIcon, PersonStanding } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,7 @@ const JOURNEY = [
   { key: "chat", icon: MessageCircleHeart },
 ] as const;
 
-type CardKey = "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "chat" | "archive" | "brain" | "engram";
+type CardKey = "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "chat" | "tasks" | "archive" | "brain" | "engram";
 
 type Card = { key: CardKey; icon: LucideIcon; target: GuideTarget };
 
@@ -46,6 +46,7 @@ const GROUPS: { key: "tell" | "identity" | "talk" | "keep"; tone: string; cards:
     tone: "from-brand-pink/25 to-brand-pink/5 text-brand-pink ring-brand-pink/30",
     cards: [
       { key: "chat", icon: MessageCircleHeart, target: "chat" },
+      { key: "tasks", icon: ListTodo, target: "automation" },
       { key: "archive", icon: Archive, target: "archive" },
       { key: "brain", icon: Brain, target: "overview" },
     ],

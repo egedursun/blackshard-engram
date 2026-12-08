@@ -11,11 +11,13 @@ use crate::state::AppState;
 const MIN_CLIP_MS: i64 = 300;
 
 #[tauri::command]
-pub fn model_status(state: State<'_, AppState>) -> ModelStatus {
+pub async fn model_status(state: State<'_, AppState>) -> AppResult<ModelStatus> {
+    Ok({
     ModelStatus {
         downloading: state.downloading.load(Ordering::SeqCst),
         ..model::status(&state.models_dir)
     }
+})
 }
 
 #[tauri::command]
@@ -37,7 +39,7 @@ pub(super) fn finish_transfer(result: AppResult<()>, transfer: &crate::fetch::Tr
 }
 
 #[tauri::command]
-pub fn download_stop(state: State<'_, AppState>, kind: String, discard: bool) -> AppResult<()> {
+pub async fn download_stop(state: State<'_, AppState>, kind: String, discard: bool) -> AppResult<()> {
     let inner = state.clone_inner();
     let (running, transfer, clear): (bool, &crate::fetch::Transfer, Box<dyn FnOnce()>) = match kind.as_str() {
         "speech" => (inner.downloading.load(Ordering::SeqCst), &inner.speech_transfer, Box::new(|| model::discard_partial(&inner.models_dir))),

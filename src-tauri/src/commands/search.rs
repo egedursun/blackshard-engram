@@ -7,14 +7,18 @@ use crate::search::SearchStatus;
 use crate::state::AppState;
 
 #[tauri::command]
-pub fn search_status(state: State<'_, AppState>) -> SearchStatus {
+pub async fn search_status(state: State<'_, AppState>) -> AppResult<SearchStatus> {
+    Ok({
     state.search.status()
+})
 }
 
 #[tauri::command]
-pub fn search_retry(state: State<'_, AppState>) -> SearchStatus {
+pub async fn search_retry(state: State<'_, AppState>) -> AppResult<SearchStatus> {
+    Ok({
     state.search.retry();
     state.search.status()
+})
 }
 
 #[tauri::command]
@@ -33,7 +37,7 @@ fn vision_status_or_err(state: &AppState) -> AppResult<crate::vision::Status> {
 }
 
 #[tauri::command]
-pub fn vision_status(state: State<'_, AppState>) -> AppResult<crate::vision::Status> {
+pub async fn vision_status(state: State<'_, AppState>) -> AppResult<crate::vision::Status> {
     vision_status_or_err(&state)
 }
 

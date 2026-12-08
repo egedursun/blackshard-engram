@@ -83,8 +83,10 @@ pub(super) fn expressions_track(app: &AppHandle, inner: &Inner, engine_dir: &Pat
 }
 
 #[tauri::command]
-pub fn face_status(app: AppHandle, state: State<'_, AppState>) -> face::FaceStatus {
+pub async fn face_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<face::FaceStatus> {
+    Ok({
     face::status(&app, &state.models_dir, state.face_installing.load(Ordering::SeqCst))
+})
 }
 
 #[tauri::command]
@@ -229,6 +231,7 @@ pub async fn face_expressions(app: AppHandle, state: State<'_, AppState>, sample
 }
 
 #[tauri::command]
-pub fn cancel_face(state: State<'_, AppState>) {
+pub async fn cancel_face(state: State<'_, AppState>) -> AppResult<()> {
     state.face_engine.cancel();
+    Ok(())
 }

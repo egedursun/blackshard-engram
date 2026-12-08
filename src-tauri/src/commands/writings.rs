@@ -77,7 +77,7 @@ pub async fn delete_writing(state: State<'_, AppState>, id: String) -> AppResult
 }
 
 #[tauri::command]
-pub fn import_formats() -> Vec<extract::FormatGroup> {
+pub async fn import_formats() -> Vec<extract::FormatGroup> {
     extract::supported_formats()
 }
 

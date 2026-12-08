@@ -250,8 +250,7 @@
     "only_photo_memory_dates": "Yalnızca foto anıların tarihi değiştirilebilir.",
     "date_saved_unreadable": "Tarih kaydedildi ama fotoğraf okunamadı.",
     "photo_not_found": "Fotoğraf bulunamadı.",
-    "caption_saved_unreadable": "Açıklama kaydedildi ama fotoğraf okunamadı.",
-    "busy": "Veritabanı şu an başka bir işlemde; biraz sonra yeniden dene."
+    "caption_saved_unreadable": "Açıklama kaydedildi ama fotoğraf okunamadı."
   },
   "profiles": {
     "locked_minutes": "Çok fazla hatalı deneme yapıldı. {minutes} dakika sonra yeniden dene.",
@@ -920,7 +919,9 @@
     "failed": "Bu kayıt dinlenemedi; ses okunamadı ya da konuşma tanıma çalışmadı."
   },
   "archive": {
-    "file_missing": "Bu dosya artık bulunamıyor."
+    "file_missing": "Bu dosya artık bulunamıyor.",
+    "not_text": "Bu dosya metin değil; önizlemesi gösterilemiyor.",
+    "outside": "Bu yol klasörün dışına çıkıyor."
   },
   "image": {
     "app_dir_missing": "Uygulama klasörü bulunamadı.",

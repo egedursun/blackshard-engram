@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Text } from "@/components/ui/typography";
 import { CoverageMosaic, type MosaicStatus } from "@/components/icons";
-import { SearchField } from "@/components/ui/search-field";
+import { Select } from "@/components/ui/select";
+import { ListToolbar } from "@/components/list-toolbar";
 import { DraftBadge } from "@/components/draft-badge";
 
 const RESULT_PAGE = 120;
@@ -152,25 +153,21 @@ function rowProps(q: Question, ctx: RowContext): QuestionRowProps {
   };
 }
 
-function SearchResults({ query, ctx }: { query: string; ctx: RowContext }) {
-  const [limit, setLimit] = useState(RESULT_PAGE);
-  const matches = useMemo(() => {
-    const lang = locale();
-    const out: Question[] = [];
-    for (const q of ALL_QUESTIONS) {
-      if (q.id.toLocaleLowerCase(lang).includes(query) || q.text.toLocaleLowerCase(lang).includes(query) || q.group.toLocaleLowerCase(lang).includes(query)) {
-        out.push(q);
-      }
-    }
-    return out;
-  }, [query]);
-  const rest = matches.length - limit;
+export type StatusFilter = "" | "unanswered" | "recorded" | "saved" | "draft";
+export const STATUS_FILTERS: StatusFilter[] = ["", "unanswered", "recorded", "saved", "draft"];
 
+function Results({ matches, ctx }: { matches: Question[]; ctx: RowContext }) {
+  const [limit, setLimit] = useState(RESULT_PAGE);
+  const rest = matches.length - limit;
+  if (matches.length === 0) {
+    return (
+      <Text variant="small" className="py-8 text-center">
+        {t.questions.sidebar.noMatches}
+      </Text>
+    );
+  }
   return (
     <div className="space-y-0.5">
-      <Text variant="caption" className="px-3 pb-2" aria-live="polite">
-        {matches.length === 0 ? t.questions.sidebar.noMatches : t.questions.sidebar.results(matches.length)}
-      </Text>
       {matches.slice(0, limit).map((q) => (
         <QuestionRow key={q.id} {...rowProps(q, ctx)} />
       ))}
@@ -257,32 +254,88 @@ interface SidebarProps {
   onSelect: (id: string) => void;
   query: string;
   onQueryChange: (q: string) => void;
+  status: StatusFilter;
+  onStatusChange: (status: StatusFilter) => void;
+  part: string;
+  onPartChange: (part: string) => void;
   openPart: string | null;
   onOpenPartChange: (partId: string | null) => void;
   navLocked: boolean;
   listViewportRef?: Ref<HTMLDivElement>;
 }
 
-export function QuestionSidebar({ tree, answers, drafts, selectedId, onSelect, query, onQueryChange, openPart, onOpenPartChange, navLocked, listViewportRef }: SidebarProps) {
+function statusOf(q: Question, answers: Record<string, AnswerDto>): "recorded" | "saved" | null {
+  const status = answers[q.id]?.status;
+  if (!status) return null;
+  return status === "recorded" ? "recorded" : "saved";
+}
+
+export function QuestionSidebar({ tree, answers, drafts, selectedId, onSelect, query, onQueryChange, status, onStatusChange, part, onPartChange, openPart, onOpenPartChange, navLocked, listViewportRef }: SidebarProps) {
   const deferredQuery = useDeferredValue(query);
   const normalizedQuery = deferredQuery.trim().toLocaleLowerCase(locale());
   const ctx: RowContext = { answers, drafts, selectedId, navLocked, onSelect };
+  const filterCount = (status ? 1 : 0) + (part ? 1 : 0);
+  const active = normalizedQuery !== "" || filterCount > 0;
+
+  const matches = useMemo(() => {
+    if (!active) return [];
+    const lang = locale();
+    return ALL_QUESTIONS.filter((q) => {
+      if (part && q.partId !== part) return false;
+      if (status === "unanswered" && answers[q.id]) return false;
+      if (status === "draft" && !drafts.has(q.id)) return false;
+      if ((status === "recorded" || status === "saved") && statusOf(q, answers) !== status) return false;
+      if (!normalizedQuery) return true;
+      return q.id.toLocaleLowerCase(lang).includes(normalizedQuery) || q.text.toLocaleLowerCase(lang).includes(normalizedQuery) || q.group.toLocaleLowerCase(lang).includes(normalizedQuery);
+    });
+  }, [active, part, status, normalizedQuery, answers, drafts]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="shrink-0">
-        <SearchField value={query} onChange={onQueryChange} placeholder={t.questions.sidebar.searchPlaceholder} label={t.questions.sidebar.searchLabel} />
+        <ListToolbar
+          query={query}
+          onQueryChange={onQueryChange}
+          placeholder={t.questions.sidebar.searchPlaceholder}
+          searchLabel={t.questions.sidebar.searchLabel}
+          filters={{
+            active: filterCount,
+            children: (
+              <div className="grid grid-cols-2 gap-2">
+                <Select aria-label={t.questions.sidebar.filterByStatus} value={status} onChange={(e) => onStatusChange(e.target.value as StatusFilter)} className="h-9 text-[13px]">
+                  {STATUS_FILTERS.map((s) => (
+                    <option key={s || "all"} value={s}>
+                      {t.questions.sidebar.statuses[s || "all"]}
+                    </option>
+                  ))}
+                </Select>
+                <Select aria-label={t.questions.sidebar.filterByPart} value={part} onChange={(e) => onPartChange(e.target.value)} className="h-9 text-[13px]">
+                  <option value="">{t.questions.sidebar.allParts}</option>
+                  {tree.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.id} · {p.title}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            ),
+          }}
+          status={active ? t.questions.sidebar.countFiltered(matches.length, TOTAL_QUESTIONS) : t.questions.sidebar.count(TOTAL_QUESTIONS)}
+          onClear={
+            active
+              ? () => {
+                  onQueryChange("");
+                  onStatusChange("");
+                  onPartChange("");
+                }
+              : null
+          }
+        />
       </div>
 
       <div ref={listViewportRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
         <SidebarMap answers={answers} selectedId={selectedId} onSelect={onSelect} />
-        <div className="py-3">
-          {normalizedQuery ? (
-            <SearchResults key={normalizedQuery} query={normalizedQuery} ctx={ctx} />
-          ) : (
-            <PartTree tree={tree} openPart={openPart} onOpenPartChange={onOpenPartChange} ctx={ctx} />
-          )}
-        </div>
+        <div className="py-3">{active ? <Results key={`${normalizedQuery}|${status}|${part}`} matches={matches} ctx={ctx} /> : <PartTree tree={tree} openPart={openPart} onOpenPartChange={onOpenPartChange} ctx={ctx} />}</div>
       </div>
     </div>
   );

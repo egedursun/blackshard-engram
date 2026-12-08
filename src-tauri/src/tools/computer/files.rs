@@ -262,7 +262,16 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
                 }
             }
             match relocate_tracked(ctx, &from, &to).await {
-                Ok(()) => ok(json!({ "moved": from, "to": to, "kind": if to.is_dir() { "folder" } else { "file" } })),
+                Ok(()) => {
+                    if let Ok(conn) = ctx.data.conn() {
+                        let _ = super::made::moved(&conn, &from, &to, crate::commands::now_ms());
+                    }
+                    if let Some(app) = ctx.app {
+                        use tauri::Emitter;
+                        let _ = app.emit(super::made::CHANGED_EVENT, ());
+                    }
+                    ok(json!({ "moved": from, "to": to, "kind": if to.is_dir() { "folder" } else { "file" } }))
+                }
                 Err(e) => fail(e),
             }
         }
@@ -333,7 +342,14 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
                 _ => Format { utf8: true, ..Format::default() },
             };
             match write(&path, content, format) {
-                Ok(()) => ok(json!({ "path": path, "created": !existed, "lines": text::line_count(content) })),
+                Ok(()) => {
+                    if !existed && inside(&settings.workspace(), &path) {
+                        ctx.made(std::slice::from_ref(&path), "file");
+                    } else {
+                        ctx.edited(&path);
+                    }
+                    ok(json!({ "path": path, "created": !existed, "lines": text::line_count(content) }))
+                }
                 Err(e) => fail(e),
             }
         }
@@ -359,7 +375,10 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
             }
             remember(ctx, &path);
             match write(&path, &done.text, format) {
-                Ok(()) => ok(json!({ "path": path, "changed_lines": format!("{}-{}", done.first_line, done.last_line), "around": text::around(&done.text, done.first_line, done.last_line) })),
+                Ok(()) => {
+                    ctx.edited(&path);
+                    ok(json!({ "path": path, "changed_lines": format!("{}-{}", done.first_line, done.last_line), "around": text::around(&done.text, done.first_line, done.last_line) }))
+                }
                 Err(e) => fail(e),
             }
         }

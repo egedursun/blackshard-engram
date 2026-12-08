@@ -109,12 +109,12 @@ pub async fn engram_verify(state: State<'_, AppState>, password: String) -> AppR
 }
 
 #[tauri::command]
-pub fn engram_cancel() {
+pub async fn engram_cancel() {
     engram::cancel();
 }
 
 #[tauri::command]
-pub fn engram_reveal(app: AppHandle, path: String) -> AppResult<()> {
+pub async fn engram_reveal(app: AppHandle, path: String) -> AppResult<()> {
     use tauri_plugin_opener::OpenerExt;
     let path = PathBuf::from(path);
     if !path.is_absolute() || !path.exists() {

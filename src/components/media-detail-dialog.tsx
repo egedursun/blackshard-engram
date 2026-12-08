@@ -20,6 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useLatched } from "@/lib/use-latched";
 
 interface Props {
   item: MediaItem | null;
@@ -31,8 +32,9 @@ interface Props {
   onOpenSource: (item: MediaItem) => void;
 }
 
-export function MediaDetailDialog({ item, sourceLabel, birthDate, onClose, onUpdated, onRemoved, onOpenSource }: Props) {
+export function MediaDetailDialog({ item: current, sourceLabel, birthDate, onClose, onUpdated, onRemoved, onOpenSource }: Props) {
   const D = t.gallery.mediaDetail;
+  const item = useLatched(current);
   const [caption, setCaption] = useState("");
   const [takenOn, setTakenOn] = useState("");
   const [saving, setSaving] = useState(false);
@@ -99,7 +101,7 @@ export function MediaDetailDialog({ item, sourceLabel, birthDate, onClose, onUpd
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
+    <Dialog open={current !== null} onOpenChange={(open) => !open && !saving && onClose()}>
       <DialogContent className="w-[min(94vw,46rem)]">
         <DialogHeader>
           <DialogTitle>{standalone ? t.gallery.standaloneKind[item.kind === "video" ? "videos" : "audio"] : t.attachments.kinds[item.kind]}</DialogTitle>

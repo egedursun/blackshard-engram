@@ -18,6 +18,8 @@ export const people = {
     searchAnecdotesLabel: "Anekdotlarda ara",
     count: (n: number) => `${n} kişi`,
     anecdoteCount: (n: number) => `${n} anekdot`,
+    countFiltered: (shown: number, total: number) => `${shown} / ${total} kişi`,
+    anecdoteCountFiltered: (shown: number, total: number) => `${shown} / ${total} anekdot`,
     emptyPeople: "Henüz kimse yok. Birini ekle ya da rehberinden aktar.",
     emptyAnecdotes: "Henüz anekdot yok. Bir yakınının senin hakkında anlattığı bir şeyi ekle.",
     noMatches: "Bu ölçütlere uyan sonuç yok.",

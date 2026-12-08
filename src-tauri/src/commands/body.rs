@@ -116,8 +116,10 @@ fn prepare_inputs(sources: &[Option<PathBuf>], work: &Path) -> AppResult<Vec<Str
 }
 
 #[tauri::command]
-pub fn body_status(app: AppHandle, state: State<'_, AppState>) -> body::BodyStatus {
+pub async fn body_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<body::BodyStatus> {
+    Ok({
     body::status(&app, &state.models_dir, state.body_installing.load(Ordering::SeqCst))
+})
 }
 
 #[tauri::command]
@@ -295,6 +297,7 @@ pub async fn delete_body_clone(state: State<'_, AppState>) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub fn cancel_body(state: State<'_, AppState>) {
+pub async fn cancel_body(state: State<'_, AppState>) -> AppResult<()> {
     state.body_engine.cancel();
+    Ok(())
 }

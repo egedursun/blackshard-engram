@@ -14,6 +14,7 @@ import type { ArtifactActivity } from "@/pages/chat/helpers";
 import { ArtifactLibrary } from "./artifact-library";
 import { ArtifactLive } from "./artifact-live";
 import { ArtifactViewer } from "./artifact-viewer";
+import { MadeView } from "./made-view";
 import type { ArtifactPanel as Panel } from "./use-artifact-panel";
 
 export function ArtifactPanel({
@@ -39,7 +40,9 @@ export function ArtifactPanel({
   return (
     <section aria-label={L.library} className="flex min-h-0 min-w-0 flex-[1.15_1_0] flex-col overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70 animate-panel-in motion-reduce:animate-none">
       {view.mode === "library" ? (
-        <ArtifactLibrary activeSessionId={activeSessionId} onOpen={(id) => panel.open(id, "library")} onClose={panel.close} />
+        <ArtifactLibrary activeSessionId={activeSessionId} onOpen={(id) => panel.open(id, "library")} onOpenMade={panel.openMade} onClose={panel.close} />
+      ) : view.mode === "made" ? (
+        <MadeView key={view.id} id={view.id} panel={panel} />
       ) : view.mode === "live" ? (
         activity.draft && <ArtifactLive draft={activity.draft} onClose={panel.close} />
       ) : (

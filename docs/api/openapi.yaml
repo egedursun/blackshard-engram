@@ -4688,6 +4688,130 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/archive_entries":
+    post:
+      tags:
+        - Archive
+      operationId: archive_entries
+      summary: Archive entries
+      x-client-method: api.archiveEntries
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ArchiveEntry"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/archive_entry_reveal":
+    post:
+      tags:
+        - Archive
+      operationId: archive_entry_reveal
+      summary: Archive entry reveal
+      x-client-method: api.archiveEntryReveal
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                path:
+                  type: string
+              required:
+                - id
+                - path
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/archive_entry_text":
+    post:
+      tags:
+        - Archive
+      operationId: archive_entry_text
+      summary: Archive entry text
+      x-client-method: api.archiveEntryText
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                path:
+                  type: string
+              required:
+                - id
+                - path
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/archive_file_forget":
+    post:
+      tags:
+        - Archive
+      operationId: archive_file_forget
+      summary: File forget
+      x-client-method: api.fileForget
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/archive_item":
     post:
       tags:
@@ -7889,6 +8013,21 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "made-file://changed":
+    post:
+      tags:
+        - Archive
+      operationId: event_made_file_changed
+      summary: Made file changed
+      x-client-method: api.onMadeFileChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: "null"
+      responses:
+        "200":
+          description: Events need no response.
   "memory://progress":
     post:
       tags:
@@ -8297,10 +8436,10 @@ components:
         kind:
           type: string
           enum:
+            - folder
             - at
             - cron
             - webhook
-            - folder
             - watch
         spec:
           type: object
@@ -8603,6 +8742,18 @@ components:
         - defaultUrl
         - example
         - local
+    ArchiveEntry:
+      type: object
+      properties:
+        path:
+          type: string
+        bytes:
+          type:
+            - number
+            - "null"
+      required:
+        - path
+        - bytes
     ArchiveItem:
       type: object
       properties:
@@ -8638,6 +8789,7 @@ components:
             - slides
             - sheet
             - drawing
+            - folder
         title:
           type: string
         mime:
@@ -8728,6 +8880,10 @@ components:
           type:
             - number
             - "null"
+        written:
+          type: boolean
+        missing:
+          type: boolean
         createdAt:
           type: number
         updatedAt:
@@ -8761,6 +8917,8 @@ components:
         - reason
         - width
         - height
+        - written
+        - missing
         - createdAt
         - updatedAt
     ArchivePage:
@@ -12050,10 +12208,10 @@ components:
         kind:
           type: string
           enum:
+            - folder
             - at
             - cron
             - webhook
-            - folder
             - watch
         prompt:
           type: string
@@ -12090,8 +12248,8 @@ components:
           type: string
           enum:
             - manual
-            - webhook
             - folder
+            - webhook
             - watch
             - schedule
             - missed

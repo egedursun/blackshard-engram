@@ -7,6 +7,7 @@ use tauri::{AppHandle, State};
 
 use super::common::blocking;
 use crate::agent::{self, artifacts, Kind};
+use crate::tools::computer::made;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use crate::user_data::UserData;
@@ -44,6 +45,8 @@ pub struct ArchiveItem {
     pub reason: Option<String>,
     pub width: Option<i64>,
     pub height: Option<i64>,
+    pub written: bool,
+    pub missing: bool,
     pub created_at: i64,
     pub updated_at: i64,
     #[serde(skip)]
@@ -161,6 +164,8 @@ fn sent_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
                 reason: None,
                 width: None,
                 height: None,
+                written: false,
+                missing: false,
                 created_at: r.created_at,
                 updated_at: r.updated_at,
                 search,
@@ -205,6 +210,8 @@ fn drawing_items(data: &UserData, conn: &Connection, titles: &HashMap<String, St
                 reason: Some(d.reason.clone()),
                 width: Some(d.width),
                 height: Some(d.height),
+                written: false,
+                missing: false,
                 created_at: d.created_at,
                 updated_at: d.created_at,
                 search,
@@ -250,6 +257,8 @@ fn made_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
                 reason: None,
                 width: None,
                 height: None,
+                written: false,
+                missing: false,
                 created_at: a.created_at,
                 updated_at: a.updated_at,
                 search,
@@ -257,7 +266,164 @@ fn made_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
         })
         .collect::<AppResult<_>>()?;
     written.append(&mut drawn);
+    written.append(&mut file_items(conn, titles, deep)?);
     Ok(written)
+}
+
+const IMAGE_EXTENSIONS: [&str; 12] = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "heic", "heif", "tif", "tiff", "avif"];
+
+fn file_kind(path: &std::path::Path) -> (&'static str, Kind) {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if path.is_dir() {
+        return ("folder", Kind::File);
+    }
+    if IMAGE_EXTENSIONS.contains(&crate::chat::files::extension(&name).as_str()) {
+        return ("image", Kind::Image);
+    }
+    if let Some(kind) = crate::chat::files::kind_of(&name) {
+        return (kind.as_str(), kind);
+    }
+    match crate::chat::files::kept_kind(&name) {
+        Kind::Package => ("package", Kind::Package),
+        _ if crate::extract::kind_of(&name).is_some() => ("document", Kind::Document),
+        _ => ("file", Kind::File),
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArchiveEntry {
+    pub path: String,
+    pub bytes: Option<i64>,
+}
+
+fn folder_entries(root: &std::path::Path) -> Vec<ArchiveEntry> {
+    let mut entries = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(read) = std::fs::read_dir(&dir) else { continue };
+        for entry in read.flatten() {
+            if entry.file_name().to_string_lossy().starts_with('.') {
+                continue;
+            }
+            let p = entry.path();
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_dir() {
+                stack.push(p);
+            } else if let Ok(rel) = p.strip_prefix(root) {
+                let bytes = entry.metadata().ok().map(|m| m.len() as i64);
+                entries.push(ArchiveEntry { path: rel.to_string_lossy().replace('\\', "/"), bytes });
+            }
+        }
+    }
+    entries.sort_by(|a, b| a.path.cmp(&b.path));
+    entries
+}
+
+fn file_text(path: &std::path::Path) -> AppResult<String> {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let bytes = std::fs::read(path)?;
+    if crate::extract::kind_of(&name).is_some() {
+        return Ok(crate::extract::extract(&name, &bytes)?.text);
+    }
+    if bytes.iter().take(8000).any(|b| *b == 0) {
+        return Err(AppError::Validation(crate::t!("core.archive.not_text")));
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn written_text(path: &std::path::Path) -> AppResult<String> {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if path.is_dir() {
+        return Ok(std::iter::once(name).chain(folder_entries(path).into_iter().map(|e| e.path)).collect::<Vec<_>>().join("\n"));
+    }
+    if file_kind(path).0 == "package" {
+        return Ok(std::iter::once(name).chain(crate::chat::files::package_entries(path)).collect::<Vec<_>>().join("\n"));
+    }
+    file_text(path)
+}
+
+pub fn entries(data: &UserData, id: &str) -> AppResult<Vec<ArchiveEntry>> {
+    let conn = data.conn()?;
+    if let Some(file) = made::get(&conn, id)? {
+        let path = PathBuf::from(&file.path);
+        if path.is_dir() {
+            return Ok(folder_entries(&path));
+        }
+        if !path.exists() {
+            return Err(AppError::Validation(crate::t!("core.archive.file_missing")));
+        }
+        return Ok(crate::chat::files::package_entries(&path).into_iter().map(|path| ArchiveEntry { path, bytes: None }).collect());
+    }
+    let record = agent::get_any(&conn, id)?.filter(|r| r.kind == Kind::Package).ok_or_else(|| AppError::Validation(crate::t!("core.agent.not_found")))?;
+    Ok(record.content.lines().skip(1).filter(|l| !l.is_empty()).map(|l| ArchiveEntry { path: l.to_string(), bytes: None }).collect())
+}
+
+fn entry_path(data: &UserData, id: &str, rel: &str) -> AppResult<PathBuf> {
+    let file = made::get(&*data.conn()?, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.agent.not_found")))?;
+    join_inside(std::path::Path::new(&file.path), rel)
+}
+
+fn join_inside(root: &std::path::Path, rel: &str) -> AppResult<PathBuf> {
+    let inner = std::path::Path::new(rel);
+    if inner.is_absolute() || inner.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+        return Err(AppError::Validation(crate::t!("core.archive.outside")));
+    }
+    let real = std::fs::canonicalize(root.join(inner)).map_err(|_| AppError::Validation(crate::t!("core.archive.file_missing")))?;
+    if !real.starts_with(std::fs::canonicalize(root)?) {
+        return Err(AppError::Validation(crate::t!("core.archive.outside")));
+    }
+    Ok(real)
+}
+
+fn file_items(conn: &Connection, titles: &HashMap<String, String>, deep: bool) -> AppResult<Vec<ArchiveItem>> {
+    Ok(made::all(conn)?
+        .into_iter()
+        .map(|f| {
+            let path = PathBuf::from(&f.path);
+            let meta = std::fs::metadata(&path).ok();
+            let (kind, sort) = file_kind(&path);
+            let title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| f.path.clone());
+            let session_title = f.session_id.as_ref().and_then(|s| titles.get(s)).cloned();
+            let body = if deep && kind == "document" && meta.is_some() { written_text(&path).unwrap_or_default() } else { String::new() };
+            let search = fold(&[title.as_str(), f.path.as_str(), f.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or(""), &body].join("\n"));
+            ArchiveItem {
+                id: f.id.clone(),
+                side: "made".into(),
+                category: if kind == "folder" { "other".into() } else { sent_category(sort, &title).into() },
+                kind: kind.into(),
+                mime: (kind != "folder").then(|| crate::chat::files::mime_of(&title).to_string()),
+                bytes: meta.as_ref().filter(|m| m.is_file()).map(|m| m.len() as i64).unwrap_or(0),
+                chars: 0,
+                duration_ms: None,
+                heard: None,
+                speaker: f.speaker.clone(),
+                source: f.source.clone(),
+                session_id: f.session_id.clone(),
+                session_title,
+                thumb: (kind == "image" && meta.is_some()).then(|| f.path.clone()),
+                path: Some(f.path.clone()),
+                language: None,
+                version: None,
+                lines: None,
+                files: None,
+                excerpt: None,
+                svg: None,
+                text_only: false,
+                prompt: None,
+                seed: None,
+                reason: Some(f.how.clone()),
+                width: None,
+                height: None,
+                written: true,
+                missing: meta.is_none(),
+                title,
+                created_at: f.created_at,
+                updated_at: f.updated_at,
+                search,
+            }
+        })
+        .collect())
 }
 
 fn tally(items: &[ArchiveItem]) -> BTreeMap<String, usize> {
@@ -333,6 +499,9 @@ pub fn page(data: &UserData, q: &ArchiveQuery) -> AppResult<ArchivePage> {
 pub fn item(data: &UserData, id: &str) -> AppResult<Option<ArchiveItem>> {
     let conn = data.conn()?;
     let titles = session_titles(&conn)?;
+    if made::get(&conn, id)?.is_some() {
+        return Ok(file_items(&conn, &titles, false)?.into_iter().find(|i| i.id == id));
+    }
     if agent::drawings::get_any(&conn, id)?.is_some() {
         return Ok(drawing_items(data, &conn, &titles)?.into_iter().find(|i| i.id == id));
     }
@@ -356,17 +525,32 @@ fn valid(id: &str) -> AppResult<()> {
     }
 }
 
-#[tauri::command]
-pub async fn archive_list(state: State<'_, AppState>, query: ArchiveQuery) -> AppResult<ArchivePage> {
-    let tenant = state.active_data()?;
-    blocking(move || page(&tenant, &query)).await
+fn expose(app: &AppHandle, items: &[&ArchiveItem]) {
+    use tauri::Manager;
+    let scope = app.asset_protocol_scope();
+    for item in items.iter().filter(|i| i.written && !i.missing) {
+        let Some(path) = item.path.as_deref().map(std::path::Path::new) else { continue };
+        let _ = if path.is_dir() { scope.allow_directory(path, true) } else { scope.allow_file(path) };
+    }
 }
 
 #[tauri::command]
-pub async fn archive_item(state: State<'_, AppState>, id: String) -> AppResult<Option<ArchiveItem>> {
+pub async fn archive_list(app: AppHandle, state: State<'_, AppState>, query: ArchiveQuery) -> AppResult<ArchivePage> {
+    let tenant = state.active_data()?;
+    let page = blocking(move || page(&tenant, &query)).await?;
+    expose(&app, &page.items.iter().collect::<Vec<_>>());
+    Ok(page)
+}
+
+#[tauri::command]
+pub async fn archive_item(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Option<ArchiveItem>> {
     valid(&id)?;
     let tenant = state.active_data()?;
-    blocking(move || item(&tenant, &id)).await
+    let found = blocking(move || item(&tenant, &id)).await?;
+    if let Some(found) = &found {
+        expose(&app, &[found]);
+    }
+    Ok(found)
 }
 
 #[tauri::command]
@@ -374,6 +558,13 @@ pub async fn archive_text(state: State<'_, AppState>, id: String) -> AppResult<S
     valid(&id)?;
     let tenant = state.active_data()?;
     blocking(move || {
+        if let Some(file) = made::get(&*tenant.conn()?, &id)? {
+            let path = PathBuf::from(&file.path);
+            if !path.exists() {
+                return Err(AppError::Validation(crate::t!("core.archive.file_missing")));
+            }
+            return written_text(&path);
+        }
         let (record, _) = sent_record(&tenant, &id)?;
         match record.kind {
             Kind::Document => agent::document_text(&tenant, &record),
@@ -415,6 +606,21 @@ pub async fn archive_save_copy(app: AppHandle, state: State<'_, AppState>, id: S
         return Ok(Some(target.to_string_lossy().into_owned()));
     }
     let data = std::sync::Arc::clone(&tenant);
+    let file_id = id.clone();
+    let file = blocking(move || made::get(&*data.conn()?, &file_id)).await?;
+    if let Some(file) = file {
+        let source = PathBuf::from(&file.path);
+        if !source.is_file() {
+            return Err(AppError::Validation(crate::t!("core.archive.file_missing")));
+        }
+        let name = source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_file_name(&name).blocking_save_file()).await.map_err(|e| AppError::Internal(e.to_string()))?;
+        let Some(target) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+        let written = target.clone();
+        blocking(move || Ok(std::fs::copy(&source, &written).map(|_| ())?)).await?;
+        return Ok(Some(target.to_string_lossy().into_owned()));
+    }
+    let data = std::sync::Arc::clone(&tenant);
     let (record, source) = blocking(move || sent_record(&data, &id)).await?;
     let name = copy_name(&record, &source);
     let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_file_name(&name).blocking_save_file()).await.map_err(|e| AppError::Internal(e.to_string()))?;
@@ -447,6 +653,40 @@ pub async fn archive_drawing_delete(app: AppHandle, state: State<'_, AppState>, 
 }
 
 #[tauri::command]
+pub async fn archive_entries(state: State<'_, AppState>, id: String) -> AppResult<Vec<ArchiveEntry>> {
+    valid(&id)?;
+    let tenant = state.active_data()?;
+    blocking(move || entries(&tenant, &id)).await
+}
+
+#[tauri::command]
+pub async fn archive_entry_text(state: State<'_, AppState>, id: String, path: String) -> AppResult<String> {
+    valid(&id)?;
+    let tenant = state.active_data()?;
+    blocking(move || file_text(&entry_path(&tenant, &id, &path)?)).await
+}
+
+#[tauri::command]
+pub async fn archive_entry_reveal(app: AppHandle, state: State<'_, AppState>, id: String, path: String) -> AppResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    valid(&id)?;
+    let tenant = state.active_data()?;
+    let target = blocking(move || entry_path(&tenant, &id, &path)).await?;
+    app.opener().reveal_item_in_dir(&target).map_err(|e| AppError::Internal(e.to_string()))
+}
+
+#[tauri::command]
+pub async fn archive_file_forget(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+    use tauri::Emitter;
+    valid(&id)?;
+    let tenant = state.active_data()?;
+    if blocking(move || made::forget(&*tenant.conn()?, &id)).await? {
+        let _ = app.emit(made::CHANGED_EVENT, ());
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn archive_reveal(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
     use tauri_plugin_opener::OpenerExt;
     valid(&id)?;
@@ -455,6 +695,10 @@ pub async fn archive_reveal(app: AppHandle, state: State<'_, AppState>, id: Stri
         Ok((_, path)) => Ok(path),
         Err(sent) => {
             let conn = tenant.conn()?;
+            if let Some(file) = made::get(&conn, &id)? {
+                let path = PathBuf::from(&file.path);
+                return if path.exists() { Ok(path) } else { Err(AppError::Validation(crate::t!("core.archive.file_missing"))) };
+            }
             if let Some(drawing) = agent::drawings::get_any(&conn, &id)? {
                 return Ok(agent::drawings::file_path(&tenant, &drawing));
             }
@@ -486,5 +730,23 @@ mod tests {
         let original = agent::Record { original_name: Some("a.orig.pdf".into()), ..record(Kind::Document, "Kira sözleşmesi.pdf") };
         assert_eq!(copy_name(&original, kept), "Kira sözleşmesi.pdf", "otherwise the original file comes back");
         assert_eq!(copy_name(&record(Kind::Image, "deniz.png"), kept), "deniz.jpg", "an older image without its original is saved as the JPEG it is");
+    }
+
+    #[test]
+    fn a_made_folder_lists_its_files_and_never_lets_a_path_out() {
+        let root = std::env::temp_dir().join(format!("bs-folder-{}", crate::chat::store::new_id()));
+        std::fs::create_dir_all(root.join("img")).unwrap();
+        std::fs::write(root.join("index.html"), "<h1>x</h1>").unwrap();
+        std::fs::write(root.join("img/a.jpg"), "abc").unwrap();
+        std::fs::write(root.join(".DS_Store"), "x").unwrap();
+        std::fs::write(root.with_extension("secret"), "x").unwrap();
+        let listed: Vec<(String, Option<i64>)> = folder_entries(&root).into_iter().map(|e| (e.path, e.bytes)).collect();
+        assert_eq!(listed, vec![("img/a.jpg".to_string(), Some(3)), ("index.html".to_string(), Some(10))], "hidden files are left out, sizes come along");
+        assert!(join_inside(&root, "index.html").is_ok());
+        for bad in ["../x", "/etc/passwd", "img/../../x"] {
+            assert!(join_inside(&root, bad).is_err(), "{bad} must not leave the folder");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_file(root.with_extension("secret"));
     }
 }

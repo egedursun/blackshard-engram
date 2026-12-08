@@ -179,8 +179,8 @@ fn inspect(path: &std::path::Path, owner: &str) -> PickedFile {
 fn save_transcript(data: &UserData, transcript: &Transcript, date: &str, time: Option<&str>, source_name: Option<&str>) -> AppResult<String> {
     let id = crate::chat::store::new_id();
     let now = now_ms();
-    let mut conn = data.conn()?;
-    let tx = conn.transaction()?;
+    let conn = data.conn()?;
+    let tx = conn.unchecked_transaction()?;
     store::insert(&tx, &id, date, time, "text", source_name, None, transcript.duration_ms, "ready", now)?;
     for voice in &transcript.voices {
         let person = match voice.label.as_deref() {

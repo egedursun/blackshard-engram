@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
 
-export type PanelView = { mode: "artifact"; id: string; from: "chat" | "library" } | { mode: "library" } | { mode: "live"; blockId: string } | null;
+export type PanelView = { mode: "artifact"; id: string; from: "chat" | "library" } | { mode: "made"; id: string } | { mode: "library" } | { mode: "live"; blockId: string } | null;
 
 export interface ArtifactPanel {
   view: PanelView;
@@ -13,6 +13,7 @@ export interface ArtifactPanel {
   confirmDiscard: () => void;
   cancelDiscard: () => void;
   open: (id: string, from?: "chat" | "library") => void;
+  openMade: (id: string) => void;
   library: () => void;
   close: () => void;
 }
@@ -44,6 +45,7 @@ export function useArtifactPanel({ activeId, running, draftBlock }: { activeId: 
   }, []);
 
   const open = useCallback((id: string, from: "chat" | "library" = "chat") => guard(() => setView({ mode: "artifact", id, from })), [guard]);
+  const openMade = useCallback((id: string) => guard(() => setView({ mode: "made", id })), [guard]);
   const library = useCallback(() => guard(() => setView({ mode: "library" })), [guard]);
   const close = useCallback(
     () =>
@@ -89,5 +91,5 @@ export function useArtifactPanel({ activeId, running, draftBlock }: { activeId: 
 
   const cancelDiscard = useCallback(() => setPending(null), []);
 
-  return { view, dirty, pending: pending !== null, setDirty, guard, confirmDiscard, cancelDiscard, open, library, close };
+  return { view, dirty, pending: pending !== null, setDirty, guard, confirmDiscard, cancelDiscard, open, openMade, library, close };
 }

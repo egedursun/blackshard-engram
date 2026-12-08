@@ -2,44 +2,22 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
 
+use parking_lot::{ReentrantMutex, ReentrantMutexGuard};
 use rusqlite::Connection;
 
 use crate::db;
 use crate::error::{AppError, AppResult};
 use crate::profiles;
 
-thread_local! {
-    static HELD: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
 pub struct Conn<'a> {
-    guard: MutexGuard<'a, Connection>,
-    key: usize,
+    guard: ReentrantMutexGuard<'a, Connection>,
 }
 
 impl std::ops::Deref for Conn<'_> {
     type Target = Connection;
     fn deref(&self) -> &Connection {
         &self.guard
-    }
-}
-
-impl std::ops::DerefMut for Conn<'_> {
-    fn deref_mut(&mut self) -> &mut Connection {
-        &mut self.guard
-    }
-}
-
-impl Drop for Conn<'_> {
-    fn drop(&mut self) {
-        HELD.with(|held| {
-            let mut held = held.borrow_mut();
-            if let Some(i) = held.iter().rposition(|k| *k == self.key) {
-                held.remove(i);
-            }
-        });
     }
 }
 
@@ -53,7 +31,7 @@ pub struct UserData {
     pub body_dir: PathBuf,
     pub profile_dir: PathBuf,
     pub vault: crate::vault::Vault,
-    db: Mutex<Connection>,
+    db: ReentrantMutex<Connection>,
 }
 
 impl UserData {
@@ -87,21 +65,12 @@ impl UserData {
             body_dir,
             profile_dir,
             vault,
-            db: Mutex::new(conn),
+            db: ReentrantMutex::new(conn),
         })
     }
 
     pub fn conn(&self) -> AppResult<Conn<'_>> {
-        let key = &self.db as *const Mutex<Connection> as usize;
-        if HELD.with(|held| held.borrow().contains(&key)) {
-            #[cfg(debug_assertions)]
-            eprintln!("database connection taken twice:\n{}", std::backtrace::Backtrace::force_capture());
-            debug_assert!(false, "the database connection is already held on this thread; taking it again would deadlock");
-            return Err(AppError::Internal(crate::t!("core.db.busy")));
-        }
-        let guard = crate::state::lock(&self.db);
-        HELD.with(|held| held.borrow_mut().push(key));
-        Ok(Conn { guard, key })
+        Ok(Conn { guard: self.db.lock() })
     }
 
     pub fn sweep_orphan_photos(&self) -> AppResult<()> {
@@ -159,5 +128,32 @@ impl UserData {
             fs::remove_dir_all(root)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_connection_can_be_taken_again_on_one_thread_while_other_threads_wait() {
+        let root = std::env::temp_dir().join(format!("bs-conn-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = std::sync::Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+        let outer = data.conn().unwrap();
+        let inner = data.conn().unwrap();
+        inner.execute_batch("CREATE TABLE twice (x INTEGER)").unwrap();
+        outer.execute("INSERT INTO twice VALUES (1)", []).unwrap();
+        let other = {
+            let data = std::sync::Arc::clone(&data);
+            std::thread::spawn(move || data.conn().unwrap().query_row("SELECT count(*) FROM twice", [], |r| r.get::<_, i64>(0)).unwrap())
+        };
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!other.is_finished(), "another thread waits while this one holds the connection");
+        drop(inner);
+        drop(outer);
+        assert_eq!(other.join().unwrap(), 1);
+        let _ = fs::remove_dir_all(&root);
     }
 }

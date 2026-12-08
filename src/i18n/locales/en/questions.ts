@@ -20,6 +20,12 @@ export const questions: Messages["questions"] = {
     noMatches: "No matching questions.",
     results: (n: number) => plural(n, { one: "# result", other: "# results" }),
     more: (n: number) => plural(n, { one: "Show # more question", other: "Show # more questions" }),
+    count: (n: number) => plural(n, { one: "# question", other: "# questions" }),
+    countFiltered: (shown: number, total: number) => `${new Intl.NumberFormat("en-US").format(shown)} of ${plural(total, { one: "# question", other: "# questions" })}`,
+    filterByStatus: "Filter by status",
+    filterByPart: "Filter by part",
+    allParts: "Every part",
+    statuses: { all: "Any status", unanswered: "Unanswered", recorded: "Recorded", saved: "Saved", draft: "With a draft" },
   },
   view: {
     location: "Location",

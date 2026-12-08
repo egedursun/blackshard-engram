@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Captions, ChevronDown, ClipboardPaste, FolderOpen, Loader2, RotateCcw, SlidersHorizontal, Waves } from "lucide-react";
+import { AlertTriangle, Captions, ClipboardPaste, FolderOpen, Loader2, RotateCcw, Waves } from "lucide-react";
 
 import { api, toBackendError, type Experience, type ModelStatus, type Photo, type Profile } from "@/lib/api";
 import type { ModelDownload } from "@/lib/use-model-download";
@@ -19,7 +19,7 @@ import { SplitPage } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Pagination } from "@/components/ui/pagination";
-import { SearchField } from "@/components/ui/search-field";
+import { ListToolbar } from "@/components/list-toolbar";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
@@ -178,7 +178,6 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
 
   const filterCount = (view.from || view.to ? 1 : 0) + (view.person ? 1 : 0) + (view.kind ? 1 : 0);
   const filtersActive = query.trim() !== "" || filterCount > 0;
-  const [filtersOpen, setFiltersOpen] = useState(filterCount > 0);
   const paged = usePaged(filtered, PAGE_SIZE, !session ? filtered.findIndex((e) => e.id === selectedId) : -1, JSON.stringify(view));
   const grouped = view.sort === "newest" || view.sort === "oldest";
 
@@ -267,71 +266,42 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
           {pickError && items.length > 0 && <p className="text-[12px] text-destructive">{pickError}</p>}
           {background && <ImportStatus session={background} />}
 
-          <div className="space-y-2.5">
-            <SearchField value={query} onChange={(v) => patchView({ query: v })} placeholder={t.experiences.page.searchPlaceholder} label={t.experiences.page.searchLabel} />
-            <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <Select aria-label={t.experiences.page.sort} value={view.sort} onChange={(e) => patchView({ sort: e.target.value as SortKey })} className="h-9 text-[13px]">
-                  {sorts().map((o) => (
-                    <option key={o.key} value={o.key}>
-                      {o.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => setFiltersOpen((open) => !open)}
-                aria-expanded={filtersOpen}
-                aria-controls="experience-filters"
-                title={filtersOpen ? t.experiences.page.filtersHide : t.experiences.page.filtersShow}
-                className={cn("h-9 shrink-0 gap-2 px-3 text-[13px]", filterCount > 0 && "text-foreground ring-brand-violet/45")}
-              >
-                <SlidersHorizontal className="size-4" />
-                {t.experiences.page.filters}
-                {filterCount > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-brand-violet/25 font-mono text-[10.5px] tabular-nums text-brand-lavender">{filterCount}</span>}
-                <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform duration-200", filtersOpen && "rotate-180")} />
-              </Button>
-            </div>
-            {filtersOpen && (
-              <div id="experience-filters" className="space-y-2 rounded-xl bg-card/40 p-2 ring-1 ring-inset ring-border/60">
-                <div className="grid grid-cols-2 gap-2">
-                  <DateField label={t.experiences.page.fromLabel} placeholder={t.experiences.page.fromPlaceholder} value={view.from} onChange={(v) => patchView({ from: v })} min={profile.birthDate ?? undefined} max={view.to || today} clearable />
-                  <DateField label={t.experiences.page.toLabel} placeholder={t.experiences.page.toPlaceholder} value={view.to} onChange={(v) => patchView({ to: v })} min={view.from || profile.birthDate || undefined} max={today} clearable align="right" />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Select aria-label={t.experiences.page.filterByPerson} value={view.person} onChange={(e) => patchView({ person: e.target.value })} className="h-9 text-[13px]" disabled={people.length === 0 && view.person === ""}>
-                    <option value="">{t.experiences.page.everyone}</option>
-                    {view.person && !people.some(([name]) => name === view.person) && <option value={view.person}>{view.person}</option>}
-                    {people.map(([name, count]) => (
-                      <option key={name} value={name}>
-                        {name} ({formatInteger(count)})
-                      </option>
-                    ))}
-                  </Select>
-                  <Select aria-label={t.experiences.page.filterByKind} value={view.kind} onChange={(e) => patchView({ kind: e.target.value as KindKey })} className="h-9 text-[13px]">
-                    <option value="">{t.experiences.page.allKinds}</option>
-                    <option value="audio">{t.experiences.page.kindAudio}</option>
-                    <option value="text">{t.experiences.page.kindText}</option>
-                  </Select>
-                </div>
-              </div>
-            )}
-            <div className="flex min-h-5 items-center justify-between gap-2 px-0.5">
-              <Text variant="caption" className="tabular-nums" aria-live="polite">
-                {!loaded ? t.common.loading : filtersActive ? t.experiences.page.countFiltered(filtered.length, items.length) : t.experiences.page.count(items.length)}
-              </Text>
-              {filtersActive && (
-                <button
-                  type="button"
-                  onClick={() => setView({ ...DEFAULT_VIEW, sort: view.sort })}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-md text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <RotateCcw className="size-3.5" /> {t.experiences.page.clearFilters}
-                </button>
-              )}
-            </div>
-          </div>
+          <ListToolbar
+            query={query}
+            onQueryChange={(v) => patchView({ query: v })}
+            placeholder={t.experiences.page.searchPlaceholder}
+            searchLabel={t.experiences.page.searchLabel}
+            sort={{ value: view.sort, options: sorts(), onChange: (sort) => patchView({ sort }), label: t.experiences.page.sort }}
+            filters={{
+              active: filterCount,
+              children: (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <DateField label={t.experiences.page.fromLabel} placeholder={t.experiences.page.fromPlaceholder} value={view.from} onChange={(v) => patchView({ from: v })} min={profile.birthDate ?? undefined} max={view.to || today} clearable />
+                    <DateField label={t.experiences.page.toLabel} placeholder={t.experiences.page.toPlaceholder} value={view.to} onChange={(v) => patchView({ to: v })} min={view.from || profile.birthDate || undefined} max={today} clearable align="right" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Select aria-label={t.experiences.page.filterByPerson} value={view.person} onChange={(e) => patchView({ person: e.target.value })} className="h-9 text-[13px]" disabled={people.length === 0 && view.person === ""}>
+                      <option value="">{t.experiences.page.everyone}</option>
+                      {view.person && !people.some(([name]) => name === view.person) && <option value={view.person}>{view.person}</option>}
+                      {people.map(([name, count]) => (
+                        <option key={name} value={name}>
+                          {name} ({formatInteger(count)})
+                        </option>
+                      ))}
+                    </Select>
+                    <Select aria-label={t.experiences.page.filterByKind} value={view.kind} onChange={(e) => patchView({ kind: e.target.value as KindKey })} className="h-9 text-[13px]">
+                      <option value="">{t.experiences.page.allKinds}</option>
+                      <option value="audio">{t.experiences.page.kindAudio}</option>
+                      <option value="text">{t.experiences.page.kindText}</option>
+                    </Select>
+                  </div>
+                </>
+              ),
+            }}
+            status={!loaded ? t.common.loading : filtersActive ? t.experiences.page.countFiltered(filtered.length, items.length) : t.experiences.page.count(items.length)}
+            onClear={filtersActive ? () => setView({ ...DEFAULT_VIEW, sort: view.sort }) : null}
+          />
 
           <div ref={listRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
             {!loaded ? (

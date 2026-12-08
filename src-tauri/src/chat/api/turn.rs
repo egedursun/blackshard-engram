@@ -301,6 +301,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let counted = crate::search::chunk::token_count(&tool_json) + measure(&messages, crate::search::chunk::token_count);
     let mut scale = (counted as f64 / (estimate(&messages) + tool_estimate).max(1) as f64).max(1.0);
     let mut steps = 0u32;
+    let mut warmups = 0u32;
     loop {
         if steps >= spec.max_turns {
             outcome.error = Some(crate::t!("core.chat.turn_limit", limit = spec.max_turns));
@@ -340,6 +341,12 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         if !status.is_success() {
             let body: Value = response.json().await.unwrap_or(Value::Null);
             let message = error_message(&body).unwrap_or_else(|| status.to_string());
+            if message.contains("failed to get config for provider") && warmups < 15 {
+                warmups += 1;
+                steps -= 1;
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                continue;
+            }
             let (text, login) = friendly(status.as_u16(), &message);
             outcome.error = Some(text);
             outcome.needs_login = login;
@@ -436,6 +443,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             "tool_calls": ordered.iter().map(|(_, c)| json!({ "id": c.id, "type": "function", "function": { "name": c.name, "arguments": if c.arguments.trim().is_empty() { "{}".to_string() } else { c.arguments.clone() } } })).collect::<Vec<_>>(),
         }));
         let mut seen_images: Vec<(Vec<u8>, String)> = Vec::new();
+        let mut silenced = false;
         for (_, call) in &ordered {
             let input = serde_json::from_str::<Value>(&call.arguments).unwrap_or(json!({}));
             on_event(TurnEvent::ToolUse { id: call.id.clone(), name: call.name.clone(), input });
@@ -445,6 +453,9 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             };
             let (result_text, is_error, images) = result;
             on_event(TurnEvent::ToolResult { id: call.id.clone(), text: result_text.clone(), is_error });
+            if !is_error && crate::agent::conversation::is_silence(&call.name) {
+                silenced = true;
+            }
             let mut content = result_text;
             if !images.is_empty() {
                 content.push_str(&if vision { crate::t!("ai.chat.api.photos_next") } else { crate::t!("ai.chat.api.photos_text_only") });
@@ -453,6 +464,10 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             messages.push(json!({ "role": "tool", "tool_call_id": call.id, "content": content }));
         }
         if outcome.stopped {
+            break;
+        }
+        if silenced {
+            outcome.ok = true;
             break;
         }
         if vision && !seen_images.is_empty() {

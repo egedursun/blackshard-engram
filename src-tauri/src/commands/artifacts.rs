@@ -92,7 +92,7 @@ pub async fn artifact_delete(app: AppHandle, state: State<'_, AppState>, id: Str
 }
 
 #[tauri::command]
-pub fn artifact_formats(state: State<'_, AppState>, id: String) -> AppResult<Vec<String>> {
+pub async fn artifact_formats(state: State<'_, AppState>, id: String) -> AppResult<Vec<String>> {
     valid(&id)?;
     let tenant = state.active_data()?;
     let artifact = crate::agent::artifacts::get_any(&*tenant.conn()?, &id)?.ok_or_else(|| AppError::Validation(crate::t!("core.artifacts.not_found")))?;
@@ -100,17 +100,17 @@ pub fn artifact_formats(state: State<'_, AppState>, id: String) -> AppResult<Vec
 }
 
 #[tauri::command]
-pub fn sheet_evaluate(text: String) -> Vec<Vec<crate::agent::sheet::V>> {
+pub async fn sheet_evaluate(text: String) -> Vec<Vec<crate::agent::sheet::V>> {
     crate::agent::sheet::evaluate_text(&text).1
 }
 
 #[tauri::command]
-pub fn sheet_set_cell(text: String, row: usize, col: usize, value: String) -> String {
+pub async fn sheet_set_cell(text: String, row: usize, col: usize, value: String) -> String {
     crate::agent::sheet::set_cell(&text, row, col, &value)
 }
 
 #[tauri::command]
-pub fn deck_parse(text: String) -> Vec<crate::agent::deck::Slide> {
+pub async fn deck_parse(text: String) -> Vec<crate::agent::deck::Slide> {
     crate::agent::deck::parse(&text)
 }
 

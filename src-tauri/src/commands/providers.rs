@@ -24,8 +24,9 @@ pub async fn claude_login(state: State<'_, AppState>) -> AppResult<Option<String
 }
 
 #[tauri::command]
-pub fn claude_login_cancel(state: State<'_, AppState>) {
+pub async fn claude_login_cancel(state: State<'_, AppState>) -> AppResult<()> {
     state.chat.claude_login.cancel();
+    Ok(())
 }
 
 #[tauri::command]
@@ -54,8 +55,9 @@ pub async fn codex_login(state: State<'_, AppState>) -> AppResult<Option<String>
 }
 
 #[tauri::command]
-pub fn codex_login_cancel(state: State<'_, AppState>) {
+pub async fn codex_login_cancel(state: State<'_, AppState>) -> AppResult<()> {
     state.chat.codex_login.cancel();
+    Ok(())
 }
 
 #[tauri::command]
@@ -72,7 +74,7 @@ pub async fn codex_models() -> AppResult<Vec<codex::CodexModel>> {
 }
 
 #[tauri::command]
-pub fn api_providers() -> Vec<api::ProviderInfo> {
+pub async fn api_providers() -> Vec<api::ProviderInfo> {
     api::providers()
 }
 
@@ -122,6 +124,8 @@ pub async fn api_models(state: State<'_, AppState>, refresh: bool) -> AppResult<
 }
 
 #[tauri::command]
-pub fn api_gateway_status(state: State<'_, AppState>) -> api::GatewayStatus {
+pub async fn api_gateway_status(state: State<'_, AppState>) -> AppResult<api::GatewayStatus> {
+    Ok({
     state.chat.gateway.status(&state.models_dir)
+})
 }

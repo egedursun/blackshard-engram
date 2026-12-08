@@ -20,7 +20,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { chatName, itemIcon, kindName, personName } from "@/pages/archive/archive-card";
+import { chatName, isFile, itemIcon, kindName, personName } from "@/pages/archive/archive-card";
+import { FileExplorer } from "@/components/file-explorer";
+import { useLatched } from "@/lib/use-latched";
 
 interface Heard {
   language: string | null;
@@ -107,6 +109,7 @@ function Transcript({ item, time, onSeek }: { item: ArchiveItem; time: number; o
     listRef.current?.querySelector(`[data-said="${activeIndex}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [activeIndex]);
 
+  if (item.heard === null) return null;
   if (item.heard === "pending") return <Notice icon={<Loader2 className="size-4 animate-spin text-brand-cyan motion-reduce:animate-none" />}>{D.pendingBody}</Notice>;
   if (item.heard === "failed") return <Notice>{D.failedBody}</Notice>;
   if (failed) return <Notice>{D.loadFailed}</Notice>;
@@ -190,7 +193,7 @@ function useText(id: string, enabled: boolean, version: number) {
   return { text, failed };
 }
 
-function SentBody({ item }: { item: ArchiveItem }) {
+export function SentBody({ item }: { item: ArchiveItem }) {
   const D = t.archive.detail;
   const src = item.path ? fileUrl(item.path) : "";
   const [failed, setFailed] = useState(false);
@@ -206,9 +209,12 @@ function SentBody({ item }: { item: ArchiveItem }) {
     void el.play().catch(() => undefined);
   };
   const seekable = Boolean(src) && !failed ? seek : null;
-  const needsText = item.kind === "document" || item.kind === "package";
+  const needsText = !item.missing && item.kind === "document";
   const { text, failed: textFailed } = useText(item.id, needsText, item.updatedAt);
 
+  if (item.missing) return <Notice>{D.missing}</Notice>;
+  if (item.kind === "folder") return <FileExplorer id={item.id} root={item.path} />;
+  if (item.kind === "package") return <FileExplorer id={item.id} root={null} />;
   if (item.kind === "image") {
     return src && !failed ? (
       <div className="grid place-items-center rounded-xl bg-black/30 p-2 ring-1 ring-inset ring-border/70">
@@ -253,58 +259,16 @@ function SentBody({ item }: { item: ArchiveItem }) {
   if (needsText) {
     if (textFailed) return <Notice>{D.loadFailed}</Notice>;
     if (text === null) return <Notice icon={<Loader2 className="size-4 animate-spin" />}>{D.loading}</Notice>;
-    if (item.kind === "document") {
-      return (
-        <div className="space-y-3">
-          {item.textOnly && <p className="text-[12px] text-muted-foreground">{D.documentNote}</p>}
-          <pre data-selectable className="max-h-[56vh] overflow-auto rounded-xl bg-background/50 p-5 font-sans text-[13.5px] leading-6 whitespace-pre-wrap break-words text-foreground/90 ring-1 ring-inset ring-border/70 scrollbar-thin">
-            {text}
-          </pre>
-        </div>
-      );
-    }
-    return <PackageContents entries={text.split("\n").slice(1).filter(Boolean)} />;
+    return (
+      <div className="space-y-3">
+        {item.textOnly && <p className="text-[12px] text-muted-foreground">{D.documentNote}</p>}
+        <pre data-selectable className="max-h-[56vh] overflow-auto rounded-xl bg-background/50 p-5 font-sans text-[13.5px] leading-6 whitespace-pre-wrap break-words text-foreground/90 ring-1 ring-inset ring-border/70 scrollbar-thin">
+          {text}
+        </pre>
+      </div>
+    );
   }
   return <Notice>{D.fileBody}</Notice>;
-}
-
-const STEP = 400;
-
-function PackageContents({ entries }: { entries: string[] }) {
-  const D = t.archive.detail;
-  const [shown, setShown] = useState(STEP);
-  if (entries.length === 0) return <Notice>{D.cannotList}</Notice>;
-  const left = entries.length - shown;
-  return (
-    <section className="space-y-3">
-      <h3 className="text-[13px] font-semibold text-foreground">
-        {D.contents} <span className="font-normal text-muted-foreground tabular-nums">· {t.archive.card.files(entries.length)}</span>
-      </h3>
-      <div className="max-h-[52vh] overflow-auto rounded-xl bg-background/50 ring-1 ring-inset ring-border/70 scrollbar-thin">
-        <ul className="divide-y divide-border/50">
-          {entries.slice(0, shown).map((entry, i) => {
-            const parts = entry.split("/");
-            const name = parts.pop() ?? entry;
-            return (
-              <li key={i} className="flex min-w-0 items-baseline gap-2 px-4 py-2 text-[13px]">
-                <span className="min-w-0 truncate text-foreground/90" title={entry}>
-                  {name}
-                </span>
-                {parts.length > 0 && <span className="min-w-0 truncate text-[11.5px] text-muted-foreground" title={parts.join("/")}>{parts.join("/")}</span>}
-              </li>
-            );
-          })}
-        </ul>
-        {left > 0 && (
-          <div className="border-t border-border/50 p-2">
-            <Button variant="ghost" size="sm" className="w-full" onClick={() => setShown((n) => n + STEP)}>
-              {D.showMore(formatInteger(Math.min(left, STEP)), formatInteger(left))}
-            </Button>
-          </div>
-        )}
-      </div>
-    </section>
-  );
 }
 
 function DrawingBody({ item }: { item: ArchiveItem }) {
@@ -394,19 +358,20 @@ function MadeBody({ item }: { item: ArchiveItem }) {
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
-    <div className="min-w-0 space-y-0.5">
+    <div className={cn("min-w-0 space-y-0.5", wide && "col-span-full")}>
       <dt className="text-[11.5px] text-muted-foreground">{label}</dt>
-      <dd className="truncate text-[13px] text-foreground" title={typeof children === "string" ? children : undefined}>
+      <dd className={cn("text-[13px] text-foreground", wide ? "font-mono text-[12.5px] [overflow-wrap:anywhere]" : "truncate")} title={typeof children === "string" ? children : undefined}>
         {children}
       </dd>
     </div>
   );
 }
 
-export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem | null; onClose: () => void; onOpenChat?: (sessionId: string) => void }) {
+export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: ArchiveItem | null; onClose: () => void; onOpenChat?: (sessionId: string) => void }) {
   const D = t.archive.detail;
+  const item = useLatched(current);
   const [confirm, setConfirm] = useState(false);
   const [running, setRunning] = useState<"delete" | "reveal" | "keep" | null>(null);
   const busy = running !== null;
@@ -423,10 +388,12 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
   if (!item) return null;
   const Icon = itemIcon(item);
   const sent = item.side === "sent";
+  const file = isFile(item);
   const drawing = item.kind === "drawing";
   const length = item.durationMs !== null ? formatClock(item.durationMs) : null;
-  const size = sent || drawing ? formatBytes(item.bytes) : item.lines ? t.archive.card.lines(formatInteger(item.lines)) : null;
-  const confirmKey = drawing ? "drawing" : item.side;
+  const size = item.kind === "folder" || item.missing ? null : file || drawing ? formatBytes(item.bytes) : item.lines ? t.archive.card.lines(formatInteger(item.lines)) : null;
+  const confirmKey = drawing ? "drawing" : item.written ? "written" : item.side;
+  const copyable = !item.missing && item.kind !== "folder";
 
   async function run(which: "delete" | "reveal" | "keep", action: () => Promise<void>) {
     setRunning(which);
@@ -444,6 +411,7 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
     run("delete", async () => {
       setConfirm(false);
       if (sent) await api.agentMemoryRemove(item.id);
+      else if (item.written) await api.fileForget(item.id);
       else if (drawing) await api.drawingDelete(item.id);
       else await api.artifactDelete(item.id);
       onClose();
@@ -451,12 +419,12 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
 
   const keep = () =>
     run("keep", async () => {
-      const path = sent || drawing ? await api.archiveSaveCopy(item.id) : await api.artifactExport(item.id);
+      const path = file || drawing ? await api.archiveSaveCopy(item.id) : await api.artifactExport(item.id);
       if (path) setSaved(path);
     });
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+    <Dialog open={current !== null} onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="w-[min(94vw,58rem)]">
         <DialogHeader>
           <div className="flex min-w-0 items-center gap-3">
@@ -476,15 +444,20 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
             <Fact label={sent ? D.from : D.by}>{personName(item)}</Fact>
             <Fact label={D.chat}>{chatName(item)}</Fact>
             <Fact label={D.source}>{t.archive.source[item.source] ?? item.source}</Fact>
-            <Fact label={sent ? D.date : drawing ? D.drawn : D.updated}>{formatDateTime(sent || drawing ? item.createdAt : item.updatedAt)}</Fact>
+            <Fact label={file ? D.date : drawing ? D.drawn : D.updated}>{formatDateTime(file || drawing ? item.createdAt : item.updatedAt)}</Fact>
             {length && <Fact label={D.length}>{length}</Fact>}
-            {size && <Fact label={sent || drawing ? D.size : D.extent}>{size}</Fact>}
+            {size && <Fact label={file || drawing ? D.size : D.extent}>{size}</Fact>}
             {drawing && item.width && item.height && <Fact label={D.dimensions}>{`${item.width} × ${item.height}`}</Fact>}
             {drawing && item.reason && <Fact label={D.why}>{item.reason === "proactive" ? D.whyProactive : D.whyAsked}</Fact>}
             {drawing && item.seed !== null && <Fact label={D.seed}>{String(item.seed)}</Fact>}
-            {sent && item.mime && <Fact label={D.type}>{item.mime}</Fact>}
+            {file && item.mime && <Fact label={D.type}>{item.mime}</Fact>}
+            {item.written && item.path && (
+              <Fact label={D.where} wide>
+                {item.path}
+              </Fact>
+            )}
           </dl>
-          {sent ? <SentBody key={item.id} item={item} /> : drawing ? <DrawingBody key={item.id} item={item} /> : <MadeBody key={item.id} item={item} />}
+          {file ? <SentBody key={item.id} item={item} /> : drawing ? <DrawingBody key={item.id} item={item} /> : <MadeBody key={item.id} item={item} />}
           {saved && (
             <p role="status" className="flex items-center gap-1.5 text-[12.5px] break-all text-success">
               <Check className="size-3.5 shrink-0" /> {D.savedTo(saved)}
@@ -494,7 +467,7 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={() => setConfirm(true)} disabled={busy} className="hover:text-destructive">
-            {running === "delete" ? <Loader2 className="animate-spin" /> : <Trash2 />} {D.delete}
+            {running === "delete" ? <Loader2 className="animate-spin" /> : <Trash2 />} {item.written ? D.forget : D.delete}
           </Button>
           <div className="flex flex-wrap items-center gap-2">
             {onOpenChat && item.sessionId && item.sessionTitle && (
@@ -502,14 +475,16 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
                 <MessageSquare /> {D.openChat}
               </Button>
             )}
-            {item.path && (
+            {item.path && !item.missing && (
               <Button variant="ghost" onClick={() => void run("reveal", () => api.archiveReveal(item.id))} disabled={busy}>
-                {running === "reveal" ? <Loader2 className="animate-spin" /> : <FolderOpen />} {D.reveal}
+                {running === "reveal" ? <Loader2 className="animate-spin" /> : <FolderOpen />} {item.kind === "folder" ? D.revealFolder : D.reveal}
               </Button>
             )}
-            <Button variant="secondary" onClick={() => void keep()} disabled={busy}>
-              {running === "keep" ? <Loader2 className="animate-spin" /> : sent || drawing ? <Save /> : <Download />} {sent || drawing ? D.saveCopy : D.export}
-            </Button>
+            {(copyable || !file) && (
+              <Button variant="secondary" onClick={() => void keep()} disabled={busy}>
+                {running === "keep" ? <Loader2 className="animate-spin" /> : file || drawing ? <Save /> : <Download />} {file || drawing ? D.saveCopy : D.export}
+              </Button>
+            )}
           </div>
         </DialogFooter>
       </DialogContent>
@@ -527,7 +502,7 @@ export function ArchiveDetail({ item, onClose, onOpenChat }: { item: ArchiveItem
                 void remove();
               }}
             >
-              {D.deleteForever}
+              {item.written ? D.forget : D.deleteForever}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

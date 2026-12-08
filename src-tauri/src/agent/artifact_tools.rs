@@ -313,7 +313,13 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                 std::fs::write(&path, &bytes).map_err(|e| e.to_string())
             })();
             match written {
-                Ok(()) => ok(json!({ "path": path, "format": format, "bytes": bytes.len() })),
+                Ok(()) => {
+                    let origin = ctx.data.conn().ok().map(|conn| crate::tools::computer::made::Origin::of(ctx.caller, &conn));
+                    if let Some(origin) = origin {
+                        crate::tools::computer::made::note(ctx.data, ctx.app, &origin, std::slice::from_ref(&path), "export");
+                    }
+                    ok(json!({ "path": path, "format": format, "bytes": bytes.len() }))
+                }
                 Err(e) => fail(format!("{} couldn't be written: {e}", path.display())),
             }
         }

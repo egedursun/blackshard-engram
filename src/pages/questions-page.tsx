@@ -6,7 +6,7 @@ import { prefs } from "@/lib/utils";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { useScrollMemory } from "@/lib/use-scroll-memory";
 import { ALL_QUESTIONS, QUESTION_BY_ID, QUESTION_TREE, TOTAL_QUESTIONS, type Question } from "@/lib/questions";
-import { QuestionSidebar } from "@/components/question-sidebar";
+import { QuestionSidebar, STATUS_FILTERS, type StatusFilter } from "@/components/question-sidebar";
 import { QuestionView } from "@/components/question-view";
 import { SplitPage } from "@/components/layout/page";
 import { entryDraftPrefix, useEntryDrafts } from "@/components/entry/drafts";
@@ -58,6 +58,8 @@ export function QuestionsPage({
   useEffect(() => {
     prefs.set(queryKey, query);
   }, [query, queryKey]);
+  const [status, setStatus] = usePersistentState<StatusFilter>(`blackshard.questions.status.${profileId}`, "", (v): v is StatusFilter => STATUS_FILTERS.some((s) => s === v));
+  const [partFilter, setPartFilter] = usePersistentState<string>(`blackshard.questions.part.${profileId}`, "", (v): v is string => typeof v === "string" && (v === "" || QUESTION_TREE.some((p) => p.id === v)));
   const [navLocked, setNavLocked] = useState(false);
   const draftPrefix = entryDraftPrefix(profileId, "answer");
   const drafts = useEntryDrafts(draftPrefix);
@@ -134,6 +136,10 @@ export function QuestionsPage({
           onSelect={selectById}
           query={query}
           onQueryChange={setQuery}
+          status={status}
+          onStatusChange={setStatus}
+          part={partFilter}
+          onPartChange={setPartFilter}
           openPart={openPart}
           onOpenPartChange={setOpenPart}
           navLocked={navLocked}

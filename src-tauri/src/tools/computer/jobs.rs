@@ -14,6 +14,8 @@ use tokio::io::AsyncWriteExt;
 
 use super::{annotations, fail, ok, schema, Ctx};
 
+pub type Done = Box<dyn FnOnce(i64) + Send + 'static>;
+
 pub const OUTPUT: &str = "shell_output";
 pub const STOP: &str = "shell_stop";
 pub const EVENT: &str = "shell://job";
@@ -127,7 +129,8 @@ impl Jobs {
         all.clear();
     }
 
-    pub fn start(&self, app: Option<&AppHandle>, session: &str, command: &str, mut cmd: tokio::process::Command, cwd: PathBuf, log_dir: PathBuf) -> Result<JobView, String> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn start(&self, app: Option<&AppHandle>, session: &str, command: &str, mut cmd: tokio::process::Command, cwd: PathBuf, log_dir: PathBuf, done: Option<Done>) -> Result<JobView, String> {
         let running = lock(&self.all).values().filter(|j| {
             let v = lock(&j.view);
             v.session_id == session && v.status == "running"
@@ -191,6 +194,10 @@ impl Jobs {
             };
             if let Some(app) = &app {
                 let _ = app.emit(EVENT, &finished);
+            }
+            if let Some(done) = done {
+                let started = finished.started_at;
+                let _ = tokio::task::spawn_blocking(move || done(started)).await;
             }
         });
         Ok(view)

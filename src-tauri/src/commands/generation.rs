@@ -53,8 +53,10 @@ fn announce(app: &AppHandle, state: &AppState) {
 }
 
 #[tauri::command]
-pub fn generation_status(app: AppHandle, state: State<'_, AppState>) -> GenerationStatus {
+pub async fn generation_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
+    Ok({
     current(&app, &state)
+})
 }
 
 #[tauri::command]

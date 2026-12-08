@@ -415,7 +415,7 @@ export const chat: Messages["chat"] = {
   },
   artifacts: {
     library: "Artifacts",
-    libraryHint: "What your digital clone has written for you",
+    libraryHint: "Everything your digital clone has made for you",
     open: "Open artifacts",
     search: "Search artifacts",
     empty: "When your digital clone writes you a letter, a list or a story, it gathers here.",

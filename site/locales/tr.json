@@ -245,7 +245,7 @@
         "body": "Claude, Cursor, VS Code ya da Codex gibi bir yapay zekâ aracını engramına bağla. Dilersen senin kendin olur ve senin ağzından konuşur; dilersen kendisi kalır ve hayatını senin hafızana sadık kalarak anlatır."
       }
     },
-    "note": "Her bağlantı senin oluşturduğun bir anahtar ister. Bir anahtarın ne kadar süre geçerli kalacağına, ne sıklıkla kullanılabileceğine ve ne zaman iptal edileceğine sen karar verirsin. Bağlantılar yalnızca okur; engramın sen izin vermedikçe bilgisayarından çıkmaz."
+    "note": "Her bağlantı senin oluşturduğun bir anahtar ister. Bir anahtarın ne kadar süre geçerli kalacağına, ne sıklıkla kullanılabileceğine ve ne zaman iptal edileceğine sen karar verirsin. Bağlantılar engramını değiştiremez ve engramın sen izin vermedikçe bilgisayarından çıkmaz; bağlanan bir aracın bilgisayarında yapacağı her şey onayını bekler."
   },
   "audience": {
     "kicker": "Kimin için",
@@ -405,11 +405,11 @@
       },
       "data": {
         "q": "Verilerim nerede?",
-        "a": "Hepsi kendi bilgisayarında. Sohbet için bir bulut modeli seçmedikçe hiçbir şey dışarı çıkmaz. Seçersen de yalnızca sorduğun soru ve klonunun bu soruyla ilgili bulduğu hafıza parçaları o sağlayıcıya gönderilir."
+        "a": "Hepsi kendi bilgisayarında. Sohbet için bir bulut modeli seçmedikçe hiçbir şey dışarı çıkmaz. Seçersen her mesajda o sağlayıcıya klonunun kim olduğu, konuşma ve cevap verirken baktığı şeyler gider; hafızanın tamamı asla gitmez. İnternette aramayı açarsan aramaları da internete gider."
       },
       "internet": {
         "q": "İnternet bağlantısı gerekiyor mu?",
-        "a": "Yalnızca ilk kurulumda, özelliklerin ihtiyaç duyduğu modelleri indirmek için. Sonrasında bulut sohbeti dışında her şey internetsiz çalışır."
+        "a": "Yalnızca ilk kurulumda, özelliklerin ihtiyaç duyduğu modelleri indirmek için. Sonrasında bulut sohbeti ve açarsan internette arama ile sayfa okuma dışında her şey internetsiz çalışır."
       },
       "connect": {
         "q": "Klonumu başka uygulamalarda ya da yapay zekâ araçlarında kullanabilir miyim?",
@@ -417,7 +417,7 @@
       },
       "connectSafe": {
         "q": "Bu bağlantılar güvenli mi?",
-        "a": "Bağlantılar varsayılan olarak yalnızca kendi bilgisayarından kurulabilir ve her istek senin oluşturduğun bir anahtar ister. Her anahtara bir geçerlilik süresi ve bir kullanım sınırı verebilir, dilediğin an iptal edebilirsin. Bağlanan araçlar engramında hiçbir şeyi değiştiremez. Bağladığın araç bir bulut modeli kullanıyorsa, sorduğun sorular ve bulduğu anılar o sağlayıcıya gider."
+        "a": "Bağlantılar varsayılan olarak yalnızca kendi bilgisayarından kurulabilir ve her istek senin oluşturduğun bir anahtar ister. Her anahtara bir geçerlilik süresi ve bir kullanım sınırı verebilir, dilediğin an iptal edebilirsin. Bağlanan araçlar engramında hiçbir şeyi değiştiremez. Bağladığın araç bir bulut modeli kullanıyorsa, sorduğun sorular ve bulduğu anılar o sağlayıcıya gider. Bağlanan bir aracın bilgisayarında yapacağı her şey, sen izin vermediysen onayını bekler."
       },
       "engram": {
         "q": "Engram nedir?",

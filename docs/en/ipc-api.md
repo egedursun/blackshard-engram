@@ -23,7 +23,7 @@ const answers = await api.listAnswers();
 - **Arguments** are a JSON object with camelCase keys. Tauri converts them to the Rust function's snake_case parameters.
 - **Results** are JSON. Commands that return nothing resolve with `null`.
 - **Binary uploads** (recordings, photos, files to import) send raw bytes as the request body, with metadata in `x-…` headers. Recordings are 16 kHz mono PCM as little-endian 32-bit floats. These operations use `application/octet-stream` in the specification.
-- **Files on disk** are returned as absolute paths and displayed through Tauri's asset protocol (`convertFileSrc`), which is limited to the users folder.
+- **Files on disk** are returned as absolute paths and displayed through Tauri's asset protocol (`convertFileSrc`), which is limited to the users folder and to the files the clone created in its workspace.
 
 ## Errors
 
@@ -65,6 +65,7 @@ Messages are translated into the active language on the Rust side. The client tu
 | `image://progress` | `DrawProgress` | A drawing is being made: the engine loading, the steps of the drawing and saving it. |
 | `generation://changed` | `GenerationStatus` | Image generation was turned on or off, installed or removed. |
 | `drawing://changed` | `DrawingChange` | A drawing was made or deleted. |
+| `made-file://changed` | none | The clone created, moved or edited a file in its workspace, or one was removed from the list. |
 | `account://signed-in` | `Profile` | Development builds only: the app signed in by itself from `src-tauri/.dev-signin.json`. |
 | `anecdote://progress` | `{ memoryId, percent }` | An anecdote's recording is being transcribed. |
 | `vision://download-progress` | `DownloadProgress` | The photo analysis models are downloading. |
@@ -86,7 +87,7 @@ stop();
 
 ## Adding a command
 
-1. Write the command in the right module under `src-tauri/src/commands/` (or the feature's own `commands.rs`). Return `AppResult<T>`, validate every argument, and run blocking work with `blocking(...)`.
+1. Write the command in the right module under `src-tauri/src/commands/` (or the feature's own `commands.rs`). Make it `async` and return `AppResult<T>`, validate every argument, and run blocking work with `blocking(...)`. A synchronous command runs on the main thread, where any wait freezes the whole window, so there are none.
 2. Put user-visible messages in `src-tauri/locales/<lang>/core.json` for every language and use `crate::t!(...)`.
 3. Register it in `tauri::generate_handler!` in `src-tauri/src/lib.rs`.
 4. Add a typed method to the matching module in `src/lib/api/` and, if the browser preview needs it, a mock in `src/lib/preview.ts`.

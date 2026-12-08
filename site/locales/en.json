@@ -245,7 +245,7 @@
         "body": "Connect an AI tool such as Claude, Cursor, VS Code or Codex to your engram. If you like, it becomes you and speaks in your voice; or it stays itself and tells your life, faithful to your memory."
       }
     },
-    "note": "Every connection needs a key you create. You decide how long a key stays active, how often it can be used and when it's revoked. Connections only read, and your engram never leaves your computer unless you allow it."
+    "note": "Every connection needs a key you create. You decide how long a key stays active, how often it can be used and when it's revoked. Connections can't change your engram, and it never leaves your computer unless you allow it; whatever a connected tool would do on your computer waits for your approval."
   },
   "audience": {
     "kicker": "Who it is for",
@@ -405,11 +405,11 @@
       },
       "data": {
         "q": "Where is my data?",
-        "a": "All of it is on your own computer. Nothing leaves it unless you choose a cloud model for chat; then only the question and the pieces of memory your clone finds relevant are sent to that provider."
+        "a": "All of it is on your own computer. Nothing leaves it unless you choose a cloud model for chat; then, with each message, that provider receives who your clone is, the conversation and what it looks at to answer, never your whole memory. If you turn on web search, its searches go out to the web too."
       },
       "internet": {
         "q": "Do I need an internet connection?",
-        "a": "Only the first time, to download what each feature needs. After that, everything except cloud chat works offline."
+        "a": "Only the first time, to download what each feature needs. After that, everything works offline except cloud chat and, if you turn them on, web search and page reading."
       },
       "connect": {
         "q": "Can I use my clone in other apps or AI tools?",
@@ -417,7 +417,7 @@
       },
       "connectSafe": {
         "q": "Are these connections safe?",
-        "a": "By default, connections can only be made from your own computer, and every request needs a key you created. You can give each key a period it stays active and a usage limit, and revoke it at any time. Connected tools can't change anything in your engram. If the tool you connect uses a cloud model, your questions and the memories it finds go to that provider."
+        "a": "By default, connections can only be made from your own computer, and every request needs a key you created. You can give each key a period it stays active and a usage limit, and revoke it at any time. Connected tools can't change anything in your engram. If the tool you connect uses a cloud model, your questions and the memories it finds go to that provider. Whatever a connected tool would do on your computer waits for your approval, unless you allowed it yourself."
       },
       "engram": {
         "q": "What is an engram?",

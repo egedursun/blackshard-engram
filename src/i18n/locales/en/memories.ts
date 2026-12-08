@@ -21,6 +21,7 @@ export const memories: Messages["memories"] = {
     toPlaceholder: "To",
     sort: "Sort",
     count: (n: number) => plural(n, { one: "# memory", other: "# memories" }),
+    countFiltered: (shown: number, total: number) => `${new Intl.NumberFormat("en-US").format(shown)} of ${plural(total, { one: "# memory", other: "# memories" })}`,
     noMatches: "No memories match these filters.",
     empty: "No memories yet. Start writing or telling your first one.",
     today: "Today",

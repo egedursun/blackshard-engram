@@ -122,7 +122,7 @@ export function useArchive(view: ArchiveView) {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void load(true), 250);
     };
-    const offs = [api.onAgentMemoryChanged(refresh), api.onArtifactChanged(refresh)];
+    const offs = [api.onAgentMemoryChanged(refresh), api.onArtifactChanged(refresh), api.onMadeFileChanged(refresh)];
     return () => {
       window.clearTimeout(timer);
       for (const off of offs) void off.then((stop) => stop());

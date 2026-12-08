@@ -1,6 +1,7 @@
 pub mod checkpoints;
 pub mod files;
 pub mod jobs;
+pub mod made;
 pub mod rules;
 pub mod screen;
 pub mod shell;
@@ -174,6 +175,21 @@ pub struct Ctx<'a> {
 impl Ctx<'_> {
     pub fn session(&self) -> Option<String> {
         self.caller.work_session()
+    }
+
+    pub fn origin(&self) -> made::Origin {
+        match self.data.conn() {
+            Ok(conn) => made::Origin::of(self.caller, &conn),
+            Err(_) => made::Origin { session: self.session(), speaker: None, source: self.caller.source().as_str().to_string() },
+        }
+    }
+
+    pub fn made(&self, paths: &[PathBuf], how: &str) {
+        made::note(self.data, self.app, &self.origin(), paths, how);
+    }
+
+    pub fn edited(&self, path: &Path) {
+        made::edited(self.data, self.app, path);
     }
 
     pub fn cancel(&self) -> CancellationToken {

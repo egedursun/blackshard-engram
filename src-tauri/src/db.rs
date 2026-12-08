@@ -1056,6 +1056,22 @@ const MIGRATIONS: &[(i64, &str)] = &[
     CREATE INDEX idx_agent_trigger_runs ON agent_trigger_runs(trigger_id, started_at);
     ",
 ),
+(
+    37,
+    "
+    CREATE TABLE agent_made_files (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        path        TEXT    NOT NULL UNIQUE,
+        how         TEXT    NOT NULL CHECK (how IN ('file', 'shell', 'export')),
+        session_id  TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker     TEXT,
+        source      TEXT    NOT NULL DEFAULT 'chat',
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    CREATE INDEX idx_agent_made_files_updated ON agent_made_files(updated_at);
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)

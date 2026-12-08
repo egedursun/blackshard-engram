@@ -738,6 +738,7 @@ dependencies = [
  "ndarray",
  "notify",
  "ort",
+ "parking_lot 0.12.5",
  "process-wrap",
  "rcgen",
  "reqwest 0.12.28",

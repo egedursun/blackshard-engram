@@ -5,7 +5,7 @@ export type Category = "documents" | "code" | "images" | "audio" | "videos" | "p
 export type ArchiveCategory = "all" | Category;
 export type ArchiveSort = "newest" | "oldest" | "updated" | "name" | "largest";
 export type ArchiveSentKind = "document" | "image" | "audio" | "video" | "package" | "file";
-export type ArchiveMadeKind = "document" | "code" | "html" | "svg" | "slides" | "sheet" | "drawing";
+export type ArchiveMadeKind = "document" | "code" | "html" | "svg" | "slides" | "sheet" | "drawing" | "folder";
 
 export interface ArchiveItem {
   id: string;
@@ -36,8 +36,15 @@ export interface ArchiveItem {
   reason: "request" | "proactive" | string | null;
   width: number | null;
   height: number | null;
+  written: boolean;
+  missing: boolean;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface ArchiveEntry {
+  path: string;
+  bytes: number | null;
 }
 
 export interface ArchiveQuery {
@@ -69,6 +76,11 @@ export const archiveApi = {
   archiveSaveCopy: (id: string) => call<string | null>("archive_save_copy", { id }),
   archiveReveal: (id: string) => call<void>("archive_reveal", { id }),
   drawingDelete: (id: string) => call<void>("archive_drawing_delete", { id }),
+  fileForget: (id: string) => call<void>("archive_file_forget", { id }),
+  archiveEntries: (id: string) => call<ArchiveEntry[]>("archive_entries", { id }),
+  archiveEntryText: (id: string, path: string) => call<string>("archive_entry_text", { id, path }),
+  archiveEntryReveal: (id: string, path: string) => call<void>("archive_entry_reveal", { id, path }),
+  onMadeFileChanged: (handler: () => void) => subscribe<null>("made-file://changed", () => handler()),
   onDrawingChanged: (handler: (change: DrawingChange) => void) => subscribe<DrawingChange>("drawing://changed", handler),
 };
 

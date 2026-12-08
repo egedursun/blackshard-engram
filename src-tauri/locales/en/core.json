@@ -250,8 +250,7 @@
     "only_photo_memory_dates": "Only photo memories can have their date changed.",
     "date_saved_unreadable": "The date was saved but the photo couldn't be read back.",
     "photo_not_found": "Photo not found.",
-    "caption_saved_unreadable": "The caption was saved but the photo couldn't be read back.",
-    "busy": "The database is busy with another step; try again in a moment."
+    "caption_saved_unreadable": "The caption was saved but the photo couldn't be read back."
   },
   "profiles": {
     "locked_minutes": "Too many incorrect attempts. Try again in {minutes} min.",
@@ -920,7 +919,9 @@
     "failed": "This recording couldn't be listened to; its sound couldn't be read or speech recognition failed."
   },
   "archive": {
-    "file_missing": "This file can no longer be found."
+    "file_missing": "This file can no longer be found.",
+    "not_text": "This file isn't text, so it can't be previewed.",
+    "outside": "That path goes outside the folder."
   },
   "image": {
     "app_dir_missing": "The app folder couldn't be found.",

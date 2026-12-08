@@ -295,6 +295,20 @@ impl Gateway {
             }
             tokio::time::sleep(Duration::from_millis(300)).await;
         }
+        let wanted: Vec<String> = keys.iter().map(|(kind, _)| format!("{kind}/")).collect();
+        let lister = reqwest::Client::builder().timeout(Duration::from_secs(10)).build()?;
+        let ready_by = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < ready_by {
+            let listed = match lister.get(format!("{base}/v1/models")).header("x-bf-vk", vk.as_str()).send().await {
+                Ok(r) if r.status().is_success() => r.json::<Value>().await.unwrap_or(Value::Null),
+                _ => Value::Null,
+            };
+            let ids: Vec<&str> = listed.get("data").and_then(Value::as_array).map(|a| a.iter().filter_map(|m| m.get("id").and_then(Value::as_str)).collect()).unwrap_or_default();
+            if wanted.iter().all(|w| ids.iter().any(|id| id.starts_with(w.as_str()))) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
         self.set_status(|s| {
             s.running = true;
             s.error = None;

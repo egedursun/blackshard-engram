@@ -265,8 +265,8 @@ pub(crate) fn transcribe(state: &AppState, report: &dyn Fn(Progress), data: &Use
             }
             let processed_ms = ((offset + b) * 1000 / RATE) as i64;
             {
-                let mut conn = data.conn()?;
-                let tx = conn.transaction()?;
+                let conn = data.conn()?;
+                let tx = conn.unchecked_transaction()?;
                 for (start_ms, end_ms, text, embedding) in &rows {
                     store::add_segment(&tx, id, Some(*start_ms), Some(*end_ms), None, text, embedding.as_deref())?;
                 }
@@ -477,8 +477,8 @@ pub(crate) fn diarize(data: &UserData, models: &Models, id: &str) -> AppResult<(
         };
         keys.insert(*l, key);
     }
-    let mut conn = data.conn()?;
-    let tx = conn.transaction()?;
+    let conn = data.conn()?;
+    let tx = conn.unchecked_transaction()?;
     tx.execute("DELETE FROM experience_speakers WHERE experience_id = ?1", params![id])?;
     for l in &order {
         let key = &keys[l];

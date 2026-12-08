@@ -85,7 +85,7 @@ src-tauri/src/
 ├── commands/           Tauri commands grouped by feature, plus shared helpers
 ├── profiles.rs         The users registry (profiles.db)
 ├── vault.rs            Password-derived keys and encrypted secrets
-├── user_data.rs        A signed-in user's folders and database connection
+├── user_data.rs        A signed-in user's folders and database connection (one per user; a thread that holds it can take it again)
 ├── db.rs               The per-user database schema and queries
 ├── memory.rs           Dated memories and anecdotes (the same code, two tables)
 ├── people.rs           People: cards, important days, contact details, anecdote tellers

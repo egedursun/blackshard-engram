@@ -18,6 +18,7 @@ export const memories = {
     toPlaceholder: "Bitiş",
     sort: "Sırala",
     count: (n: number) => `${n.toLocaleString("tr-TR")} anı`,
+    countFiltered: (shown: number, total: number) => `${shown.toLocaleString("tr-TR")} / ${total.toLocaleString("tr-TR")} anı`,
     noMatches: "Bu filtrelere uyan anı yok.",
     empty: "Henüz anı yok. İlk anını yazmaya ya da anlatmaya başla.",
     today: "Bugün",

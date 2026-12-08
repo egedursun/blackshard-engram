@@ -42,7 +42,7 @@ Engrams are encrypted with the user's password (Argon2id with 256 MiB memory cos
 - **Commands.** The interface can only call the commands registered in `src-tauri/src/lib.rs`. Each command validates its arguments: ids must match their exact format, dates and times are parsed, text has size limits, and paths chosen in file dialogs are checked.
 - **Capabilities.** The main window is granted only event listening, reading the app version, window dragging and maximizing, and opening `http`, `https` and `mailto` links in the default browser or mail app (`src-tauri/capabilities/default.json`).
 - **Content Security Policy.** Scripts load only from the app itself (plus WebAssembly for the face renderer); images and media only from the app, `data:`/`blob:` URLs and the asset protocol; network connections only to the IPC endpoint. The development server's WebSocket is allowed only in the development policy.
-- **Asset protocol.** Files can be displayed only from the users folder, and databases, the API gateway folder, the chat providers' working folders and temporary engram folders are explicitly excluded.
+- **Asset protocol.** Files can be displayed only from the users folder, and databases, the API gateway folder, the chat providers' working folders and temporary engram folders are explicitly excluded. Outside it, only the files and folders your clone created in its workspace are allowed, one by one, when they are shown in the artifacts panel or the Archive; the rest of the workspace and the disk stay closed.
 
 ## Files
 
@@ -85,7 +85,7 @@ The optional server that offers the digital clone to other apps and AI tools is 
 - Every request, to the API and to MCP alike, needs a key. Keys are 192-bit random values; only their SHA-256 fingerprints are stored, and they are compared in constant time. Keys can be revoked at any time, can expire, and can carry a per-minute request limit.
 - It serves only the signed-in user and stops when that user signs out or switches users.
 - The API refuses to serve Claude or ChatGPT subscriptions, whose terms do not allow sharing.
-- MCP is read-only: it offers the identity and memory search tools, limited to the person's own indices, and never the tools that could list other users' indices. Browser requests from other sites are refused.
+- MCP never changes the engram: its memory search tools are limited to the person's own indices, and the tools that could list other users' indices are never offered. Its other tools (shell, files, screen, tasks, triggers, helpers) run in the key's own conversation in the app under the person's permission mode, and anything that needs approval waits for the person, who is notified; an MCP client can't answer an approval. Browser requests from other sites are refused.
 - Client system messages are ignored, so a client cannot replace the clone's instructions. Requests can turn tools off but never turn on a tool the user has disabled.
 
 Details are in [OpenAI-compatible API and MCP](http-api.md#security).

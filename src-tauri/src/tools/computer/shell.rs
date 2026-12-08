@@ -290,7 +290,19 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
             }
         }
         let dir = crate::chat::chat_dir(ctx.data).join("jobs");
-        return match ctx.machine.jobs.start(ctx.app, &session, &command, command_for(&shape), shape.workspace.clone(), dir) {
+        let root = shape.workspace.clone();
+        let before = tokio::task::spawn_blocking({
+            let root = root.clone();
+            move || super::made::snapshot(&root)
+        })
+        .await
+        .unwrap_or_default();
+        let (data, app, origin) = (std::sync::Arc::clone(ctx.data), ctx.app.cloned(), ctx.origin());
+        let done: super::jobs::Done = Box::new(move |_| {
+            let found = super::made::created(&root, &before);
+            super::made::note(&data, app.as_ref(), &origin, &found, "shell");
+        });
+        return match ctx.machine.jobs.start(ctx.app, &session, &command, command_for(&shape), shape.workspace.clone(), dir, Some(done)) {
             Ok(job) => ok(json!({ "job_id": job.id, "status": job.status, "cwd": job.cwd, "sandboxed": sandbox, "note": "Running in the background. Read its output with shell_output (use wait to wait for it) and stop it with shell_stop." })),
             Err(e) => fail(e),
         };
@@ -317,6 +329,13 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
     }
     let Some(shell) = guard.as_mut() else { return fail("The shell could not start.") };
     let cancel = ctx.cancel();
+    let root = shape.workspace.clone();
+    let before = tokio::task::spawn_blocking({
+        let root = root.clone();
+        move || super::made::snapshot(&root)
+    })
+    .await
+    .unwrap_or_default();
     let ran = match run(shell, &command, timeout, &cancel).await {
         Ok(r) => r,
         Err(e) => {
@@ -326,6 +345,10 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
     };
     if ran.timed_out || ran.stopped {
         *guard = None;
+    }
+    drop(guard);
+    if let Ok(found) = tokio::task::spawn_blocking(move || super::made::created(&root, &before)).await {
+        ctx.made(&found, "shell");
     }
     let mut result = json!({ "exit_code": ran.exit, "output": ran.output, "cwd": ran.cwd, "sandboxed": sandbox });
     if ran.timed_out {

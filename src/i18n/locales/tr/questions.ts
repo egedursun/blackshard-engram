@@ -18,6 +18,12 @@ export const questions = {
     noMatches: "Eşleşen soru yok.",
     results: (n: number) => plural(n, { one: "# sonuç", other: "# sonuç" }),
     more: (n: number) => plural(n, { one: "# soru daha göster", other: "# soru daha göster" }),
+    count: (n: number) => `${n.toLocaleString("tr-TR")} soru`,
+    countFiltered: (shown: number, total: number) => `${shown.toLocaleString("tr-TR")} / ${total.toLocaleString("tr-TR")} soru`,
+    filterByStatus: "Duruma göre filtrele",
+    filterByPart: "Bölüme göre filtrele",
+    allParts: "Bütün bölümler",
+    statuses: { all: "Her durum", unanswered: "Cevapsız", recorded: "Kayıt yapıldı", saved: "Kaydedildi", draft: "Taslağı olan" },
   },
   view: {
     location: "Konum",

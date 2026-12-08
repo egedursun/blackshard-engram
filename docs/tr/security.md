@@ -42,7 +42,7 @@ Engramlar kullanıcının şifresiyle (256 MiB bellek maliyetli Argon2id) şifre
 - **Komutlar.** Arayüz yalnızca `src-tauri/src/lib.rs` dosyasında kayıtlı komutları çağırabilir. Her komut argümanlarını doğrular: kimlikler tam biçimlerine uymalıdır, tarihler ve saatler ayrıştırılır, metinlerin boyut sınırları vardır ve dosya pencerelerinde seçilen yollar denetlenir.
 - **Yetkiler.** Ana pencereye yalnızca olay dinleme, uygulama sürümünü okuma, pencereyi sürükleme ve büyütme ile `http`, `https` ve `mailto` bağlantılarını varsayılan tarayıcıda ya da e-posta uygulamasında açma yetkisi verilmiştir (`src-tauri/capabilities/default.json`).
 - **İçerik Güvenlik Politikası.** Betikler yalnızca uygulamanın kendisinden (ve yüz görüntüleyicisi için WebAssembly) yüklenir; görüntüler ve medya yalnızca uygulamadan, `data:`/`blob:` adreslerinden ve varlık protokolünden; ağ bağlantıları yalnızca IPC uç noktasına yapılır. Geliştirme sunucusunun WebSocket bağlantısına yalnızca geliştirme politikasında izin verilir.
-- **Varlık protokolü.** Dosyalar yalnızca kullanıcılar klasöründen gösterilebilir; veritabanları, API ağ geçidi klasörü, sohbet sağlayıcılarının çalışma klasörleri ve geçici engram klasörleri açıkça hariç tutulur.
+- **Varlık protokolü.** Dosyalar yalnızca kullanıcılar klasöründen gösterilebilir; veritabanları, API ağ geçidi klasörü, sohbet sağlayıcılarının çalışma klasörleri ve geçici engram klasörleri açıkça hariç tutulur. Bunun dışında yalnızca klonunun çalışma klasöründe oluşturduğu dosya ve klasörlere, yapıtlar panelinde ya da Arşiv'de gösterildiklerinde tek tek izin verilir; çalışma klasörünün geri kalanı ve disk kapalı kalır.
 
 ## Dosyalar
 
@@ -85,7 +85,7 @@ Dijital ikizi başka uygulamalara ve yapay zekâ araçlarına açan isteğe bağ
 - API'ye de MCP'ye de gelen her istek bir anahtar ister. Anahtarlar 192 bitlik rastgele değerlerdir; yalnızca SHA-256 parmak izleri saklanır ve sabit sürede karşılaştırılır. Anahtarlar istenen an iptal edilebilir, süreleri dolabilir ve dakikalık bir istek sınırı taşıyabilir.
 - Yalnızca giriş yapmış kullanıcıyı sunar ve o kullanıcı oturumu kapattığında ya da kullanıcı değiştiğinde durur.
 - API, kullanım koşulları paylaşıma izin vermeyen Claude ve ChatGPT aboneliklerini sunmayı reddeder.
-- MCP yalnızca okur: kimliği ve kişinin kendi dizinleriyle sınırlı hafıza arama araçlarını sunar; diğer kullanıcıların dizinlerini listeleyebilecek araçları asla sunmaz. Başka sitelerden gelen tarayıcı istekleri reddedilir.
+- MCP engramı asla değiştirmez: hafıza arama araçları kişinin kendi dizinleriyle sınırlıdır ve diğer kullanıcıların dizinlerini listeleyebilecek araçlar asla sunulmaz. Diğer araçları (kabuk, dosyalar, ekran, görevler, tetikleyiciler, yardımcılar) uygulamada anahtarın kendi konuşmasında, kişinin izin moduyla çalışır; onay gereken her şey kişiyi bekler ve kişiye bildirim gider; bir MCP istemcisi bir onayı yanıtlayamaz. Başka sitelerden gelen tarayıcı istekleri reddedilir.
 - İstemcinin sistem mesajları yok sayılır; böylece bir istemci ikizin talimatlarını değiştiremez. İstekler araçları kapatabilir, ama kullanıcının kapattığı bir aracı asla açamaz.
 
 Ayrıntılar [OpenAI uyumlu API ve MCP](http-api.md#güvenlik) belgesindedir.
