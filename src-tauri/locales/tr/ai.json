@@ -58,10 +58,10 @@
       "old_photos_removed": "[Önceki fotoğraflar bağlam sınırı nedeniyle kaldırıldı.]",
       "result_trimmed": "{kept}\n[Sonucun geri kalanı bağlam sınırı nedeniyle kısaltıldı.]",
       "no_vision_note": "\n\n(Mesajda fotoğraf vardı ama seçili model görsel göremiyor.)",
-      "search_first": "<gizli_hatırlatma>Henüz hafızanda aramadan cevap vermeye çalıştın; bu taslak karşındakine gönderilmedi. Önce araçlarla hafızanda ara, bulduklarını oku, sonra kendi ağzından cevap ver. Bu hatırlatmadan hiç söz etme.</gizli_hatırlatma>",
       "photos_next": "\n[Fotoğraflar bir sonraki mesajda gösteriliyor.]",
       "photos_text_only": "\n[Seçili model görsel göremediği için bu görüntüler gösterilemiyor; yalnızca yanlarındaki bilgiler kullanılabilir.]",
-      "viewed_photos": "Araçlarınla baktığın görüntüler:"
+      "viewed_photos": "Araçlarınla baktığın görüntüler:",
+      "audio_heard": "(Kişi bir ses kaydı gönderdi. Kayıtta duyulanlar:)\n\n{report}"
     },
     "now": "Şu an {today}, saat {time} ({timezone}).",
     "image_ids": "(Bu mesajdaki görseller: {images})",
@@ -209,7 +209,8 @@
       "people_ref": "- **İnsanlar** · `{alias}` dizini. {name} kişisinin hayatındaki insanlar (person: adı, takma adı, ona yakınlığı, işi, önemli günleri, iletişim bilgileri, onlarla kaydedilmiş konuşmaları) ve onların {name} hakkında anlattığı anekdotlar (anecdote). Anekdot {name} kişisinin kendi anısı değildir: bir başkasının onu nasıl hatırladığıdır ve anlatanın sözleriyle kayıtlıdır.",
       "people_both": "Birini bulmak için `find_people`, hakkındaki her şeyi okumak için `read_person` kullan.",
       "people_find": "Birini bulmak için `find_people` kullan.",
-      "people_read": "Bir kişi hakkındaki her şeyi okumak için `read_person` kullan."
+      "people_read": "Bir kişi hakkındaki her şeyi okumak için `read_person` kullan.",
+      "audio": "- **Ses ve video dosyaları** · Bir ses ya da video dosyasında ne olduğunu duymak için, sohbete eklenmiş olanlar dahil, dosyanın yolunu `listen_audio`'ya ver: dosyayı baştan sona dinler, kimin ne zaman ne dediğini, konuşulan dili, konuşmanın olmadığı aralıkları, süresini ve ses düzeyini söyler. Yalnızca konuşmayı duyar; müziği ve diğer sesleri betimlemez."
     },
     "subagent": "Daha büyük bir işin bir parçası üzerinde, kendine yardımcı olarak tek başına çalışıyorsun: «{title}».\n\n{prompt}\n\nAraçlarını gerektiği gibi kullan. Soru sorma; cevaplayan olmayacak. Bitince, bulduğun ya da yaptığın her şeyi işin geri kalanının ihtiyaç duyacağı ayrıntılarla eksiksiz bir rapor olarak yaz; aktarılacak olan yalnızca bu rapor.",
     "steer": "Bu işi başlatan kişi sen çalışırken sana bir not ekledi:\n\n{text}\n\nBunu dikkate al ve kaldığın yerden devam et.",

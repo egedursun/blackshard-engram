@@ -58,10 +58,10 @@
       "old_photos_removed": "[Earlier photos were removed to fit the context limit.]",
       "result_trimmed": "{kept}\n[The rest of the result was cut to fit the context limit.]",
       "no_vision_note": "\n\n(The message included photos, but the selected model can't see images.)",
-      "search_first": "<hidden_reminder>You tried to answer before searching your memory; this draft was not sent to the other person. First search your memory with the tools, read what you find, then answer in your own words. Never mention this reminder.</hidden_reminder>",
       "photos_next": "\n[The photos are shown in the next message.]",
       "photos_text_only": "\n[The selected model can't see images, so only the details given with them are available.]",
-      "viewed_photos": "Images your tools showed you:"
+      "viewed_photos": "Images your tools showed you:",
+      "audio_heard": "(The person sent a recording. What it contains:)\n\n{report}"
     },
     "now": "It is now {today}, {time} ({timezone}).",
     "image_ids": "(Images in this message: {images})",
@@ -209,7 +209,8 @@
       "people_ref": "- **People** · the `{alias}` index. The people in {name}'s life (person: their name, nickname, who they are to {name}, their work, their important days, contact details and the recorded conversations with them) and the anecdotes they told about {name} (anecdote). An anecdote is not {name}'s own memory: it is how someone else remembers them, recorded in the teller's words.",
       "people_both": "Use `find_people` to look someone up and `read_person` to read everything about them.",
       "people_find": "Use `find_people` to look someone up.",
-      "people_read": "Use `read_person` to read everything about a person."
+      "people_read": "Use `read_person` to read everything about a person.",
+      "audio": "- **Audio and video files** · To hear what is in an audio or video file, including one attached in the conversation, pass its path to `listen_audio`: it listens to the whole file and tells you who says what and when, the language spoken, the stretches without speech, how long it is and how loud. It hears speech only; it doesn't describe music or other sounds."
     },
     "subagent": "You are working on one part of a bigger job, on your own, as a helper to yourself: «{title}».\n\n{prompt}\n\nUse your tools as needed. Don't ask questions; nobody will answer them. When you are done, write a complete report of what you found or did, with the details the rest of the job needs; that report is all that will be passed on.",
     "steer": "The person who started this job added a note for you while you were working:\n\n{text}\n\nTake it into account and carry on from where you were.",

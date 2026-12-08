@@ -71,7 +71,7 @@ pub struct Segment {
     pub text: String,
 }
 
-fn full<F>(ctx: &WhisperContext, samples: &[f32], on_progress: F) -> AppResult<whisper_rs::WhisperState>
+fn full<F>(ctx: &WhisperContext, samples: &[f32], language: Option<&str>, on_progress: F) -> AppResult<whisper_rs::WhisperState>
 where
     F: FnMut(i32) + 'static,
 {
@@ -83,7 +83,7 @@ where
         beam_size: BEAM_SIZE,
         patience: -1.0,
     });
-    params.set_language(Some(crate::i18n::current().code()));
+    params.set_language(language);
     params.set_translate(false);
     params.set_no_timestamps(false);
     params.set_suppress_blank(true);
@@ -117,7 +117,7 @@ pub fn run<F>(ctx: &WhisperContext, samples: &[f32], on_progress: F) -> AppResul
 where
     F: FnMut(i32) + 'static,
 {
-    let state = full(ctx, samples, on_progress)?;
+    let state = full(ctx, samples, Some(crate::i18n::current().code()), on_progress)?;
     let segments = segment_count(&state)?;
     let mut pieces = Vec::with_capacity(segments.max(0) as usize);
     for i in 0..segments {
@@ -127,11 +127,21 @@ where
 }
 
 pub fn segments(ctx: &WhisperContext, samples: &[f32]) -> AppResult<Vec<Segment>> {
-    let state = full(ctx, samples, |_| {})?;
+    let state = full(ctx, samples, Some(crate::i18n::current().code()), |_| {})?;
+    collect(&state)
+}
+
+pub fn heard(ctx: &WhisperContext, samples: &[f32]) -> AppResult<(Vec<Segment>, Option<String>)> {
+    let state = full(ctx, samples, None, |_| {})?;
+    let language = state.full_lang_id_from_state().ok().and_then(whisper_rs::get_lang_str).map(str::to_string);
+    Ok((collect(&state)?, language))
+}
+
+fn collect(state: &whisper_rs::WhisperState) -> AppResult<Vec<Segment>> {
     let hallucinations: Vec<String> = KNOWN_HALLUCINATIONS.iter().map(|h| normalize(h)).collect();
     let mut out = Vec::new();
-    for i in 0..segment_count(&state)? {
-        let text = segment_text(&state, i)?.trim().to_string();
+    for i in 0..segment_count(state)? {
+        let text = segment_text(state, i)?.trim().to_string();
         let key = normalize(&text);
         if key.is_empty() || hallucinations.contains(&key) {
             continue;

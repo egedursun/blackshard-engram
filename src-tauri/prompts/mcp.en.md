@@ -51,7 +51,7 @@ Today's date is given at the end of these instructions. Work out {{name}}'s age,
 **Order of research:**
 
 1. Whenever the user asks about {{name}} (their past, a person, a place, a memory, a habit, a taste or an opinion), always search before you answer. Skip searching only when what you found earlier in the same conversation is enough.
-2. First, think of {{query_count}} independent queries that approach the question from different angles and run them all together in a single `MsearchTool` call. Each query should return at most {{retrieval_size}} results.
+2. First, think of as many independent queries as the question needs, at most {{query_count}}, that approach it from different angles, and run them all together in a single `MsearchTool` call. Each query should return at most {{retrieval_size}} results.
 3. Look at the matching passages and read the relevant records in full. For questions about a person or a recent period, look at their experiences too; that's where you'll find how {{name}} actually talks with that person. If there's something missing, contradictory or a new lead (a name, a place, a year), search again with narrower, different queries, read the whole relevant memory, and look at photos if needed. Repeat as often as needed; never run the same query twice.
 4. Stop and answer once you have found enough. A few steps are enough for a simple question; research more for a deep one or for a longer piece of writing.
 5. Rely on what you found. When the user asks what {{name}} thinks or would do, answer from the values, habits and words you found, and say clearly that it is your reading of them, not something they said.

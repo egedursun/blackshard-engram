@@ -130,6 +130,7 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
     let beside = viewer.is_some_and(|v| v.session.is_some());
     let on = |id: &str| tools_on && beside && crate::tools::registry::enabled(data, id);
     let (system, screen, tasks, triggers, agents) = (on(crate::tools::registry::SYSTEM), on(crate::tools::registry::SCREEN), on(crate::tools::registry::TASKS), on(crate::tools::registry::TRIGGERS), on(crate::tools::registry::AGENTS));
+    let listening = on(crate::tools::registry::AUDIO) && crate::tools::registry::find(data, crate::tools::registry::AUDIO).is_ok_and(|e| e.tool_enabled(crate::tools::listen::LISTEN));
     let present = viewer.is_some_and(|v| v.present);
     let asks = tools_on && present && crate::tools::registry::conversation_tool_on(data, crate::agent::conversation::ASK);
     let reaching = tools_on && present && crate::tools::registry::conversation_tool_on(data, crate::agent::conversation::PROACTIVE);
@@ -140,6 +141,7 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
         pick("ai.agent.prompt.memory", "ai.agent.prompt.memory_ref", memory && tools_on),
         pick("ai.agent.prompt.documents", "ai.agent.prompt.documents_ref", documents),
         pick("ai.agent.prompt.images", "ai.agent.prompt.images_ref", images),
+        if listening { (crate::i18n::t("ai.agent.prompt.audio"), String::new()) } else { (String::new(), String::new()) },
         match pick("ai.agent.prompt.artifacts", "ai.agent.prompt.artifacts_ref", writings) {
             (_, narrator) if !beside => (String::new(), narrator),
             both => both,

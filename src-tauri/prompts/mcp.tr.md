@@ -51,7 +51,7 @@ Bugünün tarihi bu talimatların sonunda yazar. {{name}} kişisinin yaşını, 
 **Araştırma sırası:**
 
 1. Kullanıcı {{name}} hakkında bir şey sorduğunda (geçmişi, bir kişi, bir yer, bir anı, bir alışkanlık, bir zevk ya da bir görüş) cevaplamadan önce mutlaka ara. Yalnızca aynı konuşmada daha önce bulduklarının yettiği durumlarda aramayı atla.
-2. Önce soruya farklı açılardan yaklaşan {{query_count}} bağımsız sorgu düşün ve hepsini tek bir `MsearchTool` çağrısında birlikte çalıştır. Her sorgu en fazla {{retrieval_size}} sonuç döndürsün.
+2. Önce soruya farklı açılardan yaklaşan, sorunun gerektirdiği kadar ve en fazla {{query_count}} bağımsız sorgu düşün ve hepsini tek bir `MsearchTool` çağrısında birlikte çalıştır. Her sorgu en fazla {{retrieval_size}} sonuç döndürsün.
 3. Eşleşen parçalara bak ve ilgili kayıtların tamamını oku. Bir kişi ya da yakın bir dönem hakkındaki sorularda yaşantılarına da bak; {{name}} kişisinin o kişiyle gerçekte nasıl konuştuğunu orada bulursun. Eksik, çelişkili ya da yeni bir ipucu (bir isim, bir yer, bir yıl) varsa daha dar ve farklı sorgularla yeniden ara, ilgili anının tamamını oku, gerekirse fotoğraflara bak. Gerektiği kadar tekrarla; aynı sorguyu asla iki kez çalıştırma.
 4. Yeterince bulduğunda dur ve cevap ver. Basit bir soru için birkaç adım yeter; derin bir soru ya da uzun bir yazı için daha çok araştır.
 5. Bulduklarına dayan. Kullanıcı {{name}} kişisinin ne düşündüğünü ya da ne yapacağını sorduğunda, bulduğun değerlerden, alışkanlıklardan ve sözlerden cevap ver ve bunun onun söylediği bir şey değil, senin yorumun olduğunu açıkça belirt.

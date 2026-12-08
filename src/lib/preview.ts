@@ -672,6 +672,9 @@ const builtinTools = {
     { name: "image_search", exposed: "image_search", title: "Görsellerde ara", description: "Finds images people sent by what they show.", enabled: true, destructive: false },
     { name: "image_view", exposed: "image_view", title: "Görsellere bak", description: "Shows images people sent.", enabled: true, destructive: false },
   ],
+  audio: [
+    { name: "listen_audio", exposed: "listen_audio", title: "Ses dinleme", description: "Listens to an audio or video file on this computer all the way through.", enabled: true, destructive: false },
+  ],
   artifacts: [
     { name: "artifact_create", exposed: "artifact_create", title: "Yaz", description: "Writes something substantial for the person.", enabled: true, destructive: false },
     { name: "artifact_view", exposed: "artifact_view", title: "Yazdığını oku", description: "Reads one of the pieces it wrote, by line.", enabled: true, destructive: false },
@@ -749,6 +752,7 @@ let toolServers: ToolServer[] = [
   { id: "photos", name: "Fotoğraflar ve görünüş", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.photos, signedIn: false },
   { id: "people", name: "Kişiler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.people, signedIn: false },
   { id: "documents", name: "Belgeler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.documents, signedIn: false },
+  { id: "audio", name: "Ses ve video", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.audio, signedIn: false },
   { id: "artifacts", name: "Yapıtlar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.artifacts, signedIn: false },
   { id: "tasks", name: "Görevler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.tasks, signedIn: false },
   { id: "triggers", name: "Tetikleyiciler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.triggers, signedIn: false },

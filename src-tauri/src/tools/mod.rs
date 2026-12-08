@@ -1,6 +1,7 @@
 pub mod approval;
 pub mod computer;
 pub mod documents;
+pub mod listen;
 pub mod question;
 pub mod registry;
 pub mod remote;
@@ -23,7 +24,7 @@ use crate::agent::Caller;
 use crate::error::{AppError, AppResult};
 use crate::search::photo_mcp::PhotoTools;
 use crate::user_data::UserData;
-use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, CONVERSATION, DOCUMENTS, MEMORY, PEOPLE, PHOTOS, SCREEN, SYSTEM, TASKS, TRIGGERS, WEB};
+use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, CONVERSATION, DOCUMENTS, MEMORY, PEOPLE, PHOTOS, SCREEN, SYSTEM, TASKS, TRIGGERS, WEB};
 use remote::{Failure, Remote};
 
 pub const CHANGED_EVENT: &str = "tools://changed";
@@ -96,6 +97,7 @@ pub struct TestResult {
 enum Owner {
     Memory,
     Documents,
+    Audio,
     Artifacts,
     Conversation,
     System,
@@ -325,6 +327,7 @@ impl Hub {
                 PHOTOS => (State::Ready, None, PhotoTools::definitions().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 PEOPLE => (State::Ready, None, PhotoTools::people_definitions().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 DOCUMENTS => (State::Ready, None, documents::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
+                AUDIO => (State::Ready, None, listen::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 ARTIFACTS => (State::Ready, None, crate::agent::artifact_tools::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 CONVERSATION => (State::Ready, None, crate::agent::conversation::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 SYSTEM => (State::Ready, None, computer::system_tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
@@ -380,6 +383,11 @@ impl Hub {
                 DOCUMENTS => {
                     for tool in documents::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
                         out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Documents });
+                    }
+                }
+                AUDIO => {
+                    for tool in listen::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
+                        out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Audio });
                     }
                 }
                 ARTIFACTS => {
@@ -484,7 +492,7 @@ impl Hub {
     fn allowed_for(caller: &Caller, exposed: &Exposed) -> bool {
         match &exposed.owner {
             Owner::Conversation => crate::agent::conversation::allowed(caller, &exposed.original),
-            Owner::System | Owner::Tasks | Owner::Triggers => caller.session().is_some(),
+            Owner::System | Owner::Tasks | Owner::Triggers | Owner::Audio => caller.session().is_some(),
             Owner::Screen | Owner::Agents => matches!(caller, Caller::Chat(_)),
             Owner::Artifacts => !matches!(caller, Caller::Api(_)),
             _ => true,
@@ -505,6 +513,7 @@ impl Hub {
         match exposed.owner {
             Owner::Memory => crate::agent::tools::call(&ctx, &exposed.original, &arguments).await,
             Owner::Documents => documents::call(&ctx, &exposed.original, &arguments).await,
+            Owner::Audio => listen::call(&ctx, &arguments).await,
             Owner::Artifacts => crate::agent::artifact_tools::call(&ctx, &exposed.original, &arguments).await,
             Owner::Tasks => crate::agent::tasks::call(&ctx, &exposed.original, &arguments).await,
             Owner::Triggers => crate::agent::triggers::call(&ctx, &exposed.original, &arguments).await,
@@ -899,6 +908,11 @@ mod tests {
         for outside in [&api, &mcp] {
             assert!(!outside.contains(&"reach_out".to_string()) && !outside.contains(&"proactive_update".to_string()), "writing first lives only in the app: {outside:?}");
         }
+        assert!(chat.contains(&"listen_audio".to_string()) && helper.contains(&"listen_audio".to_string()), "every conversation in the app can listen");
+        assert!(!api.contains(&"listen_audio".to_string()) && !mcp.contains(&"listen_audio".to_string()), "outside callers can't point at files on this computer");
+        assert!(!hub.data_catalog(&data).iter().any(|t| t.name == "listen_audio"), "the external MCP server never offers it");
+        let refused = hub.call(&data, &Caller::Api(crate::agent::SpeakerCell::new(None, false)), "listen_audio", serde_json::json!({ "path": "/etc/hosts" })).await;
+        assert_eq!(refused.is_error, Some(true));
         let refused = hub.call(&data, &Caller::Mcp(crate::agent::SpeakerCell::new(None, false)), "reach_out", serde_json::json!({ "message": "selam" })).await;
         assert_eq!(refused.is_error, Some(true), "a client can't call a tool it wasn't offered");
         let persona = crate::chat::Persona { name: "Elif Aksoy".into(), birth_date: None };
@@ -908,15 +922,19 @@ mod tests {
             crate::chat::render_prompt(&data, &persona, &settings, &viewer).unwrap()
         };
         let in_chat = prompt_for(Caller::Chat(session.clone()));
-        assert!(in_chat.contains("`ask_user`") && in_chat.contains("`stay_silent`"));
+        assert!(in_chat.contains("`ask_user`") && in_chat.contains("`stay_silent`") && in_chat.contains("`listen_audio`"));
         let in_helper = prompt_for(Caller::Agent(session.clone(), "r1-0".into()));
         assert!(!in_helper.contains("`ask_user`"), "the prompt never offers a tool the caller lacks");
         let in_api = prompt_for(Caller::Api(crate::agent::SpeakerCell::new(None, false)));
-        assert!(in_api.contains("`stay_silent`") && !in_api.contains("`ask_user`"));
+        assert!(in_api.contains("`stay_silent`") && !in_api.contains("`ask_user`") && !in_api.contains("listen_audio"));
         assert!(in_chat.contains("`proactive_update`") && !in_api.contains("proactive_update") && !in_api.contains("reach_out") && !in_chat.contains("reach_out"));
         for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_instructions(&data, &persona, &settings, true).unwrap(), crate::chat::render_mcp_persona(&data, &persona, &settings).unwrap()] {
-            assert!(["stay_silent", "ask_user", "shell_run", "trigger_create", "reach_out", "proactive_update"].iter().all(|tool| !text.contains(tool)), "MCP clients only get what they can call");
+            assert!(["stay_silent", "ask_user", "shell_run", "trigger_create", "reach_out", "proactive_update", "listen_audio"].iter().all(|tool| !text.contains(tool)), "MCP clients only get what they can call");
         }
+
+        registry::set_tool(&data, AUDIO, "listen_audio", false).unwrap();
+        assert!(!names(Caller::Chat(session.clone())).contains(&"listen_audio".to_string()) && !prompt_for(Caller::Chat(session.clone())).contains("listen_audio"), "turned off, it is gone from the tools and the prompt");
+        registry::set_tool(&data, AUDIO, "listen_audio", true).unwrap();
 
         let workspace = std::env::temp_dir().join(format!("bs-ws-hub-{}", std::process::id()));
         crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), mode: crate::tools::computer::Mode::Workspace, network: false }).unwrap();

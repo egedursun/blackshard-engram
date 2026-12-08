@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlarmClock, BookHeart, BookOpenText, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Send, NotebookPen, PersonStanding, Plug, ScanFace, Search, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
+import { AlarmClock, AudioLines, BookHeart, BookOpenText, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Send, NotebookPen, PersonStanding, Plug, ScanFace, Search, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
@@ -246,6 +246,11 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
     case "read_person": {
       const name = personRead(block.result);
       return { icon: <Contact className="size-3.5" />, title: running ? L.personReading : failed ? L.failed(L.personReading) : name ? L.personReadNamed(name) : L.personRead };
+    }
+    case "listen_audio": {
+      const path = String((block.input as { path?: unknown } | null)?.path ?? "");
+      const name = path.split(/[\\/]/).filter(Boolean).pop() ?? null;
+      return { icon: <AudioLines className="size-3.5" />, title: running ? L.audioListening : done(L.audioListened, name) };
     }
     case "see_own_body": {
       const view = BODY_VIEWS.indexOf(String((block.input as { view?: unknown } | null)?.view ?? "front"));

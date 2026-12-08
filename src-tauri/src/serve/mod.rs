@@ -394,6 +394,24 @@ impl KeySpeaker {
     }
 }
 
+async fn listen_to(app: &AppHandle, data: &crate::user_data::UserData, audios: Vec<openai::Audio>, text: String) -> Result<String, RequestError> {
+    if audios.is_empty() {
+        return Ok(text);
+    }
+    let dir = crate::chat::chat_dir(data).join("api-server");
+    std::fs::create_dir_all(&dir).map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
+    let mut parts = vec![text];
+    for audio in audios {
+        let path = dir.join(format!("{}.{}", crate::chat::store::new_id(), audio.format));
+        std::fs::write(&path, &audio.bytes).map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
+        let heard = crate::tools::listen::hear(app, &path).await;
+        let _ = std::fs::remove_file(&path);
+        let report = heard.map_err(|e| RequestError::invalid("audio_unreadable", crate::t!("core.serve.audio_failed", error = e)))?;
+        parts.push(crate::t!("ai.chat.api.audio_heard", report = report));
+    }
+    Ok(parts.into_iter().filter(|p| !p.trim().is_empty()).collect::<Vec<_>>().join("\n\n"))
+}
+
 fn store_images(data: &crate::user_data::UserData, images: Vec<openai::Image>) -> Result<Vec<std::path::PathBuf>, RequestError> {
     let dir = crate::chat::chat_dir(data).join("api-server");
     std::fs::create_dir_all(&dir).map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
@@ -439,6 +457,7 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
     let viewer = crate::agent::Viewer { session: None, speaker: speaker.get(), present: false, replies: true };
     let system_prompt = crate::chat::render_prompt_with(&data, &persona, &settings, !options.tools_off, &viewer).map_err(|e| unavailable(e.to_string()))?;
     let images = store_images(&data, parsed.images)?;
+    let text = listen_to(&ctx.app, &data, parsed.audios, parsed.text).await?;
     let spec = crate::chat::api::TurnSpec {
         endpoint,
         model,
@@ -446,7 +465,7 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
         effort: options.effort.unwrap_or_else(|| settings.effort.clone()),
         system_prompt,
         history: parsed.history,
-        input: crate::chat::TurnInput { text: parsed.text, images: images.clone(), history: None },
+        input: crate::chat::TurnInput { text, images: images.clone(), history: None },
         reminder: crate::chat::turn_reminder(),
         tools,
         max_turns: settings.max_turns,

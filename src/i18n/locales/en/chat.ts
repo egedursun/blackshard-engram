@@ -248,7 +248,7 @@ export const chat: Messages["chat"] = {
     research: {
       title: "Research and context",
       hint: "How much your digital clone searches its memory before replying, and how much of the conversation it keeps in mind.",
-      queries: { label: "Parallel queries", hint: "How many different angles it searches from on the first pass" },
+      queries: { label: "Query limit", hint: "The most angles it searches from on the first pass; it decides how many the question needs" },
       results: { label: "Results per query", hint: "How many memories and writings each search brings back" },
       turns: { label: "Step limit", hint: "The most research steps it can take for a single reply" },
       context: {
@@ -572,6 +572,7 @@ export const chat: Messages["chat"] = {
     doc_outline: "Looked at the document's sections",
     doc_search: "Searched the document",
     doc_read: "Read the document",
+    listen_audio: "Listened to a recording",
     image_search: "Searched the images it was sent",
     image_view: "Looked at the images it was sent",
     web_search: "Searched the web",
@@ -740,6 +741,13 @@ export const chat: Messages["chat"] = {
           image_view: { title: "Look at images", note: "Looks again at images it was sent before." },
         },
       },
+      audio: {
+        name: "Audio and video",
+        description: "Listens to audio and video files, such as the ones you attach in chat: what is said, by whom and when, and where nobody speaks. It runs on your computer with the speech models, which are downloaded the first time if they're missing.",
+        tools: {
+          listen_audio: { title: "Listen to a recording", note: "Listens to a whole audio or video file and tells who said what, and when." },
+        },
+      },
       web: {
         name: "Web",
         description: "Searches the internet and reads pages for questions about the wider world. Never used for personal memories.",
@@ -881,6 +889,8 @@ export const chat: Messages["chat"] = {
     faceViewed: "Looked at their own face",
     bodyViewing: "Looking at their own body",
     bodyViewed: "Looked at their own body",
+    audioListening: "Listening to a recording",
+    audioListened: "Listened to a recording",
     peopleFinding: (query: string) => (query ? `Looking up people · ${query}` : "Looking up people"),
     peopleFound: (query: string) => (query ? `Looked up people · ${query}` : "Looked up people"),
     people: (n: number) => plural(n, { one: "# person", other: "# people" }),
@@ -1042,6 +1052,7 @@ export const chat: Messages["chat"] = {
       view_photos: "Looking at photos",
       see_own_face: "Looking at their own face",
       see_own_body: "Looking at their own body",
+      listen_audio: "Listening to a recording",
       find_people: "Looking up people",
       read_person: "Reading about a person",
       web_search: "Searching the web",

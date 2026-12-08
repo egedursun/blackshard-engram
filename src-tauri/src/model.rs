@@ -132,7 +132,7 @@ pub fn discard_partial(models_dir: &Path) {
     let _ = fs::remove_dir_all(speech_downloads(models_dir));
 }
 
-pub async fn download(app: AppHandle, models_dir: PathBuf, transfer: &Transfer) -> AppResult<()> {
+pub async fn download<R: tauri::Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfer: &Transfer) -> AppResult<()> {
     fs::create_dir_all(&models_dir)?;
     let current = status(&models_dir);
     if current.complete {

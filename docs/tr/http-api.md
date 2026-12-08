@@ -72,7 +72,7 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 #### Mesajlar
 
 - `user` ve `assistant` mesajları konuşmayı oluşturur. Son mesaj kullanıcıdan gelmelidir.
-- İçerik bir metin ya da parçalardan oluşan bir dizi olabilir. Metin parçaları birleştirilir. Görsel parçaları base64 veri adresi (`data:image/png;base64,…`) olmalı; JPEG, PNG, WebP ya da GIF biçiminde, her biri en fazla 25 MB ve mesaj başına en fazla 10 tane. Uzak görsel adresleri reddedilir.
+- İçerik bir metin ya da parçalardan oluşan bir dizi olabilir. Metin parçaları birleştirilir. Görsel parçaları base64 veri adresi (`data:image/png;base64,…`) olmalı; JPEG, PNG, WebP ya da GIF biçiminde, her biri en fazla 25 MB ve mesaj başına en fazla 10 tane. Uzak görsel adresleri reddedilir. Ses parçaları (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) wav, mp3, m4a, aac, flac, ogg, opus ya da webm biçiminde olabilir ve klon cevap vermeden önce dinlenir: ne söylendiğini, hangi konuşmacının ne zaman söylediğini ve kimsenin konuşmadığı yerleri öğrenir. Bir mesaj yalnızca bir kayıttan da oluşabilir.
 - `system`, `developer` ve `tool` mesajları yok sayılır. İkiz her zaman kendi sistem promptunu ve kişiliğini kullanır.
 - Her istek bağımsızdır. API üzerinden yapılan konuşmalar uygulamanın sohbet geçmişine kaydedilmez.
 
@@ -193,6 +193,7 @@ Hatalar OpenAI biçimindedir:
 | 400 | `invalid_parameter` | Bir parametrenin değeri geçersiz. |
 | 400 | `unsupported_parameter` | Parametre desteklenmiyor (yukarıya bak). |
 | 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_too_large` | Bir görsel kullanılamadı. |
+| 400 | `unsupported_audio_format`, `invalid_input_audio`, `audio_unreadable` | Bir ses parçası kullanılamadı ya da dinlenemedi. |
 | 401 | `invalid_api_key` | Anahtar eksik, yanlış ya da iptal edilmiş. |
 | 401 | `expired_api_key` | Anahtarın geçerlilik süresi dolmuş. |
 | 403 | | Tarayıcıdan gelen bir istek bu bilgisayar dışındaki bir siteden geldi (MCP). |

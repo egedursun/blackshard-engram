@@ -20,7 +20,7 @@ pub const CHANGED_EVENT: &str = "experience://changed";
 pub const VOICE_MODEL: &str = "campplus-zh-en-advanced";
 const BLOCK: usize = RATE * 600;
 const WINDOW: usize = RATE * 28;
-const CLUSTER_THRESHOLD: f32 = 0.55;
+pub(crate) const CLUSTER_THRESHOLD: f32 = 0.55;
 const MATCH_THRESHOLD: f32 = 0.5;
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -345,7 +345,7 @@ fn self_voice(data: &UserData, models: &Models) -> AppResult<Option<Vec<f32>>> {
     Ok(Some(print))
 }
 
-fn absorb_small(labels: &mut [Option<usize>], with: &[(usize, Vec<f32>)], rows: &[(i64, Option<Vec<u8>>, i64)]) {
+pub(crate) fn absorb_small(labels: &mut [Option<usize>], with: &[(usize, Vec<f32>)], rows: &[(i64, Option<Vec<u8>>, i64)]) {
     let count = labels.iter().flatten().max().map(|m| m + 1).unwrap_or(0);
     if count < 2 {
         return;

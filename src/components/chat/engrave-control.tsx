@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, BadgeCheck, Gem, Loader2, Play, Square } from "lucide-react";
+import { AlertTriangle, BadgeAlert, BadgeCheck, Gem, Loader2, Play, Square } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { EngraveStatus } from "@/lib/api";
@@ -86,6 +86,7 @@ function ProgressOutline({ percent, paused }: { percent: number; paused: boolean
 
 const BASE = "relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring";
 const ACTIVE = "cursor-pointer bg-brand-violet/[0.14] text-[color-mix(in_oklab,var(--brand-violet),white_35%)] ring-brand-violet/40 hover:bg-brand-violet/[0.22]";
+const ICON = "relative grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring";
 const INERT = "cursor-not-allowed bg-transparent text-muted-foreground/60 ring-border/60";
 
 function counts(status: EngraveStatus) {
@@ -150,26 +151,32 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
         </button>
       </Tip>
     );
-  } else if (status.phase === "done" && !stale) {
+  } else if (status.phase === "done") {
     const when = status.card ? E.doneHint(formatDateTime(status.card.createdAt)) : null;
+    const title = stale ? E.stale : E.done;
+    const action = disabledReason ?? (stale ? E.update : E.rebuildHint);
     main = (
-      <Tip content={<>{when && <span className="block">{when}</span>}<span className={cn("block", when && "mt-0.5 text-muted-foreground", disabledReason && "text-warning")}>{disabledReason ?? E.rebuildHint}</span></>}>
+      <Tip content={<><span className="block font-medium">{title}</span>{stale && <span className="mt-0.5 block text-muted-foreground">{staleText}</span>}{when && <span className="mt-0.5 block text-muted-foreground">{when}</span>}<span className={cn("mt-0.5 block text-muted-foreground", disabledReason && "text-warning")}>{action}</span></>}>
         <button
           type="button"
           disabled={blocked}
           onClick={() => setConfirming(true)}
-          aria-label={[E.done, when, disabledReason ?? E.rebuildHint].filter(Boolean).join(". ")}
-          className={cn(BASE, blocked ? "cursor-not-allowed bg-success/[0.05] text-success/60 ring-success/20" : "cursor-pointer bg-success/[0.08] text-success ring-success/30 hover:bg-success/[0.14]")}
+          aria-label={[title, stale ? staleText : null, when, action].filter(Boolean).join(". ")}
+          className={cn(
+            ICON,
+            stale
+              ? blocked ? "cursor-not-allowed bg-warning/[0.05] text-warning/60 ring-warning/20" : "cursor-pointer bg-warning/[0.08] text-warning ring-warning/30 hover:bg-warning/[0.14]"
+              : blocked ? "cursor-not-allowed bg-success/[0.05] text-success/60 ring-success/20" : "cursor-pointer bg-success/[0.08] text-success ring-success/30 hover:bg-success/[0.14]",
+          )}
         >
-          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <BadgeCheck className="size-4" aria-hidden="true" />}
-          {E.done}
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : stale ? <BadgeAlert className="size-4" aria-hidden="true" /> : <BadgeCheck className="size-4" aria-hidden="true" />}
         </button>
       </Tip>
     );
   } else {
-    const label = stale ? E.update : E.start;
+    const label = E.start;
     main = (
-      <Tip content={disabledReason ?? (stale && status.card ? E.doneHint(formatDateTime(status.card.createdAt)) : E.startHint)}>
+      <Tip content={disabledReason ?? E.startHint}>
         <button type="button" disabled={blocked} onClick={() => setConfirming(true)} aria-label={disabledReason ? `${label}. ${disabledReason}` : label} className={cn(BASE, blocked ? INERT : ACTIVE)}>
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Gem className="size-4" aria-hidden="true" />}
           {label}
@@ -180,13 +187,6 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
 
   return (
     <div className="flex shrink-0 items-center gap-1.5">
-      {stale && (
-        <Tip content={<><span className="block font-medium">{E.stale}</span><span className="mt-0.5 block text-muted-foreground">{staleText}</span></>}>
-          <span tabIndex={0} aria-label={`${E.stale}. ${staleText}`} className="grid size-8 place-items-center rounded-lg text-warning outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <AlertTriangle className="size-4" aria-hidden="true" />
-          </span>
-        </Tip>
-      )}
       {working && (
         <button
           type="button"

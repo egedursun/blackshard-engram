@@ -53,11 +53,6 @@ fn friendly(status: u16, message: &str) -> (String, bool) {
     (message.trim().to_string(), false)
 }
 
-fn needs_research(text: &str) -> bool {
-    let words = text.split_whitespace().count();
-    words >= 4 || (words >= 3 && text.contains('?'))
-}
-
 #[derive(Debug, Clone, Default)]
 pub struct TurnOptions {
     pub max_output_tokens: Option<u32>,
@@ -168,7 +163,7 @@ fn take_lines(buffer: &mut Vec<u8>) -> Vec<String> {
 }
 
 impl Step {
-    fn handle(&mut self, line: &str, emit: bool, on_event: &mut dyn FnMut(TurnEvent)) -> bool {
+    fn handle(&mut self, line: &str, on_event: &mut dyn FnMut(TurnEvent)) -> bool {
         let Some(data) = line.strip_prefix("data:").map(str::trim) else { return false };
         if data == "[DONE]" {
             self.finished = true;
@@ -194,9 +189,7 @@ impl Step {
                     self.error = Some(crate::t!("core.chat.api.runaway"));
                     return true;
                 }
-                if emit {
-                    on_event(TurnEvent::TextDelta(piece.to_string()));
-                }
+                on_event(TurnEvent::TextDelta(piece.to_string()));
             }
         }
         for call in delta.get("tool_calls").and_then(Value::as_array).cloned().unwrap_or_default() {
@@ -306,10 +299,6 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let counted = crate::search::chunk::token_count(&tool_json) + measure(&messages, crate::search::chunk::token_count);
     let mut scale = (counted as f64 / (estimate(&messages) + tool_estimate).max(1) as f64).max(1.0);
     let mut steps = 0u32;
-    let wants_research = !tool_defs.is_empty() && needs_research(&spec.input.text);
-    let mut force_research = wants_research;
-    let mut researched = false;
-    let mut nudged = false;
     loop {
         if steps >= spec.max_turns {
             outcome.error = Some(crate::t!("core.chat.turn_limit", limit = spec.max_turns));
@@ -324,10 +313,9 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         for (key, value) in &spec.options.sampling {
             body[key] = value.clone();
         }
-        let forcing = force_research && steps == 1;
         if !tool_defs.is_empty() {
             body["tools"] = json!(tool_defs);
-            body["tool_choice"] = json!(if forcing { "required" } else { "auto" });
+            body["tool_choice"] = json!("auto");
         }
         if let Some(e) = &effort {
             body["reasoning_effort"] = json!(e);
@@ -350,11 +338,6 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         if !status.is_success() {
             let body: Value = response.json().await.unwrap_or(Value::Null);
             let message = error_message(&body).unwrap_or_else(|| status.to_string());
-            if forcing && matches!(status.as_u16(), 400 | 404 | 422) {
-                force_research = false;
-                steps -= 1;
-                continue;
-            }
             let (text, login) = friendly(status.as_u16(), &message);
             outcome.error = Some(text);
             outcome.needs_login = login;
@@ -363,7 +346,6 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         let mut stream = response.bytes_stream();
         let mut buffer: Vec<u8> = Vec::new();
         let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, input_tokens: 0, output_tokens: 0 };
-        let emit = researched || !wants_research || nudged;
         'read: loop {
             let chunk = tokio::select! {
                 _ = cancel.cancelled() => { outcome.stopped = true; break 'read; }
@@ -378,7 +360,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                     if !buffer.is_empty() {
                         buffer.push(b'\n');
                         for line in take_lines(&mut buffer) {
-                            if step.handle(&line, emit, &mut on_event) {
+                            if step.handle(&line, &mut on_event) {
                                 break;
                             }
                         }
@@ -392,7 +374,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 Ok(Some(Ok(bytes))) => {
                     buffer.extend_from_slice(&bytes);
                     for line in take_lines(&mut buffer) {
-                        if step.handle(&line, emit, &mut on_event) {
+                        if step.handle(&line, &mut on_event) {
                             break 'read;
                         }
                     }
@@ -434,14 +416,6 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         let mut ordered: Vec<(usize, ToolCall)> = calls.into_iter().filter(|(_, c)| !c.name.is_empty()).collect();
         ordered.sort_by_key(|(i, _)| *i);
-        if ordered.is_empty() && wants_research && !researched && !nudged {
-            nudged = true;
-            if !text.is_empty() {
-                on_event(TurnEvent::TextBlock(String::new()));
-            }
-            messages.push(json!({ "role": "user", "content": crate::t!("ai.chat.api.search_first") }));
-            continue;
-        }
         if !text.trim().is_empty() {
             on_event(TurnEvent::TextBlock(text.clone()));
         }
@@ -449,7 +423,6 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             outcome.ok = true;
             break;
         }
-        researched = true;
         for (i, (_, call)) in ordered.iter_mut().enumerate() {
             if call.id.is_empty() {
                 call.id = format!("call_{steps}_{i}");
@@ -555,7 +528,7 @@ mod tests {
         let lines = take_lines(&mut buffer);
         let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, input_tokens: 0, output_tokens: 0 };
         let mut noop = |_e: TurnEvent| {};
-        step.handle(&lines[0], false, &mut noop);
+        step.handle(&lines[0], &mut noop);
         assert_eq!(step.text, "ş");
     }
 }

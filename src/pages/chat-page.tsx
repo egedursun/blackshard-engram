@@ -247,23 +247,6 @@ export function ChatPage({
                   {activeSession && activeSession.messageCount > 0 ? [P.messageCount(activeSession.messageCount), formatRelative(activeSession.updatedAt), activeSession.speaker].filter(Boolean).join(" · ") : P.noMessagesYet}
                 </p>
               </div>
-              {voiceClone && settings && (
-                <Tip content={P.autoSpeakState(settings.autoSpeak)} align="start">
-                  <button
-                    type="button"
-                    onClick={() => void update({ autoSpeak: !settings.autoSpeak })}
-                    aria-pressed={settings.autoSpeak}
-                    aria-label={P.autoSpeak}
-                    className={cn(
-                      "flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                      settings.autoSpeak ? "bg-brand-violet/[0.14] text-[color-mix(in_oklab,var(--brand-violet),white_35%)] ring-brand-violet/40 hover:bg-brand-violet/[0.22]" : "text-muted-foreground ring-border/80 hover:bg-accent/60 hover:text-foreground",
-                    )}
-                  >
-                    {settings.autoSpeak ? <Volume2 className="size-4" /> : <VolumeOff className="size-4" />}
-                    <span className="hidden @[640px]:inline">{P.autoSpeakShort}</span>
-                  </button>
-                </Tip>
-              )}
               <EngraveControl engrave={engrave} disabledReason={disabledReason} />
               <Tip content={t.chat.artifacts.open}>
               <button
@@ -279,19 +262,35 @@ export function ChatPage({
                 <Library className="size-4" />
               </button>
               </Tip>
+              {voiceClone && settings && (
+                <Tip content={<><span className="block font-medium">{P.autoSpeakShort}</span><span className="mt-0.5 block text-muted-foreground">{P.autoSpeakState(settings.autoSpeak)}</span></>}>
+                  <button
+                    type="button"
+                    onClick={() => void update({ autoSpeak: !settings.autoSpeak })}
+                    aria-pressed={settings.autoSpeak}
+                    aria-label={P.autoSpeak}
+                    className={cn(
+                      "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                      settings.autoSpeak ? "bg-brand-violet/[0.14] text-[color-mix(in_oklab,var(--brand-violet),white_35%)] ring-brand-violet/40 hover:bg-brand-violet/[0.22]" : "text-muted-foreground ring-border/80 hover:bg-accent/60 hover:text-foreground",
+                    )}
+                  >
+                    {settings.autoSpeak ? <Volume2 className="size-4" /> : <VolumeOff className="size-4" />}
+                  </button>
+                </Tip>
+              )}
+              <Tip content={<><span className="block font-medium">{P.settings}</span><span className="mt-0.5 block text-muted-foreground">{modelChip}</span></>} align="end">
               <button
                 type="button"
                 onClick={() => openSettings(connected ? undefined : "connection")}
                 className={cn(
-                  "flex h-8 max-w-[260px] min-w-0 shrink cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[12.5px] ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   connected || !connections.ready ? "text-muted-foreground ring-border/80 hover:bg-accent/60 hover:text-foreground" : "bg-warning/[0.07] text-warning ring-warning/30 hover:bg-warning/[0.12]",
                 )}
-                title={`${P.settings} · ${modelChip}`}
                 aria-label={`${P.settings} · ${modelChip}`}
               >
-                <Settings2 className="size-4 shrink-0" />
-                <span className="truncate">{modelChip}</span>
+                <Settings2 className="size-4" />
               </button>
+              </Tip>
             </header>
 
             <div ref={scroll.scrollRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">

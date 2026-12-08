@@ -7,6 +7,7 @@ pub const MODEL_ID: &str = "blackshard";
 pub const MAX_MESSAGE_CHARS: usize = 100_000;
 pub const MAX_IMAGES: usize = 10;
 pub const MAX_IMAGE_BYTES: usize = 25 * 1024 * 1024;
+pub const AUDIO_FORMATS: [&str; 8] = ["wav", "mp3", "m4a", "aac", "flac", "ogg", "opus", "webm"];
 const STREAM_AFTER_CHARS: usize = 160;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -42,6 +43,12 @@ pub struct Image {
     pub bytes: Vec<u8>,
 }
 
+#[derive(Debug, Clone)]
+pub struct Audio {
+    pub bytes: Vec<u8>,
+    pub format: String,
+}
+
 #[derive(Debug, Default)]
 pub struct Options {
     pub tools_off: bool,
@@ -57,6 +64,7 @@ pub struct Parsed {
     pub options: Options,
     pub text: String,
     pub images: Vec<Image>,
+    pub audios: Vec<Audio>,
     pub history: Vec<(String, String)>,
     pub user: Option<String>,
 }
@@ -99,6 +107,24 @@ fn content_images(content: &Value) -> Result<Vec<Image>, RequestError> {
         .map(|p| {
             let url = p.get("image_url").and_then(|u| u.get("url").or(Some(u))).and_then(Value::as_str).unwrap_or("");
             decode_image(url)
+        })
+        .collect()
+}
+
+fn content_audios(content: &Value) -> Result<Vec<Audio>, RequestError> {
+    let Value::Array(parts) = content else { return Ok(Vec::new()) };
+    parts
+        .iter()
+        .filter(|p| p.get("type").and_then(Value::as_str) == Some("input_audio"))
+        .map(|p| {
+            let audio = p.get("input_audio").unwrap_or(&Value::Null);
+            let format = audio.get("format").and_then(Value::as_str).unwrap_or("").trim().to_ascii_lowercase();
+            if !AUDIO_FORMATS.contains(&format.as_str()) {
+                return Err(RequestError::invalid("unsupported_audio_format", crate::t!("core.serve.audio_format")));
+            }
+            let data = audio.get("data").and_then(Value::as_str).unwrap_or("");
+            let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).ok().filter(|b| !b.is_empty()).ok_or_else(|| RequestError::invalid("invalid_input_audio", crate::t!("core.serve.audio_unreadable")))?;
+            Ok(Audio { bytes, format })
         })
         .collect()
 }
@@ -205,28 +231,28 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
     let stream = body.get("stream").and_then(Value::as_bool).unwrap_or(false);
     let include_usage = body.get("stream_options").and_then(|o| o.get("include_usage")).and_then(Value::as_bool).unwrap_or(false);
     let options = options(body)?;
-    let mut turns: Vec<(String, String, Vec<Image>)> = Vec::new();
+    let mut turns: Vec<(String, String, Vec<Image>, Vec<Audio>)> = Vec::new();
     for message in messages {
         let role = message.get("role").and_then(Value::as_str).ok_or_else(|| RequestError::invalid("invalid_message", crate::t!("core.serve.message_invalid")))?;
         let content = message.get("content").unwrap_or(&Value::Null);
         let text = content_text(content).ok_or_else(|| RequestError::invalid("invalid_message", crate::t!("core.serve.message_invalid")))?;
         match role {
             "system" | "developer" | "tool" => continue,
-            "user" => turns.push(("user".into(), text, content_images(content)?)),
+            "user" => turns.push(("user".into(), text, content_images(content)?, content_audios(content)?)),
             "assistant" => {
                 let calls = message.get("tool_calls").and_then(Value::as_array).is_some_and(|c| !c.is_empty());
                 let text = if text.trim().is_empty() && !calls { crate::t!("ai.chat.silent") } else { text };
-                turns.push(("assistant".into(), text, Vec::new()))
+                turns.push(("assistant".into(), text, Vec::new(), Vec::new()))
             }
             _ => return Err(RequestError::invalid("invalid_role", crate::t!("core.serve.message_invalid"))),
         }
     }
-    let (role, text, images) = turns.pop().ok_or_else(|| RequestError::invalid("missing_messages", crate::t!("core.serve.messages_required")))?;
+    let (role, text, images, audios) = turns.pop().ok_or_else(|| RequestError::invalid("missing_messages", crate::t!("core.serve.messages_required")))?;
     if role != "user" {
         return Err(RequestError::invalid("last_message_not_user", crate::t!("core.serve.last_not_user")));
     }
     let text = text.trim().to_string();
-    if text.is_empty() && images.is_empty() {
+    if text.is_empty() && images.is_empty() && audios.is_empty() {
         return Err(RequestError::invalid("empty_message", crate::t!("core.serve.empty_message")));
     }
     if text.chars().count() > MAX_MESSAGE_CHARS {
@@ -235,13 +261,13 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
     if images.len() > MAX_IMAGES {
         return Err(RequestError::invalid("too_many_images", crate::t!("core.serve.too_many_images")));
     }
-    let history = turns.into_iter().filter(|(_, t, _)| !t.trim().is_empty()).map(|(r, t, _)| (r, t)).collect();
+    let history = turns.into_iter().filter(|(_, t, _, _)| !t.trim().is_empty()).map(|(r, t, _, _)| (r, t)).collect();
     let user = match body.get("user") {
         None | Some(Value::Null) => None,
         Some(Value::String(s)) => crate::agent::clean_speaker(s),
         Some(_) => return Err(invalid_param("user")),
     };
-    Ok(Parsed { stream, include_usage, options, text, images, history, user })
+    Ok(Parsed { stream, include_usage, options, text, images, audios, history, user })
 }
 
 pub fn usage(outcome: Option<&Value>) -> Value {
@@ -370,6 +396,12 @@ mod tests {
         assert_eq!(tooled.history.len(), 1, "a client's own tool steps are not silences");
         assert_eq!(parse(&json!({ "messages": [] })).unwrap_err().code, "missing_messages");
         assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "image_url", "image_url": { "url": "https://x.test/a.png" } }] }] })).unwrap_err().code, "unsupported_image_url");
+
+        let wav = base64::engine::general_purpose::STANDARD.encode(b"RIFF....WAVE");
+        let heard = parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "input_audio", "input_audio": { "data": wav, "format": "WAV" } }] }] })).unwrap();
+        assert_eq!((heard.audios.len(), heard.audios[0].format.as_str(), heard.text.as_str()), (1, "wav", ""), "a recording alone is a message");
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "input_audio", "input_audio": { "data": wav, "format": "midi" } }] }] })).unwrap_err().code, "unsupported_audio_format");
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "input_audio", "input_audio": { "data": "", "format": "mp3" } }] }] })).unwrap_err().code, "invalid_input_audio");
     }
 
     #[test]

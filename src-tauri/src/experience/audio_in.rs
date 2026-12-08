@@ -95,7 +95,7 @@ pub fn open(path: &Path) -> AppResult<Stream> {
     let track = format
         .tracks()
         .iter()
-        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
+        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL && t.codec_params.sample_rate.is_some())
         .ok_or_else(|| AppError::Validation(crate::t!("core.experience.no_channel")))?;
     let params = track.codec_params.clone();
     let id = track.id;

@@ -246,7 +246,7 @@ export const chat = {
     research: {
       title: "Araştırma ve bağlam",
       hint: "Dijital ikizin bir mesaja cevap vermeden önce hafızasında ne kadar araştıracağı ve ne kadarını aklında tutacağı.",
-      queries: { label: "Bağımsız sorgu", hint: "İlk aramada soruyu kaç farklı açıdan arayacağı" },
+      queries: { label: "Sorgu sınırı", hint: "İlk aramada soruyu en fazla kaç farklı açıdan arayacağı; kaçının gerektiğine kendisi karar verir" },
       results: { label: "Sorgu başına sonuç", hint: "Her aramanın getireceği anı ve yazı sayısı" },
       turns: { label: "Tur sınırı", hint: "Bir cevapta en fazla kaç araştırma adımı atabileceği" },
       context: {
@@ -570,6 +570,7 @@ export const chat = {
     doc_outline: "Belgenin bölümlerine baktı",
     doc_search: "Belgede aradı",
     doc_read: "Belgeyi okudu",
+    listen_audio: "Bir kaydı dinledi",
     image_search: "Gönderilen görsellerde aradı",
     image_view: "Gönderilen görsellere baktı",
     web_search: "İnternette aradı",
@@ -738,6 +739,13 @@ export const chat = {
           image_view: { title: "Görsellere bakma", note: "Daha önce gönderilen görsellere yeniden bakar." },
         },
       },
+      audio: {
+        name: "Ses ve video",
+        description: "Sohbete eklediklerin gibi ses ve video dosyalarını dinler: ne söylendiğini, kimin ne zaman söylediğini ve kimsenin konuşmadığı yerleri. Bilgisayarında, konuşma modelleriyle çalışır; modeller yoksa ilk kullanımda iner.",
+        tools: {
+          listen_audio: { title: "Bir kaydı dinle", note: "Bir ses ya da video dosyasının tamamını dinler, kimin ne zaman ne dediğini söyler." },
+        },
+      },
       web: {
         name: "Web",
         description: "Dünyaya dair konularda internette arar ve sayfaları okur. Kişisel anılar için asla kullanılmaz.",
@@ -879,6 +887,8 @@ export const chat = {
     faceViewed: "Kendi yüzüne baktı",
     bodyViewing: "Kendi bedenine bakıyor",
     bodyViewed: "Kendi bedenine baktı",
+    audioListening: "Bir kaydı dinliyor",
+    audioListened: "Bir kaydı dinledi",
     peopleFinding: (query: string) => (query ? `Kişilerde arıyor · ${query}` : "Kişilerde arıyor"),
     peopleFound: (query: string) => (query ? `Kişilerde aradı · ${query}` : "Kişilerde aradı"),
     people: (n: number) => plural(n, { one: "# kişi", other: "# kişi" }),
@@ -1040,6 +1050,7 @@ export const chat = {
       view_photos: "Fotoğraflarına bakıyor",
       see_own_face: "Kendi yüzüne bakıyor",
       see_own_body: "Kendi bedenine bakıyor",
+      listen_audio: "Bir kaydı dinliyor",
       find_people: "Kişilerde arıyor",
       read_person: "Bir kişiyi okuyor",
       web_search: "İnternette arıyor",

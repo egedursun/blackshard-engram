@@ -362,7 +362,7 @@
       "effort": "Akıl yürütme düzeyi geçersiz.",
       "context": "Bağlam boyutu 20.000 ile 1.000.000 token arasında olmalı.",
       "max_turns": "Tur sınırı 1 ile 100 arasında olmalı.",
-      "query_count": "Bağımsız sorgu sayısı 1 ile 10 arasında olmalı.",
+      "query_count": "Sorgu sınırı 1 ile 10 arasında olmalı.",
       "retrieval_size": "Sonuç sayısı 3 ile 50 arasında olmalı.",
       "summary_every": "Özet her 1 ile 50 cevap arasında bir yazılabilir."
     },
@@ -554,7 +554,8 @@
     "tasks_name": "Görevler",
     "triggers_name": "Tetikleyiciler",
     "agents_name": "Yardımcılar",
-    "conversation_name": "Sohbet"
+    "conversation_name": "Sohbet",
+    "audio_name": "Ses ve video"
   },
   "remote": {
     "command_missing": "\"{command}\" bu bilgisayarda bulunamadı. Gerekli programın (ör. Node.js, uv, Docker) kurulu olduğundan emin ol.",
@@ -721,7 +722,10 @@
     "unknown_prompt": "Bilinmeyen prompt: {name}",
     "unknown_resource": "Bilinmeyen kaynak: {uri}",
     "unknown_tool": "Bilinmeyen araç: {name}",
-    "memory_starting": "Hafıza hâlâ başlıyor. Birkaç saniye sonra yeniden dene."
+    "memory_starting": "Hafıza hâlâ başlıyor. Birkaç saniye sonra yeniden dene.",
+    "audio_format": "Ses biçimi desteklenmiyor; wav, mp3, m4a, aac, flac, ogg, opus ya da webm gönder.",
+    "audio_unreadable": "Gönderilen ses okunamadı.",
+    "audio_failed": "Gönderilen ses dinlenemedi: {error}"
   },
   "engrave": {
     "model_unavailable": "Modele ulaşılamıyor. Bağlantını kontrol edip devam ettir.",
@@ -890,5 +894,9 @@
     "not_audio": "Bu bir ses dosyası değil.",
     "owner_missing": "Bu kayıt artık yok; silinmiş olabilir.",
     "date_attached": "Bir kayda bağlı eklerin tarihi, bağlı olduğu kayıttan gelir."
+  },
+  "listen": {
+    "title": "Ses dinleme",
+    "no_audio": "Bu dosyada duyulacak bir ses yok ya da ses okunamadı."
   }
 }

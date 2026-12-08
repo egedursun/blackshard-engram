@@ -72,7 +72,7 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 #### Messages
 
 - `user` and `assistant` messages form the conversation. The last message must come from the user.
-- Content may be a string or an array of parts. Text parts are joined. Image parts must be base64 data URLs (`data:image/png;base64,…`) in JPEG, PNG, WebP or GIF, at most 25 MB each and 10 per message. Remote image URLs are refused.
+- Content may be a string or an array of parts. Text parts are joined. Image parts must be base64 data URLs (`data:image/png;base64,…`) in JPEG, PNG, WebP or GIF, at most 25 MB each and 10 per message. Remote image URLs are refused. Audio parts (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) in wav, mp3, m4a, aac, flac, ogg, opus or webm are listened to before the clone answers: it gets what is said, by which speaker and when, and where nobody speaks. A message may be only a recording.
 - `system`, `developer` and `tool` messages are ignored. The clone always uses its own system prompt and personality.
 - Each request is independent. Conversations held through the API are not saved in the app's chat history.
 
@@ -193,6 +193,7 @@ Errors use the OpenAI format:
 | 400 | `invalid_parameter` | A parameter has an invalid value. |
 | 400 | `unsupported_parameter` | The parameter is not supported (see above). |
 | 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_too_large` | An image could not be used. |
+| 400 | `unsupported_audio_format`, `invalid_input_audio`, `audio_unreadable` | An audio part could not be used or listened to. |
 | 401 | `invalid_api_key` | The key is missing, wrong or revoked. |
 | 401 | `expired_api_key` | The key's active period has ended. |
 | 403 | | A browser request came from a site other than this computer (MCP). |

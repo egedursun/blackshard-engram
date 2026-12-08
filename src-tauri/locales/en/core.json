@@ -362,7 +362,7 @@
       "effort": "That reasoning level isn't valid.",
       "context": "Context size must be between 20,000 and 1,000,000 tokens.",
       "max_turns": "The turn limit must be between 1 and 100.",
-      "query_count": "The number of parallel queries must be between 1 and 10.",
+      "query_count": "The query limit must be between 1 and 10.",
       "retrieval_size": "The number of results must be between 3 and 50.",
       "summary_every": "Summaries can be written every 1 to 50 replies."
     },
@@ -554,7 +554,8 @@
     "tasks_name": "Tasks",
     "triggers_name": "Triggers",
     "agents_name": "Helpers",
-    "conversation_name": "Conversation"
+    "conversation_name": "Conversation",
+    "audio_name": "Audio and video"
   },
   "remote": {
     "command_missing": "\"{command}\" wasn't found on this computer. Make sure the program it needs (e.g. Node.js, uv, Docker) is installed.",
@@ -721,7 +722,10 @@
     "unknown_prompt": "Unknown prompt: {name}",
     "unknown_resource": "Unknown resource: {uri}",
     "unknown_tool": "Unknown tool: {name}",
-    "memory_starting": "The memory is still starting. Try again in a few seconds."
+    "memory_starting": "The memory is still starting. Try again in a few seconds.",
+    "audio_format": "This audio format isn't supported; send wav, mp3, m4a, aac, flac, ogg, opus or webm.",
+    "audio_unreadable": "The audio sent couldn't be read.",
+    "audio_failed": "The audio sent couldn't be listened to: {error}"
   },
   "engrave": {
     "model_unavailable": "The model can't be reached. Check your connection and resume.",
@@ -890,5 +894,9 @@
     "not_audio": "This is not an audio file.",
     "owner_missing": "This record no longer exists; it may have been deleted.",
     "date_attached": "An attachment takes its date from the record it belongs to."
+  },
+  "listen": {
+    "title": "Listening",
+    "no_audio": "This file has no sound to hear, or its sound couldn't be read."
   }
 }
