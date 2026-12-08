@@ -64,7 +64,27 @@ fn format_number(n: f64) -> String {
     }
 }
 
+pub fn delimiter(text: &str) -> char {
+    let first = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
+    let (mut commas, mut semicolons, mut quoted, mut depth) = (0, 0, false, 0i32);
+    for c in first.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            '(' if !quoted => depth += 1,
+            ')' if !quoted => depth -= 1,
+            ',' if !quoted && depth <= 0 => commas += 1,
+            ';' if !quoted && depth <= 0 => semicolons += 1,
+            _ => {}
+        }
+    }
+    if semicolons > commas { ';' } else { ',' }
+}
+
 pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
+    parse_with(text, delimiter(text))
+}
+
+fn parse_with(text: &str, delimiter: char) -> Vec<Vec<String>> {
     let mut rows: Vec<Vec<String>> = Vec::new();
     let mut row: Vec<String> = Vec::new();
     let mut cell = String::new();
@@ -88,7 +108,7 @@ pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
         }
         match c {
             '"' if cell.is_empty() => quoted = true,
-            ',' => row.push(std::mem::take(&mut cell)),
+            c if c == delimiter => row.push(std::mem::take(&mut cell)),
             '\r' => {}
             '\n' => {
                 row.push(std::mem::take(&mut cell));
@@ -106,19 +126,24 @@ pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
 }
 
 pub fn to_csv(rows: &[Vec<String>]) -> String {
+    write_with(rows, ',')
+}
+
+fn write_with(rows: &[Vec<String>], delimiter: char) -> String {
     rows.iter()
         .map(|row| {
             row.iter()
-                .map(|cell| if cell.contains([',', '"', '\n', '\r']) || cell.starts_with(' ') || cell.ends_with(' ') { format!("\"{}\"", cell.replace('"', "\"\"")) } else { cell.clone() })
+                .map(|cell| if cell.contains([delimiter, '"', '\n', '\r']) || cell.starts_with(' ') || cell.ends_with(' ') { format!("\"{}\"", cell.replace('"', "\"\"")) } else { cell.clone() })
                 .collect::<Vec<_>>()
-                .join(",")
+                .join(&delimiter.to_string())
         })
         .collect::<Vec<_>>()
         .join("\n")
 }
 
 pub fn set_cell(text: &str, row: usize, col: usize, value: &str) -> String {
-    let mut rows = parse_csv(text);
+    let split = delimiter(text);
+    let mut rows = parse_with(text, split);
     while rows.len() <= row {
         rows.push(Vec::new());
     }
@@ -135,7 +160,7 @@ pub fn set_cell(text: &str, row: usize, col: usize, value: &str) -> String {
     while rows.last().is_some_and(|r| r.iter().all(|c| c.is_empty())) {
         rows.pop();
     }
-    to_csv(&rows)
+    write_with(&rows, split)
 }
 
 pub fn column_name(mut index: usize) -> String {
@@ -367,12 +392,13 @@ fn parse_formula(src: &str) -> Result<Expr, String> {
     Ok(e)
 }
 
-fn literal(raw: &str) -> V {
+fn literal(raw: &str, decimal_comma: bool) -> V {
     let t = raw.trim();
     if t.is_empty() {
         return V::Empty;
     }
-    if let Ok(n) = t.parse::<f64>() {
+    let normalized = if decimal_comma && t.matches(',').count() == 1 && !t.contains('.') { t.replace(',', ".") } else { t.to_string() };
+    if let Ok(n) = normalized.parse::<f64>() {
         if n.is_finite() {
             return V::Number(n);
         }
@@ -386,6 +412,7 @@ fn literal(raw: &str) -> V {
 
 struct Book<'a> {
     cells: &'a [Vec<String>],
+    decimal_comma: bool,
     done: HashMap<(usize, usize), V>,
     visiting: Vec<(usize, usize)>,
 }
@@ -413,7 +440,7 @@ impl Book<'_> {
                 self.visiting.pop();
                 v
             }
-            None => literal(&raw),
+            None => literal(&raw, self.decimal_comma),
         };
         self.done.insert((r, c), value.clone());
         value
@@ -604,14 +631,19 @@ impl Book<'_> {
     }
 }
 
-pub fn evaluate(cells: &[Vec<String>]) -> Vec<Vec<V>> {
-    let mut book = Book { cells, done: HashMap::new(), visiting: Vec::new() };
+pub fn evaluate_text(text: &str) -> (Vec<Vec<String>>, Vec<Vec<V>>) {
+    let cells = parse_csv(text);
+    let values = compute(&cells, delimiter(text) == ';');
+    (cells, values)
+}
+
+fn compute(cells: &[Vec<String>], decimal_comma: bool) -> Vec<Vec<V>> {
+    let mut book = Book { cells, decimal_comma, done: HashMap::new(), visiting: Vec::new() };
     (0..cells.len()).map(|r| (0..cells[r].len()).map(|c| book.cell(r, c)).collect()).collect()
 }
 
 pub fn computed_note(text: &str) -> Option<String> {
-    let cells = parse_csv(text);
-    let values = evaluate(&cells);
+    let (cells, values) = evaluate_text(text);
     let mut lines = Vec::new();
     for (r, row) in cells.iter().enumerate() {
         for (c, raw) in row.iter().enumerate() {
@@ -624,8 +656,7 @@ pub fn computed_note(text: &str) -> Option<String> {
 }
 
 pub fn values_csv(text: &str) -> String {
-    let cells = parse_csv(text);
-    let values = evaluate(&cells);
+    let (_, values) = evaluate_text(text);
     to_csv(&values.iter().map(|row| row.iter().map(V::display).collect()).collect::<Vec<_>>())
 }
 
@@ -652,8 +683,7 @@ fn stored_formula(src: &str) -> String {
 }
 
 pub fn xlsx(text: &str, sheet_name: &str) -> std::io::Result<Vec<u8>> {
-    let cells = parse_csv(text);
-    let values = evaluate(&cells);
+    let (cells, values) = evaluate_text(text);
     let header = cells.first().is_some_and(|row| row.iter().all(|c| !c.trim().is_empty() && c.trim().parse::<f64>().is_err() && !c.trim_start().starts_with('=')));
     let mut rows = String::new();
     for (r, row) in cells.iter().enumerate() {
@@ -726,7 +756,7 @@ mod tests {
         let text = "Ürün,Adet,Fiyat,Tutar\nÇay,2,15.5,=B2*C2\n\"Simit, susamlı\",3,10,=B3*C3\nToplam,=SUM(B2:B3),,=SUM(D2:D3)\nOrtalama,,,=ROUND(AVERAGE(D2:D3);1)\nPahalı mı,,,\"=IF(D4>50,\"\"evet\"\",\"\"hayır\"\")\"\nHata,,,=D2/0\nDöngü,,,=D8+1\nAd,,,=CONCAT(A2;\" & \";A3)\nYüzde,,,=50%*D4";
         let cells = parse_csv(text);
         assert_eq!(cells[2][0], "Simit, susamlı", "quoted commas stay inside the cell");
-        let v = evaluate(&cells);
+        let v = compute(&cells, false);
         assert_eq!(v[1][3], V::Number(31.0));
         assert_eq!(v[3][1], V::Number(5.0));
         assert_eq!(v[3][3], V::Number(61.0));
@@ -736,8 +766,8 @@ mod tests {
         assert_eq!(v[7][3], V::Error("#CIRCULAR!".into()));
         assert_eq!(v[8][3], V::Text("Çay & Simit, susamlı".into()));
         assert_eq!(v[9][3], V::Number(30.5));
-        assert_eq!(evaluate(&parse_csv("=2+3*4^2,=-2^2,=(1+2)*3,=1/3"))[0], vec![V::Number(50.0), V::Number(4.0), V::Number(9.0), V::Number(1.0 / 3.0)]);
-        assert_eq!(evaluate(&parse_csv("=NOPE(1),=A9999,=B1+\"x\""))[0], vec![V::Error("#NAME?".into()), V::Empty, V::Error("#VALUE!".into())]);
+        assert_eq!(compute(&parse_csv("=2+3*4^2,=-2^2,=(1+2)*3,=1/3"), false)[0], vec![V::Number(50.0), V::Number(4.0), V::Number(9.0), V::Number(1.0 / 3.0)]);
+        assert_eq!(compute(&parse_csv("=NOPE(1),=A9999,=B1+\"x\""), false)[0], vec![V::Error("#NAME?".into()), V::Empty, V::Error("#VALUE!".into())]);
         assert_eq!(column_name(0), "A");
         assert_eq!(column_name(27), "AB");
         assert_eq!(parse_ref("$AB$12"), Some((11, 27)));
@@ -747,6 +777,15 @@ mod tests {
         assert!(values_csv(text).lines().nth(3).unwrap().starts_with("Toplam,5,,61"));
         assert_eq!(set_cell("A,B\n1,2", 1, 3, "=A2+B2"), "A,B,,\n1,2,,=A2+B2", "a cell past the edge widens every row");
         assert_eq!(set_cell("A,B\n1,2", 0, 1, "Bir, iki"), "A,\"Bir, iki\"\n1,2");
+        let turkish = "Ürün;Fiyat\nKitap;45,5\nDefter;25\nToplam;=SUM(B2:B3)\nOrt;=ROUND(AVERAGE(B2:B3),1)";
+        assert_eq!(delimiter(turkish), ';');
+        let (_, v) = evaluate_text(turkish);
+        assert_eq!((v[1][1].clone(), v[3][1].clone(), v[4][1].clone()), (V::Number(45.5), V::Number(70.5), V::Number(35.3)), "in a semicolon sheet a decimal comma is a number, as in Turkish Excel");
+        let plain = "Ürün;Fiyat\nKitap;45\nDefter;25\nToplam;=SUM(B2:B3)\nOrt;=ROUND(AVERAGE(B2:B3),1)";
+        let (_, v) = evaluate_text(plain);
+        assert_eq!((v[3][1].clone(), v[4][1].clone()), (V::Number(70.0), V::Number(35.0)), "a sheet written with semicolons between cells reads the same");
+        assert_eq!(set_cell(plain, 1, 1, "50"), "Ürün;Fiyat\nKitap;50\nDefter;25\nToplam;=SUM(B2:B3)\nOrt;\"=ROUND(AVERAGE(B2:B3),1)\"".replace("\"=ROUND(AVERAGE(B2:B3),1)\"", "=ROUND(AVERAGE(B2:B3),1)"), "editing keeps the sheet's own separator");
+        assert_eq!(delimiter("=ROUND(A1,2),x"), ',', "commas inside a function don't count");
     }
 
     #[test]

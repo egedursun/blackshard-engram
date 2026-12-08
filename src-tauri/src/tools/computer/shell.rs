@@ -294,7 +294,7 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
             }
         }
         let dir = crate::chat::chat_dir(ctx.data).join("jobs");
-        return match ctx.machine.jobs.start(ctx.app, session, &command, command_for(&shape), shape.workspace.clone(), dir) {
+        return match ctx.machine.jobs.start(ctx.app, &session, &command, command_for(&shape), shape.workspace.clone(), dir) {
             Ok(job) => ok(json!({ "job_id": job.id, "status": job.status, "cwd": job.cwd, "sandboxed": sandbox, "note": "Running in the background. Read its output with shell_output (use wait to wait for it) and stop it with shell_stop." })),
             Err(e) => fail(e),
         };

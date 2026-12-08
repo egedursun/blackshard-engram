@@ -94,13 +94,34 @@ impl Source {
 pub struct SpeakerCell {
     value: Mutex<(Option<String>, bool)>,
     made: Mutex<Vec<String>>,
+    written: Mutex<Vec<String>>,
+    work: Mutex<Option<String>>,
 }
 
 impl SpeakerCell {
     pub fn new(speaker: Option<String>, locked: bool) -> Arc<Self> {
         let speaker = speaker.as_deref().and_then(clean_speaker);
         let locked = locked && speaker.is_some();
-        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()) })
+        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None) })
+    }
+
+    pub fn set_work(&self, session: Option<String>) {
+        *crate::state::lock(&self.work) = session;
+    }
+
+    pub fn work(&self) -> Option<String> {
+        crate::state::lock(&self.work).clone()
+    }
+
+    pub fn note_written(&self, id: &str) {
+        let mut written = crate::state::lock(&self.written);
+        if !written.iter().any(|w| w == id) {
+            written.push(id.to_string());
+        }
+    }
+
+    pub fn written(&self) -> Vec<String> {
+        crate::state::lock(&self.written).clone()
     }
 
     pub fn note_made(&self, id: &str) {
@@ -157,12 +178,19 @@ impl Caller {
         }
     }
 
+    pub fn work_session(&self) -> Option<String> {
+        match self {
+            Caller::Chat(session) | Caller::Agent(session, _) => Some(session.clone()),
+            Caller::Api(cell) | Caller::Mcp(cell) => cell.work(),
+        }
+    }
+
     pub fn viewer(&self, conn: &Connection) -> AppResult<Viewer> {
         Ok(match self {
-            Caller::Chat(session) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: true, replies: true },
-            Caller::Agent(session, _) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: false, replies: true },
-            Caller::Api(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: true },
-            Caller::Mcp(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: false },
+            Caller::Chat(session) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: true, replies: true, works: true },
+            Caller::Agent(session, _) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: false, replies: true, works: true },
+            Caller::Api(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: true, works: cell.work().is_some() },
+            Caller::Mcp(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: false, works: cell.work().is_some() },
         })
     }
 }
@@ -173,6 +201,7 @@ pub struct Viewer {
     pub speaker: Option<String>,
     pub present: bool,
     pub replies: bool,
+    pub works: bool,
 }
 
 impl Viewer {

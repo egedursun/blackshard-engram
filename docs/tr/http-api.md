@@ -24,7 +24,7 @@ OpenAI uyumlu API yalnızca sohbet modeli bir **API anahtarı** ya da **yerel mo
 |---|---|---|
 | Bağlantı noktası | `7731` | 1024 ile 65535 arasında herhangi bir bağlantı noktası. |
 | Yerel ağdan erişime izin ver | Kapalı | Açıkken sunucu, sekmede gösterilen ağ adresinden de dinler. Her istek yine bir anahtar ister. Yalnızca güvendiğin ağlarda kullan. |
-| OpenAI uyumlu API | Açık | `/v1/models`, `/v1/chat/completions` ve `/v1/files/{id}.png` uç noktalarını sunar. |
+| OpenAI uyumlu API | Açık | `/v1/models`, `/v1/chat/completions`, `/v1/files/{id}.png` ve `/v1/files/{id}.{biçim}` uç noktalarını sunar. |
 | MCP sunucusu | Açık | `/mcp` uç noktasını sunar. |
 | Bağlanan yapay zekâ | Kişinin kendisi olur | MCP için: bağlanan yapay zekânın kişinin kendisi mi olacağı, yoksa onu mu anlatacağı. Bkz. [Modlar](#modlar). |
 
@@ -108,6 +108,8 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 
 Kullanım, ikizin cevabını araştırırken yaptığı bütün model çağrılarının toplamıdır.
 
+İkiz, `ask_user` dışında uygulama sohbetindeki araçların aynısıyla cevap verir. Her anahtarın uygulamada "<anahtar adı> · bağlantı" adlı kalıcı bir çalışma konuşması vardır: API'den başlatılan kabuk komutları, dosya değişiklikleri, görevler, tetikleyiciler, izlemeler ve yardımcılar orada yaşar ve **Sohbet ayarları → Araçlar**'daki izin moduyla çalışır. Onay gereken bir şey olursa istek o konuşmada bekler ve kişiye bildirim gider.
+
 Görsel üretimi açıksa (Sohbet ayarları → Üretim) ve ikiz cevap verirken bir şey çizerse, her çizim `content`'in sonuna bir Markdown görseli olarak eklenir:
 
 ```markdown
@@ -115,6 +117,12 @@ Görsel üretimi açıksa (Sohbet ayarları → Üretim) ve ikiz cevap verirken 
 ```
 
 Bağlantı bu sunucudaki [`GET /v1/files/{id}.png`](#get-v1filesidpng) uç noktasını, isteğin gönderildiği adresle gösterir: `Host` başlığı ya da BlackShard'ın önündeki bir vekil sunucu koyuyorsa `X-Forwarded-Host` ve `X-Forwarded-Proto`. İkiz bu bağlantıları kendisi yazmaz; sunucu cevaptan sonra ekler, bu yüzden her zaman gerçek dosyaları gösterirler.
+
+İkizin cevap verirken yazdığı ya da değiştirdiği her parça (bir mektup, bir program, bir sunum, bir tablo…) için, dışa aktarılabildiği her biçimde bir indirme bağlantısı içeren bir satır eklenir:
+
+```markdown
+**Ürün fiyatları**: [XLSX](http://127.0.0.1:7731/v1/files/<id>.xlsx?sig=<imza>) · [CSV](http://127.0.0.1:7731/v1/files/<id>.csv?sig=<imza>)
+```
 
 ### `GET /v1/files/{id}.png`
 
@@ -124,6 +132,10 @@ Bağlantı bu sunucudaki [`GET /v1/files/{id}.png`](#get-v1filesidpng) uç nokta
 - **Bir anahtarla** (`Authorization: Bearer …`), `sig` olmadan. Çizim anahtarın kişisine görünür olmalıdır: onun için çizilmiş ya da kimseye bağlı olmayan bir çizim. Değilse cevap `404`'tür. İkisi de yoksa istek `401` ile reddedilir.
 
 Bağlantıya sahip olan herkes, sunucu açıkken o çizimi açabilir; bu yüzden bağlantıyı yalnızca resmi paylaşacağın yerlerde paylaş.
+
+### `GET /v1/files/{id}.{biçim}`
+
+İkizin yazdığı bir parçayı `biçim`e aktarılmış olarak döndürür: yazılar için `md`, programlar için dilin kendi uzantısı (yoksa `txt`), sayfalar ve çizimler için `html` ya da `svg`, sunumlar için `pptx` ya da `md`, tablolar için `xlsx` ya da `csv` (bir tablonun CSV'si hesaplanmış değerleri taşır; XLSX formülleri korur). Cevap, parçanın başlığıyla adlandırılmış bir indirmedir (`Content-Disposition: attachment`). Bir çizimle aynı iki şekilde açılır: bağlantıdaki, o parçanın her biçimi için geçerli `sig` ile ya da parçayı görebilen kişinin anahtarıyla. Parçanın aktarılamadığı bir biçim `404` döner.
 
 #### Akış
 
@@ -174,7 +186,7 @@ Bağlantıya sahip olan herkes, sunucu açıkken o çizimi açabilir; bu yüzden
 | Kaynaklar | `blackshard://persona`, `blackshard://profile` | Markdown olarak tam kimlik ve JSON olarak temel bilgiler. |
 | Kaynaklar | `blackshard://archive/<id>`, `blackshard://artifact/<id>`, `blackshard://drawing/<id>` | Anahtarın kişisinin görebildiği arşivdeki her dosya özgün hâliyle (metin ya da base64), ikizin yazdığı her parça kendi biçiminde metin olarak ve yaptığı her çizim PNG (base64) olarak. |
 
-Engram yalnızca okunur; yalnızca ajan hafızası ve yapıt araçları yazar, o da yalnızca kendi kayıtlarına. Ajan hafızası, fotoğraf (`search_photos`, `view_photos`, `see_own_face`, `see_own_body`), kişiler (`find_people`, `read_person`), belge ve yapıt araçları **Sohbet ayarları → Araçlar** bölümüne uyar; orada kapatılan bir araç ne listelenir ne de çağrılabilir. Kişiler kapalıyken kişiler dizini ile kişi ve anekdot fotoğrafları da kapanır. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
+Bunların ötesinde bir MCP bağlantısı, `ask_user` ve `stay_silent` dışında uygulama sohbetinin bütün araçlarını alır: kabuk ve dosyalar (`shell_run`, `file_view`, `file_create`, `file_str_replace`, `file_insert`, `file_move`, `file_delete`), ekran (`computer`), görevler, tetikleyiciler ve izlemeler (`watch` türünde `trigger_create`, `trigger_history`), yardımcılar (`agent_run`, `agent_wait`, `agent_stop`, `agent_list`, `agent_status`, `agent_message`), `listen_audio`, `artifact_export`, `reach_out`, `reach_out_list`, `proactive_update`, web araması ve kişinin kendi MCP sunucuları. Bunlar uygulamada anahtarın kendi konuşmasında, **Sohbet ayarları → Araçlar**'daki izin moduyla çalışır; onay gereken her şey o konuşmada kişiyi bekler ve kişiye her zaman bildirim gider. MCP üzerinden başlatılan yardımcılar bir sohbete rapor vermez: raporlarını `agent_wait` ya da `agent_status` ile al. Engram yalnızca okunur; diğer araçlar yalnızca kendi kayıtlarına yazar. Ajan hafızası, fotoğraf (`search_photos`, `view_photos`, `see_own_face`, `see_own_body`), kişiler (`find_people`, `read_person`), belge ve yapıt araçları **Sohbet ayarları → Araçlar** bölümüne uyar; orada kapatılan bir araç ne listelenir ne de çağrılabilir. Kişiler kapalıyken kişiler dizini ile kişi ve anekdot fotoğrafları da kapanır. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
 
 ### Modlar
 

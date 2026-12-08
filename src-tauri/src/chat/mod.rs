@@ -635,7 +635,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let workdir = turn_dir(&ctx.data);
         let _ = std::fs::create_dir_all(&workdir);
         let prompt_path = chat_dir(&ctx.data).join(format!("system-{}.md", assistant.id));
-        let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None, present: true, replies: true });
+        let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None, present: true, replies: true , works: false });
         let rendered = render_prompt(&ctx.data, &ctx.persona, &ctx.settings, &viewer);
         let state = tauri::Manager::state::<crate::state::AppState>(&ctx.app);
         let summaries = &state.summaries;

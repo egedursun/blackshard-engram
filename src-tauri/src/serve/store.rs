@@ -192,6 +192,27 @@ pub fn revoke_key(conn: &Connection, id: &str) -> AppResult<Vec<KeyView>> {
     Ok(keys.iter().map(view).collect())
 }
 
+pub fn work_session(conn: &Connection, key: &str, speaker: Option<&str>, now: i64) -> AppResult<String> {
+    let setting = format!("serve.work.{key}");
+    let existing = crate::db::get_setting(conn, &setting)?.filter(|id| crate::chat::store::get_session(conn, id).ok().flatten().is_some());
+    let session = match existing {
+        Some(id) => id,
+        None => {
+            let name = list_keys(conn)?.into_iter().find(|k| k.id == key).map(|k| k.name).unwrap_or_default();
+            let created = crate::chat::store::create_session(conn, &crate::t!("core.serve.work_title", name = name), now)?;
+            crate::db::set_setting(conn, &setting, &created.id)?;
+            created.id
+        }
+    };
+    if let Some(name) = speaker {
+        let current = crate::agent::session_speaker(conn, &session)?.map(|s| s.0);
+        if current.as_deref() != Some(name) {
+            crate::agent::set_session_speaker(conn, &session, Some(name), true, now)?;
+        }
+    }
+    Ok(session)
+}
+
 pub fn key_speaker(conn: &Connection, id: &str) -> AppResult<Option<String>> {
     Ok(load_keys(conn)?.into_iter().find(|k| k.id == id).and_then(|k| k.speaker))
 }

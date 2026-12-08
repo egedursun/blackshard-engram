@@ -319,6 +319,28 @@ mod tests {
     }
 
     #[test]
+    fn a_watch_is_stored_as_a_trigger_ends_cleanly_and_its_events_are_kept() {
+        let root = std::env::temp_dir().join(format!("bs-watch-db-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let conn = data.conn().unwrap();
+        let new = super::super::triggers::NewTrigger { name: "Log", kind: "watch", spec: spec(&json!({ "command": "tail -f x.log" })).unwrap(), prompt: "Bak.", speaker: None };
+        let made = super::super::triggers::create(&conn, &new, 1).unwrap();
+        assert!(made.enabled && made.next_run_at.is_none());
+        super::super::triggers::end_watch(&conn, &made.id).unwrap();
+        let ended = super::super::triggers::get(&conn, &made.id).unwrap().unwrap();
+        assert!(!ended.enabled && ended.last_status.as_deref() == Some("ended"));
+        conn.execute("INSERT INTO agent_trigger_runs (id, trigger_id, reason, status, started_at, event) VALUES (?1, ?2, 'watch', 'running', 2, 'olay 1')", rusqlite::params!["e".repeat(32), made.id]).unwrap();
+        conn.execute("INSERT INTO agent_trigger_runs (id, trigger_id, reason, status, started_at, event) VALUES (?1, ?2, 'watch', 'running', 3, 'son')", rusqlite::params!["f".repeat(32), made.id]).unwrap();
+        super::super::triggers::finish_run(&conn, &made.id, "done", None, 4).unwrap();
+        let runs = super::super::triggers::runs(&conn, &made.id, 5).unwrap();
+        assert_eq!((runs[1].event.as_deref(), runs[1].status.as_str(), runs[0].status.as_str()), (Some("olay 1"), "done", "running"), "the oldest run closes first; a later event never closes an earlier turn");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn a_watch_takes_exactly_one_source_and_keeps_the_newest_lines_when_flooded() {
         assert!(spec(&json!({ "command": "tail -f x.log | grep --line-buffered ERROR" })).is_ok());
         assert!(spec(&json!({ "url": "wss://events.example.com/stream" })).is_ok());

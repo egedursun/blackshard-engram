@@ -452,7 +452,7 @@ mod tests {
         let (deniz, open) = ("a".repeat(32), "b".repeat(32));
         add(&deniz, Some("Deniz"));
         add(&open, None);
-        let ali = Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true };
+        let ali = Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true , works: false };
         assert!(get(&conn, &ali, &deniz).unwrap().is_none(), "Ali must not see what was drawn for Deniz");
         assert!(get(&conn, &ali, &open).unwrap().is_some());
         assert_eq!(claim(&conn, &[deniz.clone(), open.clone()], "Ali").unwrap(), 1, "only the unowned drawing is claimed");

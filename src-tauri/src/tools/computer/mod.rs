@@ -172,12 +172,12 @@ pub struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
-    pub fn session(&self) -> Option<&str> {
-        self.caller.session()
+    pub fn session(&self) -> Option<String> {
+        self.caller.work_session()
     }
 
     pub fn cancel(&self) -> CancellationToken {
-        let token = self.session().zip(self.app).and_then(|(session, app)| app.state::<crate::state::AppState>().chat.token(session));
+        let token = self.session().zip(self.app).and_then(|(session, app)| app.state::<crate::state::AppState>().chat.token(&session));
         token.unwrap_or_default()
     }
 
@@ -197,7 +197,8 @@ impl Ctx<'_> {
         }
         let agent = self.caller.lane().and_then(crate::agent::subagents::title_of);
         let suggestion = kind.and_then(|k| rules::suggest(k, detail));
-        let asking = Asking { session, scope, tool, detail, cwd: cwd.map(|p| p.to_string_lossy().into_owned()), agent, suggestion };
+        let remote = matches!(self.caller, crate::agent::Caller::Api(_) | crate::agent::Caller::Mcp(_));
+        let asking = Asking { session: &session, scope, tool, detail, cwd: cwd.map(|p| p.to_string_lossy().into_owned()), agent, suggestion, remote };
         match self.approvals.ask(self.app, asking, Some(self.cancel())).await {
             Outcome::Allowed => Ok(()),
             Outcome::Denied => Err("The person did not allow this. Do not try another way to do the same thing; ask them what they would like instead.".into()),

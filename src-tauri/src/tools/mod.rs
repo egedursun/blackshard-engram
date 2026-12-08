@@ -473,8 +473,10 @@ impl Hub {
     }
 
     pub fn data_catalog(&self, data: &Arc<UserData>) -> Vec<Tool> {
-        let mcp = Caller::Mcp(crate::agent::SpeakerCell::new(None, false));
-        self.catalog(data).into_iter().filter(|e| matches!(e.owner, Owner::Memory | Owner::Documents | Owner::Artifacts | Owner::Drawings | Owner::Draw) && Self::allowed_for(&mcp, e)).map(|e| e.tool).collect()
+        let cell = crate::agent::SpeakerCell::new(None, false);
+        cell.set_work(Some(String::new()));
+        let mcp = Caller::Mcp(cell);
+        self.catalog(data).into_iter().filter(|e| Self::allowed_for(&mcp, e)).map(|e| e.tool).collect()
     }
 
     pub fn approvals(&self) -> &approval::Approvals {
@@ -511,10 +513,9 @@ impl Hub {
     fn allowed_for(caller: &Caller, exposed: &Exposed) -> bool {
         match &exposed.owner {
             Owner::Conversation => crate::agent::conversation::allowed(caller, &exposed.original),
-            Owner::System | Owner::Tasks | Owner::Triggers | Owner::Audio => caller.session().is_some(),
-            Owner::Screen | Owner::Agents => matches!(caller, Caller::Chat(_)),
-            Owner::Artifacts if exposed.original == crate::agent::artifact_tools::EXPORT => caller.session().is_some(),
-            Owner::Artifacts => !matches!(caller, Caller::Api(_)),
+            Owner::System | Owner::Tasks | Owner::Triggers | Owner::Audio => caller.work_session().is_some(),
+            Owner::Screen | Owner::Agents => !matches!(caller, Caller::Agent(..)) && caller.work_session().is_some(),
+            Owner::Artifacts if exposed.original == crate::agent::artifact_tools::EXPORT => caller.work_session().is_some(),
             Owner::Draw => match caller {
                 Caller::Agent(_, lane) => lane == crate::agent::conversation::REACH_LANE,
                 _ => true,
@@ -532,7 +533,8 @@ impl Hub {
         let Some(exposed) = self.catalog_for(data, caller).into_iter().find(|e| e.tool.name == name) else {
             return CallToolResult::error(vec![Content::text(format!("Unknown or disabled tool: {name}"))]);
         };
-        let _busy = caller.session().map(approval::busy);
+        let work = caller.work_session();
+        let _busy = work.as_deref().map(approval::busy);
         let search = self.search();
         let ctx = crate::agent::tools::Ctx { data, caller, search: search.as_ref(), app: self.0.app.get() };
         match exposed.owner {
@@ -914,7 +916,7 @@ mod tests {
         let names_for = |caller: Caller| hub.toolbox(PhotoTools::new(Arc::new(NoMemory)), &data, caller).tool_list().into_iter().map(|t| t.name.to_string()).collect::<Vec<_>>();
         assert!(names_for(Caller::Chat(session.clone())).iter().any(|n| n.ends_with("artifact_create")));
         assert!(names_for(Caller::Mcp(crate::agent::SpeakerCell::new(None, false))).iter().any(|n| n.ends_with("artifact_create")));
-        assert!(!names_for(Caller::Api(crate::agent::SpeakerCell::new(None, false))).iter().any(|n| n.contains("artifact_")), "an API client only receives the answer, so nothing is written aside");
+        assert!(names_for(Caller::Api(crate::agent::SpeakerCell::new(None, false))).iter().any(|n| n.ends_with("artifact_create")), "an API client gets the pieces as links under the answer");
         registry::set_enabled(&data, ARTIFACTS, false).unwrap();
         assert!(!hub.catalog(&data).iter().any(|e| e.tool.name.starts_with("artifact_")));
     }
@@ -936,7 +938,19 @@ mod tests {
         assert!(helper.contains(&"shell_run".to_string()) && helper.contains(&"task_create".to_string()));
         assert!(!helper.contains(&"computer".to_string()) && !helper.contains(&"agent_run".to_string()), "helpers share no screen and start no helpers");
         let api = names(Caller::Api(crate::agent::SpeakerCell::new(None, false)));
-        assert!(api.iter().all(|n| !["shell_run", "file_view", "computer", "task_create", "trigger_create", "agent_run"].contains(&n.as_str())), "{api:?}");
+        assert!(api.iter().all(|n| !["shell_run", "file_view", "computer", "task_create", "trigger_create", "agent_run", "listen_audio", "artifact_export"].contains(&n.as_str())), "without a conversation to work in, nothing that needs one is offered: {api:?}");
+        let working = |outside: fn(Arc<crate::agent::SpeakerCell>) -> Caller| {
+            let cell = crate::agent::SpeakerCell::new(None, false);
+            cell.set_work(Some(session.clone()));
+            names(outside(cell))
+        };
+        for (label, tools) in [("api", working(Caller::Api)), ("mcp", working(Caller::Mcp))] {
+            for tool in ["shell_run", "file_view", "file_move", "file_delete", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search"].iter().filter(|t| **t != "draw") {
+                assert!(tools.contains(&tool.to_string()), "{label} lacks {tool}: everything the app's chat can do, a connection with its conversation can do");
+            }
+            assert!(!tools.contains(&"ask_user".to_string()), "questions with choices need the app's screen");
+        }
+        assert!(hub.data_catalog(&data).iter().any(|t| t.name == "shell_run") && !hub.data_catalog(&data).iter().any(|t| t.name == "ask_user"), "the MCP server lists what an MCP connection can call");
         assert!(chat.contains(&"ask_user".to_string()) && chat.contains(&"stay_silent".to_string()));
         assert!(!helper.contains(&"ask_user".to_string()) && helper.contains(&"stay_silent".to_string()), "nobody is there to answer a helper");
         assert!(helper.contains(&"reach_out".to_string()) && chat.contains(&"reach_out".to_string()), "any work in the app can let the person know");
@@ -945,17 +959,12 @@ mod tests {
         assert!(!api.contains(&"ask_user".to_string()) && api.contains(&"stay_silent".to_string()), "API clients get silence, not questions");
         let mcp = names(Caller::Mcp(crate::agent::SpeakerCell::new(None, false)));
         assert!(!mcp.contains(&"ask_user".to_string()) && !mcp.contains(&"stay_silent".to_string()));
-        for outside in [&api, &mcp] {
-            assert!(!outside.contains(&"reach_out".to_string()) && !outside.contains(&"proactive_update".to_string()), "writing first lives only in the app: {outside:?}");
-        }
         assert!(chat.contains(&"listen_audio".to_string()) && helper.contains(&"listen_audio".to_string()), "every conversation in the app can listen");
-        assert!(!api.contains(&"listen_audio".to_string()) && !mcp.contains(&"listen_audio".to_string()), "outside callers can't point at files on this computer");
-        assert!(!hub.data_catalog(&data).iter().any(|t| t.name == "listen_audio"), "the external MCP server never offers it");
         assert!(mcp.contains(&"file_send".to_string()) && hub.data_catalog(&data).iter().any(|t| t.name == "file_send"), "an MCP client hands files over the way a chat attaches them");
         assert!([&chat, &helper, &api].iter().all(|c| !c.contains(&"file_send".to_string())), "in the app and the API files come as attachments");
         let refused = hub.call(&data, &Caller::Api(crate::agent::SpeakerCell::new(None, false)), "listen_audio", serde_json::json!({ "path": "/etc/hosts" })).await;
         assert_eq!(refused.is_error, Some(true));
-        let refused = hub.call(&data, &Caller::Mcp(crate::agent::SpeakerCell::new(None, false)), "reach_out", serde_json::json!({ "message": "selam" })).await;
+        let refused = hub.call(&data, &Caller::Mcp(crate::agent::SpeakerCell::new(None, false)), "shell_run", serde_json::json!({ "command": "echo selam" })).await;
         assert_eq!(refused.is_error, Some(true), "a client can't call a tool it wasn't offered");
         let persona = crate::chat::Persona { name: "Elif Aksoy".into(), birth_date: None };
         let settings = crate::chat::ChatSettings::default();
@@ -968,14 +977,21 @@ mod tests {
         let in_helper = prompt_for(Caller::Agent(session.clone(), "r1-0".into()));
         assert!(!in_helper.contains("`ask_user`"), "the prompt never offers a tool the caller lacks");
         let in_api = prompt_for(Caller::Api(crate::agent::SpeakerCell::new(None, false)));
-        assert!(in_api.contains("`stay_silent`") && !in_api.contains("`ask_user`") && !in_api.contains("listen_audio"));
-        assert!(in_chat.contains("`proactive_update`") && !in_api.contains("proactive_update") && !in_api.contains("reach_out") && in_chat.contains("`reach_out`"), "the app's chat is told it can let the person know, API clients are not");
+        assert!(in_api.contains("`stay_silent`") && !in_api.contains("`ask_user`") && !in_api.contains("listen_audio") && !in_api.contains("shell_run"), "without a conversation to work in, the prompt doesn't promise those tools");
+        let api_at_work = {
+            let cell = crate::agent::SpeakerCell::new(None, false);
+            cell.set_work(Some(session.clone()));
+            prompt_for(Caller::Api(cell))
+        };
+        assert!(api_at_work.contains("`shell_run`") && api_at_work.contains("`trigger_create`") && api_at_work.contains("`reach_out`") && api_at_work.contains("`artifact_create`") && !api_at_work.contains("`ask_user`"), "an API connection is told about everything it can call");
+        assert!(in_chat.contains("`proactive_update`") && in_chat.contains("`reach_out`"));
         assert!(!in_chat.contains("file_send") && !in_api.contains("file_send"));
         for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_instructions(&data, &persona, &settings, true).unwrap()] {
             assert!(text.contains("`file_send`") && text.contains("blackshard://archive/"), "MCP clients are told how to hand over files and read them back");
         }
-        for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_instructions(&data, &persona, &settings, true).unwrap(), crate::chat::render_mcp_persona(&data, &persona, &settings).unwrap()] {
-            assert!(["stay_silent", "ask_user", "shell_run", "trigger_create", "reach_out", "proactive_update", "listen_audio"].iter().all(|tool| !text.contains(tool)), "MCP clients only get what they can call");
+        for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_persona(&data, &persona, &settings).unwrap()] {
+            assert!(text.contains("`shell_run`") && text.contains("`trigger_create`") && text.contains("`reach_out`"), "an MCP connection is told about the work it can do");
+            assert!(["stay_silent", "ask_user"].iter().all(|tool| !text.contains(tool)), "MCP clients only get what they can call");
         }
 
         registry::set_tool(&data, AUDIO, "listen_audio", false).unwrap();

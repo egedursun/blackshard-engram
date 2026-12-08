@@ -131,12 +131,12 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
     let documents = tools_on && crate::tools::registry::documents_enabled(data);
     let images = tools_on && crate::tools::registry::images_enabled(data);
     let writings = tools_on && crate::tools::registry::artifacts_enabled(data);
-    let beside = viewer.is_some_and(|v| v.session.is_some());
+    let beside = viewer.is_some_and(|v| v.works);
     let on = |id: &str| tools_on && beside && crate::tools::registry::enabled(data, id);
     let (system, screen, tasks, triggers, agents) = (on(crate::tools::registry::SYSTEM), on(crate::tools::registry::SCREEN), on(crate::tools::registry::TASKS), on(crate::tools::registry::TRIGGERS), on(crate::tools::registry::AGENTS));
     let mcp = viewer.is_some_and(|v| v.session.is_none() && !v.replies);
     let drawing = tools_on && viewer.is_some() && crate::commands::generation::drawing_available(data);
-    let telling = tools_on && viewer.is_some_and(|v| v.session.is_some()) && crate::tools::registry::conversation_tool_on(data, crate::agent::conversation::REACH);
+    let telling = tools_on && beside && crate::tools::registry::conversation_tool_on(data, crate::agent::conversation::REACH);
     let remembering = tools_on && crate::tools::registry::find(data, crate::tools::registry::DRAWINGS).is_ok_and(|e| e.enabled && e.tool_enabled(crate::tools::draw::SEARCH));
     let giving = tools_on && mcp && crate::tools::registry::find(data, crate::tools::registry::DOCUMENTS).is_ok_and(|e| e.enabled && e.tool_enabled(crate::tools::documents::FILE_SEND));
     let listening = on(crate::tools::registry::AUDIO) && crate::tools::registry::find(data, crate::tools::registry::AUDIO).is_ok_and(|e| e.tool_enabled(crate::tools::listen::LISTEN));
@@ -155,7 +155,7 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
         pick("ai.agent.prompt.reach", "ai.agent.prompt.reach_ref", telling),
         pick("ai.agent.prompt.drawings", "ai.agent.prompt.drawings_ref", remembering),
         if listening { (crate::i18n::t("ai.agent.prompt.audio"), String::new()) } else { (String::new(), String::new()) },
-        match pick("ai.agent.prompt.artifacts", "ai.agent.prompt.artifacts_ref", writings) {
+        match pick(if viewer.is_some_and(|v| v.session.is_none() && v.replies) { "ai.agent.prompt.artifacts_api" } else { "ai.agent.prompt.artifacts" }, "ai.agent.prompt.artifacts_ref", writings) {
             (_, narrator) if !beside => (String::new(), narrator),
             both => both,
         },
@@ -345,7 +345,7 @@ fn splice_identity(prompt: &str, heading: &str, replacement: &str) -> Option<Str
 
 fn mcp_persona_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings) -> AppResult<String> {
     let lang = crate::i18n::current();
-    let values = prompt_values(data, persona, settings, false, Some(&Viewer::anonymous()), true)?;
+    let values = prompt_values(data, persona, settings, false, Some(&Viewer { works: true, ..Viewer::anonymous() }), true)?;
     let identity = fill(&crate::i18n::t_in(lang, "ai.mcp.who"), values.clone());
     let template = splice_identity(crate::i18n::system_prompt(lang), &crate::i18n::t_in(lang, "ai.mcp.who_heading"), &identity).unwrap_or_else(|| format!("{identity}{}", crate::i18n::system_prompt(lang)));
     Ok(fill(&template, values))
@@ -353,7 +353,7 @@ fn mcp_persona_prompt(data: &UserData, persona: &Persona, settings: &ChatSetting
 
 pub fn render_mcp_instructions(data: &UserData, persona: &Persona, settings: &ChatSettings, narrator: bool) -> AppResult<String> {
     if narrator {
-        return Ok(fill(crate::i18n::mcp_prompt(crate::i18n::current()), prompt_values(data, persona, settings, false, Some(&Viewer::anonymous()), true)?));
+        return Ok(fill(crate::i18n::mcp_prompt(crate::i18n::current()), prompt_values(data, persona, settings, false, Some(&Viewer { works: true, ..Viewer::anonymous() }), true)?));
     }
     Ok(format!("{}\n\n---\n\n{}\n\n{}", crate::t!("ai.mcp.persona_intro", name = persona.name), mcp_persona_prompt(data, persona, settings)?, crate::t!("ai.mcp.now_section", now = now_line())))
 }

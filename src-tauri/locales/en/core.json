@@ -731,7 +731,8 @@
     "file_name": "File",
     "too_many_files": "A message can carry at most {max} files or recordings.",
     "file_failed": "The file sent couldn't be taken in: {error}",
-    "file_not_found": "File not found."
+    "file_not_found": "File not found.",
+    "work_title": "{name} · connection"
   },
   "engrave": {
     "model_unavailable": "The model can't be reached. Check your connection and resume.",

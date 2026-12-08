@@ -47,6 +47,21 @@ fn signature(key: &[u8], id: &str) -> String {
     hex::encode(&hmac(key, format!("drawing:{id}").as_bytes())[..16])
 }
 
+fn piece_signature(key: &[u8], id: &str) -> String {
+    hex::encode(&hmac(key, format!("artifact:{id}").as_bytes())[..16])
+}
+
+fn content_type(format: &str) -> &'static str {
+    match format {
+        "png" => "image/png",
+        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "csv" => "text/csv; charset=utf-8",
+        "md" => "text/markdown; charset=utf-8",
+        _ => "text/plain; charset=utf-8",
+    }
+}
+
 fn same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
@@ -74,19 +89,27 @@ fn link(key: &[u8], headers: &HeaderMap, port: u16, id: &str) -> String {
     format!("{}/v1/files/{id}.png?sig={}", origin(headers, port), signature(key, id))
 }
 
-pub fn appended(data: &UserData, headers: &HeaderMap, port: u16, ids: &[String]) -> String {
-    if ids.is_empty() {
+pub fn appended(data: &UserData, headers: &HeaderMap, port: u16, ids: &[String], written: &[String]) -> String {
+    if ids.is_empty() && written.is_empty() {
         return String::new();
     }
     let drawn: Vec<crate::agent::drawings::Drawing> = {
         let Ok(conn) = data.conn() else { return String::new() };
         ids.iter().filter_map(|id| crate::agent::drawings::get_any(&conn, id).ok().flatten()).collect()
     };
+    let pieces: Vec<crate::agent::artifacts::Artifact> = {
+        let Ok(conn) = data.conn() else { return String::new() };
+        written.iter().filter_map(|id| crate::agent::artifacts::get_any(&conn, id).ok().flatten()).collect()
+    };
     let Ok(key) = secret(data) else { return String::new() };
+    let clean = |title: &str| title.chars().map(|c| if matches!(c, '[' | ']' | '\n' | '\r' | '*') { ' ' } else { c }).collect::<String>().trim().to_string();
     let mut out = String::new();
     for drawing in drawn {
-        let alt: String = drawing.title.chars().map(|c| if matches!(c, '[' | ']' | '\n' | '\r') { ' ' } else { c }).collect();
-        out.push_str(&format!("\n\n![{}]({})", alt.trim(), link(&key, headers, port, &drawing.id)));
+        out.push_str(&format!("\n\n![{}]({})", clean(&drawing.title), link(&key, headers, port, &drawing.id)));
+    }
+    for piece in pieces {
+        let links: Vec<String> = crate::agent::artifacts::formats(&piece).iter().map(|f| format!("[{}]({}/v1/files/{}.{f}?sig={})", f.to_uppercase(), origin(headers, port), piece.id, piece_signature(&key, &piece.id))).collect();
+        out.push_str(&format!("\n\n**{}**: {}", clean(&piece.title), links.join(" · ")));
     }
     out
 }
@@ -100,9 +123,26 @@ fn not_found() -> RequestError {
     RequestError::new(404, "invalid_request_error", "file_not_found", crate::t!("core.serve.file_not_found"))
 }
 
+enum Served {
+    Drawing(String),
+    Piece(String, String),
+}
+
+fn served(name: &str) -> Option<Served> {
+    let (id, ext) = name.rsplit_once('.')?;
+    let id = id.to_ascii_lowercase();
+    if !crate::chat::store::is_id(&id) {
+        return None;
+    }
+    let ext = ext.to_ascii_lowercase();
+    Some(if ext == "png" { Served::Drawing(id) } else { Served::Piece(id, ext) })
+}
+
 pub async fn file(State(ctx): State<Ctx>, Path(name): Path<String>, Query(signed): Query<Signed>, headers: HeaderMap) -> Response {
-    let Some(id) = name.strip_suffix(".png").map(str::to_ascii_lowercase).filter(|id| crate::chat::store::is_id(id)) else {
-        return error_response(&not_found());
+    let Some(target) = served(&name) else { return error_response(&not_found()) };
+    let (id, piece) = match &target {
+        Served::Drawing(id) => (id.clone(), false),
+        Served::Piece(id, _) => (id.clone(), true),
     };
     let data: Arc<UserData> = match signed.sig.as_deref() {
         Some(sig) => {
@@ -112,7 +152,8 @@ pub async fn file(State(ctx): State<Ctx>, Path(name): Path<String>, Query(signed
                 return error_response(&not_found());
             }
             let Ok(key) = secret(&data) else { return error_response(&not_found()) };
-            if !same(sig, &signature(&key, &id)) {
+            let expected = if piece { piece_signature(&key, &id) } else { signature(&key, &id) };
+            if !same(sig, &expected) {
                 return error_response(&not_found());
             }
             data
@@ -120,8 +161,8 @@ pub async fn file(State(ctx): State<Ctx>, Path(name): Path<String>, Query(signed
         None => match authorize(&ctx, &headers, 0).await {
             Ok((data, key)) => {
                 let speaker = data.conn().ok().and_then(|c| super::store::key_speaker(&c, &key).ok().flatten());
-                let viewer = crate::agent::Viewer { session: None, speaker, present: false, replies: true };
-                let visible = data.conn().ok().and_then(|c| crate::agent::drawings::get(&c, &viewer, &id).ok().flatten()).is_some();
+                let viewer = crate::agent::Viewer { session: None, speaker, present: false, replies: true, works: false };
+                let visible = data.conn().ok().is_some_and(|c| if piece { crate::agent::artifacts::get(&c, &viewer, &id).ok().flatten().is_some() } else { crate::agent::drawings::get(&c, &viewer, &id).ok().flatten().is_some() });
                 if !visible {
                     return error_response(&not_found());
                 }
@@ -130,22 +171,67 @@ pub async fn file(State(ctx): State<Ctx>, Path(name): Path<String>, Query(signed
             Err(e) => return error_response(&e),
         },
     };
-    let path = {
-        let Ok(conn) = data.conn() else { return error_response(&not_found()) };
-        let Ok(Some(drawing)) = crate::agent::drawings::get_any(&conn, &id) else { return error_response(&not_found()) };
-        crate::agent::drawings::file_path(&data, &drawing)
-    };
-    match tokio::fs::read(&path).await {
-        Ok(bytes) => {
-            let mut response = (StatusCode::OK, Body::from(bytes)).into_response();
-            let headers = response.headers_mut();
-            headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/png"));
-            headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=3600"));
-            headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
-            response
+    let (bytes, format) = match target {
+        Served::Drawing(id) => {
+            let path = {
+                let Ok(conn) = data.conn() else { return error_response(&not_found()) };
+                let Ok(Some(drawing)) = crate::agent::drawings::get_any(&conn, &id) else { return error_response(&not_found()) };
+                crate::agent::drawings::file_path(&data, &drawing)
+            };
+            match tokio::fs::read(&path).await {
+                Ok(bytes) => (bytes, "png".to_string()),
+                Err(_) => return error_response(&not_found()),
+            }
         }
-        Err(_) => error_response(&not_found()),
-    }
+        Served::Piece(id, format) => {
+            let made = data.conn().ok().and_then(|conn| {
+                let artifact = crate::agent::artifacts::get_any(&conn, &id).ok().flatten()?;
+                let content = crate::agent::artifacts::content(&conn, &artifact.id, None).ok()?;
+                Some((artifact, content))
+            });
+            let Some((artifact, content)) = made else { return error_response(&not_found()) };
+            match crate::agent::artifacts::export_bytes(&artifact, &content, &format) {
+                Ok(bytes) => {
+                    let mut response = (StatusCode::OK, Body::from(bytes)).into_response();
+                    let file = format!("{}.{format}", crate::agent::artifacts::base_name(&artifact));
+                    let ascii: String = file
+                        .chars()
+                        .map(|c| match c {
+                            'ç' => 'c',
+                            'Ç' => 'C',
+                            'ğ' => 'g',
+                            'Ğ' => 'G',
+                            'ı' => 'i',
+                            'İ' => 'I',
+                            'ö' => 'o',
+                            'Ö' => 'O',
+                            'ş' => 's',
+                            'Ş' => 'S',
+                            'ü' => 'u',
+                            'Ü' => 'U',
+                            c if c.is_ascii_alphanumeric() || " .-_".contains(c) => c,
+                            _ => '_',
+                        })
+                        .collect();
+                    let encoded: String = file.bytes().map(|b| if b.is_ascii_alphanumeric() || b"._-".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+                    if let Ok(value) = HeaderValue::from_str(&format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{encoded}")) {
+                        response.headers_mut().insert(header::CONTENT_DISPOSITION, value);
+                    }
+                    return finish(response, &format);
+                }
+                Err(_) => return error_response(&not_found()),
+            }
+        }
+    };
+    finish((StatusCode::OK, Body::from(bytes)).into_response(), &format)
+}
+
+fn finish(mut response: Response, format: &str) -> Response {
+    let headers = response.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(format)));
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
+    headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    response
 }
 
 #[cfg(test)]

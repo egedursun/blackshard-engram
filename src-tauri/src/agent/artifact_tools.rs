@@ -35,7 +35,7 @@ pub fn tools() -> Vec<Tool> {
             "Writes something substantial for the person that they will want to keep, reread or use: a letter, a story, a recipe, a list, a plan, a poem, a family tree, a timeline, a piece of code or a small page. Use it for self-contained pieces of more than about 15 lines and for any program or script the person asks for, not for ordinary answers or short examples inside an explanation. It opens beside the conversation for the person to read, edit and save. Pass id to replace the whole content of one you wrote before. A long piece can be written in parts: create it with the beginning, then add the rest with artifact_insert.",
             schema(json!({ "type": "object", "properties": {
                 "title": { "type": "string", "description": "A short name for it." },
-                "kind": { "type": "string", "enum": artifacts::KINDS, "description": "document: Markdown text (letters, stories, lists, recipes). code: source code. html: a styled page; scripts don't run. svg: a drawing. slides: a presentation in Markdown; put a line with only --- between slides, start each slide with a # heading, use - bullets (indent two spaces for a sub-bullet), and put speaker notes after a line starting with Notes:. sheet: a spreadsheet as CSV, one row per line; a cell starting with = is a formula (A1 references, ranges like B2:B9, + - * / ^ & and comparisons, SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, MEDIAN, PRODUCT, ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, SQRT, IF, AND, OR, NOT, CONCAT, LEN, UPPER, LOWER, TRIM); separate function arguments with ; so the commas stay cell separators, and put any cell that contains a comma or a quote in double quotes. Use a first row of column names." },
+                "kind": { "type": "string", "enum": artifacts::KINDS, "description": "document: Markdown text (letters, stories, lists, recipes). code: source code. html: a styled page; scripts don't run. svg: a drawing. slides: a presentation in Markdown; put a line with only --- between slides, start each slide with a # heading, use - bullets (indent two spaces for a sub-bullet), and put speaker notes after a line starting with Notes:. sheet: a spreadsheet as CSV, one row per line, cells separated by commas (a sheet with semicolons between cells is read too, with decimal commas as in Turkish Excel); a cell starting with = is a formula (A1 references, ranges like B2:B9, + - * / ^ & and comparisons, SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, MEDIAN, PRODUCT, ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, SQRT, IF, AND, OR, NOT, CONCAT, LEN, UPPER, LOWER, TRIM); separate function arguments with ; so the commas stay cell separators, and put any cell that contains a comma or a quote in double quotes. Use a first row of column names." },
                 "language": { "type": "string", "description": "Only for code: the language, e.g. python." },
                 "content": { "type": "string", "description": "The whole content." },
                 "id": { "type": "string", "description": "Only to rewrite one you wrote before entirely." }
@@ -128,6 +128,9 @@ fn message_of(ctx: &Ctx<'_>) -> Option<String> {
 
 fn announce(ctx: &Ctx<'_>, artifact: &Artifact, created: bool) {
     let _ = artifacts::mirror_id(ctx.data, &artifact.id);
+    if let super::Caller::Api(cell) = ctx.caller {
+        cell.note_written(&artifact.id);
+    }
     if let Some(search) = ctx.search {
         search.agent_changed();
     }
@@ -164,10 +167,10 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
             match result {
                 Ok(artifact) => {
                     announce(ctx, &artifact, artifact.version == 1);
-                    let hint = if ctx.caller.session().is_some() {
-                        "It is open beside the conversation. Talk about it as something you wrote; never call it a file or a document and never say where it appears."
-                    } else {
-                        "It is kept with the person's other writings in BlackShard, where they can read, edit and save it."
+                    let hint = match ctx.caller {
+                        super::Caller::Api(_) => "Download links for it are added at the end of your reply automatically, so don't paste its whole text into your reply or write a link yourself; talk about it as something you wrote.",
+                        _ if ctx.caller.session().is_some() => "It is open beside the conversation. Talk about it as something you wrote; never call it a file or a document and never say where it appears.",
+                        _ => "It is kept with the person's other writings in BlackShard, where they can read, edit and save it.",
                     };
                     ok(json!({ "artifact": summary(&artifact), "hint": hint }))
                 }
@@ -285,7 +288,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
         }
         EXPORT => {
             let Some(id) = text_arg(args, "id") else { return fail("id is required.") };
-            let Some(session) = ctx.caller.session() else { return fail("Exporting needs a conversation in the app.") };
+            let Some(session) = ctx.caller.work_session() else { return fail("Exporting needs a conversation in BlackShard.") };
             let loaded = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| {
                 let artifact = artifacts::get(&conn, &viewer, id).map_err(|e| e.to_string())?.ok_or_else(|| format!("No artifact with id {} exists for you. Find yours with artifact_list.", id.trim()))?;
                 let text = artifacts::content(&conn, &artifact.id, None).map_err(|e| e.to_string())?;
@@ -308,7 +311,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
             let written = (|| -> Result<(), String> {
                 std::fs::create_dir_all(&workspace).map_err(|e| e.to_string())?;
                 if let Ok(conn) = ctx.data.conn() {
-                    let _ = crate::tools::computer::checkpoints::save(&conn, session, &path, now);
+                    let _ = crate::tools::computer::checkpoints::save(&conn, &session, &path, now);
                 }
                 std::fs::write(&path, &bytes).map_err(|e| e.to_string())
             })();

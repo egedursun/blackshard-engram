@@ -245,9 +245,9 @@ fn record_run(conn: &Connection, run: NewRun<'_>, now: i64) -> AppResult<String>
     Ok(id)
 }
 
-fn finish_run(conn: &Connection, trigger: &str, status: &str, error: Option<&str>, now: i64) -> AppResult<()> {
+pub(super) fn finish_run(conn: &Connection, trigger: &str, status: &str, error: Option<&str>, now: i64) -> AppResult<()> {
     conn.execute(
-        "UPDATE agent_trigger_runs SET status = ?2, error = ?3, finished_at = ?4 WHERE id = (SELECT id FROM agent_trigger_runs WHERE trigger_id = ?1 AND status = 'running' ORDER BY started_at DESC LIMIT 1)",
+        "UPDATE agent_trigger_runs SET status = ?2, error = ?3, finished_at = ?4 WHERE id = (SELECT id FROM agent_trigger_runs WHERE trigger_id = ?1 AND status = 'running' ORDER BY started_at, rowid LIMIT 1)",
         params![trigger, status, error, now],
     )?;
     Ok(())
@@ -714,7 +714,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
     let clipped = event.map(|e| e.chars().take(EVENT_CHARS).collect::<String>());
     let origin = json!({ "kind": "trigger", "id": trigger.id, "name": trigger.name, "trigger": trigger.kind, "event": clipped });
     if let Ok(conn) = data.conn() {
-        let _ = conn.execute("UPDATE agent_triggers SET last_run_at = ?2, last_status = 'running', last_error = NULL, runs = runs + 1 WHERE id = ?1", params![trigger.id, now]);
+        let _ = conn.execute("UPDATE agent_triggers SET last_run_at = ?2, last_status = CASE WHEN kind = 'watch' AND last_status = 'ended' THEN 'ended' ELSE 'running' END, last_error = NULL, runs = runs + 1 WHERE id = ?1", params![trigger.id, now]);
         let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: clipped.as_deref(), reason, status: "running", error: None, session: Some(&session), due_at }, now);
     }
     let _ = app.emit(CHANGED_EVENT, ());
@@ -766,13 +766,23 @@ fn notify(app: &AppHandle, title: &str, body: &str) {
 
 pub fn after_turn(app: &AppHandle, data: &UserData, session: &str, status: &str, reply: &str) {
     let Ok(conn) = data.conn() else { return };
-    let Ok(Some(trigger)) = conn.query_row(&format!("SELECT {COLUMNS} FROM agent_triggers WHERE session_id = ?1 AND last_status = 'running'"), params![session], map).optional() else { return };
+    let Ok(Some(trigger)) = conn
+        .query_row(
+            &format!("SELECT {COLUMNS} FROM agent_triggers t WHERE t.session_id = ?1 AND EXISTS (SELECT 1 FROM agent_trigger_runs r WHERE r.trigger_id = t.id AND r.status = 'running')"),
+            params![session],
+            map,
+        )
+        .optional()
+    else {
+        return;
+    };
     let (outcome, error) = match status {
         "done" => ("done", None),
         "stopped" => ("error", Some(crate::t!("core.chat.stopped"))),
         _ => ("error", Some(crate::t!("core.triggers.run_failed"))),
     };
-    let _ = mark(&conn, &trigger.id, outcome, error.as_deref());
+    let ended = trigger.kind == "watch" && !trigger.enabled && outcome == "done" && trigger.last_status.as_deref() == Some("ended");
+    let _ = mark(&conn, &trigger.id, if ended { "ended" } else { outcome }, error.as_deref());
     let _ = finish_run(&conn, &trigger.id, outcome, error.as_deref(), crate::commands::now_ms());
     drop(conn);
     let preview: String = reply.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect();

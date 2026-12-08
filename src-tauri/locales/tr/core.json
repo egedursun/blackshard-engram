@@ -731,7 +731,8 @@
     "file_name": "Dosya",
     "too_many_files": "Bir mesajda en fazla {max} dosya ya da ses kaydı olabilir.",
     "file_failed": "Gönderilen dosya alınamadı: {error}",
-    "file_not_found": "Dosya bulunamadı."
+    "file_not_found": "Dosya bulunamadı.",
+    "work_title": "{name} · bağlantı"
   },
   "engrave": {
     "model_unavailable": "Modele ulaşılamıyor. Bağlantını kontrol edip devam ettir.",

@@ -249,7 +249,7 @@ pub enum Sent {
     Resumed,
 }
 
-pub fn message(app: &AppHandle, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool) -> AppResult<Sent> {
+pub fn message(app: &AppHandle, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool, report_back: bool) -> AppResult<Sent> {
     let text: String = text.trim().chars().take(8000).collect();
     if text.is_empty() {
         return Err(crate::error::AppError::Validation(crate::t!("core.subagents.empty_message")));
@@ -258,6 +258,9 @@ pub fn message(app: &AppHandle, data: &Arc<UserData>, run_id: &str, index: usize
         return Ok(Sent::Running);
     }
     let session = resume(app, data, run_id, index, &text, from_clone)?;
+    if !report_back {
+        return Ok(Sent::Resumed);
+    }
     let (app, data, run) = (app.clone(), Arc::clone(data), run_id.to_string());
     tauri::async_runtime::spawn(async move {
         loop {
@@ -581,7 +584,9 @@ async fn wait_for(data: &UserData, run_id: &str, timeout: Duration, cancel: &Can
 }
 
 pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
-    let (Some(app), Caller::Chat(session)) = (ctx.app, ctx.caller) else { return fail("Helpers can only be started from a conversation in the app.") };
+    let (Some(app), Some(work)) = (ctx.app, ctx.caller.work_session()) else { return fail("Helpers need a conversation in BlackShard.") };
+    let session = &work;
+    let in_app = matches!(ctx.caller, Caller::Chat(_));
     let state = app.state::<AppState>();
     let cancel = state.chat.token(session).unwrap_or_default();
     let owned = |run_id: &str| ctx.data.conn().ok().and_then(|c| of_run(&c, run_id).ok()).filter(|v| v.first().is_some_and(|h| &h.session_id == session));
@@ -609,9 +614,9 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
                 return fail(format!("index must be one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
             };
             let text = args.get("message").and_then(Value::as_str).unwrap_or("");
-            match message(app, ctx.data, &run_id, index, text, true) {
+            match message(app, ctx.data, &run_id, index, text, true, in_app) {
                 Ok(Sent::Running) => CallToolResult::success(vec![Content::text(json!({ "run_id": run_id, "index": index, "sent": "running", "note": "The helper got your message while working and carries on with it in mind." }).to_string())]),
-                Ok(Sent::Resumed) => CallToolResult::success(vec![Content::text(json!({ "run_id": run_id, "index": index, "sent": "resumed", "note": "The helper picked up again from where it left off. Its new report will arrive in this conversation when it finishes; call agent_wait if you need it before you answer." }).to_string())]),
+                Ok(Sent::Resumed) => CallToolResult::success(vec![Content::text(json!({ "run_id": run_id, "index": index, "sent": "resumed", "note": if in_app { "The helper picked up again from where it left off. Its new report will arrive in this conversation when it finishes; call agent_wait if you need it before you answer." } else { "The helper picked up again from where it left off. Get its new report with agent_wait or agent_status." } }).to_string())]),
                 Err(e) => fail(e.to_string()),
             }
         }
@@ -698,6 +703,15 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
                 Ok(v) => v,
                 Err(e) => return fail(e.to_string()),
             };
+            if background && !in_app {
+                let helpers: Vec<Value> = titles.iter().enumerate().map(|(i, t)| json!({ "index": i, "title": t })).collect();
+                for handle in handles {
+                    drop(handle);
+                }
+                return CallToolResult::success(vec![Content::text(
+                    json!({ "run_id": run_id, "background": true, "helpers": helpers, "note": "The helpers are working in the background. Get their reports with agent_wait, see how far they are with agent_status, and steer one with agent_message." }).to_string(),
+                )]);
+            }
             if background {
                 let (app, data, session, run) = (app.clone(), Arc::clone(ctx.data), session.clone(), run_id.clone());
                 tauri::async_runtime::spawn(async move {

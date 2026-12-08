@@ -24,7 +24,7 @@ The OpenAI-compatible API works only when the chat model is an **API key** or a 
 |---|---|---|
 | Port | `7731` | Any port from 1024 to 65535. |
 | Allow access from your local network | Off | When on, the server also listens on your network address, which the tab shows. Every request still needs a key. Only use it on networks you trust. |
-| OpenAI-compatible API | On | Serves `/v1/models`, `/v1/chat/completions` and `/v1/files/{id}.png`. |
+| OpenAI-compatible API | On | Serves `/v1/models`, `/v1/chat/completions`, `/v1/files/{id}.png` and `/v1/files/{id}.{format}`. |
 | MCP server | On | Serves `/mcp`. |
 | The connected AI | Becomes the person | For MCP: whether the connected AI becomes the person or tells about them. See [Modes](#modes). |
 
@@ -108,6 +108,8 @@ Tools enabled or disabled under **Chat settings → Tools** apply to API request
 
 Usage is the total across every model call the clone made while researching its answer.
 
+The clone answers with the same tools as in the app's chat, except `ask_user`. Each key has a lasting work conversation in the app, named "<key name> · connection": shell commands, file changes, tasks, triggers, watches and helpers started from the API live there, under the permission mode set in **Chat settings → Tools**. When something needs approval, the request waits in that conversation and the person is notified.
+
 When image generation is on (Chat settings → Generation) and the clone draws while answering, each drawing is added at the end of `content` as a Markdown image:
 
 ```markdown
@@ -115,6 +117,12 @@ When image generation is on (Chat settings → Generation) and the clone draws w
 ```
 
 The link points to [`GET /v1/files/{id}.png`](#get-v1filesidpng) on this server, at the address the request was sent to: the `Host` header, or `X-Forwarded-Host` and `X-Forwarded-Proto` when a proxy in front of BlackShard sets them. The clone never writes these links itself; the server adds them after the answer, so they are always the real files.
+
+Each piece the clone writes or changes while answering (a letter, a program, a presentation, a spreadsheet…) gets a line with its download links, one per format it can be exported in:
+
+```markdown
+**Product prices**: [XLSX](http://127.0.0.1:7731/v1/files/<id>.xlsx?sig=<signature>) · [CSV](http://127.0.0.1:7731/v1/files/<id>.csv?sig=<signature>)
+```
 
 ### `GET /v1/files/{id}.png`
 
@@ -124,6 +132,10 @@ Returns a drawing the clone made, as `image/png`. Two ways to open it:
 - **With a key** (`Authorization: Bearer …`) and no `sig`. The drawing must be visible to the key's person: one drawn for them, or one not tied to anyone. Otherwise the answer is `404`. Without either, the request is refused with `401`.
 
 Anyone who has the link can open that drawing while the server is on, so share it only where you would share the picture.
+
+### `GET /v1/files/{id}.{format}`
+
+Returns a piece the clone wrote, exported to `format`: `md` for writing, the language's own extension for a program (`txt` when it has none), `html` or `svg` for pages and drawings, `pptx` or `md` for a presentation, `xlsx` or `csv` for a spreadsheet (a spreadsheet's CSV holds the computed values; the XLSX keeps the formulas). The answer is a download (`Content-Disposition: attachment`) named after the piece's title. It opens the same two ways as a drawing: with the `sig` from the link, which is valid for that piece in every format, or with a key whose person can see the piece. A format the piece can't be exported in answers `404`.
 
 #### Streaming
 
@@ -174,7 +186,7 @@ The clone works the same way as in the app: it searches its memory, may look at 
 | Resources | `blackshard://persona`, `blackshard://profile` | The full identity as Markdown, and basic facts as JSON. |
 | Resources | `blackshard://archive/<id>`, `blackshard://artifact/<id>`, `blackshard://drawing/<id>` | Every file in the archive that the key's person may see, as the original file (text or base64), every piece the clone wrote, as text in its own format, and every drawing it made, as PNG (base64). |
 
-The engram is read-only; only the agent memory and artifact tools write, and only to their own records. The agent memory, photo (`search_photos`, `view_photos`, `see_own_face`, `see_own_body`), people (`find_people`, `read_person`), document and artifact tools follow **Chat settings → Tools**; a tool turned off there is neither listed nor callable. While People is off, the people index and the photos of people and anecdotes are closed too. The memory tools that could list other users' indices are not offered.
+Beyond these, an MCP connection gets every tool the app's chat has except `ask_user` and `stay_silent`: the shell and files (`shell_run`, `file_view`, `file_create`, `file_str_replace`, `file_insert`, `file_move`, `file_delete`), the screen (`computer`), tasks, triggers and watches (`trigger_create` with kind `watch`, `trigger_history`), helpers (`agent_run`, `agent_wait`, `agent_stop`, `agent_list`, `agent_status`, `agent_message`), `listen_audio`, `artifact_export`, `reach_out`, `reach_out_list`, `proactive_update`, web search and the person's own MCP servers. They work in the key's own conversation in the app, under the permission mode set in **Chat settings → Tools**; anything that needs approval waits for the person in that conversation, and they are always notified. Helpers started over MCP don't report into a chat: get their reports with `agent_wait` or `agent_status`. The engram is read-only; the other tools write only to their own records. The agent memory, photo (`search_photos`, `view_photos`, `see_own_face`, `see_own_body`), people (`find_people`, `read_person`), document and artifact tools follow **Chat settings → Tools**; a tool turned off there is neither listed nor callable. While People is off, the people index and the photos of people and anecdotes are closed too. The memory tools that could list other users' indices are not offered.
 
 ### Modes
 

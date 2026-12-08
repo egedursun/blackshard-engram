@@ -197,7 +197,7 @@ fn editable(path: &Path) -> Result<(String, Format), String> {
 
 fn remember(ctx: &Ctx<'_>, path: &Path) {
     if let (Some(session), Ok(conn)) = (ctx.session(), ctx.data.conn()) {
-        let _ = super::checkpoints::save(&conn, session, path, crate::commands::now_ms());
+        let _ = super::checkpoints::save(&conn, &session, path, crate::commands::now_ms());
     }
 }
 
@@ -235,7 +235,7 @@ async fn relocate_tracked(ctx: &Ctx<'_>, from: &Path, to: &Path) -> Result<(), S
     .map_err(|e| e.to_string())?;
     moved.map_err(|e| format!("{} couldn't be moved: {e}", from.display()))?;
     if let Ok(conn) = ctx.data.conn() {
-        let _ = super::checkpoints::moved(&conn, session, &from, &to, crate::commands::now_ms());
+        let _ = super::checkpoints::moved(&conn, &session, &from, &to, crate::commands::now_ms());
     }
     Ok(())
 }

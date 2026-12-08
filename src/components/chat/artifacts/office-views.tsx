@@ -166,7 +166,24 @@ function columnName(index: number): string {
   }
 }
 
+function delimiterOf(text: string): string {
+  const first = text.split("\n").find((l) => l.trim() !== "") ?? "";
+  let commas = 0;
+  let semicolons = 0;
+  let quoted = false;
+  let depth = 0;
+  for (const c of first) {
+    if (c === '"') quoted = !quoted;
+    else if (!quoted && c === "(") depth++;
+    else if (!quoted && c === ")") depth--;
+    else if (!quoted && depth <= 0 && c === ",") commas++;
+    else if (!quoted && depth <= 0 && c === ";") semicolons++;
+  }
+  return semicolons > commas ? ";" : ",";
+}
+
 function parseRows(text: string): string[][] {
+  const split = delimiterOf(text);
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -184,7 +201,7 @@ function parseRows(text: string): string[][] {
       continue;
     }
     if (c === '"' && cell === "") quoted = true;
-    else if (c === ",") {
+    else if (c === split) {
       row.push(cell);
       cell = "";
     } else if (c === "\n") {

@@ -240,10 +240,8 @@ fn session_for(conn: &rusqlite::Connection, stored: &mut Stored, person: Option<
 pub async fn reach(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, text: &str) -> AppResult<String> {
     let now = crate::commands::now_ms();
     let (session, title) = {
-        let conn = data.conn()?;
         let mut stored = load(data)?;
-        let session = session_for(&conn, &mut stored, person, now)?;
-        drop(conn);
+        let session = session_for(&*data.conn()?, &mut stored, person, now)?;
         store(data, &stored)?;
         let title = store::get_session(&*data.conn()?, &session)?.map(|s| s.title).unwrap_or_default();
         (session, title)
@@ -544,7 +542,7 @@ mod tests {
         write(None, "Herkese açık", "proactive", 20);
         write(Some("Ali"), "Ali'ye", "proactive", 30);
         write(Some("Ali"), "Normal cevap", "trigger", 40);
-        let ali = super::super::Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true };
+        let ali = super::super::Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true , works: false };
         let seen: Vec<String> = sent(&conn, &ali, None, None, 10).unwrap().into_iter().map(|m| m.text).collect();
         assert_eq!(seen, vec!["Ali'ye".to_string(), "Herkese açık".to_string()], "newest first, never another person's, never ordinary replies");
         assert_eq!(sent(&conn, &ali, Some(25), None, 10).unwrap().len(), 1, "the date range is applied");

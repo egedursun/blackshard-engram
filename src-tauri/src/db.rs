@@ -983,6 +983,37 @@ const MIGRATIONS: &[(i64, &str)] = &[
     34,
     "
     ALTER TABLE agent_file_checkpoints ADD COLUMN moved_to TEXT;
+    ",
+),
+(
+    35,
+    "
+    CREATE TABLE artifacts_v2 (
+        id           TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        session_id   TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker      TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key  TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source       TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp')),
+        kind         TEXT    NOT NULL CHECK (kind IN ('document', 'code', 'html', 'svg', 'slides', 'sheet')),
+        language     TEXT    CHECK (language IS NULL OR length(language) BETWEEN 1 AND 40),
+        title        TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+        version      INTEGER NOT NULL CHECK (version >= 1),
+        chars        INTEGER NOT NULL DEFAULT 0 CHECK (chars >= 0),
+        lines        INTEGER NOT NULL DEFAULT 0 CHECK (lines >= 0),
+        created_at   INTEGER NOT NULL,
+        updated_at   INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    INSERT INTO artifacts_v2 SELECT id, session_id, speaker, speaker_key, source, kind, language, title, version, chars, lines, created_at, updated_at FROM artifacts;
+    DROP TABLE artifacts;
+    ALTER TABLE artifacts_v2 RENAME TO artifacts;
+    CREATE INDEX idx_artifacts_updated ON artifacts(updated_at);
+    CREATE INDEX idx_artifacts_session ON artifacts(session_id);
+    ",
+),
+(
+    36,
+    "
     CREATE TABLE agent_triggers_v2 (
         id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
         name        TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
@@ -1023,32 +1054,6 @@ const MIGRATIONS: &[(i64, &str)] = &[
     ALTER TABLE agent_trigger_runs_v2 RENAME TO agent_trigger_runs;
     CREATE INDEX idx_agent_triggers_next ON agent_triggers(enabled, next_run_at);
     CREATE INDEX idx_agent_trigger_runs ON agent_trigger_runs(trigger_id, started_at);
-    ",
-),
-(
-    35,
-    "
-    CREATE TABLE artifacts_v2 (
-        id           TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
-        session_id   TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
-        speaker      TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
-        speaker_key  TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
-        source       TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp')),
-        kind         TEXT    NOT NULL CHECK (kind IN ('document', 'code', 'html', 'svg', 'slides', 'sheet')),
-        language     TEXT    CHECK (language IS NULL OR length(language) BETWEEN 1 AND 40),
-        title        TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
-        version      INTEGER NOT NULL CHECK (version >= 1),
-        chars        INTEGER NOT NULL DEFAULT 0 CHECK (chars >= 0),
-        lines        INTEGER NOT NULL DEFAULT 0 CHECK (lines >= 0),
-        created_at   INTEGER NOT NULL,
-        updated_at   INTEGER NOT NULL,
-        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
-    );
-    INSERT INTO artifacts_v2 SELECT id, session_id, speaker, speaker_key, source, kind, language, title, version, chars, lines, created_at, updated_at FROM artifacts;
-    DROP TABLE artifacts;
-    ALTER TABLE artifacts_v2 RENAME TO artifacts;
-    CREATE INDEX idx_artifacts_updated ON artifacts(updated_at);
-    CREATE INDEX idx_artifacts_session ON artifacts(session_id);
     ",
 ),
 ];

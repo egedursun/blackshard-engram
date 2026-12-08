@@ -101,7 +101,7 @@ pub fn artifact_formats(state: State<'_, AppState>, id: String) -> AppResult<Vec
 
 #[tauri::command]
 pub fn sheet_evaluate(text: String) -> Vec<Vec<crate::agent::sheet::V>> {
-    crate::agent::sheet::evaluate(&crate::agent::sheet::parse_csv(&text))
+    crate::agent::sheet::evaluate_text(&text).1
 }
 
 #[tauri::command]

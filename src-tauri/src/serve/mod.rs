@@ -447,8 +447,11 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
             (cell, Some(keep))
         }
     };
+    let work = data.conn().and_then(|c| store::work_session(&c, key, speaker.get().as_deref(), now_ms())).map_err(|e| unavailable(e.to_string()))?;
+    speaker.set_work(Some(work));
+    let _ = ctx.app.emit(crate::chat::SESSIONS_EVENT, ());
     let caller = crate::agent::Caller::Api(std::sync::Arc::clone(&speaker));
-    let backend = crate::commands::chat::backend_for(&state, &data, &settings, caller).await.map_err(|e| unavailable(e.to_string()))?;
+    let backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await.map_err(|e| unavailable(e.to_string()))?;
     let Backend::Api { endpoint, model, info, tools } = backend else {
         return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
     };
@@ -459,7 +462,7 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
     } else {
         tools
     };
-    let viewer = crate::agent::Viewer { session: None, speaker: speaker.get(), present: false, replies: true };
+    let viewer = data.conn().and_then(|c| caller.viewer(&c)).map_err(|e| unavailable(e.to_string()))?;
     let system_prompt = crate::chat::render_prompt_with(&data, &persona, &settings, !options.tools_off, &viewer).map_err(|e| unavailable(e.to_string()))?;
     let owner = crate::agent::Owner { source: crate::agent::Source::Api, session: None, speaker: speaker.get() };
     let received = crate::chat::sent::receive(&ctx.app, &data, owner, incoming(parsed.images, parsed.audios, parsed.files), parsed.text).await.map_err(|e| match e {
@@ -587,7 +590,7 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
             return error_response(&failure(outcome.error));
         }
         let (text, _) = answer.finish();
-        let text = format!("{text}{}", files::appended(&prepared_data, &headers, ctx.port, &made.made()));
+        let text = format!("{text}{}", files::appended(&prepared_data, &headers, ctx.port, &made.made(), &made.written()));
         return json_response(StatusCode::OK, &openai::completion(&id, created, &text, openai::usage(outcome.usage.as_ref())));
     }
     let (tx, rx) = mpsc::unbounded_channel::<Event>();
@@ -627,7 +630,7 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
             if let (_, Some(rest)) = answer.finish() {
                 let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": rest }), None)));
             }
-            let links = files::appended(&prepared_data, &headers, ctx.port, &made.made());
+            let links = files::appended(&prepared_data, &headers, ctx.port, &made.made(), &made.written());
             if !links.is_empty() {
                 let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": links }), None)));
             }

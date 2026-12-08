@@ -82,7 +82,7 @@ impl PersonaServer {
 
     fn viewer(s: &Scope, context: &RequestContext<RoleServer>) -> Result<crate::agent::Viewer, ErrorData> {
         let speaker = Self::known_speaker(s, Self::client_key(context).as_deref())?;
-        Ok(crate::agent::Viewer { session: None, speaker, present: false, replies: false })
+        Ok(crate::agent::Viewer { session: None, speaker, present: false, replies: false , works: false })
     }
 
     async fn send_file(&self, s: &Scope, context: &RequestContext<RoleServer>, args: &Value) -> CallToolResult {
@@ -340,6 +340,11 @@ impl ServerHandler for PersonaServer {
                 None => None,
             };
             let cell = crate::agent::SpeakerCell::new(known.clone(), false);
+            if let Some(id) = &key {
+                let work = store::work_session(&*s.data.conn().map_err(internal)?, id, known.as_deref(), crate::commands::now_ms()).map_err(internal)?;
+                cell.set_work(Some(work));
+                let _ = self.app.emit(crate::chat::SESSIONS_EVENT, ());
+            }
             let result = hub.call(&s.data, &crate::agent::Caller::Mcp(Arc::clone(&cell)), &name, arguments).await;
             if let (Some(id), None) = (&key, &known) {
                 let made = cell.made();

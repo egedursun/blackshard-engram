@@ -57,6 +57,7 @@ pub struct Asking<'a> {
     pub cwd: Option<String>,
     pub agent: Option<String>,
     pub suggestion: Option<String>,
+    pub remote: bool,
 }
 
 #[derive(Default)]
@@ -80,7 +81,7 @@ impl Approvals {
     }
 
     pub async fn ask<R: Runtime>(&self, app: Option<&AppHandle<R>>, asking: Asking<'_>, cancel: Option<CancellationToken>) -> Outcome {
-        let Asking { session, scope, tool, detail, cwd, agent, suggestion } = asking;
+        let Asking { session, scope, tool, detail, cwd, agent, suggestion, remote } = asking;
         let subject = if scope == Scope::App { detail.to_string() } else { String::new() };
         if self.granted_for(session, scope, &subject) {
             return Outcome::Allowed;
@@ -91,7 +92,7 @@ impl Approvals {
         let id = request.id.clone();
         lock(&self.pending).insert(id.clone(), (request.clone(), tx));
         let _ = app.emit(EVENT, &request);
-        if crate::alerts::unfocused(app) {
+        if remote || crate::alerts::unfocused(app) {
             crate::alerts::send(app, crate::alerts::Kind::Waiting, "BlackShard", &crate::t!("core.approvals.waiting"));
         }
         let cancel = cancel.unwrap_or_default();
@@ -197,17 +198,17 @@ mod tests {
         }
         let session = "s".repeat(32);
         let handle = app.handle();
-        assert_eq!(approvals.ask(Some(handle), Asking { session: &session, scope: Scope::Shell, tool: "shell_run", detail: "ls", cwd: None, agent: None, suggestion: None }, None).await, Outcome::Allowed);
+        assert_eq!(approvals.ask(Some(handle), Asking { session: &session, scope: Scope::Shell, tool: "shell_run", detail: "ls", cwd: None, agent: None, suggestion: None, remote: false }, None).await, Outcome::Allowed);
         assert!(approvals.granted(&session, Scope::Shell), "always allow in this chat is remembered");
-        assert_eq!(approvals.ask(Some(handle), Asking { session: &session, scope: Scope::Shell, tool: "shell_run", detail: "rm x", cwd: None, agent: None, suggestion: None }, None).await, Outcome::Allowed, "a granted chat doesn't ask again");
-        assert_eq!(approvals.ask(Some(handle), Asking { session: &session, scope: Scope::Screen, tool: "computer", detail: "ls", cwd: None, agent: None, suggestion: None }, None).await, Outcome::Denied);
+        assert_eq!(approvals.ask(Some(handle), Asking { session: &session, scope: Scope::Shell, tool: "shell_run", detail: "rm x", cwd: None, agent: None, suggestion: None, remote: false }, None).await, Outcome::Allowed, "a granted chat doesn't ask again");
+        assert_eq!(approvals.ask(Some(handle), Asking { session: &session, scope: Scope::Screen, tool: "computer", detail: "ls", cwd: None, agent: None, suggestion: None, remote: false }, None).await, Outcome::Denied);
         let cancel = CancellationToken::new();
         let waiting = {
             let approvals = std::sync::Arc::clone(&approvals);
             let cancel = cancel.clone();
             let handle = handle.clone();
             let session = session.clone();
-            tokio::spawn(async move { approvals.ask(Some(&handle), Asking { session: &session, scope: Scope::Write, tool: "file_create", detail: "/etc/hosts", cwd: None, agent: None, suggestion: None }, Some(cancel)).await })
+            tokio::spawn(async move { approvals.ask(Some(&handle), Asking { session: &session, scope: Scope::Write, tool: "file_create", detail: "/etc/hosts", cwd: None, agent: None, suggestion: None, remote: false }, Some(cancel)).await })
         };
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         assert_eq!(approvals.pending().len(), 1);
@@ -216,7 +217,7 @@ mod tests {
         assert!(approvals.pending().is_empty());
         approvals.forget(&session);
         assert!(!approvals.granted(&session, Scope::Shell));
-        assert_eq!(approvals.ask::<tauri::test::MockRuntime>(None, Asking { session: &session, scope: Scope::Shell, tool: "shell_run", detail: "ls", cwd: None, agent: None, suggestion: None }, None).await, Outcome::Denied, "without a window nobody can allow it");
+        assert_eq!(approvals.ask::<tauri::test::MockRuntime>(None, Asking { session: &session, scope: Scope::Shell, tool: "shell_run", detail: "ls", cwd: None, agent: None, suggestion: None, remote: false }, None).await, Outcome::Denied, "without a window nobody can allow it");
         assert!(seen.lock().unwrap().iter().filter(|s| *s == "pending").count() >= 3);
     }
 
