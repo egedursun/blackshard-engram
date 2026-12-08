@@ -246,14 +246,13 @@ pub(crate) fn remove_session(tenant: &UserData, session_id: &str) -> AppResult<(
     let engines = {
         let conn = tenant.conn()?;
         let engines = store::engine_sessions(&conn, session_id, 0)?;
-        crate::agent::delete_for_session(tenant, &conn, session_id)?;
+        crate::agent::delete_for_session(&conn, session_id)?;
         store::delete_session(&conn, session_id)?;
         engines
     };
     let dir = chat::chat_dir(tenant);
     tauri::async_runtime::spawn(chat::engine::forget(engines, chat::transcript_dirs(tenant)));
     chat::clear_staging(tenant, Some(session_id));
-    chat::remove_media(tenant, session_id);
     let _ = fs::remove_dir_all(dir.join("audio").join(session_id));
     Ok(())
 }
@@ -366,6 +365,7 @@ pub(crate) async fn send(app: &AppHandle, state: &AppState, session_id: String, 
     if attached {
         state.search.agent_changed();
         let _ = app.emit(crate::agent::CHANGED_EVENT, ());
+        crate::tools::listen::kick(&app);
     }
     if let Some(provisional) = provisional {
         let source = if title_text.is_empty() { provisional.clone() } else { title_text };
@@ -424,6 +424,7 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
             let _ = emitter.emit(crate::agent::CHANGED_EVENT, ());
         }
         for change in reverted {
+            let _ = crate::agent::artifacts::mirror(&data, &conn, &change.id);
             let _ = emitter.emit(crate::agent::artifacts::CHANGED_EVENT, change);
         }
         remove_files_in(&audio_dir(&data, &target.session_id)?, audio);
@@ -503,6 +504,7 @@ pub async fn chat_rewind(app: AppHandle, state: State<'_, AppState>, message_id:
             let audio = store::delete_from(&conn, &target.session_id, target.seq)?;
             crate::agent::invalidate_summary(&conn, &target.session_id, target.seq)?;
             for change in crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())? {
+                let _ = crate::agent::artifacts::mirror(&tenant, &conn, &change.id);
                 let _ = emitter.emit(crate::agent::artifacts::CHANGED_EVENT, change);
             }
             remove_files_in(&audio_dir(&tenant, &target.session_id)?, audio);

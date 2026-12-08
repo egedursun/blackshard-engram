@@ -61,7 +61,8 @@
       "photos_next": "\n[The photos are shown in the next message.]",
       "photos_text_only": "\n[The selected model can't see images, so only the details given with them are available.]",
       "viewed_photos": "Images your tools showed you:",
-      "audio_heard": "(The person sent a recording. What it contains:)\n\n{report}"
+      "audio_heard": "(The person sent a recording. What it contains:)\n\n{report}",
+      "audio_unheard": "(The person sent a recording, “{name}”, but it couldn't be listened to: {error})"
     },
     "now": "It is now {today}, {time} ({timezone}).",
     "image_ids": "(Images in this message: {images})",
@@ -75,7 +76,12 @@
     "silent": "(You didn't answer this message; you stayed silent.)",
     "video_file": "(Attached video “{name}”, {size}, saved at {path})",
     "audio_file": "(Attached audio “{name}”, {size}, saved at {path})",
-    "other_file": "(Attached file “{name}”, {size}, saved at {path})"
+    "other_file": "(Attached file “{name}”, {size}, saved at {path})",
+    "package_file": "(Attached package “{name}”, {size}, saved at {path}. The files inside:\n{files})",
+    "video_sent": "(Attached video “{name}”, {size})",
+    "audio_sent": "(Attached audio “{name}”, {size})",
+    "package_sent": "(Attached package “{name}”, {size}. The files inside:\n{files})",
+    "other_sent": "(Attached file “{name}”, {size})"
   },
   "search": {
     "language": "English",
@@ -211,7 +217,9 @@
       "people_both": "Use `find_people` to look someone up and `read_person` to read everything about them.",
       "people_find": "Use `find_people` to look someone up.",
       "people_read": "Use `read_person` to read everything about a person.",
-      "audio": "- **Audio and video files** · To hear what is in an audio or video file, including one attached in the conversation, pass its path to `listen_audio`: it listens to the whole file and tells you who says what and when, the language spoken, the stretches without speech, how long it is and how loud. It hears speech only; it doesn't describe music or other sounds."
+      "audio": "- **Audio and video files** · To hear what is in an audio or video file, including one attached in the conversation, pass its path to `listen_audio`: it listens to the whole file and tells you who says what and when, the language spoken, the stretches without speech, how long it is and how loud. It hears speech only; it doesn't describe music or other sounds.",
+      "file_send": "- **Files given to you** · When someone gives you a file (a document, an image, a recording, a video, an archive or any other file), take it with `file_send`: its path (`path`) if it is on this computer, otherwise its bytes as base64 (`data`, with `name`). The tool returns what the file holds (a document's text, the image itself, what was said in a recording, the files inside an archive), and the file stays in your archive and memory. The files in your archive can be read as `blackshard://archive/…` resources, and what you wrote as `blackshard://artifact/…`.",
+      "file_send_ref": "- **Files given** · When the user gives the clone a file (a document, an image, a recording, a video, an archive or any other file), `file_send` adds it to the clone's archive and memory: give its path (`path`) if it is on this computer, otherwise its bytes as base64 (`data`, with `name`). The tool returns what the file holds (a document's text, the image itself, what was said in a recording, the files inside an archive). The files in the archive can be read as `blackshard://archive/…` resources, and what the clone wrote as `blackshard://artifact/…`."
     },
     "subagent": "You are working on one part of a bigger job, on your own, as a helper to yourself: «{title}».\n\n{prompt}\n\nUse your tools as needed. Don't ask questions; nobody will answer them. When you are done, write a complete report of what you found or did, with the details the rest of the job needs; that report is all that will be passed on.",
     "steer": "The person who started this job added a note for you while you were working:\n\n{text}\n\nTake it into account and carry on from where you were.",

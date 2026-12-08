@@ -6,6 +6,8 @@ import type { AnecdoteDto, AnswerDto, BodyClone, BodyStatus, FaceClone, FaceStat
 import type { PageKey } from "@/shell/app-shell";
 import { ALL_QUESTIONS } from "@/lib/questions";
 import { useScrollMemory } from "@/lib/use-scroll-memory";
+import { prefs } from "@/lib/utils";
+import { archiveOpenKey } from "@/pages/archive/archive-view";
 import { useSearchStatus } from "@/lib/use-search-status";
 import type { ModelDownload } from "@/lib/use-model-download";
 import type { VisionDownload } from "@/lib/use-vision-download";
@@ -24,6 +26,7 @@ import { Section } from "@/components/ui/section";
 import { BodyCard, FaceCard, SpeedCard, VoiceCard } from "./overview/clone-cards";
 import { AgentMemoryCard } from "./overview/agent-memory-card";
 import { AutomationCard } from "./overview/automation-card";
+import { ArchiveCard } from "./overview/archive-card";
 import { EngraveOverviewCard } from "./overview/engrave-card";
 import { GalleryCard } from "./overview/gallery-card";
 import { PeopleCard } from "./overview/people-card";
@@ -198,6 +201,14 @@ export function OverviewPage({
       </div>
 
       <AgentMemoryCard onOpen={() => onNavigate("account")} />
+
+      <ArchiveCard
+        onOpen={() => onNavigate("archive")}
+        onOpenItem={(id) => {
+          prefs.set(archiveOpenKey(profileId), id);
+          onNavigate("archive");
+        }}
+      />
 
       <div className="grid items-start gap-6 md:grid-cols-2">
         <VoiceCard state={voiceState} samples={voiceSamples} onOpen={() => onNavigate("voice")} />

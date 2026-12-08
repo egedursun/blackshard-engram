@@ -72,7 +72,7 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 #### Messages
 
 - `user` and `assistant` messages form the conversation. The last message must come from the user.
-- Content may be a string or an array of parts. Text parts are joined. Image parts must be base64 data URLs (`data:image/png;base64,…`) in JPEG, PNG, WebP or GIF, at most 25 MB each and 10 per message. Remote image URLs are refused. Audio parts (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) in wav, mp3, m4a, aac, flac, ogg, opus or webm are listened to before the clone answers: it gets what is said, by which speaker and when, and where nobody speaks. A message may be only a recording.
+- Content may be a string or an array of parts. Text parts are joined. Image parts must be base64 data URLs (`data:image/png;base64,…`) in JPEG, PNG, WebP or GIF, at most 25 MB each and 10 per message. Remote image URLs are refused. Audio parts (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) in wav, mp3, m4a, aac, flac, ogg, opus or webm are listened to before the clone answers: it gets what is said, by which speaker and when, and where nobody speaks. A message may be only a recording. File parts (`{"type": "file", "file": {"filename": "lease.pdf", "file_data": "data:application/pdf;base64,…"}}`, base64 with or without the data URL) carry any file, handled like a chat attachment: a document's text joins the message, an image is shown, a recording or video is listened to and anything else is kept with its name; `file_id` is not supported. A message carries at most 10 files and recordings together. Images, recordings and files sent this way are kept in the clone's archive and agent memory, tied to the person the key or the `user` field names.
 - `system`, `developer` and `tool` messages are ignored. The clone always uses its own system prompt and personality.
 - Each request is independent. Conversations held through the API are not saved in the app's chat history.
 
@@ -149,9 +149,11 @@ The clone works the same way as in the app: it searches its memory, may look at 
 | Tools | `memory_store`, `memory_update`, `memory_delete` | Save, rewrite and forget memories in the agent memory. Conversation summaries and the engram can't be changed. |
 | Tool | `speaker_set` | Records who is using this key; the clone's memories tied to that person then become visible, and new ones belong to them. The result also lists the people in the person's life with that name, while the People permission is on. The name is saved with the key, shown on its card under Chat settings → API & MCP where it can be removed, and forgotten when the key is revoked. The same name applies to API requests through that key that have no `user` field. |
 | Tools | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_view` | Read the documents and images people showed the clone in its conversations. |
+| Tool | `file_send` | Give the clone a file, the way someone attaches one in its chat: `path` for a file on this computer (only when the connection comes from this computer) or `data` (base64) with `name`, and an optional `mime`. The file goes through the same steps as a chat attachment: it is kept in the archive and agent memory, tied to the key's person, a document's text is extracted, a recording or video is listened to, and an archive's file names are read. The result is what the file holds: the document's text (or its beginning, with the ids to read the rest), the image itself, what was said, or the files inside. |
 | Tools | `artifact_create`, `artifact_view`, `artifact_str_replace`, `artifact_insert`, `artifact_list` | Write, read and edit the pieces the clone writes for people, such as letters, lists or code. Every change is a version, and they appear in the app's artifact library. See [Artifacts](ai-pipeline.md#artifacts). |
 | Prompt | `persona` | "Talk to …": the full identity as a message, for clients that support prompts. |
 | Resources | `blackshard://persona`, `blackshard://profile` | The full identity as Markdown, and basic facts as JSON. |
+| Resources | `blackshard://archive/<id>`, `blackshard://artifact/<id>` | Every file in the archive that the key's person may see, as the original file (text or base64), and every piece the clone wrote, as text in its own format. |
 
 The engram is read-only; only the agent memory and artifact tools write, and only to their own records. The agent memory, photo (`search_photos`, `view_photos`, `see_own_face`, `see_own_body`), people (`find_people`, `read_person`), document and artifact tools follow **Chat settings → Tools**; a tool turned off there is neither listed nor callable. While People is off, the people index and the photos of people and anecdotes are closed too. The memory tools that could list other users' indices are not offered.
 
@@ -193,7 +195,8 @@ Errors use the OpenAI format:
 | 400 | `invalid_parameter` | A parameter has an invalid value. |
 | 400 | `unsupported_parameter` | The parameter is not supported (see above). |
 | 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_too_large` | An image could not be used. |
-| 400 | `unsupported_audio_format`, `invalid_input_audio`, `audio_unreadable` | An audio part could not be used or listened to. |
+| 400 | `unsupported_audio_format`, `invalid_input_audio` | An audio part could not be used. A recording that can't be listened to is not an error: the clone is told so and answers. |
+| 400 | `unsupported_file_id`, `invalid_file`, `too_many_files` | A file part could not be used or kept. An image that can't be decoded is kept as a plain file rather than refused. |
 | 401 | `invalid_api_key` | The key is missing, wrong or revoked. |
 | 401 | `expired_api_key` | The key's active period has ended. |
 | 403 | | A browser request came from a site other than this computer (MCP). |

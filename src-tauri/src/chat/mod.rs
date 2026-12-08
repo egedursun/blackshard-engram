@@ -3,6 +3,8 @@ mod attachments;
 pub mod claude;
 pub mod codex;
 pub mod engine;
+pub mod files;
+pub mod sent;
 mod prompt;
 pub mod store;
 
@@ -17,7 +19,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter};
 use tokio_util::sync::CancellationToken;
 
-pub use attachments::{adopt_legacy, attach, clear_staging, discard, input_for, prepare_turn, remove_media, resolve_paths, Attachment, Focus};
+pub use attachments::{adopt_legacy, adopt_media, attach, MAX_MEDIA_BYTES, clear_staging, discard, input_for, prepare_turn, resolve_paths, Attachment, Focus};
 #[cfg(test)]
 pub(crate) use attachments::{compose, turn_input};
 pub use engine::{Provider, TurnEvent, TurnInput, TurnOutcome};

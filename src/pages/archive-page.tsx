@@ -1,0 +1,178 @@
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Inbox, Loader2, RotateCcw, SearchX, Sparkles } from "lucide-react";
+
+import { api, type ArchiveItem } from "@/lib/api";
+import { formatInteger } from "@/lib/format";
+import { cn, prefs } from "@/lib/utils";
+import { useScrollMemory } from "@/lib/use-scroll-memory";
+import { t } from "@/i18n";
+import { PageHeader } from "@/components/page-header";
+import { PAGE_CONTAINER } from "@/components/layout/page";
+import { Button } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
+import { Text } from "@/components/ui/typography";
+import { ArchiveCard } from "@/pages/archive/archive-card";
+import { ArchiveDetail } from "@/pages/archive/archive-detail";
+import { ArchiveToolbar } from "@/pages/archive/archive-toolbar";
+import { CATEGORY_ICONS, archiveOpenKey, archiveViewKey, filtersActive, loadView, useArchive, type ArchiveView } from "@/pages/archive/archive-view";
+
+export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOpenChat: (sessionId: string) => void }) {
+  const A = t.archive;
+  const storageKey = archiveViewKey(profileId);
+  const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.archive`);
+  const [view, setView] = useState<ArchiveView>(() => loadView(storageKey));
+  const [opened, setOpened] = useState<ArchiveItem | null>(null);
+  const { page, last, loading, error, reload } = useArchive(view);
+  const openedId = opened?.id ?? null;
+
+  useEffect(() => {
+    prefs.set(storageKey, JSON.stringify(view));
+  }, [view, storageKey]);
+
+  useEffect(() => {
+    const key = archiveOpenKey(profileId);
+    const wanted = prefs.get(key);
+    if (!wanted) return;
+    prefs.remove(key);
+    api.archiveItem(wanted).then(
+      (item) => item && setOpened(item),
+      () => undefined,
+    );
+  }, [profileId]);
+
+  useEffect(() => {
+    if (!openedId || !last) return;
+    const fresh = last.items.find((i) => i.id === openedId);
+    if (fresh) {
+      setOpened(fresh);
+      return;
+    }
+    let live = true;
+    api.archiveItem(openedId).then(
+      (item) => live && setOpened((now) => (now?.id === openedId ? item : now)),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [last, openedId]);
+
+  useEffect(() => {
+    if (!page) return;
+    const wanted = Math.floor(page.offset / view.pageSize) + 1;
+    if (wanted !== view.page) setView((prev) => ({ ...prev, page: wanted }));
+  }, [page, view.page, view.pageSize]);
+
+  const patch = useCallback(
+    (next: Partial<ArchiveView>) => {
+      setView((prev) => ({ ...prev, ...next, page: next.page ?? 1 }));
+      scrollRef.current?.scrollTo({ top: 0 });
+    },
+    [scrollRef],
+  );
+
+  const close = () => setOpened(null);
+
+  const total = page?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / view.pageSize));
+  const current = Math.min(view.page, pageCount);
+  const pageStart = (current - 1) * view.pageSize;
+  const active = filtersActive(view);
+  const items = page?.items ?? [];
+  const resetFilters = () => patch({ query: "", person: "", source: "" });
+  const sideCounts = { sent: last?.counts.sent.all ?? 0, made: last?.counts.made.all ?? 0 };
+  const chips = page?.counts.shown ?? last?.counts[view.side] ?? {};
+  const sideEmpty = last !== null && sideCounts[view.side] === 0;
+  const EmptyIcon = active ? SearchX : sideEmpty ? (view.side === "sent" ? Inbox : Sparkles) : CATEGORY_ICONS[view.category];
+  const waiting = !page || (loading && items.length === 0);
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-12")}>
+        <PageHeader title={A.title} description={A.description} />
+        <ArchiveToolbar view={view} sideCounts={sideCounts} counts={chips} speakers={page?.speakers ?? []} sources={page?.sources ?? []} onChange={patch} />
+        <div className="flex h-6 items-center justify-between gap-4">
+          <Text variant="caption" className="flex items-center gap-2 tabular-nums">
+            {page ? A.count(total) : " "}
+            {page && total > 0 && ` · ${A.showing(formatInteger(pageStart + 1), formatInteger(Math.min(pageStart + view.pageSize, total)))}`}
+            {loading && page && <Loader2 className="size-3.5 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden="true" />}
+          </Text>
+          <div className="flex items-center gap-4">
+            {error && page && (
+              <button type="button" onClick={() => void reload()} className="flex cursor-pointer items-center gap-1.5 rounded-md text-[12.5px] text-warning outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                <AlertTriangle className="size-3.5" /> {A.refreshFailed}
+              </button>
+            )}
+            {page && view.side === "sent" && page.listening > 0 && (
+              <span role="status" className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                <Loader2 className="size-3.5 animate-spin text-brand-cyan motion-reduce:animate-none" aria-hidden="true" />
+                {A.listening(page.listening)}
+              </span>
+            )}
+            {active && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="flex cursor-pointer items-center gap-1.5 rounded-md text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <RotateCcw className="size-3.5" /> {A.clearFilters}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div ref={scrollRef} id="archive-panel" role="tabpanel" aria-labelledby={`archive-side-${view.side}`} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+        <div className={cn(PAGE_CONTAINER, "pt-6 pb-16")}>
+          {error && !page ? (
+            <div className="flex flex-col items-center gap-3 py-24 text-center">
+              <Text variant="h3">{A.loadFailed}</Text>
+              <Text variant="small" className="max-w-xl">
+                {error}
+              </Text>
+              <Button variant="secondary" size="sm" onClick={() => void reload()} className="mt-2">
+                <RotateCcw /> {A.retry}
+              </Button>
+            </div>
+          ) : waiting ? (
+            <div className="flex justify-center py-24" role="status" aria-label={A.detail.loading}>
+              <Loader2 className="size-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : items.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 py-24 text-center">
+              <EmptyIcon className="size-8 text-muted-foreground" aria-hidden="true" />
+              <Text variant="h3">{active ? A.empty.noMatches : sideEmpty ? A.empty[view.side].title : A.categories[view.category]}</Text>
+              <Text variant="small" className="max-w-xl">
+                {active ? A.empty.noMatchesBody : sideEmpty ? A.empty[view.side].body : A.empty.category(A.categories[view.category])}
+              </Text>
+              {active && (
+                <Button variant="secondary" size="sm" onClick={resetFilters} className="mt-2">
+                  <RotateCcw /> {A.clearFilters}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <ul className={cn("grid gap-x-5 gap-y-8 transition-opacity sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4", loading && "opacity-70")}>
+              {items.map((item) => (
+                <li key={`${item.side}:${item.id}`}>
+                  <ArchiveCard item={item} onOpen={setOpened} />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {page && !waiting && total > 0 && <Pagination page={current} pageCount={pageCount} onPageChange={(p) => patch({ page: p })} className="mt-10" />}
+        </div>
+      </div>
+
+      <ArchiveDetail
+        item={opened}
+        onClose={close}
+        onOpenChat={(sessionId) => {
+          close();
+          onOpenChat(sessionId);
+        }}
+      />
+    </div>
+  );
+}

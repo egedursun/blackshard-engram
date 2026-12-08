@@ -81,12 +81,12 @@ export const chat = {
   composer: {
     preparing: "Hazırlanıyor…",
     attachFailed: "Eklenemedi",
-    imageTooLarge: "Görsel en fazla 25 MB olabilir.",
     fileTooLarge: "Dosya en fazla 500 MB olabilir.",
     tooMany: (n: number) => `Bir mesaja en fazla ${n} ek eklenebilir.`,
     image: "Görsel",
     video: "Video",
     audio: "Ses",
+    package: "Paket",
     file: "Dosya",
     chars: (n: number) => plural(n, { one: "# karakter", other: "# karakter" }),
     willClip: "kırpılacak",
@@ -737,6 +737,7 @@ export const chat = {
           doc_read: { title: "Parça parça okuma", note: "Belgenin gereken kısmını okur. Kapalıyken uzun belgeler kırpılarak gönderilir." },
           image_search: { title: "Görsellerde arama", note: "Gönderilen görselleri içlerinde ne olduğuna göre bulur." },
           image_view: { title: "Görsellere bakma", note: "Daha önce gönderilen görsellere yeniden bakar." },
+          file_send: { title: "Dosya verme", note: "Yalnızca MCP bağlantısında: bağlanan ajan, sohbette ek eklemek gibi ikizine bir dosya verir; dosya Arşiv'e girer." },
         },
       },
       audio: {

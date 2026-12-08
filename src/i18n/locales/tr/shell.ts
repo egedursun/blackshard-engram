@@ -3,6 +3,7 @@ export const shell = {
     overview: "Genel",
     chat: "Sohbet",
     automation: "Görevler",
+    archive: "Arşiv",
     questions: "Sorular",
     memories: "Anılar",
     experiences: "Yaşantılar",

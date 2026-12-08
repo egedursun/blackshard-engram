@@ -15,6 +15,7 @@ import { gallery } from "./gallery";
 import { photos } from "./photos";
 import { chat } from "./chat";
 import { automation } from "./automation";
+import { archive } from "./archive";
 import { voice } from "./voice";
 import { face } from "./face";
 import { body } from "./body";
@@ -40,6 +41,7 @@ export const tr = {
   photos,
   chat,
   automation,
+  archive,
   voice,
   face,
   body,

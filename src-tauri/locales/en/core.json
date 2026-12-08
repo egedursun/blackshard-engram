@@ -368,8 +368,6 @@
     },
     "state_unreadable": "Couldn't read the chat state.",
     "busy": "A reply is still coming in this chat. Wait for it to finish or stop it.",
-    "image_too_large": "Images can be up to 25 MB.",
-    "image_unreadable": "Couldn't read the image.",
     "attachment_missing": "Attachment not found.",
     "attachment_unreadable": "Couldn't read the attachment.",
     "stopped": "Stopped.",
@@ -587,7 +585,8 @@
     "search_title": "Search document",
     "read_title": "Read document",
     "image_search_title": "Search images",
-    "image_view_title": "Look at images"
+    "image_view_title": "Look at images",
+    "file_send_title": "Give a file"
   },
   "web": {
     "search_title": "Search the web",
@@ -723,7 +722,14 @@
     "memory_starting": "The memory is still starting. Try again in a few seconds.",
     "audio_format": "This audio format isn't supported; send wav, mp3, m4a, aac, flac, ogg, opus or webm.",
     "audio_unreadable": "The audio sent couldn't be read.",
-    "audio_failed": "The audio sent couldn't be listened to: {error}"
+    "audio_failed": "The audio sent couldn't be listened to: {error}",
+    "audio_name": "Recording {n}.{format}",
+    "image_name": "Image {n}",
+    "file_id": "Files sent by id (file_id) aren't supported; send the file as base64 in file_data.",
+    "file_unreadable": "The file sent couldn't be read; file_data must be base64.",
+    "file_name": "File",
+    "too_many_files": "A message can carry at most {max} files or recordings.",
+    "file_failed": "The file sent couldn't be taken in: {error}"
   },
   "engrave": {
     "model_unavailable": "The model can't be reached. Check your connection and resume.",
@@ -895,6 +901,10 @@
   },
   "listen": {
     "title": "Listening",
-    "no_audio": "This file has no sound to hear, or its sound couldn't be read."
+    "no_audio": "This file has no sound to hear, or its sound couldn't be read.",
+    "failed": "This recording couldn't be listened to; its sound couldn't be read or speech recognition failed."
+  },
+  "archive": {
+    "file_missing": "This file can no longer be found."
   }
 }

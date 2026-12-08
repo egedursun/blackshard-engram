@@ -31,11 +31,16 @@ pub enum Kind {
     Note,
     Document,
     Image,
+    Audio,
+    Video,
+    Package,
+    File,
     Artifact,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 4] = [Kind::Summary, Kind::Note, Kind::Document, Kind::Image];
+    pub const ALL: [Kind; 8] = [Kind::Summary, Kind::Note, Kind::Document, Kind::Image, Kind::Audio, Kind::Video, Kind::Package, Kind::File];
+    pub const FILES: [Kind; 6] = [Kind::Document, Kind::Image, Kind::Audio, Kind::Video, Kind::Package, Kind::File];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -43,6 +48,10 @@ impl Kind {
             Kind::Note => "note",
             Kind::Document => "document",
             Kind::Image => "image",
+            Kind::Audio => "audio",
+            Kind::Video => "video",
+            Kind::Package => "package",
+            Kind::File => "file",
             Kind::Artifact => "artifact",
         }
     }
@@ -52,7 +61,11 @@ impl Kind {
     }
 
     pub fn has_file(self) -> bool {
-        matches!(self, Kind::Document | Kind::Image)
+        Kind::FILES.contains(&self)
+    }
+
+    pub fn heard(self) -> bool {
+        matches!(self, Kind::Audio | Kind::Video)
     }
 }
 
@@ -214,6 +227,10 @@ pub struct Record {
     pub last_message_at: Option<i64>,
     pub created_at: i64,
     pub updated_at: i64,
+    pub heard: Option<String>,
+    pub duration_ms: Option<i64>,
+    #[serde(skip)]
+    pub original_name: Option<String>,
 }
 
 impl Record {
@@ -226,7 +243,7 @@ impl Record {
     }
 }
 
-const COLUMNS: &str = "id, kind, session_id, speaker, source, title, content, file_name, mime, byte_size, chars, message_count, covered_seq, started_at, last_message_at, created_at, updated_at";
+const COLUMNS: &str = "id, kind, session_id, speaker, source, title, content, file_name, mime, byte_size, chars, message_count, covered_seq, started_at, last_message_at, created_at, updated_at, heard, duration_ms, original_name";
 const WHEN: &str = "COALESCE(last_message_at, created_at)";
 
 fn map(r: &rusqlite::Row<'_>) -> rusqlite::Result<Record> {
@@ -248,6 +265,9 @@ fn map(r: &rusqlite::Row<'_>) -> rusqlite::Result<Record> {
         last_message_at: r.get(14)?,
         created_at: r.get(15)?,
         updated_at: r.get(16)?,
+        heard: r.get(17)?,
+        duration_ms: r.get(18)?,
+        original_name: r.get(19)?,
     })
 }
 
@@ -257,6 +277,17 @@ pub fn dir(data: &UserData) -> PathBuf {
 
 pub fn file_path(data: &UserData, record: &Record) -> Option<PathBuf> {
     record.file_name.as_deref().map(|f| dir(data).join(f))
+}
+
+pub fn original_path(data: &UserData, record: &Record) -> Option<PathBuf> {
+    record.original_name.as_deref().map(|f| dir(data).join(f)).or_else(|| file_path(data, record))
+}
+
+fn remove_files(data: &UserData, names: impl IntoIterator<Item = String>) {
+    let root = dir(data);
+    for name in names {
+        let _ = std::fs::remove_file(root.join(name));
+    }
 }
 
 fn visible_clause(viewer: &Viewer, args: &mut Vec<Sql>) -> String {
@@ -487,55 +518,131 @@ pub struct Staged<'a> {
     pub bytes: i64,
     pub chars: i64,
     pub path: &'a Path,
+    pub original: Option<&'a Path>,
 }
 
-pub fn promote(data: &UserData, conn: &Connection, session: &str, staged: &Staged<'_>, now: i64) -> AppResult<Record> {
+fn move_into(source: &Path, target: &Path) -> AppResult<()> {
+    if std::fs::rename(source, target).is_err() {
+        std::fs::copy(source, target)?;
+        let _ = std::fs::remove_file(source);
+    }
+    Ok(())
+}
+
+pub struct Owner {
+    pub source: Source,
+    pub session: Option<String>,
+    pub speaker: Option<String>,
+}
+
+impl Owner {
+    pub fn session(conn: &Connection, session: &str) -> AppResult<Self> {
+        Ok(Self { source: Source::Chat, session: Some(session.to_string()), speaker: session_speaker(conn, session)?.map(|s| s.0) })
+    }
+}
+
+pub fn stored_name(kind: Kind, id: &str, path: &Path) -> String {
+    match kind {
+        Kind::Image => format!("{id}.jpg"),
+        Kind::Document => format!("{id}.txt"),
+        _ => path.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| n.starts_with(id)).unwrap_or_else(|| format!("{id}.file")),
+    }
+}
+
+pub fn promote(data: &UserData, conn: &Connection, owner: &Owner, staged: &Staged<'_>, now: i64) -> AppResult<Record> {
     if let Some(existing) = get_any(conn, staged.id)? {
         return Ok(existing);
     }
     let target_dir = dir(data);
     std::fs::create_dir_all(&target_dir)?;
-    let ext = if staged.kind == Kind::Image { "jpg" } else { "txt" };
-    let file_name = format!("{}.{ext}", staged.id);
+    let file_name = stored_name(staged.kind, staged.id, staged.path);
     let target = target_dir.join(&file_name);
-    if std::fs::rename(staged.path, &target).is_err() {
-        std::fs::copy(staged.path, &target)?;
-        let _ = std::fs::remove_file(staged.path);
-    }
-    let speaker = session_speaker(conn, session)?.map(|s| s.0);
+    move_into(staged.path, &target)?;
+    let original_name = match staged.original.filter(|p| p.is_file()) {
+        Some(source) => {
+            let name = source.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| n.starts_with(staged.id)).unwrap_or_else(|| format!("{}.orig", staged.id));
+            move_into(source, &target_dir.join(&name))?;
+            Some(name)
+        }
+        None => None,
+    };
+    let speaker = owner.speaker.as_deref().and_then(clean_speaker);
     let key = speaker.as_deref().map(speaker_key);
+    let session = match &owner.session {
+        Some(s) if crate::chat::store::get_session(conn, s)?.is_some() => Some(s.clone()),
+        _ => None,
+    };
     let title: String = staged.name.chars().take(200).collect();
+    let content = match staged.kind {
+        Kind::Package => std::iter::once(title.clone()).chain(crate::chat::files::package_entries(&target)).collect::<Vec<_>>().join("\n"),
+        Kind::File => title.clone(),
+        _ => String::new(),
+    };
+    let heard = staged.kind.heard().then_some("pending");
     let inserted = conn.execute(
-        "INSERT INTO agent_memory (id, kind, session_id, speaker, speaker_key, source, title, content, file_name, mime, byte_size, chars, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, 'chat', ?6, '', ?7, ?8, ?9, ?10, ?11, ?11)",
-        params![staged.id, staged.kind.as_str(), session, speaker, key, title, file_name, staged.mime, staged.bytes, staged.chars, now],
+        "INSERT INTO agent_memory (id, kind, session_id, speaker, speaker_key, source, title, content, file_name, mime, byte_size, chars, created_at, updated_at, heard, original_name)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13, ?14, ?15)",
+        params![staged.id, staged.kind.as_str(), session, speaker, key, owner.source.as_str(), title, content, file_name, staged.mime, staged.bytes, staged.chars, now, heard, original_name],
     );
     if let Err(e) = inserted {
         let _ = std::fs::rename(&target, staged.path);
+        if let (Some(name), Some(source)) = (&original_name, staged.original) {
+            let _ = std::fs::rename(target_dir.join(name), source);
+        }
         return Err(e.into());
     }
     get_any(conn, staged.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))
 }
 
-pub fn delete_for_session(data: &UserData, conn: &Connection, session: &str) -> AppResult<usize> {
-    let files: Vec<String> = {
-        let mut stmt = conn.prepare("SELECT file_name FROM agent_memory WHERE session_id = ?1 AND kind IN ('document', 'image') AND file_name IS NOT NULL")?;
-        let rows = stmt.query_map(params![session], |r| r.get::<_, String>(0))?;
-        rows.collect::<Result<_, _>>()?
+pub fn delete_for_session(conn: &Connection, session: &str) -> AppResult<usize> {
+    Ok(conn.execute("DELETE FROM agent_memory WHERE session_id = ?1 AND kind = 'summary'", params![session])?)
+}
+
+pub fn pending_hearing(conn: &Connection) -> AppResult<Option<Record>> {
+    Ok(conn.query_row(&format!("SELECT {COLUMNS} FROM agent_memory WHERE heard = 'pending' ORDER BY created_at LIMIT 1"), [], map).optional()?)
+}
+
+pub fn save_hearing(conn: &Connection, id: &str, heard: Option<(&str, i64)>, now: i64) -> AppResult<()> {
+    match heard {
+        Some((text, duration_ms)) => conn.execute(
+            "UPDATE agent_memory SET content = ?2, chars = ?3, duration_ms = ?4, heard = 'ready', updated_at = ?5 WHERE id = ?1 AND heard IS NOT NULL",
+            params![id, text, text.chars().count() as i64, duration_ms, now],
+        )?,
+        None => conn.execute("UPDATE agent_memory SET heard = 'failed', content = '', updated_at = ?2 WHERE id = ?1 AND heard IS NOT NULL", params![id, now])?,
     };
-    let removed = conn.execute("DELETE FROM agent_memory WHERE session_id = ?1 AND kind IN ('summary', 'document', 'image')", params![session])?;
-    let root = dir(data);
-    for file in files {
-        let _ = std::fs::remove_file(root.join(file));
+    Ok(())
+}
+
+pub const UNHEARD_MODELS: &str = "models";
+
+pub fn hearing_waits_for_models(conn: &Connection, id: &str, now: i64) -> AppResult<()> {
+    conn.execute("UPDATE agent_memory SET heard = 'failed', content = ?2, updated_at = ?3 WHERE id = ?1 AND heard IS NOT NULL", params![id, UNHEARD_MODELS, now])?;
+    Ok(())
+}
+
+pub fn retry_failed_hearing(conn: &Connection) -> AppResult<usize> {
+    Ok(conn.execute("UPDATE agent_memory SET heard = 'pending', content = '' WHERE heard = 'failed' AND content = ?1", params![UNHEARD_MODELS])?)
+}
+
+pub fn claim(conn: &Connection, ids: &[String], speaker: &str) -> AppResult<usize> {
+    let Some(name) = clean_speaker(speaker) else { return Ok(0) };
+    let key = speaker_key(&name);
+    let mut changed = 0;
+    for id in ids {
+        changed += conn.execute("UPDATE agent_memory SET speaker = ?2, speaker_key = ?3 WHERE id = ?1 AND speaker IS NULL", params![id, name, key])?;
     }
-    Ok(removed)
+    Ok(changed)
+}
+
+pub fn by_file(conn: &Connection, file_name: &str) -> AppResult<Option<Record>> {
+    Ok(conn.query_row(&format!("SELECT {COLUMNS} FROM agent_memory WHERE file_name = ?1"), params![file_name], map).optional()?)
 }
 
 pub fn sweep_orphan_files(data: &UserData, conn: &Connection) -> AppResult<()> {
     let root = dir(data);
     let Ok(entries) = std::fs::read_dir(&root) else { return Ok(()) };
     let known: std::collections::HashSet<String> = {
-        let mut stmt = conn.prepare("SELECT file_name FROM agent_memory WHERE file_name IS NOT NULL")?;
+        let mut stmt = conn.prepare("SELECT file_name FROM agent_memory WHERE file_name IS NOT NULL UNION SELECT original_name FROM agent_memory WHERE original_name IS NOT NULL")?;
         let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
         rows.collect::<Result<_, _>>()?
     };
@@ -625,10 +732,20 @@ pub fn edit_any(conn: &Connection, id: &str, content: &str, now: i64) -> AppResu
 pub fn remove_any(data: &UserData, conn: &Connection, id: &str) -> AppResult<()> {
     let record = get_any(conn, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.agent.not_found")))?;
     conn.execute("DELETE FROM agent_memory WHERE id = ?1", params![record.id])?;
-    if let Some(path) = file_path(data, &record) {
-        let _ = std::fs::remove_file(path);
-    }
+    remove_files(data, [record.file_name, record.original_name].into_iter().flatten());
     Ok(())
+}
+
+pub fn remove_kinds(data: &UserData, conn: &Connection, kinds: &[Kind]) -> AppResult<usize> {
+    let marks: Vec<String> = (1..=kinds.len()).map(|i| format!("?{i}")).collect();
+    let names: Vec<String> = {
+        let mut stmt = conn.prepare(&format!("SELECT file_name, original_name FROM agent_memory WHERE kind IN ({})", marks.join(", ")))?;
+        let rows = stmt.query_map(params_from_iter(kinds.iter().map(|k| k.as_str())), |r| Ok([r.get::<_, Option<String>>(0)?, r.get::<_, Option<String>>(1)?]))?;
+        rows.collect::<Result<Vec<_>, _>>()?.into_iter().flatten().flatten().collect()
+    };
+    let removed = conn.execute(&format!("DELETE FROM agent_memory WHERE kind IN ({})", marks.join(", ")), params_from_iter(kinds.iter().map(|k| k.as_str())))?;
+    remove_files(data, names);
+    Ok(removed)
 }
 
 pub fn reset(data: &UserData, conn: &Connection) -> AppResult<usize> {

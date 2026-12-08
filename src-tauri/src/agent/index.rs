@@ -15,7 +15,7 @@ use crate::user_data::UserData;
 pub const VERSION: u32 = 1;
 const INDEX_SETTING: &str = "search.agent_index";
 const BULK_BYTES: usize = 4 * 1024 * 1024;
-const TEXT_KINDS: [Kind; 3] = [Kind::Summary, Kind::Note, Kind::Document];
+const TEXT_KINDS: [Kind; 7] = [Kind::Summary, Kind::Note, Kind::Document, Kind::Audio, Kind::Video, Kind::Package, Kind::File];
 
 pub fn alias(profile_id: &str) -> String {
     format!("bs-agentmem-{profile_id}")

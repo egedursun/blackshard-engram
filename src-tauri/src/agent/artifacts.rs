@@ -112,6 +112,122 @@ fn language_of(raw: Option<&str>) -> Option<String> {
     raw.map(|l| l.trim().to_ascii_lowercase()).filter(|l| !l.is_empty() && l.len() <= 40 && l.chars().all(|c| c.is_ascii_alphanumeric() || "+#-_.".contains(c)))
 }
 
+pub fn extension(artifact: &Artifact) -> &'static str {
+    match artifact.kind.as_str() {
+        "document" => "md",
+        "html" => "html",
+        "svg" => "svg",
+        _ => match artifact.language.as_deref().unwrap_or("") {
+            "python" | "py" => "py",
+            "javascript" | "js" => "js",
+            "typescript" | "ts" => "ts",
+            "tsx" => "tsx",
+            "jsx" => "jsx",
+            "rust" | "rs" => "rs",
+            "go" | "golang" => "go",
+            "java" => "java",
+            "kotlin" | "kt" => "kt",
+            "swift" => "swift",
+            "c" => "c",
+            "cpp" | "c++" => "cpp",
+            "csharp" | "c#" | "cs" => "cs",
+            "ruby" | "rb" => "rb",
+            "php" => "php",
+            "sql" => "sql",
+            "bash" | "sh" | "shell" | "zsh" => "sh",
+            "json" => "json",
+            "yaml" | "yml" => "yaml",
+            "css" => "css",
+            "html" => "html",
+            "xml" => "xml",
+            "toml" => "toml",
+            "ini" => "ini",
+            "markdown" | "md" => "md",
+            "lua" => "lua",
+            "dart" => "dart",
+            "scala" => "scala",
+            "r" => "r",
+            "perl" | "pl" => "pl",
+            "haskell" | "hs" => "hs",
+            "elixir" | "ex" => "ex",
+            "erlang" | "erl" => "erl",
+            "clojure" | "clj" => "clj",
+            "julia" | "jl" => "jl",
+            "zig" => "zig",
+            "ocaml" | "ml" => "ml",
+            "fsharp" | "f#" | "fs" => "fs",
+            "groovy" => "groovy",
+            "powershell" | "ps1" => "ps1",
+            "vue" => "vue",
+            "svelte" => "svelte",
+            "latex" | "tex" => "tex",
+            "objective-c" | "objc" => "m",
+            "graphql" | "gql" => "graphql",
+            _ => "txt",
+        },
+    }
+}
+
+pub fn files_dir(data: &crate::user_data::UserData) -> std::path::PathBuf {
+    crate::chat::chat_dir(data).join("artifacts")
+}
+
+pub fn file_of(data: &crate::user_data::UserData, artifact: &Artifact) -> std::path::PathBuf {
+    files_dir(data).join(format!("{}.{}", artifact.id, extension(artifact)))
+}
+
+fn owned_by(name: &str, id: &str) -> bool {
+    name.strip_prefix(id).is_some_and(|rest| rest.starts_with('.'))
+}
+
+pub fn mirror(data: &crate::user_data::UserData, conn: &Connection, id: &str) -> AppResult<()> {
+    let dir = files_dir(data);
+    let current = get_any(conn, id)?;
+    let target = current.as_ref().map(|a| file_of(data, a));
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if owned_by(&name, id) && Some(entry.path()) != target {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    if let (Some(artifact), Some(target)) = (current, target) {
+        let text = content(conn, &artifact.id, None)?;
+        if std::fs::read(&target).ok().as_deref() != Some(text.as_bytes()) {
+            std::fs::create_dir_all(&dir)?;
+            let partial = target.with_extension("partial");
+            std::fs::write(&partial, text.as_bytes())?;
+            std::fs::rename(&partial, &target)?;
+        }
+    }
+    Ok(())
+}
+
+pub fn mirror_id(data: &crate::user_data::UserData, id: &str) -> AppResult<()> {
+    mirror(data, &*data.conn()?, id)
+}
+
+pub fn mirror_all(data: &crate::user_data::UserData, conn: &Connection) -> AppResult<()> {
+    let ids: Vec<String> = {
+        let mut stmt = conn.prepare("SELECT id FROM artifacts")?;
+        let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    if let Ok(entries) = std::fs::read_dir(files_dir(data)) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !ids.iter().any(|id| owned_by(&name, id)) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    for id in ids {
+        mirror(data, conn, &id)?;
+    }
+    Ok(())
+}
+
 pub fn get_any(conn: &Connection, id: &str) -> AppResult<Option<Artifact>> {
     Ok(conn.query_row(&format!("SELECT {COLUMNS} FROM artifacts WHERE id = ?1"), params![id.trim().to_ascii_lowercase()], map).optional()?)
 }

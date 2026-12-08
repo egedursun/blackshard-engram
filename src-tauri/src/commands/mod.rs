@@ -1,5 +1,6 @@
 pub mod account;
 pub mod answers;
+pub mod archive;
 pub mod artifacts;
 pub mod automation;
 pub mod body;

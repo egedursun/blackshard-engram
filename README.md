@@ -314,7 +314,8 @@ Your photos, videos and recordings in one place, under **Photos**, **Videos** an
 <summary><b>Chat</b></summary>
 
 - Your digital clone searches its memory (answers, memories, experiences, writings), the people in your life and their anecdotes, and its photos before answering, and you can see what it looked up in the research trace.
-- Attach documents and images to a message. They stay with your clone, so it can search a long document or look at an image again in a later conversation.
+- Attach any file to a message: documents, images, recordings, videos, zip archives and more. They stay with your clone, so it can search a long document, look at an image again or recall what was said in a recording in a later conversation; recordings and videos are listened to on your computer.
+- Archive: one page for everything people sent your clone and everything it made, with search, filters and sorting. Deleting a chat doesn't delete its files.
 - Agent memory: your clone summarizes its conversations and keeps what it judges worth remembering, apart from your engram and never changing it. Tell it who you are (or type your name above the first message) and what you share stays private to you.
 - Artifacts: ask for a letter, a story, a list or a program and your clone writes it beside the chat. It changes only what you ask for, keeps every version, and lets you select a part and ask for a change right there.
 - Let your clone work on your computer: run commands, read and edit files and, if you allow it, use the screen. It works freely in a sandboxed workspace folder and asks before anything else.

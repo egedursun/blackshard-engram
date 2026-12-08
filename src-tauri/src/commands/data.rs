@@ -16,6 +16,10 @@ pub struct DataStats {
     pub notes: i64,
     pub documents: i64,
     pub images: i64,
+    pub audio: i64,
+    pub videos: i64,
+    pub packages: i64,
+    pub files: i64,
     pub sessions: i64,
     pub messages: i64,
     pub artifacts: i64,
@@ -34,6 +38,7 @@ pub struct MemoryPage {
 #[serde(rename_all = "camelCase")]
 pub enum Scope {
     Memory,
+    Sent,
     Chats,
     Artifacts,
     Tasks,
@@ -57,6 +62,10 @@ pub async fn data_stats(state: State<'_, AppState>) -> AppResult<DataStats> {
             notes: kind("note")?,
             documents: kind("document")?,
             images: kind("image")?,
+            audio: kind("audio")?,
+            videos: kind("video")?,
+            packages: kind("package")?,
+            files: kind("file")?,
             sessions,
             messages,
             artifacts: count(&conn, "SELECT COUNT(*) FROM artifacts")?,
@@ -109,7 +118,7 @@ fn clear_chats(state: &AppState, tenant: &crate::user_data::UserData) -> AppResu
     let engines = store::all_engine_sessions(&conn)?;
     for session in &sessions {
         state.tools.end_session(session);
-        agent::delete_for_session(tenant, &conn, session)?;
+        agent::delete_for_session(&conn, session)?;
         store::delete_session(&conn, session)?;
     }
     drop(conn);
@@ -134,11 +143,16 @@ pub async fn data_clear(app: AppHandle, state: State<'_, AppState>, scope: Scope
             clear_chats(&shared, &tenant)?;
         }
         let conn = tenant.conn()?;
-        if all || scope == Scope::Memory {
+        if all {
             agent::reset(&tenant, &conn)?;
+        } else if scope == Scope::Memory {
+            agent::remove_kinds(&tenant, &conn, &[agent::Kind::Summary, agent::Kind::Note])?;
+        } else if scope == Scope::Sent {
+            agent::remove_kinds(&tenant, &conn, &agent::Kind::FILES)?;
         }
         if all || scope == Scope::Artifacts {
             conn.execute("DELETE FROM artifacts", [])?;
+            agent::artifacts::mirror_all(&tenant, &conn)?;
         }
         if all || scope == Scope::Tasks {
             conn.execute("DELETE FROM agent_tasks", [])?;

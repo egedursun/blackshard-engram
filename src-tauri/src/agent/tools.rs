@@ -11,7 +11,7 @@ pub const NOTICE: &str = "From your own memory of conversations after your ident
 const PREVIEW_CHARS: usize = 240;
 const MAX_READ: usize = 10;
 const SIMILAR: usize = 3;
-const SEARCHABLE: [Kind; 2] = [Kind::Summary, Kind::Note];
+const SEARCHABLE: [Kind; 6] = [Kind::Summary, Kind::Note, Kind::Audio, Kind::Video, Kind::Package, Kind::File];
 
 pub const STORE: &str = "memory_store";
 pub const SEARCH: &str = "memory_search";
@@ -53,11 +53,11 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             SEARCH,
-            "Keyword search in your memory of what happened after your identity snapshot: summaries of your earlier conversations (kind summary, written automatically and read-only), the memories you chose to save (kind note) and the pieces you wrote for people, such as letters, stories or code (kind artifact). Matching ignores case and word endings; prefer two to four short keywords. Returns the matching passages and record ids; read summaries and notes in full with memory_read, and what you wrote with artifact_view. It does not hold your life before the snapshot (your answers, memories, writings, experiences and photos); search those in the written memory index with SearchIndexTool or MsearchTool.",
+            "Keyword search in your memory of what happened after your identity snapshot: summaries of your earlier conversations (kind summary, written automatically and read-only), the memories you chose to save (kind note), what was said in recordings people sent you (kind audio and video), the names of the files they sent and of the files inside their archives (kind file and package), and the pieces you wrote for people, such as letters, stories or code (kind artifact). Matching ignores case and word endings; prefer two to four short keywords. Returns the matching passages and record ids; read summaries and notes in full with memory_read, and what you wrote with artifact_view. It does not hold your life before the snapshot (your answers, memories, writings, experiences and photos); search those in the written memory index with SearchIndexTool or MsearchTool.",
             schema(with(
                 json!({ "type": "object", "properties": {
                     "query": { "type": "string", "description": "Two to four keywords." },
-                    "kinds": { "type": "array", "items": { "type": "string", "enum": ["summary", "note", "artifact"] }, "description": "Limit to these kinds. Default all." },
+                    "kinds": { "type": "array", "items": { "type": "string", "enum": ["summary", "note", "audio", "video", "package", "file", "artifact"] }, "description": "Limit to these kinds. Default all." },
                     "limit": { "type": "integer", "description": "How many records to return, 1 to 30. Default 10." }
                 }, "required": ["query"] }),
                 dates(),
@@ -67,10 +67,10 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(true, false)),
         Tool::new(
             LIST,
-            "Lists the records in your memory of conversations after your identity snapshot, newest first: conversation summaries (summary), memories you saved (note), documents (document) and images (image) people showed you. Use it to see what you remember from a period or to browse without keywords.",
+            "Lists the records in your memory of conversations after your identity snapshot, newest first: conversation summaries (summary), memories you saved (note), and what people sent you: documents (document), images (image), recordings (audio, video), archives (package) and other files (file). Use it to see what you remember from a period or to browse without keywords.",
             schema(with(
                 json!({ "type": "object", "properties": {
-                    "kinds": { "type": "array", "items": { "type": "string", "enum": ["summary", "note", "document", "image"] }, "description": "Limit to these kinds. Default all." },
+                    "kinds": { "type": "array", "items": { "type": "string", "enum": ["summary", "note", "document", "image", "audio", "video", "package", "file"] }, "description": "Limit to these kinds. Default all." },
                     "limit": { "type": "integer", "description": "How many records, 1 to 50. Default 20." },
                     "offset": { "type": "integer", "description": "Skip this many records to see older ones. Default 0." }
                 } }),
@@ -81,7 +81,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(true, false)),
         Tool::new(
             READ,
-            "Reads whole records from your memory of conversations by id: the full text of conversation summaries and saved memories, and the details of documents and images (read documents with doc_read and look at images with image_view).",
+            "Reads whole records from your memory of conversations by id: the full text of conversation summaries and saved memories, what was heard in recordings, the files inside archives, and the details and paths of documents, images and other files (read documents with doc_read and look at images with image_view).",
             schema(json!({ "type": "object", "properties": { "ids": { "type": "array", "items": { "type": "string" }, "description": "Record ids from memory_search or memory_list, at most 10." } }, "required": ["ids"] })),
         )
         .with_title(crate::t!("core.agent.tools.read"))
@@ -249,11 +249,27 @@ fn meta(record: &Record) -> Value {
         Kind::Image | Kind::Artifact => {
             item["name"] = json!(record.title);
         }
+        Kind::Audio | Kind::Video => {
+            item["name"] = json!(record.title);
+            item["listened"] = json!(record.heard.as_deref() == Some("ready"));
+            if let Some(ms) = record.duration_ms {
+                item["length"] = json!(crate::tools::listen::clock(ms));
+            }
+        }
+        Kind::Package => {
+            item["name"] = json!(record.title);
+            item["files"] = json!(record.content.lines().count().saturating_sub(1));
+        }
+        Kind::File => {
+            item["name"] = json!(record.title);
+            item["mime"] = json!(record.mime);
+            item["bytes"] = json!(record.byte_size);
+        }
     }
     item
 }
 
-fn full(data: &UserData, record: &Record) -> Value {
+fn full(data: &UserData, record: &Record, local: bool) -> Value {
     let mut item = meta(record);
     match record.kind {
         Kind::Summary | Kind::Note => item["text"] = json!(record.content),
@@ -268,6 +284,25 @@ fn full(data: &UserData, record: &Record) -> Value {
             item["look_with"] = json!(format!("image_view with image_ids [{}]", record.id));
         }
         Kind::Artifact => item["read_with"] = json!(format!("artifact_view with id {}", record.id)),
+        Kind::Audio | Kind::Video => {
+            item["heard"] = match record.heard.as_deref() {
+                Some("ready") => json!(record.content),
+                Some("failed") => json!("It couldn't be listened to."),
+                _ => json!("It hasn't been listened to yet."),
+            };
+            if local {
+                item["path"] = json!(super::file_path(data, record).map(|p| p.to_string_lossy().into_owned()));
+            }
+        }
+        Kind::Package => {
+            let inside: Vec<&str> = record.content.lines().skip(1).collect();
+            item["contents"] = if inside.is_empty() { json!("Its contents can't be listed here.") } else { json!(inside) };
+            if local {
+                item["path"] = json!(super::file_path(data, record).map(|p| p.to_string_lossy().into_owned()));
+            }
+        }
+        Kind::File if local => item["path"] = json!(super::file_path(data, record).map(|p| p.to_string_lossy().into_owned())),
+        Kind::File => {}
     }
     item
 }
@@ -339,6 +374,8 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                             if h.kind == Kind::Artifact.as_str() {
                                 item["title"] = json!(h.title);
                                 item["read_with"] = json!(format!("artifact_view with id {}", h.id));
+                            } else if h.title.is_some() {
+                                item["name"] = json!(h.title);
                             }
                             item
                         })
@@ -393,7 +430,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
             let mut missing = Vec::new();
             for id in ids.iter().take(MAX_READ) {
                 match super::get(&conn, &viewer, id) {
-                    Ok(Some(record)) => found.push(full(ctx.data, &record)),
+                    Ok(Some(record)) => found.push(full(ctx.data, &record, ctx.caller.session().is_some())),
                     _ => missing.push(id.clone()),
                 }
             }
@@ -416,7 +453,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
             match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| super::update_note(&c, &viewer, id, content, now).map_err(|e| e.to_string())) {
                 Ok(record) => {
                     changed(ctx);
-                    ok(json!({ "updated": full(ctx.data, &record) }))
+                    ok(json!({ "updated": full(ctx.data, &record, ctx.caller.session().is_some()) }))
                 }
                 Err(e) => fail(e),
             }

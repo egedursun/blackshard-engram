@@ -30,11 +30,18 @@ const MEMORY_WAIT: Duration = Duration::from_secs(20);
 #[derive(Clone)]
 pub struct ClientKey(pub String);
 
+#[derive(Clone, Copy)]
+pub struct Local(pub bool);
+
+pub const ARCHIVE_URI: &str = "blackshard://archive/";
+pub const ARTIFACT_URI: &str = "blackshard://artifact/";
+
 #[derive(Clone)]
 pub struct PersonaServer {
     app: AppHandle,
     owner: String,
     stats: Arc<Stats>,
+    unclaimed: Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<String>>>>,
 }
 
 struct Scope {
@@ -54,11 +61,145 @@ pub fn visible(tool: &Tool) -> bool {
 
 impl PersonaServer {
     pub(super) fn new(app: AppHandle, owner: String, stats: Arc<Stats>) -> Self {
-        Self { app, owner, stats }
+        Self { app, owner, stats, unclaimed: Arc::default() }
     }
 
     fn client_key(context: &RequestContext<RoleServer>) -> Option<String> {
         context.extensions.get::<http::request::Parts>().and_then(|p| p.extensions.get::<ClientKey>()).map(|k| k.0.clone())
+    }
+
+    fn local(context: &RequestContext<RoleServer>) -> bool {
+        context.extensions.get::<http::request::Parts>().and_then(|p| p.extensions.get::<Local>()).is_some_and(|l| l.0)
+    }
+
+    fn known_speaker(s: &Scope, key: Option<&str>) -> Result<Option<String>, ErrorData> {
+        match key {
+            Some(id) => store::key_speaker(&*s.data.conn().map_err(internal)?, id).map_err(internal),
+            None => Ok(None),
+        }
+    }
+
+    fn viewer(s: &Scope, context: &RequestContext<RoleServer>) -> Result<crate::agent::Viewer, ErrorData> {
+        let speaker = Self::known_speaker(s, Self::client_key(context).as_deref())?;
+        Ok(crate::agent::Viewer { session: None, speaker, present: false, replies: false })
+    }
+
+    async fn send_file(&self, s: &Scope, context: &RequestContext<RoleServer>, args: &Value) -> CallToolResult {
+        use base64::Engine as _;
+        let fail = |m: String| CallToolResult::error(vec![Content::text(m)]);
+        let text = |k: &str| args.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
+        let (name, bytes) = match (text("path"), text("data")) {
+            (Some(_), Some(_)) => return fail("Give either path or data, not both.".into()),
+            (Some(raw), None) => {
+                if !Self::local(context) {
+                    return fail("A path works only when you are connected from this computer; send the file's bytes as base64 in data, with name.".into());
+                }
+                let path = crate::tools::computer::expand(&raw, &dirs::home_dir().unwrap_or_default());
+                if !path.is_file() {
+                    return fail(format!("There is no file at {}.", path.display()));
+                }
+                if std::fs::metadata(&path).map(|m| m.len() as usize > crate::chat::MAX_MEDIA_BYTES).unwrap_or(false) {
+                    return fail(crate::t!("core.chat.media_too_large", mb = crate::chat::MAX_MEDIA_BYTES / (1024 * 1024)));
+                }
+                match tokio::fs::read(&path).await {
+                    Ok(bytes) => (text("name").unwrap_or_else(|| path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()), bytes),
+                    Err(e) => return fail(format!("{} couldn't be read: {e}", path.display())),
+                }
+            }
+            (None, Some(data)) => {
+                let Some(name) = text("name") else { return fail("name is required with data: the file name with its extension.".into()) };
+                let payload = data.split_once("base64,").map(|(_, p)| p).unwrap_or(&data);
+                match base64::engine::general_purpose::STANDARD.decode(payload.trim()) {
+                    Ok(bytes) => (name, bytes),
+                    Err(_) => return fail("data must be the file's bytes as base64.".into()),
+                }
+            }
+            (None, None) => return fail("Give path (a file on this computer) or data (base64) with name.".into()),
+        };
+        let speaker = match Self::known_speaker(s, Self::client_key(context).as_deref()) {
+            Ok(v) => v,
+            Err(e) => return fail(e.message.to_string()),
+        };
+        let speaker_now = speaker.clone();
+        let owner = crate::agent::Owner { source: crate::agent::Source::Mcp, session: None, speaker };
+        let item = crate::chat::sent::Incoming { name, mime: text("mime").unwrap_or_default(), bytes };
+        match crate::chat::sent::receive(&self.app, &s.data, owner, vec![item], String::new()).await {
+            Ok(received) => {
+                if let (Some(key), None) = (Self::client_key(context), &speaker_now) {
+                    crate::state::lock(&self.unclaimed).entry(key).or_default().extend(received.kept.iter().map(|a| a.id.clone()));
+                }
+                let kept: Vec<String> = received.kept.iter().map(|a| format!("{} {} ({})", a.kind, a.id, a.name)).collect();
+                let mut blocks = vec![Content::text(format!("Kept in their archive and memory: {}.\n\n{}", kept.join(", "), received.text.trim()))];
+                for path in &received.images {
+                    if let Ok(jpeg) = std::fs::read(path) {
+                        blocks.push(Content::image(base64::engine::general_purpose::STANDARD.encode(&jpeg), "image/jpeg"));
+                    }
+                }
+                CallToolResult::success(blocks)
+            }
+            Err(e) => fail(e.to_string()),
+        }
+    }
+
+    fn shares(data: &UserData, record: &crate::agent::Record) -> bool {
+        use crate::tools::registry;
+        registry::enabled(data, registry::DOCUMENTS)
+            && match record.kind {
+                crate::agent::Kind::Document => registry::documents_enabled(data),
+                crate::agent::Kind::Image => registry::images_enabled(data),
+                _ => true,
+            }
+    }
+
+    fn archive_resources(s: &Scope, viewer: &crate::agent::Viewer) -> Result<Vec<Resource>, ErrorData> {
+        let records: Vec<crate::agent::Record> = crate::agent::all(&*s.data.conn().map_err(internal)?, &crate::agent::Kind::FILES).map_err(internal)?;
+        let mut out = Vec::new();
+        for r in records.into_iter().filter(|r| viewer.sees(r) && Self::shares(&s.data, r)) {
+            let size = crate::agent::original_path(&s.data, &r).and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len());
+            let mut resource = Resource::new(format!("{ARCHIVE_URI}{}", r.id), r.title.clone().unwrap_or_else(|| r.id.clone())).with_mime_type(sent_mime(&r)).with_description(format!("{} sent {}", r.kind.as_str(), crate::chat::iso_day(r.created_at)));
+            if let Some(size) = size {
+                resource = resource.with_size(size);
+            }
+            out.push(resource);
+        }
+        let made = if crate::tools::registry::artifacts_enabled(&s.data) { crate::agent::artifacts::list(&*s.data.conn().map_err(internal)?, Some(viewer), &crate::agent::artifacts::Filter::default()).map_err(internal)?.0 } else { Vec::new() };
+        for a in made {
+            out.push(Resource::new(format!("{ARTIFACT_URI}{}", a.id), a.title.clone()).with_mime_type(artifact_mime(&a)).with_description(format!("{} written {}", a.kind, crate::chat::iso_day(a.updated_at))));
+        }
+        Ok(out)
+    }
+
+    async fn read_archive(s: &Scope, viewer: &crate::agent::Viewer, uri: &str) -> Result<Option<ResourceContents>, ErrorData> {
+        use base64::Engine as _;
+        if let Some(id) = uri.strip_prefix(ARCHIVE_URI) {
+            let record = crate::agent::get(&*s.data.conn().map_err(internal)?, viewer, id).map_err(internal)?;
+            let Some(record) = record.filter(|r| r.kind.has_file() && Self::shares(&s.data, r)) else { return Ok(None) };
+            let path = crate::agent::original_path(&s.data, &record).ok_or_else(|| internal("missing file"))?;
+            let mime = sent_mime(&record);
+            let uri = uri.to_string();
+            let contents = tauri::async_runtime::spawn_blocking(move || -> std::io::Result<ResourceContents> {
+                let bytes = std::fs::read(&path)?;
+                Ok(match String::from_utf8(bytes) {
+                    Ok(text) if is_text(&mime) => ResourceContents::text(text, &uri).with_mime_type(mime),
+                    Ok(text) => ResourceContents::blob(base64::engine::general_purpose::STANDARD.encode(text.as_bytes()), &uri).with_mime_type(mime),
+                    Err(e) => ResourceContents::blob(base64::engine::general_purpose::STANDARD.encode(e.as_bytes()), &uri).with_mime_type(mime),
+                })
+            })
+            .await
+            .map_err(internal)?
+            .map_err(internal)?;
+            return Ok(Some(contents));
+        }
+        if let Some(id) = uri.strip_prefix(ARTIFACT_URI) {
+            if !crate::tools::registry::artifacts_enabled(&s.data) {
+                return Ok(None);
+            }
+            let conn = s.data.conn().map_err(internal)?;
+            let Some(artifact) = crate::agent::artifacts::get(&conn, viewer, id).map_err(internal)? else { return Ok(None) };
+            let content = crate::agent::artifacts::content(&conn, &artifact.id, None).map_err(internal)?;
+            return Ok(Some(ResourceContents::text(content, uri).with_mime_type(artifact_mime(&artifact))));
+        }
+        Ok(None)
     }
 
     fn data_tools(&self, data: &Arc<UserData>) -> Vec<Tool> {
@@ -171,6 +312,10 @@ impl ServerHandler for PersonaServer {
             return Ok(CallToolResult::success(vec![Content::text(text)]).into());
         }
         let s = self.scope()?;
+        if name == crate::tools::documents::FILE_SEND && self.data_tools(&s.data).iter().any(|t| t.name == name) {
+            let arguments = Value::Object(request.arguments.unwrap_or_default());
+            return Ok(self.send_file(&s, &context, &arguments).await.into());
+        }
         if self.data_tools(&s.data).iter().any(|t| t.name == name) {
             let arguments = Value::Object(request.arguments.unwrap_or_default());
             let hub = self.app.state::<AppState>().tools.clone();
@@ -184,6 +329,13 @@ impl ServerHandler for PersonaServer {
             if let (Some(id), true) = (&key, cell.get() != known) {
                 store::set_key_speaker(&*s.data.conn().map_err(internal)?, id, cell.get().as_deref()).map_err(internal)?;
                 let _ = self.app.emit(super::STATUS_EVENT, ());
+                let waiting = crate::state::lock(&self.unclaimed).remove(id).unwrap_or_default();
+                if let Some(name) = cell.get() {
+                    if crate::agent::claim(&*s.data.conn().map_err(internal)?, &waiting, &name).map_err(internal)? > 0 {
+                        self.app.state::<AppState>().search.agent_changed();
+                        let _ = self.app.emit(crate::agent::CHANGED_EVENT, ());
+                    }
+                }
             }
             return Ok(result.into());
         }
@@ -218,16 +370,18 @@ impl ServerHandler for PersonaServer {
         Ok(result.into())
     }
 
-    async fn list_resources(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListResourcesResult, ErrorData> {
+    async fn list_resources(&self, _request: Option<PaginatedRequestParams>, context: RequestContext<RoleServer>) -> Result<ListResourcesResult, ErrorData> {
         let s = self.scope()?;
         let name = &s.persona.name;
-        Ok(ListResourcesResult::with_all_items(vec![
+        let mut resources = vec![
             Resource::new(PERSONA_URI, PROMPT).with_title(crate::t!("ai.mcp.resource_persona", name = name)).with_mime_type("text/markdown"),
             Resource::new(PROFILE_URI, "profile").with_title(crate::t!("ai.mcp.resource_profile", name = name)).with_mime_type("application/json"),
-        ]))
+        ];
+        resources.extend(Self::archive_resources(&s, &Self::viewer(&s, &context)?)?);
+        Ok(ListResourcesResult::with_all_items(resources))
     }
 
-    async fn read_resource(&self, request: ReadResourceRequestParams, _context: RequestContext<RoleServer>) -> Result<ReadResourceResponse, ErrorData> {
+    async fn read_resource(&self, request: ReadResourceRequestParams, context: RequestContext<RoleServer>) -> Result<ReadResourceResponse, ErrorData> {
         let uri = request.uri.to_string();
         let contents = match uri.as_str() {
             PERSONA_URI => {
@@ -238,9 +392,40 @@ impl ServerHandler for PersonaServer {
                 let s = self.scope()?;
                 ResourceContents::text(serde_json::to_string_pretty(&self.profile(&s)).unwrap_or_default(), PROFILE_URI).with_mime_type("application/json")
             }
-            _ => return Err(ErrorData::resource_not_found(crate::t!("core.serve.unknown_resource", uri = uri), None)),
+            _ => {
+                let s = self.scope()?;
+                let _activity = Activity::begin(&self.stats, &self.app);
+                match Self::read_archive(&s, &Self::viewer(&s, &context)?, &uri).await? {
+                    Some(contents) => contents,
+                    None => return Err(ErrorData::resource_not_found(crate::t!("core.serve.unknown_resource", uri = uri), None)),
+                }
+            }
         };
         Ok(ReadResourceResult::new(vec![contents]).into())
+    }
+}
+
+fn is_text(mime: &str) -> bool {
+    mime.starts_with("text/") || ["application/json", "application/xml", "image/svg+xml", "application/javascript", "application/x-sh"].contains(&mime)
+}
+
+fn sent_mime(r: &crate::agent::Record) -> String {
+    if r.kind == crate::agent::Kind::Document && r.original_name.is_none() {
+        return "text/plain".into();
+    }
+    match r.mime.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
+        Some(m) => m.to_string(),
+        None => crate::chat::files::mime_of(r.title.as_deref().unwrap_or("")).into(),
+    }
+}
+
+fn artifact_mime(a: &crate::agent::artifacts::Artifact) -> &'static str {
+    match crate::agent::artifacts::extension(a) {
+        "md" => "text/markdown",
+        "html" => "text/html",
+        "svg" => "image/svg+xml",
+        "json" => "application/json",
+        _ => "text/plain",
     }
 }
 

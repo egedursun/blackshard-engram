@@ -84,14 +84,14 @@ export const account: Messages["account"] = {
   },
   memory: {
     title: "Agent memory",
-    description: "What your digital clone remembers after the Engram: summaries of its conversations, memories it saved and documents and images shown in chats. Click a record to read it in full, correct it or make it forget.",
+    description: "What your digital clone remembers after the Engram: summaries of its conversations, memories it saved, and the documents, images, recordings, videos and other files sent to it. Click a record to read it in full, correct it or make it forget.",
     use: "Use memory",
     useOn: "On: it remembers these records while talking and adds new ones.",
     useOff: "Off: records stay but nothing is used or added.",
     search: "Search memory",
     filter: "Type",
-    filters: { all: "All records", summary: "Chat summaries", note: "Saved memories", document: "Documents", image: "Images" },
-    kinds: { summary: "Chat summary", note: "Saved memory", document: "Document", image: "Image" },
+    filters: { all: "All records", summary: "Chat summaries", note: "Saved memories", document: "Documents", image: "Images", audio: "Recordings", video: "Videos", package: "Packages", file: "Other files" },
+    kinds: { summary: "Chat summary", note: "Saved memory", document: "Document", image: "Image", audio: "Recording", video: "Video", package: "Package", file: "File" },
     with: (name: string) => `with ${name}`,
     untitled: "Untitled",
     forget: "Forget",
@@ -111,15 +111,16 @@ export const account: Messages["account"] = {
     title: "Delete data",
     description: "Delete what your digital clone gathered after the Engram, by type or all at once. Your Engram, settings and connections are never deleted.",
     rows: {
-      memory: { title: "Agent memory", note: "Chat summaries, saved memories and the documents and images shown. Chats stay." },
-      chats: { title: "Chats", note: "Every conversation, its messages and read-aloud recordings; their summaries go too." },
-      artifacts: { title: "Artifacts", note: "Letters, documents and code it wrote for you, with their version history." },
+      memory: { title: "Agent memory", note: "Chat summaries and saved memories. Chats and the files in the Archive stay." },
+      sent: { title: "Sent", note: "The documents, images, recordings, videos, packages and other files under Sent in the Archive, with what was heard in them." },
+      chats: { title: "Chats", note: "Every conversation, its messages and read-aloud recordings; their summaries go too. The files in the Archive stay." },
+      artifacts: { title: "Artifacts", note: "Letters, documents, code and drawings it wrote for you, with their version history; what's under Made in the Archive." },
       tasks: { title: "Tasks", note: "Promises it made and work it keeps up, with their notes." },
       triggers: { title: "Triggers", note: "Work that starts on its own and its history; web addresses stop working." },
       all: { title: "Everything except the Engram", note: "Deletes all of the above and the reaching-out history at once." },
     },
-    count: (scope: "memory" | "chats" | "artifacts" | "tasks" | "triggers", n: number): string => {
-      const word = { memory: ["record", "records"], chats: ["chat", "chats"], artifacts: ["artifact", "artifacts"], tasks: ["task", "tasks"], triggers: ["trigger", "triggers"] }[scope];
+    count: (scope: "memory" | "sent" | "chats" | "artifacts" | "tasks" | "triggers", n: number): string => {
+      const word = { memory: ["record", "records"], sent: ["file", "files"], chats: ["chat", "chats"], artifacts: ["artifact", "artifacts"], tasks: ["task", "tasks"], triggers: ["trigger", "triggers"] }[scope];
       return `${n} ${n === 1 ? word[0] : word[1]}`;
     },
     delete: "Delete",
@@ -127,15 +128,17 @@ export const account: Messages["account"] = {
     removes: "Deleted",
     keeps: "Kept",
     lists: {
-      memory: { removes: ["Chat summaries", "Memories it saved", "Documents and images shown"], keeps: ["Chats and their messages", "Artifacts, tasks and triggers", "The Engram"] },
-      chats: { removes: ["Every chat and its messages", "Read-aloud recordings", "Chat summaries and the documents and images shown in them"], keeps: ["Memories it saved itself", "Artifacts, tasks and triggers", "The Engram"] },
+      memory: { removes: ["Chat summaries", "Memories it saved"], keeps: ["Chats and their messages", "The files in the archive", "Artifacts, tasks and triggers", "The Engram"] },
+      sent: { removes: ["Everything under Sent in the archive", "What was heard in recordings"], keeps: ["Chats; file names still show but can't be opened", "Chat summaries and memories it saved", "Artifacts", "The Engram"] },
+      chats: { removes: ["Every chat and its messages", "Read-aloud recordings", "Chat summaries"], keeps: ["Memories it saved itself", "The files in the archive", "Artifacts, tasks and triggers", "The Engram"] },
       artifacts: { removes: ["Every artifact and its version history"], keeps: ["Chats and memory", "The Engram"] },
       tasks: { removes: ["Every task and its notes"], keeps: ["Chats, memory and triggers", "The Engram"] },
       triggers: { removes: ["Every trigger and its history", "Web addresses stop working"], keeps: ["The triggers' conversations", "The Engram"] },
-      all: { removes: ["All of the agent memory", "Every chat", "Artifacts, tasks and triggers", "Reaching-out history"], keeps: ["The Engram: your memories, experiences, writings, photos, voice and face", "Settings and connections"] },
+      all: { removes: ["All of the agent memory", "Every file in the archive", "Every chat", "Artifacts, tasks and triggers", "Reaching-out history"], keeps: ["The Engram: your memories, experiences, writings, photos, voice and face", "Settings and connections"] },
     },
     confirm: {
-      memory: { title: "Delete the agent memory?", body: (s: import("@/lib/api").DataStats) => `${(s.summaries ?? 0) + (s.notes ?? 0) + (s.documents ?? 0) + (s.images ?? 0)} records will be deleted for good. This can't be undone.`, action: "Delete memory" },
+      memory: { title: "Delete the agent memory?", body: (s: import("@/lib/api").DataStats) => `${(s.summaries ?? 0) + (s.notes ?? 0)} records will be deleted for good. This can't be undone.`, action: "Delete memory" },
+      sent: { title: "Delete the sent files?", body: (s: import("@/lib/api").DataStats) => `${s.documents + s.images + s.audio + s.videos + s.packages + s.files} files will be deleted for good. This can't be undone.`, action: "Delete files" },
       chats: { title: "Delete every chat?", body: (s: import("@/lib/api").DataStats) => `${s.sessions ?? 0} chats and ${s.messages ?? 0} messages will be deleted for good. This can't be undone.`, action: "Delete chats" },
       artifacts: { title: "Delete every artifact?", body: (s: import("@/lib/api").DataStats) => `${s.artifacts ?? 0} artifacts will be deleted for good with their version history. This can't be undone.`, action: "Delete artifacts" },
       tasks: { title: "Delete every task?", body: (s: import("@/lib/api").DataStats) => `${s.tasks ?? 0} tasks will be deleted for good with their notes. This can't be undone.`, action: "Delete tasks" },

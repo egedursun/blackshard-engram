@@ -21,8 +21,8 @@ export function useExclusive(ref: React.RefObject<HTMLMediaElement | null>) {
   return (el: HTMLMediaElement) => window.dispatchEvent(new CustomEvent(PLAYING, { detail: el }));
 }
 
-export function AudioPlayer({ item, className }: { item: MediaItem; className?: string }) {
-  const ref = useRef<HTMLAudioElement>(null);
+export function AudioPlayer({ item, className, mediaRef, onTime, onFailed }: { item: Pick<MediaItem, "path">; className?: string; mediaRef?: React.MutableRefObject<HTMLMediaElement | null>; onTime?: (seconds: number) => void; onFailed?: () => void }) {
+  const ref = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -42,18 +42,27 @@ export function AudioPlayer({ item, className }: { item: MediaItem; className?: 
     <div className={cn("flex items-center gap-3 rounded-xl bg-background/50 px-3 py-2 ring-1 ring-inset ring-border/70", className)}>
       {src && (
         <audio
-          ref={ref}
+          ref={(el) => {
+            ref.current = el;
+            if (mediaRef) mediaRef.current = el;
+          }}
           src={src}
           preload="metadata"
           onLoadedMetadata={(e) => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
-          onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
+          onTimeUpdate={(e) => {
+            setCurrent(e.currentTarget.currentTime);
+            onTime?.(e.currentTarget.currentTime);
+          }}
           onPlay={(e) => {
             setPlaying(true);
             announce(e.currentTarget);
           }}
           onPause={() => setPlaying(false)}
           onEnded={() => setPlaying(false)}
-          onError={() => setFailed(true)}
+          onError={() => {
+            setFailed(true);
+            onFailed?.();
+          }}
         />
       )}
       <button

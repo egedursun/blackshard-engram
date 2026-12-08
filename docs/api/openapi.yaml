@@ -38,6 +38,8 @@ tags:
     description: Chat sessions with the digital clone, providers, connections and settings.
   - name: Artifacts
     description: "Pieces the digital clone writes beside the chat: versions, direct edits, restore, delete and export."
+  - name: Archive
+    description: "Everything sent to the digital clone and everything it made: listing with search, filters, sorting and paging, file text, saving a copy and showing the file."
   - name: Automation
     description: Tasks the digital clone keeps across conversations, triggers that start conversations by time or event, helpers working in parallel, tool approvals and computer access.
   - name: Tools
@@ -4367,6 +4369,161 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/archive_item":
+    post:
+      tags:
+        - Archive
+      operationId: archive_item
+      summary: Archive item
+      x-client-method: api.archiveItem
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ArchiveItem"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/archive_list":
+    post:
+      tags:
+        - Archive
+      operationId: archive_list
+      summary: Archive list
+      x-client-method: api.archiveList
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                query:
+                  $ref: "#/components/schemas/ArchiveQuery"
+              required:
+                - query
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ArchivePage"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/archive_reveal":
+    post:
+      tags:
+        - Archive
+      operationId: archive_reveal
+      summary: Archive reveal
+      x-client-method: api.archiveReveal
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/archive_save_copy":
+    post:
+      tags:
+        - Archive
+      operationId: archive_save_copy
+      summary: Archive save copy
+      x-client-method: api.archiveSaveCopy
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/archive_text":
+    post:
+      tags:
+        - Archive
+      operationId: archive_text
+      summary: Archive text
+      x-client-method: api.archiveText
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/agent_memory_edit":
     post:
       tags:
@@ -4703,11 +4860,12 @@ paths:
                   type: string
                   enum:
                     - memory
+                    - sent
+                    - all
                     - chats
                     - artifacts
                     - tasks
                     - triggers
-                    - all
               required:
                 - scope
       responses:
@@ -7156,6 +7314,21 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "chat://sessions":
+    post:
+      tags:
+        - Chat
+      operationId: event_chat_sessions
+      summary: Chat sessions
+      x-client-method: api.onChatSessions
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: "null"
+      responses:
+        "200":
+          description: Events need no response.
   "computer://frame":
     post:
       tags:
@@ -7538,10 +7711,14 @@ components:
         kind:
           type: string
           enum:
+            - video
+            - audio
             - document
             - summary
             - note
             - image
+            - package
+            - file
         sessionId:
           type:
             - string
@@ -7580,6 +7757,18 @@ components:
           type: number
         updatedAt:
           type: number
+        heard:
+          type:
+            - string
+            - "null"
+          enum:
+            - pending
+            - ready
+            - failed
+        durationMs:
+          type:
+            - number
+            - "null"
       required:
         - id
         - kind
@@ -7983,6 +8172,241 @@ components:
         - defaultUrl
         - example
         - local
+    ArchiveItem:
+      type: object
+      properties:
+        id:
+          type: string
+        side:
+          type: string
+          enum:
+            - sent
+            - made
+        category:
+          type: string
+          enum:
+            - audio
+            - code
+            - documents
+            - images
+            - videos
+            - packages
+            - other
+            - writings
+        kind:
+          type: string
+          enum:
+            - video
+            - audio
+            - code
+            - document
+            - image
+            - package
+            - file
+            - html
+            - svg
+        title:
+          type: string
+        mime:
+          type:
+            - string
+            - "null"
+        bytes:
+          type: number
+        chars:
+          type: number
+        durationMs:
+          type:
+            - number
+            - "null"
+        heard:
+          type:
+            - string
+            - "null"
+          enum:
+            - pending
+            - ready
+            - failed
+        speaker:
+          type:
+            - string
+            - "null"
+        source:
+          type: string
+        sessionId:
+          type:
+            - string
+            - "null"
+        sessionTitle:
+          type:
+            - string
+            - "null"
+        path:
+          type:
+            - string
+            - "null"
+        language:
+          type:
+            - string
+            - "null"
+        version:
+          type:
+            - number
+            - "null"
+        lines:
+          type:
+            - number
+            - "null"
+        files:
+          type:
+            - number
+            - "null"
+        excerpt:
+          type:
+            - string
+            - "null"
+        svg:
+          type:
+            - string
+            - "null"
+        thumb:
+          type:
+            - string
+            - "null"
+        textOnly:
+          type: boolean
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+      required:
+        - id
+        - side
+        - category
+        - kind
+        - title
+        - mime
+        - bytes
+        - chars
+        - durationMs
+        - heard
+        - speaker
+        - source
+        - sessionId
+        - sessionTitle
+        - path
+        - language
+        - version
+        - lines
+        - files
+        - excerpt
+        - svg
+        - thumb
+        - textOnly
+        - createdAt
+        - updatedAt
+    ArchivePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArchiveItem"
+        total:
+          type: number
+        offset:
+          type: number
+        counts:
+          type: object
+          properties:
+            sent:
+              type: object
+              additionalProperties:
+                type: number
+            made:
+              type: object
+              additionalProperties:
+                type: number
+            shown:
+              type: object
+              additionalProperties:
+                type: number
+          required:
+            - sent
+            - made
+            - shown
+        speakers:
+          type: array
+          items:
+            type: string
+        sources:
+          type: array
+          items:
+            type: string
+        listening:
+          type: number
+      required:
+        - items
+        - total
+        - offset
+        - counts
+        - speakers
+        - sources
+        - listening
+    ArchiveQuery:
+      type: object
+      properties:
+        side:
+          type: string
+          enum:
+            - sent
+            - made
+        category:
+          type: string
+          enum:
+            - audio
+            - code
+            - all
+            - documents
+            - images
+            - videos
+            - packages
+            - other
+            - writings
+        query:
+          type: string
+        sort:
+          type: string
+          enum:
+            - newest
+            - oldest
+            - updated
+            - name
+            - largest
+        speaker:
+          type:
+            - string
+            - "null"
+        unnamed:
+          type: boolean
+        source:
+          type:
+            - string
+            - "null"
+        offset:
+          type: number
+        limit:
+          type: number
+      required:
+        - side
+        - category
+        - query
+        - sort
+        - speaker
+        - unnamed
+        - source
+        - offset
+        - limit
     Artifact:
       type: object
       properties:
@@ -8250,6 +8674,10 @@ components:
           type: number
         photos:
           type: number
+        videos:
+          type: number
+        audios:
+          type: number
         people:
           type: number
         anecdotes:
@@ -8270,6 +8698,8 @@ components:
         - writingWords
         - memories
         - photos
+        - videos
+        - audios
         - people
         - anecdotes
         - voice
@@ -8288,8 +8718,12 @@ components:
         kind:
           type: string
           enum:
+            - video
+            - audio
             - document
             - image
+            - package
+            - file
         name:
           type: string
         chars:
@@ -8317,8 +8751,12 @@ components:
         kind:
           type: string
           enum:
+            - video
+            - audio
             - document
             - image
+            - package
+            - file
         name:
           type: string
         chars:
@@ -8515,8 +8953,8 @@ components:
         status:
           type: string
           enum:
-            - cancelled
             - pending
+            - cancelled
             - answered
       required:
         - id
@@ -8826,6 +9264,14 @@ components:
           type: number
         images:
           type: number
+        audio:
+          type: number
+        videos:
+          type: number
+        packages:
+          type: number
+        files:
+          type: number
         sessions:
           type: number
         messages:
@@ -8841,6 +9287,10 @@ components:
         - notes
         - documents
         - images
+        - audio
+        - videos
+        - packages
+        - files
         - sessions
         - messages
         - artifacts
@@ -9086,9 +9536,9 @@ components:
           type: string
           enum:
             - ready
+            - failed
             - queued
             - processing
-            - failed
         stage:
           type:
             - string
@@ -10003,9 +10453,9 @@ components:
         phase:
           type: string
           enum:
-            - idle
             - ready
             - failed
+            - idle
             - unsupported
             - installing
             - embedding
@@ -10161,6 +10611,20 @@ components:
           type:
             - string
             - "null"
+        lastReasons:
+          type: array
+          items:
+            type: object
+            properties:
+              person:
+                type:
+                  - string
+                  - "null"
+              reason:
+                type: string
+            required:
+              - person
+              - reason
         checks:
           type: number
         reached:
@@ -10178,6 +10642,7 @@ components:
         - lastAt
         - lastOutcome
         - lastError
+        - lastReasons
         - checks
         - reached
         - running
@@ -10362,9 +10827,9 @@ components:
         phase:
           type: string
           enum:
-            - idle
             - ready
             - failed
+            - idle
             - unsupported
             - installing
             - starting
@@ -10828,10 +11293,10 @@ components:
         state:
           type: string
           enum:
+            - ready
             - error
             - idle
             - connecting
-            - ready
             - auth
             - authorizing
         error:

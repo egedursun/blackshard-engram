@@ -495,6 +495,7 @@ impl Hub {
             Owner::System | Owner::Tasks | Owner::Triggers | Owner::Audio => caller.session().is_some(),
             Owner::Screen | Owner::Agents => matches!(caller, Caller::Chat(_)),
             Owner::Artifacts => !matches!(caller, Caller::Api(_)),
+            Owner::Documents if exposed.original == documents::FILE_SEND => matches!(caller, Caller::Mcp(_)),
             _ => true,
         }
     }
@@ -911,6 +912,8 @@ mod tests {
         assert!(chat.contains(&"listen_audio".to_string()) && helper.contains(&"listen_audio".to_string()), "every conversation in the app can listen");
         assert!(!api.contains(&"listen_audio".to_string()) && !mcp.contains(&"listen_audio".to_string()), "outside callers can't point at files on this computer");
         assert!(!hub.data_catalog(&data).iter().any(|t| t.name == "listen_audio"), "the external MCP server never offers it");
+        assert!(mcp.contains(&"file_send".to_string()) && hub.data_catalog(&data).iter().any(|t| t.name == "file_send"), "an MCP client hands files over the way a chat attaches them");
+        assert!([&chat, &helper, &api].iter().all(|c| !c.contains(&"file_send".to_string())), "in the app and the API files come as attachments");
         let refused = hub.call(&data, &Caller::Api(crate::agent::SpeakerCell::new(None, false)), "listen_audio", serde_json::json!({ "path": "/etc/hosts" })).await;
         assert_eq!(refused.is_error, Some(true));
         let refused = hub.call(&data, &Caller::Mcp(crate::agent::SpeakerCell::new(None, false)), "reach_out", serde_json::json!({ "message": "selam" })).await;
@@ -928,6 +931,10 @@ mod tests {
         let in_api = prompt_for(Caller::Api(crate::agent::SpeakerCell::new(None, false)));
         assert!(in_api.contains("`stay_silent`") && !in_api.contains("`ask_user`") && !in_api.contains("listen_audio"));
         assert!(in_chat.contains("`proactive_update`") && !in_api.contains("proactive_update") && !in_api.contains("reach_out") && !in_chat.contains("reach_out"));
+        assert!(!in_chat.contains("file_send") && !in_api.contains("file_send"));
+        for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_instructions(&data, &persona, &settings, true).unwrap()] {
+            assert!(text.contains("`file_send`") && text.contains("blackshard://archive/"), "MCP clients are told how to hand over files and read them back");
+        }
         for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_instructions(&data, &persona, &settings, true).unwrap(), crate::chat::render_mcp_persona(&data, &persona, &settings).unwrap()] {
             assert!(["stay_silent", "ask_user", "shell_run", "trigger_create", "reach_out", "proactive_update", "listen_audio"].iter().all(|tool| !text.contains(tool)), "MCP clients only get what they can call");
         }
@@ -1023,8 +1030,8 @@ mod tests {
         std::fs::write(&prompt_path, &prompt).unwrap();
         let doc_q = "Gönderdiğim raporda balon turu saat kaçta kalkıyor ve bileti ne kadar?";
         let web_q = "İstanbul'daki 15 Temmuz Şehitler Köprüsü kaç metre uzunluğunda? İnternete bakıp söyler misin?";
-        let doc_input = || crate::chat::compose(doc_q, std::slice::from_ref(&attachment), true).unwrap();
-        let web_input = || crate::chat::compose(web_q, &[], true).unwrap();
+        let doc_input = || crate::chat::compose(doc_q, std::slice::from_ref(&attachment), true, true).unwrap();
+        let web_input = || crate::chat::compose(web_q, &[], true, true).unwrap();
         let mut failures: Vec<String> = Vec::new();
         let mut check = |label: &str, tools: &[String], text: &str, prefix: &str, needles: &[&str]| {
             if !tools.iter().any(|t| t.contains(prefix)) {

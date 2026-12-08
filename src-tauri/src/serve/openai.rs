@@ -8,6 +8,7 @@ pub const MAX_MESSAGE_CHARS: usize = 100_000;
 pub const MAX_IMAGES: usize = 10;
 pub const MAX_IMAGE_BYTES: usize = 25 * 1024 * 1024;
 pub const AUDIO_FORMATS: [&str; 8] = ["wav", "mp3", "m4a", "aac", "flac", "ogg", "opus", "webm"];
+pub const MAX_FILES: usize = 10;
 const STREAM_AFTER_CHARS: usize = 160;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -41,6 +42,21 @@ impl RequestError {
 #[derive(Debug, Clone)]
 pub struct Image {
     pub bytes: Vec<u8>,
+    pub mime: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct File {
+    pub name: String,
+    pub mime: String,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct Sent {
+    images: Vec<Image>,
+    audios: Vec<Audio>,
+    files: Vec<File>,
 }
 
 #[derive(Debug, Clone)]
@@ -65,6 +81,7 @@ pub struct Parsed {
     pub text: String,
     pub images: Vec<Image>,
     pub audios: Vec<Audio>,
+    pub files: Vec<File>,
     pub history: Vec<(String, String)>,
     pub user: Option<String>,
 }
@@ -96,7 +113,7 @@ fn decode_image(url: &str) -> Result<Image, RequestError> {
         return Err(RequestError::invalid("image_too_large", crate::t!("core.serve.image_too_large")));
     }
     let bytes = base64::engine::general_purpose::STANDARD.decode(payload.trim()).map_err(|_| RequestError::invalid("invalid_image_url", crate::t!("core.serve.image_unreadable")))?;
-    Ok(Image { bytes })
+    Ok(Image { bytes, mime: mime.to_string() })
 }
 
 fn content_images(content: &Value) -> Result<Vec<Image>, RequestError> {
@@ -127,6 +144,32 @@ fn content_audios(content: &Value) -> Result<Vec<Audio>, RequestError> {
             Ok(Audio { bytes, format })
         })
         .collect()
+}
+
+fn content_files(content: &Value) -> Result<Vec<File>, RequestError> {
+    let Value::Array(parts) = content else { return Ok(Vec::new()) };
+    parts
+        .iter()
+        .filter(|p| p.get("type").and_then(Value::as_str) == Some("file"))
+        .map(|p| {
+            let file = p.get("file").unwrap_or(&Value::Null);
+            if file.get("file_id").is_some_and(|v| !v.is_null()) && file.get("file_data").is_none_or(Value::is_null) {
+                return Err(RequestError::invalid("unsupported_file_id", crate::t!("core.serve.file_id")));
+            }
+            let raw = file.get("file_data").and_then(Value::as_str).unwrap_or("").trim();
+            let (mime, payload) = match raw.strip_prefix("data:").and_then(|r| r.split_once(',')) {
+                Some((meta, payload)) => (meta.strip_suffix(";base64").unwrap_or(meta).trim().to_string(), payload),
+                None => (String::new(), raw),
+            };
+            let bytes = base64::engine::general_purpose::STANDARD.decode(payload.trim()).ok().filter(|b| !b.is_empty()).ok_or_else(|| RequestError::invalid("invalid_file", crate::t!("core.serve.file_unreadable")))?;
+            let name = file.get("filename").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).map(str::to_string).unwrap_or_else(|| crate::t!("core.serve.file_name"));
+            Ok(File { name, mime, bytes })
+        })
+        .collect()
+}
+
+fn sent(content: &Value) -> Result<Sent, RequestError> {
+    Ok(Sent { images: content_images(content)?, audios: content_audios(content)?, files: content_files(content)? })
 }
 
 fn invalid_param(name: &str) -> RequestError {
@@ -231,28 +274,28 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
     let stream = body.get("stream").and_then(Value::as_bool).unwrap_or(false);
     let include_usage = body.get("stream_options").and_then(|o| o.get("include_usage")).and_then(Value::as_bool).unwrap_or(false);
     let options = options(body)?;
-    let mut turns: Vec<(String, String, Vec<Image>, Vec<Audio>)> = Vec::new();
+    let mut turns: Vec<(String, String, Sent)> = Vec::new();
     for message in messages {
         let role = message.get("role").and_then(Value::as_str).ok_or_else(|| RequestError::invalid("invalid_message", crate::t!("core.serve.message_invalid")))?;
         let content = message.get("content").unwrap_or(&Value::Null);
         let text = content_text(content).ok_or_else(|| RequestError::invalid("invalid_message", crate::t!("core.serve.message_invalid")))?;
         match role {
             "system" | "developer" | "tool" => continue,
-            "user" => turns.push(("user".into(), text, content_images(content)?, content_audios(content)?)),
+            "user" => turns.push(("user".into(), text, sent(content)?)),
             "assistant" => {
                 let calls = message.get("tool_calls").and_then(Value::as_array).is_some_and(|c| !c.is_empty());
                 let text = if text.trim().is_empty() && !calls { crate::t!("ai.chat.silent") } else { text };
-                turns.push(("assistant".into(), text, Vec::new(), Vec::new()))
+                turns.push(("assistant".into(), text, Sent::default()))
             }
             _ => return Err(RequestError::invalid("invalid_role", crate::t!("core.serve.message_invalid"))),
         }
     }
-    let (role, text, images, audios) = turns.pop().ok_or_else(|| RequestError::invalid("missing_messages", crate::t!("core.serve.messages_required")))?;
+    let (role, text, Sent { images, audios, files }) = turns.pop().ok_or_else(|| RequestError::invalid("missing_messages", crate::t!("core.serve.messages_required")))?;
     if role != "user" {
         return Err(RequestError::invalid("last_message_not_user", crate::t!("core.serve.last_not_user")));
     }
     let text = text.trim().to_string();
-    if text.is_empty() && images.is_empty() && audios.is_empty() {
+    if text.is_empty() && images.is_empty() && audios.is_empty() && files.is_empty() {
         return Err(RequestError::invalid("empty_message", crate::t!("core.serve.empty_message")));
     }
     if text.chars().count() > MAX_MESSAGE_CHARS {
@@ -261,13 +304,16 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
     if images.len() > MAX_IMAGES {
         return Err(RequestError::invalid("too_many_images", crate::t!("core.serve.too_many_images")));
     }
-    let history = turns.into_iter().filter(|(_, t, _, _)| !t.trim().is_empty()).map(|(r, t, _, _)| (r, t)).collect();
+    if files.len() + audios.len() > MAX_FILES {
+        return Err(RequestError::invalid("too_many_files", crate::t!("core.serve.too_many_files", max = MAX_FILES)));
+    }
+    let history = turns.into_iter().filter(|(_, t, _)| !t.trim().is_empty()).map(|(r, t, _)| (r, t)).collect();
     let user = match body.get("user") {
         None | Some(Value::Null) => None,
         Some(Value::String(s)) => crate::agent::clean_speaker(s),
         Some(_) => return Err(invalid_param("user")),
     };
-    Ok(Parsed { stream, include_usage, options, text, images, audios, history, user })
+    Ok(Parsed { stream, include_usage, options, text, images, audios, files, history, user })
 }
 
 pub fn usage(outcome: Option<&Value>) -> Value {
@@ -402,6 +448,12 @@ mod tests {
         assert_eq!((heard.audios.len(), heard.audios[0].format.as_str(), heard.text.as_str()), (1, "wav", ""), "a recording alone is a message");
         assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "input_audio", "input_audio": { "data": wav, "format": "midi" } }] }] })).unwrap_err().code, "unsupported_audio_format");
         assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "input_audio", "input_audio": { "data": "", "format": "mp3" } }] }] })).unwrap_err().code, "invalid_input_audio");
+
+        let pdf = base64::engine::general_purpose::STANDARD.encode(b"%PDF-1.4");
+        let filed = parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "text", "text": "Şuna bak" }, { "type": "file", "file": { "filename": "kira.pdf", "file_data": format!("data:application/pdf;base64,{pdf}") } }, { "type": "file", "file": { "file_data": pdf } }] }] })).unwrap();
+        assert_eq!((filed.files.len(), filed.files[0].name.as_str(), filed.files[0].mime.as_str(), filed.files[1].mime.as_str()), (2, "kira.pdf", "application/pdf", ""), "any file comes along, with or without a data URL");
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "file", "file": { "file_id": "file-abc" } }] }] })).unwrap_err().code, "unsupported_file_id");
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "file", "file": { "file_data": "%%%" } }] }] })).unwrap_err().code, "invalid_file");
     }
 
     #[test]

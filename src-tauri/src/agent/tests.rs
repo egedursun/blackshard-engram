@@ -80,14 +80,14 @@ fn summaries_are_one_per_conversation_and_only_saved_memories_can_change() {
 }
 
 #[test]
-fn deleting_a_conversation_takes_its_summary_and_files_but_keeps_saved_memories() {
+fn deleting_a_conversation_takes_its_summary_but_keeps_what_was_sent_and_saved() {
     let data = temp_data("delete");
     let conn = data.conn().unwrap();
     let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
     let staging = std::env::temp_dir().join(format!("bs-agent-staged-{}.txt", std::process::id()));
     std::fs::write(&staging, "Kira sözleşmesi metni").unwrap();
     let id = store::new_id();
-    let doc = promote(&data, &conn, &session, &Staged { id: &id, kind: Kind::Document, name: "kira.txt", mime: "text/plain", bytes: 21, chars: 21, path: &staging }, 2).unwrap();
+    let doc = promote(&data, &conn, &Owner::session(&conn, &session).unwrap(), &Staged { id: &id, kind: Kind::Document, name: "kira.txt", mime: "text/plain", bytes: 21, chars: 21, path: &staging, original: None }, 2).unwrap();
     let file = file_path(&data, &doc).unwrap();
     assert!(file.is_file() && !staging.exists(), "the file moves into agent memory when the message is sent");
     assert_eq!(document_text(&data, &doc).unwrap(), "Kira sözleşmesi metni");
@@ -95,12 +95,21 @@ fn deleting_a_conversation_takes_its_summary_and_files_but_keeps_saved_memories(
     assert_eq!(note.session_id.as_deref(), Some(session.as_str()));
     save_summary(&conn, &SummaryInput { session: &session, content: "Özet.", message_count: 2, covered_seq: 2, started_at: 1, last_message_at: 3 }, 4).unwrap();
 
-    delete_for_session(&data, &conn, &session).unwrap();
+    delete_for_session(&conn, &session).unwrap();
     store::delete_session(&conn, &session).unwrap();
-    assert!(!file.exists());
-    assert!(get_any(&conn, &doc.id).unwrap().is_none() && summary_of(&conn, &session).unwrap().is_none());
+    assert!(summary_of(&conn, &session).unwrap().is_none());
+    let document = get_any(&conn, &doc.id).unwrap().expect("what people sent stays in the archive when the conversation goes");
+    assert!(file.is_file() && document.session_id.is_none());
     let kept = get_any(&conn, &note.id).unwrap().expect("saved memories outlive the conversation");
     assert_eq!(kept.session_id, None);
+    claim(&conn, std::slice::from_ref(&doc.id), "Ayşe").unwrap();
+    assert_eq!(get_any(&conn, &doc.id).unwrap().unwrap().speaker.as_deref(), Some("Ayşe"), "a file sent before its person was known joins that person");
+    claim(&conn, std::slice::from_ref(&doc.id), "Mehmet").unwrap();
+    assert_eq!(get_any(&conn, &doc.id).unwrap().unwrap().speaker.as_deref(), Some("Ayşe"), "and nobody else can take it later");
+    remove_kinds(&data, &conn, &[Kind::Summary, Kind::Note]).unwrap();
+    assert!(get_any(&conn, &note.id).unwrap().is_none() && get_any(&conn, &doc.id).unwrap().is_some() && file.is_file(), "clearing the memory keeps the archive");
+    remove_kinds(&data, &conn, &Kind::FILES).unwrap();
+    assert!(get_any(&conn, &doc.id).unwrap().is_none() && !file.exists(), "clearing what was sent takes the files too");
 }
 
 #[test]
@@ -221,8 +230,17 @@ fn artifacts_are_edited_in_place_versioned_rolled_back_and_private_to_their_pers
     assert_eq!(gone[0].version, 4, "the piece stays while other versions exist");
     let fresh = artifacts::create(&conn, &author, &NewArtifact { kind: "code", language: Some("Python"), title: "Hesap", content: "print(1)" }, Some(&"p".repeat(32)), 10).unwrap();
     assert_eq!(fresh.language.as_deref(), Some("python"));
+    artifacts::mirror_all(&data, &conn).unwrap();
+    let file = artifacts::file_of(&data, &fresh);
+    assert_eq!((file.extension().and_then(|e| e.to_str()), std::fs::read_to_string(&file).unwrap().as_str()), (Some("py"), "print(1)"), "every piece is also a real file in its own format");
+    let stray = artifacts::files_dir(&data).join(format!("{}.txt", "f".repeat(32)));
+    std::fs::write(&stray, "x").unwrap();
     let removed = artifacts::rollback_messages(&conn, &["p".repeat(32)], 11).unwrap();
     assert_eq!(removed[0].version, 0);
+    artifacts::mirror(&data, &conn, &fresh.id).unwrap();
+    assert!(!file.exists(), "and goes when the piece goes");
+    artifacts::mirror_all(&data, &conn).unwrap();
+    assert!(!stray.exists() && artifacts::file_of(&data, &made).is_file(), "files without a piece are swept, the others stay");
     assert!(artifacts::get_any(&conn, &fresh.id).unwrap().is_none(), "a piece created only by the regenerated reply disappears");
 
     let search = |q: &str| artifacts::list(&conn, None, &artifacts::Filter { query: Some(q.into()), limit: Some(10), ..Default::default() }).unwrap().1;

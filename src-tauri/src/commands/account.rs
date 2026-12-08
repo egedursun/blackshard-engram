@@ -49,6 +49,12 @@ pub async fn sign_in(app: AppHandle, state: State<'_, AppState>, profile_id: Str
     let profile = blocking(move || state.sign_in(&profile_id, &password, now_ms())).await?;
     let _ = shared.serve.sync(&shared).await;
     crate::engrave::resume_pending(&app, &shared);
+    if let Ok(data) = shared.active_data() {
+        if let Ok(conn) = data.conn() {
+            let _ = crate::agent::retry_failed_hearing(&conn);
+        }
+    }
+    crate::tools::listen::kick(&app);
     Ok(profile)
 }
 

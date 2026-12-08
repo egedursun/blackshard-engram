@@ -204,9 +204,17 @@ export const overview = {
     noRun: "Planlanmış çalışma yok",
     empty: "Dijital ikizinden zamanla yapacağı bir şey ya da belli bir saatte yapacağı bir iş iste; burada görünür.",
   },
+  archive: {
+    title: "Arşiv",
+    description: "İnsanların dijital ikizine gönderdikleri ve onun ürettikleri. Sohbetler silinse de burada kalır; ses kayıtları ve videolar dinlenip hafızaya katılır.",
+    recordings: "Ses ve video",
+    otherFiles: "Paket ve dosya",
+    latest: "Son eklenenler",
+    empty: "Sohbette dijital ikizine bir dosya gönderdiğinde ya da o senin için bir şey yazdığında burada görünür.",
+  },
   agentMemory: {
     title: "Ajan hafızası",
-    description: "Dijital ikizinin hafızası oluşturulduktan sonra yaşadıkları: konuşma özetleri, kendi kaydettiği anılar, gösterilen belgeler ve görseller, senin için yazdıkları. Engram'dan ayrı tutulur, onu değiştirmez.",
+    description: "Dijital ikizinin hafızası oluşturulduktan sonra yaşadıkları: konuşma özetleri, kendi kaydettiği anılar, ona gönderilen dosyalar ve senin için yazdıkları. Engram'dan ayrı tutulur, onu değiştirmez.",
     empty: "Dijital ikizin konuştukça hatırladıkları burada birikir.",
     off: "Ajan hafızası kapalı; sohbet ayarlarındaki Araçlar sekmesinden açabilirsin.",
     summaries: "Sohbet özeti",

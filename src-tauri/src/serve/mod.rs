@@ -35,7 +35,6 @@ pub use store::{Config, CreatedKey, KeyLimits, KeyView};
 pub const STATUS_EVENT: &str = "serve://status";
 const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
 const MAX_CONCURRENT: usize = 4;
-const IMAGE_SIDE: u32 = 1568;
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -196,7 +195,7 @@ impl Server {
         let router = router.fallback(not_found).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(ctx);
         let (tx, rx) = oneshot::channel::<()>();
         tauri::async_runtime::spawn(async move {
-            let _ = axum::serve(listener, router).with_graceful_shutdown(async move {
+            let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(async move {
                 let _ = rx.await;
             }).await;
         });
@@ -293,6 +292,9 @@ async fn mcp_guard(State(ctx): State<Ctx>, request: axum::extract::Request, next
     match authorize(&ctx, &parts.headers, mcp_cost(&bytes)).await {
         Ok((_, key)) => {
             parts.extensions.insert(mcp::ClientKey(key));
+            let forwarded = ["forwarded", "x-forwarded-for", "x-real-ip", "cf-connecting-ip", "true-client-ip"].iter().any(|h| parts.headers.contains_key(*h));
+            let local = !forwarded && parts.extensions.get::<axum::extract::ConnectInfo<SocketAddr>>().is_some_and(|c| c.0.ip().to_canonical().is_loopback());
+            parts.extensions.insert(mcp::Local(local));
         }
         Err(e) => return error_response(&e),
     }
@@ -368,7 +370,6 @@ async fn models(State(ctx): State<Ctx>, headers: HeaderMap) -> Response {
 
 struct Prepared {
     spec: crate::chat::api::TurnSpec,
-    images: Vec<std::path::PathBuf>,
     keep: Option<KeySpeaker>,
 }
 
@@ -378,6 +379,7 @@ struct KeySpeaker {
     known: Option<String>,
     cell: Arc<crate::agent::SpeakerCell>,
     app: AppHandle,
+    sent: Vec<String>,
 }
 
 impl KeySpeaker {
@@ -390,40 +392,37 @@ impl KeySpeaker {
             if store::set_key_speaker(&conn, &self.key, now.as_deref()).is_ok() {
                 let _ = self.app.emit(STATUS_EVENT, ());
             }
+            if let Some(name) = now.as_deref() {
+                if crate::agent::claim(&conn, &self.sent, name).is_ok_and(|n| n > 0) {
+                    self.app.state::<AppState>().search.agent_changed();
+                    let _ = self.app.emit(crate::agent::CHANGED_EVENT, ());
+                }
+            }
         }
     }
 }
 
-async fn listen_to(app: &AppHandle, data: &crate::user_data::UserData, audios: Vec<openai::Audio>, text: String) -> Result<String, RequestError> {
-    if audios.is_empty() {
-        return Ok(text);
-    }
-    let dir = crate::chat::chat_dir(data).join("api-server");
-    std::fs::create_dir_all(&dir).map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
-    let mut parts = vec![text];
-    for audio in audios {
-        let path = dir.join(format!("{}.{}", crate::chat::store::new_id(), audio.format));
-        std::fs::write(&path, &audio.bytes).map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
-        let heard = crate::tools::listen::hear(app, &path).await;
-        let _ = std::fs::remove_file(&path);
-        let report = heard.map_err(|e| RequestError::invalid("audio_unreadable", crate::t!("core.serve.audio_failed", error = e)))?;
-        parts.push(crate::t!("ai.chat.api.audio_heard", report = report));
-    }
-    Ok(parts.into_iter().filter(|p| !p.trim().is_empty()).collect::<Vec<_>>().join("\n\n"))
+fn internal(e: impl std::fmt::Display) -> RequestError {
+    RequestError::new(500, "server_error", "internal", e.to_string())
 }
 
-fn store_images(data: &crate::user_data::UserData, images: Vec<openai::Image>) -> Result<Vec<std::path::PathBuf>, RequestError> {
-    let dir = crate::chat::chat_dir(data).join("api-server");
-    std::fs::create_dir_all(&dir).map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
-    let mut paths = Vec::new();
-    for image in images {
-        let decoded = image::load_from_memory(&image.bytes).map_err(|_| RequestError::invalid("invalid_image_url", crate::t!("core.serve.image_unreadable")))?;
-        let decoded = if decoded.width().max(decoded.height()) > IMAGE_SIDE { decoded.resize(IMAGE_SIDE, IMAGE_SIDE, image::imageops::FilterType::Triangle) } else { decoded };
-        let path = dir.join(format!("{}.jpg", crate::chat::store::new_id()));
-        decoded.to_rgb8().save_with_format(&path, image::ImageFormat::Jpeg).map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
-        paths.push(path);
+fn image_extension(mime: &str) -> &'static str {
+    match mime {
+        "image/png" => "png",
+        "image/webp" => "webp",
+        "image/gif" => "gif",
+        _ => "jpg",
     }
-    Ok(paths)
+}
+
+fn incoming(images: Vec<openai::Image>, audios: Vec<openai::Audio>, files: Vec<openai::File>) -> Vec<crate::chat::sent::Incoming> {
+    let images = images.into_iter().enumerate().map(|(i, image)| crate::chat::sent::Incoming { name: format!("{}.{}", crate::t!("core.serve.image_name", n = i + 1), image_extension(&image.mime)), mime: image.mime, bytes: image.bytes });
+    let audios = audios.into_iter().enumerate().map(|(i, audio)| {
+        let extension = if audio.format == "webm" { "weba".to_string() } else { audio.format.clone() };
+        crate::chat::sent::Incoming { name: crate::t!("core.serve.audio_name", n = i + 1, format = extension), mime: format!("audio/{}", audio.format), bytes: audio.bytes }
+    });
+    let files = files.into_iter().map(|file| crate::chat::sent::Incoming { name: file.name, mime: file.mime, bytes: file.bytes });
+    images.chain(audios).chain(files).collect()
 }
 
 async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: openai::Parsed, key: &str) -> Result<Prepared, RequestError> {
@@ -433,12 +432,12 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
         return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
     }
     let persona = crate::commands::common::persona(&state).map_err(|e| unavailable(e.to_string()))?;
-    let (speaker, keep) = match parsed.user.clone() {
+    let (speaker, mut keep) = match parsed.user.clone() {
         Some(user) => (crate::agent::SpeakerCell::new(Some(user), true), None),
         None => {
             let known = data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(|e| unavailable(e.to_string()))?;
             let cell = crate::agent::SpeakerCell::new(known.clone(), false);
-            let keep = KeySpeaker { data: Arc::clone(&data), key: key.to_string(), known, cell: Arc::clone(&cell), app: ctx.app.clone() };
+            let keep = KeySpeaker { data: Arc::clone(&data), key: key.to_string(), known, cell: Arc::clone(&cell), app: ctx.app.clone(), sent: Vec::new() };
             (cell, Some(keep))
         }
     };
@@ -456,8 +455,14 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
     };
     let viewer = crate::agent::Viewer { session: None, speaker: speaker.get(), present: false, replies: true };
     let system_prompt = crate::chat::render_prompt_with(&data, &persona, &settings, !options.tools_off, &viewer).map_err(|e| unavailable(e.to_string()))?;
-    let images = store_images(&data, parsed.images)?;
-    let text = listen_to(&ctx.app, &data, parsed.audios, parsed.text).await?;
+    let owner = crate::agent::Owner { source: crate::agent::Source::Api, session: None, speaker: speaker.get() };
+    let received = crate::chat::sent::receive(&ctx.app, &data, owner, incoming(parsed.images, parsed.audios, parsed.files), parsed.text).await.map_err(|e| match e {
+        AppError::Validation(message) => RequestError::invalid("invalid_file", crate::t!("core.serve.file_failed", error = message)),
+        other => internal(other),
+    })?;
+    if let Some(keep) = keep.as_mut() {
+        keep.sent = received.kept.iter().map(|a| a.id.clone()).collect();
+    }
     let spec = crate::chat::api::TurnSpec {
         endpoint,
         model,
@@ -465,14 +470,14 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
         effort: options.effort.unwrap_or_else(|| settings.effort.clone()),
         system_prompt,
         history: parsed.history,
-        input: crate::chat::TurnInput { text, images: images.clone(), history: None },
+        input: crate::chat::TurnInput { text: received.text, images: received.images, history: None },
         reminder: crate::chat::turn_reminder(),
         tools,
         max_turns: settings.max_turns,
         context_tokens: settings.context_tokens,
         options: crate::chat::api::TurnOptions { max_output_tokens: options.max_tokens, sampling: options.sampling },
     };
-    Ok(Prepared { spec, images, keep })
+    Ok(Prepared { spec, keep })
 }
 
 struct Activity(Arc<Stats>, AppHandle);
@@ -497,12 +502,6 @@ impl Drop for Activity {
             }
         }
         let _ = self.1.emit(STATUS_EVENT, ());
-    }
-}
-
-fn cleanup(images: &[std::path::PathBuf]) {
-    for path in images {
-        let _ = std::fs::remove_file(path);
     }
 }
 
@@ -557,7 +556,6 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
     let token = ctx.cancel.child_token();
     if !stream {
         let mut answer: openai::Answer;
-        let images = prepared.images;
         let keep = prepared.keep;
         let mut spec = prepared.spec;
         let outcome = loop {
@@ -572,7 +570,6 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
             }
             break outcome;
         };
-        cleanup(&images);
         if let Some(keep) = &keep {
             keep.persist();
         }
@@ -591,7 +588,6 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
         let _permit = permit;
         let _activity = activity;
         let mut answer: openai::Answer;
-        let images = prepared.images;
         let keep = prepared.keep;
         let mut spec = prepared.spec;
         let outcome = loop {
@@ -615,7 +611,6 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
             }
             break outcome;
         };
-        cleanup(&images);
         if let Some(keep) = &keep {
             keep.persist();
         }

@@ -115,6 +115,7 @@ fn message_of(ctx: &Ctx<'_>) -> Option<String> {
 }
 
 fn announce(ctx: &Ctx<'_>, artifact: &Artifact, created: bool) {
+    let _ = artifacts::mirror_id(ctx.data, &artifact.id);
     if let Some(search) = ctx.search {
         search.agent_changed();
     }

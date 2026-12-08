@@ -234,8 +234,10 @@ impl Inner {
             let _ = crate::chat::store::recover_streaming(&conn);
         }
         let _ = crate::chat::adopt_legacy(&data);
+        let _ = crate::chat::adopt_media(&data);
         crate::chat::clear_staging(&data, None);
         if let Ok(conn) = data.conn() {
+            let _ = crate::agent::artifacts::mirror_all(&data, &conn);
             let _ = crate::agent::sweep_orphan_files(&data, &conn);
         }
         let data = Arc::new(data);

@@ -83,12 +83,12 @@ export const chat: Messages["chat"] = {
   composer: {
     preparing: "Preparing…",
     attachFailed: "Couldn't attach",
-    imageTooLarge: "Images can be up to 25 MB.",
     fileTooLarge: "Files can be up to 500 MB.",
     tooMany: (n: number) => `You can attach up to ${n} files to a message.`,
     image: "Image",
     video: "Video",
     audio: "Audio",
+    package: "Package",
     file: "File",
     chars: (n: number) => plural(n, { one: "# character", other: "# characters" }),
     willClip: "will be cut",
@@ -739,6 +739,7 @@ export const chat: Messages["chat"] = {
           doc_read: { title: "Read in parts", note: "Reads just the part of the document it needs. When off, long documents are cut before sending." },
           image_search: { title: "Search images", note: "Finds the images it was sent by what they show." },
           image_view: { title: "Look at images", note: "Looks again at images it was sent before." },
+          file_send: { title: "Give a file", note: "Only over MCP: the connected agent gives your twin a file, like attaching one in chat; it goes into the Archive." },
         },
       },
       audio: {

@@ -9,6 +9,7 @@ const PHOTO = {
 };
 import { NOT_HANDLED, peoplePreview, peoplePreviewStats } from "./preview-people";
 import { NOT_MEDIA, attachToFirst, mediaCounts, mediaPreview } from "./preview-media";
+import { NOT_ARCHIVE, archivePreview, clearSentPreview } from "./preview-archive";
 import { APP_VERSION } from "@/lib/version";
 import type { AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
 import { ALL_QUESTIONS } from "@/lib/questions";
@@ -543,7 +544,7 @@ let previewMemory: AgentMemoryRecord[] = [
 
 function previewDataStats(): DataStats {
   const kind = (k: string) => previewMemory.filter((r) => r.kind === k).length;
-  return { summaries: kind("summary"), notes: kind("note"), documents: kind("document"), images: kind("image"), sessions: chatSessions.length, messages: Object.values(chatMessages).flat().length, artifacts: previewArtifacts.length, tasks: previewTasks.length, triggers: previewTriggers.length };
+  return { summaries: kind("summary"), notes: kind("note"), documents: kind("document"), images: kind("image"), audio: kind("audio"), videos: kind("video"), packages: kind("package"), files: kind("file"), sessions: chatSessions.length, messages: Object.values(chatMessages).flat().length, artifacts: previewArtifacts.length, tasks: previewTasks.length, triggers: previewTriggers.length };
 }
 
 let previewMulti = false;
@@ -671,6 +672,7 @@ const builtinTools = {
     { name: "doc_read", exposed: "doc_read", title: "Belgeyi oku", description: "Reads part of a document starting at a character offset.", enabled: true, destructive: false },
     { name: "image_search", exposed: "image_search", title: "Görsellerde ara", description: "Finds images people sent by what they show.", enabled: true, destructive: false },
     { name: "image_view", exposed: "image_view", title: "Görsellere bak", description: "Shows images people sent.", enabled: true, destructive: false },
+    { name: "file_send", exposed: "file_send", title: "Dosya ver", description: "Gives the twin a file over MCP, like attaching one in chat.", enabled: true, destructive: false },
   ],
   audio: [
     { name: "listen_audio", exposed: "listen_audio", title: "Ses dinleme", description: "Listens to an audio or video file on this computer all the way through.", enabled: true, destructive: false },
@@ -843,6 +845,12 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
   attachToFirst(Object.keys(memories)[0]);
   const media = mediaPreview(cmd, args);
   if (media !== NOT_MEDIA) return media;
+  const archived = archivePreview(
+    cmd,
+    args,
+    () => previewArtifacts.map((a) => ({ artifact: a.artifact, content: a.versions[a.versions.length - 1]?.content ?? "" })),
+  );
+  if (archived !== NOT_ARCHIVE) return archived;
   switch (cmd) {
     case "list_profiles":
       return profiles;
@@ -1277,7 +1285,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "chat_messages":
       return chatMessages[String(args?.sessionId)] ?? [];
     case "chat_attach":
-      return { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), kind: String(args?.mime ?? "").startsWith("image/") ? "image" : /\.(zip|rar|7z|tar|gz|dmg|exe|bin|psd|sketch|fig)$/i.test(String(args?.name)) ? "file" : "document", name: String(args?.name), chars: /\.(zip|rar|7z|tar|gz|dmg|exe|bin|psd|sketch|fig)$/i.test(String(args?.name)) ? null : Math.round(Number(args?.size ?? 1200) * 0.9), truncated: false, path: "", mime: String(args?.mime), bytes: Number(args?.size ?? 0) };
+      return { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), kind: String(args?.mime ?? "").startsWith("image/") ? "image" : /\.(zip|rar|7z|tar|gz)$/i.test(String(args?.name)) ? "package" : /\.(dmg|exe|bin|psd|sketch|fig)$/i.test(String(args?.name)) ? "file" : "document", name: String(args?.name), chars: /\.(zip|rar|7z|tar|gz|dmg|exe|bin|psd|sketch|fig)$/i.test(String(args?.name)) ? null : Math.round(Number(args?.size ?? 1200) * 0.9), truncated: false, path: "", mime: String(args?.mime), bytes: Number(args?.size ?? 0) };
     case "chat_send": {
       const sid = String(args?.sessionId);
       const list = chatMessages[sid] ?? [];
@@ -1381,7 +1389,10 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return previewDataStats();
     case "data_clear": {
       const scope = String(args?.scope);
-      if (scope === "memory" || scope === "all") previewMemory = [];
+      if (scope === "all") previewMemory = [];
+      if (scope === "memory") previewMemory = previewMemory.filter((r) => r.kind !== "summary" && r.kind !== "note");
+      if (scope === "sent") previewMemory = previewMemory.filter((r) => r.kind === "summary" || r.kind === "note");
+      if (scope === "sent" || scope === "all") clearSentPreview();
       if (scope === "chats" || scope === "all") {
         for (const key of Object.keys(chatMessages)) delete chatMessages[key];
         chatSessions.splice(0, chatSessions.length);

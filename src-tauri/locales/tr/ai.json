@@ -61,7 +61,8 @@
       "photos_next": "\n[Fotoğraflar bir sonraki mesajda gösteriliyor.]",
       "photos_text_only": "\n[Seçili model görsel göremediği için bu görüntüler gösterilemiyor; yalnızca yanlarındaki bilgiler kullanılabilir.]",
       "viewed_photos": "Araçlarınla baktığın görüntüler:",
-      "audio_heard": "(Kişi bir ses kaydı gönderdi. Kayıtta duyulanlar:)\n\n{report}"
+      "audio_heard": "(Kişi bir ses kaydı gönderdi. Kayıtta duyulanlar:)\n\n{report}",
+      "audio_unheard": "(Kişi «{name}» adlı bir kayıt gönderdi ama dinlenemedi: {error})"
     },
     "now": "Şu an {today}, saat {time} ({timezone}).",
     "image_ids": "(Bu mesajdaki görseller: {images})",
@@ -75,7 +76,12 @@
     "silent": "(Bu mesaja cevap vermedin; sessiz kaldın.)",
     "video_file": "(Ekli video «{name}», {size}, şurada kayıtlı: {path})",
     "audio_file": "(Ekli ses «{name}», {size}, şurada kayıtlı: {path})",
-    "other_file": "(Ekli dosya «{name}», {size}, şurada kayıtlı: {path})"
+    "other_file": "(Ekli dosya «{name}», {size}, şurada kayıtlı: {path})",
+    "package_file": "(Ekli paket «{name}», {size}, şurada kayıtlı: {path}. İçindeki dosyalar:\n{files})",
+    "video_sent": "(Ekli video «{name}», {size})",
+    "audio_sent": "(Ekli ses «{name}», {size})",
+    "package_sent": "(Ekli paket «{name}», {size}. İçindeki dosyalar:\n{files})",
+    "other_sent": "(Ekli dosya «{name}», {size})"
   },
   "search": {
     "language": "Turkish",
@@ -211,7 +217,9 @@
       "people_both": "Birini bulmak için `find_people`, hakkındaki her şeyi okumak için `read_person` kullan.",
       "people_find": "Birini bulmak için `find_people` kullan.",
       "people_read": "Bir kişi hakkındaki her şeyi okumak için `read_person` kullan.",
-      "audio": "- **Ses ve video dosyaları** · Bir ses ya da video dosyasında ne olduğunu duymak için, sohbete eklenmiş olanlar dahil, dosyanın yolunu `listen_audio`'ya ver: dosyayı baştan sona dinler, kimin ne zaman ne dediğini, konuşulan dili, konuşmanın olmadığı aralıkları, süresini ve ses düzeyini söyler. Yalnızca konuşmayı duyar; müziği ve diğer sesleri betimlemez."
+      "audio": "- **Ses ve video dosyaları** · Bir ses ya da video dosyasında ne olduğunu duymak için, sohbete eklenmiş olanlar dahil, dosyanın yolunu `listen_audio`'ya ver: dosyayı baştan sona dinler, kimin ne zaman ne dediğini, konuşulan dili, konuşmanın olmadığı aralıkları, süresini ve ses düzeyini söyler. Yalnızca konuşmayı duyar; müziği ve diğer sesleri betimlemez.",
+      "file_send": "- **Sana verilen dosyalar** · Biri sana bir dosya verdiğinde (bir belge, görsel, ses kaydı, video, paket ya da başka bir dosya), onu `file_send` ile al: bu bilgisayardaysa yolunu (`path`), değilse içeriğini base64 olarak (`data`, `name` ile) ver. Araç dosyada ne olduğunu döndürür (belgenin metni, görselin kendisi, kayıtta söylenenler, paketin içindekiler) ve dosya arşivinde ve hafızanda kalır. Arşivindeki dosyaların kendisi `blackshard://archive/…`, yazdıkların `blackshard://artifact/…` kaynakları olarak okunabilir.",
+      "file_send_ref": "- **Verilen dosyalar** · Kullanıcı klona bir dosya verdiğinde (belge, görsel, ses kaydı, video, paket ya da başka bir dosya), `file_send` onu klonun arşivine ve hafızasına ekler: bu bilgisayardaysa yolunu (`path`), değilse içeriğini base64 olarak (`data`, `name` ile) ver. Araç dosyada ne olduğunu döndürür (belgenin metni, görselin kendisi, kayıtta söylenenler, paketin içindekiler). Arşivdeki dosyaların kendisi `blackshard://archive/…`, klonun yazdıkları `blackshard://artifact/…` kaynakları olarak okunabilir."
     },
     "subagent": "Daha büyük bir işin bir parçası üzerinde, kendine yardımcı olarak tek başına çalışıyorsun: «{title}».\n\n{prompt}\n\nAraçlarını gerektiği gibi kullan. Soru sorma; cevaplayan olmayacak. Bitince, bulduğun ya da yaptığın her şeyi işin geri kalanının ihtiyaç duyacağı ayrıntılarla eksiksiz bir rapor olarak yaz; aktarılacak olan yalnızca bu rapor.",
     "steer": "Bu işi başlatan kişi sen çalışırken sana bir not ekledi:\n\n{text}\n\nBunu dikkate al ve kaldığın yerden devam et.",

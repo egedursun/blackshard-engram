@@ -6,7 +6,7 @@ import ts from "typescript";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API_DIR = join(ROOT, "src/lib/api");
 const OUT = join(ROOT, "docs/api/openapi.yaml");
-const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "people", "chat", "artifacts", "automation", "tools", "serve", "experiences", "search", "engram", "engrave"];
+const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "people", "chat", "artifacts", "archive", "automation", "tools", "serve", "experiences", "search", "engram", "engrave"];
 const TAGS = {
   profiles: ["Users", "Users, sign-in, passwords and language."],
   "profile-photo": ["Profile photo", "The user's profile photo and the square crop used as the avatar."],
@@ -20,6 +20,7 @@ const TAGS = {
   people: ["People and anecdotes", "The people in the user's life, contacts import from vCard files, and the anecdotes they told about the user."],
   chat: ["Chat", "Chat sessions with the digital clone, providers, connections and settings."],
   artifacts: ["Artifacts", "Pieces the digital clone writes beside the chat: versions, direct edits, restore, delete and export."],
+  archive: ["Archive", "Everything sent to the digital clone and everything it made: listing with search, filters, sorting and paging, file text, saving a copy and showing the file."],
   automation: ["Automation", "Tasks the digital clone keeps across conversations, triggers that start conversations by time or event, helpers working in parallel, tool approvals and computer access."],
   tools: ["Tools", "Built-in and MCP tool servers the digital clone can use."],
   serve: ["OpenAI-compatible API", "The local server that offers the digital clone to other apps, and its keys. The HTTP API itself is described in docs/en/http-api.md."],

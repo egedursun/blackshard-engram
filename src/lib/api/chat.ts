@@ -91,7 +91,8 @@ export interface ChatSession {
   proactive: boolean;
 }
 
-export type AgentMemoryKind = "summary" | "note" | "document" | "image";
+export type AgentMemoryKind = "summary" | "note" | "document" | "image" | "audio" | "video" | "package" | "file";
+export type HearingState = "pending" | "ready" | "failed";
 
 export interface AgentMemoryRecord {
   id: string;
@@ -109,6 +110,8 @@ export interface AgentMemoryRecord {
   lastMessageAt: number | null;
   createdAt: number;
   updatedAt: number;
+  heard?: HearingState | null;
+  durationMs?: number | null;
 }
 
 export interface RewindPreview {
@@ -135,7 +138,7 @@ export interface AgentMemoryStats {
 
 export interface ChatAttachmentRef {
   id: string;
-  kind: "image" | "document" | "video" | "audio" | "file";
+  kind: "image" | "document" | "video" | "audio" | "package" | "file";
   name: string;
   chars: number | null;
   truncated: boolean;

@@ -70,7 +70,7 @@ Engrams are encrypted with the user's password (Argon2id with 256 MiB memory cos
 - Clicking or typing on the screen asks per app; apps on the blocked list (password managers and banking, investing and crypto apps by default) can never be used, even with full access.
 - Shells and background commands are separate per conversation and per helper, registered with the watchdog like every child process, and stopped when the conversation is deleted or the user signs out. Helpers can't use the screen, ask questions or start more helpers.
 - Trigger web addresses carry a 256-bit random token and accept only `POST`; they start a conversation with the trigger's own prompt and pass the request body as the event, marked as information.
-- Deleting the clone's data from **Account → Your digital clone's data** (memory, chats, artifacts, tasks, triggers or all of it) asks for confirmation, can't be undone and never touches the Engram.
+- Deleting the clone's data from **Account → Your digital clone's data** (memory, sent files, chats, artifacts, tasks, triggers or all of it) asks for confirmation, can't be undone and never touches the Engram.
 
 ## Helper processes
 

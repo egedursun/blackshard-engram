@@ -31,6 +31,9 @@ fn view(conn: &rusqlite::Connection, id: &str, version: Option<i64>) -> AppResul
 }
 
 fn changed(app: &AppHandle, state: &AppState, change: Change) {
+    if let Ok(data) = state.active_data() {
+        let _ = artifacts::mirror_id(&data, &change.id);
+    }
     state.search.agent_changed();
     let _ = app.emit(artifacts::CHANGED_EVENT, change);
     let _ = app.emit(crate::agent::CHANGED_EVENT, ());
@@ -89,59 +92,7 @@ pub async fn artifact_delete(app: AppHandle, state: State<'_, AppState>, id: Str
 }
 
 fn extension(artifact: &Artifact) -> &'static str {
-    match artifact.kind.as_str() {
-        "document" => "md",
-        "html" => "html",
-        "svg" => "svg",
-        _ => match artifact.language.as_deref().unwrap_or("") {
-            "python" | "py" => "py",
-            "javascript" | "js" => "js",
-            "typescript" | "ts" => "ts",
-            "tsx" => "tsx",
-            "jsx" => "jsx",
-            "rust" | "rs" => "rs",
-            "go" | "golang" => "go",
-            "java" => "java",
-            "kotlin" | "kt" => "kt",
-            "swift" => "swift",
-            "c" => "c",
-            "cpp" | "c++" => "cpp",
-            "csharp" | "c#" | "cs" => "cs",
-            "ruby" | "rb" => "rb",
-            "php" => "php",
-            "sql" => "sql",
-            "bash" | "sh" | "shell" | "zsh" => "sh",
-            "json" => "json",
-            "yaml" | "yml" => "yaml",
-            "css" => "css",
-            "html" => "html",
-            "xml" => "xml",
-            "toml" => "toml",
-            "ini" => "ini",
-            "markdown" | "md" => "md",
-            "lua" => "lua",
-            "dart" => "dart",
-            "scala" => "scala",
-            "r" => "r",
-            "perl" | "pl" => "pl",
-            "haskell" | "hs" => "hs",
-            "elixir" | "ex" => "ex",
-            "erlang" | "erl" => "erl",
-            "clojure" | "clj" => "clj",
-            "julia" | "jl" => "jl",
-            "zig" => "zig",
-            "ocaml" | "ml" => "ml",
-            "fsharp" | "f#" | "fs" => "fs",
-            "groovy" => "groovy",
-            "powershell" | "ps1" => "ps1",
-            "vue" => "vue",
-            "svelte" => "svelte",
-            "latex" | "tex" => "tex",
-            "objective-c" | "objc" => "m",
-            "graphql" | "gql" => "graphql",
-            _ => "txt",
-        },
-    }
+    artifacts::extension(artifact)
 }
 
 fn file_name(artifact: &Artifact) -> String {

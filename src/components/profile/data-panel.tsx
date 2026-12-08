@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlarmClock, BookHeart, ChevronRight, FileText, Image as ImageIcon, ListChecks, Loader2, MessagesSquare, NotebookPen, Pencil, PenLine, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, AudioLines, BookHeart, ChevronRight, File, FileText, Film, Image as ImageIcon, Inbox, ListChecks, Loader2, MessagesSquare, NotebookPen, Package, PenLine, Pencil, Trash2, UserRound, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, toBackendError, type AgentMemoryKind, type AgentMemoryRecord, type DataScope, type DataStats } from "@/lib/api";
+import { parseHeard } from "@/pages/archive/archive-detail";
 import { formatDateTime, formatInteger } from "@/lib/format";
 import { useTools } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
@@ -29,11 +30,23 @@ import {
 
 type KindFilter = "all" | AgentMemoryKind;
 
-const KIND_ICON: Record<AgentMemoryKind, LucideIcon> = { summary: MessagesSquare, note: NotebookPen, document: FileText, image: ImageIcon };
+const KIND_ICON: Record<AgentMemoryKind, LucideIcon> = { summary: MessagesSquare, note: NotebookPen, document: FileText, image: ImageIcon, audio: AudioLines, video: Film, package: Package, file: File };
+const KINDS: AgentMemoryKind[] = ["summary", "note", "document", "image", "audio", "video", "package", "file"];
 const PAGE = 12;
 
+function recordText(item: AgentMemoryRecord): string {
+  if (item.kind === "audio" || item.kind === "video") return parseHeard(item.content).lines.map((l) => l.text).join(" ");
+  if (item.kind === "package") return item.content.split("\n").slice(1).join(", ");
+  if (item.kind === "summary" || item.kind === "note") return item.content;
+  return "";
+}
+
+function sentCount(stats: DataStats): number {
+  return stats.documents + stats.images + stats.audio + stats.videos + stats.packages + stats.files;
+}
+
 function memoryCount(stats: DataStats | null): number {
-  return stats ? stats.summaries + stats.notes + stats.documents + stats.images : 0;
+  return stats ? stats.summaries + stats.notes + sentCount(stats) : 0;
 }
 
 export function useDataStats() {
@@ -114,7 +127,7 @@ function RecordDialog({ item, onClose, onSaved, onForget }: { item: AgentMemoryR
           {editing ? (
             <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={Math.min(16, Math.max(6, draft.split("\n").length + 1))} aria-label={L.editLabel} autoFocus />
           ) : (
-            <p className="text-[13.5px] leading-6 whitespace-pre-wrap text-foreground/90 [overflow-wrap:anywhere]">{item.kind === "image" || item.kind === "document" ? item.content || L.fileOnly : item.content}</p>
+            <p className="text-[13.5px] leading-6 whitespace-pre-wrap text-foreground/90 [overflow-wrap:anywhere]">{recordText(item) || L.fileOnly}</p>
           )}
           {error && <ErrorNote>{error}</ErrorNote>}
         </DialogBody>
@@ -217,7 +230,9 @@ export function MemorySection({ stats, onChanged }: { stats: DataStats | null; o
     if (page > pageCount) setPage(pageCount);
   }, [page, pageCount]);
 
-  const counts: Record<KindFilter, number> = stats ? { all: memoryCount(stats), summary: stats.summaries, note: stats.notes, document: stats.documents, image: stats.images } : { all: 0, summary: 0, note: 0, document: 0, image: 0 };
+  const counts: Record<KindFilter, number> = stats
+    ? { all: memoryCount(stats), summary: stats.summaries, note: stats.notes, document: stats.documents, image: stats.images, audio: stats.audio, video: stats.videos, package: stats.packages, file: stats.files }
+    : { all: 0, summary: 0, note: 0, document: 0, image: 0, audio: 0, video: 0, package: 0, file: 0 };
   const first = (page - 1) * PAGE + 1;
   const last = Math.min(total, page * PAGE);
 
@@ -235,7 +250,7 @@ export function MemorySection({ stats, onChanged }: { stats: DataStats | null; o
       <div className="flex flex-wrap items-center gap-2 pt-4">
         <SearchField value={query} onChange={setQuery} placeholder={L.search} label={L.search} className="min-w-0 flex-1 basis-64" />
         <Select aria-label={L.filter} value={kind} onChange={(e) => setKind(e.target.value as KindFilter)} className="w-48">
-          {(["all", "summary", "note", "document", "image"] as KindFilter[]).map((value) => (
+          {(["all", ...KINDS] as KindFilter[]).map((value) => (
             <option key={value} value={value}>
               {`${L.filters[value]} (${formatInteger(counts[value])})`}
             </option>
@@ -311,7 +326,8 @@ export function MemorySection({ stats, onChanged }: { stats: DataStats | null; o
 }
 
 const CLEAR_ROWS: { scope: Exclude<DataScope, "all">; icon: LucideIcon; count: (s: DataStats) => number }[] = [
-  { scope: "memory", icon: BookHeart, count: memoryCount },
+  { scope: "memory", icon: BookHeart, count: (s) => s.summaries + s.notes },
+  { scope: "sent", icon: Inbox, count: sentCount },
   { scope: "chats", icon: MessagesSquare, count: (s) => s.sessions },
   { scope: "artifacts", icon: PenLine, count: (s) => s.artifacts },
   { scope: "tasks", icon: ListChecks, count: (s) => s.tasks },

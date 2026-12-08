@@ -20,7 +20,7 @@ export const CodeView = memo(function CodeView({ text, lang }: { text: string; l
   );
 });
 
-function svgUrl(source: string): string {
+export function svgUrl(source: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
 }
 

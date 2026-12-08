@@ -70,7 +70,7 @@ Engramlar kullanıcının şifresiyle (256 MiB bellek maliyetli Argon2id) şifre
 - Ekranda tıklamak ya da yazmak her uygulama için ayrıca sorar; engelli listesindeki uygulamalar (varsayılan olarak parola yöneticileri ve bankacılık, yatırım ve kripto uygulamaları) tam erişimde bile asla kullanılamaz.
 - Kabuklar ve arka plan komutları her konuşma ve her yardımcı için ayrıdır, her alt süreç gibi bekçiye kaydedilir ve konuşma silinince ya da kullanıcı oturumu kapatınca durdurulur. Yardımcılar ekranı kullanamaz, soru soramaz ve yeni yardımcı başlatamaz.
 - Tetikleyici web adresleri 256 bitlik rastgele bir token taşır ve yalnızca `POST` kabul eder; tetikleyicinin kendi prompt'uyla bir konuşma başlatır ve istek gövdesini bilgi olarak işaretlenmiş bir olay olarak iletir.
-- Klonun verilerini **Hesap → Dijital ikizin verileri** bölümünden silmek (hafıza, sohbetler, yapıtlar, görevler, tetikleyiciler ya da hepsi) onay ister, geri alınamaz ve Engram'a asla dokunmaz.
+- Klonun verilerini **Hesap → Dijital ikizin verileri** bölümünden silmek (hafıza, gönderilen dosyalar, sohbetler, yapıtlar, görevler, tetikleyiciler ya da hepsi) onay ister, geri alınamaz ve Engram'a asla dokunmaz.
 
 ## Yardımcı süreçler
 

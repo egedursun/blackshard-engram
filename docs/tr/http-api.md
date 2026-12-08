@@ -72,7 +72,7 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 #### Mesajlar
 
 - `user` ve `assistant` mesajları konuşmayı oluşturur. Son mesaj kullanıcıdan gelmelidir.
-- İçerik bir metin ya da parçalardan oluşan bir dizi olabilir. Metin parçaları birleştirilir. Görsel parçaları base64 veri adresi (`data:image/png;base64,…`) olmalı; JPEG, PNG, WebP ya da GIF biçiminde, her biri en fazla 25 MB ve mesaj başına en fazla 10 tane. Uzak görsel adresleri reddedilir. Ses parçaları (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) wav, mp3, m4a, aac, flac, ogg, opus ya da webm biçiminde olabilir ve klon cevap vermeden önce dinlenir: ne söylendiğini, hangi konuşmacının ne zaman söylediğini ve kimsenin konuşmadığı yerleri öğrenir. Bir mesaj yalnızca bir kayıttan da oluşabilir.
+- İçerik bir metin ya da parçalardan oluşan bir dizi olabilir. Metin parçaları birleştirilir. Görsel parçaları base64 veri adresi (`data:image/png;base64,…`) olmalı; JPEG, PNG, WebP ya da GIF biçiminde, her biri en fazla 25 MB ve mesaj başına en fazla 10 tane. Uzak görsel adresleri reddedilir. Ses parçaları (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) wav, mp3, m4a, aac, flac, ogg, opus ya da webm biçiminde olabilir ve klon cevap vermeden önce dinlenir: ne söylendiğini, hangi konuşmacının ne zaman söylediğini ve kimsenin konuşmadığı yerleri öğrenir. Bir mesaj yalnızca bir kayıttan da oluşabilir. Dosya parçaları (`{"type": "file", "file": {"filename": "kira.pdf", "file_data": "data:application/pdf;base64,…"}}`; base64, veri adresiyle ya da onsuz) her dosyayı taşır ve sohbet eki gibi işlenir: belgenin metni mesaja girer, görsel gösterilir, ses kaydı ya da video dinlenir, diğerleri adıyla saklanır; `file_id` desteklenmez. Bir mesajda dosya ve ses kaydı birlikte en fazla 10 tane olabilir. Bu yolla gönderilen görseller, kayıtlar ve dosyalar, anahtarın ya da `user` alanının adlandırdığı kişiye bağlı olarak klonun arşivinde ve ajan hafızasında saklanır.
 - `system`, `developer` ve `tool` mesajları yok sayılır. İkiz her zaman kendi sistem promptunu ve kişiliğini kullanır.
 - Her istek bağımsızdır. API üzerinden yapılan konuşmalar uygulamanın sohbet geçmişine kaydedilmez.
 
@@ -149,9 +149,11 @@ Kullanım, ikizin cevabını araştırırken yaptığı bütün model çağrıla
 | Araçlar | `memory_store`, `memory_update`, `memory_delete` | Ajan hafızasına anı kaydeder, yeniden yazar ve unutur. Konuşma özetleri ve engram değiştirilemez. |
 | Araç | `speaker_set` | Bu anahtarı kimin kullandığını kaydeder; ikizin o kişiye bağlı anıları görünür olur, yenileri ona ait olur. Kişiler izni açıkken sonuç, kişinin hayatında bu ada sahip insanları da listeler. Ad anahtarla birlikte saklanır, Sohbet ayarları → API ve MCP bölümünde anahtarın kartında görünür ve oradan kaldırılabilir; anahtar iptal edilince unutulur. Aynı ad, o anahtarla gelen ve `user` alanı olmayan API isteklerinde de geçerlidir. |
 | Araçlar | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_view` | İnsanların konuşmalarda ikize gösterdiği belgeleri ve görselleri okur. |
+| Araç | `file_send` | İkize, sohbetine ek ekler gibi bir dosya verir: bu bilgisayardaki bir dosya için `path` (yalnızca bağlantı bu bilgisayardan geliyorsa) ya da `name` ile birlikte `data` (base64), isteğe bağlı `mime`. Dosya sohbet ekiyle aynı adımlardan geçer: arşivde ve ajan hafızasında anahtarın kişisine bağlı olarak saklanır, belgenin metni çıkarılır, ses kaydı ya da video dinlenir, paketin içindeki dosya adları okunur. Sonuç dosyada ne olduğudur: belgenin metni (ya da başı ve gerisini okumak için kimlikler), görselin kendisi, söylenenler ya da içindeki dosyalar. |
 | Araçlar | `artifact_create`, `artifact_view`, `artifact_str_replace`, `artifact_insert`, `artifact_list` | İkizin insanlar için yazdığı mektup, liste ya da kod gibi parçaları yazar, okur ve düzenler. Her değişiklik bir sürümdür; uygulamanın yapıt kütüphanesinde görünürler. Bkz. [Yapıtlar](ai-pipeline.md#yapıtlar). |
 | Prompt | `persona` | "… ile konuş": prompt destekleyen istemciler için tam kimlik, bir mesaj olarak. |
 | Kaynaklar | `blackshard://persona`, `blackshard://profile` | Markdown olarak tam kimlik ve JSON olarak temel bilgiler. |
+| Kaynaklar | `blackshard://archive/<id>`, `blackshard://artifact/<id>` | Anahtarın kişisinin görebildiği arşivdeki her dosya özgün hâliyle (metin ya da base64) ve ikizin yazdığı her parça kendi biçiminde metin olarak. |
 
 Engram yalnızca okunur; yalnızca ajan hafızası ve yapıt araçları yazar, o da yalnızca kendi kayıtlarına. Ajan hafızası, fotoğraf (`search_photos`, `view_photos`, `see_own_face`, `see_own_body`), kişiler (`find_people`, `read_person`), belge ve yapıt araçları **Sohbet ayarları → Araçlar** bölümüne uyar; orada kapatılan bir araç ne listelenir ne de çağrılabilir. Kişiler kapalıyken kişiler dizini ile kişi ve anekdot fotoğrafları da kapanır. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
 
@@ -193,7 +195,8 @@ Hatalar OpenAI biçimindedir:
 | 400 | `invalid_parameter` | Bir parametrenin değeri geçersiz. |
 | 400 | `unsupported_parameter` | Parametre desteklenmiyor (yukarıya bak). |
 | 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_too_large` | Bir görsel kullanılamadı. |
-| 400 | `unsupported_audio_format`, `invalid_input_audio`, `audio_unreadable` | Bir ses parçası kullanılamadı ya da dinlenemedi. |
+| 400 | `unsupported_audio_format`, `invalid_input_audio` | Bir ses parçası kullanılamadı. Dinlenemeyen bir kayıt hata sayılmaz: ikize bu söylenir ve o cevap verir. |
+| 400 | `unsupported_file_id`, `invalid_file`, `too_many_files` | Bir dosya parçası kullanılamadı ya da saklanamadı. Çözülemeyen bir görsel reddedilmez, düz bir dosya olarak saklanır. |
 | 401 | `invalid_api_key` | Anahtar eksik, yanlış ya da iptal edilmiş. |
 | 401 | `expired_api_key` | Anahtarın geçerlilik süresi dolmuş. |
 | 403 | | Tarayıcıdan gelen bir istek bu bilgisayar dışındaki bir siteden geldi (MCP). |

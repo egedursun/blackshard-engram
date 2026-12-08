@@ -1,4 +1,5 @@
 import { openExternal } from "./api/core";
+import { archiveApi } from "./api/archive";
 import { artifactApi } from "./api/artifacts";
 import { automationApi } from "./api/automation";
 import { chatApi } from "./api/chat";
@@ -20,6 +21,7 @@ import { voiceApi } from "./api/voice";
 import { writingApi } from "./api/writings";
 
 export { BackendError, convertFileSrc, fileUrl, toBackendError } from "./api/core";
+export type * from "./api/archive";
 export type * from "./api/artifacts";
 export type * from "./api/automation";
 export type * from "./api/chat";
@@ -53,6 +55,7 @@ export const api = {
   ...bodyApi,
   ...chatApi,
   ...artifactApi,
+  ...archiveApi,
   ...automationApi,
   ...toolApi,
   ...experienceApi,

@@ -5,6 +5,7 @@ export const shell: Messages["shell"] = {
     overview: "Overview",
     chat: "Chat",
     automation: "Tasks",
+    archive: "Archive",
     questions: "Questions",
     memories: "Memories",
     experiences: "Experiences",

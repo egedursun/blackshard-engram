@@ -23,7 +23,7 @@ com.blackshard.desktop/
 │       ├── face/              Face clone package and facial animation tracks (face/expressions)
 │       ├── body/              Body clone: the eight original photos (body/photos) and the rigged model (body/model)
 │       ├── profile/           Profile photo (profile/photo.jpg)
-│       ├── chat/              Agent memory files (chat/memory), attachments not sent yet (chat/staging), the video, audio and other files sent in chat, kept as they are (chat/media) and the subscription providers' working folders
+│       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), attachments not sent yet (chat/staging) and the subscription providers' working folders
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition
@@ -105,7 +105,7 @@ What the clone has lived since its identity snapshot, kept apart from the engram
 
 | Table | Contents |
 |---|---|
-| `agent_memory` | One row per record: `kind` (`summary`: the automatic summary of a conversation, one per session and read-only; `note`: a memory the clone chose to save; `document` and `image`: what people showed it in chat), `session_id`, `speaker` and its folded `speaker_key` (empty for anonymous records), `source` (`auto`, `chat`, `api` or `mcp`), `title`, `content`, `file_name` (documents and images live in `chat/memory`), `mime`, `byte_size`, `chars`, and for summaries `message_count`, `covered_seq`, `started_at` and `last_message_at`. |
+| `agent_memory` | One row per record: `kind` (`summary`: the automatic summary of a conversation, one per session and read-only; `note`: a memory the clone chose to save; `document`, `image`, `audio`, `video`, `package` and `file`: what people sent it in chat or through the API, kept when the chat is deleted), `session_id`, `speaker` and its folded `speaker_key` (empty for anonymous records), `source` (`auto`, `chat`, `api` or `mcp`), `title`, `content`, `file_name` (every sent file lives in `chat/memory`), `mime`, `byte_size`, `chars`, for summaries `message_count`, `covered_seq`, `started_at` and `last_message_at`, for recordings and videos `heard` (`pending`, `ready` or `failed`) and `duration_ms`, and for documents and images `original_name`, the original file kept next to the extracted text or resized image; their `content` is what was heard, a package's is its name followed by the files inside. |
 | `agent_image_ai` | Per chat image: the image embedding, the generated caption, the models that produced them and failure counts (the same columns as `photo_ai`). |
 | `agent_index_state` | Content hash and chunk count of each agent memory record and artifact in its indices. |
 | `artifacts` | One row per artifact the clone wrote: `kind` (`document`, `code`, `html`, `svg`), `language` (for code), `title`, the current `version` with its `chars` and `lines`, `session_id` (cleared when the chat is deleted), `speaker` and `speaker_key`, and `source` (`chat`, `api` or `mcp`). |

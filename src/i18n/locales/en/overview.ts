@@ -209,9 +209,17 @@ export const overview: Messages["overview"] = {
     noRun: "No runs planned",
     empty: "Ask your digital clone for something it will do over time, or for work at a set time; it shows up here.",
   },
+  archive: {
+    title: "Archive",
+    description: "What people sent your digital clone and what it made. It stays here when chats are deleted; recordings and videos are listened to and join its memory.",
+    recordings: "Audio and video",
+    otherFiles: "Packages and files",
+    latest: "Latest",
+    empty: "When you send your digital clone a file in chat or it writes something for you, it shows up here.",
+  },
   agentMemory: {
     title: "Agent memory",
-    description: "What your digital clone has lived since its memory was put together: conversation summaries, memories it saved, the documents and images it was shown, and what it wrote for you. Kept apart from the engram and never changes it.",
+    description: "What your digital clone has lived since its memory was put together: conversation summaries, memories it saved, the files sent to it, and what it wrote for you. Kept apart from the engram and never changes it.",
     empty: "What your digital clone remembers from its conversations gathers here.",
     off: "Agent memory is off; you can turn it on in the Tools tab of chat settings.",
     summaries: "Conversation summaries",

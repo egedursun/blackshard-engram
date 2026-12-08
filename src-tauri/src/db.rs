@@ -885,6 +885,53 @@ const MIGRATIONS: &[(i64, &str)] = &[
         WHERE a.kind = 'summary' AND a.covered_seq > 0;
     ",
 ),
+(
+    31,
+    "
+    CREATE TABLE agent_memory_v31 (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        kind            TEXT    NOT NULL CHECK (kind IN ('summary', 'note', 'document', 'image', 'audio', 'video', 'package', 'file')),
+        session_id      TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker         TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key     TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source          TEXT    NOT NULL CHECK (source IN ('auto', 'chat', 'api', 'mcp')),
+        title           TEXT    CHECK (title IS NULL OR length(title) <= 200),
+        content         TEXT    NOT NULL,
+        file_name       TEXT    UNIQUE,
+        mime            TEXT,
+        byte_size       INTEGER NOT NULL DEFAULT 0 CHECK (byte_size >= 0),
+        chars           INTEGER NOT NULL DEFAULT 0 CHECK (chars >= 0),
+        message_count   INTEGER NOT NULL DEFAULT 0 CHECK (message_count >= 0),
+        covered_seq     INTEGER NOT NULL DEFAULT 0,
+        started_at      INTEGER,
+        last_message_at INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        heard           TEXT    CHECK (heard IS NULL OR heard IN ('pending', 'ready', 'failed')),
+        duration_ms     INTEGER CHECK (duration_ms IS NULL OR duration_ms >= 0),
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL)),
+        CHECK (kind <> 'note' OR length(content) BETWEEN 1 AND 20000),
+        CHECK (kind <> 'summary' OR length(content) >= 1),
+        CHECK (kind IN ('summary', 'note') OR file_name IS NOT NULL),
+        CHECK ((heard IS NOT NULL) = (kind IN ('audio', 'video')))
+    );
+    INSERT INTO agent_memory_v31 (id, kind, session_id, speaker, speaker_key, source, title, content, file_name, mime, byte_size, chars, message_count, covered_seq, started_at, last_message_at, created_at, updated_at)
+        SELECT id, kind, session_id, speaker, speaker_key, source, title, content, file_name, mime, byte_size, chars, message_count, covered_seq, started_at, last_message_at, created_at, updated_at FROM agent_memory;
+    DROP TABLE agent_memory;
+    ALTER TABLE agent_memory_v31 RENAME TO agent_memory;
+    CREATE UNIQUE INDEX idx_agent_memory_summary ON agent_memory(session_id) WHERE kind = 'summary';
+    CREATE INDEX idx_agent_memory_kind ON agent_memory(kind, updated_at);
+    CREATE INDEX idx_agent_memory_session ON agent_memory(session_id);
+    CREATE INDEX idx_agent_memory_heard ON agent_memory(heard) WHERE heard = 'pending';
+    ",
+),
+(
+    32,
+    "
+    ALTER TABLE agent_memory ADD COLUMN original_name TEXT;
+    CREATE UNIQUE INDEX idx_agent_memory_original ON agent_memory(original_name) WHERE original_name IS NOT NULL;
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)

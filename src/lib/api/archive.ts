@@ -1,0 +1,67 @@
+import { call } from "./core";
+
+export type ArchiveSide = "sent" | "made";
+export type SentCategory = "documents" | "images" | "audio" | "videos" | "packages" | "other";
+export type MadeCategory = "writings" | "code" | "images";
+export type ArchiveCategory = "all" | SentCategory | MadeCategory;
+export type ArchiveSort = "newest" | "oldest" | "updated" | "name" | "largest";
+export type ArchiveSentKind = "document" | "image" | "audio" | "video" | "package" | "file";
+export type ArchiveMadeKind = "document" | "code" | "html" | "svg";
+
+export interface ArchiveItem {
+  id: string;
+  side: ArchiveSide;
+  category: Exclude<ArchiveCategory, "all">;
+  kind: ArchiveSentKind | ArchiveMadeKind;
+  title: string;
+  mime: string | null;
+  bytes: number;
+  chars: number;
+  durationMs: number | null;
+  heard: "pending" | "ready" | "failed" | null;
+  speaker: string | null;
+  source: "chat" | "api" | "mcp" | string;
+  sessionId: string | null;
+  sessionTitle: string | null;
+  path: string | null;
+  language: string | null;
+  version: number | null;
+  lines: number | null;
+  files: number | null;
+  excerpt: string | null;
+  svg: string | null;
+  thumb: string | null;
+  textOnly: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ArchiveQuery {
+  side: ArchiveSide;
+  category: ArchiveCategory;
+  query: string;
+  sort: ArchiveSort;
+  speaker: string | null;
+  unnamed: boolean;
+  source: string | null;
+  offset: number;
+  limit: number;
+}
+
+export interface ArchivePage {
+  items: ArchiveItem[];
+  total: number;
+  offset: number;
+  counts: { sent: Record<string, number>; made: Record<string, number>; shown: Record<string, number> };
+  speakers: string[];
+  sources: string[];
+  listening: number;
+}
+
+export const archiveApi = {
+  archiveList: (query: ArchiveQuery) => call<ArchivePage>("archive_list", { query }),
+  archiveItem: (id: string) => call<ArchiveItem | null>("archive_item", { id }),
+  archiveText: (id: string) => call<string>("archive_text", { id }),
+  archiveSaveCopy: (id: string) => call<string | null>("archive_save_copy", { id }),
+  archiveReveal: (id: string) => call<void>("archive_reveal", { id }),
+};

@@ -23,7 +23,7 @@ com.blackshard.desktop/
 │       ├── face/              Yüz klonu paketi ve yüz animasyon izleri (face/expressions)
 │       ├── body/              Beden klonu: sekiz orijinal fotoğraf (body/photos) ve iskeletli model (body/model)
 │       ├── profile/           Profil fotoğrafı (profile/photo.jpg)
-│       ├── chat/              Ajan hafızası dosyaları (chat/memory), henüz gönderilmemiş ekler (chat/staging), sohbette gönderilip olduğu gibi saklanan video, ses ve diğer dosyalar (chat/media) ve abonelik sağlayıcılarının çalışma klasörleri
+│       ├── chat/              Klona gönderilen bütün dosyalar ve belgelerle görsellerin özgünleri dahil ajan hafızası dosyaları (chat/memory), gerçek dosya olarak her yapıt (chat/artifacts), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
 ├── models/                    İndirilen modeller ve çalışma ortamları; tüm kullanıcılar için ortak
 │   ├── ggml-large-v3-turbo-q5_0.bin   Konuşma tanıma
@@ -105,7 +105,7 @@ Klonun kimlik anlık görüntüsünden sonra yaşadıkları; yukarıdaki engram 
 
 | Tablo | İçerik |
 |---|---|
-| `agent_memory` | Her kayıt için bir satır: `kind` (`summary`: bir konuşmanın otomatik özeti, oturum başına bir tane ve salt okunur; `note`: klonun kaydetmeye karar verdiği bir anı; `document` ve `image`: sohbette ona gösterilenler), `session_id`, `speaker` ve harfleri katlanmış `speaker_key` (anonim kayıtlarda boş), `source` (`auto`, `chat`, `api` ya da `mcp`), `title`, `content`, `file_name` (belgeler ve görseller `chat/memory` içinde durur), `mime`, `byte_size`, `chars`; özetlerde ayrıca `message_count`, `covered_seq`, `started_at` ve `last_message_at`. |
+| `agent_memory` | Her kayıt için bir satır: `kind` (`summary`: bir konuşmanın otomatik özeti, oturum başına bir tane ve salt okunur; `note`: klonun kaydetmeye karar verdiği bir anı; `document`, `image`, `audio`, `video`, `package` ve `file`: sohbette ya da API üzerinden ona gönderilenler, sohbet silinince de kalır), `session_id`, `speaker` ve harfleri katlanmış `speaker_key` (anonim kayıtlarda boş), `source` (`auto`, `chat`, `api` ya da `mcp`), `title`, `content`, `file_name` (gönderilen her dosya `chat/memory` içinde durur), `mime`, `byte_size`, `chars`; özetlerde ayrıca `message_count`, `covered_seq`, `started_at` ve `last_message_at`; ses kayıtları ve videolarda `heard` (`pending`, `ready` ya da `failed`) ve `duration_ms`; belgelerde ve görsellerde `original_name`, yani çıkarılmış metnin ya da küçültülmüş görselin yanında saklanan özgün dosya. Bunların `content` alanı duyulanlardır, bir paketinki adı ve içindeki dosyalardır. |
 | `agent_image_ai` | Her sohbet görseli için görüntü gömmesi, üretilen açıklama, bunları üreten modeller ve hata sayıları (`photo_ai` ile aynı sütunlar). |
 | `agent_index_state` | Her ajan hafızası kaydının ve yapıtın dizinlerdeki içerik özeti ve parça sayısı. |
 | `artifacts` | Klonun yazdığı her yapıt için bir satır: `kind` (`document`, `code`, `html`, `svg`), `language` (kod için), `title`, güncel `version` ile `chars` ve `lines`, `session_id` (sohbet silinince boşaltılır), `speaker` ve `speaker_key`, `source` (`chat`, `api` ya da `mcp`). |

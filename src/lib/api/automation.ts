@@ -208,6 +208,10 @@ export interface DataStats {
   notes: number;
   documents: number;
   images: number;
+  audio: number;
+  videos: number;
+  packages: number;
+  files: number;
   sessions: number;
   messages: number;
   artifacts: number;
@@ -215,7 +219,7 @@ export interface DataStats {
   triggers: number;
 }
 
-export type DataScope = "memory" | "chats" | "artifacts" | "tasks" | "triggers" | "all";
+export type DataScope = "memory" | "sent" | "chats" | "artifacts" | "tasks" | "triggers" | "all";
 
 export type ApprovalScope = "shell" | "read" | "write" | "screen" | "app";
 

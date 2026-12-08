@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, ArrowUp, AudioLines, Check, File, FileText, Film, Loader2, Mic, Paperclip, Square, X } from "lucide-react";
+import { AlertTriangle, ArrowUp, AudioLines, Check, File, FileText, Film, Loader2, Mic, Package, Paperclip, Square, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, fileUrl, toBackendError, type ChatAttachment } from "@/lib/api";
@@ -10,7 +10,6 @@ import { setOrbSource } from "@/brain/live";
 import { adoptNewChatDraft, readDraft, updateDraft, useDraft, type Pending } from "./composer-drafts";
 
 const MAX_ATTACHMENTS = 10;
-const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const MAX_FILE_BYTES = 500 * 1024 * 1024;
 const LONG_DOCUMENT = 30_000;
 const CUT_LIMIT = 300_000;
@@ -29,7 +28,6 @@ function discard(sessionId: string | null, list: Pending[]) {
 }
 
 function sizeError(file: File): string | null {
-  if (["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) && file.size > MAX_IMAGE_BYTES) return t.chat.composer.imageTooLarge;
   if (file.size > MAX_FILE_BYTES) return t.chat.composer.fileTooLarge;
   return null;
 }
@@ -41,7 +39,7 @@ function attachmentNote(p: Pending, clipped: boolean): string {
   const a = p.attachment;
   if (!a) return "";
   if (a.kind === "image") return L.image;
-  if (a.kind === "video" || a.kind === "audio" || a.kind === "file") return L[a.kind];
+  if (a.kind === "video" || a.kind === "audio" || a.kind === "package" || a.kind === "file") return L[a.kind];
   const chars = a.chars ?? 0;
   const extra = clipped ? L.willClip : a.truncated ? L.truncated : chars > LONG_DOCUMENT ? L.readInParts : null;
   return extra ? `${L.chars(chars)} · ${extra}` : L.chars(chars);
@@ -269,7 +267,7 @@ export function Composer({
                   <img src={p.preview ?? fileUrl(p.attachment!.path)} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
                 ) : (
                   <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", p.status === "error" ? "bg-destructive/10 text-destructive" : "bg-brand-violet/12 text-brand-lavender")}>
-                    {p.status === "error" ? <AlertTriangle className="size-4" /> : p.attachment?.kind === "video" ? <Film className="size-4" /> : p.attachment?.kind === "audio" ? <AudioLines className="size-4" /> : p.attachment?.kind === "file" ? <File className="size-4" /> : <FileText className="size-4" />}
+                    {p.status === "error" ? <AlertTriangle className="size-4" /> : p.attachment?.kind === "video" ? <Film className="size-4" /> : p.attachment?.kind === "audio" ? <AudioLines className="size-4" /> : p.attachment?.kind === "package" ? <Package className="size-4" /> : p.attachment?.kind === "file" ? <File className="size-4" /> : <FileText className="size-4" />}
                   </span>
                 )}
                 <span className="min-w-0">

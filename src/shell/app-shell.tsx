@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, BookHeart, Contact, ScanFace, Images, LayoutDashboard, ListTodo, Loader2, MessageCircleHeart, MessagesSquare, PersonStanding, ScrollText, Waves } from "lucide-react";
+import { Archive, AudioLines, BookHeart, Contact, Images, LayoutDashboard, ListTodo, Loader2, MessageCircleHeart, MessagesSquare, PersonStanding, ScanFace, ScrollText, Waves } from "lucide-react";
 
 import {
   api,
@@ -54,15 +54,15 @@ import { locale, t } from "@/i18n";
 import { writingHeadline } from "@/lib/writings";
 import { memoryLabel } from "@/lib/memory-when";
 import { ErrorBoundary } from "@/shell/error-boundary";
-import { AutomationPage, BodyPage, ChatPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, PeoplePage, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
+import { ArchivePage, AutomationPage, BodyPage, ChatPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, PeoplePage, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
 import type { PeopleTab } from "@/pages/people-page";
 import { notifyPeopleChanged, onPeopleChanged } from "@/lib/people";
 import { MediaProvider, type MediaStore } from "@/lib/media-context";
 import { openGalleryTab } from "@/pages/gallery/gallery-view";
 
-export type PageKey = "overview" | "chat" | "automation" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "account" | "about";
+export type PageKey = "overview" | "chat" | "automation" | "archive" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "account" | "about";
 
-const PAGE_KEYS: PageKey[] = ["overview", "chat", "automation", "questions", "memories", "experiences", "people", "writings", "gallery", "voice", "face", "body", "account", "about"];
+const PAGE_KEYS: PageKey[] = ["overview", "chat", "automation", "archive", "questions", "memories", "experiences", "people", "writings", "gallery", "voice", "face", "body", "account", "about"];
 const isPageKey = (value: unknown): value is PageKey => PAGE_KEYS.includes(value as PageKey);
 
 type NavKey = Exclude<PageKey, "about">;
@@ -73,6 +73,7 @@ const AGENT_NAV: NavItem[] = [
   { key: "overview", icon: LayoutDashboard },
   { key: "chat", icon: MessageCircleHeart },
   { key: "automation", icon: ListTodo },
+  { key: "archive", icon: Archive },
 ];
 
 const ENGRAM_NAV: NavItem[] = [
@@ -546,6 +547,15 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             faceClone={faceClone}
             faceStatus={faceStatus}
             onOpenTasks={() => go("automation")}
+          />
+        )}
+        {page === "archive" && (
+          <ArchivePage
+            profileId={profile.id}
+            onOpenChat={(sessionId) => {
+              prefs.set(`blackshard.chat.${profile.id}`, JSON.stringify(sessionId));
+              go("chat");
+            }}
           />
         )}
         {page === "automation" && (

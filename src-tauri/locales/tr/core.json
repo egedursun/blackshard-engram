@@ -368,8 +368,6 @@
     },
     "state_unreadable": "Sohbet durumu okunamadı.",
     "busy": "Bu sohbette yanıt sürüyor; bitmesini bekle ya da durdur.",
-    "image_too_large": "Görsel en fazla 25 MB olabilir.",
-    "image_unreadable": "Görsel okunamadı.",
     "attachment_missing": "Ek bulunamadı.",
     "attachment_unreadable": "Ek okunamadı.",
     "stopped": "Durduruldu.",
@@ -587,7 +585,8 @@
     "search_title": "Belgede ara",
     "read_title": "Belgeyi oku",
     "image_search_title": "Görsellerde ara",
-    "image_view_title": "Görsellere bak"
+    "image_view_title": "Görsellere bak",
+    "file_send_title": "Dosya ver"
   },
   "web": {
     "search_title": "İnternette ara",
@@ -723,7 +722,14 @@
     "memory_starting": "Hafıza hâlâ başlıyor. Birkaç saniye sonra yeniden dene.",
     "audio_format": "Ses biçimi desteklenmiyor; wav, mp3, m4a, aac, flac, ogg, opus ya da webm gönder.",
     "audio_unreadable": "Gönderilen ses okunamadı.",
-    "audio_failed": "Gönderilen ses dinlenemedi: {error}"
+    "audio_failed": "Gönderilen ses dinlenemedi: {error}",
+    "audio_name": "Kayıt {n}.{format}",
+    "image_name": "Görsel {n}",
+    "file_id": "Dosya kimliğiyle (file_id) gönderilen dosyalar desteklenmiyor; dosyayı file_data içinde base64 olarak gönder.",
+    "file_unreadable": "Gönderilen dosya okunamadı; file_data base64 olmalı.",
+    "file_name": "Dosya",
+    "too_many_files": "Bir mesajda en fazla {max} dosya ya da ses kaydı olabilir.",
+    "file_failed": "Gönderilen dosya alınamadı: {error}"
   },
   "engrave": {
     "model_unavailable": "Modele ulaşılamıyor. Bağlantını kontrol edip devam ettir.",
@@ -895,6 +901,10 @@
   },
   "listen": {
     "title": "Ses dinleme",
-    "no_audio": "Bu dosyada duyulacak bir ses yok ya da ses okunamadı."
+    "no_audio": "Bu dosyada duyulacak bir ses yok ya da ses okunamadı.",
+    "failed": "Bu kayıt dinlenemedi; ses okunamadı ya da konuşma tanıma çalışmadı."
+  },
+  "archive": {
+    "file_missing": "Bu dosya artık bulunamıyor."
   }
 }

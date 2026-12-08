@@ -449,11 +449,12 @@ fn live_agent_memory_end_to_end() {
         assert!(!memory(&as_ayse, "memory_search", serde_json::json!({ "query": "kedi" })).await.contains("Pamuk"), "naming the other conversation's person hides its memories from Ayşe");
         {
             let conn = data.conn().unwrap();
-            crate::agent::delete_for_session(&data, &conn, &open).unwrap();
+            crate::agent::delete_for_session(&conn, &open).unwrap();
             crate::chat::store::delete_session(&conn, &open).unwrap();
         }
-        let gone = docs(&as_ayse, "doc_search", serde_json::json!({ "query": "balon turu" })).await;
-        assert!(!gone.contains("6.15"), "a deleted conversation takes its documents out of the index: {gone}");
+        let as_mehmet = crate::agent::Caller::Api(crate::agent::SpeakerCell::new(Some("Mehmet".into()), true));
+        let kept = docs(&as_mehmet, "doc_search", serde_json::json!({ "query": "balon turu" })).await;
+        assert!(kept.contains("6.15"), "a deleted conversation's documents stay with the clone and with their person: {kept}");
         svc.shutdown();
     });
     let _ = std::fs::remove_dir_all(&root);
