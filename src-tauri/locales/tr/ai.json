@@ -74,7 +74,8 @@
     "trigger_event": "(Bu mesajı, kişinin kurduğu «{name}» tetikleyicisi şu olay yüzünden gönderdi:\n{event}\nKişi şu an burada olmayabilir, cevabını sonra görecek.)",
     "silent": "(Bu mesaja cevap vermedin; sessiz kaldın.)",
     "video_file": "(Ekli video «{name}», {size}, şurada kayıtlı: {path})",
-    "audio_file": "(Ekli ses «{name}», {size}, şurada kayıtlı: {path})"
+    "audio_file": "(Ekli ses «{name}», {size}, şurada kayıtlı: {path})",
+    "other_file": "(Ekli dosya «{name}», {size}, şurada kayıtlı: {path})"
   },
   "search": {
     "language": "Turkish",

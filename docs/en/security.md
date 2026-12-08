@@ -47,7 +47,7 @@ Engrams are encrypted with the user's password (Argon2id with 256 MiB memory cos
 ## Files
 
 - Stored file names come from the database and are checked to be plain file names before any file is read or deleted, so a crafted database cannot point outside the user's folder.
-- Uploads have size limits (for example 100 MB for photos and 50 MB for chat attachments) and are decoded and validated before they are kept.
+- Uploads have size limits (for example 100 MB for photos and 500 MB for chat attachments). Photos, images and documents are decoded and validated before they are kept; other chat attachments are kept as they are and only their name, size and path reach the model.
 - Archives (engrams, model downloads) are extracted with path containment checks; links and absolute or parent paths are rejected.
 - Every downloaded model and runtime is verified against a pinned SHA-256 checksum, and partial downloads are kept only as `.part` files until they verify.
 

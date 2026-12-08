@@ -74,7 +74,8 @@
     "trigger_event": "(This message was sent by «{name}», a trigger the person set up, because of this event:\n{event}\nThey may not be here right now and will see your reply later.)",
     "silent": "(You didn't answer this message; you stayed silent.)",
     "video_file": "(Attached video “{name}”, {size}, saved at {path})",
-    "audio_file": "(Attached audio “{name}”, {size}, saved at {path})"
+    "audio_file": "(Attached audio “{name}”, {size}, saved at {path})",
+    "other_file": "(Attached file “{name}”, {size}, saved at {path})"
   },
   "search": {
     "language": "English",

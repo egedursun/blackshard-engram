@@ -23,7 +23,7 @@ com.blackshard.desktop/
 │       ├── face/              Face clone package and facial animation tracks (face/expressions)
 │       ├── body/              Body clone: the eight original photos (body/photos) and the rigged model (body/model)
 │       ├── profile/           Profile photo (profile/photo.jpg)
-│       ├── chat/              Agent memory files (chat/memory), attachments not sent yet (chat/staging) and the subscription providers' working folders
+│       ├── chat/              Agent memory files (chat/memory), attachments not sent yet (chat/staging), the video, audio and other files sent in chat, kept as they are (chat/media) and the subscription providers' working folders
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition

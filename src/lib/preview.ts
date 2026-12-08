@@ -1277,7 +1277,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "chat_messages":
       return chatMessages[String(args?.sessionId)] ?? [];
     case "chat_attach":
-      return { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), kind: String(args?.mime ?? "").startsWith("image/") ? "image" : "document", name: String(args?.name), chars: Math.round(Number(args?.size ?? 1200) * 0.9), truncated: false, path: "", mime: String(args?.mime), bytes: Number(args?.size ?? 0) };
+      return { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), kind: String(args?.mime ?? "").startsWith("image/") ? "image" : /\.(zip|rar|7z|tar|gz|dmg|exe|bin|psd|sketch|fig)$/i.test(String(args?.name)) ? "file" : "document", name: String(args?.name), chars: /\.(zip|rar|7z|tar|gz|dmg|exe|bin|psd|sketch|fig)$/i.test(String(args?.name)) ? null : Math.round(Number(args?.size ?? 1200) * 0.9), truncated: false, path: "", mime: String(args?.mime), bytes: Number(args?.size ?? 0) };
     case "chat_send": {
       const sid = String(args?.sessionId);
       const list = chatMessages[sid] ?? [];

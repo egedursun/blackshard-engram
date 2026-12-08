@@ -23,7 +23,7 @@ com.blackshard.desktop/
 │       ├── face/              Yüz klonu paketi ve yüz animasyon izleri (face/expressions)
 │       ├── body/              Beden klonu: sekiz orijinal fotoğraf (body/photos) ve iskeletli model (body/model)
 │       ├── profile/           Profil fotoğrafı (profile/photo.jpg)
-│       ├── chat/              Ajan hafızası dosyaları (chat/memory), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
+│       ├── chat/              Ajan hafızası dosyaları (chat/memory), henüz gönderilmemiş ekler (chat/staging), sohbette gönderilip olduğu gibi saklanan video, ses ve diğer dosyalar (chat/media) ve abonelik sağlayıcılarının çalışma klasörleri
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
 ├── models/                    İndirilen modeller ve çalışma ortamları; tüm kullanıcılar için ortak
 │   ├── ggml-large-v3-turbo-q5_0.bin   Konuşma tanıma

@@ -370,8 +370,6 @@
     "busy": "A reply is still coming in this chat. Wait for it to finish or stop it.",
     "image_too_large": "Images can be up to 25 MB.",
     "image_unreadable": "Couldn't read the image.",
-    "file_too_large": "Files can be up to 50 MB.",
-    "no_text": "No readable text was found in the file.",
     "attachment_missing": "Attachment not found.",
     "attachment_unreadable": "Couldn't read the attachment.",
     "stopped": "Stopped.",
@@ -440,7 +438,7 @@
     "run_failed": "Couldn't run {name}: {detail}",
     "install_error": "Couldn't install {name}.\n{detail}",
     "silent_preview": "Stayed silent",
-    "media_too_large": "An audio or video file can be at most {mb} MB."
+    "media_too_large": "A file can be at most {mb} MB."
   },
   "experience": {
     "audio_unreadable": "Couldn't read the audio file: {detail}",

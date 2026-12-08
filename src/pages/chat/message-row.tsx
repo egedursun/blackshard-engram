@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from "react";
-import { AlarmClock, AlertCircle, AudioLines, ChevronDown, FileText, Film, Globe, Link2, Loader2, MessageSquareOff, Pause, PenLine, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
+import { AlarmClock, AlertCircle, AudioLines, ChevronDown, File, FileText, Film, Globe, Link2, Loader2, MessageSquareOff, Pause, PenLine, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { fileUrl, type ChatMessage, type ChatNoteBlock, type ChatToolBlock, type HelperView, type Photo } from "@/lib/api";
@@ -90,7 +90,7 @@ export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, 
               <img key={a.id} src={fileUrl(a.path)} alt={a.name} loading="lazy" className="h-28 max-w-[220px] rounded-xl bg-background/60 object-cover ring-1 ring-inset ring-border/70" />
             ) : (
               <span key={a.id} className="flex max-w-[260px] items-center gap-2 rounded-xl bg-background/60 px-2.5 py-2 text-[12.5px] text-foreground/85 ring-1 ring-inset ring-border/70" title={a.name}>
-                {a.kind === "video" ? <Film className="size-4 shrink-0 text-brand-lavender" /> : a.kind === "audio" ? <AudioLines className="size-4 shrink-0 text-brand-lavender" /> : <FileText className="size-4 shrink-0 text-brand-lavender" />}
+                {a.kind === "video" ? <Film className="size-4 shrink-0 text-brand-lavender" /> : a.kind === "audio" ? <AudioLines className="size-4 shrink-0 text-brand-lavender" /> : a.kind === "file" ? <File className="size-4 shrink-0 text-brand-lavender" /> : <FileText className="size-4 shrink-0 text-brand-lavender" />}
                 <span className="truncate">{a.name}</span>
               </span>
             ),

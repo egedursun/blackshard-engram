@@ -47,7 +47,7 @@ Engramlar kullanıcının şifresiyle (256 MiB bellek maliyetli Argon2id) şifre
 ## Dosyalar
 
 - Saklanan dosya adları veritabanından gelir ve herhangi bir dosya okunmadan ya da silinmeden önce yalın birer dosya adı oldukları denetlenir; böylece özel hazırlanmış bir veritabanı kullanıcının klasörü dışını gösteremez.
-- Yüklemelerin boyut sınırları vardır (örneğin fotoğraflar için 100 MB, sohbet ekleri için 50 MB) ve saklanmadan önce çözümlenip doğrulanırlar.
+- Yüklemelerin boyut sınırları vardır (örneğin fotoğraflar için 100 MB, sohbet ekleri için 500 MB). Fotoğraflar, görseller ve belgeler saklanmadan önce çözümlenip doğrulanır; diğer sohbet ekleri olduğu gibi saklanır ve modele yalnızca adları, boyutları ve yolları gider.
 - Arşivler (engramlar, model indirmeleri) yol sınırlama denetimleriyle çıkarılır; bağlantılar, mutlak yollar ve üst klasöre çıkan yollar reddedilir.
 - İndirilen her model ve çalışma ortamı sabitlenmiş bir SHA-256 sağlama toplamıyla doğrulanır; yarım indirmeler doğrulanana kadar yalnızca `.part` dosyası olarak tutulur.
 

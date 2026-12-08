@@ -370,8 +370,6 @@
     "busy": "Bu sohbette yanıt sürüyor; bitmesini bekle ya da durdur.",
     "image_too_large": "Görsel en fazla 25 MB olabilir.",
     "image_unreadable": "Görsel okunamadı.",
-    "file_too_large": "Dosya en fazla 50 MB olabilir.",
-    "no_text": "Dosyada okunabilir metin bulunamadı.",
     "attachment_missing": "Ek bulunamadı.",
     "attachment_unreadable": "Ek okunamadı.",
     "stopped": "Durduruldu.",
@@ -440,7 +438,7 @@
     "run_failed": "{name} çalıştırılamadı: {detail}",
     "install_error": "{name} kurulamadı.\n{detail}",
     "silent_preview": "Sessiz kaldı",
-    "media_too_large": "Ses ya da video dosyası en fazla {mb} MB olabilir."
+    "media_too_large": "Dosya en fazla {mb} MB olabilir."
   },
   "experience": {
     "audio_unreadable": "Ses dosyası okunamadı: {detail}",
