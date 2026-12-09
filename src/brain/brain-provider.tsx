@@ -82,7 +82,7 @@ export function BrainProvider({ children, onGoTo }: { children: ReactNode; onGoT
     goRef.current(region);
   }, []);
 
-  const value = useMemo<BrainContextValue>(() => ({ fill, loaded: stats !== null, lastExport: stats?.lastExport ?? null, open, focus, openBrain, closeBrain, setFocus, goTo }), [fill, stats, open, focus, openBrain, closeBrain, goTo]);
+  const value = useMemo<BrainContextValue>(() => ({ fill, stats, loaded: stats !== null, lastExport: stats?.lastExport ?? null, open, focus, openBrain, closeBrain, setFocus, goTo }), [fill, stats, open, focus, openBrain, closeBrain, goTo]);
 
   return <BrainContext.Provider value={value}>{children}</BrainContext.Provider>;
 }

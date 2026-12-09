@@ -146,6 +146,10 @@
       "not_found": "Anecdote not found.",
       "invalid_id": "Invalid anecdote id.",
       "missing_teller": "Choose who told this anecdote."
+    },
+    "brain": {
+      "card_raw_body": "The brain card arrived in the wrong form.",
+      "card_not_png": "The brain card is not a PNG image."
     }
   },
   "face": {

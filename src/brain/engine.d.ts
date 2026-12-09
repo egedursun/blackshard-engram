@@ -23,6 +23,7 @@ export interface BrainView {
   setOrb(mode: 0 | 1 | 2): void;
   setRotating(on: boolean): void;
   resetView(): void;
+  capture(x: number, y: number): void;
   dispose(): void;
 }
 

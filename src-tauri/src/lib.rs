@@ -211,6 +211,7 @@ pub fn run() {
             commands::search::search_status,
             commands::search::search_retry,
             commands::search::brain_stats,
+            commands::search::brain_card_save,
             commands::chat::chat_settings_get,
             commands::chat::chat_settings_set,
             commands::chat::chat_list_sessions,

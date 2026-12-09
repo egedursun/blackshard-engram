@@ -649,6 +649,20 @@ export function createBrain(canvas, data, options) {
     setOrb(mode) { orb.setMode(mode); },
     setRotating(on) { rotating = on; },
     resetView() { rotY = R0.y; rotX = R0.x; vX = vY = 0; zoom = opts.zoom; },
+    capture(x, y) {
+      if (disposed) return;
+      group.rotation.set(x, y, 0, "XYZ");
+      const dist = fit * zoom;
+      camera.position.set(0, opts.lift, dist);
+      camera.lookAt(0, opts.lift, 0);
+      group.updateMatrixWorld();
+      camera.updateMatrixWorld();
+      shadow.visible = false;
+      renderOrb(0);
+      renderer.render(scene, camera);
+      shadow.visible = true;
+      group.rotation.set(rotX, rotY, 0, "XYZ");
+    },
     dispose() {
       if (disposed) return;
       active = false;

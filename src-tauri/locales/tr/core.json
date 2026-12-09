@@ -146,6 +146,10 @@
       "not_found": "Anekdot bulunamadı.",
       "invalid_id": "Geçersiz anekdot kimliği.",
       "missing_teller": "Anekdotu kimin anlattığını seç."
+    },
+    "brain": {
+      "card_raw_body": "Beyin kartı yanlış biçimde geldi.",
+      "card_not_png": "Beyin kartı bir PNG görseli değil."
     }
   },
   "face": {

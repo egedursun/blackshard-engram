@@ -7708,6 +7708,42 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/brain_card_save":
+    post:
+      tags:
+        - Engram and brain
+      operationId: brain_card_save
+      summary: Save brain card
+      x-client-method: api.saveBrainCard
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-name
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/brain_stats":
     post:
       tags:

@@ -68,6 +68,10 @@ export function formatDateTime(ms: number): string {
     : dateFormat("dateTimeYear", { day: lead(), month: "short", year: "numeric", hour: lead(), minute: "2-digit" }).format(date);
 }
 
+export function formatMonthYear(ms: number): string {
+  return dateFormat("monthYear", { month: "long", year: "numeric" }).format(new Date(ms));
+}
+
 export function formatMemoryDate(iso: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!match) return iso || "—";

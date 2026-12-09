@@ -1,4 +1,4 @@
-import { call, subscribe } from "./core";
+import { call, subscribe, upload } from "./core";
 import type { Profile } from "./profiles";
 
 export interface BrainStats {
@@ -60,6 +60,17 @@ export interface EngramProgress {
 
 export const engramApi = {
   brainStats: () => call<BrainStats>("brain_stats"),
+  saveBrainCard: (bytes: Uint8Array, name: string) =>
+    upload<string | null>("brain_card_save", () => bytes, {
+      headers: { "x-name": encodeURIComponent(name) },
+      preview: async () => {
+        const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/png" }));
+        const link = Object.assign(document.createElement("a"), { href: url, download: name });
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return name;
+      },
+    }),
   onBrainChanged: (handler: () => void) => subscribe<null>("brain://changed", () => handler()),
   onExternalChange: (handler: () => void) => subscribe<null>("data://external", () => handler()),
   engramEstimate: () => call<EngramEstimate>("engram_estimate"),

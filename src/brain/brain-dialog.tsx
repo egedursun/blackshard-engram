@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Pause, Play, RotateCcw, X } from "lucide-react";
+import { ArrowRight, Check, Loader2, Pause, Play, RotateCcw, Share2, X } from "lucide-react";
 
 import { t } from "@/i18n";
+import { api } from "@/lib/api";
+import { blobBytes } from "@/lib/api/core";
+import { profilePhotoUrl } from "@/lib/profile-photo";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -11,6 +14,7 @@ import { useBrain } from "./brain-provider";
 import { REGIONS, type RegionKey } from "./catalog";
 import { percentLabel, regionTitle, type RegionState } from "./fill";
 import { useOrbMode } from "./live";
+import { renderShareCard } from "./share-card";
 
 function RegionRow({ state, selected, onSelect, onGo }: { state: RegionState; selected: boolean; onSelect: () => void; onGo: () => void }) {
   const { region, name, fraction, detail, hint, action, preparing } = state;
@@ -39,6 +43,40 @@ function RegionRow({ state, selected, onSelect, onGo }: { state: RegionState; se
         </div>
       )}
     </li>
+  );
+}
+
+function ShareButton() {
+  const { fill, stats } = useBrain();
+  const [state, setState] = useState<"idle" | "busy" | "saved" | "failed">("idle");
+  const S = t.brain.share;
+
+  useEffect(() => {
+    if (state !== "saved" && state !== "failed") return;
+    const timer = window.setTimeout(() => setState("idle"), 2400);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+
+  const share = async () => {
+    setState("busy");
+    try {
+      const [profile, photo] = await Promise.all([api.activeProfile(), api.getProfilePhoto().catch(() => null)]);
+      if (!profile) throw new Error("signed out");
+      const picture = photo ? await fetch(profilePhotoUrl(photo)).then((r) => r.blob()).then((b) => createImageBitmap(b)).catch(() => null) : null;
+      const card = await renderShareCard(fill, stats, { id: profile.id, name: profile.displayName, since: profile.createdAt, photo: picture, crop: photo?.crop ?? null });
+      picture?.close();
+      const saved = await api.saveBrainCard(await blobBytes(card), S.fileName);
+      setState(saved ? "saved" : "idle");
+    } catch {
+      setState("failed");
+    }
+  };
+
+  const label = state === "busy" ? S.busy : state === "saved" ? S.saved : state === "failed" ? S.failed : S.button;
+  return (
+    <Button size="sm" onClick={() => void share()} disabled={state === "busy"} className="rounded-full px-4" aria-live="polite">
+      {state === "busy" ? <Loader2 className="animate-spin" /> : state === "saved" ? <Check /> : <Share2 />} {label}
+    </Button>
   );
 }
 
@@ -141,6 +179,7 @@ export function BrainDialog() {
           <Button size="sm" variant="ghost" onClick={() => setResetKey((k) => k + 1)} className="rounded-full">
             <RotateCcw /> {t.brain.dialog.reset}
           </Button>
+          <ShareButton />
           {focus && (
             <Button size="sm" variant="ghost" onClick={() => setFocus(null)} className="rounded-full">
               {t.brain.dialog.allRegions}
