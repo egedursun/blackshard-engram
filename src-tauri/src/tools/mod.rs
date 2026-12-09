@@ -994,7 +994,7 @@ mod tests {
         assert_eq!(refused.is_error, Some(true));
         let refused = hub.call(&data, &Caller::Mcp(crate::agent::SpeakerCell::new(None, false)), "shell_run", serde_json::json!({ "command": "echo selam" })).await;
         assert_eq!(refused.is_error, Some(true), "a client can't call a tool it wasn't offered");
-        let persona = crate::chat::Persona { name: "Elif Aksoy".into(), birth_date: None };
+        let persona = crate::chat::Persona { name: "Elif Aksoy".into(), birth_date: None, gender: Default::default() };
         let settings = crate::chat::ChatSettings::default();
         let prompt_for = |caller: Caller| {
             let viewer = caller.viewer(&data.conn().unwrap()).unwrap();

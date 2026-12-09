@@ -8,6 +8,7 @@ You are given one section of the card: its topic, the questions that feed it, {{
 
 - **Name:** {{name}}
 - **Date of birth:** {{birth_date}} ({{age}} years old)
+- **Gender:** {{gender}}
 - **Language:** {{language}}
 
 Today's date and what their memory holds are given at the end of these instructions.

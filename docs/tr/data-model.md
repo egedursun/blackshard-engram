@@ -45,6 +45,7 @@ com.blackshard.desktop/
 | `display_name` | Karşılama ekranında görünen ad. Büyük-küçük harf farkı gözetmeden benzersizdir. |
 | `birth_date` | `YYYY-AA-GG`. Anı takviminin sınırını ve klonun yaşını belirler. |
 | `language` | `tr` ya da `en`. Kullanıcının arayüz ve model dili. |
+| `gender` | `male`, `female` ya da `other`; kullanıcı oluşturulurken seçilir, Hesap sayfasından değiştirilebilir. Klon kendini buna göre tanır. |
 | `created_at`, `last_signed_in_at` | Milisaniye cinsinden Unix zamanı. |
 | `kdf`, `kdf_salt`, `key_nonce`, `wrapped_key` | Kullanıcının, şifresinden türetilen bir anahtarla sarılmış veri anahtarı. Bkz. [Güvenlik](security.md#kullanıcılar-ve-şifreler). |
 | `password_change_required` | Şifreler eklenmeden önce oluşturulmuş kullanıcılar için işaretlenir. |

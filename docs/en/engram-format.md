@@ -61,6 +61,7 @@ This construction follows the STREAM pattern for online authenticated encryption
   "birthDate": "1988-11-17",
   "createdAt": 1764000000000,
   "language": "tr",
+  "gender": "female",
   "credentials": { "kdf": "argon2id-v19-m65536-t3-p1", "salt": "…", "nonce": "…", "wrapped": "…" },
   "stats": { "answers": 1400, "memories": 1000, "writings": 0, "experiences": 0, "photos": 0, "chats": 0, "voice": false, "face": false, "bytes": 14680064, "files": 0 }
 }

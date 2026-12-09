@@ -1,5 +1,6 @@
 {
   "profile": {
+    "gender_required": "Cinsiyet seç: erkek, kadın ya da diğer.",
     "select_user": "Devam etmek için bir kullanıcı seç.",
     "not_found": "Kullanıcı bulunamadı.",
     "unknown_language": "Bu dil desteklenmiyor."

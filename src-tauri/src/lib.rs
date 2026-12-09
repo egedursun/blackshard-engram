@@ -97,6 +97,7 @@ pub fn run() {
             commands::account::delete_profile,
             commands::account::active_profile,
             commands::account::update_birth_date,
+            commands::account::update_gender,
             commands::speech::model_status,
             commands::speech::download_model,
             commands::speech::download_stop,

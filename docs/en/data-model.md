@@ -45,6 +45,7 @@ com.blackshard.desktop/
 | `display_name` | The name shown on the welcome screen. Unique, case-insensitively. |
 | `birth_date` | `YYYY-MM-DD`. Bounds the memory calendar and the clone's age. |
 | `language` | `tr` or `en`. The user's interface and model language. |
+| `gender` | `male`, `female` or `other`, chosen when the user is created and changeable on the Account page. The clone knows itself by it. |
 | `created_at`, `last_signed_in_at` | Unix time in milliseconds. |
 | `kdf`, `kdf_salt`, `key_nonce`, `wrapped_key` | The user's data key, wrapped with a key derived from their password. See [Security](security.md#users-and-passwords). |
 | `password_change_required` | Set for users created before passwords were introduced. |

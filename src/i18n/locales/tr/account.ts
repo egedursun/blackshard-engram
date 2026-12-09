@@ -9,6 +9,8 @@ export const account = {
     birthEditHint: "Anıların başlangıcını belirler. En eski anıdan sonra olamaz.",
     birthHint: "Anıların başladığı gün. Buradan değiştirebilirsin.",
     notSet: "Girilmemiş",
+    gender: "Cinsiyet",
+    genderHint: "Dijital ikizin kendini buna göre tanır. Buradan değiştirebilirsin.",
     created: "Oluşturuldu",
     lastSignIn: "Son giriş",
     userId: "Kullanıcı kimliği",

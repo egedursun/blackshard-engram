@@ -207,7 +207,7 @@ fn seed_persona_001() {
     }
     let span = 240 * DAY_MS;
     let start = now - span;
-    let profile = state.create_profile(NAME, BIRTH_DATE, PERSONA_PASSWORD, crate::i18n::Lang::Tr, start).unwrap();
+    let profile = state.create_profile(NAME, BIRTH_DATE, crate::profiles::Gender::Female, PERSONA_PASSWORD, crate::i18n::Lang::Tr, start).unwrap();
     state.sign_in(&profile.id, PERSONA_PASSWORD, now).unwrap();
     let data = state.active_data().unwrap();
     let conn = data.conn().unwrap();

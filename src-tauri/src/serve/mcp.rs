@@ -341,6 +341,7 @@ impl PersonaServer {
         json!({
             "name": s.persona.name,
             "birthDate": s.persona.birth_date,
+            "gender": s.persona.gender.code(),
             "language": crate::i18n::current().code(),
             "textIndex": crate::search::schema::text_alias(&s.data.profile_id),
             "photoIndex": crate::search::photos::alias(&s.data.profile_id),

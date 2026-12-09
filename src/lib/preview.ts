@@ -29,8 +29,8 @@ const PERSONA_TEXTS = [
 const DAY = 86_400_000;
 
 let profiles: Profile[] = [
-  { id: "0123456789abcdef0123456789abcdef", displayName: "Elif Aksoy", createdAt: NOW - 45 * DAY, lastSignedInAt: NOW - 3_600_000, birthDate: "1992-03-14", passwordChangeRequired: false, language: "tr" },
-  { id: "fedcba9876543210fedcba9876543210", displayName: "Ahmet Aksoy", createdAt: NOW - 30 * DAY, lastSignedInAt: NOW - 86_400_000, birthDate: "1964-09-02", passwordChangeRequired: true, language: "tr" },
+  { id: "0123456789abcdef0123456789abcdef", displayName: "Elif Aksoy", createdAt: NOW - 45 * DAY, lastSignedInAt: NOW - 3_600_000, birthDate: "1992-03-14", passwordChangeRequired: false, language: "tr", gender: "female" },
+  { id: "fedcba9876543210fedcba9876543210", displayName: "Ahmet Aksoy", createdAt: NOW - 30 * DAY, lastSignedInAt: NOW - 86_400_000, birthDate: "1964-09-02", passwordChangeRequired: true, language: "tr", gender: "male" },
 ];
 const passwords: Record<string, string> = { "0123456789abcdef0123456789abcdef": "Admin12345!", fedcba9876543210fedcba9876543210: "Admin12345!" };
 const failures: Record<string, number> = {};
@@ -902,6 +902,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         birthDate: String(args?.birthDate ?? "") || null,
         passwordChangeRequired: false,
         language: String(args?.language ?? "tr"),
+        gender: (["male", "female", "other"].includes(String(args?.gender)) ? String(args?.gender) : "other") as Profile["gender"],
       };
       passwords[p.id] = String(args?.password ?? "");
       profiles = [...profiles, p];
@@ -912,6 +913,12 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "set_profile_language": {
       if (!active) return null;
       active = { ...active, language: String(args?.language ?? "tr") };
+      profiles = profiles.map((p) => (p.id === active!.id ? active! : p));
+      return active;
+    }
+    case "update_gender": {
+      if (!active) return null;
+      active = { ...active, gender: String(args?.gender ?? "other") as Profile["gender"] };
       profiles = profiles.map((p) => (p.id === active!.id ? active! : p));
       return active;
     }

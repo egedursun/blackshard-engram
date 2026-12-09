@@ -60,6 +60,7 @@ pub fn now_line() -> String {
 pub struct Persona {
     pub name: String,
     pub birth_date: Option<String>,
+    pub gender: crate::profiles::Gender,
 }
 
 fn archive_summary(data: &UserData, lang: Lang) -> AppResult<String> {
@@ -226,6 +227,7 @@ fn prompt_values_in(lang: Lang, data: &UserData, persona: &Persona, settings: &C
         ("name", persona.name.clone()),
         ("birth_date", birth.map(|b| long_date_in(lang, b)).unwrap_or_else(|| crate::i18n::t_in(lang, "ai.chat.unknown"))),
         ("age", age),
+        ("gender", crate::i18n::t_in(lang, &format!("ai.chat.gender.{}", persona.gender.code()))),
         ("today", full_date_in(lang, today)),
         ("time", format!("{:02}:{:02}", now.hour(), now.minute())),
         ("timezone", timezone),
@@ -474,7 +476,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let profile = "0123456789abcdef0123456789abcdef";
         let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let persona = super::Persona { name: "Elif".into(), birth_date: None };
+        let persona = super::Persona { name: "Elif".into(), birth_date: None, gender: Default::default() };
         let values = |data: &crate::user_data::UserData| super::photo_values(data, &persona).into_iter().collect::<std::collections::HashMap<_, _>>();
         let all = values(&data);
         for tool in crate::search::photo_mcp::PHOTO_TOOLS {
@@ -503,7 +505,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let profile = "0123456789abcdef0123456789abcdef";
         let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let persona = super::Persona { name: "Elif".into(), birth_date: None };
+        let persona = super::Persona { name: "Elif".into(), birth_date: None, gender: Default::default() };
         let values = |data: &crate::user_data::UserData| super::people_values(data, &persona).into_iter().collect::<std::collections::HashMap<_, _>>();
         let on = values(&data);
         let alias = crate::search::people_index::alias(profile);
@@ -530,7 +532,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let profile = "0123456789abcdef0123456789abcdef";
         let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let persona = super::Persona { name: "Elif".into(), birth_date: Some("1990-05-04".into()) };
+        let persona = super::Persona { name: "Elif".into(), birth_date: Some("1990-05-04".into()), gender: Default::default() };
         let settings = crate::chat::ChatSettings::default();
         crate::people::create(&data.conn().unwrap(), &crate::people::PersonInput { name: "Ayşe".into(), ..Default::default() }, "manual", 1).unwrap();
         let tr = super::render_engrave_prompt(&data, &persona, &settings, Lang::Tr).unwrap();

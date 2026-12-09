@@ -242,7 +242,7 @@ pub fn persona(state: &AppState) -> AppResult<crate::chat::Persona> {
     let id = state.active_profile_id()?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
     let conn = state.registry_conn()?;
     let profile = crate::profiles::get(&conn, &id)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))?;
-    Ok(crate::chat::Persona { name: profile.display_name, birth_date: profile.birth_date })
+    Ok(crate::chat::Persona { name: profile.display_name, birth_date: profile.birth_date, gender: profile.gender })
 }
 
 #[cfg(test)]

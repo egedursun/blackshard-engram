@@ -20,6 +20,7 @@ export const common = {
   copy: "Kopyala",
   copied: "Kopyalandı",
   copyFailed: "Kopyalanamadı",
+  genders: { male: "Erkek", female: "Kadın", other: "Diğer" },
   unknownError: "Beklenmeyen bir hata oluştu.",
   language: "Dil",
   languageHint: "Arayüz, konuşma tanıma ve dijital klonun konuşma dili.",

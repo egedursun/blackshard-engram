@@ -2,11 +2,43 @@
 use std::path::Path;
 
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult};
 
 pub const MAX_NAME_CHARS: usize = 256;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Gender {
+    Male,
+    Female,
+    #[default]
+    Other,
+}
+
+impl Gender {
+    pub fn code(self) -> &'static str {
+        match self {
+            Gender::Male => "male",
+            Gender::Female => "female",
+            Gender::Other => "other",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim() {
+            "male" => Some(Gender::Male),
+            "female" => Some(Gender::Female),
+            "other" => Some(Gender::Other),
+            _ => None,
+        }
+    }
+
+    pub fn require(raw: &str) -> AppResult<Self> {
+        Self::parse(raw).ok_or_else(|| AppError::Validation(crate::t!("core.profile.gender_required")))
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -18,6 +50,7 @@ pub struct Profile {
     pub birth_date: Option<String>,
     pub password_change_required: bool,
     pub language: String,
+    pub gender: Gender,
 }
 
 pub struct Credentials {
@@ -84,6 +117,12 @@ const MIGRATIONS: &[(i64, &str)] = &[(
     5,
     "
     ALTER TABLE profiles ADD COLUMN language TEXT NOT NULL DEFAULT 'tr';
+    ",
+),
+(
+    6,
+    "
+    ALTER TABLE profiles ADD COLUMN gender TEXT NOT NULL DEFAULT 'other' CHECK (gender IN ('male', 'female', 'other'));
     ",
 )];
 
@@ -195,12 +234,13 @@ fn map_profile(row: &rusqlite::Row<'_>) -> rusqlite::Result<Profile> {
         birth_date: row.get(4)?,
         password_change_required: row.get::<_, i64>(5)? != 0,
         language: row.get(6)?,
+        gender: Gender::parse(&row.get::<_, String>(7)?).unwrap_or_default(),
     })
 }
 
 pub fn list(conn: &Connection) -> AppResult<Vec<Profile>> {
     let mut stmt = conn.prepare(
-        "SELECT id, display_name, created_at, last_signed_in_at, birth_date, password_change_required, language FROM profiles
+        "SELECT id, display_name, created_at, last_signed_in_at, birth_date, password_change_required, language, gender FROM profiles
          ORDER BY COALESCE(last_signed_in_at, created_at) DESC",
     )?;
     let rows = stmt.query_map([], map_profile)?;
@@ -210,7 +250,7 @@ pub fn list(conn: &Connection) -> AppResult<Vec<Profile>> {
 pub fn get(conn: &Connection, id: &str) -> AppResult<Option<Profile>> {
     Ok(conn
         .query_row(
-            "SELECT id, display_name, created_at, last_signed_in_at, birth_date, password_change_required, language FROM profiles WHERE id = ?1",
+            "SELECT id, display_name, created_at, last_signed_in_at, birth_date, password_change_required, language, gender FROM profiles WHERE id = ?1",
             params![id],
             map_profile,
         )
@@ -225,13 +265,14 @@ pub struct NewProfile<'a> {
     pub kdf: &'a str,
     pub sealed: &'a crate::vault::Sealed,
     pub language: crate::i18n::Lang,
+    pub gender: Gender,
 }
 
 pub fn insert(conn: &Connection, p: &NewProfile<'_>) -> AppResult<Profile> {
     let result = conn.execute(
-        "INSERT INTO profiles (id, display_name, created_at, birth_date, kdf, kdf_salt, key_nonce, wrapped_key, language)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-        params![p.id, p.display_name, p.created_at, p.birth_date, p.kdf, p.sealed.salt, p.sealed.nonce, p.sealed.wrapped, p.language.code()],
+        "INSERT INTO profiles (id, display_name, created_at, birth_date, kdf, kdf_salt, key_nonce, wrapped_key, language, gender)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        params![p.id, p.display_name, p.created_at, p.birth_date, p.kdf, p.sealed.salt, p.sealed.nonce, p.sealed.wrapped, p.language.code(), p.gender.code()],
     );
     match result {
         Ok(_) => Ok(Profile {
@@ -242,6 +283,7 @@ pub fn insert(conn: &Connection, p: &NewProfile<'_>) -> AppResult<Profile> {
             birth_date: p.birth_date.map(str::to_string),
             password_change_required: false,
             language: p.language.code().to_string(),
+            gender: p.gender,
         }),
         Err(rusqlite::Error::SqliteFailure(err, _))
             if err.code == rusqlite::ErrorCode::ConstraintViolation =>
@@ -264,6 +306,11 @@ pub fn set_birth_date(conn: &Connection, id: &str, birth_date: &str) -> AppResul
         "UPDATE profiles SET birth_date = ?2 WHERE id = ?1",
         params![id, birth_date],
     )?;
+    Ok(())
+}
+
+pub fn set_gender(conn: &Connection, id: &str, gender: Gender) -> AppResult<()> {
+    conn.execute("UPDATE profiles SET gender = ?2 WHERE id = ?1", params![id, gender.code()])?;
     Ok(())
 }
 

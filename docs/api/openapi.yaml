@@ -131,6 +131,12 @@ paths:
                   type: string
                 birthDate:
                   type: string
+                gender:
+                  type: string
+                  enum:
+                    - male
+                    - female
+                    - other
                 password:
                   type: string
                 language:
@@ -138,6 +144,7 @@ paths:
               required:
                 - name
                 - birthDate
+                - gender
                 - password
                 - language
       responses:
@@ -331,6 +338,41 @@ paths:
                   type: string
               required:
                 - date
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/update_gender":
+    post:
+      tags:
+        - Users
+      operationId: update_gender
+      summary: Update gender
+      x-client-method: api.updateGender
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                gender:
+                  type: string
+                  enum:
+                    - male
+                    - female
+                    - other
+              required:
+                - gender
       responses:
         "200":
           description: Success.
@@ -8797,13 +8839,13 @@ components:
         category:
           type: string
           enum:
+            - other
             - audio
             - code
             - documents
             - images
             - videos
             - packages
-            - other
         kind:
           type: string
           enum:
@@ -9010,6 +9052,7 @@ components:
         category:
           type: string
           enum:
+            - other
             - audio
             - code
             - all
@@ -9017,7 +9060,6 @@ components:
             - images
             - videos
             - packages
-            - other
         query:
           type: string
         sort:
@@ -11489,6 +11531,12 @@ components:
           type: boolean
         language:
           type: string
+        gender:
+          type: string
+          enum:
+            - male
+            - female
+            - other
       required:
         - id
         - displayName
@@ -11497,6 +11545,7 @@ components:
         - birthDate
         - passwordChangeRequired
         - language
+        - gender
     ProfilePhoto:
       type: object
       properties:

@@ -27,12 +27,13 @@ export const profiles: Messages["profiles"] = {
   create: {
     title: "New user",
     description:
-      "A name, date of birth and password are required. Your date of birth sets the day your memories begin. The password protects sign-in to this user and its API keys.",
+      "A name, date of birth, gender and password are required. Your date of birth sets the day your memories begin. The password protects sign-in to this user and its API keys.",
     name: "Name",
     namePlaceholder: "e.g. Alex",
     birthDate: "Date of birth",
     birthPlaceholder: "Pick a date",
-    note: "If you forget your password, you won't be able to sign in to this user again, so keep it somewhere safe. You can change your date of birth and password later on the Account page.",
+    gender: "Gender",
+    note: "If you forget your password, you won't be able to sign in to this user again, so keep it somewhere safe. You can change your date of birth, gender and password later on the Account page.",
     submit: "Create and sign in",
   },
   signIn: {

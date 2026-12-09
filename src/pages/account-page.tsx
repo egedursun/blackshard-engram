@@ -19,6 +19,10 @@ import { Text } from "@/components/ui/typography";
 import { Page } from "@/components/layout/page";
 import { locale, t, type Language } from "@/i18n";
 import { LanguageSelect } from "@/i18n/language-select";
+import { Segmented } from "@/components/ui/segmented";
+import { GENDERS, type Gender } from "@/lib/api/profiles";
+import { useAction } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 interface Props {
   profile: Profile;
@@ -142,6 +146,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [savingLanguage, setSavingLanguage] = useState(false);
+  const genderSave = useAction();
   const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
 
   async function saveBirth() {
@@ -259,6 +264,23 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
               </div>
             </div>
           )}
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border/50 py-4">
+            <div className="min-w-0 space-y-1">
+              <Text variant="label">{t.account.info.gender}</Text>
+              <Text variant="caption">{t.account.info.genderHint}</Text>
+              <InlineError message={genderSave.error} />
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              {genderSave.busy && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+              <Segmented
+                value={profile.gender}
+                onChange={(next) => void genderSave.run(async () => onProfileChange(await api.updateGender(next as Gender)))}
+                label={t.account.info.gender}
+                options={GENDERS.map((value) => ({ value, label: t.common.genders[value] }))}
+                disabled={genderSave.busy}
+              />
+            </div>
+          </div>
           <Row label={t.account.info.created} value={formatDateTime(profile.createdAt)} />
           <Row label={t.account.info.lastSignIn} value={profile.lastSignedInAt ? formatDateTime(profile.lastSignedInAt) : "—"} />
           <Row label={t.account.info.userId} value={`${profile.id.slice(0, 6)}···${profile.id.slice(-4)}`} />

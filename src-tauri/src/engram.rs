@@ -87,6 +87,8 @@ struct Manifest {
     stats: Stats,
     #[serde(default)]
     language: Option<String>,
+    #[serde(default)]
+    gender: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -668,6 +670,7 @@ pub fn export(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Pro
             credentials: SealedHex { kdf: creds.kdf.clone(), salt: hex::encode(&creds.sealed.salt), nonce: hex::encode(&creds.sealed.nonce), wrapped: hex::encode(&creds.sealed.wrapped) },
             stats: stats.clone(),
             language: Some(profile.language.clone()),
+            gender: Some(profile.gender.code().to_string()),
         };
         if let Some(free) = path.parent().and_then(crate::fetch::free_space) {
             if free < stats.bytes + (64 << 20) {
@@ -965,6 +968,7 @@ pub fn import(state: &AppState, path: &Path, password: &str, mode: &str, report:
                     kdf: &kdf,
                     sealed: &sealed,
                     language: manifest.language.as_deref().map(crate::i18n::parse_or_default).unwrap_or_else(crate::i18n::current),
+                    gender: manifest.gender.as_deref().and_then(crate::profiles::Gender::parse).unwrap_or_default(),
                 },
             )
         };
@@ -1018,7 +1022,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         let state = AppState::open(dir.join("app")).unwrap();
         let password = "engram-şifre-1";
-        let profile = state.create_profile("Elif Aksoy", "1990-05-14", password, crate::i18n::Lang::Tr, 1).unwrap();
+        let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
         state.sign_in(&profile.id, password, 2).unwrap();
         {
             let data = state.active_data().unwrap();
@@ -1047,6 +1051,7 @@ mod tests {
         let copy = import(&state, &file, password, "copy", &|_| {}).unwrap();
         assert_ne!(copy.id, profile.id);
         assert_eq!(copy.display_name, "Elif Aksoy (2)");
+        assert_eq!(copy.gender, crate::profiles::Gender::Female, "the gender travels with the engram");
         state.sign_in(&copy.id, password, 4).unwrap();
         let data = state.active_data().unwrap();
         assert_eq!(crate::profile_photo::get(&data).unwrap().map(|m| (m.width, m.crop.width)), Some((800, 0.75)), "the profile photo travels with the engram");
@@ -1070,7 +1075,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         let state = AppState::open(dir.join("app")).unwrap();
         let password = "engram-şifre-2";
-        let profile = state.create_profile("Elif Aksoy", "1990-05-14", password, crate::i18n::Lang::Tr, 1).unwrap();
+        let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
         state.sign_in(&profile.id, password, 2).unwrap();
         let workspace = dir.join("çalışma");
         let (note, site, kept) = (workspace.join("rota.md"), workspace.join("gezi"), workspace.join("kalan.txt"));
@@ -1128,6 +1133,7 @@ mod tests {
             credentials: SealedHex { kdf: crate::vault::KDF.into(), salt: String::new(), nonce: String::new(), wrapped: String::new() },
             stats: Stats { answers: 0, memories: 0, writings: 0, experiences: 0, photos: 0, chats: 0, people: 0, anecdotes: 0, videos: 0, audios: 0, voice: false, face: false, body: false, bytes: 8, files: 1 },
             language: None,
+            gender: None,
         };
         let file = dir.join("evil.blackshard");
         {

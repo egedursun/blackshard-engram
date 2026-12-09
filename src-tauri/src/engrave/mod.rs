@@ -428,7 +428,7 @@ mod tests {
     }
 
     fn persona() -> Persona {
-        Persona { name: "Deniz Leyla Aksu".into(), birth_date: Some("1988-11-17".into()) }
+        Persona { name: "Deniz Leyla Aksu".into(), birth_date: Some("1988-11-17".into()), gender: Default::default() }
     }
 
     fn finish_all(data: &UserData) {

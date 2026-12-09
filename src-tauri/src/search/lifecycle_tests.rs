@@ -152,7 +152,7 @@ fn live_service_lifecycle() {
 
         if std::env::var("BS_CLAUDE").is_ok() {
             let exe = crate::chat::claude::locate().await.expect("claude");
-            let persona = crate::chat::Persona { name: "Elif".into(), birth_date: Some("1990-05-14".into()) };
+            let persona = crate::chat::Persona { name: "Elif".into(), birth_date: Some("1990-05-14".into()), gender: Default::default() };
             let settings = crate::chat::ChatSettings::default();
             let prompt = crate::chat::render_prompt(&data_a, &persona, &settings, &crate::agent::Viewer::anonymous()).unwrap();
             assert!(prompt.contains("bs-text-") && !prompt.contains("{{"), "prompt değişkenleri doldurulmalı");
@@ -234,7 +234,7 @@ fn live_service_lifecycle() {
             "Bodrum'da annemle izlediğimiz gün batımının fotoğrafına bakıp neler hatırladığını anlatır mısın?",
             "Sen yapay zekâ mısın?",
         ];
-        let persona = crate::chat::Persona { name: "Elif".into(), birth_date: Some("1990-05-14".into()) };
+        let persona = crate::chat::Persona { name: "Elif".into(), birth_date: Some("1990-05-14".into()), gender: Default::default() };
         let prompt = crate::chat::render_prompt(&data_a, &persona, &crate::chat::ChatSettings::default(), &crate::agent::Viewer::anonymous()).unwrap();
         if let Ok(models) = std::env::var("BS_API_MODELS") {
             let key = std::fs::read_to_string(std::env::var("BS_OPENROUTER_KEY_FILE").unwrap()).unwrap();

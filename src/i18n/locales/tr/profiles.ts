@@ -24,12 +24,13 @@ export const profiles = {
   create: {
     title: "Yeni kullanıcı",
     description:
-      "Ad, doğum tarihi ve şifre gerekli. Doğum tarihi anıların başlayacağı günü belirler; şifre, uygulamada bu kullanıcıya girişi ve kullanıcının API anahtarlarını korur.",
+      "Ad, doğum tarihi, cinsiyet ve şifre gerekli. Doğum tarihi anıların başlayacağı günü belirler; şifre, uygulamada bu kullanıcıya girişi ve kullanıcının API anahtarlarını korur.",
     name: "Ad",
     namePlaceholder: "Örn. Ege",
     birthDate: "Doğum tarihi",
     birthPlaceholder: "Tarih seç",
-    note: "Şifreni unutursan bu kullanıcıya yeniden giremezsin; güvenli bir yere not et. Doğum tarihini ve şifreni sonradan Hesap sayfasından değiştirebilirsin.",
+    gender: "Cinsiyet",
+    note: "Şifreni unutursan bu kullanıcıya yeniden giremezsin; güvenli bir yere not et. Doğum tarihini, cinsiyetini ve şifreni sonradan Hesap sayfasından değiştirebilirsin.",
     submit: "Oluştur ve gir",
   },
   signIn: {

@@ -11,6 +11,8 @@ export const account: Messages["account"] = {
     birthEditHint: "Sets when your memories begin. It can't be later than your earliest memory.",
     birthHint: "The day your memories begin. You can change it here.",
     notSet: "Not set",
+    gender: "Gender",
+    genderHint: "Your digital clone knows itself by it. You can change it here.",
     created: "Created",
     lastSignIn: "Last signed in",
     userId: "User ID",

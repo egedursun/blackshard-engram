@@ -108,7 +108,7 @@ impl Inner {
         profiles::list(&conn)
     }
 
-    pub fn create_profile(&self, raw_name: &str, birth_date: &str, password: &str, language: crate::i18n::Lang, now_ms: i64) -> AppResult<Profile> {
+    pub fn create_profile(&self, raw_name: &str, birth_date: &str, gender: profiles::Gender, password: &str, language: crate::i18n::Lang, now_ms: i64) -> AppResult<Profile> {
         let name = profiles::normalize_name(raw_name)?;
         crate::memory::validate_birth_date(birth_date)?;
         crate::vault::validate_password(password)?;
@@ -120,7 +120,7 @@ impl Inner {
         let conn = self.registry_conn()?;
         profiles::insert(
             &conn,
-            &profiles::NewProfile { id: &id, display_name: &name, birth_date: Some(birth_date), created_at: now_ms, kdf: crate::vault::KDF, sealed: &sealed, language },
+            &profiles::NewProfile { id: &id, display_name: &name, birth_date: Some(birth_date), created_at: now_ms, kdf: crate::vault::KDF, sealed: &sealed, language, gender },
         )
     }
 
@@ -419,13 +419,17 @@ mod tests {
 
         assert!(state.active_data().is_err(), "oturum yokken veri erişimi kapalı olmalı");
 
-        assert!(state.create_profile("Ali", "1990-01-01", "kisa", crate::i18n::Lang::Tr, 1).is_err(), "kısa şifre reddedilmeli");
-        let ali = state.create_profile("Ali", "1990-01-01", "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
-        let ayse = state.create_profile("  Ayşe ", "1995-05-05", "ayşenin-şifresi", crate::i18n::Lang::Tr, 2).unwrap();
+        assert!(state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Female, "kisa", crate::i18n::Lang::Tr, 1).is_err(), "kısa şifre reddedilmeli");
+        let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+        assert_eq!(ali.gender, crate::profiles::Gender::Male);
+        crate::profiles::set_gender(&state.registry_conn().unwrap(), &ali.id, crate::profiles::Gender::Other).unwrap();
+        assert_eq!(crate::profiles::get(&state.registry_conn().unwrap(), &ali.id).unwrap().unwrap().gender, crate::profiles::Gender::Other, "the gender can be changed later");
+        assert!(crate::profiles::Gender::require("").is_err() && crate::profiles::Gender::require("unknown").is_err(), "a gender must be chosen");
+        let ayse = state.create_profile("  Ayşe ", "1995-05-05", crate::profiles::Gender::Female, "ayşenin-şifresi", crate::i18n::Lang::Tr, 2).unwrap();
         assert_eq!(ayse.display_name, "Ayşe", "ad kırpılmalı");
-        assert!(state.create_profile("ali", "1990-01-01", "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err(), "büyük/küçük harf farkı aynı ad sayılmalı");
-        assert!(state.create_profile("   ", "1990-01-01", "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err());
-        assert!(state.create_profile("Zeynep", "", "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err(), "doğum tarihi zorunlu");
+        assert!(state.create_profile("ali", "1990-01-01", crate::profiles::Gender::Female, "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err(), "büyük/küçük harf farkı aynı ad sayılmalı");
+        assert!(state.create_profile("   ", "1990-01-01", crate::profiles::Gender::Female, "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err());
+        assert!(state.create_profile("Zeynep", "", crate::profiles::Gender::Female, "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err(), "doğum tarihi zorunlu");
 
         assert!(state.sign_in(&ali.id, "ayşenin-şifresi", 5).is_err(), "başkasının şifresiyle girilmemeli");
         assert!(state.active_data().is_err());
@@ -483,12 +487,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("blackshard-forced-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let state = AppState::open(dir.clone()).unwrap();
-        let p = state.create_profile("Eski", "1980-01-01", "gecici-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let p = state.create_profile("Eski", "1980-01-01", crate::profiles::Gender::Female, "gecici-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
         state.registry_conn().unwrap().execute("UPDATE profiles SET password_change_required = 1 WHERE id = ?1", [&p.id]).unwrap();
         let signed = state.sign_in(&p.id, "gecici-sifre-1", 2).unwrap();
         assert!(signed.password_change_required);
         assert!(state.active_data().is_err(), "şifre değişmeden profil etkinleşmemeli");
-        assert!(state.create_profile("Yeni", "1990-01-01", crate::vault::LEGACY_PASSWORD, crate::i18n::Lang::Tr, 3).is_err());
+        assert!(state.create_profile("Yeni", "1990-01-01", crate::profiles::Gender::Female, crate::vault::LEGACY_PASSWORD, crate::i18n::Lang::Tr, 3).is_err());
         let changed = state.change_password("gecici-sifre-1", "kalici-sifre-2", 4).unwrap();
         assert!(!changed.password_change_required);
         assert!(state.active_data().is_ok());

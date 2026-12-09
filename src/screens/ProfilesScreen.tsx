@@ -22,6 +22,8 @@ import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
+import { Segmented } from "@/components/ui/segmented";
+import { GENDERS, type Gender } from "@/lib/api/profiles";
 
 function Avatar({ profile }: { profile: Profile }) {
   const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
@@ -36,6 +38,7 @@ export function ProfilesScreen({ onSignedIn }: Props) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [name, setName] = useState("");
   const [birthDate, setBirthDate] = useState("");
+  const [gender, setGender] = useState<Gender | "">("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [toSignIn, setToSignIn] = useState<Profile | null>(null);
@@ -67,12 +70,12 @@ export function ProfilesScreen({ onSignedIn }: Props) {
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    if (nameInvalid || birthInvalid || !newPasswordValid(password, confirm)) return;
+    if (nameInvalid || birthInvalid || !gender || !newPasswordValid(password, confirm)) return;
     setBusy("new");
     setError(null);
     let created: Profile | null = null;
     try {
-      created = await api.createProfile(name.trim(), birthDate, password, language());
+      created = await api.createProfile(name.trim(), birthDate, gender, password, language());
       onSignedIn(await api.signIn(created.id, password));
     } catch (err) {
       setError(toBackendError(err).message);
@@ -206,7 +209,7 @@ export function ProfilesScreen({ onSignedIn }: Props) {
 
         <Section title={t.profiles.create.title} description={t.profiles.create.description}>
           <form onSubmit={create} className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-end">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_auto] sm:items-end">
               <div className="space-y-1.5">
                 <label htmlFor="profile-name" className="block text-[12.5px] font-medium text-muted-foreground">
                   {t.profiles.create.name}
@@ -235,13 +238,17 @@ export function ProfilesScreen({ onSignedIn }: Props) {
                   align="right"
                 />
               </div>
+              <div className="space-y-1.5">
+                <span className="block text-[12.5px] font-medium text-muted-foreground">{t.profiles.create.gender}</span>
+                <Segmented value={gender} onChange={(next) => setGender(next as Gender)} label={t.profiles.create.gender} options={GENDERS.map((value) => ({ value, label: t.common.genders[value] }))} disabled={busy !== null} className="h-10 items-center" />
+              </div>
             </div>
             <NewPasswordFields idPrefix="profile-password" value={password} confirm={confirm} onChange={setPassword} onConfirmChange={setConfirm} disabled={busy !== null} />
             <div className="flex flex-col gap-3 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
               <Text variant="caption" className="max-w-md">
                 {t.profiles.create.note}
               </Text>
-              <Button type="submit" disabled={nameInvalid || birthInvalid || !newPasswordValid(password, confirm) || busy !== null} className="h-10 shrink-0 px-5">
+              <Button type="submit" disabled={nameInvalid || birthInvalid || !gender || !newPasswordValid(password, confirm) || busy !== null} className="h-10 shrink-0 px-5">
                 {busy === "new" ? <Loader2 className="animate-spin" /> : <Plus />}
                 {t.profiles.create.submit}
               </Button>

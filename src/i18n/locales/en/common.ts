@@ -22,6 +22,7 @@ export const common: Messages["common"] = {
   copy: "Copy",
   copied: "Copied",
   copyFailed: "Couldn't copy",
+  genders: { male: "Male", female: "Female", other: "Other" },
   unknownError: "Something went wrong.",
   language: "Language",
   languageHint: "The interface, speech recognition and the language your digital clone speaks.",

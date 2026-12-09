@@ -18,11 +18,25 @@ pub async fn list_profiles(state: State<'_, AppState>) -> AppResult<Vec<Profile>
 }
 
 #[tauri::command]
-pub async fn create_profile(state: State<'_, AppState>, name: String, birth_date: String, password: String, language: String) -> AppResult<Profile> {
+pub async fn create_profile(state: State<'_, AppState>, name: String, birth_date: String, gender: String, password: String, language: String) -> AppResult<Profile> {
     let password = Zeroizing::new(password);
     let language = i18n::parse_or_default(&language);
+    let gender = profiles::Gender::require(&gender)?;
     let state = state.inner().clone();
-    blocking(move || state.create_profile(&name, &birth_date, &password, language, now_ms())).await
+    blocking(move || state.create_profile(&name, &birth_date, gender, &password, language, now_ms())).await
+}
+
+#[tauri::command]
+pub async fn update_gender(state: State<'_, AppState>, gender: String) -> AppResult<Profile> {
+    let gender = profiles::Gender::require(&gender)?;
+    let profile_id = state.active_profile_id()?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
+    let state = state.inner().clone();
+    blocking(move || {
+        let registry = state.registry_conn()?;
+        profiles::set_gender(&registry, &profile_id, gender)?;
+        profiles::get(&registry, &profile_id)?.ok_or_else(|| AppError::Internal(crate::t!("core.commands.profile.unreadable")))
+    })
+    .await
 }
 
 #[tauri::command]

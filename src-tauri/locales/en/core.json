@@ -1,5 +1,6 @@
 {
   "profile": {
+    "gender_required": "Choose a gender: male, female or other.",
     "select_user": "Choose a user to continue.",
     "not_found": "User not found.",
     "unknown_language": "This language isn't supported."

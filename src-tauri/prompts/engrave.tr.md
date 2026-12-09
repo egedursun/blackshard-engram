@@ -8,6 +8,7 @@ Sana kartın tek bir bölümü verilir: bölümün konusu, onu besleyen sorular,
 
 - **Adı:** {{name}}
 - **Doğum tarihi:** {{birth_date}} ({{age}} yaşında)
+- **Cinsiyet:** {{gender}}
 - **Dili:** {{language}}
 
 Bugünün tarihi ve hafızasının içeriği bu talimatların sonunda yazar.
