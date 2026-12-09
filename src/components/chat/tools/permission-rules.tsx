@@ -3,29 +3,21 @@ import { Ban, FilePen, FileSearch, Plus, ShieldCheck, SquareTerminal, X, type Lu
 
 import { t } from "@/i18n";
 import { api, toBackendError, type Permissions, type RuleKind } from "@/lib/api";
-import { formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/chat/shared";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchField } from "@/components/ui/search-field";
+import { Fold } from "@/components/chat/tools/fold";
 
 const PAGE = 8;
 const KIND_ICON: Record<RuleKind, LucideIcon> = { shell: SquareTerminal, read: FileSearch, write: FilePen, app: ShieldCheck };
 
 type Tone = "allow" | "block";
 
-const TONE: Record<Tone, { badge: string; row: string; card: string }> = {
-  allow: {
-    badge: "bg-success/10 text-success ring-success/25",
-    row: "text-success",
-    card: "ring-success/20",
-  },
-  block: {
-    badge: "bg-destructive/10 text-destructive ring-destructive/25",
-    row: "text-destructive/85",
-    card: "ring-destructive/20",
-  },
+const TONE: Record<Tone, { row: string }> = {
+  allow: { row: "text-success" },
+  block: { row: "text-destructive/85" },
 };
 
 type Item = { key: string; label: string; tag?: string; icon?: LucideIcon; mono?: boolean };
@@ -75,6 +67,7 @@ function AddRow({ placeholder, label, mono, onAdd }: { placeholder: string; labe
 }
 
 function RuleCard({
+  id,
   tone,
   icon: Icon,
   title,
@@ -88,6 +81,7 @@ function RuleCard({
   add,
   footer,
 }: {
+  id: string;
   tone: Tone;
   icon: LucideIcon;
   title: string;
@@ -114,20 +108,11 @@ function RuleCard({
 
   useEffect(() => setPage(1), [query]);
 
+  const preview = items.slice(0, 3).map((i) => i.label).join(", ") + (items.length > 3 ? "…" : "");
+
   return (
-    <section className={cn("overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset", style.card)} aria-label={title}>
-      <header className="flex items-start gap-3 px-3.5 pt-3 pb-2.5">
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset", style.badge)}>
-          <Icon className="size-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h4 className="text-[13px] font-semibold text-foreground">{title}</h4>
-            <span className={cn("rounded-full px-1.5 py-px text-[10.5px] font-medium tabular-nums ring-1 ring-inset", style.badge)}>{formatInteger(items.length)}</span>
-          </div>
-          <p className="mt-0.5 text-[11.5px] leading-5 text-muted-foreground">{hint}</p>
-        </div>
-      </header>
+    <Fold id={id} icon={Icon} tone={tone} title={title} count={items.length} summary={preview}>
+      <p className="px-3.5 pb-2.5 text-[11.5px] leading-5 text-muted-foreground">{hint}</p>
       {items.length > 0 && (
         <div className="px-3 pb-2">
           <SearchField value={query} onChange={setQuery} placeholder={search} label={search} inputClassName="h-8 text-[12.5px]" />
@@ -165,7 +150,7 @@ function RuleCard({
       {pageCount > 1 && <Pagination page={current} pageCount={pageCount} onPageChange={setPage} className="mb-2 scale-90" />}
       <AddRow {...add} />
       {footer && <div className="border-t border-border/50 px-3.5 py-2">{footer}</div>}
-    </section>
+    </Fold>
   );
 }
 
@@ -176,6 +161,7 @@ export function CommandRules() {
   return (
     <div className="space-y-2">
       <RuleCard
+        id="rules.commands"
         tone="allow"
         icon={ShieldCheck}
         title={L.title}
@@ -202,6 +188,7 @@ export function AppRules() {
   return (
     <div className="space-y-2.5">
       <RuleCard
+        id="rules.apps.allowed"
         tone="allow"
         icon={ShieldCheck}
         title={L.allowedTitle}
@@ -215,6 +202,7 @@ export function AppRules() {
         add={{ placeholder: L.appPlaceholder, label: L.allow, onAdd: (name) => run(() => api.permissionRuleAdd("app", name)) }}
       />
       <RuleCard
+        id="rules.apps.blocked"
         tone="block"
         icon={Ban}
         title={L.blockedTitle}

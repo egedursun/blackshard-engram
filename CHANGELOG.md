@@ -68,6 +68,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The computer and screen tools in Chat settings → Tools are shorter: the permission mode, the lasting permissions, the apps your clone may use without asking and the blocked apps each fold into one line that shows the chosen mode or how many entries there are, and opens when you need it. Full access stays highlighted while folded.
 - The lists on Experiences, Writings, Questions, Memories and People share one toolbar: search, sort, a **Filters** button that folds the filters away, and a count with **Clear filters**. Writings gain filters by date written, place and source, and are grouped by month or year when sorted by date; Questions can be filtered by status (unanswered, recorded, saved, with a draft) and by part; Memories keep their date range and People their filters behind the same button.
 
 - The Archive's Sent and Made tabs now share one set of categories: Documents, Code, Images, Audio, Videos, Packages and Other. A code file someone sends is filed under Code, like the code your clone writes, and the clone's writings are under Documents.
