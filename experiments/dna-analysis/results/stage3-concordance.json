@@ -1,0 +1,1753 @@
+[
+ {
+  "pair": "A 23andMe v5",
+  "chip_run": "a-23andme-v5",
+  "wgs_run": "a-wgs",
+  "markers": {
+   "panel": 112,
+   "measured_both": 93,
+   "agree": 93,
+   "differ": []
+  },
+  "clinvar": {
+   "chip_hits": 4,
+   "confirmed": [
+    {
+     "rsid": "rs78655421",
+     "gene": "CFTR",
+     "significance": "Pathogenic",
+     "stars": "4",
+     "alt_af": "",
+     "genotype": "AG"
+    },
+    {
+     "rsid": "rs149617956",
+     "gene": "MITF",
+     "significance": "Pathogenic/Likely pathogenic|risk factor",
+     "stars": "2",
+     "alt_af": "0.00133",
+     "genotype": "AG"
+    },
+    {
+     "rsid": "rs1799963",
+     "gene": "F2",
+     "significance": "Pathogenic/Likely pathogenic/Pathogenic, low penetrance/Established risk allele|risk factor",
+     "stars": "2",
+     "alt_af": "0.00359",
+     "genotype": "AG"
+    },
+    {
+     "rsid": "rs28940579",
+     "gene": "MEFV",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "0.0002",
+     "genotype": "AG"
+    }
+   ],
+   "not_in_wgs": [],
+   "wgs_only_typed_on_chip": [],
+   "wgs_only_not_on_chip": 7
+  },
+  "pharmcat": {
+   "genes": 19,
+   "same_diplotype": 13,
+   "same_phenotype": 14,
+   "detail": [
+    {
+     "gene": "RYR1",
+     "chip": "Reference/Reference",
+     "wgs": "Reference/Reference",
+     "same_diplotype": true,
+     "chip_phenotype": "Uncertain Susceptibility",
+     "wgs_phenotype": "Uncertain Susceptibility",
+     "same_phenotype": true,
+     "chip_typed": "12/319",
+     "wgs_typed": "317/319"
+    },
+    {
+     "gene": "VKORC1",
+     "chip": "rs9923231 reference (C)/rs9923231 variant (T)",
+     "wgs": "rs9923231 reference (C)/rs9923231 variant (T)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "G6PD",
+     "chip": "B (reference)",
+     "wgs": "B (reference)",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal",
+     "wgs_phenotype": "Normal",
+     "same_phenotype": true,
+     "chip_typed": "12/171",
+     "wgs_typed": "153/171"
+    },
+    {
+     "gene": "TPMT",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "12/45",
+     "wgs_typed": "45/45"
+    },
+    {
+     "gene": "UGT1A1",
+     "chip": "*80/*80 OR *80/*80+*28 OR *80/*80+*37 OR *80+*28/*80+*28 OR *80+*28/*80+*37 OR *80+*37/*80+*37",
+     "wgs": "*80/*80+*28",
+     "same_diplotype": false,
+     "chip_phenotype": "Indeterminate / Indeterminate / Indeterminate / Poor Metabolizer / Poor Metabolizer / Poor Metabolizer",
+     "wgs_phenotype": "Indeterminate",
+     "same_phenotype": false,
+     "chip_typed": "2/4",
+     "wgs_typed": "4/4"
+    },
+    {
+     "gene": "CYP4F2",
+     "chip": "*1/*3 OR *1/*4 OR *1/*22",
+     "wgs": "no call",
+     "same_diplotype": false,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "2/20",
+     "wgs_typed": "20/20"
+    },
+    {
+     "gene": "CYP2C19",
+     "chip": "*1/*1 OR *1/*38 OR *38/*38",
+     "wgs": "*1/*1",
+     "same_diplotype": false,
+     "chip_phenotype": "Normal Metabolizer / Normal Metabolizer / Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "15/35",
+     "wgs_typed": "35/35"
+    },
+    {
+     "gene": "CYP3A4",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "10/46",
+     "wgs_typed": "46/46"
+    },
+    {
+     "gene": "CYP3A5",
+     "chip": "*3/*3",
+     "wgs": "*3/*3",
+     "same_diplotype": true,
+     "chip_phenotype": "Poor Metabolizer",
+     "wgs_phenotype": "Poor Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "4/7",
+     "wgs_typed": "7/7"
+    },
+    {
+     "gene": "CYP2C9",
+     "chip": "*2/*3 OR *2/*68 OR *3/*35 OR *3/*61 OR *3/*92 OR *35/*68 OR *61/*68 OR *68/*92",
+     "wgs": "*2/*3",
+     "same_diplotype": false,
+     "chip_phenotype": "Poor Metabolizer / Indeterminate / Poor Metabolizer / Poor Metabolizer / Indeterminate / Indeterminate / Indeterminate / Indeterminate",
+     "wgs_phenotype": "Poor Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "19/88",
+     "wgs_typed": "88/88"
+    },
+    {
+     "gene": "SLCO1B1",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Function",
+     "wgs_phenotype": "Normal Function",
+     "same_phenotype": true,
+     "chip_typed": "20/35",
+     "wgs_typed": "35/35"
+    },
+    {
+     "gene": "CYP2B6",
+     "chip": "*1/*4 OR *1/*6 OR *1/*7 OR *1/*13 OR *1/*37 OR *1/*39 OR *1/*40 OR *1/*41 OR *1/*42 OR *1/*43",
+     "wgs": "*1/*6",
+     "same_diplotype": false,
+     "chip_phenotype": "Rapid Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer",
+     "wgs_phenotype": "Intermediate Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "17/48",
+     "wgs_typed": "48/48"
+    },
+    {
+     "gene": "NAT2",
+     "chip": "*4/*4 OR *4/*10 OR *4/*27 OR *4/*54 OR *4/*55 OR *4/*57 OR *4/*60 OR *4/*61 OR *4/*74 OR *10/*10 OR *10/*27 OR *10/*54 OR *10/*55 OR *10/*57 OR *10/*60 OR *10/*61 OR *10/*74 OR *27/*27 OR *27/*54 OR *27/*55 OR *27/*57 OR *27/*60 OR *27/*61 OR *27/*74 OR *54/*54 OR *54/*55 OR *54/*57 OR *54/*60 OR *54/*61 OR *54/*74 OR *55/*55 OR *55/*57 OR *55/*60 OR *55/*61 OR *55/*74 OR *57/*57 OR *57/*60 OR *57/*61 OR *57/*74 OR *60/*60 OR *60/*61 OR *60/*74 OR *61/*61 OR *61/*74 OR *74/*74",
+     "wgs": "*4/*4",
+     "same_diplotype": false,
+     "chip_phenotype": "Rapid Metabolizer / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate",
+     "wgs_phenotype": "Rapid Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "19/47",
+     "wgs_typed": "47/47"
+    },
+    {
+     "gene": "DPYD",
+     "chip": "c.85T>C (*9A)/c.85T>C (*9A) AND c.496A>G AND c.1896T>C",
+     "wgs": "c.85T>C (*9A)/c.85T>C (*9A) AND c.496A>G AND c.1896T>C",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "34/83",
+     "wgs_typed": "83/83"
+    },
+    {
+     "gene": "NUDT15",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "1/20",
+     "wgs_typed": "20/20"
+    },
+    {
+     "gene": "IFNL3",
+     "chip": "rs12979860 reference (C)/rs12979860 reference (C)",
+     "wgs": "rs12979860 reference (C)/rs12979860 reference (C)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "CFTR",
+     "chip": "R117H/ivacaftor non-responsive CFTR sequence",
+     "wgs": "R117H/ivacaftor non-responsive CFTR sequence",
+     "same_diplotype": true,
+     "chip_phenotype": "ivacaftor responsive in CF patients",
+     "wgs_phenotype": "ivacaftor responsive in CF patients",
+     "same_phenotype": true,
+     "chip_typed": "12/93",
+     "wgs_typed": "93/93"
+    },
+    {
+     "gene": "ABCG2",
+     "chip": "rs2231142 reference (G)/rs2231142 reference (G)",
+     "wgs": "rs2231142 reference (G)/rs2231142 reference (G)",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Function",
+     "wgs_phenotype": "Normal Function",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "F5",
+     "chip": "rs6025 reference (C)/rs6025 reference (C)",
+     "wgs": "rs6025 reference (C)/rs6025 reference (C)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    }
+   ]
+  },
+  "mt": {
+   "chip": "K2b1a1a",
+   "wgs": "K2b1a1a"
+  },
+  "ancestry": {
+   "chip": [
+    "AMR",
+    "PUR"
+   ],
+   "wgs": [
+    "EUR",
+    "TSI"
+   ],
+   "aisnps_on_chip": {
+    "kidd": "30/56",
+    "seldin": "68/128"
+   }
+  }
+ },
+ {
+  "pair": "A AncestryDNA",
+  "chip_run": "a-ancestrydna",
+  "wgs_run": "a-wgs",
+  "markers": {
+   "panel": 112,
+   "measured_both": 83,
+   "agree": 81,
+   "differ": [
+    {
+     "rsid": "rs429358",
+     "gene": "APOE",
+     "label": "e4-defining site (C112R)",
+     "chip": "TT",
+     "wgs": "TC",
+     "wgs_basis": "called"
+    },
+    {
+     "rsid": "rs3892097",
+     "gene": "CYP2D6",
+     "label": "*4 (null)",
+     "chip": "CC",
+     "wgs": "CT",
+     "wgs_basis": "called"
+    }
+   ]
+  },
+  "clinvar": {
+   "chip_hits": 12,
+   "confirmed": [
+    {
+     "rsid": "rs149617956",
+     "gene": "MITF",
+     "significance": "Pathogenic/Likely pathogenic|risk factor",
+     "stars": "2",
+     "alt_af": "0.00133",
+     "genotype": "AG"
+    },
+    {
+     "rsid": "rs1799963",
+     "gene": "F2",
+     "significance": "Pathogenic/Likely pathogenic/Pathogenic, low penetrance/Established risk allele|risk factor",
+     "stars": "2",
+     "alt_af": "0.00359",
+     "genotype": "AG"
+    },
+    {
+     "rsid": "rs28940579",
+     "gene": "MEFV",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "0.0002",
+     "genotype": "AG"
+    }
+   ],
+   "not_in_wgs": [
+    {
+     "rsid": "rs121434489",
+     "gene": "PAFAH1B1",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "TC"
+    },
+    {
+     "rsid": "rs121965027",
+     "gene": "IDUA",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "2e-05",
+     "genotype": "CC"
+    },
+    {
+     "rsid": "rs587780273",
+     "gene": "ACTB",
+     "significance": "Likely pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "TT"
+    },
+    {
+     "rsid": "rs386833531",
+     "gene": "GLDC",
+     "significance": "Pathogenic",
+     "stars": "2",
+     "alt_af": "2e-05",
+     "genotype": "AA"
+    },
+    {
+     "rsid": "rs199476100",
+     "gene": "PKD1",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs587779540",
+     "gene": "COL3A1",
+     "significance": "Likely pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "AA"
+    },
+    {
+     "rsid": "rs483353023",
+     "gene": "HNRNPA1",
+     "significance": "Likely pathogenic",
+     "stars": "0",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs1054894",
+     "gene": "TIMM8A",
+     "significance": "Pathogenic",
+     "stars": "0",
+     "alt_af": "",
+     "genotype": "A"
+    },
+    {
+     "rsid": "rs267606863",
+     "gene": "HPRT1",
+     "significance": "Pathogenic",
+     "stars": "0",
+     "alt_af": "",
+     "genotype": "A"
+    }
+   ],
+   "wgs_only_typed_on_chip": [],
+   "wgs_only_not_on_chip": 8
+  },
+  "pharmcat": {
+   "genes": 19,
+   "same_diplotype": 12,
+   "same_phenotype": 13,
+   "detail": [
+    {
+     "gene": "RYR1",
+     "chip": "Reference/Reference",
+     "wgs": "Reference/Reference",
+     "same_diplotype": true,
+     "chip_phenotype": "Uncertain Susceptibility",
+     "wgs_phenotype": "Uncertain Susceptibility",
+     "same_phenotype": true,
+     "chip_typed": "139/319",
+     "wgs_typed": "317/319"
+    },
+    {
+     "gene": "G6PD",
+     "chip": "B (reference)",
+     "wgs": "B (reference)",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal",
+     "wgs_phenotype": "Normal",
+     "same_phenotype": true,
+     "chip_typed": "43/171",
+     "wgs_typed": "153/171"
+    },
+    {
+     "gene": "TPMT",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "8/45",
+     "wgs_typed": "45/45"
+    },
+    {
+     "gene": "UGT1A1",
+     "chip": "*80/*80 OR *80/*80+*28 OR *80/*80+*37 OR *80+*28/*80+*28 OR *80+*28/*80+*37 OR *80+*37/*80+*37",
+     "wgs": "*80/*80+*28",
+     "same_diplotype": false,
+     "chip_phenotype": "Indeterminate / Indeterminate / Indeterminate / Poor Metabolizer / Poor Metabolizer / Poor Metabolizer",
+     "wgs_phenotype": "Indeterminate",
+     "same_phenotype": false,
+     "chip_typed": "2/4",
+     "wgs_typed": "4/4"
+    },
+    {
+     "gene": "CYP4F2",
+     "chip": "*1/*3 OR *1/*4 OR *1/*22",
+     "wgs": "no call",
+     "same_diplotype": false,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/20",
+     "wgs_typed": "20/20"
+    },
+    {
+     "gene": "CYP2C19",
+     "chip": "*1/*1 OR *1/*38 OR *38/*38",
+     "wgs": "*1/*1",
+     "same_diplotype": false,
+     "chip_phenotype": "Normal Metabolizer / Normal Metabolizer / Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "7/35",
+     "wgs_typed": "35/35"
+    },
+    {
+     "gene": "CYP3A4",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "10/46",
+     "wgs_typed": "46/46"
+    },
+    {
+     "gene": "CYP3A5",
+     "chip": "*3/*3",
+     "wgs": "*3/*3",
+     "same_diplotype": true,
+     "chip_phenotype": "Poor Metabolizer",
+     "wgs_phenotype": "Poor Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "3/7",
+     "wgs_typed": "7/7"
+    },
+    {
+     "gene": "CYP2C9",
+     "chip": "*1/*3 OR *1/*18 OR *1/*68",
+     "wgs": "*2/*3",
+     "same_diplotype": false,
+     "chip_phenotype": "Intermediate Metabolizer / Indeterminate / Indeterminate",
+     "wgs_phenotype": "Poor Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "8/88",
+     "wgs_typed": "88/88"
+    },
+    {
+     "gene": "SLCO1B1",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Function",
+     "wgs_phenotype": "Normal Function",
+     "same_phenotype": true,
+     "chip_typed": "13/35",
+     "wgs_typed": "35/35"
+    },
+    {
+     "gene": "CYP2B6",
+     "chip": "*1/*6 OR *1/*7 OR *1/*9 OR *1/*26 OR *1/*38 OR *1/*39 OR *1/*40 OR *1/*41 OR *1/*42 OR *1/*43",
+     "wgs": "*1/*6",
+     "same_diplotype": false,
+     "chip_phenotype": "Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer",
+     "wgs_phenotype": "Intermediate Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "16/48",
+     "wgs_typed": "48/48"
+    },
+    {
+     "gene": "NAT2",
+     "chip": "*4/*4 OR *4/*19 OR *4/*27 OR *4/*55 OR *4/*57 OR *4/*60 OR *4/*61 OR *19/*19 OR *19/*27 OR *19/*55 OR *19/*57 OR *19/*60 OR *19/*61 OR *27/*27 OR *27/*55 OR *27/*57 OR *27/*60 OR *27/*61 OR *55/*55 OR *55/*57 OR *55/*60 OR *55/*61 OR *57/*57 OR *57/*60 OR *57/*61 OR *60/*60 OR *60/*61 OR *61/*61",
+     "wgs": "*4/*4",
+     "same_diplotype": false,
+     "chip_phenotype": "Rapid Metabolizer / Intermediate Metabolizer / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Poor Metabolizer / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate",
+     "wgs_phenotype": "Rapid Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "17/47",
+     "wgs_typed": "47/47"
+    },
+    {
+     "gene": "DPYD",
+     "chip": "c.85T>C (*9A)/c.85T>C (*9A) AND c.496A>G AND c.1896T>C",
+     "wgs": "c.85T>C (*9A)/c.85T>C (*9A) AND c.496A>G AND c.1896T>C",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "22/83",
+     "wgs_typed": "83/83"
+    },
+    {
+     "gene": "CACNA1S",
+     "chip": "Reference/Reference",
+     "wgs": "Reference/Reference",
+     "same_diplotype": true,
+     "chip_phenotype": "Uncertain Susceptibility",
+     "wgs_phenotype": "Uncertain Susceptibility",
+     "same_phenotype": true,
+     "chip_typed": "1/2",
+     "wgs_typed": "2/2"
+    },
+    {
+     "gene": "IFNL3",
+     "chip": "rs12979860 reference (C)/rs12979860 reference (C)",
+     "wgs": "rs12979860 reference (C)/rs12979860 reference (C)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "CFTR",
+     "chip": "ivacaftor non-responsive CFTR sequence/ivacaftor non-responsive CFTR sequence",
+     "wgs": "R117H/ivacaftor non-responsive CFTR sequence",
+     "same_diplotype": false,
+     "chip_phenotype": "ivacaftor non-responsive in CF patients",
+     "wgs_phenotype": "ivacaftor responsive in CF patients",
+     "same_phenotype": false,
+     "chip_typed": "58/93",
+     "wgs_typed": "93/93"
+    },
+    {
+     "gene": "ABCG2",
+     "chip": "rs2231142 reference (G)/rs2231142 reference (G)",
+     "wgs": "rs2231142 reference (G)/rs2231142 reference (G)",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Function",
+     "wgs_phenotype": "Normal Function",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "F2",
+     "chip": "rs1799963 Prothrombin 20210A/rs1799963 reference (G)",
+     "wgs": "rs1799963 Prothrombin 20210A/rs1799963 reference (G)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "F5",
+     "chip": "rs6025 reference (C)/rs6025 reference (C)",
+     "wgs": "rs6025 reference (C)/rs6025 reference (C)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    }
+   ]
+  },
+  "mt": {
+   "chip": "U2'3'4'7'8'9",
+   "wgs": "K2b1a1a"
+  },
+  "ancestry": {
+   "chip": [
+    "EUR",
+    "PUR"
+   ],
+   "wgs": [
+    "EUR",
+    "TSI"
+   ],
+   "aisnps_on_chip": {
+    "kidd": "45/56",
+    "seldin": "113/128"
+   }
+  }
+ },
+ {
+  "pair": "B 23andMe v5",
+  "chip_run": "b-23andme-v5",
+  "wgs_run": "b-wgs",
+  "markers": {
+   "panel": 112,
+   "measured_both": 92,
+   "agree": 92,
+   "differ": []
+  },
+  "clinvar": {
+   "chip_hits": 1,
+   "confirmed": [
+    {
+     "rsid": "4880120",
+     "gene": "STOML3",
+     "significance": "Likely pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "AG"
+    }
+   ],
+   "not_in_wgs": [],
+   "wgs_only_typed_on_chip": [
+    {
+     "rsid": "rs3974499",
+     "gene": "SLC9B1",
+     "significance": "Pathogenic"
+    }
+   ],
+   "wgs_only_not_on_chip": 6
+  },
+  "pharmcat": {
+   "genes": 19,
+   "same_diplotype": 16,
+   "same_phenotype": 16,
+   "detail": [
+    {
+     "gene": "RYR1",
+     "chip": "Reference/c.6178G>T",
+     "wgs": "c.5360C>T AND c.6178G>T",
+     "same_diplotype": false,
+     "chip_phenotype": "Uncertain Susceptibility",
+     "wgs_phenotype": "",
+     "same_phenotype": false,
+     "chip_typed": "12/319",
+     "wgs_typed": "319/319"
+    },
+    {
+     "gene": "VKORC1",
+     "chip": "rs9923231 reference (C)/rs9923231 reference (C)",
+     "wgs": "rs9923231 reference (C)/rs9923231 reference (C)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "G6PD",
+     "chip": "B (reference)/B (reference)",
+     "wgs": "B (reference)/B (reference)",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal",
+     "wgs_phenotype": "Normal",
+     "same_phenotype": true,
+     "chip_typed": "12/171",
+     "wgs_typed": "171/171"
+    },
+    {
+     "gene": "TPMT",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "12/45",
+     "wgs_typed": "45/45"
+    },
+    {
+     "gene": "UGT1A1",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "2/4",
+     "wgs_typed": "4/4"
+    },
+    {
+     "gene": "CYP4F2",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "2/20",
+     "wgs_typed": "20/20"
+    },
+    {
+     "gene": "CYP2C19",
+     "chip": "*1/*1 OR *1/*38 OR *38/*38",
+     "wgs": "*1/*38",
+     "same_diplotype": false,
+     "chip_phenotype": "Normal Metabolizer / Normal Metabolizer / Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "15/35",
+     "wgs_typed": "35/35"
+    },
+    {
+     "gene": "CYP3A4",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "10/46",
+     "wgs_typed": "46/46"
+    },
+    {
+     "gene": "CYP3A5",
+     "chip": "*3/*3",
+     "wgs": "*3/*3",
+     "same_diplotype": true,
+     "chip_phenotype": "Poor Metabolizer",
+     "wgs_phenotype": "Poor Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "4/7",
+     "wgs_typed": "7/7"
+    },
+    {
+     "gene": "CYP2C9",
+     "chip": "*2/*3 OR *2/*68 OR *3/*35 OR *3/*61 OR *3/*92 OR *35/*68 OR *61/*68 OR *68/*92",
+     "wgs": "*2/*3",
+     "same_diplotype": false,
+     "chip_phenotype": "Poor Metabolizer / Indeterminate / Poor Metabolizer / Poor Metabolizer / Indeterminate / Indeterminate / Indeterminate / Indeterminate",
+     "wgs_phenotype": "Poor Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "19/88",
+     "wgs_typed": "88/88"
+    },
+    {
+     "gene": "SLCO1B1",
+     "chip": "*1/*5",
+     "wgs": "*1/*5",
+     "same_diplotype": true,
+     "chip_phenotype": "Decreased Function",
+     "wgs_phenotype": "Decreased Function",
+     "same_phenotype": true,
+     "chip_typed": "20/35",
+     "wgs_typed": "35/35"
+    },
+    {
+     "gene": "CYP2B6",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "16/48",
+     "wgs_typed": "48/48"
+    },
+    {
+     "gene": "NAT2",
+     "chip": "*4/*5",
+     "wgs": "*4/*5",
+     "same_diplotype": true,
+     "chip_phenotype": "Intermediate Metabolizer",
+     "wgs_phenotype": "Intermediate Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "19/47",
+     "wgs_typed": "47/47"
+    },
+    {
+     "gene": "DPYD",
+     "chip": "Reference/Reference",
+     "wgs": "Reference/Reference",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "34/83",
+     "wgs_typed": "83/83"
+    },
+    {
+     "gene": "NUDT15",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "1/20",
+     "wgs_typed": "20/20"
+    },
+    {
+     "gene": "IFNL3",
+     "chip": "rs12979860 reference (C)/rs12979860 variant (T)",
+     "wgs": "rs12979860 reference (C)/rs12979860 variant (T)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "CFTR",
+     "chip": "ivacaftor non-responsive CFTR sequence/ivacaftor non-responsive CFTR sequence",
+     "wgs": "ivacaftor non-responsive CFTR sequence/ivacaftor non-responsive CFTR sequence",
+     "same_diplotype": true,
+     "chip_phenotype": "ivacaftor non-responsive in CF patients",
+     "wgs_phenotype": "ivacaftor non-responsive in CF patients",
+     "same_phenotype": true,
+     "chip_typed": "12/93",
+     "wgs_typed": "93/93"
+    },
+    {
+     "gene": "ABCG2",
+     "chip": "rs2231142 reference (G)/rs2231142 reference (G)",
+     "wgs": "rs2231142 reference (G)/rs2231142 reference (G)",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Function",
+     "wgs_phenotype": "Normal Function",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "F5",
+     "chip": "rs6025 reference (C)/rs6025 reference (C)",
+     "wgs": "rs6025 reference (C)/rs6025 reference (C)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    }
+   ]
+  },
+  "mt": {
+   "chip": "V3b",
+   "wgs": null
+  },
+  "ancestry": {
+   "chip": [
+    "AMR",
+    "PUR"
+   ],
+   "wgs": [
+    "EUR",
+    "IBS"
+   ],
+   "aisnps_on_chip": {
+    "kidd": "30/56",
+    "seldin": "68/128"
+   }
+  }
+ },
+ {
+  "pair": "C 23andMe v3",
+  "chip_run": "c-23andme-v3-restored",
+  "wgs_run": "c-wgs",
+  "markers": {
+   "panel": 112,
+   "measured_both": 91,
+   "agree": 90,
+   "differ": [
+    {
+     "rsid": "rs1050828",
+     "gene": "G6PD",
+     "label": "G6PD A- (V68M)",
+     "chip": "C",
+     "wgs": "CC",
+     "wgs_basis": "not in the VCF: taken as reference"
+    }
+   ]
+  },
+  "clinvar": {
+   "chip_hits": 38,
+   "confirmed": [
+    {
+     "rsid": "rs121965063",
+     "gene": "F11",
+     "significance": "Pathogenic",
+     "stars": "2",
+     "alt_af": "0.00078",
+     "genotype": "GT"
+    }
+   ],
+   "not_in_wgs": [
+    {
+     "rsid": "rs121965027",
+     "gene": "IDUA",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "2e-05",
+     "genotype": "CT"
+    },
+    {
+     "rsid": "rs35939489",
+     "gene": "HBB",
+     "significance": "Likely pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "GT"
+    },
+    {
+     "rsid": "rs62507269",
+     "gene": "PAH",
+     "significance": "Pathogenic",
+     "stars": "3",
+     "alt_af": "",
+     "genotype": "TT"
+    },
+    {
+     "rsid": "rs794728880",
+     "gene": "SCN5A",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "TT"
+    },
+    {
+     "rsid": "rs80338723",
+     "gene": "SLC25A13",
+     "significance": "Pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs886039505",
+     "gene": "ENG",
+     "significance": "Pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs1839255008",
+     "gene": "DCLRE1C",
+     "significance": "Likely pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs387906397",
+     "gene": "MYBPC3",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "TT"
+    },
+    {
+     "rsid": "rs398124437",
+     "gene": "MEN1",
+     "significance": "Pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs782630676",
+     "gene": "SLC37A4",
+     "significance": "Pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs150511103",
+     "gene": "AAAS",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "0.00015",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs113993981",
+     "gene": "PYGL",
+     "significance": "Pathogenic",
+     "stars": "2",
+     "alt_af": "0.0002",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs121907980",
+     "gene": "HEXA",
+     "significance": "Pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs587776417",
+     "gene": "PALB2",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "1e-05",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs137854557",
+     "gene": "NF1",
+     "significance": "Pathogenic",
+     "stars": "2",
+     "alt_af": "2e-05",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs121908698",
+     "gene": "CHEK2",
+     "significance": "Likely pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs398123834",
+     "gene": "DMD",
+     "significance": "Pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "G"
+    },
+    {
+     "rsid": "rs863225010",
+     "gene": "DMD",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "T"
+    },
+    {
+     "rsid": "4875706",
+     "gene": "SDHB",
+     "significance": "Pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "4689547",
+     "gene": "OTOF",
+     "significance": "Likely pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs886043919",
+     "gene": "COL6A3",
+     "significance": "Likely pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "4818315",
+     "gene": "GLB1",
+     "significance": "Pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "AA"
+    },
+    {
+     "rsid": "4081392",
+     "gene": "FGA",
+     "significance": "Likely pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "4081665",
+     "gene": "AGA",
+     "significance": "Likely pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs80338920",
+     "gene": "SH3TC2",
+     "significance": "Pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "AA"
+    },
+    {
+     "rsid": "4062527",
+     "gene": "USH1C",
+     "significance": "Pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "4911949",
+     "gene": "BEST1",
+     "significance": "Likely pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "3340309",
+     "gene": "GCH1",
+     "significance": "Pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "4793425",
+     "gene": "POMT2",
+     "significance": "Pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs752727398",
+     "gene": "OCA2",
+     "significance": "Pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs1567204631",
+     "gene": "PKD1",
+     "significance": "Pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs144259891",
+     "gene": "PEX12",
+     "significance": "Pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs587776693",
+     "gene": "CACNA1A",
+     "significance": "Likely pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "rs761242509",
+     "gene": "ADA",
+     "significance": "Likely pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "GG"
+    },
+    {
+     "rsid": "3724308",
+     "gene": "BTK",
+     "significance": "Pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "G"
+    },
+    {
+     "rsid": "rs879253716",
+     "gene": "L1CAM",
+     "significance": "Likely pathogenic",
+     "stars": "1",
+     "alt_af": "",
+     "genotype": "G"
+    },
+    {
+     "rsid": "rs935855792",
+     "gene": "ETHE1",
+     "significance": "Pathogenic",
+     "stars": "0",
+     "alt_af": "",
+     "genotype": "GG"
+    }
+   ],
+   "wgs_only_typed_on_chip": [],
+   "wgs_only_not_on_chip": 0
+  },
+  "pharmcat": {
+   "genes": 18,
+   "same_diplotype": 14,
+   "same_phenotype": 16,
+   "detail": [
+    {
+     "gene": "RYR1",
+     "chip": "Reference/Reference",
+     "wgs": "Reference/Reference",
+     "same_diplotype": true,
+     "chip_phenotype": "Uncertain Susceptibility",
+     "wgs_phenotype": "Uncertain Susceptibility",
+     "same_phenotype": true,
+     "chip_typed": "5/319",
+     "wgs_typed": "319/319"
+    },
+    {
+     "gene": "VKORC1",
+     "chip": "rs9923231 variant (T)/rs9923231 variant (T)",
+     "wgs": "rs9923231 variant (T)/rs9923231 variant (T)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "G6PD",
+     "chip": "B (reference)",
+     "wgs": "B (reference)/B (reference)",
+     "same_diplotype": false,
+     "chip_phenotype": "Normal",
+     "wgs_phenotype": "Normal",
+     "same_phenotype": true,
+     "chip_typed": "5/171",
+     "wgs_typed": "171/171"
+    },
+    {
+     "gene": "TPMT",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "11/45",
+     "wgs_typed": "45/45"
+    },
+    {
+     "gene": "UGT1A1",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "2/4",
+     "wgs_typed": "4/4"
+    },
+    {
+     "gene": "CYP4F2",
+     "chip": "*1/*3 OR *1/*4 OR *1/*22",
+     "wgs": "*4/*5",
+     "same_diplotype": false,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "2/20",
+     "wgs_typed": "20/20"
+    },
+    {
+     "gene": "CYP2C19",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "16/35",
+     "wgs_typed": "35/35"
+    },
+    {
+     "gene": "CYP3A4",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "14/46",
+     "wgs_typed": "46/46"
+    },
+    {
+     "gene": "CYP3A5",
+     "chip": "*3/*3",
+     "wgs": "*3/*3",
+     "same_diplotype": true,
+     "chip_phenotype": "Poor Metabolizer",
+     "wgs_phenotype": "Poor Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "3/7",
+     "wgs_typed": "7/7"
+    },
+    {
+     "gene": "CYP2C9",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "14/88",
+     "wgs_typed": "88/88"
+    },
+    {
+     "gene": "SLCO1B1",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Function",
+     "wgs_phenotype": "Normal Function",
+     "same_phenotype": true,
+     "chip_typed": "12/35",
+     "wgs_typed": "35/35"
+    },
+    {
+     "gene": "CYP2B6",
+     "chip": "*1/*2 OR *1/*10",
+     "wgs": "*2/*5",
+     "same_diplotype": false,
+     "chip_phenotype": "Normal Metabolizer / Indeterminate",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "17/48",
+     "wgs_typed": "48/48"
+    },
+    {
+     "gene": "NAT2",
+     "chip": "*4/*6 OR *4/*35 OR *4/*37 OR *4/*38 OR *4/*39 OR *4/*50 OR *4/*52 OR *4/*53 OR *4/*56 OR *4/*58 OR *4/*62 OR *4/*63 OR *4/*64 OR *4/*66 OR *4/*67 OR *6/*21 OR *6/*27 OR *6/*54 OR *6/*55 OR *6/*57 OR *6/*60 OR *6/*61 OR *6/*65 OR *21/*35 OR *21/*37 OR *21/*38 OR *21/*39 OR *21/*50 OR *21/*52 OR *21/*53 OR *21/*56 OR *21/*58 OR *21/*62 OR *21/*63 OR *21/*64 OR *21/*66 OR *21/*67 OR *27/*35 OR *27/*37 OR *27/*38 OR *27/*39 OR *27/*50 OR *27/*52 OR *27/*53 OR *27/*56 OR *27/*58 OR *27/*62 OR *27/*63 OR *27/*64 OR *27/*66 OR *27/*67 OR *35/*54 OR *35/*55 OR *35/*57 OR *35/*60 OR *35/*61 OR *35/*65 OR *37/*54 OR *37/*55 OR *37/*57 OR *37/*60 OR *37/*61 OR *37/*65 OR *38/*54 OR *38/*55 OR *38/*57 OR *38/*60 OR *38/*61 OR *38/*65 OR *39/*54 OR *39/*55 OR *39/*57 OR *39/*60 OR *39/*61 OR *39/*65 OR *50/*54 OR *50/*55 OR *50/*57 OR *50/*60 OR *50/*61 OR *50/*65 OR *52/*54 OR *52/*55 OR *52/*57 OR *52/*60 OR *52/*61 OR *52/*65 OR *53/*54 OR *53/*55 OR *53/*57 OR *53/*60 OR *53/*61 OR *53/*65 OR *54/*56 OR *54/*58 OR *54/*62 OR *54/*63 OR *54/*64 OR *54/*66 OR *54/*67 OR *55/*56 OR *55/*58 OR *55/*62 OR *55/*63 OR *55/*64 OR *55/*66 OR *55/*67 OR *56/*57 OR *56/*60 OR *56/*61 OR *56/*65 OR *57/*58 OR *57/*62 OR *57/*63 OR *57/*64 OR *57/*66 OR *57/*67 OR *58/*60 OR *58/*61 OR *58/*65 OR *60/*62 OR *60/*63 OR *60/*64 OR *60/*66 OR *60/*67 OR *61/*62 OR *61/*63 OR *61/*64 OR *61/*66 OR *61/*67 OR *62/*65 OR *63/*65 OR *64/*65 OR *65/*66 OR *65/*67",
+     "wgs": "*4/*6",
+     "same_diplotype": false,
+     "chip_phenotype": "Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate / Indeterminate",
+     "wgs_phenotype": "Intermediate Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "12/47",
+     "wgs_typed": "47/47"
+    },
+    {
+     "gene": "DPYD",
+     "chip": "Reference/Reference",
+     "wgs": "Reference/Reference",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "25/83",
+     "wgs_typed": "83/83"
+    },
+    {
+     "gene": "IFNL3",
+     "chip": "rs12979860 reference (C)/rs12979860 reference (C)",
+     "wgs": "rs12979860 reference (C)/rs12979860 reference (C)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "CFTR",
+     "chip": "ivacaftor non-responsive CFTR sequence/ivacaftor non-responsive CFTR sequence",
+     "wgs": "ivacaftor non-responsive CFTR sequence/ivacaftor non-responsive CFTR sequence",
+     "same_diplotype": true,
+     "chip_phenotype": "ivacaftor non-responsive in CF patients",
+     "wgs_phenotype": "ivacaftor non-responsive in CF patients",
+     "same_phenotype": true,
+     "chip_typed": "10/93",
+     "wgs_typed": "93/93"
+    },
+    {
+     "gene": "ABCG2",
+     "chip": "rs2231142 reference (G)/rs2231142 reference (G)",
+     "wgs": "rs2231142 reference (G)/rs2231142 reference (G)",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Function",
+     "wgs_phenotype": "Normal Function",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "F5",
+     "chip": "rs6025 reference (C)/rs6025 reference (C)",
+     "wgs": "rs6025 reference (C)/rs6025 reference (C)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    }
+   ]
+  },
+  "mt": {
+   "chip": "H5a",
+   "wgs": null
+  },
+  "ancestry": {
+   "chip": [
+    "EUR",
+    "IBS"
+   ],
+   "wgs": [
+    "EUR",
+    "IBS"
+   ],
+   "aisnps_on_chip": {
+    "kidd": "45/56",
+    "seldin": "118/128"
+   }
+  }
+ },
+ {
+  "pair": "Corpas 23andMe v2",
+  "chip_run": "corpas-23andme-v2",
+  "wgs_run": "corpas-wgs",
+  "markers": {
+   "panel": 112,
+   "measured_both": 88,
+   "agree": 87,
+   "differ": [
+    {
+     "rsid": "rs3745274",
+     "gene": "CYP2B6",
+     "label": "*6 (516G>T)",
+     "chip": "GT",
+     "wgs": "GG",
+     "wgs_basis": "not in the VCF: taken as reference"
+    }
+   ]
+  },
+  "clinvar": {
+   "chip_hits": 3,
+   "confirmed": [
+    {
+     "rsid": "rs1805076",
+     "gene": "PPP2R1B",
+     "significance": "Pathogenic",
+     "stars": "0",
+     "alt_af": "0.00626",
+     "genotype": "CT"
+    }
+   ],
+   "not_in_wgs": [
+    {
+     "rsid": "rs5030808",
+     "gene": "VHL",
+     "significance": "Pathogenic/Likely pathogenic",
+     "stars": "2",
+     "alt_af": "",
+     "genotype": "CC"
+    },
+    {
+     "rsid": "rs267606884",
+     "gene": "MT-CO1",
+     "significance": "Pathogenic",
+     "stars": "0",
+     "alt_af": "",
+     "genotype": "C"
+    }
+   ],
+   "wgs_only_typed_on_chip": [],
+   "wgs_only_not_on_chip": 1
+  },
+  "pharmcat": {
+   "genes": 18,
+   "same_diplotype": 15,
+   "same_phenotype": 16,
+   "detail": [
+    {
+     "gene": "RYR1",
+     "chip": "Reference/Reference",
+     "wgs": "Reference/Reference",
+     "same_diplotype": true,
+     "chip_phenotype": "Uncertain Susceptibility",
+     "wgs_phenotype": "Uncertain Susceptibility",
+     "same_phenotype": true,
+     "chip_typed": "7/319",
+     "wgs_typed": "319/319"
+    },
+    {
+     "gene": "VKORC1",
+     "chip": "rs9923231 variant (T)/rs9923231 variant (T)",
+     "wgs": "rs9923231 variant (T)/rs9923231 variant (T)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "G6PD",
+     "chip": "B (reference)",
+     "wgs": "B (reference)",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal",
+     "wgs_phenotype": "Normal",
+     "same_phenotype": true,
+     "chip_typed": "4/171",
+     "wgs_typed": "171/171"
+    },
+    {
+     "gene": "TPMT",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "6/45",
+     "wgs_typed": "45/45"
+    },
+    {
+     "gene": "UGT1A1",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "2/4",
+     "wgs_typed": "4/4"
+    },
+    {
+     "gene": "CYP4F2",
+     "chip": "*1/*3 OR *1/*22",
+     "wgs": "*1/*3",
+     "same_diplotype": false,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "3/20",
+     "wgs_typed": "20/20"
+    },
+    {
+     "gene": "CYP2C19",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "11/35",
+     "wgs_typed": "35/35"
+    },
+    {
+     "gene": "CYP3A4",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "10/46",
+     "wgs_typed": "46/46"
+    },
+    {
+     "gene": "CYP3A5",
+     "chip": "*3/*3",
+     "wgs": "*3/*3",
+     "same_diplotype": true,
+     "chip_phenotype": "Poor Metabolizer",
+     "wgs_phenotype": "Poor Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "3/7",
+     "wgs_typed": "7/7"
+    },
+    {
+     "gene": "CYP2C9",
+     "chip": "*1/*2 OR *1/*35 OR *1/*61 OR *1/*92",
+     "wgs": "*1/*2",
+     "same_diplotype": false,
+     "chip_phenotype": "Intermediate Metabolizer / Intermediate Metabolizer / Intermediate Metabolizer / Indeterminate",
+     "wgs_phenotype": "Intermediate Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "10/88",
+     "wgs_typed": "88/88"
+    },
+    {
+     "gene": "SLCO1B1",
+     "chip": "*1/*1",
+     "wgs": "*1/*1",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Function",
+     "wgs_phenotype": "Normal Function",
+     "same_phenotype": true,
+     "chip_typed": "7/35",
+     "wgs_typed": "35/35"
+    },
+    {
+     "gene": "CYP2B6",
+     "chip": "*1/*7",
+     "wgs": "*1/*1",
+     "same_diplotype": false,
+     "chip_phenotype": "Intermediate Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": false,
+     "chip_typed": "20/48",
+     "wgs_typed": "48/48"
+    },
+    {
+     "gene": "NAT2",
+     "chip": "*5/*6",
+     "wgs": "*5/*6",
+     "same_diplotype": true,
+     "chip_phenotype": "Poor Metabolizer",
+     "wgs_phenotype": "Poor Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "7/47",
+     "wgs_typed": "47/47"
+    },
+    {
+     "gene": "DPYD",
+     "chip": "Reference/Reference",
+     "wgs": "Reference/Reference",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Metabolizer",
+     "wgs_phenotype": "Normal Metabolizer",
+     "same_phenotype": true,
+     "chip_typed": "11/83",
+     "wgs_typed": "83/83"
+    },
+    {
+     "gene": "CACNA1S",
+     "chip": "Reference/Reference",
+     "wgs": "Reference/Reference",
+     "same_diplotype": true,
+     "chip_phenotype": "Uncertain Susceptibility",
+     "wgs_phenotype": "Uncertain Susceptibility",
+     "same_phenotype": true,
+     "chip_typed": "1/2",
+     "wgs_typed": "2/2"
+    },
+    {
+     "gene": "CFTR",
+     "chip": "ivacaftor non-responsive CFTR sequence/ivacaftor non-responsive CFTR sequence",
+     "wgs": "ivacaftor non-responsive CFTR sequence/ivacaftor non-responsive CFTR sequence",
+     "same_diplotype": true,
+     "chip_phenotype": "ivacaftor non-responsive in CF patients",
+     "wgs_phenotype": "ivacaftor non-responsive in CF patients",
+     "same_phenotype": true,
+     "chip_typed": "5/93",
+     "wgs_typed": "93/93"
+    },
+    {
+     "gene": "ABCG2",
+     "chip": "rs2231142 reference (G)/rs2231142 reference (G)",
+     "wgs": "rs2231142 reference (G)/rs2231142 reference (G)",
+     "same_diplotype": true,
+     "chip_phenotype": "Normal Function",
+     "wgs_phenotype": "Normal Function",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    },
+    {
+     "gene": "F5",
+     "chip": "rs6025 reference (C)/rs6025 reference (C)",
+     "wgs": "rs6025 reference (C)/rs6025 reference (C)",
+     "same_diplotype": true,
+     "chip_phenotype": "",
+     "wgs_phenotype": "",
+     "same_phenotype": true,
+     "chip_typed": "1/1",
+     "wgs_typed": "1/1"
+    }
+   ]
+  },
+  "mt": {
+   "chip": null,
+   "wgs": null
+  },
+  "ancestry": {
+   "chip": [
+    "AMR",
+    "PUR"
+   ],
+   "wgs": [
+    "EUR",
+    "CEU"
+   ],
+   "aisnps_on_chip": {
+    "kidd": "44/56",
+    "seldin": "122/128"
+   }
+  }
+ }
+]

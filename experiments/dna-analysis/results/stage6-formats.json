@@ -1,0 +1,117 @@
+{
+ "FamilyTreeDNA 2022": {
+  "snps": {
+   "source": "FTDNA",
+   "count": 608586,
+   "build": 37,
+   "sex": ""
+  },
+  "our_reader_rows": 607994,
+  "ancestry": {
+   "shares": {
+    "AFR": 0.004,
+    "AMR": 0.045,
+    "EAS": 0.004,
+    "EUR": 0.895,
+    "SAS": 0.052
+   },
+   "sites_used": 32170
+  },
+  "y": {
+   "haplogroup": null,
+   "snps_used": 0
+  }
+ },
+ "MyHeritage 2026 (MHv1.0)": {
+  "snps": {
+   "source": "MyHeritage",
+   "count": 609210,
+   "build": 37,
+   "sex": "Male"
+  },
+  "our_reader_rows": 609299,
+  "ancestry": {
+   "shares": {
+    "AFR": 0.006,
+    "AMR": 0.044,
+    "EAS": 0.005,
+    "EUR": 0.89,
+    "SAS": 0.055
+   },
+   "sites_used": 57502
+  },
+  "y": {
+   "haplogroup": "R1b1a2a1a2",
+   "snps_used": 1844
+  }
+ },
+ "MyHeritage 2018": {
+  "snps": {
+   "source": "MyHeritage",
+   "count": 720816,
+   "build": 37,
+   "sex": "Female"
+  },
+  "our_reader_rows": 720816,
+  "ancestry": {
+   "shares": {
+    "AFR": 0.006,
+    "AMR": 0.034,
+    "EAS": 0.003,
+    "EUR": 0.905,
+    "SAS": 0.052
+   },
+   "sites_used": 38145
+  },
+  "y": {
+   "haplogroup": null,
+   "snps_used": 11
+  }
+ },
+ "MyHeritage VCF (user-converted)": {
+  "snps": {
+   "source": "vcf",
+   "count": 584894,
+   "build": 37,
+   "sex": "Male"
+  },
+  "our_reader_rows": 0,
+  "ancestry": {
+   "shares": {
+    "AFR": NaN,
+    "AMR": NaN,
+    "EAS": NaN,
+    "EUR": NaN,
+    "SAS": NaN
+   },
+   "sites_used": 0
+  },
+  "y": {
+   "haplogroup": null,
+   "snps_used": 0
+  }
+ },
+ "LivingDNA (snps fixture)": {
+  "snps": {
+   "source": "LivingDNA",
+   "count": 8,
+   "build": 37,
+   "sex": ""
+  },
+  "our_reader_rows": 8,
+  "ancestry": {
+   "shares": {
+    "AFR": NaN,
+    "AMR": NaN,
+    "EAS": NaN,
+    "EUR": NaN,
+    "SAS": NaN
+   },
+   "sites_used": 0
+  },
+  "y": {
+   "haplogroup": null,
+   "snps_used": 0
+  }
+ }
+}

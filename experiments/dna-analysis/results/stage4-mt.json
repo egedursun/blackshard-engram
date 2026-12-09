@@ -1,0 +1,23 @@
+{
+ "tree": "phylotree-rcrs@17.3",
+ "samples": 2534,
+ "full_seconds": 6.8,
+ "chips": {
+  "23andMe v5": {
+   "positions": 2425,
+   "seconds": 87.4,
+   "identical": 2066,
+   "consistent": 2486,
+   "same_letter": 2530,
+   "samples": 2534
+  },
+  "AncestryDNA": {
+   "positions": 163,
+   "seconds": 8.9,
+   "identical": 145,
+   "consistent": 871,
+   "same_letter": 972,
+   "samples": 2534
+  }
+ }
+}

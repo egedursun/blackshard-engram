@@ -1,0 +1,126 @@
+{
+ "tree_nodes": 2648,
+ "tree_snps": 59902,
+ "y_snps_on_23andme_v5": 2973,
+ "tree_snps_on_23andme_v5": 1280,
+ "results": {
+  "exact_or_ancestor": 1204,
+  "major_letter": 1243,
+  "tested": 1244,
+  "no_call": 0
+ },
+ "mean_label_length": 7.27,
+ "examples": [
+  {
+   "sample": "HG00096",
+   "truth": "R1b1a2a1a2c1k",
+   "predicted": "R1b1a2a1a2c",
+   "snps_used": 1140
+  },
+  {
+   "sample": "HG00101",
+   "truth": "I1a2a1",
+   "predicted": "I1a2a1",
+   "snps_used": 1252
+  },
+  {
+   "sample": "HG00103",
+   "truth": "R1b1a2a1a2c1b4",
+   "predicted": "R1b1a2a1a2c1",
+   "snps_used": 1179
+  },
+  {
+   "sample": "HG00105",
+   "truth": "R1b1a2a1a2c1f",
+   "predicted": "R1b1a2a1a2c",
+   "snps_used": 1239
+  },
+  {
+   "sample": "HG00107",
+   "truth": "R1b1a2a1a2a",
+   "predicted": "R1b1a2a1a",
+   "snps_used": 1254
+  },
+  {
+   "sample": "HG00108",
+   "truth": "R1b1a2a1a1b1a",
+   "predicted": "R1b1a2a1a",
+   "snps_used": 1179
+  },
+  {
+   "sample": "HG00109",
+   "truth": "R1a1a1b1a3b",
+   "predicted": "R1a1a1b1a",
+   "snps_used": 1230
+  },
+  {
+   "sample": "HG00112",
+   "truth": "R1b1a2a1a2a1",
+   "predicted": "R1b1a2a1a2a1",
+   "snps_used": 1127
+  },
+  {
+   "sample": "HG00113",
+   "truth": "R1a1a1b1a3b1",
+   "predicted": "R1a1a1b1a",
+   "snps_used": 1267
+  },
+  {
+   "sample": "HG00114",
+   "truth": "R1a1a1b1a3b1",
+   "predicted": "R1a1a1b1a",
+   "snps_used": 1140
+  },
+  {
+   "sample": "HG00115",
+   "truth": "R1b1a2a1a2c1",
+   "predicted": "R1b1a2a1a2c",
+   "snps_used": 1228
+  },
+  {
+   "sample": "HG00116",
+   "truth": "R1b1a2a1a2c1g2a1b",
+   "predicted": "R1b1a2a1a2c",
+   "snps_used": 1228
+  }
+ ],
+ "people": {
+  "A 23andMe v5": {
+   "haplogroup": "R1b1a2a1a2",
+   "nearest": [
+    [
+     "HG01182",
+     0.0055
+    ],
+    [
+     "HG01356",
+     0.0059
+    ],
+    [
+     "HG01518",
+     0.0061
+    ]
+   ],
+   "snps_used": 1280
+  },
+  "A AncestryDNA": {
+   "haplogroup": "R1b1a2a1a2b1a1",
+   "nearest": [
+    [
+     "NA12005",
+     0.003
+    ],
+    [
+     "NA19649",
+     0.003
+    ],
+    [
+     "HG01767",
+     0.003
+    ]
+   ],
+   "snps_used": 940
+  }
+ },
+ "seconds": 86.2
+}

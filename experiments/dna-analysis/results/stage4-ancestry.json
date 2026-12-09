@@ -1,0 +1,143 @@
+{
+ "panel_sites": 65349,
+ "samples": 1693,
+ "load_seconds": 42.5,
+ "test_accuracy": {
+  "AFR": 0.9881656804733728,
+  "AMR": 0.7089552238805971,
+  "EAS": 1.0,
+  "EUR": 1.0,
+  "SAS": 1.0
+ },
+ "test_confusion": {
+  "AFR": {
+   "AFR": 167,
+   "AMR": 2,
+   "EAS": 0,
+   "EUR": 0,
+   "SAS": 0
+  },
+  "AMR": {
+   "AFR": 2,
+   "AMR": 95,
+   "EAS": 0,
+   "EUR": 37,
+   "SAS": 0
+  },
+  "EAS": {
+   "AFR": 0,
+   "AMR": 0,
+   "EAS": 245,
+   "EUR": 0,
+   "SAS": 0
+  },
+  "EUR": {
+   "AFR": 0,
+   "AMR": 0,
+   "EAS": 0,
+   "EUR": 246,
+   "SAS": 0
+  },
+  "SAS": {
+   "AFR": 0,
+   "AMR": 0,
+   "EAS": 0,
+   "EUR": 0,
+   "SAS": 51
+  }
+ },
+ "test_mean_shares": {
+  "AFR": {
+   "AFR": 0.943,
+   "AMR": 0.019,
+   "EAS": 0.007,
+   "EUR": 0.021,
+   "SAS": 0.01
+  },
+  "AMR": {
+   "AFR": 0.048,
+   "AMR": 0.605,
+   "EAS": 0.061,
+   "EUR": 0.246,
+   "SAS": 0.04
+  },
+  "EAS": {
+   "AFR": 0.003,
+   "AMR": 0.014,
+   "EAS": 0.966,
+   "EUR": 0.004,
+   "SAS": 0.013
+  },
+  "EUR": {
+   "AFR": 0.007,
+   "AMR": 0.071,
+   "EAS": 0.007,
+   "EUR": 0.863,
+   "SAS": 0.052
+  },
+  "SAS": {
+   "AFR": 0.015,
+   "AMR": 0.051,
+   "EAS": 0.049,
+   "EUR": 0.112,
+   "SAS": 0.773
+  }
+ },
+ "people": {
+  "A 23andMe v5": {
+   "shares": {
+    "AFR": 0.016,
+    "AMR": 0.054,
+    "EAS": 0.006,
+    "EUR": 0.854,
+    "SAS": 0.069
+   },
+   "sites_used": 64674,
+   "seconds": 0.597
+  },
+  "A AncestryDNA": {
+   "shares": {
+    "AFR": 0.021,
+    "AMR": 0.047,
+    "EAS": 0.007,
+    "EUR": 0.854,
+    "SAS": 0.071
+   },
+   "sites_used": 31881,
+   "seconds": 0.277
+  },
+  "B 23andMe v5": {
+   "shares": {
+    "AFR": 0.006,
+    "AMR": 0.052,
+    "EAS": 0.002,
+    "EUR": 0.897,
+    "SAS": 0.042
+   },
+   "sites_used": 64891,
+   "seconds": 0.623
+  },
+  "C 23andMe v3": {
+   "shares": {
+    "AFR": 0.027,
+    "AMR": 0.063,
+    "EAS": 0.009,
+    "EUR": 0.807,
+    "SAS": 0.095
+   },
+   "sites_used": 41116,
+   "seconds": 0.355
+  },
+  "Corpas 23andMe v2": {
+   "shares": {
+    "AFR": 0.855,
+    "AMR": 0.002,
+    "EAS": 0.143,
+    "EUR": 0.001,
+    "SAS": 0.0
+   },
+   "sites_used": 12,
+   "seconds": 0.009
+  }
+ }
+}

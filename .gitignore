@@ -28,6 +28,9 @@ src-tauri/resources/music-engine/
 src-tauri/resources/perception-engine/
 _site/
 
+# experiment downloads
+experiments/dna-analysis/data/
+
 # local notes
 FINDINGS.md
 src-tauri/.dev-signin.json

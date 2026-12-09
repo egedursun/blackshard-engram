@@ -1,0 +1,62 @@
+[
+ {
+  "run": "a-23andme-v5",
+  "seconds": 236.9,
+  "max_rss_mb": 1174,
+  "completed": true
+ },
+ {
+  "run": "a-ancestrydna",
+  "seconds": 15.24,
+  "max_rss_mb": 1679,
+  "completed": true
+ },
+ {
+  "run": "a-wgs",
+  "seconds": 74.36,
+  "max_rss_mb": 1152,
+  "completed": true
+ },
+ {
+  "run": "b-23andme-v5",
+  "seconds": 11.54,
+  "max_rss_mb": 1591,
+  "completed": true
+ },
+ {
+  "run": "b-wgs",
+  "seconds": 19.92,
+  "max_rss_mb": 1757,
+  "completed": true
+ },
+ {
+  "run": "c-23andme-v3-restored",
+  "seconds": 13.43,
+  "max_rss_mb": 1741,
+  "completed": true
+ },
+ {
+  "run": "c-23andme-v3",
+  "seconds": 0.18,
+  "max_rss_mb": 119,
+  "completed": false
+ },
+ {
+  "run": "c-wgs",
+  "seconds": 18.34,
+  "max_rss_mb": 1161,
+  "completed": true
+ },
+ {
+  "run": "corpas-23andme-v2",
+  "seconds": 66.17,
+  "max_rss_mb": 1161,
+  "completed": true
+ },
+ {
+  "run": "corpas-wgs",
+  "seconds": 14.56,
+  "max_rss_mb": 1715,
+  "completed": true
+ }
+]

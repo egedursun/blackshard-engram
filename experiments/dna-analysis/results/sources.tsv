@@ -1,0 +1,28 @@
+file	bytes	sha256	source	license
+data/openhumans/person-a/chip-23andme-v5.txt	16820557	19481e7e2e94f441ce25d2d98ecbe90b3de59533c40b52242ed9572d3cb91127	openhumans:83133526	CC0-1.0
+data/openhumans/person-a/chip-ancestrydna.txt	17595809	9ccba5275793a6e07fe191e1ce92eb9ea3c7095159f0a4572a3de2990d984e58	openhumans:83133528	CC0-1.0
+data/openhumans/person-a/wgs-30x-1.vcf	160424	f7a1e8e229dd7066847d55b1835d30265022b2b2bd3bc313428f20934a99c571	openhumans:83136874	CC0-1.0
+data/openhumans/person-a/wgs-30x-2.vcf	2076795636	d5dc49db19eb074407304dcfc022249d0112e9a826d6de4392e02522500aaffb	openhumans:83136877	CC0-1.0
+data/openhumans/person-b/chip-23andme-2018.txt	16837966	a1da8a5d73f576f45337149cb6be56daba855d7b27ad97c6d440b2eeee6623f5	openhumans:29316	CC0-1.0
+data/openhumans/person-b/wgs-nebula.vcf.gz	357726026	2e35a959dffc604e5ce669db203f2147e51328cbe51e4a96ae195db6237bfadd	openhumans:20063874	CC0-1.0
+data/openhumans/person-c/chip-23andme-2016.txt	24755960	667d869d57378e4f32f93cbca020be2f2cb9ebd7694074b6195ef5339bdb7e49	openhumans:8555	CC0-1.0
+data/openhumans/formats/ftdna-2022.csv	15485295	88bd790e935ca8c9899a7731f5e1356e7b23c0a2856ffde4a491a82c03d104f4	openhumans:45054385	CC0-1.0
+data/openhumans/formats/myheritage-2026.csv	20339959	3c21de44fe00779466eca8e45889f26c399507a7988ad571b3fd8728a8608288	openhumans:83464335	CC0-1.0
+data/openhumans/formats/myheritage-2018-csv.csv	23666208	8a23bca83de218a335e488ae17f28dbb7276978c3ec26fbfad451b467278911c	openhumans:31707	CC0-1.0
+data/openhumans/formats/myheritage-2018-txt.txt	23666208	eb16b548ae876c515be0bb8cb36602040495d70dbb5caaa85fee56c272f11591	openhumans:88363	CC0-1.0
+data/openhumans/formats/myheritage-2026-vcf.vcf	23229897	9d33aa24b43fa6262a7be127dad9c4b425436b8b677ba5b8c9a086adb0ff592f	openhumans:83431971	CC0-1.0
+data/corpas/wgs-grch38-snp.vcf.gz	156891643	ef289c37c3f95f0dcfc4304502778aee49d18da1271d0125832fcbef116fc68b	zenodo:19326548/15001711233855A.grch38.snp.vcf.gz	CC0-1.0
+data/corpas/wgs-grch38-indel.vcf.gz	45496552	42e537d27042f94ded01943d51527ee370d7394fd67688ff1c4fa67d170bd7d2	zenodo:19326548/15001711233855A.grch38.indel.vcf.gz	CC0-1.0
+data/corpas/wgs-grch37-snp.vcf.gz	174345958	5f8f4e6c8af0e029d242d1229234d8a9895720c4440086455147cd6aea96ff2d	zenodo:19285821/15001711233855A.all_chroms.snp.vcf.gz	CC0-1.0
+data/corpas/chip-23andme-v2.txt	14834730	e6216c8bd572c4d6b7f1d1c200eef25e8f521e465298092bbd31ecc7680b5f72	figshare:92682/Son's 23andMe genotype chip array version 2.txt	CC-BY-4.0
+data/formats/livingdna-snps-fixture.csv	179	88b9a152194bb99036670a28943aaccd67a0bfe854313a8d08b6041416e602ff	https://raw.githubusercontent.com/apriha/snps/5bc14cb55e969b085fb634af358ba5ff6d92b056/tests/input/livingdna.csv	BSD-3-Clause (snps test fixture, synthetic)
+data/openhumans/person-c/wgs-giab-benchmark-grch38.vcf.gz	156252944	adb4d4a50048aa13353a06b84fcfcbca09a5d17525efaa4cea44f8822e81175c	https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/AshkenazimTrio/HG002_NA24385_son/NISTv4.2.1/GRCh38/HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz	NIST public data
+data/openhumans/person-c/wgs-giab-benchmark-grch38.bed	11494021	fba9a57c36ec88e5d14ea3e259c8866c7935f4998d3ec0fa2d6c3962da5b5575	https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/AshkenazimTrio/HG002_NA24385_son/NISTv4.2.1/GRCh38/HG002_GRCh38_1_22_v4.2.1_benchmark_noinconsistent.bed	NIST public data
+data/1000g/chip-omni25.vcf.gz	1331157654	24060fab7520163138abac339e183aacdb3a530d9d16aecd2f017533c1026e5b	https://1000genomes.s3.amazonaws.com/release/20130502/supporting/hd_genotype_chip/ALL.chip.omni_broad_sanger_combined.20140818.snps.genotypes.vcf.gz	1000 Genomes open data
+data/1000g/chip-omni25.vcf.gz.tbi	2285072	d59f03b4a52d946040c81b5cf208f10f64113c43cc1d78edb10dea83f5172de8	https://1000genomes.s3.amazonaws.com/release/20130502/supporting/hd_genotype_chip/ALL.chip.omni_broad_sanger_combined.20140818.snps.genotypes.vcf.gz.tbi	1000 Genomes open data
+data/1000g/omni-samples.panel	32474	7b0df93f01d9524ef06bf97530d9e948c53674defe1e118d0e01d8ddd4df95a2	https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/supporting/hd_genotype_chip/omni_samples.20141118.panel	1000 Genomes open data
+data/1000g/chrY-60555-snps.vcf.gz	247674093	e89a0bf7c0e6e57603fbdde95190e74ade4cb8ab72162f3d7b5d650e630ec9bf	https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/supporting/chrY/ALL.chrY_10Mbp_mask.glia_freebayes_maxLikGT_siteQC.20130502.60555_biallelic_snps.vcf.gz	1000 Genomes open data
+data/1000g/chrY-haplogroup-calls.txt	55875	a7975573a1aa2d708ee09d1a11aa3d6feb4efe6ac3db3db5bdba5069d512df42	https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/supporting/chrY/1000Y.sample_level_haplogroup_calls.ver5.txt	1000 Genomes open data
+data/1000g/chrY-supplementary.tar.gz	6293894	55cb15ffb62dbd193932d750fc5c615f7820c6d361a5b78aa607432edeb35307	https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/supporting/chrY/1000Y.Supplementary.Data.File.20160224.tar.gz	1000 Genomes open data
+data/1000g/chrMT.vcf.gz	206142	ab1a8264c49c15728905d60dd11c881697ffcfe88f0437cfe01ad07a4e74c726	https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/ALL.chrMT.phase3_callmom-v0_4.20130502.genotypes.vcf.gz	1000 Genomes open data
+data/1000g/samples.panel	55156	b4023dc6ee2d62ee89c8d4d347db4d348e65518d66d346574cdae7a4bbd76858	https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/integrated_call_samples_v3.20130502.ALL.panel	1000 Genomes open data

@@ -1,0 +1,198 @@
+[
+ {
+  "chip": "A 23andMe v5",
+  "impute_seconds": 133,
+  "peak_memory_mb": 4324,
+  "scores": {
+   "PGS000004": {
+    "label": "Breast cancer",
+    "found": 293,
+    "variants": 300,
+    "percentile": 3.8,
+    "wgs_percentile": null
+   },
+   "PGS000043": {
+    "label": "Venous thromboembolism",
+    "found": 286,
+    "variants": 286,
+    "percentile": 26.7,
+    "wgs_percentile": 24.0
+   },
+   "PGS000662": {
+    "label": "Prostate cancer",
+    "found": 233,
+    "variants": 234,
+    "percentile": 14.7,
+    "wgs_percentile": 18.3
+   },
+   "PGS003438": {
+    "label": "Coronary artery disease",
+    "found": 230,
+    "variants": 233,
+    "percentile": 98.1,
+    "wgs_percentile": 98.1
+   },
+   "PGS005111": {
+    "label": "Type 2 diabetes",
+    "found": 148,
+    "variants": 148,
+    "percentile": 85.1,
+    "wgs_percentile": 85.9
+   },
+   "PGS020005": {
+    "label": "Atrial fibrillation",
+    "found": 161,
+    "variants": 165,
+    "percentile": 63.6,
+    "wgs_percentile": 75.8
+   }
+  }
+ },
+ {
+  "chip": "A AncestryDNA",
+  "impute_seconds": 129.5,
+  "peak_memory_mb": 4731,
+  "scores": {
+   "PGS000004": {
+    "label": "Breast cancer",
+    "found": 293,
+    "variants": 300,
+    "percentile": 4.8,
+    "wgs_percentile": null
+   },
+   "PGS000043": {
+    "label": "Venous thromboembolism",
+    "found": 286,
+    "variants": 286,
+    "percentile": 11.2,
+    "wgs_percentile": 24.0
+   },
+   "PGS000662": {
+    "label": "Prostate cancer",
+    "found": 233,
+    "variants": 234,
+    "percentile": 18.9,
+    "wgs_percentile": 18.3
+   },
+   "PGS003438": {
+    "label": "Coronary artery disease",
+    "found": 230,
+    "variants": 233,
+    "percentile": 97.3,
+    "wgs_percentile": 98.1
+   },
+   "PGS005111": {
+    "label": "Type 2 diabetes",
+    "found": 148,
+    "variants": 148,
+    "percentile": 88.0,
+    "wgs_percentile": 85.9
+   },
+   "PGS020005": {
+    "label": "Atrial fibrillation",
+    "found": 161,
+    "variants": 165,
+    "percentile": 70.3,
+    "wgs_percentile": 75.8
+   }
+  }
+ },
+ {
+  "chip": "B 23andMe v5",
+  "impute_seconds": 133.8,
+  "peak_memory_mb": 4631,
+  "scores": {
+   "PGS000004": {
+    "label": "Breast cancer",
+    "found": 293,
+    "variants": 300,
+    "percentile": 38.3,
+    "wgs_percentile": 24.4
+   },
+   "PGS000043": {
+    "label": "Venous thromboembolism",
+    "found": 286,
+    "variants": 286,
+    "percentile": 39.8,
+    "wgs_percentile": 18.1
+   },
+   "PGS000662": {
+    "label": "Prostate cancer",
+    "found": 233,
+    "variants": 234,
+    "percentile": 70.7,
+    "wgs_percentile": null
+   },
+   "PGS003438": {
+    "label": "Coronary artery disease",
+    "found": 230,
+    "variants": 233,
+    "percentile": 11.2,
+    "wgs_percentile": 7.2
+   },
+   "PGS005111": {
+    "label": "Type 2 diabetes",
+    "found": 148,
+    "variants": 148,
+    "percentile": 79.4,
+    "wgs_percentile": 79.2
+   },
+   "PGS020005": {
+    "label": "Atrial fibrillation",
+    "found": 161,
+    "variants": 165,
+    "percentile": 43.6,
+    "wgs_percentile": 56.6
+   }
+  }
+ },
+ {
+  "chip": "C 23andMe v3",
+  "impute_seconds": 171.9,
+  "peak_memory_mb": 4716,
+  "scores": {
+   "PGS000004": {
+    "label": "Breast cancer",
+    "found": 293,
+    "variants": 300,
+    "percentile": 98.9,
+    "wgs_percentile": null
+   },
+   "PGS000043": {
+    "label": "Venous thromboembolism",
+    "found": 286,
+    "variants": 286,
+    "percentile": 41.3,
+    "wgs_percentile": 66.5
+   },
+   "PGS000662": {
+    "label": "Prostate cancer",
+    "found": 233,
+    "variants": 234,
+    "percentile": 24.4,
+    "wgs_percentile": null
+   },
+   "PGS003438": {
+    "label": "Coronary artery disease",
+    "found": 230,
+    "variants": 233,
+    "percentile": 70.9,
+    "wgs_percentile": 58.9
+   },
+   "PGS005111": {
+    "label": "Type 2 diabetes",
+    "found": 148,
+    "variants": 148,
+    "percentile": 89.7,
+    "wgs_percentile": 85.5
+   },
+   "PGS020005": {
+    "label": "Atrial fibrillation",
+    "found": 161,
+    "variants": 165,
+    "percentile": 5.0,
+    "wgs_percentile": 8.6
+   }
+  }
+ }
+]
