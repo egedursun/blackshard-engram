@@ -588,7 +588,7 @@ fn free_target(conn: &Connection, dir: &Path, name: &str) -> AppResult<PathBuf> 
     let ext = Path::new(name).extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
     for n in 1.. {
         let candidate = if n == 1 { dir.join(name) } else { dir.join(format!("{stem} ({n}){ext}")) };
-        let taken: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM agent_made_files WHERE path = ?1)", params![candidate.to_string_lossy()], |r| r.get(0))?;
+        let taken: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM agent_made_files WHERE path = ?1)", params![crate::tools::computer::made::key(&candidate)], |r| r.get(0))?;
         if !taken && fs::symlink_metadata(&candidate).is_err() {
             return Ok(candidate);
         }
@@ -617,7 +617,7 @@ fn place_made(database: &Path, made_root: &Path) -> AppResult<()> {
         }
         let target = free_target(&conn, &workspace, &item.file_name().to_string_lossy())?;
         crate::tools::computer::checkpoints::relocate(&item.path(), &target)?;
-        conn.execute("UPDATE agent_made_files SET path = ?2 WHERE id = ?1", params![id, target.to_string_lossy()])?;
+        conn.execute("UPDATE agent_made_files SET path = ?2 WHERE id = ?1", params![id, crate::tools::computer::made::key(&target)])?;
     }
     Ok(())
 }

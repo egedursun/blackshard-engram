@@ -42,26 +42,30 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<MadeFile> {
 
 const COLUMNS: &str = "id, path, how, session_id, speaker, source, created_at, updated_at";
 
+pub fn key(path: &Path) -> String {
+    path.components().collect::<PathBuf>().to_string_lossy().into_owned()
+}
+
 pub fn record(conn: &Connection, path: &Path, how: &str, origin: &Origin, now: i64) -> AppResult<()> {
     conn.execute(
         "INSERT INTO agent_made_files (id, path, how, session_id, speaker, source, created_at, updated_at)
          VALUES (?1, ?2, ?3, (SELECT id FROM chat_sessions WHERE id = ?4), ?5, ?6, ?7, ?7)
          ON CONFLICT(path) DO UPDATE SET how = excluded.how, session_id = COALESCE(excluded.session_id, agent_made_files.session_id),
          speaker = COALESCE(excluded.speaker, agent_made_files.speaker), source = excluded.source, updated_at = excluded.updated_at",
-        params![crate::chat::store::new_id(), path.to_string_lossy(), how, origin.session, origin.speaker, origin.source, now],
+        params![crate::chat::store::new_id(), key(path), how, origin.session, origin.speaker, origin.source, now],
     )?;
     Ok(())
 }
 
 pub fn moved(conn: &Connection, from: &Path, to: &Path, now: i64) -> AppResult<()> {
-    let from_text = from.to_string_lossy().into_owned();
-    let to_text = to.to_string_lossy().into_owned();
+    let from_text = key(from);
+    let to_text = key(to);
     let mut stmt = conn.prepare(&format!("SELECT {COLUMNS} FROM agent_made_files"))?;
     let rows: Vec<MadeFile> = stmt.query_map([], row)?.collect::<Result<_, _>>()?;
     for file in rows {
         let Ok(rest) = Path::new(&file.path).strip_prefix(&from_text) else { continue };
         let target = if rest.as_os_str().is_empty() { PathBuf::from(&to_text) } else { Path::new(&to_text).join(rest) };
-        let target = target.to_string_lossy().into_owned();
+        let target = key(&target);
         conn.execute("DELETE FROM agent_made_files WHERE path = ?1 AND id != ?2", params![target, file.id])?;
         conn.execute("UPDATE agent_made_files SET path = ?1, updated_at = ?2 WHERE id = ?3", params![target, now, file.id])?;
     }
@@ -79,7 +83,7 @@ pub fn get(conn: &Connection, id: &str) -> AppResult<Option<MadeFile>> {
 }
 
 pub fn touch(conn: &Connection, path: &Path, now: i64) -> AppResult<bool> {
-    Ok(conn.execute("UPDATE agent_made_files SET updated_at = ?1 WHERE path = ?2", params![now, path.to_string_lossy()])? > 0)
+    Ok(conn.execute("UPDATE agent_made_files SET updated_at = ?1 WHERE path = ?2", params![now, key(path)])? > 0)
 }
 
 pub fn forget(conn: &Connection, id: &str) -> AppResult<bool> {
@@ -171,7 +175,7 @@ mod tests {
         let plan = kept.iter().find(|f| f.path.ends_with("plan.md")).unwrap();
         assert_eq!((kept.len(), plan.created_at, plan.updated_at, plan.session_id.as_deref()), (2, 1, 5, None));
         moved(&conn, &base.join("a"), &base.join("c"), 9).unwrap();
-        assert!(all(&conn).unwrap().iter().any(|f| f.path == base.join("c/plan.md").to_string_lossy()), "moving a folder carries the files made in it");
+        assert!(all(&conn).unwrap().iter().any(|f| Path::new(&f.path) == base.join("c").join("plan.md")), "moving a folder carries the files made in it");
 
         let root = base.join("work");
         std::fs::create_dir_all(root.join("repo/src")).unwrap();
