@@ -4,9 +4,7 @@ use serde_json::{json, Value};
 use crate::chat::engine::TurnEvent;
 
 pub const MODEL_ID: &str = "blackshard";
-pub const MAX_MESSAGE_CHARS: usize = 100_000;
 pub const MAX_IMAGES: usize = 10;
-pub const MAX_IMAGE_BYTES: usize = 25 * 1024 * 1024;
 pub const AUDIO_FORMATS: [&str; 8] = ["wav", "mp3", "m4a", "aac", "flac", "ogg", "opus", "webm"];
 pub const MAX_FILES: usize = 10;
 const STREAM_AFTER_CHARS: usize = 160;
@@ -55,6 +53,7 @@ pub struct File {
 #[derive(Debug, Clone, Default)]
 struct Sent {
     images: Vec<Image>,
+    links: Vec<String>,
     audios: Vec<Audio>,
     files: Vec<File>,
 }
@@ -80,6 +79,7 @@ pub struct Parsed {
     pub options: Options,
     pub text: String,
     pub images: Vec<Image>,
+    pub links: Vec<String>,
     pub audios: Vec<Audio>,
     pub files: Vec<File>,
     pub history: Vec<(String, String)>,
@@ -109,23 +109,47 @@ fn decode_image(url: &str) -> Result<Image, RequestError> {
     if !["image/jpeg", "image/png", "image/webp", "image/gif"].contains(&mime) {
         return Err(RequestError::invalid("unsupported_image_type", crate::t!("core.serve.image_type")));
     }
-    if payload.len() > MAX_IMAGE_BYTES / 3 * 4 + 4 {
-        return Err(RequestError::invalid("image_too_large", crate::t!("core.serve.image_too_large")));
-    }
     let bytes = base64::engine::general_purpose::STANDARD.decode(payload.trim()).map_err(|_| RequestError::invalid("invalid_image_url", crate::t!("core.serve.image_unreadable")))?;
     Ok(Image { bytes, mime: mime.to_string() })
 }
 
-fn content_images(content: &Value) -> Result<Vec<Image>, RequestError> {
-    let Value::Array(parts) = content else { return Ok(Vec::new()) };
-    parts
-        .iter()
-        .filter(|p| p.get("type").and_then(Value::as_str) == Some("image_url"))
-        .map(|p| {
-            let url = p.get("image_url").and_then(|u| u.get("url").or(Some(u))).and_then(Value::as_str).unwrap_or("");
-            decode_image(url)
-        })
-        .collect()
+fn content_images(content: &Value) -> Result<(Vec<Image>, Vec<String>), RequestError> {
+    let Value::Array(parts) = content else { return Ok((Vec::new(), Vec::new())) };
+    let mut images = Vec::new();
+    let mut links = Vec::new();
+    for part in parts.iter().filter(|p| p.get("type").and_then(Value::as_str) == Some("image_url")) {
+        let url = part.get("image_url").and_then(|u| u.get("url").or(Some(u))).and_then(Value::as_str).unwrap_or("").trim();
+        if url.starts_with("https://") || url.starts_with("http://") {
+            links.push(url.to_string());
+        } else {
+            images.push(decode_image(url)?);
+        }
+    }
+    Ok((images, links))
+}
+
+fn image_mime(declared: &str, bytes: &[u8]) -> Option<&'static str> {
+    let declared = declared.split(';').next().unwrap_or("").trim();
+    let known = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if let Some(found) = known.iter().find(|m| **m == declared) {
+        return Some(found);
+    }
+    match image::guess_format(bytes).ok()? {
+        image::ImageFormat::Jpeg => Some("image/jpeg"),
+        image::ImageFormat::Png => Some("image/png"),
+        image::ImageFormat::WebP => Some("image/webp"),
+        image::ImageFormat::Gif => Some("image/gif"),
+        _ => None,
+    }
+}
+
+pub async fn fetch_images(parsed: &mut Parsed) -> Result<(), RequestError> {
+    for link in std::mem::take(&mut parsed.links) {
+        let (_, kind, bytes) = crate::tools::web::download(&link).await.map_err(|e| RequestError::invalid("image_url_unreachable", crate::t!("core.serve.image_url_unreachable", url = link, detail = e)))?;
+        let mime = image_mime(&kind, &bytes).ok_or_else(|| RequestError::invalid("unsupported_image_type", crate::t!("core.serve.image_type")))?;
+        parsed.images.push(Image { bytes, mime: mime.to_string() });
+    }
+    Ok(())
 }
 
 fn content_audios(content: &Value) -> Result<Vec<Audio>, RequestError> {
@@ -169,7 +193,8 @@ fn content_files(content: &Value) -> Result<Vec<File>, RequestError> {
 }
 
 fn sent(content: &Value) -> Result<Sent, RequestError> {
-    Ok(Sent { images: content_images(content)?, audios: content_audios(content)?, files: content_files(content)? })
+    let (images, links) = content_images(content)?;
+    Ok(Sent { images, links, audios: content_audios(content)?, files: content_files(content)? })
 }
 
 fn invalid_param(name: &str) -> RequestError {
@@ -290,18 +315,15 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
             _ => return Err(RequestError::invalid("invalid_role", crate::t!("core.serve.message_invalid"))),
         }
     }
-    let (role, text, Sent { images, audios, files }) = turns.pop().ok_or_else(|| RequestError::invalid("missing_messages", crate::t!("core.serve.messages_required")))?;
+    let (role, text, Sent { images, links, audios, files }) = turns.pop().ok_or_else(|| RequestError::invalid("missing_messages", crate::t!("core.serve.messages_required")))?;
     if role != "user" {
         return Err(RequestError::invalid("last_message_not_user", crate::t!("core.serve.last_not_user")));
     }
     let text = text.trim().to_string();
-    if text.is_empty() && images.is_empty() && audios.is_empty() && files.is_empty() {
+    if text.is_empty() && images.is_empty() && links.is_empty() && audios.is_empty() && files.is_empty() {
         return Err(RequestError::invalid("empty_message", crate::t!("core.serve.empty_message")));
     }
-    if text.chars().count() > MAX_MESSAGE_CHARS {
-        return Err(RequestError::invalid("message_too_long", crate::t!("core.serve.message_too_long")));
-    }
-    if images.len() > MAX_IMAGES {
+    if images.len() + links.len() > MAX_IMAGES {
         return Err(RequestError::invalid("too_many_images", crate::t!("core.serve.too_many_images")));
     }
     if files.len() + audios.len() > MAX_FILES {
@@ -313,7 +335,7 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
         Some(Value::String(s)) => crate::agent::clean_speaker(s),
         Some(_) => return Err(invalid_param("user")),
     };
-    Ok(Parsed { stream, include_usage, options, text, images, audios, files, history, user })
+    Ok(Parsed { stream, include_usage, options, text, images, links, audios, files, history, user })
 }
 
 pub fn usage(outcome: Option<&Value>) -> Value {
@@ -441,7 +463,8 @@ mod tests {
         let tooled = parse(&json!({ "messages": [{ "role": "user", "content": "a" }, { "role": "assistant", "content": null, "tool_calls": [{ "id": "c", "type": "function", "function": { "name": "f", "arguments": "{}" } }] }, { "role": "tool", "tool_call_id": "c", "content": "ok" }, { "role": "user", "content": "b" }] })).unwrap();
         assert_eq!(tooled.history.len(), 1, "a client's own tool steps are not silences");
         assert_eq!(parse(&json!({ "messages": [] })).unwrap_err().code, "missing_messages");
-        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "image_url", "image_url": { "url": "https://x.test/a.png" } }] }] })).unwrap_err().code, "unsupported_image_url");
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "image_url", "image_url": { "url": "https://x.test/a.png" } }] }] })).unwrap().links, vec!["https://x.test/a.png".to_string()], "a web link to an image is fetched by the app");
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "image_url", "image_url": { "url": "ftp://x.test/a.png" } }] }] })).unwrap_err().code, "unsupported_image_url");
 
         let wav = base64::engine::general_purpose::STANDARD.encode(b"RIFF....WAVE");
         let heard = parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "input_audio", "input_audio": { "data": wav, "format": "WAV" } }] }] })).unwrap();

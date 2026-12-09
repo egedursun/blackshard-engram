@@ -12,7 +12,8 @@ Engram, bir kullanıcının BlackShard'a kattığı her şeyi içeren `.blacksha
         └── tar arşivi
             ├── manifest.json
             ├── profile.db
-            └── files/…
+            ├── files/…
+            └── made/…
 ```
 
 ## Başlık
@@ -45,12 +46,13 @@ Bu yapı, çevrimiçi kimlik doğrulamalı şifreleme için STREAM kalıbını i
 | `manifest.json` | Her zaman ilk girdidir, en fazla 1 MiB. Engramı tanımlar (aşağıya bakın). |
 | `profile.db` | Uygulama çalışmaya devam ederken `VACUUM INTO` ile alınmış, tutarlı bir veritabanı kopyası. |
 | `files/<yol>` | Kullanıcı klasöründeki her şey: kayıtlar, fotoğraflar, profil fotoğrafı, ses ve yüz dosyaları, sohbet ekleri. Canlı veritabanı dosyaları ve API ağ geçidi klasörü hariç tutulur. |
+| `made/<kimlik>/<ad>` | Klonun çalışma klasöründe oluşturduğu ve Yapıtlar'da listelenen her dosya ya da klasör, kaydının kimliği altında. Klasörler boş alt klasörleriyle birlikte bütün olarak gelir. Dosyası artık olmayan öğeler alınmaz. |
 
 ### Manifest
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "appVersion": "0.1.0",
   "dbVersion": 20,
   "exportedAt": 1764850000000,
@@ -70,7 +72,7 @@ Bu yapı, çevrimiçi kimlik doğrulamalı şifreleme için STREAM kalıbını i
 
 1. Anlık görüntü al: kullanıcının dosyalarını geçici bir klasöre sabit bağlantıyla (ya da kopyalayarak) yerleştir ve veritabanını `VACUUM INTO` ile yaz; dışa aktarma uygulamayı asla kilitlemez.
 2. Hedefte tahmini boyut ve bir pay kadar boş alan olduğunu denetle.
-3. `manifest.json`, `profile.db` ve `files/` girdilerini tar, zstd ve mühürleyiciden geçirerek hedefin yanındaki geçici bir dosyaya yaz, ardından yerine taşı.
+3. `manifest.json`, `profile.db`, `files/` ve `made/` girdilerini tar, zstd ve mühürleyiciden geçirerek hedefin yanındaki geçici bir dosyaya yaz, ardından yerine taşı.
 4. Bitmiş dosyayı yeniden aç ve baştan sona doğrula.
 5. Genel bakış sayfasının ve beynin gösterdiği dışa aktarma zamanını kaydet.
 
@@ -80,12 +82,13 @@ Bu yapı, çevrimiçi kimlik doğrulamalı şifreleme için STREAM kalıbını i
 
 1. Şifreyi çöz ve `manifest.json` dosyasını oku. Dosya engram değilse, daha yeni bir format ya da veritabanı sürümüyle oluşturulduysa veya kimliği, adı ya da tarihleri geçersizse reddet.
 2. Aynı kimliğe sahip bir kullanıcı varsa, kişi engramı ayrı bir kopya olarak eklemeyi (yeni bir kimlikle ve gerekirse yeni bir adla) ya da o kullanıcının şifresiyle onaylayarak mevcut kullanıcının yerine koymayı seçer.
-3. Geçici bir klasöre çıkar. Yalnızca `files/` altındaki normal dosyalar, `profile.db` ve manifest kabul edilir; mutlak yollar, `..` bileşenleri, bağlantılar ve yinelenen girdiler reddedilir; toplam boyut ve dosya sayısı, manifestte bildirilenden bir payı aşamaz.
+3. Geçici bir klasöre çıkar. Yalnızca `files/` altındaki normal dosyalar, `made/<kimlik>/` altındaki dosya ve klasörler, `profile.db` ve manifest kabul edilir; mutlak yollar, `..` bileşenleri, bağlantılar ve yinelenen girdiler reddedilir; toplam boyut ve dosya sayısı, manifestte bildirilenden bir payı aşamaz.
 4. Veritabanını denetle: `PRAGMA integrity_check` başarılı olmalı, tetikleyici ya da görünüm içermemeli ve şema sürümü uygulamanınkinden yeni olmamalıdır. Ardından güncel sürüme geçir.
-5. Kullanıcıyı kaydet ve klasörü yerine taşı. Kopya olarak eklenirse kasa ve tüm şifreli gizli bilgiler yeni kullanıcı kimliğine yeniden bağlanır.
+5. Klonun oluşturduklarını geri koy. Kayıtlı dosyası hâlâ yerinde ve içeriği aynı olan öğeye (aynı bilgisayar) dokunulmaz. Diğerleri içe aktarılan kullanıcının çalışma klasörüne, ad doluysa boş bir adla konur ve kaydı yeni yere güncellenir.
+6. Kullanıcıyı kaydet ve klasörü yerine taşı. Kopya olarak eklenirse kasa ve tüm şifreli gizli bilgiler yeni kullanıcı kimliğine yeniden bağlanır.
 
 Yarıda kalan bir dışa ya da içe aktarımdan kalan geçici klasörler bir sonraki açılışta silinir.
 
 ## Uyumluluk
 
-Format sürümü yalnızca yukarıdaki düzen değiştiğinde değişir. Yeni uygulamalar eski engramları içe aktarır; eski uygulamalar ise daha yeni bir format ya da veritabanı sürümüyle oluşturulmuş engramları tahmin yürütmek yerine reddeder.
+Format sürümü yalnızca yukarıdaki düzen değiştiğinde değişir. Format 2 `made/` girdilerini ekledi. Yeni uygulamalar eski engramları içe aktarır; eski uygulamalar ise daha yeni bir format ya da veritabanı sürümüyle oluşturulmuş engramları tahmin yürütmek yerine reddeder.

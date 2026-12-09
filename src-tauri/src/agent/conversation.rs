@@ -14,8 +14,8 @@ pub const PROACTIVE: &str = "proactive_update";
 pub const REACH: &str = "reach_out";
 pub const SENT: &str = "reach_out_list";
 pub const REACH_LANE: &str = "proactive";
-const MAX_OPTIONS: usize = 4;
-const MAX_QUESTIONS: usize = 4;
+const MAX_OPTIONS: usize = 5;
+const MAX_QUESTIONS: usize = 5;
 
 fn schema(value: Value) -> Arc<JsonObject> {
     Arc::new(value.as_object().cloned().unwrap_or_default())
@@ -33,11 +33,11 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             ASK,
-            "Asks the person you are talking with one to four questions, each with a few fixed choices, and waits for their answers. Use it only when an answer is one of a few clear options, such as choosing between alternatives you can name, picking a day or time, or telling you which one they meant; not in ordinary conversation or for open questions. The person can always write their own answer instead: an \"other\" choice is added for them, so don't add one. For a single-choice question you can give an option a preview (Markdown) to show next to it, such as a draft or a layout to compare.",
+            "Asks the person you are talking with one to five questions, each with two to five fixed choices, and waits for their answers. Use it only when an answer is one of a few clear options, such as choosing between alternatives you can name, picking a day or time, or telling you which one they meant; not in ordinary conversation or for open questions. The person can always write their own answer instead: an \"other\" choice is added for them, so don't add one. For a single-choice question you can give an option a preview (Markdown) to show next to it, such as a draft or a layout to compare.",
             schema(json!({ "type": "object", "properties": {
                 "questions": { "type": "array", "minItems": 1, "maxItems": MAX_QUESTIONS, "items": { "type": "object", "properties": {
                     "question": { "type": "string", "description": "The question, as you would ask it." },
-                    "header": { "type": "string", "description": "A very short label for the question, up to 12 characters, shown on its tab." },
+                    "header": { "type": "string", "description": "A very short label for the question, a word or two, shown on its tab." },
                     "options": { "type": "array", "minItems": 2, "maxItems": MAX_OPTIONS, "items": { "type": "object", "properties": {
                         "label": { "type": "string", "description": "The choice in a few words." },
                         "description": { "type": "string", "description": "Optional: what choosing it means." },
@@ -117,30 +117,30 @@ fn fail(message: impl Into<String>) -> CallToolResult {
     CallToolResult::error(vec![Content::text(message.into())])
 }
 
-fn flat(value: Option<&Value>, max: usize) -> String {
-    value.and_then(Value::as_str).unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").chars().take(max).collect()
+fn flat(value: Option<&Value>) -> String {
+    value.and_then(Value::as_str).unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn item_of(raw: &Value) -> Result<Item, String> {
-    let question = flat(raw.get("question"), 500);
+    let question = flat(raw.get("question"));
     if question.is_empty() {
         return Err("Each question needs its question text.".into());
     }
     let multi_select = raw.get("multi_select").and_then(Value::as_bool).unwrap_or(false);
     let mut options: Vec<Choice> = Vec::new();
     for option in raw.get("options").and_then(Value::as_array).cloned().unwrap_or_default() {
-        let label = if option.is_string() { flat(Some(&option), 80) } else { flat(option.get("label"), 80) };
+        let label = if option.is_string() { flat(Some(&option)) } else { flat(option.get("label")) };
         if label.is_empty() || options.iter().any(|o| o.label.eq_ignore_ascii_case(&label)) {
             continue;
         }
-        let description = option.get("description").and_then(Value::as_str).map(|d| d.trim().chars().take(200).collect::<String>()).filter(|d| !d.is_empty());
-        let preview = option.get("preview").and_then(Value::as_str).map(|p| p.trim().chars().take(4000).collect::<String>()).filter(|p| !p.is_empty() && !multi_select);
+        let description = option.get("description").and_then(Value::as_str).map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+        let preview = option.get("preview").and_then(Value::as_str).map(|p| p.trim().to_string()).filter(|p| !p.is_empty() && !multi_select);
         options.push(Choice { label, description, preview });
     }
     if options.len() < 2 || options.len() > MAX_OPTIONS {
         return Err(format!("Each question needs 2 to {MAX_OPTIONS} distinct choices; for an open question, ask in your own words instead."));
     }
-    let header = Some(flat(raw.get("header"), 12)).filter(|h| !h.is_empty());
+    let header = Some(flat(raw.get("header"))).filter(|h| !h.is_empty());
     Ok(Item { question, header, options, multi_select })
 }
 

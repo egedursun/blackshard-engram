@@ -545,7 +545,7 @@ impl Hub {
         if name == pages::RESULT_PAGE {
             return result;
         }
-        pages::page(result)
+        pages::page(result, Some(&pages::dir(data)))
     }
 
     async fn dispatch(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
@@ -584,7 +584,7 @@ impl Hub {
                 computer::call(&machine, &exposed.original, &arguments).await
             }
             Owner::Web => self.0.web.call(&exposed.original, &arguments).await,
-            Owner::Pages => pages::call(&arguments),
+            Owner::Pages => pages::call(&arguments, Some(&pages::dir(data))),
             Owner::Remote(id) => {
                 let Some(remote) = self.remote(&id) else {
                     return CallToolResult::error(vec![Content::text("This service disconnected; try again in a moment.")]);
@@ -790,6 +790,13 @@ pub struct Toolbox {
 impl Toolbox {
     pub fn memory_only(memory: PhotoTools) -> Self {
         Self { memory, scope: None }
+    }
+
+    pub fn pages_dir(&self) -> Option<PathBuf> {
+        match &self.scope {
+            Some(scope) => Some(pages::dir(&scope.data)),
+            None => self.memory.pages_dir(),
+        }
     }
 
     pub fn tool_list(&self) -> Vec<Tool> {

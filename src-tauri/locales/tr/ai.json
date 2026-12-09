@@ -54,6 +54,8 @@
       "compacted": "(Bu konuşmanın buradan önceki kısmına dair hafızan; o mesajların yerine geçer.)\n\n{summary}"
     },
     "api": {
+      "call_cut": "Bu araç çağrısı yanıt uzunluğu sınırında yarıda kaldı ve çalıştırılmadı. İçeriği parçalara böl: önce kısa bir kısmıyla oluştur, sonra kalanını sırayla ekle (örneğin artifact_create ardından artifact_insert).",
+      "continue": "Yanıtın uzunluk sınırına takıldı. Tam kaldığın yerden, hiçbir şeyi tekrar etmeden ve açıklama eklemeden devam et.",
       "old_result_trimmed": "[Bu eski araç sonucu bağlam sınırı nedeniyle kısaltıldı; gerekirse aynı aramayı yeniden yap.]",
       "old_photos_removed": "[Önceki fotoğraflar bağlam sınırı nedeniyle kaldırıldı.]",
       "no_vision_note": "\n\n(Mesajda fotoğraf vardı ama seçili model görsel göremiyor.)",
@@ -241,7 +243,6 @@
     "webhook_empty": "Bir program tetikleyicinin adresini içeriksiz çağırdı.",
     "manual_event": "Bu çalışmayı kişi elle başlattı.",
     "watch_event": "İzlediğin şeyden yeni satırlar geldi:\n\n{lines}",
-    "watch_event_more": "İzlediğin şeyden yeni satırlar geldi (bir dakika içinde 32 MB'tan fazlası geldiği için öncesindeki {dropped} satır saklanamadı):\n\n{lines}",
     "watch_ended": "İzleme sona erdi: komut kapandı (çıkış kodu {code}). Hata çıktısının sonu:\n{errors}\n\nGerekirse trigger_update ile yeniden başlatabilirsin.",
     "watch_closed": "İzleme sona erdi: WebSocket bağlantısı kapandı. {detail}\n\nGerekirse trigger_update ile yeniden başlatabilirsin.",
     "watch_failed": "İzleme başlatılamadı: {detail}",

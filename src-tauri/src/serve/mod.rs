@@ -183,9 +183,9 @@ impl Server {
             router = router.route("/v1/models", get(models)).route("/v1/chat/completions", post(completions)).route("/v1/files/{name}", get(files::file));
         }
         if config.mcp {
-            let persona = mcp::PersonaServer::new(app, owner.clone(), Arc::clone(&self.stats));
+            let persona = mcp::PersonaServer::new(app, owner.clone(), Arc::clone(&self.stats), cancel.child_token());
             let mut http = StreamableHttpServerConfig::default()
-                .with_legacy_session_mode(false)
+                .with_legacy_session_mode(true)
                 .with_json_response(true)
                 .with_cancellation_token(cancel.child_token())
                 .with_max_request_body_bytes(MAX_BODY_BYTES)
@@ -546,10 +546,13 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
         Ok(v) => v,
         Err(_) => return error_response(&RequestError::invalid("invalid_json", crate::t!("core.serve.invalid_json"))),
     };
-    let parsed = match openai::parse(&body) {
+    let mut parsed = match openai::parse(&body) {
         Ok(p) => p,
         Err(e) => return error_response(&e),
     };
+    if let Err(e) = openai::fetch_images(&mut parsed).await {
+        return error_response(&e);
+    }
     let stream = parsed.stream;
     let include_usage = parsed.include_usage;
     let Ok(permit) = Arc::clone(&ctx.slots).acquire_owned().await else {

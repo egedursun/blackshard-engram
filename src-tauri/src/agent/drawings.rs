@@ -110,8 +110,8 @@ pub fn insert(conn: &Connection, new: &NewDrawing<'_>, now: i64) -> AppResult<Dr
         Some(s) if crate::chat::store::get_session(conn, s)?.is_some() => Some(s.to_string()),
         _ => None,
     };
-    let title: String = new.title.trim().chars().take(200).collect();
-    let depicts = new.depicts.map(str::trim).filter(|d| !d.is_empty()).map(|d| d.chars().take(2000).collect::<String>());
+    let title: String = new.title.trim().to_string();
+    let depicts = new.depicts.map(str::trim).filter(|d| !d.is_empty()).map(str::to_string);
     conn.execute(
         "INSERT INTO drawings (id, session_id, speaker, speaker_key, source, reason, title, prompt, depicts, seed, model, revision, width, height, steps, file_name, byte_size, message_id, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",

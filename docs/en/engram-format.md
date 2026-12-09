@@ -12,7 +12,8 @@ An engram is a single file with the `.blackshard` extension that holds everythin
         └── tar archive
             ├── manifest.json
             ├── profile.db
-            └── files/…
+            ├── files/…
+            └── made/…
 ```
 
 ## Header
@@ -45,12 +46,13 @@ This construction follows the STREAM pattern for online authenticated encryption
 | `manifest.json` | Always the first entry, at most 1 MiB. Describes the engram (see below). |
 | `profile.db` | A consistent copy of the user's database, made with `VACUUM INTO` while the app keeps running. |
 | `files/<path>` | Everything in the user's folder: recordings, photos, the profile photo, voice and face files, chat attachments. The live database files and the API gateway folder are excluded. |
+| `made/<id>/<name>` | Each file or folder the clone created in its workspace folder and that is listed in Artifacts, under the id of its record. Folders come whole, empty subfolders included. Items whose file is gone are left out. |
 
 ### Manifest
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "appVersion": "0.1.0",
   "dbVersion": 20,
   "exportedAt": 1764850000000,
@@ -70,7 +72,7 @@ This construction follows the STREAM pattern for online authenticated encryption
 
 1. Take a snapshot: hard-link (or copy) the user's files into a temporary folder and write the database with `VACUUM INTO`, so export never blocks the app.
 2. Check that the destination has room for the estimated size plus a margin.
-3. Stream `manifest.json`, `profile.db` and `files/` through tar, zstd and the sealer into a temporary file next to the destination, then rename it into place.
+3. Stream `manifest.json`, `profile.db`, `files/` and `made/` through tar, zstd and the sealer into a temporary file next to the destination, then rename it into place.
 4. Re-open the finished file and verify it end to end.
 5. Record the export time, which the Overview page and the brain show.
 
@@ -80,12 +82,13 @@ Progress is reported through the `engram://progress` event and the export can be
 
 1. Decrypt and read `manifest.json`. Refuse the file if it is not an engram, was made by a newer format or database version, or its id, name or dates are invalid.
 2. If a user with the same id exists, the person chooses to add the engram as a separate copy (with a new id and, if needed, a new name) or to replace the existing user after confirming with that user's password.
-3. Extract into a temporary folder. Only regular files under `files/`, `profile.db` and the manifest are accepted; absolute paths, `..` components, links and duplicate entries are rejected, and the total size and file count may not exceed what the manifest declares plus a margin.
+3. Extract into a temporary folder. Only regular files under `files/`, files and folders under `made/<id>/`, `profile.db` and the manifest are accepted; absolute paths, `..` components, links and duplicate entries are rejected, and the total size and file count may not exceed what the manifest declares plus a margin.
 4. Check the database: `PRAGMA integrity_check` must pass, it may contain no triggers or views, and its schema version may not be newer than the app's. Then migrate it to the current version.
-5. Register the user and move the folder into place. For a copy, the vault and every encrypted secret are re-bound to the new user id.
+5. Put back what the clone made. An item whose recorded file is still there with the same content (the same computer) is left as it is. Anything else goes into the imported user's workspace folder, under a free name if one is taken, and its record is updated to the new place.
+6. Register the user and move the folder into place. For a copy, the vault and every encrypted secret are re-bound to the new user id.
 
 Temporary folders left by an interrupted export or import are removed at the next launch.
 
 ## Compatibility
 
-The format version changes only when the layout above changes. Newer apps import older engrams; older apps refuse engrams made by a newer format or database version instead of guessing.
+The format version changes only when the layout above changes. Format 2 added `made/`. Newer apps import older engrams; older apps refuse engrams made by a newer format or database version instead of guessing.

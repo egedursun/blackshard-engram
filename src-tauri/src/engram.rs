@@ -19,7 +19,7 @@ use crate::user_data::UserData;
 
 pub const EXTENSION: &str = "blackshard";
 const MAGIC: &[u8; 8] = b"BSENGRAM";
-const FORMAT: u16 = 1;
+const FORMAT: u16 = 2;
 const CHUNK: usize = 1 << 20;
 const TAG: usize = 16;
 const HEADER_LEN: usize = 8 + 2 + 12 + 16 + 19;
@@ -505,6 +505,123 @@ fn append_file<W: Write>(builder: &mut tar::Builder<W>, name: &str, path: &Path,
     Ok(())
 }
 
+struct MadeEntry {
+    name: String,
+    path: Option<PathBuf>,
+    len: u64,
+}
+
+fn made_entries(conn: &Connection) -> AppResult<Vec<MadeEntry>> {
+    let rows: Vec<(String, String)> = conn.prepare("SELECT id, path FROM agent_made_files ORDER BY id")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let mut out = Vec::new();
+    for (id, recorded) in rows {
+        let path = PathBuf::from(&recorded);
+        let Ok(meta) = fs::symlink_metadata(&path) else { continue };
+        let Some(base) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
+        let top = format!("made/{id}/{base}");
+        if meta.is_file() {
+            out.push(MadeEntry { name: top, path: Some(path), len: meta.len() });
+        } else if meta.is_dir() {
+            out.push(MadeEntry { name: format!("{top}/"), path: None, len: 0 });
+            let mut stack = vec![path.clone()];
+            while let Some(dir) = stack.pop() {
+                let Ok(list) = fs::read_dir(&dir) else { continue };
+                for entry in list.flatten() {
+                    let Ok(kind) = entry.file_type() else { continue };
+                    let inner = entry.path();
+                    let Ok(rel) = inner.strip_prefix(&path) else { continue };
+                    let name = format!("{top}/{}", rel.to_string_lossy().replace('\\', "/"));
+                    if kind.is_dir() {
+                        out.push(MadeEntry { name: format!("{name}/"), path: None, len: 0 });
+                        stack.push(inner);
+                    } else if kind.is_file() {
+                        let len = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                        out.push(MadeEntry { name, path: Some(inner), len });
+                    }
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn tree_digest(path: &Path) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let mut files: Vec<(String, PathBuf)> = Vec::new();
+    let meta = fs::symlink_metadata(path).ok()?;
+    if meta.is_file() {
+        files.push((String::new(), path.to_path_buf()));
+    } else if meta.is_dir() {
+        let mut stack = vec![path.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for entry in fs::read_dir(&dir).ok()?.flatten() {
+                let kind = entry.file_type().ok()?;
+                let inner = entry.path();
+                let rel = inner.strip_prefix(path).ok()?.to_string_lossy().replace('\\', "/");
+                if kind.is_dir() {
+                    files.push((format!("{rel}/"), PathBuf::new()));
+                    stack.push(inner);
+                } else if kind.is_file() {
+                    files.push((rel, inner));
+                }
+            }
+        }
+    } else {
+        return None;
+    }
+    files.sort();
+    let mut hasher = Sha256::new();
+    for (rel, file) in files {
+        hasher.update(rel.as_bytes());
+        hasher.update([0]);
+        if !file.as_os_str().is_empty() {
+            let mut reader = BufReader::new(File::open(&file).ok()?);
+            io::copy(&mut reader, &mut hasher).ok()?;
+        }
+        hasher.update([1]);
+    }
+    Some(hex::encode(hasher.finalize()))
+}
+
+fn free_target(conn: &Connection, dir: &Path, name: &str) -> AppResult<PathBuf> {
+    let stem = Path::new(name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| name.to_string());
+    let ext = Path::new(name).extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    for n in 1.. {
+        let candidate = if n == 1 { dir.join(name) } else { dir.join(format!("{stem} ({n}){ext}")) };
+        let taken: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM agent_made_files WHERE path = ?1)", params![candidate.to_string_lossy()], |r| r.get(0))?;
+        if !taken && fs::symlink_metadata(&candidate).is_err() {
+            return Ok(candidate);
+        }
+    }
+    unreachable!()
+}
+
+fn place_made(database: &Path, made_root: &Path) -> AppResult<()> {
+    let conn = Connection::open(database)?;
+    let raw = crate::db::get_setting(&conn, crate::tools::computer::SETTING)?;
+    let mut workspace = crate::tools::computer::parse(raw.as_deref()).workspace();
+    if fs::create_dir_all(&workspace).is_err() {
+        workspace = crate::tools::computer::Settings::default().workspace();
+        fs::create_dir_all(&workspace)?;
+    }
+    for entry in fs::read_dir(made_root)?.flatten() {
+        let id = entry.file_name().to_string_lossy().into_owned();
+        if !crate::chat::store::is_id(&id) {
+            continue;
+        }
+        let Some(item) = fs::read_dir(entry.path())?.flatten().next() else { continue };
+        let recorded: Option<String> = conn.query_row("SELECT path FROM agent_made_files WHERE id = ?1", params![id], |r| r.get(0)).ok();
+        let Some(recorded) = recorded else { continue };
+        if tree_digest(Path::new(&recorded)).is_some_and(|there| Some(there) == tree_digest(&item.path())) {
+            continue;
+        }
+        let target = free_target(&conn, &workspace, &item.file_name().to_string_lossy())?;
+        crate::tools::computer::checkpoints::relocate(&item.path(), &target)?;
+        conn.execute("UPDATE agent_made_files SET path = ?2 WHERE id = ?1", params![id, target.to_string_lossy()])?;
+    }
+    Ok(())
+}
+
 pub fn export(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Progress)) -> AppResult<()> {
     let _busy = Busy::take()?;
     let data = state.active_data()?;
@@ -533,9 +650,11 @@ pub fn export(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Pro
             snap.pragma_query_value(None, "user_version", |r| r.get(0))?
         };
         let db_len = fs::metadata(&db_path)?.len();
-        let stats = {
+        let (stats, made) = {
             let snap = Connection::open_with_flags(&db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-            stats_of(&snap, file_bytes + db_len, file_count)?
+            let made = made_entries(&snap)?;
+            let made_bytes: u64 = made.iter().map(|m| m.len).sum();
+            (stats_of(&snap, file_bytes + db_len + made_bytes, file_count)?, made)
         };
         let manifest = Manifest {
             format: FORMAT,
@@ -575,6 +694,19 @@ pub fn export(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Pro
                 for (rel, len) in list_files(&files_root)? {
                     let name = format!("files/{}", rel.to_string_lossy().replace('\\', "/"));
                     append_file(&mut builder, &name, &files_root.join(&rel), len, &mut meter)?;
+                }
+                for entry in &made {
+                    match &entry.path {
+                        Some(file) => append_file(&mut builder, &entry.name, file, entry.len, &mut meter)?,
+                        None => {
+                            let mut header = tar::Header::new_gnu();
+                            header.set_size(0);
+                            header.set_mode(0o700);
+                            header.set_mtime(0);
+                            header.set_entry_type(tar::EntryType::Directory);
+                            builder.append_data(&mut header, &entry.name, io::empty()).map_err(map_io)?;
+                        }
+                    }
                 }
                 builder.finish().map_err(map_io)?;
             }
@@ -730,6 +862,7 @@ pub fn import(state: &AppState, path: &Path, password: &str, mode: &str, report:
     let work = temp_dir(&state.users_root, "import")?;
     let result = (|| -> AppResult<Profile> {
         let root = work.join("root");
+        let made_root = work.join("made");
         fs::create_dir_all(&root)?;
         let tick = |done: u64, total: u64| report(Progress { op: "import", phase: "read", done, total });
         let mut meter = Meter { done: 0, total: manifest.stats.bytes, last: Instant::now(), report: &tick };
@@ -741,6 +874,18 @@ pub fn import(state: &AppState, path: &Path, password: &str, mode: &str, report:
             let name = entry.path().map_err(map_io)?.into_owned();
             let target = if name.as_os_str() == "profile.db" {
                 root.join("blackshard.db")
+            } else if let Ok(rest) = name.strip_prefix("made") {
+                let rel = safe_rel(rest).ok_or_else(corrupt)?;
+                let id = rel.components().next().map(|c| c.as_os_str().to_string_lossy().into_owned()).unwrap_or_default();
+                if !crate::chat::store::is_id(&id) || rel.components().count() < 2 {
+                    return Err(corrupt());
+                }
+                let target = made_root.join(rel);
+                if entry.header().entry_type().is_dir() {
+                    fs::create_dir_all(&target)?;
+                    continue;
+                }
+                target
             } else if let Ok(rest) = name.strip_prefix("files") {
                 let rel = safe_rel(rest).ok_or_else(corrupt)?;
                 if SKIP_ROOT.contains(&rel.to_string_lossy().as_ref()) {
@@ -774,6 +919,9 @@ pub fn import(state: &AppState, path: &Path, password: &str, mode: &str, report:
             return Err(corrupt());
         }
         verify_database(&database)?;
+        if made_root.is_dir() {
+            place_made(&database, &made_root)?;
+        }
         report(Progress { op: "import", phase: "finish", done: manifest.stats.bytes, total: manifest.stats.bytes });
         let sealed = sealed_of(&manifest)?;
         let vault = crate::vault::open(&manifest.profile_id, password, &manifest.credentials.kdf, &sealed)?
@@ -845,6 +993,8 @@ pub fn sweep_temp(users_root: &Path) {
 pub fn estimate(data: &UserData, root: &Path) -> AppResult<Estimate> {
     let (bytes, files) = tree_size(root)?;
     let db = fs::metadata(root.join("blackshard.db")).map(|m| m.len()).unwrap_or(0);
+    let made: u64 = made_entries(&*data.conn()?)?.iter().map(|m| m.len).sum();
+    let bytes = bytes + made;
     let last_export = crate::db::get_setting(&*data.conn()?, "engram.last_export")?.and_then(|v| v.parse().ok());
     Ok(Estimate { bytes: bytes + db, files, last_export })
 }
@@ -907,6 +1057,52 @@ mod tests {
         assert_eq!(data.vault.get(&conn, "openrouter").unwrap().unwrap().as_str(), "sk-gizli");
         assert_eq!(fs::read(data.photos_dir.join(format!("{}.png", "ab".repeat(16)))).unwrap(), b"png-bytes");
         assert_eq!(fs::read(data.voice_dir.join("reference.wav")).unwrap().len(), CHUNK + 333);
+        drop(conn);
+        drop(data);
+        state.sign_out().unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_the_clone_made_travels_with_the_engram_and_lands_in_its_workspace() {
+        let _serial = crate::state::lock(&SERIAL);
+        let dir = std::env::temp_dir().join(format!("bs-engram-made-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let state = AppState::open(dir.join("app")).unwrap();
+        let password = "engram-şifre-2";
+        let profile = state.create_profile("Elif Aksoy", "1990-05-14", password, crate::i18n::Lang::Tr, 1).unwrap();
+        state.sign_in(&profile.id, password, 2).unwrap();
+        let workspace = dir.join("çalışma");
+        let (note, site, kept) = (workspace.join("rota.md"), workspace.join("gezi"), workspace.join("kalan.txt"));
+        {
+            let data = state.active_data().unwrap();
+            crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), ..Default::default() }).unwrap();
+            fs::write(&note, "Kapadokya rotası").unwrap();
+            fs::create_dir_all(site.join("img")).unwrap();
+            fs::create_dir_all(site.join("boş")).unwrap();
+            fs::write(site.join("index.html"), "<h1>Gezi</h1>").unwrap();
+            fs::write(site.join("img/balon.png"), vec![9u8; 2048]).unwrap();
+            fs::write(&kept, "yerinde").unwrap();
+            let conn = data.conn().unwrap();
+            for (i, path) in [&note, &site, &kept].into_iter().enumerate() {
+                conn.execute("INSERT INTO agent_made_files (id, path, how, created_at, updated_at) VALUES (?1, ?2, 'file', 1, 1)", params![format!("{:032x}", i + 1), path.to_string_lossy()]).unwrap();
+            }
+        }
+        let file = dir.join("elif.blackshard");
+        export(&state, &file, password, &|_| {}).unwrap();
+        fs::remove_file(&note).unwrap();
+        fs::remove_dir_all(&site).unwrap();
+        let copy = import(&state, &file, password, "copy", &|_| {}).unwrap();
+        state.sign_in(&copy.id, password, 3).unwrap();
+        let data = state.active_data().unwrap();
+        let conn = data.conn().unwrap();
+        let path_of = |id: usize| -> PathBuf { PathBuf::from(conn.query_row("SELECT path FROM agent_made_files WHERE id = ?1", params![format!("{id:032x}")], |r| r.get::<_, String>(0)).unwrap()) };
+        assert_eq!(fs::read_to_string(path_of(1)).unwrap(), "Kapadokya rotası", "a made file comes back");
+        assert!(path_of(1).starts_with(&workspace));
+        assert_eq!(fs::read(path_of(2).join("img/balon.png")).unwrap().len(), 2048, "a made folder comes back whole");
+        assert!(path_of(2).join("boş").is_dir(), "empty folders inside it too");
+        assert_eq!(path_of(3), kept, "a file that is still there unchanged is not copied again");
+        assert_eq!(fs::read_dir(&workspace).unwrap().count(), 3);
         drop(conn);
         drop(data);
         state.sign_out().unwrap();

@@ -9,7 +9,6 @@ use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, Too
 use serde_json::{json, Value};
 use tokio::io::AsyncWriteExt;
 
-const MAX_BODY: usize = 10 * 1024 * 1024;
 const CACHE: usize = 12;
 const CACHE_TTL: Duration = Duration::from_secs(600);
 const LINK_SPAN: usize = 2_000;
@@ -56,7 +55,6 @@ struct Page {
     title: Option<String>,
     text: Arc<Vec<char>>,
     links: Vec<(String, String)>,
-    partial: bool,
 }
 
 #[derive(Default)]
@@ -253,7 +251,7 @@ fn onward(html: &str, base: &url::Url, language: &str) -> Option<url::Url> {
     translated.or_else(refresh).or_else(canonical)
 }
 
-async fn download(start: &str) -> Result<(String, String, Vec<u8>, bool), String> {
+pub(crate) async fn download(start: &str) -> Result<(String, String, Vec<u8>), String> {
     let mut current = url::Url::parse(start.trim()).map_err(|_| "This is not a valid web address.".to_string())?;
     for _ in 0..HOPS {
         if !matches!(current.scheme(), "http" | "https") {
@@ -289,16 +287,10 @@ async fn download(start: &str) -> Result<(String, String, Vec<u8>, bool), String
         }
         let kind = response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or_default().to_ascii_lowercase();
         let mut body = Vec::new();
-        let mut partial = false;
         while let Some(chunk) = response.chunk().await.map_err(|_| "The page could not be downloaded completely.".to_string())? {
             body.extend_from_slice(&chunk);
-            if body.len() > MAX_BODY {
-                body.truncate(MAX_BODY);
-                partial = true;
-                break;
-            }
         }
-        return Ok((current.to_string(), kind, body, partial));
+        return Ok((current.to_string(), kind, body));
     }
     Err("The page redirected too many times.".into())
 }
@@ -514,13 +506,11 @@ impl Web {
                 let language = crate::t!("ai.web.accept_language");
                 let mut target = url.to_string();
                 let mut seen: Vec<String> = Vec::new();
-                let mut partial;
                 let (final_url, title, text, links) = loop {
-                    let (final_url, kind, body, cut) = match download(&target).await {
+                    let (final_url, kind, body) = match download(&target).await {
                         Ok(v) => v,
                         Err(e) => return fail(e),
                     };
-                    partial = cut;
                     seen.push(final_url.clone());
                     let source = final_url.clone();
                     let lang = language.clone();
@@ -545,7 +535,7 @@ impl Web {
                 if text.is_empty() {
                     return fail("The page has no readable text; it may need JavaScript or a sign-in.");
                 }
-                let page = Arc::new(Page { url: final_url, title, text: Arc::new(text), links, partial });
+                let page = Arc::new(Page { url: final_url, title, text: Arc::new(text), links });
                 self.remember(url, Arc::clone(&page));
                 page
             }
@@ -566,9 +556,6 @@ impl Web {
             "next_offset": if end < total { json!(end) } else { Value::Null },
             "text": chunk,
         });
-        if page.partial {
-            body["note"] = json!(format!("The page is larger than {} MB, so only its first {} MB were downloaded; the text here ends where that part ends.", MAX_BODY / (1024 * 1024), MAX_BODY / (1024 * 1024)));
-        }
         let wants_links = args.get("links").and_then(Value::as_bool).unwrap_or(false);
         if wants_links {
             let base = page.url.split('#').next().unwrap_or_default().to_string();

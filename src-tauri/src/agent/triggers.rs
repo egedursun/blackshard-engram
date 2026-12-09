@@ -158,7 +158,7 @@ pub struct NewTrigger<'a> {
 }
 
 pub fn create(conn: &Connection, new: &NewTrigger<'_>, now: i64) -> AppResult<Trigger> {
-    let name: String = new.name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
+    let name: String = new.name.split_whitespace().collect::<Vec<_>>().join(" ");
     if name.is_empty() {
         return Err(AppError::Validation("name is required: a short name for the trigger.".into()));
     }
@@ -191,7 +191,7 @@ pub struct Change<'a> {
 
 pub fn update(conn: &Connection, id: &str, change: &Change<'_>, now: i64) -> AppResult<Trigger> {
     let current = get(conn, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.triggers.not_found")))?;
-    let name: String = change.name.map(|n| n.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect()).unwrap_or_else(|| current.name.clone());
+    let name: String = change.name.map(|n| n.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_else(|| current.name.clone());
     if name.is_empty() {
         return Err(AppError::Validation("name can't be empty.".into()));
     }
@@ -771,7 +771,11 @@ pub async fn fire_webhook(app: &AppHandle, token: &str, body: String) -> AppResu
     if !trigger.enabled {
         return Ok(false);
     }
-    let event = if body.trim().is_empty() { crate::t!("ai.triggers.webhook_empty") } else { crate::t!("ai.triggers.webhook_event", body = body) };
+    let event = if body.trim().is_empty() {
+        crate::t!("ai.triggers.webhook_empty")
+    } else {
+        crate::t!("ai.triggers.webhook_event", body = crate::tools::pages::first_page(&body, crate::tools::pages::PAGE_TOKENS, &crate::tools::pages::dir(&data)))
+    };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let Some(state) = app.try_state::<AppState>() else { return };

@@ -1,5 +1,5 @@
-use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, ToolAnnotations};
 use serde_json::{json, Value};
@@ -8,15 +8,15 @@ pub const RESULT_PAGE: &str = "result_page";
 pub const PAGE_TOKENS: usize = 20_000;
 pub const WINDOW_TOKENS: usize = PAGE_TOKENS * 4 / 5;
 pub const CLIENT_TOOL_TOKENS: u32 = (PAGE_TOKENS * 2) as u32;
-const KEPT_RESULTS: usize = 64;
 const NOTE_TOKENS: usize = 200;
 
-struct Stored {
-    id: String,
-    pages: Vec<String>,
+pub fn dir(data: &crate::user_data::UserData) -> PathBuf {
+    crate::chat::chat_dir(data).join("pages")
 }
 
-static STORE: Mutex<VecDeque<Stored>> = Mutex::new(VecDeque::new());
+fn file(dir: &Path, id: &str) -> Option<PathBuf> {
+    (id.len() == 32 && id.chars().all(|c| c.is_ascii_hexdigit())).then(|| dir.join(format!("{id}.json")))
+}
 
 pub fn tokens(text: &str) -> usize {
     crate::search::chunk::token_count(text)
@@ -79,29 +79,25 @@ fn note(id: &str, page: usize, total: usize) -> String {
     }
 }
 
-fn remember(pages: Vec<String>) -> String {
+fn remember(dir: &Path, pages: &[String]) -> Option<String> {
     let id = uuid::Uuid::new_v4().simple().to_string();
-    let mut store = crate::state::lock(&STORE);
-    store.retain(|s| s.id != id);
-    store.push_back(Stored { id: id.clone(), pages });
-    while store.len() > KEPT_RESULTS {
-        store.pop_front();
-    }
-    id
+    std::fs::create_dir_all(dir).ok()?;
+    std::fs::write(file(dir, &id)?, serde_json::to_vec(pages).ok()?).ok()?;
+    Some(id)
 }
 
-pub fn first_page(text: &str, budget: usize) -> String {
+pub fn first_page(text: &str, budget: usize, dir: &Path) -> String {
     let pages = split(text, budget.max(1));
     if pages.len() == 1 {
         return text.to_string();
     }
     let total = pages.len();
-    let opening = pages[0].clone();
-    let id = remember(pages);
-    format!("{opening}\n\n{}", note(&id, 1, total))
+    let Some(id) = remember(dir, &pages) else { return text.to_string() };
+    format!("{}\n\n{}", pages[0], note(&id, 1, total))
 }
 
-pub fn page(mut result: CallToolResult) -> CallToolResult {
+pub fn page(mut result: CallToolResult, dir: Option<&Path>) -> CallToolResult {
+    let Some(dir) = dir else { return result };
     let texts: Vec<&str> = result.content.iter().filter_map(|c| c.as_text().map(|t| t.text.as_str())).collect();
     if texts.is_empty() {
         return result;
@@ -110,7 +106,7 @@ pub fn page(mut result: CallToolResult) -> CallToolResult {
     if tokens(&joined) <= PAGE_TOKENS {
         return result;
     }
-    let first = first_page(&joined, PAGE_TOKENS - NOTE_TOKENS);
+    let first = first_page(&joined, PAGE_TOKENS - NOTE_TOKENS, dir);
     let others: Vec<Content> = result.content.drain(..).filter(|c| c.as_text().is_none()).collect();
     result.content = std::iter::once(Content::text(first)).chain(others).collect();
     result
@@ -133,24 +129,18 @@ pub fn tool() -> Tool {
     .with_annotations(annotations)
 }
 
-pub fn call(args: &Value) -> CallToolResult {
-    let id = args.get("id").and_then(Value::as_str).unwrap_or("").trim();
+pub fn call(args: &Value, dir: Option<&Path>) -> CallToolResult {
+    let id = args.get("id").and_then(Value::as_str).unwrap_or("").trim().to_ascii_lowercase();
     let page = args.get("page").and_then(Value::as_u64).unwrap_or(0) as usize;
-    let mut store = crate::state::lock(&STORE);
-    let Some(at) = store.iter().position(|s| s.id == id) else {
-        return CallToolResult::error(vec![Content::text("No paged result with that id is kept any more; call the tool again.")]);
+    let stored = dir.and_then(|d| file(d, &id)).and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok());
+    let Some(pages) = stored else {
+        return CallToolResult::error(vec![Content::text("There is no paged result with that id in this profile.")]);
     };
-    if let Some(read) = store.remove(at) {
-        store.push_back(read);
-    }
-    let Some(stored) = store.back() else {
-        return CallToolResult::error(vec![Content::text("No paged result with that id is kept any more; call the tool again.")]);
-    };
-    let total = stored.pages.len();
+    let total = pages.len();
     if page == 0 || page > total {
         return CallToolResult::error(vec![Content::text(format!("That result has pages 1 to {total}."))]);
     }
-    CallToolResult::success(vec![Content::text(format!("{}\n\n{}", stored.pages[page - 1], note(id, page, total)))])
+    CallToolResult::success(vec![Content::text(format!("{}\n\n{}", pages[page - 1], note(&id, page, total)))])
 }
 
 #[cfg(test)]
@@ -168,14 +158,17 @@ mod tests {
             assert!(pages.iter().all(|p| tokens(p) <= PAGE_TOKENS), "every page fits");
             assert_eq!(pages.concat(), text, "joined back, the pages are the whole result");
         }
-        let paged = page(CallToolResult::success(vec![Content::text(long.clone())]));
+        let dir = std::env::temp_dir().join(format!("bs-pages-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let at = Some(dir.as_path());
+        let paged = page(CallToolResult::success(vec![Content::text(long.clone())]), at);
         let first = paged.content[0].as_text().unwrap().text.clone();
         assert!(tokens(&first) <= PAGE_TOKENS + 100 && first.contains("result_page"));
         let id = first.split("id \"").nth(1).unwrap().split('"').next().unwrap().to_string();
         let mut joined = first.rsplit_once("\n\n[Page").unwrap().0.to_string();
         let mut n = 2;
         loop {
-            let next = call(&json!({ "id": id, "page": n }));
+            let next = call(&json!({ "id": id, "page": n }), at);
             let text = next.content[0].as_text().unwrap().text.clone();
             joined.push_str(text.rsplit_once("\n\n[Page").unwrap().0);
             if text.contains("the end of this result") {
@@ -184,16 +177,18 @@ mod tests {
             n += 1;
         }
         assert_eq!(joined, long, "reading every page gives back the whole result");
-        let second = call(&json!({ "id": id, "page": 2 }));
+        let second = call(&json!({ "id": id, "page": 2 }), at);
         assert!(tokens(&second.content[0].as_text().unwrap().text) <= PAGE_TOKENS, "a page with its note stays within one page");
-        let again = page(second.clone());
+        let again = page(second.clone(), at);
         assert_eq!(again.content[0].as_text().unwrap().text, second.content[0].as_text().unwrap().text, "a page read with result_page is never paged again");
-        for _ in 0..KEPT_RESULTS + 5 {
-            page(CallToolResult::success(vec![Content::text(long.clone())]));
-            assert!(call(&json!({ "id": id, "page": 1 })).is_error != Some(true), "a result being read is kept while newer ones arrive");
+        for _ in 0..100 {
+            page(CallToolResult::success(vec![Content::text(long.clone())]), at);
         }
-        let small = page(CallToolResult::success(vec![Content::text("kısa")]));
+        assert!(call(&json!({ "id": id, "page": 1 }), at).is_error != Some(true), "a paged result is kept however many come after it");
+        assert_eq!(call(&json!({ "id": "../../etc/passwd", "page": 1 }), at).is_error, Some(true));
+        let small = page(CallToolResult::success(vec![Content::text("kısa")]), at);
         assert_eq!(small.content[0].as_text().unwrap().text, "kısa", "a short result is left as it is");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

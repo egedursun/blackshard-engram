@@ -1072,6 +1072,62 @@ const MIGRATIONS: &[(i64, &str)] = &[
     CREATE INDEX idx_agent_made_files_updated ON agent_made_files(updated_at);
     ",
 ),
+(
+    38,
+    "
+    CREATE TABLE drawings_v2 (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        session_id  TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker     TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source      TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp')),
+        reason      TEXT    NOT NULL CHECK (reason IN ('request', 'proactive')),
+        title       TEXT    NOT NULL CHECK (length(title) >= 1),
+        prompt      TEXT    NOT NULL CHECK (length(prompt) >= 1),
+        depicts     TEXT,
+        seed        INTEGER NOT NULL CHECK (seed >= 0),
+        model       TEXT    NOT NULL,
+        revision    TEXT    NOT NULL,
+        width       INTEGER NOT NULL CHECK (width > 0),
+        height      INTEGER NOT NULL CHECK (height > 0),
+        steps       INTEGER NOT NULL CHECK (steps > 0),
+        file_name   TEXT    NOT NULL UNIQUE,
+        byte_size   INTEGER NOT NULL DEFAULT 0 CHECK (byte_size >= 0),
+        message_id  TEXT,
+        created_at  INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    INSERT INTO drawings_v2 SELECT id, session_id, speaker, speaker_key, source, reason, title, prompt, depicts, seed, model, revision, width, height, steps, file_name, byte_size, message_id, created_at FROM drawings;
+    DROP TABLE drawings;
+    ALTER TABLE drawings_v2 RENAME TO drawings;
+    CREATE INDEX idx_drawings_created ON drawings(created_at);
+    CREATE INDEX idx_drawings_session ON drawings(session_id);
+    CREATE TABLE agent_triggers_v3 (
+        id          TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        name        TEXT    NOT NULL CHECK (length(name) >= 1),
+        kind        TEXT    NOT NULL CHECK (kind IN ('at', 'cron', 'webhook', 'folder', 'watch')),
+        spec        TEXT    NOT NULL,
+        prompt      TEXT    NOT NULL CHECK (length(prompt) >= 1),
+        enabled     INTEGER NOT NULL DEFAULT 1,
+        token       TEXT    NOT NULL,
+        session_id  TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker     TEXT,
+        speaker_key TEXT,
+        next_run_at INTEGER,
+        last_run_at INTEGER,
+        last_status TEXT    CHECK (last_status IS NULL OR last_status IN ('running', 'done', 'error', 'skipped', 'ended')),
+        last_error  TEXT,
+        runs        INTEGER NOT NULL DEFAULT 0,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    INSERT INTO agent_triggers_v3 SELECT id, name, kind, spec, prompt, enabled, token, session_id, speaker, speaker_key, next_run_at, last_run_at, last_status, last_error, runs, created_at, updated_at FROM agent_triggers;
+    DROP TABLE agent_triggers;
+    ALTER TABLE agent_triggers_v3 RENAME TO agent_triggers;
+    CREATE INDEX idx_agent_triggers_next ON agent_triggers(enabled, next_run_at);
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)

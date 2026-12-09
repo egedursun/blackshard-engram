@@ -4967,6 +4967,36 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/archive_unmoved":
+    post:
+      tags:
+        - Archive
+      operationId: archive_unmoved
+      summary: Archive unmoved
+      x-client-method: api.archiveUnmoved
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: number
+                  folders:
+                    type: array
+                    items:
+                      type: string
+                required:
+                  - count
+                  - folders
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/agent_memory_edit":
     post:
       tags:
@@ -11652,6 +11682,10 @@ components:
             - "null"
         failedRecords:
           type: number
+        rebuiltAt:
+          type:
+            - number
+            - "null"
         photos:
           $ref: "#/components/schemas/PhotoProgress"
       required:
@@ -11666,6 +11700,7 @@ components:
         - syncTotal
         - lastSyncAt
         - failedRecords
+        - rebuiltAt
         - photos
     ServeConfig:
       type: object

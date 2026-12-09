@@ -13,7 +13,6 @@ use crate::state::AppState;
 pub const DRAW: &str = "draw";
 pub const SEARCH: &str = "drawing_search";
 pub const VIEW: &str = "drawing_view";
-const MAX_VIEW: usize = 6;
 const NOTICE: &str = "A drawing you made by hand after your snapshot. It shows how you saw something, never a record that it happened.";
 
 fn schema(value: Value) -> Arc<JsonObject> {
@@ -61,8 +60,8 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(true)),
         Tool::new(
             VIEW,
-            "Shows you up to 6 of your own earlier drawings by drawing_id, with the prompt you drew them from, so you can look at them again or draw a variation.",
-            schema(json!({ "type": "object", "properties": { "drawing_ids": { "type": "array", "items": { "type": "string" }, "description": "drawing_id values, at most 6." } }, "required": ["drawing_ids"] })),
+            "Shows you your own earlier drawings by drawing_id, with the prompt you drew them from, so you can look at them again or draw a variation.",
+            schema(json!({ "type": "object", "properties": { "drawing_ids": { "type": "array", "items": { "type": "string" }, "description": "drawing_id values." } }, "required": ["drawing_ids"] })),
         )
         .with_title(crate::t!("core.drawings.view_title"))
         .with_annotations(annotations(true)),
@@ -240,7 +239,6 @@ async fn view(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
     if ids.is_empty() {
         return fail("drawing_ids must contain 32-character drawing ids.");
     }
-    ids.truncate(MAX_VIEW);
     let mut content = vec![Content::text(NOTICE)];
     let mut missing = Vec::new();
     for id in ids {

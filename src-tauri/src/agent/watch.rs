@@ -15,7 +15,6 @@ use crate::state::AppState;
 use crate::user_data::UserData;
 
 pub const MIN_GAP: Duration = Duration::from_secs(60);
-const KEEP_BYTES: usize = 32 * 1024 * 1024;
 
 pub fn spec(args: &Value) -> Result<Value, String> {
     let command = args.get("command").and_then(Value::as_str).map(str::trim).filter(|c| !c.is_empty());
@@ -30,42 +29,24 @@ pub fn spec(args: &Value) -> Result<Value, String> {
 
 #[derive(Default)]
 struct Pending {
-    lines: std::collections::VecDeque<String>,
-    bytes: usize,
-    dropped: usize,
+    lines: Vec<String>,
 }
 
 impl Pending {
     fn push(&mut self, line: String) {
-        if line.trim().is_empty() {
-            return;
-        }
-        self.bytes += line.len() + 1;
-        self.lines.push_back(line);
-        while self.bytes > KEEP_BYTES && self.lines.len() > 1 {
-            if let Some(old) = self.lines.pop_front() {
-                self.bytes -= old.len() + 1;
-                self.dropped += 1;
-            }
+        if !line.trim().is_empty() {
+            self.lines.push(line);
         }
     }
 
-    fn take(&mut self) -> Option<(Vec<String>, usize)> {
-        if self.lines.is_empty() {
-            return None;
-        }
-        self.bytes = 0;
-        Some((std::mem::take(&mut self.lines).into(), std::mem::take(&mut self.dropped)))
+    fn take(&mut self) -> Option<Vec<String>> {
+        (!self.lines.is_empty()).then(|| std::mem::take(&mut self.lines))
     }
 }
 
-fn event_text(lines: &[String], dropped: usize) -> String {
-    let body = lines.join("\n");
-    if dropped == 0 {
-        crate::t!("ai.triggers.watch_event", lines = body)
-    } else {
-        crate::t!("ai.triggers.watch_event_more", lines = body, dropped = dropped)
-    }
+fn event_text(lines: &[String], pages: &std::path::Path) -> String {
+    let body = crate::tools::pages::first_page(&lines.join("\n"), crate::tools::pages::PAGE_TOKENS, pages);
+    crate::t!("ai.triggers.watch_event", lines = body)
 }
 
 #[derive(Default)]
@@ -126,9 +107,9 @@ async fn run(app: AppHandle, data: Arc<UserData>, id: String, spec: Value, token
                         _ = token.cancelled() => return,
                     }
                 }
-                let Some((lines, dropped)) = crate::state::lock(&pending).take() else { continue };
+                let Some(lines) = crate::state::lock(&pending).take() else { continue };
                 last = Some(Instant::now());
-                super::triggers::fire_when_free(&app, &data, &id, event_text(&lines, dropped), "watch").await;
+                super::triggers::fire_when_free(&app, &data, &id, event_text(&lines, &crate::tools::pages::dir(&data)), "watch").await;
             }
         })
     };
@@ -151,7 +132,7 @@ async fn run(app: AppHandle, data: Arc<UserData>, id: String, spec: Value, token
     let Some(note) = ended else { return };
     let rest = crate::state::lock(&pending).take();
     let text = match rest {
-        Some((lines, dropped)) => format!("{}\n\n{note}", event_text(&lines, dropped)),
+        Some(lines) => format!("{}\n\n{note}", event_text(&lines, &crate::tools::pages::dir(&data))),
         None => note,
     };
     if let Ok(conn) = data.conn() {
@@ -339,7 +320,7 @@ mod tests {
     }
 
     #[test]
-    fn a_watch_takes_exactly_one_source_and_keeps_the_newest_lines_when_flooded() {
+    fn a_watch_takes_exactly_one_source_and_keeps_every_line() {
         assert!(spec(&json!({ "command": "tail -f x.log | grep --line-buffered ERROR" })).is_ok());
         assert!(spec(&json!({ "url": "wss://events.example.com/stream" })).is_ok());
         assert!(spec(&json!({ "url": "https://example.com" })).is_err() && spec(&json!({})).is_err());
@@ -350,15 +331,13 @@ mod tests {
             pending.push(format!("satır {i}"));
         }
         pending.push(long.clone());
-        let (lines, dropped) = pending.take().unwrap();
-        assert_eq!((lines.len(), dropped), (20_001, 0), "every line of a busy minute is kept");
+        let lines = pending.take().unwrap();
+        assert_eq!(lines.len(), 20_001, "every line of a busy minute is kept");
         assert_eq!(lines.last().unwrap(), &long, "a long line is kept whole");
-        let flood = "x".repeat(1024 * 1024);
-        for _ in 0..40 {
-            pending.push(flood.clone());
-        }
-        let (lines, dropped) = pending.take().unwrap();
-        assert!(dropped > 0 && lines.len() + dropped == 40, "only past 32 MB in a minute are lines let go, and they are counted");
+        let dir = std::env::temp_dir().join(format!("bs-watch-pages-{}", std::process::id()));
+        let text = event_text(&lines, &dir);
+        assert!(text.contains("result_page"), "a large event comes in pages the clone can read to the end");
+        let _ = std::fs::remove_dir_all(&dir);
         assert!(pending.take().is_none());
     }
 }

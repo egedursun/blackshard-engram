@@ -19,6 +19,8 @@ pub fn requested() -> bool {
 struct Session {
     id: Option<String>,
     protocol: Option<String>,
+    init: Option<Value>,
+    listening: u64,
 }
 
 struct Bridge {
@@ -66,9 +68,11 @@ impl Bridge {
         let _ = out.flush();
     }
 
-    async fn forward(&self, message: Value) {
-        let id = message.get("id").cloned().filter(|_| message.get("method").is_some());
-        let initialize = message.get("method").and_then(Value::as_str) == Some("initialize");
+    fn session(&self) -> std::sync::MutexGuard<'_, Session> {
+        self.session.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn post(&self, message: &Value, initialize: bool) -> reqwest::RequestBuilder {
         let mut request = self
             .client
             .post(&self.url)
@@ -76,16 +80,30 @@ impl Bridge {
             .header(reqwest::header::ACCEPT, "application/json, text/event-stream")
             .header(reqwest::header::AUTHORIZATION, format!("Bearer {}", self.key))
             .body(message.to_string());
-        {
-            let session = self.session.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(sid) = &session.id {
-                request = request.header("mcp-session-id", sid);
-            }
-            if let Some(version) = session.protocol.as_ref().filter(|_| !initialize) {
-                request = request.header("mcp-protocol-version", version);
-            }
+        let session = self.session();
+        if let Some(sid) = &session.id {
+            request = request.header("mcp-session-id", sid);
         }
-        let response = match request.send().await {
+        if let Some(version) = session.protocol.as_ref().filter(|_| !initialize) {
+            request = request.header("mcp-protocol-version", version);
+        }
+        request
+    }
+
+    async fn forward(self: &Arc<Self>, message: Value) {
+        self.forward_once(message, true).await;
+    }
+
+    async fn forward_once(self: &Arc<Self>, message: Value, retry: bool) {
+        let id = message.get("id").cloned().filter(|_| message.get("method").is_some());
+        let initialize = message.get("method").and_then(Value::as_str) == Some("initialize");
+        if initialize {
+            let mut session = self.session();
+            session.init = Some(message.clone());
+            session.id = None;
+        }
+        let had_session = self.session().id.is_some();
+        let response = match self.post(&message, initialize).send().await {
             Ok(r) => r,
             Err(_) => {
                 if let Some(id) = id {
@@ -94,8 +112,11 @@ impl Bridge {
                 return;
             }
         };
+        if response.status() == reqwest::StatusCode::NOT_FOUND && had_session && !initialize && retry && self.reinitialize().await {
+            return Box::pin(self.forward_once(message, false)).await;
+        }
         if let Some(sid) = response.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()) {
-            self.session.lock().unwrap_or_else(std::sync::PoisonError::into_inner).id = Some(sid.to_string());
+            self.session().id = Some(sid.to_string());
         }
         let status = response.status();
         let event_stream = response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with("text/event-stream"));
@@ -118,10 +139,82 @@ impl Bridge {
         for reply in messages {
             if initialize {
                 if let Some(version) = reply.pointer("/result/protocolVersion").and_then(Value::as_str) {
-                    self.session.lock().unwrap_or_else(std::sync::PoisonError::into_inner).protocol = Some(version.to_string());
+                    self.session().protocol = Some(version.to_string());
                 }
             }
             self.emit(&reply);
+        }
+        if initialize && self.session().id.is_some() {
+            self.start_listening();
+        }
+    }
+
+    async fn reinitialize(self: &Arc<Self>) -> bool {
+        let Some(init) = self.session().init.clone() else { return false };
+        self.session().id = None;
+        let Ok(response) = self.post(&init, true).send().await else { return false };
+        let Some(sid) = response.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()).map(str::to_string) else { return false };
+        if !response.status().is_success() {
+            return false;
+        }
+        self.session().id = Some(sid);
+        let initialized = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+        if self.post(&initialized, false).send().await.is_err() {
+            return false;
+        }
+        self.start_listening();
+        true
+    }
+
+    fn start_listening(self: &Arc<Self>) {
+        let generation = {
+            let mut session = self.session();
+            session.listening += 1;
+            session.listening
+        };
+        let bridge = Arc::clone(self);
+        tokio::spawn(async move { bridge.listen(generation).await });
+    }
+
+    async fn listen(&self, generation: u64) {
+        loop {
+            let (sid, version) = {
+                let session = self.session();
+                if session.listening != generation {
+                    return;
+                }
+                let Some(sid) = session.id.clone() else { return };
+                (sid, session.protocol.clone())
+            };
+            let mut request = self
+                .client
+                .get(&self.url)
+                .header(reqwest::header::ACCEPT, "text/event-stream")
+                .header(reqwest::header::AUTHORIZATION, format!("Bearer {}", self.key))
+                .header("mcp-session-id", sid);
+            if let Some(version) = version {
+                request = request.header("mcp-protocol-version", version);
+            }
+            match request.send().await {
+                Ok(mut response) if response.status().is_success() => {
+                    let mut buffer: Vec<u8> = Vec::new();
+                    while let Ok(Some(chunk)) = response.chunk().await {
+                        if self.session().listening != generation {
+                            return;
+                        }
+                        buffer.extend_from_slice(&chunk);
+                        while let Some(at) = buffer.windows(2).position(|w| w == b"\n\n") {
+                            let block: Vec<u8> = buffer.drain(..at + 2).collect();
+                            for message in sse_messages(&String::from_utf8_lossy(&block)) {
+                                self.emit(&message);
+                            }
+                        }
+                    }
+                }
+                Ok(response) if matches!(response.status().as_u16(), 404 | 405) => return,
+                _ => {}
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
         }
     }
 }

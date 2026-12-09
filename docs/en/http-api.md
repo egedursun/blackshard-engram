@@ -72,7 +72,7 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 #### Messages
 
 - `user` and `assistant` messages form the conversation. The last message must come from the user.
-- Content may be a string or an array of parts. Text parts are joined. Image parts must be base64 data URLs (`data:image/png;base64,…`) in JPEG, PNG, WebP or GIF, at most 25 MB each and 10 per message. Remote image URLs are refused. Audio parts (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) in wav, mp3, m4a, aac, flac, ogg, opus or webm are listened to before the clone answers: it gets what is said, by which speaker and when, and where nobody speaks. A message may be only a recording. File parts (`{"type": "file", "file": {"filename": "lease.pdf", "file_data": "data:application/pdf;base64,…"}}`, base64 with or without the data URL) carry any file, handled like a chat attachment: a document's text joins the message, an image is shown, a recording or video is listened to and anything else is kept with its name; `file_id` is not supported. A message carries at most 10 files and recordings together. Images, recordings and files sent this way are kept in the clone's archive and agent memory, tied to the person the key or the `user` field names.
+- Content may be a string or an array of parts. Text parts are joined. Image parts are base64 data URLs (`data:image/png;base64,…`) or `http://` and `https://` links, which the app downloads itself; JPEG, PNG, WebP or GIF, at most 10 per message. Audio parts (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) in wav, mp3, m4a, aac, flac, ogg, opus or webm are listened to before the clone answers: it gets what is said, by which speaker and when, and where nobody speaks. A message may be only a recording. File parts (`{"type": "file", "file": {"filename": "lease.pdf", "file_data": "data:application/pdf;base64,…"}}`, base64 with or without the data URL) carry any file, handled like a chat attachment: a document's text joins the message, an image is shown, a recording or video is listened to and anything else is kept with its name; `file_id` is not supported. A message carries at most 10 files and recordings together. Images, recordings and files sent this way are kept in the clone's archive and agent memory, tied to the person the key or the `user` field names.
 - `system`, `developer` and `tool` messages are ignored. The clone always uses its own system prompt and personality.
 - Each request is independent. Conversations held through the API are not saved in the app's chat history.
 
@@ -155,11 +155,11 @@ The clone works the same way as in the app: it searches its memory, may look at 
 
 ### Trigger web addresses
 
-`POST /hooks/{token}` starts a run of a trigger of kind *web address* that the clone or the person set up. The token is the secret part of the address shown on the **Tasks** page; no API key is needed. Up to 20,000 characters of the request body (JSON or plain text) become the event the clone reads. The server answers `202` with `{"accepted": true}` and starts the run in the background; an unknown or paused trigger answers `404`. The address works while the API server is on and the person is signed in.
+`POST /hooks/{token}` starts a run of a trigger of kind *web address* that the clone or the person set up. The token is the secret part of the address shown on the **Tasks** page; no API key is needed. The request body (JSON or plain text) becomes the event the clone reads; a long body comes to it in pages, like a long tool result. The server answers `202` with `{"accepted": true}` and starts the run in the background; an unknown or paused trigger answers `404`. The address works while the API server is on and the person is signed in.
 
 ## MCP server
 
-`POST /mcp` speaks the MCP [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) transport. It is stateless: every request is answered on its own with a JSON body, and no session is needed. Every request needs a key, as above.
+`POST /mcp` speaks the MCP [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) transport. A client that starts a session gets an `Mcp-Session-Id` and can open the event stream (`GET /mcp`); clients on the 2026-07-28 protocol use `subscriptions/listen` instead. Either way the server sends `notifications/tools/list_changed` when the tools change, for example when one is turned on or off in the app or memory search becomes ready. If the app restarts, the session ends and the client starts a new one; the `blackshard mcp` bridge does this by itself. Every request needs a key, as above.
 
 ### What it offers
 
@@ -222,7 +222,7 @@ Errors use the OpenAI format:
 
 | Status | `code` | Meaning |
 |---|---|---|
-| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `message_too_long`, `too_many_images`, `invalid_message`, `invalid_role` | The request body is malformed. |
+| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `too_many_images`, `invalid_message`, `invalid_role` | The request body is malformed. |
 | 400 | `invalid_parameter` | A parameter has an invalid value. |
 | 400 | `unsupported_parameter` | The parameter is not supported (see above). |
 | 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_too_large` | An image could not be used. |

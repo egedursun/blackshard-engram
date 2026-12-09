@@ -6,7 +6,8 @@ use rmcp::model::{
     ListPromptsResult, ListResourcesResult, ListToolsResult, PaginatedRequestParams, Prompt, PromptMessage, ReadResourceRequestParams, ReadResourceResponse,
     MetaObject, ReadResourceResult, Resource, ResourceContents, Role, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
 };
-use rmcp::service::{RequestContext, RoleServer};
+use rmcp::model::SubscriptionFilter;
+use rmcp::service::{NotificationContext, Peer, RequestContext, RoleServer, SubscriptionContext, SubscriptionSink};
 use rmcp::{ErrorData, ServerHandler};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
@@ -24,8 +25,8 @@ const RESULT_CHARS: u32 = 500_000;
 pub const PROMPT: &str = "persona";
 pub const PERSONA_URI: &str = "blackshard://persona";
 pub const PROFILE_URI: &str = "blackshard://profile";
-const HIDDEN: [&str; 1] = ["ListIndexTool"];
 const MEMORY_WAIT: Duration = Duration::from_secs(20);
+const LIST_CHECK: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
 pub struct ClientKey(pub String);
@@ -43,6 +44,9 @@ pub struct PersonaServer {
     owner: String,
     stats: Arc<Stats>,
     unclaimed: Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<String>>>>,
+    peers: Arc<std::sync::Mutex<Vec<Peer<RoleServer>>>>,
+    listed: Arc<std::sync::Mutex<Option<String>>>,
+    sinks: Arc<std::sync::Mutex<Vec<Arc<SubscriptionSink>>>>,
 }
 
 struct Scope {
@@ -56,13 +60,69 @@ fn internal(e: impl std::fmt::Display) -> ErrorData {
     ErrorData::internal_error(e.to_string(), None)
 }
 
-pub fn visible(tool: &Tool) -> bool {
-    !HIDDEN.contains(&tool.name.as_ref())
-}
-
 impl PersonaServer {
-    pub(super) fn new(app: AppHandle, owner: String, stats: Arc<Stats>) -> Self {
-        Self { app, owner, stats, unclaimed: Arc::default() }
+    pub(super) fn new(app: AppHandle, owner: String, stats: Arc<Stats>, cancel: tokio_util::sync::CancellationToken) -> Self {
+        let server = Self { app, owner, stats, unclaimed: Arc::default(), peers: Arc::default(), listed: Arc::default(), sinks: Arc::default() };
+        let watcher = server.clone();
+        tauri::async_runtime::spawn(async move { watcher.announce_changes(cancel).await });
+        server
+    }
+
+    fn tools_for(&self, s: &Scope, memory: Option<PhotoTools>) -> Vec<Tool> {
+        let mut tools = vec![Self::become_tool(&s.persona.name)];
+        if s.mode == McpMode::Narrator {
+            tools.push(Self::instructions_tool(&s.persona.name));
+        }
+        if let Some(memory) = memory {
+            tools.extend(memory.tool_list().into_iter().map(Self::roomy));
+        }
+        tools.extend(self.data_tools(&s.data).into_iter().map(Self::roomy));
+        tools
+    }
+
+    fn signature(tools: &[Tool]) -> String {
+        let mut parts: Vec<String> = tools.iter().map(|t| format!("{}\u{1f}{}\u{1f}{}", t.name, t.description.as_deref().unwrap_or(""), serde_json::to_string(&t.input_schema).unwrap_or_default())).collect();
+        parts.sort();
+        parts.join("\u{1e}")
+    }
+
+    async fn announce_changes(&self, cancel: tokio_util::sync::CancellationToken) {
+        loop {
+            tokio::select! {
+                _ = cancel.cancelled() => return,
+                _ = tokio::time::sleep(LIST_CHECK) => {}
+            }
+            let peers: Vec<Peer<RoleServer>> = {
+                let mut all = crate::state::lock(&self.peers);
+                all.retain(|p| !p.is_transport_closed());
+                all.clone()
+            };
+            let sinks: Vec<Arc<SubscriptionSink>> = crate::state::lock(&self.sinks).clone();
+            if peers.is_empty() && sinks.is_empty() {
+                continue;
+            }
+            let Ok(scope) = self.scope() else { continue };
+            let memory = self.app.state::<AppState>().search.memory_tools();
+            let now = Self::signature(&self.tools_for(&scope, memory));
+            let changed = {
+                let mut listed = crate::state::lock(&self.listed);
+                let changed = listed.as_ref().is_some_and(|before| *before != now);
+                if changed {
+                    *listed = Some(now);
+                }
+                changed
+            };
+            if changed {
+                for peer in peers {
+                    let _ = peer.notify_tool_list_changed().await;
+                }
+                for sink in sinks {
+                    if sink.notify_tool_list_changed().await.is_err() {
+                        crate::state::lock(&self.sinks).retain(|s| !Arc::ptr_eq(s, &sink));
+                    }
+                }
+            }
+        }
     }
 
     fn client_key(context: &RequestContext<RoleServer>) -> Option<String> {
@@ -292,7 +352,7 @@ impl PersonaServer {
 
 impl ServerHandler for PersonaServer {
     fn get_info(&self) -> ServerConfig {
-        let capabilities = ServerCapabilities::builder().enable_tools().enable_prompts().enable_resources().build();
+        let capabilities = ServerCapabilities::builder().enable_tools().enable_tool_list_changed().enable_prompts().enable_resources().build();
         let mut info = ServerConfig::new(capabilities).with_server_info(Implementation::new("blackshard", crate::VERSION));
         if let Ok(s) = self.scope() {
             info = info.with_server_info(Implementation::new("blackshard", crate::VERSION).with_title(s.persona.name.clone()));
@@ -303,34 +363,45 @@ impl ServerHandler for PersonaServer {
         info
     }
 
+    async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
+        crate::state::lock(&self.peers).push(context.peer);
+    }
+
+    fn accepted_subscription_filter(&self, _requested: &SubscriptionFilter) -> Option<SubscriptionFilter> {
+        Some(SubscriptionFilter::builder().tools_list_changed().build())
+    }
+
+    async fn listen(&self, context: SubscriptionContext) -> Result<(), ErrorData> {
+        let sink = Arc::new(context.sink().clone());
+        crate::state::lock(&self.sinks).push(Arc::clone(&sink));
+        context.cancelled().await;
+        crate::state::lock(&self.sinks).retain(|s| !Arc::ptr_eq(s, &sink));
+        Ok(())
+    }
+
     async fn list_tools(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
         let s = self.scope()?;
-        let mut tools = vec![Self::become_tool(&s.persona.name)];
-        if s.mode == McpMode::Narrator {
-            tools.push(Self::instructions_tool(&s.persona.name));
-        }
-        if let Some(memory) = self.memory().await {
-            tools.extend(memory.tool_list().into_iter().filter(visible).map(Self::roomy));
-        }
-        tools.extend(self.data_tools(&s.data).into_iter().map(Self::roomy));
+        let memory = self.memory().await;
+        let tools = self.tools_for(&s, memory);
+        *crate::state::lock(&self.listed) = Some(Self::signature(&tools));
         Ok(ListToolsResult::with_all_items(tools))
     }
 
     async fn call_tool(&self, request: CallToolRequestParams, context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.to_string();
         let _activity = Activity::begin(&self.stats, &self.app);
+        let s = self.scope()?;
+        let dir = crate::tools::pages::dir(&s.data);
         if name == BECOME {
-            return Ok(crate::tools::pages::page(CallToolResult::success(vec![Content::text(self.persona_text()?)])).into());
+            return Ok(crate::tools::pages::page(CallToolResult::success(vec![Content::text(self.persona_text()?)]), Some(&dir)).into());
         }
         if name == INSTRUCTIONS {
-            let s = self.scope()?;
             let text = crate::chat::render_mcp_instructions(&s.data, &s.persona, &s.settings, s.mode == McpMode::Narrator).map_err(internal)?;
-            return Ok(crate::tools::pages::page(CallToolResult::success(vec![Content::text(text)])).into());
+            return Ok(crate::tools::pages::page(CallToolResult::success(vec![Content::text(text)]), Some(&dir)).into());
         }
-        let s = self.scope()?;
         if name == crate::tools::documents::FILE_SEND && self.data_tools(&s.data).iter().any(|t| t.name == name) {
             let arguments = Value::Object(request.arguments.unwrap_or_default());
-            return Ok(crate::tools::pages::page(self.send_file(&s, &context, &arguments).await).into());
+            return Ok(crate::tools::pages::page(self.send_file(&s, &context, &arguments).await, Some(&dir)).into());
         }
         if self.data_tools(&s.data).iter().any(|t| t.name == name) {
             let arguments = Value::Object(request.arguments.unwrap_or_default());
@@ -369,9 +440,6 @@ impl ServerHandler for PersonaServer {
                 }
             }
             return Ok(result.into());
-        }
-        if HIDDEN.contains(&name.as_str()) {
-            return Err(ErrorData::invalid_params(crate::t!("core.serve.unknown_tool", name = name), None));
         }
         let Some(memory) = self.memory().await else {
             return Ok(CallToolResult::error(vec![Content::text(crate::t!("core.serve.memory_starting"))]).into());

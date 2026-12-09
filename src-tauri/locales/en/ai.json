@@ -54,6 +54,8 @@
       "compacted": "(Your memory of this conversation before the messages that follow; it takes the place of those messages.)\n\n{summary}"
     },
     "api": {
+      "call_cut": "This tool call was cut off at the reply length limit and was not run. Split the content into parts: create it with a short first part, then add the rest in order (for example artifact_create, then artifact_insert).",
+      "continue": "Your reply hit the length limit. Continue exactly where you stopped, without repeating anything and without any comment.",
       "old_result_trimmed": "[This older tool result was shortened to fit the context limit; run the same search again if you need it.]",
       "old_photos_removed": "[Earlier photos were removed to fit the context limit.]",
       "no_vision_note": "\n\n(The message included photos, but the selected model can't see images.)",
@@ -241,7 +243,6 @@
     "webhook_empty": "A program called the trigger's address without any content.",
     "manual_event": "The person started this run by hand.",
     "watch_event": "New lines came from what you are watching:\n\n{lines}",
-    "watch_event_more": "New lines came from what you are watching (more than 32 MB arrived within a minute, so {dropped} earlier lines couldn't be kept):\n\n{lines}",
     "watch_ended": "The watch ended: the command exited (exit code {code}). The end of its error output:\n{errors}\n\nRestart it with trigger_update if it should keep going.",
     "watch_closed": "The watch ended: the WebSocket connection closed. {detail}\n\nRestart it with trigger_update if it should keep going.",
     "watch_failed": "The watch couldn't start: {detail}",

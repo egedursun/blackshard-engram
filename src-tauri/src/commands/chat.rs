@@ -14,9 +14,7 @@ use crate::state::AppState;
 use crate::user_data::UserData;
 
 const MAX_TITLE_CHARS: usize = 200;
-const MAX_MESSAGE_CHARS: usize = 100_000;
 const MAX_ATTACHMENTS: usize = 10;
-const MAX_SPOKEN_CHARS: usize = 20_000;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -322,9 +320,6 @@ pub(crate) async fn send(app: &AppHandle, state: &AppState, session_id: String, 
     if text.is_empty() && attachments.is_empty() {
         return Err(AppError::Validation(crate::t!("core.commands.chat.empty_message")));
     }
-    if text.chars().count() > MAX_MESSAGE_CHARS {
-        return Err(AppError::Validation(crate::t!("core.commands.chat.message_too_long")));
-    }
     if attachments.len() > MAX_ATTACHMENTS {
         return Err(AppError::Validation(crate::t!("core.commands.chat.too_many_attachments")));
     }
@@ -552,7 +547,6 @@ pub async fn chat_speak(app: AppHandle, state: State<'_, AppState>, message_id: 
         if text.is_empty() {
             return Err(AppError::Validation(crate::t!("core.commands.chat.speak_no_text")));
         }
-        let text: String = text.chars().take(MAX_SPOKEN_CHARS).collect();
         let staging = dir.join(format!("{}.{}.part.wav", message.id, store::new_id()));
         let duration_ms = match synthesize(&app, &inner, &tenant, &text, &staging, || crate::t!("core.commands.chat.speak_no_clone")) {
             Ok(duration) => duration,

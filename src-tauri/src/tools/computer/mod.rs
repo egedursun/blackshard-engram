@@ -20,7 +20,7 @@ use crate::agent::Caller;
 use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
 
-const SETTING: &str = "computer";
+pub const SETTING: &str = "computer";
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]

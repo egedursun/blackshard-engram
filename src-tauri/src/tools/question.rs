@@ -59,7 +59,7 @@ impl Reply {
         if !item.multi_select {
             choices.truncate(1);
         }
-        let other = self.other.map(|o| o.trim().chars().take(4000).collect::<String>()).filter(|o| !o.is_empty());
+        let other = self.other.map(|o| o.trim().to_string()).filter(|o| !o.is_empty());
         if choices.is_empty() && other.is_none() {
             return None;
         }

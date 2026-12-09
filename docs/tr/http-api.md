@@ -72,7 +72,7 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 #### Mesajlar
 
 - `user` ve `assistant` mesajları konuşmayı oluşturur. Son mesaj kullanıcıdan gelmelidir.
-- İçerik bir metin ya da parçalardan oluşan bir dizi olabilir. Metin parçaları birleştirilir. Görsel parçaları base64 veri adresi (`data:image/png;base64,…`) olmalı; JPEG, PNG, WebP ya da GIF biçiminde, her biri en fazla 25 MB ve mesaj başına en fazla 10 tane. Uzak görsel adresleri reddedilir. Ses parçaları (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) wav, mp3, m4a, aac, flac, ogg, opus ya da webm biçiminde olabilir ve klon cevap vermeden önce dinlenir: ne söylendiğini, hangi konuşmacının ne zaman söylediğini ve kimsenin konuşmadığı yerleri öğrenir. Bir mesaj yalnızca bir kayıttan da oluşabilir. Dosya parçaları (`{"type": "file", "file": {"filename": "kira.pdf", "file_data": "data:application/pdf;base64,…"}}`; base64, veri adresiyle ya da onsuz) her dosyayı taşır ve sohbet eki gibi işlenir: belgenin metni mesaja girer, görsel gösterilir, ses kaydı ya da video dinlenir, diğerleri adıyla saklanır; `file_id` desteklenmez. Bir mesajda dosya ve ses kaydı birlikte en fazla 10 tane olabilir. Bu yolla gönderilen görseller, kayıtlar ve dosyalar, anahtarın ya da `user` alanının adlandırdığı kişiye bağlı olarak klonun arşivinde ve ajan hafızasında saklanır.
+- İçerik bir metin ya da parçalardan oluşan bir dizi olabilir. Metin parçaları birleştirilir. Görsel parçaları base64 veri adresi (`data:image/png;base64,…`) ya da uygulamanın kendisinin indirdiği `http://` ve `https://` bağlantıları olabilir; JPEG, PNG, WebP ya da GIF biçiminde, mesaj başına en fazla 10 tane. Ses parçaları (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) wav, mp3, m4a, aac, flac, ogg, opus ya da webm biçiminde olabilir ve klon cevap vermeden önce dinlenir: ne söylendiğini, hangi konuşmacının ne zaman söylediğini ve kimsenin konuşmadığı yerleri öğrenir. Bir mesaj yalnızca bir kayıttan da oluşabilir. Dosya parçaları (`{"type": "file", "file": {"filename": "kira.pdf", "file_data": "data:application/pdf;base64,…"}}`; base64, veri adresiyle ya da onsuz) her dosyayı taşır ve sohbet eki gibi işlenir: belgenin metni mesaja girer, görsel gösterilir, ses kaydı ya da video dinlenir, diğerleri adıyla saklanır; `file_id` desteklenmez. Bir mesajda dosya ve ses kaydı birlikte en fazla 10 tane olabilir. Bu yolla gönderilen görseller, kayıtlar ve dosyalar, anahtarın ya da `user` alanının adlandırdığı kişiye bağlı olarak klonun arşivinde ve ajan hafızasında saklanır.
 - `system`, `developer` ve `tool` mesajları yok sayılır. İkiz her zaman kendi sistem promptunu ve kişiliğini kullanır.
 - Her istek bağımsızdır. API üzerinden yapılan konuşmalar uygulamanın sohbet geçmişine kaydedilmez.
 
@@ -155,11 +155,11 @@ Bağlantıya sahip olan herkes, sunucu açıkken o çizimi açabilir; bu yüzden
 
 ### Tetikleyici web adresleri
 
-`POST /hooks/{token}`, klonun ya da kişinin kurduğu *web adresi* türündeki bir tetikleyiciyi çalıştırır. Token, **Görevler** sayfasında gösterilen adresin gizli kısmıdır; API anahtarı gerekmez. İstek gövdesinin (JSON ya da düz metin) ilk 20.000 karakteri klonun okuduğu olay olur. Sunucu `202` ve `{"accepted": true}` ile cevap verir ve çalışmayı arka planda başlatır; bilinmeyen ya da duraklatılmış bir tetikleyici `404` döndürür. Adres, API sunucusu açık ve kişi oturum açmışken çalışır.
+`POST /hooks/{token}`, klonun ya da kişinin kurduğu *web adresi* türündeki bir tetikleyiciyi çalıştırır. Token, **Görevler** sayfasında gösterilen adresin gizli kısmıdır; API anahtarı gerekmez. İstek gövdesi (JSON ya da düz metin) klonun okuduğu olay olur; uzun bir gövde, uzun bir araç sonucu gibi sayfalar hâlinde gelir. Sunucu `202` ve `{"accepted": true}` ile cevap verir ve çalışmayı arka planda başlatır; bilinmeyen ya da duraklatılmış bir tetikleyici `404` döndürür. Adres, API sunucusu açık ve kişi oturum açmışken çalışır.
 
 ## MCP sunucusu
 
-`POST /mcp`, MCP'nin [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) taşıma biçimini konuşur. Durumsuzdur: her istek kendi başına, JSON gövdesiyle cevaplanır ve oturum gerekmez. Her istek, yukarıdaki gibi bir anahtar ister.
+`POST /mcp`, MCP'nin [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) taşıma biçimini konuşur. Oturum başlatan istemci bir `Mcp-Session-Id` alır ve olay akışını (`GET /mcp`) açabilir; 2026-07-28 protokolündeki istemciler bunun yerine `subscriptions/listen` kullanır. İki yolda da araçlar değişince, örneğin biri uygulamada açılıp kapanınca ya da hafıza araması hazır olunca, sunucu `notifications/tools/list_changed` gönderir. Uygulama yeniden başlarsa oturum biter ve istemci yenisini başlatır; `blackshard mcp` köprüsü bunu kendiliğinden yapar. Her istek, yukarıdaki gibi bir anahtar ister.
 
 ### Neler sunar
 
@@ -222,7 +222,7 @@ Hatalar OpenAI biçimindedir:
 
 | Durum | `code` | Anlamı |
 |---|---|---|
-| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `message_too_long`, `too_many_images`, `invalid_message`, `invalid_role` | İstek gövdesi hatalı. |
+| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `too_many_images`, `invalid_message`, `invalid_role` | İstek gövdesi hatalı. |
 | 400 | `invalid_parameter` | Bir parametrenin değeri geçersiz. |
 | 400 | `unsupported_parameter` | Parametre desteklenmiyor (yukarıya bak). |
 | 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_too_large` | Bir görsel kullanılamadı. |

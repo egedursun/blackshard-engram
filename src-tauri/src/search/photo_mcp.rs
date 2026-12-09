@@ -21,7 +21,6 @@ use crate::db;
 
 pub const PHOTO_TOOLS: [&str; 4] = ["search_photos", "view_photos", "see_own_face", "see_own_body"];
 pub const PEOPLE_TOOLS: [&str; 2] = ["find_people", "read_person"];
-const MAX_VIEW: usize = 6;
 const MAX_RESULTS: usize = 24;
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -55,7 +54,7 @@ pub struct ReadPersonArgs {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ViewArgs {
-    #[schemars(description = "photo_id values from search_photos or from the photo index, at most 6.")]
+    #[schemars(description = "photo_id values from search_photos or from the photo index.")]
     pub photo_ids: Vec<String>,
 }
 
@@ -236,7 +235,7 @@ impl PhotoTools {
 
     #[tool(
         name = "view_photos",
-        description = "Shows you the actual images for up to 6 photo_ids so you can see them yourself, together with each photo's date, the person's own caption and the record it belongs to. Use it before describing or reminiscing about a photo."
+        description = "Shows you the actual images for the photo_ids you give so you can see them yourself, together with each photo's date, the person's own caption and the record it belongs to. Use it before describing or reminiscing about a photo."
     )]
     async fn view_photos(&self, Parameters(args): Parameters<ViewArgs>) -> Result<CallToolResult, ErrorData> {
         let mut ids: Vec<String> = Vec::new();
@@ -249,7 +248,6 @@ impl PhotoTools {
         if ids.is_empty() {
             return fail("photo_ids must contain 32-character photo ids.");
         }
-        ids.truncate(MAX_VIEW);
         let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
         let mut content = Vec::new();
         let mut missing = Vec::new();
@@ -797,11 +795,16 @@ impl PhotoTools {
         tools
     }
 
+    pub fn pages_dir(&self) -> Option<std::path::PathBuf> {
+        self.service.active_data().map(|d| crate::tools::pages::dir(&d))
+    }
+
     pub async fn invoke(&self, name: &str, arguments: serde_json::Value) -> CallToolResult {
+        let dir = self.pages_dir();
         if name == crate::tools::pages::RESULT_PAGE {
-            return crate::tools::pages::call(&arguments);
+            return crate::tools::pages::call(&arguments, dir.as_deref());
         }
-        crate::tools::pages::page(self.invoke_once(name, arguments).await)
+        crate::tools::pages::page(self.invoke_once(name, arguments).await, dir.as_deref())
     }
 
     async fn invoke_once(&self, name: &str, arguments: serde_json::Value) -> CallToolResult {

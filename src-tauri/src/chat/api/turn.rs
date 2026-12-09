@@ -10,8 +10,6 @@ use super::{error_message, ApiModel, Endpoint};
 use crate::chat::engine::{TurnEvent, TurnInput, TurnOutcome};
 
 const MAX_OUTPUT_TOKENS: u32 = 8192;
-const MAX_ANSWER_BYTES: usize = 40_000;
-const MAX_ARGUMENT_BYTES: usize = 200_000;
 const MAX_PENDING_BYTES: usize = 8 * 1024 * 1024;
 
 const EFFORT_ORDER: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -105,7 +103,7 @@ fn role(m: &Value) -> &str {
     m.get("role").and_then(Value::as_str).unwrap_or_default()
 }
 
-fn fit(messages: &mut Vec<Value>, budget: usize, prompt_index: &mut usize, pinned: usize) {
+fn fit(messages: &mut Vec<Value>, budget: usize, prompt_index: &mut usize, pinned: usize, pages: Option<&std::path::Path>) {
     if estimate(messages) <= budget {
         return;
     }
@@ -137,7 +135,8 @@ fn fit(messages: &mut Vec<Value>, budget: usize, prompt_index: &mut usize, pinne
             if let Some(content) = messages[i].get("content").and_then(Value::as_str).map(str::to_string) {
                 let over = estimate(messages).saturating_sub(budget);
                 let room = (content.len() / 3).saturating_sub(over).max(1_000);
-                let paged = crate::tools::pages::first_page(&content, room);
+                let Some(pages) = pages else { continue };
+                let paged = crate::tools::pages::first_page(&content, room, pages);
                 if paged.len() < content.len() {
                     messages[i]["content"] = json!(paged);
                 }
@@ -151,6 +150,7 @@ struct Step {
     calls: HashMap<usize, ToolCall>,
     error: Option<String>,
     finished: bool,
+    cut: bool,
     input_tokens: u64,
     output_tokens: u64,
 }
@@ -180,17 +180,16 @@ impl Step {
             self.input_tokens += usage.get("prompt_tokens").and_then(Value::as_u64).unwrap_or(0);
             self.output_tokens += usage.get("completion_tokens").and_then(Value::as_u64).unwrap_or(0);
         }
-        if event.pointer("/choices/0/finish_reason").map(|f| !f.is_null()).unwrap_or(false) {
+        if let Some(reason) = event.pointer("/choices/0/finish_reason").filter(|f| !f.is_null()) {
             self.finished = true;
+            if reason.as_str() == Some("length") {
+                self.cut = true;
+            }
         }
         let Some(delta) = event.pointer("/choices/0/delta") else { return false };
         if let Some(piece) = delta.get("content").and_then(Value::as_str) {
             if !piece.is_empty() {
                 self.text.push_str(piece);
-                if self.text.len() > MAX_ANSWER_BYTES {
-                    self.error = Some(crate::t!("core.chat.api.runaway"));
-                    return true;
-                }
                 on_event(TurnEvent::TextDelta(piece.to_string()));
             }
         }
@@ -205,10 +204,6 @@ impl Step {
             }
             let args = call.pointer("/function/arguments").and_then(Value::as_str).unwrap_or("");
             entry.arguments.push_str(args);
-            if entry.arguments.len() > MAX_ARGUMENT_BYTES {
-                self.error = Some(crate::t!("core.chat.api.runaway"));
-                return true;
-            }
             if !entry.announced && !entry.id.is_empty() && !entry.name.is_empty() {
                 entry.announced = true;
                 on_event(TurnEvent::ToolStart { id: entry.id.clone(), name: entry.name.clone() });
@@ -285,6 +280,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         messages.push(json!({ "role": "user", "content": format!("{prompt}{note}") }));
     }
     let mut prompt_index = messages.len() - 1;
+    let pages_dir = spec.tools.pages_dir();
     let window = spec.model_info.as_ref().and_then(|m| m.context_length).map(|c| (c as usize).saturating_sub(MAX_OUTPUT_TOKENS as usize + 2_000)).unwrap_or(usize::MAX);
     let budget = ((spec.context_tokens as usize).saturating_mul(9) / 10).min(window).max(8_000);
     let client = match reqwest::Client::builder().connect_timeout(Duration::from_secs(30)).build() {
@@ -302,6 +298,8 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let mut scale = (counted as f64 / (estimate(&messages) + tool_estimate).max(1) as f64).max(1.0);
     let mut steps = 0u32;
     let mut warmups = 0u32;
+    let mut carried = String::new();
+    let ours = spec.options.max_output_tokens.is_none_or(|m| m > MAX_OUTPUT_TOKENS);
     loop {
         if steps >= spec.max_turns {
             outcome.error = Some(crate::t!("core.chat.turn_limit", limit = spec.max_turns));
@@ -309,7 +307,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         steps += 1;
         let room = ((budget as f64 / scale) as usize).saturating_sub(tool_estimate);
-        fit(&mut messages, room, &mut prompt_index, pinned);
+        fit(&mut messages, room, &mut prompt_index, pinned, pages_dir.as_deref());
         let sent = estimate(&messages) + tool_estimate;
         let max_tokens = spec.options.max_output_tokens.map(|m| m.min(MAX_OUTPUT_TOKENS)).unwrap_or(MAX_OUTPUT_TOKENS);
         let mut body = json!({ "model": spec.model, "messages": messages, "stream": true, "stream_options": { "include_usage": true }, "max_tokens": max_tokens });
@@ -354,7 +352,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         let mut stream = response.bytes_stream();
         let mut buffer: Vec<u8> = Vec::new();
-        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, input_tokens: 0, output_tokens: 0 };
+        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, cut: false, input_tokens: 0, output_tokens: 0 };
         'read: loop {
             let chunk = tokio::select! {
                 _ = cancel.cancelled() => { outcome.stopped = true; break 'read; }
@@ -405,9 +403,12 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         if !outcome.stopped && step.error.is_none() && !step.finished {
             step.error = Some(crate::t!("core.chat.api.response_cut"));
         }
-        let text = step.text;
+        let step_cut = step.cut;
+        let cut = step_cut && ours;
+        let piece = step.text;
         let calls = step.calls;
         let stream_error = step.error;
+        let text = format!("{carried}{piece}");
         if outcome.stopped {
             if !text.is_empty() {
                 on_event(TurnEvent::TextBlock(text));
@@ -425,6 +426,13 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         let mut ordered: Vec<(usize, ToolCall)> = calls.into_iter().filter(|(_, c)| !c.name.is_empty()).collect();
         ordered.sort_by_key(|(i, _)| *i);
+        if cut && ordered.is_empty() {
+            carried = text;
+            messages.push(json!({ "role": "assistant", "content": piece }));
+            messages.push(json!({ "role": "user", "content": crate::t!("ai.chat.api.continue") }));
+            continue;
+        }
+        carried.clear();
         if !text.trim().is_empty() {
             on_event(TurnEvent::TextBlock(text.clone()));
         }
@@ -439,7 +447,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         messages.push(json!({
             "role": "assistant",
-            "content": if text.is_empty() { Value::Null } else { json!(text) },
+            "content": if piece.is_empty() { Value::Null } else { json!(piece) },
             "tool_calls": ordered.iter().map(|(_, c)| json!({ "id": c.id, "type": "function", "function": { "name": c.name, "arguments": if c.arguments.trim().is_empty() { "{}".to_string() } else { c.arguments.clone() } } })).collect::<Vec<_>>(),
         }));
         let mut seen_images: Vec<(Vec<u8>, String)> = Vec::new();
@@ -447,9 +455,14 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         for (_, call) in &ordered {
             let input = serde_json::from_str::<Value>(&call.arguments).unwrap_or(json!({}));
             on_event(TurnEvent::ToolUse { id: call.id.clone(), name: call.name.clone(), input });
-            let result = tokio::select! {
-                _ = cancel.cancelled() => { outcome.stopped = true; break; }
-                r = invoke_tool(&spec.tools, &call.name, &call.arguments) => r,
+            let unfinished = step_cut && !call.arguments.trim().is_empty() && serde_json::from_str::<Value>(&call.arguments).is_err();
+            let result = if unfinished {
+                (crate::t!("ai.chat.api.call_cut"), true, Vec::new())
+            } else {
+                tokio::select! {
+                    _ = cancel.cancelled() => { outcome.stopped = true; break; }
+                    r = invoke_tool(&spec.tools, &call.name, &call.arguments) => r,
+                }
             };
             let (result_text, is_error, images) = result;
             on_event(TurnEvent::ToolResult { id: call.id.clone(), text: result_text.clone(), is_error });
@@ -523,17 +536,18 @@ mod tests {
         ];
         let mut pinned = messages.clone();
         let mut prompt = 3;
-        fit(&mut messages, 3_000, &mut prompt, 0);
+        let dir = std::env::temp_dir().join(format!("bs-fit-{}", std::process::id()));
+        fit(&mut messages, 3_000, &mut prompt, 0, Some(&dir));
         assert_eq!(prompt, 1);
         assert_eq!(messages[1]["content"], "son soru");
         let mut at = 3;
-        fit(&mut pinned, 3_000, &mut at, 1);
+        fit(&mut pinned, 3_000, &mut at, 1, Some(&dir));
         assert!(pinned[1]["content"].as_str().unwrap().starts_with("eski soru"), "the first message survives trimming");
         assert!(messages[3]["content"].as_str().unwrap().len() < 200, "eski araç sonucu kısaltılmalı");
         let last = messages[5]["content"].as_str().unwrap();
         assert!(last.contains("result_page") && last.len() < 30_000, "a result that doesn't fit comes in pages, nothing is cut away");
         let id = last.split("id \"").nth(1).unwrap().split('"').next().unwrap();
-        let second = crate::tools::pages::call(&json!({ "id": id, "page": 2 }));
+        let second = crate::tools::pages::call(&json!({ "id": id, "page": 2 }), Some(&dir));
         assert!(second.content[0].as_text().unwrap().text.starts_with('y'), "the rest can be read");
         assert_eq!(messages.iter().filter(|m| m["role"] == "tool").count(), 2, "araç mesajları silinmemeli");
     }
@@ -547,7 +561,7 @@ mod tests {
         assert!(take_lines(&mut buffer).is_empty());
         buffer.extend_from_slice(&bytes[split..]);
         let lines = take_lines(&mut buffer);
-        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, input_tokens: 0, output_tokens: 0 };
+        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, cut: false, input_tokens: 0, output_tokens: 0 };
         let mut noop = |_e: TurnEvent| {};
         step.handle(&lines[0], &mut noop);
         assert_eq!(step.text, "ş");
