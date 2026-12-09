@@ -42,6 +42,7 @@ export interface SearchStatus {
   syncTotal: number;
   lastSyncAt: number | null;
   failedRecords: number;
+  rebuiltAt: number | null;
   photos: PhotoProgress;
 }
 

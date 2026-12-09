@@ -248,6 +248,7 @@
     "event_continues": "[Olayın devamı bu mesaja sığmadı; hiçbir şey atılmadı. Tamamını trigger_history ile (id \"{id}\") bu çalışmanın olayında oku.]"
   },
   "proactive": {
+    "unreadable": "(bu mesajın içeriği okunamadı)",
     "nothing_yet": "(henüz yok)",
     "prompt": "Şu an {now}. Sana kimse yazmadı: bu senin kendine ait bir anın; birini düşünüp ona yazıp yazmamaya karar verdiğin anlar gibi.{person}\n\nBildiklerine bak: açık görevlerin ve verdiğin sözler, son konuşmalarda söylenenler ve bugünün çevresindeki önemli tarihler (işe yarayacaksa doğum günleri, yıldönümleri ya da planlar için hafızanda ara).{send}{quiet}\n\nDaha önce kendiliğinden gönderdiklerin:\n{earlier}",
     "person": " Bu konuşmada düşündüğün kişi: {name}.",

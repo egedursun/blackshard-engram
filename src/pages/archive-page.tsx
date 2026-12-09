@@ -15,6 +15,8 @@ import { ArchiveCard } from "@/pages/archive/archive-card";
 import { ArchiveDetail } from "@/pages/archive/archive-detail";
 import { ArchiveToolbar } from "@/pages/archive/archive-toolbar";
 import { CATEGORY_ICONS, archiveOpenKey, archiveViewKey, filtersActive, loadView, useArchive, type ArchiveView } from "@/pages/archive/archive-view";
+import { errorText } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOpenChat: (sessionId: string) => void }) {
   const A = t.archive;
@@ -24,6 +26,19 @@ export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOp
   const [opened, setOpened] = useState<ArchiveItem | null>(null);
   const { page, last, loading, error, reload } = useArchive(view);
   const openedId = opened?.id ?? null;
+  const [openError, setOpenError] = useState<string | null>(null);
+  const [unmoved, setUnmoved] = useState<{ count: number; folders: string[] } | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    api.archiveUnmoved().then(
+      (found) => live && setUnmoved(found.count > 0 ? found : null),
+      () => live && setUnmoved(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     prefs.set(storageKey, JSON.stringify(view));
@@ -36,7 +51,7 @@ export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOp
     prefs.remove(key);
     api.archiveItem(wanted).then(
       (item) => item && setOpened(item),
-      () => undefined,
+      (err) => setOpenError(errorText(err)),
     );
   }, [profileId]);
 
@@ -91,6 +106,15 @@ export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOp
       <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-12")}>
         <PageHeader title={A.title} description={A.description} />
         <ArchiveToolbar view={view} sideCounts={sideCounts} counts={chips} speakers={page?.speakers ?? []} sources={page?.sources ?? []} onChange={patch} />
+        <InlineError message={openError} className="mb-2" />
+        {unmoved && view.side === "sent" && (
+          <p role="status" className="mb-2 flex items-start gap-2 rounded-lg bg-warning/[0.07] px-3 py-2 text-[12.5px] leading-5 text-warning ring-1 ring-inset ring-warning/25">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {A.unmoved(unmoved.count)} <span className="font-mono text-[11.5px] text-foreground/80 select-all">{unmoved.folders.join(" · ")}</span>
+            </span>
+          </p>
+        )}
         <div className="flex h-6 items-center justify-between gap-4">
           <Text variant="caption" className="flex items-center gap-2 tabular-nums">
             {page ? A.count(total) : " "}

@@ -134,6 +134,7 @@ export const overview: Messages["overview"] = {
     download: "Download models",
   },
   models: {
+    imageUnavailable: (detail: string) => `Couldn't get the image generation model's status: ${detail}`,
     title: "Models",
     description: "The AI models that run on this computer. Each is downloaded once, and your records never leave your computer.",
     summary: (ready: number, total: number) => `${ready}/${total} ready`,
@@ -181,6 +182,8 @@ export const overview: Messages["overview"] = {
     indicatorLabel: (summary: string) => `${summary}. See details on the Overview page.`,
     indicatorFailed: "Go to Overview for details and to try again.",
     statusUnavailable: "Couldn't get the search status.",
+    rebuilt: (when: string) => `The search data couldn't be read, so it was rebuilt ${when}. Some searches may miss results until the indexes are built again.`,
+    rebuiltShort: "The search data was rebuilt; the indexes are being built again.",
   },
   engrave: {
     title: "Identity card",

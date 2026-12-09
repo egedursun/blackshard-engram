@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { PageKey } from "@/shell/app-shell";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
+import { InlineError } from "@/components/ui/inline-error";
 
 type RowState = "ready" | "downloading" | "paused" | "missing" | "unsupported" | "off";
 
@@ -84,6 +85,8 @@ export function ModelsCard({
   body,
   bodyTask,
   image,
+  imageError,
+  onRetryImage,
   imageTask,
   onOpenGeneration,
   onNavigate,
@@ -100,6 +103,8 @@ export function ModelsCard({
   bodyTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
   image: ImageStatus | null;
   imageTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
+  imageError: string | null;
+  onRetryImage: () => void;
   onOpenGeneration: () => void;
   onNavigate: (page: PageKey) => void;
 }) {
@@ -178,6 +183,7 @@ export function ModelsCard({
             );
           })}
         </ul>
+        <InlineError message={imageError && m.imageUnavailable(imageError)} onRetry={onRetryImage} />
         <Text variant="caption" className="tabular-nums">
           {m.disk(formatBytes(used), formatBytes(total))}
         </Text>

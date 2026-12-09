@@ -29,6 +29,7 @@ export const archive = {
   clearFilters: "Filtreleri temizle",
   listening: (n: number) => plural(n, { one: "# kayıt dinleniyor", other: "# kayıt dinleniyor" }),
   loadFailed: "Arşiv yüklenemedi.",
+  unmoved: (n: number) => `${n} eski ek arşive taşınamadı; bilgi dosyaları okunamadı. Dosyalar silinmedi, şu klasörde duruyor:`,
   retry: "Yeniden dene",
   refreshFailed: "Yenilenemedi, yeniden dene",
   empty: {

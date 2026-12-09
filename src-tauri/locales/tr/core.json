@@ -521,6 +521,7 @@
     "login_interrupted": "Giriş yarıda kaldı."
   },
   "registry": {
+    "secrets_unreadable": "Bu sunucunun kayıtlı gizli değerleri okunamadı; anahtarları yeniden gir. Ayrıntı: {detail}",
     "documents_name": "Belgeler",
     "server_not_found": "Araç sunucusu bulunamadı.",
     "builtin_readonly": "Yerleşik araçlar düzenlenemez.",
@@ -555,6 +556,7 @@
     "drawings_name": "Çizimler"
   },
   "remote": {
+    "credentials_unreadable": "Kayıtlı giriş bilgisi okunamadı. Yeniden giriş yap.",
     "command_missing": "\"{command}\" bu bilgisayarda bulunamadı. Gerekli programın (ör. Node.js, uv, Docker) kurulu olduğundan emin ol.",
     "spawn_failed": "Program başlatılamadı: {error}",
     "closed_before_handshake": "Sunucu el sıkışmadan kapandı: {error}",
@@ -800,6 +802,7 @@
     }
   },
   "triggers": {
+    "spec_unreadable": "Bu tetikleyicinin tanımı okunamadı; çalışmıyor. Düzenleyip yeniden kaydet.",
     "not_found": "Bu tetikleyici artık yok.",
     "passed": "Bu zaman geçti; daha ileri bir zaman seç.",
     "busy": "Önceki çalışma sürdüğü için bu çalışma atlandı.",

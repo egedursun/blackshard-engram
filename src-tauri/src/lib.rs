@@ -38,6 +38,7 @@ mod onnx;
 mod serve;
 mod legacy;
 mod alerts;
+mod lenient;
 #[cfg(test)]
 mod persona_seed;
 pub mod i18n;
@@ -264,6 +265,7 @@ pub fn run() {
             commands::artifacts::deck_parse,
             commands::artifacts::sheet_set_cell,
             commands::archive::archive_list,
+            commands::archive::archive_unmoved,
             commands::archive::archive_item,
             commands::archive::archive_text,
             commands::archive::archive_save_copy,

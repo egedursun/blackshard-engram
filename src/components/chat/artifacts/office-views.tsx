@@ -4,23 +4,31 @@ import { ChevronLeft, ChevronRight, Loader2, StickyNote } from "lucide-react";
 import { locale, t } from "@/i18n";
 import { api, type DeckBlock, type DeckSlide, type SheetValue } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { errorText } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
-function useParsed<T>(text: string, parse: (text: string) => Promise<T>): T | null {
+function useParsed<T>(text: string, parse: (text: string) => Promise<T>): { value: T | null; error: string | null; retry: () => void } {
   const [value, setValue] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     const timer = window.setTimeout(() => {
       parse(text).then(
-        (v) => live && setValue(v),
-        () => undefined,
+        (v) => {
+          if (!live) return;
+          setValue(v);
+          setError(null);
+        },
+        (err) => live && setError(errorText(err)),
       );
     }, 120);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [text, parse]);
-  return value;
+  }, [text, parse, attempt]);
+  return { value, error, retry: () => setAttempt((n) => n + 1) };
 }
 
 function Inline({ text }: { text: string }) {
@@ -83,7 +91,8 @@ function Stage({ slide, scale = 1 }: { slide: DeckSlide; scale?: number }) {
 
 export function SlidesView({ text }: { text: string }) {
   const L = t.chat.artifacts.slides;
-  const slides = useParsed(text, api.deckParse);
+  const parsed = useParsed(text, api.deckParse);
+  const slides = parsed.value;
   const [index, setIndex] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
   const count = slides?.length ?? 0;
@@ -93,6 +102,7 @@ export function SlidesView({ text }: { text: string }) {
     strip.current?.querySelector<HTMLElement>(`[data-slide="${at}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [at]);
 
+  if (!slides && parsed.error) return <InlineError message={parsed.error} onRetry={parsed.retry} className="p-8" />;
   if (!slides) {
     return (
       <p className="flex items-center gap-2 p-8 text-[13px] text-muted-foreground">
@@ -228,7 +238,8 @@ function shown(value: SheetValue | undefined): string {
 
 export function SheetView({ text, onEditCell }: { text: string; onEditCell?: (row: number, col: number, value: string) => Promise<void> }) {
   const L = t.chat.artifacts.sheet;
-  const values = useParsed(text, api.sheetEvaluate);
+  const evaluated = useParsed(text, api.sheetEvaluate);
+  const values = evaluated.value;
   const raw = useMemo(() => parseRows(text), [text]);
   const [selected, setSelected] = useState<[number, number]>([0, 0]);
   const [editing, setEditing] = useState<string | null>(null);
@@ -273,6 +284,7 @@ export function SheetView({ text, onEditCell }: { text: string; onEditCell?: (ro
 
   return (
     <div className="flex min-h-full flex-col">
+      <InlineError message={evaluated.error} onRetry={evaluated.retry} className="px-4 py-2" />
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/60 bg-card px-3 py-1.5">
         <span className="w-12 shrink-0 rounded-md bg-background/60 px-1.5 py-0.5 text-center font-mono text-[11.5px] text-muted-foreground ring-1 ring-inset ring-border/60">{`${columnName(c)}${r + 1}`}</span>
         <span className="font-mono text-[12px] text-muted-foreground italic">fx</span>

@@ -3,8 +3,8 @@ import { ChevronDown, Mail, Search, SearchX, X } from "lucide-react";
 
 import { language, locale, messagesFor, t, type Language, type Messages } from "@/i18n";
 import { localeOf } from "@/i18n/languages";
-import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 
 type Category = Exclude<keyof Messages["about"]["faq"]["categories"], "all">;
 
@@ -72,6 +72,7 @@ function Highlight({ text, terms }: { text: string; terms: string[] }) {
 
 export function Faq() {
   const m = t.about.faq;
+  const mail = useOpenLink();
   const lang = language();
   const index = indexFor(lang);
   const [query, setQuery] = useState("");
@@ -129,9 +130,10 @@ export function Faq() {
         <div className="rounded-2xl bg-card/50 p-4 ring-1 ring-inset ring-border/70">
           <p className="text-[13.5px] font-medium text-foreground">{m.notFoundTitle}</p>
           <p className="mt-1 text-[12.5px] leading-5 text-muted-foreground">{m.notFoundBody}</p>
-          <button type="button" onClick={() => void api.openExternal("mailto:edogandursun@gmail.com")} className="mt-3 flex cursor-pointer items-center gap-2 text-[13px] font-medium text-brand-cyan outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <button type="button" onClick={() => mail.open("mailto:edogandursun@gmail.com", ["mailto:"])} className="mt-3 flex cursor-pointer items-center gap-2 text-[13px] font-medium text-brand-cyan outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
             <Mail className="size-4" /> edogandursun@gmail.com
           </button>
+          <LinkFailed show={mail.failed !== null} className="mt-1 block" />
         </div>
       </aside>
 

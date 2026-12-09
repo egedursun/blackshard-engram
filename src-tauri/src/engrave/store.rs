@@ -54,6 +54,10 @@ fn read<T: DeserializeOwned>(conn: &Connection, key: &str) -> AppResult<Option<T
     Ok(db::get_setting(conn, key)?.and_then(|raw| serde_json::from_str(&raw).ok()))
 }
 
+fn recover<T: Serialize + DeserializeOwned>(conn: &Connection, key: &str, base: impl FnOnce() -> T) -> AppResult<Option<T>> {
+    Ok(db::get_setting(conn, key)?.map(|raw| crate::lenient::over(base(), Some(&raw), |_| true)))
+}
+
 fn write<T: Serialize>(conn: &Connection, key: &str, value: &T) -> AppResult<()> {
     db::set_setting(conn, key, &serde_json::to_string(value).map_err(|e| AppError::Internal(e.to_string()))?)
 }
@@ -63,7 +67,7 @@ fn stage_like() -> String {
 }
 
 pub fn meta(conn: &Connection) -> AppResult<Option<Meta>> {
-    read(conn, META)
+    recover(conn, META, || Meta { version: 0, lang: crate::i18n::parse_or_default("").code().to_string(), created_at: 0, started_at: 0, provider: String::new(), model: String::new(), records: 0, sections: 0, fields: 0, filled: 0 })
 }
 
 pub fn ledger(conn: &Connection) -> AppResult<Option<Ledger>> {
@@ -80,7 +84,7 @@ pub fn body(conn: &Connection) -> AppResult<Option<(Lang, String)>> {
 }
 
 pub fn job(conn: &Connection) -> AppResult<Option<Job>> {
-    read(conn, JOB)
+    recover(conn, JOB, || Job { id: crate::chat::store::new_id(), started_at: crate::commands::common::now_ms(), lang: crate::i18n::parse_or_default("").code().to_string(), state: JobState::Paused, error: None })
 }
 
 pub fn begin(conn: &Connection, job: &Job, snapshot: &Ledger) -> AppResult<()> {

@@ -168,9 +168,9 @@ export function DateField({
   }, [open, place]);
 
   useEffect(() => {
-    if (!open || !focusDay) return;
+    if (!open || !focusDay || !position) return;
     dayRefs.current.get(toIso(cursor))?.focus();
-  }, [open, focusDay, cursor]);
+  }, [open, focusDay, cursor, position]);
 
   const years = useMemo(() => {
     const top = maxDate ? maxDate.getFullYear() : today.getFullYear();
@@ -190,11 +190,11 @@ export function DateField({
     return out;
   }, [cursor.getFullYear(), cursor.getMonth(), weekStart]);
 
-  function openPanel() {
+  function openPanel(byKeyboard: boolean) {
     if (disabled) return;
     const fallback = initialMonth ? parseIso(`${initialMonth}-01`) : null;
     setCursor(clamp(selected ?? fallback ?? today));
-    setFocusDay(false);
+    setFocusDay(byKeyboard);
     setPosition(null);
     setOpen(true);
   }
@@ -230,6 +230,23 @@ export function DateField({
     }
   }
 
+  function onPanelTab(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "Tab") return;
+    const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), [tabindex="0"]') ?? []).filter((el) => el.tabIndex >= 0);
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      e.stopPropagation();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      e.stopPropagation();
+      first.focus();
+    }
+  }
+
   const viewKey = cursor.getFullYear() * 12 + cursor.getMonth();
   const prevDisabled = minDate !== null && viewKey <= minDate.getFullYear() * 12 + minDate.getMonth();
   const nextDisabled = maxDate !== null && viewKey >= maxDate.getFullYear() * 12 + maxDate.getMonth();
@@ -242,6 +259,7 @@ export function DateField({
           data-floating-panel=""
           role="dialog"
           aria-label={label}
+          onKeyDown={onPanelTab}
           style={{
             position: "fixed",
             top: position?.top ?? -9999,
@@ -380,12 +398,15 @@ export function DateField({
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled}
-        onClick={() => (open ? setOpen(false) : openPanel())}
+        onClick={(e) => (open ? setOpen(false) : openPanel(e.detail === 0))}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && !open) {
             e.preventDefault();
-            openPanel();
+            openPanel(true);
+          } else if (e.key === "Tab" && !e.shiftKey && open) {
+            e.preventDefault();
             setFocusDay(true);
+            dayRefs.current.get(toIso(cursor))?.focus();
           }
         }}
         className={cn(

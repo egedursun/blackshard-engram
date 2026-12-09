@@ -71,6 +71,7 @@ export interface ArchivePage {
 
 export const archiveApi = {
   archiveList: (query: ArchiveQuery) => call<ArchivePage>("archive_list", { query }),
+  archiveUnmoved: () => call<{ count: number; folders: string[] }>("archive_unmoved"),
   archiveItem: (id: string) => call<ArchiveItem | null>("archive_item", { id }),
   archiveText: (id: string) => call<string>("archive_text", { id }),
   archiveSaveCopy: (id: string) => call<string | null>("archive_save_copy", { id }),

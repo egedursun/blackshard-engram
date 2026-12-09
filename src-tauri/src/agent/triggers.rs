@@ -53,11 +53,13 @@ const COLUMNS: &str = "id, name, kind, spec, prompt, enabled, token, session_id,
 
 fn map(r: &rusqlite::Row<'_>) -> rusqlite::Result<Trigger> {
     let spec: String = r.get(3)?;
+    let parsed = serde_json::from_str::<Value>(&spec).ok();
+    let broken = parsed.is_none();
     Ok(Trigger {
         id: r.get(0)?,
         name: r.get(1)?,
         kind: r.get(2)?,
-        spec: serde_json::from_str(&spec).unwrap_or(Value::Null),
+        spec: parsed.unwrap_or(Value::Null),
         prompt: r.get(4)?,
         enabled: r.get::<_, i64>(5)? != 0,
         token: r.get(6)?,
@@ -65,8 +67,8 @@ fn map(r: &rusqlite::Row<'_>) -> rusqlite::Result<Trigger> {
         speaker: r.get(8)?,
         next_run_at: r.get(9)?,
         last_run_at: r.get(10)?,
-        last_status: r.get(11)?,
-        last_error: r.get(12)?,
+        last_status: if broken { Some("error".into()) } else { r.get(11)? },
+        last_error: if broken { Some(crate::t!("core.triggers.spec_unreadable")) } else { r.get(12)? },
         runs: r.get(13)?,
         created_at: r.get(14)?,
         updated_at: r.get(15)?,

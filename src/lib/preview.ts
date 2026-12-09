@@ -1545,6 +1545,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         syncTotal: 0,
         lastSyncAt: Date.now() - 42_000,
         failedRecords: 0,
+        rebuiltAt: null,
         photos: { phase: "ready", downloadedBytes: 0, totalBytes: 0, done: 0, total: 0, stats: { total: 21, embedded: 21, captioned: 21 }, error: null },
       };
       if (demo === "photos-installing")

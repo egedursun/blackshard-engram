@@ -131,6 +131,7 @@ export const overview = {
     download: "Modelleri indir",
   },
   models: {
+    imageUnavailable: (detail: string) => `Görsel üretimi modelinin durumu alınamadı: ${detail}`,
     title: "Modeller",
     description: "Bu bilgisayarda çalışan yapay zekâ modelleri. Her biri bir kez indirilir; kayıtların bilgisayarından çıkmaz.",
     summary: (ready: number, total: number) => `${ready}/${total} hazır`,
@@ -176,6 +177,8 @@ export const overview = {
     indicatorLabel: (summary: string) => `${summary}. Genel bakışta ayrıntıları gör.`,
     indicatorFailed: "Ayrıntılar ve yeniden deneme için Genel bakış'a git.",
     statusUnavailable: "Arama durumu alınamadı.",
+    rebuilt: (when: string) => `Arama verisi okunamadığı için ${when} baştan kuruldu. İndeksler yeniden oluşturulurken bazı aramalar eksik sonuç verebilir.`,
+    rebuiltShort: "Arama verisi baştan kuruldu; indeksler yeniden oluşturuluyor.",
   },
   engrave: {
     title: "Kimlik kartı",

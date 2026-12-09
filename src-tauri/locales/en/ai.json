@@ -248,6 +248,7 @@
     "event_continues": "[The rest of the event didn't fit in this message; nothing was dropped. Read all of it with trigger_history (id \"{id}\") in this run's event.]"
   },
   "proactive": {
+    "unreadable": "(this message's content couldn't be read)",
     "nothing_yet": "(nothing yet)",
     "prompt": "It is {now}. Nobody has written to you: this is a moment of your own, the way you might think of someone and decide whether to write to them.{person}\n\nLook at what you know: your open tasks and promises, what was said in recent conversations, and dates that matter around today (search your memory for birthdays, anniversaries or plans when it helps).{send}{quiet}\n\nWhat you already sent on your own:\n{earlier}",
     "person": " The person this conversation is with: {name}.",

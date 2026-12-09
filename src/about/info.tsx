@@ -1,13 +1,13 @@
 import { ArrowUpRight, Check, Code2, Cpu, Github, Globe, HardDrive, Info, Layers, Linkedin, Mail, Scale, ScrollText, Tag, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api } from "@/lib/api";
 import { platform } from "@/lib/platform";
 import { ShardMark } from "@/components/icons";
 import { APP_VERSION } from "@/lib/version";
 
 import { CollectiveArt } from "./gem-art";
 import { BRAND_LINE, Kicker, POSITIONING, SLOGAN, Soon } from "./shared";
+import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 
 const REPOSITORY = "https://github.com/egedursun/blackshard-engram";
 
@@ -37,10 +37,11 @@ const STACK = [
 const PLATFORM_NAMES = { macos: "macOS", windows: "Windows", linux: "Linux" } as const;
 
 function LinkRow({ icon: Icon, label, value, href }: { icon: LucideIcon; label: string; value: string; href: string }) {
+  const link = useOpenLink();
   return (
     <button
       type="button"
-      onClick={() => void api.openExternal(href)}
+      onClick={() => link.open(href, ["http:", "https:", "mailto:"])}
       className="group flex w-full cursor-pointer items-center gap-4 rounded-xl px-4 py-3 text-left outline-none ring-1 ring-inset ring-transparent transition-colors hover:bg-white/[0.04] hover:ring-border/70 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-foreground/[0.05] text-muted-foreground ring-1 ring-inset ring-border/70 transition-colors group-hover:text-foreground">
@@ -49,6 +50,7 @@ function LinkRow({ icon: Icon, label, value, href }: { icon: LucideIcon; label: 
       <span className="min-w-0 flex-1">
         <span className="block text-[11.5px] text-muted-foreground">{label}</span>
         <span className="block truncate text-[14px] text-foreground">{value}</span>
+        <LinkFailed show={link.failed !== null} className="block" />
       </span>
       <ArrowUpRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
     </button>
@@ -56,16 +58,20 @@ function LinkRow({ icon: Icon, label, value, href }: { icon: LucideIcon; label: 
 }
 
 function ExternalLink({ icon: Icon, label, href }: { icon: LucideIcon; label: string; href: string }) {
+  const link = useOpenLink();
   return (
+    <>
     <button
       type="button"
-      onClick={() => void api.openExternal(href)}
+      onClick={() => link.open(href, ["http:", "https:", "mailto:"])}
       className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-foreground/[0.05] px-3 py-2 text-[12.5px] font-medium text-foreground/85 ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-foreground/[0.09] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Icon className="size-3.5 text-brand-cyan" />
       {label}
       <ArrowUpRight className="size-3.5 text-muted-foreground" />
     </button>
+    <LinkFailed show={link.failed !== null} />
+    </>
   );
 }
 

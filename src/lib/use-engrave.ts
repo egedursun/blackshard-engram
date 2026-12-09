@@ -38,10 +38,13 @@ export function useEngrave({ onError }: { onError?: (message: string) => void } 
     alive.current = true;
     void refresh();
     let unlisten: (() => void) | null = null;
-    void api.onEngraveStatus((next) => alive.current && setStatus(next)).then((u) => {
-      if (alive.current) unlisten = u;
-      else u();
-    });
+    api
+      .onEngraveStatus((next) => alive.current && setStatus(next))
+      .then((u) => {
+        if (alive.current) unlisten = u;
+        else u();
+      })
+      .catch(() => undefined);
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
     return () => {

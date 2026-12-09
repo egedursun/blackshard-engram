@@ -521,6 +521,7 @@
     "login_interrupted": "Sign-in didn't finish."
   },
   "registry": {
+    "secrets_unreadable": "This server's saved secrets couldn't be read; enter the keys again. Details: {detail}",
     "documents_name": "Documents",
     "server_not_found": "Tool server not found.",
     "builtin_readonly": "Built-in tools can't be edited.",
@@ -555,6 +556,7 @@
     "drawings_name": "Drawings"
   },
   "remote": {
+    "credentials_unreadable": "The saved sign-in couldn't be read. Sign in again.",
     "command_missing": "\"{command}\" wasn't found on this computer. Make sure the program it needs (e.g. Node.js, uv, Docker) is installed.",
     "spawn_failed": "Couldn't start the program: {error}",
     "closed_before_handshake": "The server closed before the handshake finished: {error}",
@@ -800,6 +802,7 @@
     }
   },
   "triggers": {
+    "spec_unreadable": "This trigger's definition couldn't be read, so it isn't running. Edit it and save again.",
     "not_found": "This trigger no longer exists.",
     "passed": "That time has already passed; choose a later one.",
     "busy": "The previous run was still going, so this one was skipped.",

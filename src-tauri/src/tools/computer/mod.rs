@@ -58,8 +58,12 @@ fn default_workspace() -> PathBuf {
 }
 
 pub fn load(data: &UserData) -> AppResult<Settings> {
-    let stored = crate::db::get_setting(&*data.conn()?, SETTING)?.and_then(|raw| serde_json::from_str::<Settings>(&raw).ok());
-    Ok(stored.filter(|s| !s.workspace.trim().is_empty()).unwrap_or_default())
+    let raw = crate::db::get_setting(&*data.conn()?, SETTING)?;
+    Ok(parse(raw.as_deref()))
+}
+
+pub fn parse(raw: Option<&str>) -> Settings {
+    crate::lenient::settings(raw, |s: &Settings| !s.workspace.trim().is_empty())
 }
 
 pub fn save(data: &UserData, settings: &Settings) -> AppResult<Settings> {

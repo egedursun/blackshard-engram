@@ -42,12 +42,26 @@ fn generate_password() -> String {
     format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple())
 }
 
+pub const REBUILT: &str = "rebuilt";
+
+pub fn rebuilt_at(paths: &Paths) -> Option<i64> {
+    fs::read_to_string(paths.state.join(REBUILT)).ok()?.trim().parse().ok()
+}
+
+pub fn rebuilt_done(paths: &Paths) {
+    let _ = fs::remove_file(paths.state.join(REBUILT));
+}
+
 pub fn credentials(paths: &Paths) -> AppResult<Credentials> {
     let file = paths.state.join(CREDENTIALS);
     if let Some(existing) = fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Credentials>(&b).ok()) {
         if existing.user == USER && existing.password.len() >= 32 {
             return Ok(existing);
         }
+    }
+    if file.is_file() && paths.data.is_dir() {
+        fs::create_dir_all(&paths.state)?;
+        fs::write(paths.state.join(REBUILT), crate::commands::common::now_ms().to_string())?;
     }
     let _ = fs::remove_dir_all(&paths.data);
     fs::create_dir_all(&paths.data)?;

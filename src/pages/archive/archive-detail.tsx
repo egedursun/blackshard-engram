@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, Download, FolderOpen, Loader2, MessageSquare, Save, Trash2 } from "lucide-react";
+import { Check, Copy, Download, FolderOpen, Loader2, MessageSquare, Save, Trash2, X } from "lucide-react";
 
 import { api, fileUrl, toBackendError, type ArchiveItem, type ArtifactKind } from "@/lib/api";
 import { formatBytes, formatClock, formatDateTime, formatInteger } from "@/lib/format";
@@ -23,6 +23,7 @@ import {
 import { chatName, isFile, itemIcon, kindName, personName } from "@/pages/archive/archive-card";
 import { FileExplorer } from "@/components/file-explorer";
 import { useLatched } from "@/lib/use-latched";
+import { useCopy } from "@/components/chat/use-copy";
 
 interface Heard {
   language: string | null;
@@ -306,19 +307,10 @@ function DrawingBody({ item }: { item: ArchiveItem }) {
 }
 
 function CopyText({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
+  const [done, copy, failed] = useCopy();
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => {
-          setDone(true);
-          window.setTimeout(() => setDone(false), 1500);
-        });
-      }}
-    >
-      {done ? <Check /> : <Copy />} {done ? t.archive.detail.copied : t.archive.detail.copy}
+    <Button variant="ghost" size="sm" onClick={() => copy(text)} className={failed ? "text-destructive" : undefined}>
+      {failed ? <X /> : done ? <Check /> : <Copy />} <span role={failed ? "alert" : undefined}>{failed ? t.common.copyFailed : done ? t.archive.detail.copied : t.archive.detail.copy}</span>
     </Button>
   );
 }

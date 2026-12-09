@@ -255,7 +255,13 @@ impl Hub {
         }
         let generation = self.0.generation.load(Ordering::SeqCst);
         self.set_live(&entry.id, Live::new(State::Connecting));
-        let secrets = registry::secrets(&data, &entry.id).unwrap_or_default();
+        let secrets = match registry::secrets(&data, &entry.id) {
+            Ok(secrets) => secrets,
+            Err(err) => {
+                self.set_live(&entry.id, Live { state: State::Error, error: Some(crate::t!("core.registry.secrets_unreadable", detail = err)), tools: Vec::new(), at: Instant::now() });
+                return;
+            }
+        };
         let result = remote::connect(&entry, &secrets, Some(Arc::clone(&data)), &Self::log_path(&data, &entry.id)).await;
         if self.0.generation.load(Ordering::SeqCst) != generation {
             return;
@@ -274,6 +280,7 @@ impl Hub {
                 self.set_live(&entry.id, Live { state: State::Ready, error: None, tools, at: Instant::now() });
             }
             Err(Failure::NeedsAuth) => self.set_live(&entry.id, Live { state: State::Auth, error: None, tools: Vec::new(), at: Instant::now() }),
+            Err(Failure::AuthUnreadable) => self.set_live(&entry.id, Live { state: State::Auth, error: Some(crate::t!("core.remote.credentials_unreadable")), tools: Vec::new(), at: Instant::now() }),
             Err(Failure::Failed(message)) => self.set_live(&entry.id, Live { state: State::Error, error: Some(message), tools: Vec::new(), at: Instant::now() }),
         }
     }
@@ -695,6 +702,7 @@ impl Hub {
                 TestResult { ok: true, needs_auth: false, error: None, tools }
             }
             Err(Failure::NeedsAuth) => TestResult { ok: false, needs_auth: true, error: None, tools: Vec::new() },
+            Err(Failure::AuthUnreadable) => TestResult { ok: false, needs_auth: true, error: Some(crate::t!("core.remote.credentials_unreadable")), tools: Vec::new() },
             Err(Failure::Failed(message)) => TestResult { ok: false, needs_auth: false, error: Some(message), tools: Vec::new() },
         })
     }

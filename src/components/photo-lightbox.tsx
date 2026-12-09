@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/typography";
 import { Textarea } from "@/components/ui/textarea";
 import { DateField } from "@/components/ui/date-field";
+import { FloatingLayerContext } from "@/components/ui/floating-layer";
 
 interface Props {
   photos: Photo[];
@@ -207,6 +208,7 @@ export function PhotoLightbox({
   const [editing, setEditing] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const open = index !== null && index >= 0 && index < photos.length;
   const photo = open ? photos[index!] : null;
 
@@ -225,6 +227,7 @@ export function PhotoLightbox({
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
+      if (e.defaultPrevented) return;
       const dialog = dialogRef.current;
       if (e.key === "Tab" && dialog) {
         const focusable = Array.from(
@@ -278,7 +281,10 @@ export function PhotoLightbox({
 
   return createPortal(
     <div
-      ref={dialogRef}
+      ref={(el) => {
+        dialogRef.current = el;
+        setLayer(el);
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={t.photos.lightbox.label}
@@ -287,6 +293,7 @@ export function PhotoLightbox({
         if (e.target === e.currentTarget) onClose();
       }}
     >
+      <FloatingLayerContext.Provider value={layer}>
       <div className="flex items-center justify-between gap-4 px-6 py-4">
         <Text variant="caption" className="font-mono tabular-nums">
           {t.photos.lightbox.position(formatInteger(index! + 1), formatInteger(photos.length))}
@@ -415,6 +422,7 @@ export function PhotoLightbox({
           <ChevronRight />
         </Button>
       </div>
+      </FloatingLayerContext.Provider>
     </div>,
     document.body,
   );

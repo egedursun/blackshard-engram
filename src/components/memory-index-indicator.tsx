@@ -16,7 +16,7 @@ export function MemoryIndexIndicator({ onOpen, disabled }: { onOpen: () => void;
   const longSync = useDelayedFlag(Boolean(ready && status?.syncing), 600);
   const photos = describePhotos(status);
   const failed = view.tone === "error" || loadError !== null;
-  const visible = failed || (status !== null && !ready && status.phase !== "unsupported" && status.phase !== "idle") || longSync || Boolean(photos?.active);
+  const visible = failed || Boolean(status?.rebuiltAt) || (status !== null && !ready && status.phase !== "unsupported" && status.phase !== "idle") || longSync || Boolean(photos?.active);
   if (!visible) return null;
 
   const tone = TONE_STYLE[view.tone];
@@ -71,6 +71,7 @@ export function MemoryIndexIndicator({ onOpen, disabled }: { onOpen: () => void;
         ) : (
           <MemoryIndexProgress view={view} />
         )}
+        {status?.rebuiltAt && <p className="mt-2 text-[11.5px] leading-4 text-warning">{t.overview.memoryIndex.rebuiltShort}</p>}
       </div>
     </div>
   );

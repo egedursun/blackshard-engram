@@ -31,6 +31,7 @@ export const archive: Messages["archive"] = {
   clearFilters: "Clear filters",
   listening: (n: number) => plural(n, { one: "Listening to # recording", other: "Listening to # recordings" }),
   loadFailed: "The archive couldn't be loaded.",
+  unmoved: (n: number) => `${n} older ${n === 1 ? "attachment" : "attachments"} couldn't be moved into the archive because ${n === 1 ? "its info file" : "their info files"} couldn't be read. Nothing was deleted; the files are still in:`,
   retry: "Try again",
   refreshFailed: "Couldn't refresh, try again",
   empty: {

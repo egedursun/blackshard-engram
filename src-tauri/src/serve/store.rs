@@ -125,7 +125,7 @@ fn view(k: &StoredKey) -> KeyView {
 
 pub fn load_config(conn: &Connection) -> AppResult<Config> {
     let raw = crate::db::get_setting(conn, CONFIG_KEY)?;
-    Ok(raw.and_then(|r| serde_json::from_str::<Config>(&r).ok()).and_then(|c| c.validate().ok()).unwrap_or_default())
+    Ok(crate::lenient::settings(raw.as_deref(), |c: &Config| c.validate().is_ok()))
 }
 
 pub fn save_config(conn: &Connection, config: Config) -> AppResult<Config> {
@@ -136,7 +136,7 @@ pub fn save_config(conn: &Connection, config: Config) -> AppResult<Config> {
 
 fn load_keys(conn: &Connection) -> AppResult<Vec<StoredKey>> {
     let raw = crate::db::get_setting(conn, KEYS_KEY)?;
-    Ok(raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default())
+    Ok(crate::lenient::list(raw.as_deref()))
 }
 
 fn save_keys(conn: &Connection, keys: &[StoredKey]) -> AppResult<()> {

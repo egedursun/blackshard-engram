@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter};
 use tokio_util::sync::CancellationToken;
 
-pub use attachments::{adopt_legacy, adopt_media, attach, MAX_MEDIA_BYTES, clear_staging, discard, input_for, prepare_turn, resolve_paths, Attachment, Focus};
+pub use attachments::{adopt_legacy, adopt_media, attach, unmoved, Unmoved, MAX_MEDIA_BYTES, clear_staging, discard, input_for, prepare_turn, resolve_paths, Attachment, Focus};
 #[cfg(test)]
 pub(crate) use attachments::{compose, turn_input};
 pub use engine::{Provider, TurnEvent, TurnInput, TurnOutcome};
@@ -115,11 +115,9 @@ pub const CONTEXT_MAX: u32 = 1_000_000;
 
 pub fn load_settings(data: &UserData) -> AppResult<ChatSettings> {
     let raw = crate::db::get_setting(&*data.conn()?, SETTINGS_KEY)?;
-    Ok(raw
-        .and_then(|r| serde_json::from_str::<ChatSettings>(&r).ok())
-        .map(|s| ChatSettings { context_tokens: s.context_tokens.clamp(CONTEXT_MIN, CONTEXT_MAX), ..s })
-        .and_then(|s| s.validate().ok())
-        .unwrap_or_default())
+    let clamp = |s: ChatSettings| ChatSettings { context_tokens: s.context_tokens.clamp(CONTEXT_MIN, CONTEXT_MAX), ..s };
+    let settings: ChatSettings = crate::lenient::settings(raw.as_deref(), |s: &ChatSettings| clamp(s.clone()).validate().is_ok());
+    Ok(clamp(settings))
 }
 
 pub fn save_settings(data: &UserData, settings: ChatSettings) -> AppResult<ChatSettings> {

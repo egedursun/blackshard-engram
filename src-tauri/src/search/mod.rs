@@ -80,6 +80,7 @@ pub struct SearchStatus {
     pub sync_total: usize,
     pub last_sync_at: Option<i64>,
     pub failed_records: usize,
+    pub rebuilt_at: Option<i64>,
     pub photos: PhotoProgress,
 }
 
@@ -447,9 +448,11 @@ impl Service {
                 }
             }
         }
+        let rebuilt = self.paths().and_then(|p| secure::rebuilt_at(&p));
         self.update(|s| {
             s.phase = Phase::Ready;
             s.error = None;
+            s.rebuilt_at = rebuilt;
         });
         self.0.photo_notify.notify_one();
         Ok(())
@@ -571,7 +574,15 @@ impl Service {
             match outcome {
                 Ok(o) => {
                     let agent_error = agent_outcome.as_ref().err().or(people_outcome.as_ref().err()).map(|e| e.to_string());
+                    if still_active && o.failed == 0 {
+                        if let Some(paths) = self.paths() {
+                            secure::rebuilt_done(&paths);
+                        }
+                    }
                     self.update(|s| {
+                        if still_active && o.failed == 0 {
+                            s.rebuilt_at = None;
+                        }
                         s.syncing = false;
                         if still_active {
                             s.stats = Some(o.stats);

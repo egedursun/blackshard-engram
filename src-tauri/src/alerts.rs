@@ -43,7 +43,7 @@ impl Settings {
 
 pub fn load(data: &UserData) -> AppResult<Settings> {
     let raw = crate::db::get_setting(&*data.conn()?, SETTING)?;
-    Ok(raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default())
+    Ok(crate::lenient::settings(raw.as_deref(), |_: &Settings| true))
 }
 
 pub fn save(data: &UserData, settings: &Settings) -> AppResult<Settings> {

@@ -126,7 +126,7 @@ fn builtin_entry(id: &str) -> ServerEntry {
 
 pub fn load(data: &UserData) -> AppResult<Vec<ServerEntry>> {
     let raw = db::get_setting(&*data.conn()?, SETTING)?;
-    let mut entries: Vec<ServerEntry> = raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default();
+    let mut entries: Vec<ServerEntry> = crate::lenient::list(raw.as_deref());
     entries.retain(|e| !e.builtin() || BUILTINS.contains(&e.id.as_str()));
     for (index, id) in BUILTINS.into_iter().enumerate() {
         match entries.iter().position(|e| e.id == id) {
@@ -211,7 +211,10 @@ pub fn oauth_name(id: &str) -> String {
 
 pub fn secrets(data: &UserData, id: &str) -> AppResult<Secrets> {
     let raw = data.vault.get(&*data.conn()?, &secret_name(id))?;
-    Ok(raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default())
+    match raw {
+        Some(r) => serde_json::from_str(&r).map_err(|e| AppError::Internal(e.to_string())),
+        None => Ok(Secrets::default()),
+    }
 }
 
 fn store_secrets(data: &UserData, id: &str, secrets: &Secrets) -> AppResult<()> {

@@ -116,7 +116,7 @@ fn secret_name(kind: &str) -> String {
 
 fn records(data: &UserData) -> AppResult<Vec<Record>> {
     let raw = crate::db::get_setting(&*data.conn()?, CONNECTIONS_KEY)?;
-    Ok(raw.and_then(|r| serde_json::from_str::<Vec<Record>>(&r).ok()).unwrap_or_default().into_iter().filter(|r| spec(&r.kind).is_some()).collect())
+    Ok(crate::lenient::list::<Record>(raw.as_deref()).into_iter().filter(|r| spec(&r.kind).is_some()).collect())
 }
 
 fn store_records(data: &UserData, list: &[Record]) -> AppResult<()> {
@@ -135,7 +135,7 @@ pub fn list_connections(data: &UserData) -> AppResult<Vec<Connection>> {
     let conn = data.conn()?;
     let raw = crate::db::get_setting(&conn, CONNECTIONS_KEY)?;
     drop(conn);
-    let list: Vec<Record> = raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default();
+    let list: Vec<Record> = crate::lenient::list(raw.as_deref());
     let mut out = Vec::new();
     for r in list {
         let Some(spec) = spec(&r.kind) else { continue };

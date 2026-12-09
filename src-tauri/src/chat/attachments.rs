@@ -15,6 +15,39 @@ pub const MAX_MEDIA_BYTES: usize = 500 * 1024 * 1024;
 const IMAGE_SIDE: u32 = 1568;
 const LEGACY_SETTING: &str = "agent.legacy_attachments";
 const MEDIA_SETTING: &str = "agent.chat_media_adopted";
+const UNMOVED_SETTING: &str = "agent.attachments_unmoved";
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Unmoved {
+    pub count: usize,
+    pub folders: Vec<String>,
+}
+
+pub fn unmoved(data: &UserData) -> AppResult<Unmoved> {
+    let raw = crate::db::get_setting(&*data.conn()?, UNMOVED_SETTING)?;
+    let mut found: Unmoved = crate::lenient::settings(raw.as_deref(), |_: &Unmoved| true);
+    found.folders.retain(|f| Path::new(f).is_dir());
+    if found.folders.is_empty() {
+        found.count = 0;
+    }
+    Ok(found)
+}
+
+fn note_unmoved(data: &UserData, root: &Path, count: usize) -> AppResult<()> {
+    if count == 0 {
+        return Ok(());
+    }
+    let conn = data.conn()?;
+    let raw = crate::db::get_setting(&conn, UNMOVED_SETTING)?;
+    let mut found: Unmoved = crate::lenient::settings(raw.as_deref(), |_: &Unmoved| true);
+    found.count += count;
+    let folder = root.to_string_lossy().into_owned();
+    if !found.folders.contains(&folder) {
+        found.folders.push(folder);
+    }
+    crate::db::set_setting(&conn, UNMOVED_SETTING, &serde_json::to_string(&found).map_err(|e| crate::error::AppError::Internal(e.to_string()))?)
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -401,8 +434,14 @@ pub fn adopt_media(data: &UserData) -> AppResult<usize> {
                 if !store::is_id(&session) {
                     continue;
                 }
-                let meta = std::fs::read(meta_path(&root.join(&session), &id)).ok().and_then(|b| serde_json::from_slice::<Attachment>(&b).ok());
-                let Some(m) = meta else { continue };
+                let file = meta_path(&root.join(&session), &id);
+                let meta = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Attachment>(&b).ok());
+                let Some(m) = meta else {
+                    if file.is_file() {
+                        left += 1;
+                    }
+                    continue;
+                };
                 let Some(path) = moved_here(&root, &session, &m.path) else {
                     left += 1;
                     continue;
@@ -421,6 +460,7 @@ pub fn adopt_media(data: &UserData) -> AppResult<usize> {
         if left == 0 {
             let _ = std::fs::remove_dir_all(&root);
         }
+        note_unmoved(data, &root, left)?;
     }
     crate::db::set_setting(&*data.conn()?, MEDIA_SETTING, "1")?;
     Ok(adopted)
@@ -432,6 +472,7 @@ pub fn adopt_legacy(data: &UserData) -> AppResult<()> {
         return Ok(());
     }
     if root.is_dir() {
+        let mut left = 0;
         let rows: Vec<(String, String, String, i64)> = {
             let conn = data.conn()?;
             let mut stmt = conn.prepare("SELECT id, session_id, content, created_at FROM chat_messages WHERE role = 'user' AND content LIKE '%\"attachments\"%'")?;
@@ -448,7 +489,9 @@ pub fn adopt_legacy(data: &UserData) -> AppResult<()> {
                     let adopted = match existing {
                         Some(record) => from_record(data, &record),
                         None => {
-                            let meta = std::fs::read(root.join(&session).join(format!("{id}.json"))).ok().and_then(|b| serde_json::from_slice::<Attachment>(&b).ok());
+                            let file = root.join(&session).join(format!("{id}.json"));
+                            let meta = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Attachment>(&b).ok());
+                            let unreadable = meta.is_none() && file.is_file();
                             match meta.and_then(|m| moved_here(&root, &session, &m.path).map(|path| Attachment { path: path.to_string_lossy().into_owned(), ..m })) {
                                 Some(m) => {
                                     let kind = if m.kind == "image" { Kind::Image } else { Kind::Document };
@@ -463,7 +506,12 @@ pub fn adopt_legacy(data: &UserData) -> AppResult<()> {
                                     )?;
                                     from_record(data, &record)
                                 }
-                                None => None,
+                                None => {
+                                    if unreadable {
+                                        left += 1;
+                                    }
+                                    None
+                                }
                             }
                         }
                     };
@@ -479,7 +527,10 @@ pub fn adopt_legacy(data: &UserData) -> AppResult<()> {
                 data.conn()?.execute("UPDATE chat_messages SET content = ?2 WHERE id = ?1", params![message, content.to_string()])?;
             }
         }
-        let _ = std::fs::remove_dir_all(&root);
+        if left == 0 {
+            let _ = std::fs::remove_dir_all(&root);
+        }
+        note_unmoved(data, &root, left)?;
     }
     crate::db::set_setting(&*data.conn()?, LEGACY_SETTING, "1")?;
     Ok(())

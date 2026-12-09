@@ -44,7 +44,7 @@ impl Default for Apps {
 
 pub fn load(data: &UserData) -> AppResult<Vec<Rule>> {
     let raw = crate::db::get_setting(&*data.conn()?, SETTING)?;
-    Ok(raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default())
+    Ok(crate::lenient::list(raw.as_deref()))
 }
 
 fn store(data: &UserData, rules: &[Rule]) -> AppResult<()> {
@@ -77,7 +77,8 @@ pub fn remove(data: &UserData, id: &str) -> AppResult<Vec<Rule>> {
 
 pub fn apps(data: &UserData) -> AppResult<Apps> {
     let raw = crate::db::get_setting(&*data.conn()?, APPS)?;
-    Ok(raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default())
+    let blocked = raw.and_then(|r| serde_json::from_str::<serde_json::Value>(&r).ok()).and_then(|v| v.get("blocked").cloned());
+    Ok(blocked.map(|b| Apps { blocked: crate::lenient::items(b) }).unwrap_or_default())
 }
 
 pub fn save_apps(data: &UserData, apps: &Apps) -> AppResult<Apps> {

@@ -1,23 +1,22 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { api, type GenerationStatus, type ImageInstallProgress } from "@/lib/api";
 import { useInstallTask, type InstallTask } from "@/lib/use-install-task";
 import { subscribe } from "@/lib/use-transfer";
+import { useAction } from "@/lib/use-action";
 
-export function useGeneration(): { status: GenerationStatus | null; imageTask: InstallTask<ImageInstallProgress> } {
+export function useGeneration(): { status: GenerationStatus | null; imageTask: InstallTask<ImageInstallProgress>; error: string | null; reload: () => void } {
   const [status, setStatus] = useState<GenerationStatus | null>(null);
+  const load = useAction();
+  const { run } = load;
+  const reload = useCallback(() => {
+    void run(() => api.generationStatus().then(setStatus));
+  }, [run]);
   useEffect(() => {
-    let live = true;
-    api.generationStatus().then(
-      (s) => live && setStatus(s),
-      () => undefined,
-    );
+    reload();
     const stop = subscribe(api.onGenerationChanged(setStatus));
-    return () => {
-      live = false;
-      stop();
-    };
-  }, []);
+    return () => stop();
+  }, [reload]);
   const imageTask = useInstallTask<GenerationStatus, ImageInstallProgress>({
     kind: "image",
     status,
@@ -29,5 +28,5 @@ export function useGeneration(): { status: GenerationStatus | null; imageTask: I
     stageOf: (p) => p.stage,
     measured: (p) => p.stage === "download",
   });
-  return { status, imageTask };
+  return { status, imageTask, error: status ? null : load.error, reload };
 }

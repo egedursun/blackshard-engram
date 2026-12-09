@@ -166,7 +166,7 @@ pub fn transcript(conn: &Connection, run_id: &str, index: usize) -> AppResult<Op
             Ok((map(r)?, raw))
         })
         .optional()?;
-    Ok(row.map(|(helper, raw)| Transcript { helper, blocks: serde_json::from_str(&raw).unwrap_or_else(|_| json!([])) }))
+    Ok(row.map(|(helper, raw)| Transcript { helper, blocks: Value::Array(crate::lenient::values(&raw)) }))
 }
 
 fn take_delivery(conn: &Connection, run_id: &str) -> AppResult<Vec<usize>> {
@@ -290,7 +290,7 @@ fn resume(app: &AppHandle, data: &Arc<UserData>, run_id: &str, index: usize, tex
     let helper = Arc::new(Live { title: view.title.clone(), session: view.session_id.clone(), run_id: run_id.to_string(), index, stopped: CancellationToken::new(), attempt: Mutex::new(CancellationToken::new()), steer: Mutex::new(Vec::new()) });
     let lane = lane_of(run_id, index);
     lock(live()).insert(lane.clone(), Arc::clone(&helper));
-    let mut steps = Steps { blocks: serde_json::from_str::<Vec<Value>>(&blocks).unwrap_or_default(), count: view.steps, tool: None, last_text: view.report.clone().unwrap_or_default() };
+    let mut steps = Steps { blocks: crate::lenient::values(&blocks), count: view.steps, tool: None, last_text: view.report.clone().unwrap_or_default() };
     steps.note(text, from_clone);
     let first = crate::t!("ai.agent.subagent", title = view.title, prompt = view.prompt);
     let history = vec![("user".to_string(), first), ("assistant".to_string(), view.report.clone().unwrap_or_default())];

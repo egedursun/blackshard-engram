@@ -233,6 +233,8 @@ export function OverviewPage({
         bodyTask={bodyInstall}
         image={generation.status?.image ?? null}
         imageTask={generation.imageTask}
+        imageError={generation.error}
+        onRetryImage={generation.reload}
         onOpenGeneration={() => {
           requestSettings("generation");
           onNavigate("chat");

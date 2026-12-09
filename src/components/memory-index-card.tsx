@@ -86,6 +86,12 @@ export function MemoryIndexCard({ status, onRetry, retryError, loadError, onRelo
 
         {status?.phase === "unsupported" && view.detail && <Text variant="small">{view.detail}</Text>}
 
+        {status?.rebuiltAt && (
+          <p className="rounded-lg bg-warning/[0.08] px-3 py-2 text-[12px] leading-5 text-warning ring-1 ring-inset ring-warning/30">
+            {t.overview.memoryIndex.rebuilt(formatRelative(status.rebuiltAt))}
+          </p>
+        )}
+
         {ready && photoError && (
           <p className="rounded-lg bg-warning/[0.08] px-3 py-2 text-[12px] leading-5 text-warning ring-1 ring-inset ring-warning/30">
             {t.overview.memoryIndex.photoStopped(photoError)}

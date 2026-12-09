@@ -535,6 +535,12 @@ fn expose(app: &AppHandle, items: &[&ArchiveItem]) {
 }
 
 #[tauri::command]
+pub async fn archive_unmoved(state: State<'_, AppState>) -> AppResult<crate::chat::Unmoved> {
+    let tenant = state.active_data()?;
+    blocking(move || crate::chat::unmoved(&tenant)).await
+}
+
+#[tauri::command]
 pub async fn archive_list(app: AppHandle, state: State<'_, AppState>, query: ArchiveQuery) -> AppResult<ArchivePage> {
     let tenant = state.active_data()?;
     let page = blocking(move || page(&tenant, &query)).await?;

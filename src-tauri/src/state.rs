@@ -294,8 +294,7 @@ impl Inner {
         let shared = rusqlite::Connection::open_with_flags(user_root.join("blackshard.db"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
             .ok()
             .and_then(|c| crate::db::get_setting(&c, "computer").ok().flatten())
-            .and_then(|raw| serde_json::from_str::<crate::tools::computer::Settings>(&raw).ok())
-            .map(|s| s.workspace());
+            .map(|raw| crate::tools::computer::parse(Some(&raw)).workspace());
         tauri::async_runtime::spawn(crate::chat::engine::forget(engines, [Some(workdir), shared].into_iter().flatten().collect()));
         {
             let mut pending = lock(&self.pending);

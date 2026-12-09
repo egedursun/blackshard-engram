@@ -124,7 +124,7 @@ pub struct Reach {
 
 pub fn load(data: &UserData) -> AppResult<Stored> {
     let raw = crate::db::get_setting(&*data.conn()?, SETTING)?;
-    Ok(raw.and_then(|r| serde_json::from_str::<Stored>(&r).ok()).unwrap_or_default())
+    Ok(crate::lenient::settings(raw.as_deref(), |s: &Stored| (1..=MAX_EVERY).contains(&s.settings.every) && s.settings.quiet_from <= 23 && s.settings.quiet_to <= 23))
 }
 
 pub fn store(data: &UserData, stored: &Stored) -> AppResult<()> {
@@ -289,9 +289,11 @@ pub fn sent(conn: &rusqlite::Connection, viewer: &super::Viewer, from: Option<i6
         if !visible {
             continue;
         }
-        let value: Value = serde_json::from_str(&content).unwrap_or(Value::Null);
-        let text: String = value["blocks"].as_array().into_iter().flatten().filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join("\n\n");
-        out.push(SentMessage { sent: crate::chat::iso_time(at), conversation: title, to: speaker, text: text.trim().to_string() });
+        let text = match serde_json::from_str::<Value>(&content) {
+            Ok(value) => value["blocks"].as_array().into_iter().flatten().filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join("\n\n").trim().to_string(),
+            Err(_) => crate::t!("ai.proactive.unreadable"),
+        };
+        out.push(SentMessage { sent: crate::chat::iso_time(at), conversation: title, to: speaker, text });
         if out.len() >= limit {
             break;
         }
@@ -335,9 +337,9 @@ fn earlier(conn: &rusqlite::Connection, session: &str) -> String {
     let said: Vec<String> = rows
         .into_iter()
         .map(|(raw, at)| {
-            let content: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
             let when = Local.timestamp_millis_opt(at).single().map(|d| d.format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
-            format!("- [{when}] {}", store::preview_of(&content).unwrap_or_default())
+            let text = serde_json::from_str::<Value>(&raw).ok().and_then(|content| store::preview_of(&content)).unwrap_or_else(|| crate::t!("ai.proactive.unreadable"));
+            format!("- [{when}] {text}")
         })
         .collect();
     if said.is_empty() {

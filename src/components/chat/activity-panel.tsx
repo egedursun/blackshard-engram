@@ -147,7 +147,11 @@ export function JobDialog({ job, onClose }: { job: ShellJob | null; onClose: () 
     let timer: number | undefined;
     const tick = async () => {
       const read = await api.shellJobOutput(id, offset.current).catch(() => null);
-      if (cancelled || !read) return;
+      if (cancelled) return;
+      if (!read) {
+        timer = window.setTimeout(() => void tick(), 2000);
+        return;
+      }
       if (read.output) setOutput((text) => (text + read.output).slice(-200_000));
       offset.current = read.offset;
       setCurrent(read.job);

@@ -37,6 +37,7 @@ pub struct Remote {
 #[derive(Debug, Clone)]
 pub enum Failure {
     NeedsAuth,
+    AuthUnreadable,
     Failed(String),
 }
 
@@ -74,6 +75,15 @@ pub struct VaultStore {
 impl VaultStore {
     pub fn new(data: Arc<UserData>, id: &str) -> Self {
         Self { data, name: oauth_name(id) }
+    }
+}
+
+fn credentials_readable(data: &UserData, id: &str) -> bool {
+    let Ok(conn) = data.conn() else { return true };
+    match data.vault.get(&conn, &oauth_name(id)) {
+        Ok(Some(raw)) => serde_json::from_str::<StoredCredentials>(&raw).is_ok(),
+        Ok(None) => true,
+        Err(_) => false,
     }
 }
 
@@ -296,6 +306,9 @@ pub async fn connect(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<Us
             let config = http_config(url, secrets)?;
             let has_oauth = data.as_ref().map(|d| super::registry::has_oauth(d, &entry.id)).unwrap_or(false);
             if let (true, Some(data)) = (has_oauth, data) {
+                if !credentials_readable(&data, &entry.id) {
+                    return Err(Failure::AuthUnreadable);
+                }
                 if let Some(manager) = oauth_manager(url, VaultStore::new(data, &entry.id)).await {
                     let client = AuthClient::new(reqwest13::Client::new(), manager);
                     return finish_http(StreamableHttpClientTransport::with_client(client, config), url).await;

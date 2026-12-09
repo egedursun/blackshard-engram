@@ -125,6 +125,8 @@ export function clearSentPreview() {
 
 export function archivePreview(cmd: string, args: Record<string, unknown> | undefined, artifacts: () => { artifact: Artifact; content: string }[]): unknown {
   switch (cmd) {
+    case "archive_unmoved":
+      return { count: 0, folders: [] };
     case "archive_list": {
       const q = args?.query as ArchiveQuery;
       const madeItems = [...artifacts().map((a) => made(a.artifact, a.content)), ...OWN_MADE];

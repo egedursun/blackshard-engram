@@ -81,7 +81,20 @@ pub fn get(data: &UserData) -> AppResult<Option<Meta>> {
         return Ok(None);
     }
     let raw = crate::db::get_setting(&*data.conn()?, SETTING)?;
-    Ok(raw.and_then(|r| serde_json::from_str::<Meta>(&r).ok()))
+    let Ok((width, height)) = image::image_dimensions(path(data)) else {
+        return Ok(raw.and_then(|r| serde_json::from_str::<Meta>(&r).ok()));
+    };
+    let side = width.min(height) as f64;
+    let (w, h) = (width as f64, height as f64);
+    let base = Meta {
+        width,
+        height,
+        crop: Crop { x: (w - side) / 2.0 / w, y: (h - side) / 2.0 / h, width: side / w, height: side / h },
+        quality: None,
+        source: "upload".into(),
+        updated_at: 0,
+    };
+    Ok(Some(crate::lenient::over(base, raw.as_deref(), |m: &Meta| m.width == width && m.height == height && fit(m.crop, width, height).is_ok())))
 }
 
 pub fn prepare(bytes: &[u8]) -> AppResult<DynamicImage> {
