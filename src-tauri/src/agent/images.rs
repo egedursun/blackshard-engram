@@ -191,6 +191,7 @@ pub struct ImageQuery<'a> {
     pub vector: Option<Vec<f32>>,
     pub text: &'a str,
     pub limit: usize,
+    pub skip: usize,
     pub from: Option<i64>,
     pub to: Option<i64>,
 }
@@ -213,16 +214,16 @@ fn filters(viewer: &Viewer, q: &ImageQuery<'_>) -> Vec<Value> {
     out
 }
 
-pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &ImageQuery<'_>) -> AppResult<Vec<ImageHit>> {
-    let k = q.limit.clamp(1, 24);
+pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &ImageQuery<'_>) -> AppResult<(Vec<ImageHit>, Value)> {
+    let size = q.limit.clamp(1, 24);
     let filter = json!({ "bool": { "filter": filters(viewer, q) } });
     let query = match &q.vector {
-        Some(vector) => json!({ "knn": { "embedding": { "vector": vector, "k": k, "filter": filter } } }),
+        Some(vector) => json!({ "knn": { "embedding": { "vector": vector, "k": q.skip + size + 1, "filter": filter } } }),
         None => json!({ "bool": { "must": [{ "multi_match": { "query": q.text, "fields": ["ai_caption^2", "ai_caption.exact", "name", "name.exact"], "type": "most_fields" } }], "filter": filters(viewer, q) } }),
     };
-    let body = json!({ "size": k, "query": query, "_source": { "excludes": ["embedding"] } });
+    let body = json!({ "size": size + 1, "from": q.skip, "query": query, "_source": { "excludes": ["embedding"] } });
     let value = client.search(&alias(profile_id), body).await?;
-    Ok(value
+    let mut hits: Vec<ImageHit> = value
         .pointer("/hits/hits")
         .and_then(Value::as_array)
         .map(|hits| {
@@ -241,5 +242,8 @@ pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Imag
                 })
                 .collect()
         })
-        .unwrap_or_default())
+        .unwrap_or_default();
+    let more = hits.len() > size;
+    hits.truncate(size);
+    Ok((hits, if more { json!(q.skip + size) } else { Value::Null }))
 }

@@ -134,6 +134,7 @@ export const automation: Messages["automation"] = {
     reasonsTitle: "Why it didn't write",
     reasonsHint: "Its own reason for each person the last time it thought it over. Never sent to anyone.",
     conversations: "What they wrote",
+    loadingConversations: "Loading conversations",
     conversationsHint: "What it writes on its own to the people it talks with stays in a separate conversation per person. What it writes to people who didn't give a name is grouped under Anonymous.",
     noConversations: "It hasn't written to anyone on its own yet.",
     panelHint: "When it's on, your digital clone thinks things over on its own at the interval you set and writes to the people it talked with in the last week when there's something it would say; otherwise it stays quiet.",

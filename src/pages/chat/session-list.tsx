@@ -1,7 +1,7 @@
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Cable, Hand, Loader2, Pencil, Trash2, UserRound } from "lucide-react";
 
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import type { ChatSession } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { sessionTitle } from "@/lib/use-connections";
@@ -138,6 +138,8 @@ const SessionItem = memo(function SessionItem({
 
 export function SessionList({
   sessions,
+  hasMore,
+  onMore,
   query,
   activeId,
   isRunning,
@@ -148,6 +150,8 @@ export function SessionList({
   onDelete,
 }: {
   sessions: ChatSession[];
+  hasMore: boolean;
+  onMore: () => void;
   query: string;
   activeId: string | null;
   isRunning: (id: string) => boolean;
@@ -158,18 +162,25 @@ export function SessionList({
   onDelete: (session: ChatSession) => void;
 }) {
   const P = t.chat.page;
-  const grouped = useMemo(() => {
-    const lang = locale();
-    const q = query.trim().toLocaleLowerCase(lang);
-    const filtered = q ? sessions.filter((s) => sessionTitle(s.title).toLocaleLowerCase(lang).includes(q) || (s.preview ?? "").toLocaleLowerCase(lang).includes(q) || (s.speaker ?? "").toLocaleLowerCase(lang).includes(q)) : sessions;
-    return groupSessions(filtered);
-  }, [sessions, query]);
+  const grouped = useMemo(() => groupSessions(sessions), [sessions]);
+  const box = useRef<HTMLDivElement | null>(null);
+  const sentinel = useRef<HTMLDivElement | null>(null);
+  const more = useRef(onMore);
+  more.current = onMore;
+
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !hasMore) return;
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && more.current(), { root: box.current, rootMargin: "240px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, sessions]);
 
   return (
-    <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 scrollbar-thin">
+    <div ref={box} className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 scrollbar-thin">
       {grouped.length === 0 ? (
         <Text variant="caption" className="px-2 py-6 text-center">
-          {sessions.length === 0 ? P.emptyList : P.noMatch}
+          {query.trim() ? P.noMatch : P.emptyList}
         </Text>
       ) : (
         <div className="space-y-4 pb-2">
@@ -183,6 +194,11 @@ export function SessionList({
               </ul>
             </section>
           ))}
+          {hasMore && (
+            <div ref={sentinel} className="flex justify-center py-2" role="status" aria-label={P.loadingChats}>
+              <Loader2 className="size-4 animate-spin text-muted-foreground" />
+            </div>
+          )}
         </div>
       )}
     </div>

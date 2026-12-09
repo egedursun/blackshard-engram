@@ -131,7 +131,7 @@ export const overview = {
     download: "Modelleri indir",
   },
   models: {
-    imageUnavailable: (detail: string) => `Görsel üretimi modelinin durumu alınamadı: ${detail}`,
+    imageUnavailable: (detail: string) => `Üretim modellerinin durumu alınamadı: ${detail}`,
     title: "Modeller",
     description: "Bu bilgisayarda çalışan yapay zekâ modelleri. Her biri bir kez indirilir; kayıtların bilgisayarından çıkmaz.",
     summary: (ready: number, total: number) => `${ready}/${total} hazır`,
@@ -145,6 +145,7 @@ export const overview = {
       face: { name: "Yüz klonu", models: "LAM" },
       body: { name: "Beden klonu", models: "SAM 3D Body · LaMa" },
       image: { name: "Görsel üretimi", models: "Z-Image-Turbo" },
+      music: { name: "Müzik üretimi", models: "ACE-Step 1.5" },
     },
     state: {
       ready: "Hazır",

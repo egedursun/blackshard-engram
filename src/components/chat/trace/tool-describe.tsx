@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, FolderInput, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
+import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, FolderInput, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Music, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
@@ -236,6 +236,8 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       return { icon: <MessageCircleQuestion className="size-3.5" />, title: running ? L.asking : failed ? L.askUnanswered : L.asked };
     case "stay_silent":
       return { icon: <MessageSquareOff className="size-3.5" />, title: L.keptSilent };
+    case "image_list":
+      return { icon: <ImageIcon className="size-3.5" />, title: running ? L.imageListing : done(L.imageListed, L.images(images.length)) };
     case "image_search":
       return { icon: <ImageIcon className="size-3.5" />, title: running ? L.imageSearching : done(L.imageSearched, L.images(images.length)) };
     case "image_view":
@@ -250,6 +252,8 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       return { icon: <Database className="size-3.5" />, title: running ? L.explaining : done(L.explained) };
     case "search_photos":
       return { icon: <ImageIcon className="size-3.5" />, title: running ? L.photoSearching : done(L.photoSearched, L.photos(photos.length)) };
+    case "list_photos":
+      return { icon: <ImageIcon className="size-3.5" />, title: running ? L.photoListing : done(L.photoListed, L.photos(photos.length)) };
     case "view_photos":
       return { icon: <Eye className="size-3.5" />, title: running ? L.photoViewing : done(L.photoViewed(photos.length)) };
     case "see_own_face":
@@ -274,6 +278,16 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       return { icon: <Brush className="size-3.5" />, title: running ? L.drawingSearching : done(L.drawingSearched) };
     case "drawing_view":
       return { icon: <Eye className="size-3.5" />, title: running ? L.drawingViewing : done(L.drawingViewed) };
+    case "compose":
+      return { icon: <Music className="size-3.5" />, title: running ? L.composing : failed ? L.failed(L.composing) : L.composed };
+    case "song_search":
+      return { icon: <Music className="size-3.5" />, title: running ? L.songSearching : done(L.songSearched) };
+    case "song_list":
+      return { icon: <Music className="size-3.5" />, title: running ? L.songListing : done(L.songListed) };
+    case "drawing_list":
+      return { icon: <Brush className="size-3.5" />, title: running ? L.drawingListing : done(L.drawingListed) };
+    case "song_open":
+      return { icon: <Music className="size-3.5" />, title: running ? L.songOpening : done(L.songOpened) };
     case "see_own_body": {
       const view = BODY_VIEWS.indexOf(String((block.input as { view?: unknown } | null)?.view ?? "front"));
       return { icon: <PersonStanding className="size-3.5" />, title: running ? L.bodyViewing : done(L.bodyViewed, view >= 0 ? t.body.directions[view] : null) };

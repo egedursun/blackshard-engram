@@ -13,6 +13,7 @@ use crate::state::AppState;
 pub const DRAW: &str = "draw";
 pub const SEARCH: &str = "drawing_search";
 pub const VIEW: &str = "drawing_view";
+pub const LIST: &str = "drawing_list";
 const NOTICE: &str = "A drawing you made by hand after your snapshot. It shows how you saw something, never a record that it happened.";
 
 fn schema(value: Value) -> Arc<JsonObject> {
@@ -53,10 +54,21 @@ pub fn tools() -> Vec<Tool> {
             "Finds drawings you made earlier, in any conversation, by what they show: give a short description, ideally in English. Returns their ids, titles, what they depict and when you drew them. These are your own drawings, never photographs of what happened.",
             schema(json!({ "type": "object", "properties": {
                 "query": { "type": "string", "description": "What the drawing shows." },
-                "limit": { "type": "integer", "description": "How many, 1 to 24. Default 8." }
+                "limit": { "type": "integer", "description": "How many, 1 to 24. Default 8." },
+                "offset": { "type": "integer", "description": crate::tools::pages::OFFSET }
             }, "required": ["query"] })),
         )
         .with_title(crate::t!("core.drawings.search_title"))
+        .with_annotations(annotations(true)),
+        Tool::new(
+            LIST,
+            "Lists the drawings you made, in any conversation, newest first, page by page: their ids, titles, what they depict, who you drew them for and when. Use it to see what you have drawn; use drawing_search to find one by what it shows. These are your own drawings, never photographs of what happened.",
+            schema(json!({ "type": "object", "properties": {
+                "limit": { "type": "integer", "description": "How many, 1 to 50. Default 24." },
+                "offset": { "type": "integer", "description": crate::tools::pages::OFFSET }
+            } })),
+        )
+        .with_title(crate::t!("core.drawings.list_title"))
         .with_annotations(annotations(true)),
         Tool::new(
             VIEW,
@@ -100,6 +112,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
         DRAW => draw(ctx, args).await,
         SEARCH => search(ctx, args).await,
         VIEW => view(ctx, args).await,
+        LIST => list(ctx, args).await,
         _ => fail(format!("Unknown tool {name}.")),
     }
 }
@@ -217,9 +230,10 @@ async fn search(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
         Err(_) => None,
     };
     let limit = args.get("limit").and_then(Value::as_u64).map(|n| n as usize).unwrap_or(8).clamp(1, 24);
-    match drawings::search(&client, &ctx.data.profile_id, &viewer, &DrawingQuery { vector, text: query, limit }).await {
-        Ok(hits) if hits.is_empty() && ctx.data.conn().ok().and_then(|c| drawings::count(&c).ok()) == Some(0) => fail("You haven't drawn anything yet."),
-        Ok(hits) => CallToolResult::success(vec![Content::text(NOTICE), Content::text(serde_json::to_string(&json!({ "query": query, "count": hits.len(), "drawings": hits })).unwrap_or_default())]),
+    let skip = crate::tools::pages::offset(args);
+    match drawings::search(&client, &ctx.data.profile_id, &viewer, &DrawingQuery { vector, text: query, limit, skip }).await {
+        Ok((hits, _)) if hits.is_empty() && ctx.data.conn().ok().and_then(|c| drawings::count(&c).ok()) == Some(0) => fail("You haven't drawn anything yet."),
+        Ok((hits, next)) => CallToolResult::success(vec![Content::text(NOTICE), Content::text(serde_json::to_string(&json!({ "query": query, "count": hits.len(), "drawings": hits, "next_offset": next })).unwrap_or_default())]),
         Err(e) => fail(e.to_string()),
     }
 }
@@ -258,4 +272,27 @@ async fn view(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
         content.push(Content::text(format!("Not found: {}", missing.join(", "))));
     }
     CallToolResult::success(content)
+}
+
+async fn list(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+    let listed = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| {
+        let viewer = ctx.caller.viewer(&conn).map_err(|e| e.to_string())?;
+        drawings::visible(&conn, &viewer).map_err(|e| e.to_string())
+    });
+    let drawn = match listed {
+        Ok(d) => d,
+        Err(e) => return fail(e),
+    };
+    if drawn.is_empty() {
+        return fail("You haven't drawn anything yet.");
+    }
+    let total = drawn.len();
+    let limit = args.get("limit").and_then(Value::as_u64).map(|n| n as usize).unwrap_or(24).clamp(1, 50);
+    let skip = crate::tools::pages::offset(args);
+    let (drawn, next) = crate::tools::pages::slice(drawn, skip, limit);
+    let items: Vec<Value> = drawn
+        .iter()
+        .map(|d| json!({ "drawing_id": d.id, "title": d.title, "depicts": d.depicts, "drawn_on": crate::chat::iso_day(d.created_at), "for": d.speaker, "reason": d.reason, "size": format!("{}x{}", d.width, d.height) }))
+        .collect();
+    CallToolResult::success(vec![Content::text(NOTICE), Content::text(serde_json::to_string(&json!({ "total": total, "count": items.len(), "drawings": items, "next_offset": next })).unwrap_or_default())])
 }

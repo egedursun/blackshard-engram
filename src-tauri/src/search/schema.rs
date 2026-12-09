@@ -17,7 +17,7 @@ pub fn text_index_prefix(profile_id: &str) -> String {
 }
 
 pub fn profile_of_index(index: &str) -> Option<&str> {
-    let rest = ["bs-text-", "bs-photos-", "bs-agentmem-", "bs-agentimg-", "bs-people-"].iter().find_map(|p| index.strip_prefix(p))?;
+    let rest = ["bs-text-", "bs-photos-", "bs-agentmem-", "bs-agentimg-", "bs-people-", "bs-drawings-", "bs-songs-"].iter().find_map(|p| index.strip_prefix(p))?;
     let (profile, version) = rest.split_once("-v")?;
     let number = version.split_once('-').map(|(n, _)| n).unwrap_or(version);
     number.parse::<u32>().ok().map(|_| profile)
@@ -188,6 +188,8 @@ mod tests {
             assert!(index.starts_with(&text_index_prefix(profile)));
             assert_eq!(profile_of_index(&index), Some(profile));
             assert_eq!(profile_of_index(&crate::search::photos::index(profile, lang)), Some(profile));
+            assert_eq!(profile_of_index(&crate::agent::drawings::index(profile, lang)), Some(profile));
+            assert_eq!(profile_of_index(&crate::agent::songs::index(profile, lang)), Some(profile));
             assert!(!t_in(lang, "ai.search.analysis.stemmer").is_empty());
         }
         assert_ne!(text_index(profile, Lang::Tr), text_index(profile, Lang::En));

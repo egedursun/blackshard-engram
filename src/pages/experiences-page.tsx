@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Captions, ClipboardPaste, FolderOpen, Loader2, RotateCcw, Waves } from "lucide-react";
+import { AlertTriangle, Captions, ClipboardPaste, FolderPlus, Loader2, RotateCcw, Waves } from "lucide-react";
 
 import { api, toBackendError, type Experience, type ModelStatus, type Photo, type Profile } from "@/lib/api";
 import type { ModelDownload } from "@/lib/use-model-download";
@@ -17,6 +17,7 @@ import { ExperienceView } from "@/components/experience/experience-view";
 import { FileImport, PasteImport } from "@/components/experience/import-panel";
 import { SplitPage } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tip";
 import { DateField } from "@/components/ui/date-field";
 import { Pagination } from "@/components/ui/pagination";
 import { ListToolbar } from "@/components/list-toolbar";
@@ -263,18 +264,21 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
       mainKey={session ? session.kind : `view-${selectedId}`}
       aside={
         <>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-            <Button onClick={() => void pick()} disabled={picking} variant={items.length === 0 ? "secondary" : "default"} className="justify-start">
-              {picking ? <Loader2 className="animate-spin" /> : <FolderOpen />} {t.experiences.page.import}
-            </Button>
-            <Button variant="outline" size="icon" onClick={openPaste} aria-label={t.experiences.page.pasteAria} title={t.experiences.page.pasteTitle}>
-              <ClipboardPaste />
-            </Button>
-          </div>
-          {pickError && items.length > 0 && <p className="text-[12px] text-destructive">{pickError}</p>}
-          {background && <ImportStatus session={background} />}
-
           <ListToolbar
+            action={
+              <>
+                <Tip content={t.experiences.page.import}>
+                  <Button size="icon" onClick={() => void pick()} disabled={picking} variant={items.length === 0 ? "secondary" : "default"} aria-label={t.experiences.page.import} className="shrink-0">
+                    {picking ? <Loader2 className="animate-spin" /> : <FolderPlus />}
+                  </Button>
+                </Tip>
+                <Tip content={t.experiences.page.pasteTitle}>
+                  <Button variant="outline" size="icon" onClick={openPaste} aria-label={t.experiences.page.pasteAria} className="shrink-0">
+                    <ClipboardPaste />
+                  </Button>
+                </Tip>
+              </>
+            }
             query={query}
             onQueryChange={(v) => patchView({ query: v })}
             placeholder={t.experiences.page.searchPlaceholder}
@@ -315,6 +319,8 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
             }
             onClear={filtersActive ? () => setView({ ...DEFAULT_VIEW, sort: view.sort }) : null}
           />
+          {pickError && items.length > 0 && <p className="text-[12px] text-destructive">{pickError}</p>}
+          {background && <ImportStatus session={background} />}
 
           <div ref={listRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
             {!loaded ? (

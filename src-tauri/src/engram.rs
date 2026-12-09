@@ -1039,6 +1039,10 @@ mod tests {
             fs::write(crate::profile_photo::path(&data), b"jpeg-bytes").unwrap();
             let meta = r#"{"width":800,"height":600,"crop":{"x":0.1,"y":0,"width":0.75,"height":1},"quality":null,"source":"upload","updatedAt":3}"#;
             crate::db::set_setting(&conn, "profile_photo", meta).unwrap();
+            let song = "cd".repeat(16);
+            fs::create_dir_all(crate::agent::songs::dir(&data)).unwrap();
+            fs::write(crate::agent::songs::dir(&data).join(format!("{song}.mp3")), b"mp3-bytes").unwrap();
+            crate::agent::songs::insert(&conn, &crate::agent::songs::NewSong { id: &song, session: None, speaker: None, source: "chat", reason: "request", title: "Eşikte", style: "rock", lyrics: Some("[Verse]\nSöz"), language: Some("tr"), voice: "own", about: None, bpm: Some(120), keyscale: None, timesignature: None, duration_ms: 1000, seed: 1, model: "m", revision: "r", file_name: &format!("{song}.mp3"), byte_size: 9, message_id: None }, 3).unwrap();
         }
         let file = dir.join("elif.blackshard");
         assert!(export(&state, &file, "yanlış-şifre-9", &|_| {}).is_err());
@@ -1062,6 +1066,9 @@ mod tests {
         assert_eq!(data.vault.get(&conn, "openrouter").unwrap().unwrap().as_str(), "sk-gizli");
         assert_eq!(fs::read(data.photos_dir.join(format!("{}.png", "ab".repeat(16)))).unwrap(), b"png-bytes");
         assert_eq!(fs::read(data.voice_dir.join("reference.wav")).unwrap().len(), CHUNK + 333);
+        let song = crate::agent::songs::get_any(&conn, &"cd".repeat(16)).unwrap().expect("the song travels with the engram");
+        assert_eq!((song.title.as_str(), song.lyrics.as_deref()), ("Eşikte", Some("[Verse]\nSöz")));
+        assert_eq!(fs::read(crate::agent::songs::file_path(&data, &song)).unwrap(), b"mp3-bytes");
         drop(conn);
         drop(data);
         state.sign_out().unwrap();

@@ -358,6 +358,7 @@ pub struct Query<'a> {
     pub to: Option<i64>,
     pub record: Option<&'a str>,
     pub limit: usize,
+    pub skip: usize,
     pub per_record: bool,
 }
 
@@ -400,6 +401,7 @@ pub struct Hit {
 pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Query<'_>) -> AppResult<(Vec<Hit>, usize)> {
     let mut body = json!({
         "size": q.limit.clamp(1, 50),
+        "from": q.skip,
         "track_total_hits": true,
         "query": {
             "bool": {

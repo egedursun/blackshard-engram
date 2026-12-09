@@ -37,6 +37,7 @@ pub struct Local(pub bool);
 pub const ARCHIVE_URI: &str = "blackshard://archive/";
 pub const ARTIFACT_URI: &str = "blackshard://artifact/";
 pub const DRAWING_URI: &str = "blackshard://drawing/";
+pub const SONG_URI: &str = "blackshard://song/";
 
 #[derive(Clone)]
 pub struct PersonaServer {
@@ -232,6 +233,10 @@ impl PersonaServer {
         for d in drawn.into_iter().filter(|d| crate::agent::drawings::sees(viewer, d)) {
             out.push(Resource::new(format!("{DRAWING_URI}{}", d.id), d.title.clone()).with_mime_type("image/png").with_size(d.byte_size as u64).with_description(format!("drawing made {}", crate::chat::iso_day(d.created_at))));
         }
+        let sung = if crate::tools::registry::songs_enabled(&s.data) { crate::agent::songs::all(&*s.data.conn().map_err(internal)?).map_err(internal)? } else { Vec::new() };
+        for song in sung.into_iter().filter(|song| crate::agent::songs::sees(viewer, song)) {
+            out.push(Resource::new(format!("{SONG_URI}{}", song.id), song.title.clone()).with_mime_type("audio/mpeg").with_size(song.byte_size as u64).with_description(format!("song composed {}", crate::chat::iso_day(song.created_at))));
+        }
         Ok(out)
     }
 
@@ -273,6 +278,15 @@ impl PersonaServer {
             let path = crate::agent::drawings::file_path(&s.data, &drawing);
             let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(path)).await.map_err(internal)?.map_err(internal)?;
             return Ok(Some(ResourceContents::blob(base64::engine::general_purpose::STANDARD.encode(bytes), uri).with_mime_type("image/png")));
+        }
+        if let Some(id) = uri.strip_prefix(SONG_URI) {
+            if !crate::tools::registry::songs_enabled(&s.data) {
+                return Ok(None);
+            }
+            let Some(song) = crate::agent::songs::get(&*s.data.conn().map_err(internal)?, viewer, id).map_err(internal)? else { return Ok(None) };
+            let path = crate::agent::songs::file_path(&s.data, &song);
+            let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(path)).await.map_err(internal)?.map_err(internal)?;
+            return Ok(Some(ResourceContents::blob(base64::engine::general_purpose::STANDARD.encode(bytes), uri).with_mime_type("audio/mpeg")));
         }
         Ok(None)
     }
@@ -347,6 +361,7 @@ impl PersonaServer {
             "photoIndex": crate::search::photos::alias(&s.data.profile_id),
             "peopleIndex": crate::tools::registry::people_entry(&s.data).is_none_or(|e| e.enabled).then(|| crate::search::people_index::alias(&s.data.profile_id)),
             "draws": crate::commands::generation::drawing_available(&s.data),
+            "composes": crate::commands::generation::composing_available(&s.data),
         })
     }
 }
@@ -431,7 +446,7 @@ impl ServerHandler for PersonaServer {
                 let waiting = crate::state::lock(&self.unclaimed).remove(id).unwrap_or_default();
                 if let Some(name) = cell.get() {
                     let conn = s.data.conn().map_err(internal)?;
-                    let drawn = crate::agent::drawings::claim(&conn, &waiting, &name).map_err(internal)?;
+                    let drawn = crate::agent::drawings::claim(&conn, &waiting, &name).map_err(internal)? + crate::agent::songs::claim(&conn, &waiting, &name).map_err(internal)?;
                     let sent = crate::agent::claim(&conn, &waiting, &name).map_err(internal)?;
                     drop(conn);
                     if drawn + sent > 0 {

@@ -11,7 +11,7 @@ import { usePersistentState } from "@/lib/use-persistent-state";
 import { useScrollMemory } from "@/lib/use-scroll-memory";
 import { EntryEditor } from "@/components/entry/entry-editor";
 import { entryDraftPrefix, useEntryDrafts } from "@/components/entry/drafts";
-import { DraftBadge } from "@/components/draft-badge";
+import { DraftDot } from "@/components/draft-badge";
 import { STATUS_STYLE } from "@/components/question-sidebar";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -230,18 +230,13 @@ export function MemoriesPage({
             </Button>
           </div>
 
-          <Button
-            variant={isNew ? "secondary" : "default"}
-            onClick={startNew}
-            disabled={busy || needsBirth}
-            aria-pressed={isNew}
-            className="relative w-full justify-center"
-          >
-            <Plus /> {t.memories.page.newMemory}
-            {pendingDraft && <DraftBadge label={t.questions.draft} className="absolute right-2.5" />}
-          </Button>
-
           <ListToolbar
+            action={
+              <Button variant={isNew ? "secondary" : "default"} onClick={startNew} disabled={busy || needsBirth} aria-pressed={isNew} aria-label={t.memories.page.newMemory} title={t.memories.page.newMemory} className="relative shrink-0">
+                <Plus /> {t.common.add}
+                {pendingDraft && <DraftDot label={t.questions.draft} />}
+              </Button>
+            }
             query={view.query}
             onQueryChange={(v) => patchView({ query: v })}
             placeholder={t.memories.page.searchPlaceholder}

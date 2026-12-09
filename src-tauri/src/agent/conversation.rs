@@ -77,7 +77,8 @@ pub fn tools() -> Vec<Tool> {
             schema(json!({ "type": "object", "properties": {
                 "from": { "type": "string", "description": "Only from this day on (YYYY-MM-DD)." },
                 "to": { "type": "string", "description": "Only up to this day (YYYY-MM-DD)." },
-                "limit": { "type": "integer", "description": "How many, 1 to 50. Default 20." }
+                "limit": { "type": "integer", "description": "How many, 1 to 50. Default 20." },
+                "offset": { "type": "integer", "description": crate::tools::pages::OFFSET }
             } })),
         )
         .with_title(crate::t!("core.conversation.tools.sent"))
@@ -189,9 +190,13 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
             };
             let day = |k: &str, end: bool| args.get(k).and_then(Value::as_str).and_then(crate::chat::day_bounds).map(|(a, b)| if end { b } else { a });
             let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20).clamp(1, 50) as usize;
-            match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| crate::agent::proactive::sent(&c, &viewer, day("from", false), day("to", true), limit).map_err(|e| e.to_string())) {
-                Ok(list) if list.is_empty() => CallToolResult::success(vec![Content::text("You haven't sent anyone a message on your own in this period.")]),
-                Ok(list) => CallToolResult::success(vec![Content::text(json!({ "count": list.len(), "messages": list }).to_string())]),
+            let skip = crate::tools::pages::offset(args);
+            match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| crate::agent::proactive::sent(&c, &viewer, day("from", false), day("to", true), skip + limit + 1).map_err(|e| e.to_string())) {
+                Ok(list) if list.len() <= skip => CallToolResult::success(vec![Content::text("You haven't sent anyone a message on your own in this period.")]),
+                Ok(list) => {
+                    let (page, next) = crate::tools::pages::slice(list, skip, limit);
+                    CallToolResult::success(vec![Content::text(json!({ "count": page.len(), "messages": page, "next_offset": next }).to_string())])
+                }
                 Err(e) => fail(e),
             }
         }

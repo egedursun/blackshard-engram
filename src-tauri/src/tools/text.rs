@@ -47,7 +47,7 @@ pub fn replace(text: &str, old: &str, new: &str) -> Result<Edit, EditError> {
             let first_line = line_at(&updated, *at);
             Ok(Edit { first_line, last_line: first_line + new.matches('\n').count(), text: updated })
         }
-        many => Err(EditError::Ambiguous { count: many.len(), lines: many.iter().take(20).map(|i| line_at(text, *i)).collect() }),
+        many => Err(EditError::Ambiguous { count: many.len(), lines: many.iter().map(|i| line_at(text, *i)).collect() }),
     }
 }
 

@@ -1128,6 +1128,46 @@ const MIGRATIONS: &[(i64, &str)] = &[
     CREATE INDEX idx_agent_triggers_next ON agent_triggers(enabled, next_run_at);
     ",
 ),
+(
+    39,
+    "
+    CREATE TABLE songs (
+        id            TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        session_id    TEXT    REFERENCES chat_sessions(id) ON DELETE SET NULL,
+        speaker       TEXT,
+        speaker_key   TEXT,
+        source        TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp')),
+        reason        TEXT    NOT NULL CHECK (reason IN ('request', 'proactive')),
+        title         TEXT    NOT NULL CHECK (length(title) >= 1),
+        style         TEXT    NOT NULL CHECK (length(style) >= 1),
+        lyrics        TEXT,
+        language      TEXT,
+        voice         TEXT    NOT NULL CHECK (voice IN ('own', 'other', 'none')),
+        about         TEXT,
+        bpm           INTEGER CHECK (bpm IS NULL OR bpm > 0),
+        keyscale      TEXT,
+        timesignature TEXT,
+        duration_ms   INTEGER NOT NULL CHECK (duration_ms > 0),
+        seed          INTEGER NOT NULL CHECK (seed >= 0),
+        model         TEXT    NOT NULL,
+        revision      TEXT    NOT NULL,
+        file_name     TEXT    NOT NULL UNIQUE,
+        byte_size     INTEGER NOT NULL DEFAULT 0 CHECK (byte_size >= 0),
+        message_id    TEXT,
+        created_at    INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL)),
+        CHECK ((voice = 'none') = (lyrics IS NULL))
+    );
+    CREATE INDEX idx_songs_created ON songs(created_at);
+    CREATE INDEX idx_songs_session ON songs(session_id);
+    CREATE TABLE song_index_state (
+        record_key    TEXT    PRIMARY KEY NOT NULL CHECK (length(record_key) BETWEEN 3 AND 64),
+        content_hash  TEXT    NOT NULL CHECK (length(content_hash) = 64),
+        chunk_count   INTEGER NOT NULL CHECK (chunk_count >= 1),
+        indexed_at    INTEGER NOT NULL
+    );
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
@@ -1675,6 +1715,7 @@ pub enum IndexState {
     Agent,
     People,
     Drawings,
+    Songs,
 }
 
 impl IndexState {
@@ -1684,6 +1725,7 @@ impl IndexState {
             IndexState::Agent => "agent_index_state",
             IndexState::People => "people_index_state",
             IndexState::Drawings => "drawing_index_state",
+            IndexState::Songs => "song_index_state",
         }
     }
 
@@ -1692,6 +1734,7 @@ impl IndexState {
             IndexState::Engram => "photo:%",
             IndexState::Agent | IndexState::People => "image:%",
             IndexState::Drawings => "drawing:%",
+            IndexState::Songs => "song:%",
         }
     }
 }

@@ -97,6 +97,10 @@ fn active_clone(tenant: &UserData) -> AppResult<Option<voice::CloneRow>> {
     Ok(row.filter(|_| reference_path(tenant).is_file()))
 }
 
+pub(crate) fn own_voice(tenant: &UserData) -> Option<PathBuf> {
+    active_clone(tenant).ok().flatten().map(|_| reference_path(tenant))
+}
+
 fn replace_reference(tenant: &UserData, write: impl FnOnce(&Path) -> AppResult<()>, row: voice::CloneRow) -> AppResult<VoiceCloneDto> {
     let final_path = reference_path(tenant);
     let tmp_path = tenant.voice_dir.join("reference.wav.tmp");

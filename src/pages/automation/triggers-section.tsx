@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlarmClock, CalendarClock, Check, CircleMinus, FolderSearch, Loader2, MessageSquare, Pencil, Plus, Radar, Trash2, Webhook, X, Zap } from "lucide-react";
 
 import { locale, t } from "@/i18n";
@@ -70,15 +70,54 @@ function KindIcon({ trigger, size = "md" }: { trigger: AgentTrigger; size?: "md"
   );
 }
 
+const RUN_PAGE = 30;
+
 function Runs({ trigger, onOpenChat }: { trigger: AgentTrigger; onOpenChat: (id: string) => void }) {
   const L = t.automation.triggers;
   const [runs, setRuns] = useState<TriggerRun[] | null>(null);
+  const [next, setNext] = useState<number | null>(null);
   const loading = useAction();
   const { run } = loading;
+  const loaded = useRef(0);
+  const busy = useRef(false);
+  const box = useRef<HTMLOListElement | null>(null);
+  const sentinel = useRef<HTMLLIElement | null>(null);
   const load = useCallback(() => {
-    void run(() => api.triggerRuns(trigger.id).then(setRuns));
+    void run(() =>
+      api.triggerRuns(trigger.id, 0, Math.max(RUN_PAGE, loaded.current)).then((page) => {
+        loaded.current = page.items.length;
+        setRuns(page.items);
+        setNext(page.nextOffset);
+      }),
+    );
   }, [trigger.id, run]);
+  useEffect(() => {
+    loaded.current = 0;
+  }, [trigger.id]);
   useEffect(() => load(), [load, trigger.runs, trigger.lastStatus]);
+  const more = useCallback(() => {
+    if (busy.current || next === null) return;
+    busy.current = true;
+    void run(() =>
+      api.triggerRuns(trigger.id, next, RUN_PAGE).then((page) => {
+        setRuns((old) => {
+          const merged = [...(old ?? []), ...page.items.filter((r) => !(old ?? []).some((o) => o.id === r.id))];
+          loaded.current = merged.length;
+          return merged;
+        });
+        setNext(page.nextOffset);
+      }),
+    ).finally(() => {
+      busy.current = false;
+    });
+  }, [trigger.id, next, run]);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || next === null) return;
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && more(), { root: box.current, rootMargin: "160px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [more, next, runs]);
   if (loading.error) return <InlineError message={loading.error} onRetry={load} className="py-2" />;
   if (runs === null)
     return (
@@ -88,7 +127,7 @@ function Runs({ trigger, onOpenChat }: { trigger: AgentTrigger; onOpenChat: (id:
     );
   if (runs.length === 0) return <p className="text-[12.5px] text-muted-foreground">{L.noRuns}</p>;
   return (
-    <ol className="max-h-80 divide-y divide-border/40 overflow-y-auto rounded-xl bg-background/40 ring-1 ring-inset ring-border/50 scrollbar-thin">
+    <ol ref={box} className="max-h-80 divide-y divide-border/40 overflow-y-auto rounded-xl bg-background/40 ring-1 ring-inset ring-border/50 scrollbar-thin">
       {runs.map((run) => {
         const Icon = RUN_ICON[run.status];
         const took = run.finishedAt && run.status !== "skipped" ? formatTotalDuration(run.finishedAt - run.startedAt) : null;
@@ -118,6 +157,11 @@ function Runs({ trigger, onOpenChat }: { trigger: AgentTrigger; onOpenChat: (id:
           </li>
         );
       })}
+      {next !== null && (
+        <li ref={sentinel} className="flex justify-center py-2.5" role="status" aria-label={t.common.loading}>
+          <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+        </li>
+      )}
     </ol>
   );
 }

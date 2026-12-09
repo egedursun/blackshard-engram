@@ -63,8 +63,11 @@ Messages are translated into the active language on the Rust side. The client tu
 | `body://progress` | `BodyJobProgress` | A body clone job advanced. |
 | `image://install-progress` | `ImageInstallProgress` | The drawing model is downloading or the image engine is installing. |
 | `image://progress` | `DrawProgress` | A drawing is being made: the engine loading, the steps of the drawing and saving it. |
-| `generation://changed` | `GenerationStatus` | Image generation was turned on or off, installed or removed. |
+| `generation://changed` | `GenerationStatus` | Image or music generation was turned on or off, installed or removed. |
 | `drawing://changed` | `DrawingChange` | A drawing was made or deleted. |
+| `music://install-progress` | `MusicInstallProgress` | The music model is downloading or the music engine is installing. |
+| `music://progress` | `ComposeProgress` | A song is being composed: the engine loading, planning, singing, mixing and saving. |
+| `song://changed` | `DrawingChange` | A song was composed or deleted. |
 | `made-file://changed` | none | The clone created, moved or edited a file in its workspace, or one was removed from the list. |
 | `account://signed-in` | `Profile` | Development builds only: the app signed in by itself from `src-tauri/.dev-signin.json`. |
 | `anecdote://progress` | `{ memoryId, percent }` | An anecdote's recording is being transcribed. |

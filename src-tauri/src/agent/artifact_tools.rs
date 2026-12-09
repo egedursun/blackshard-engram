@@ -82,7 +82,8 @@ pub fn tools() -> Vec<Tool> {
                 "query": { "type": "string", "description": "Optional: two to four keywords." },
                 "from": { "type": "string", "description": "Only pieces changed on or after this day (YYYY-MM-DD)." },
                 "to": { "type": "string", "description": "Only pieces changed on or before this day (YYYY-MM-DD)." },
-                "limit": { "type": "integer", "description": "How many, 1 to 30. Default 10." }
+                "limit": { "type": "integer", "description": "How many, 1 to 30. Default 10." },
+                "offset": { "type": "integer", "description": crate::tools::pages::OFFSET }
             } })),
         )
         .with_title(crate::t!("core.artifacts.tools.list"))
@@ -246,11 +247,12 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                 Err(e) => return fail(e),
             };
             let limit = number(args, "limit").unwrap_or(10).clamp(1, 30);
+            let skip = crate::tools::pages::offset(args);
             match text_arg(args, "query") {
                 None => {
-                    let listed = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| artifacts::list(&conn, Some(&viewer), &artifacts::Filter { from, to, limit: Some(limit), ..Default::default() }).map_err(|e| e.to_string()));
+                    let listed = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| artifacts::list(&conn, Some(&viewer), &artifacts::Filter { from, to, limit: Some(limit), offset: skip, ..Default::default() }).map_err(|e| e.to_string()));
                     match listed {
-                        Ok((items, total)) => ok(json!({ "total": total, "artifacts": items.iter().map(summary).collect::<Vec<_>>() })),
+                        Ok((items, total)) => ok(json!({ "total": total, "artifacts": items.iter().map(summary).collect::<Vec<_>>(), "next_offset": crate::tools::pages::next(skip, items.len(), total) })),
                         Err(e) => fail(e),
                     }
                 }
@@ -260,15 +262,16 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                         return fail(e.to_string());
                     }
                     let Some(client) = search.client() else { return fail("Search is starting; try again in a few seconds.") };
-                    let q = index::Query { text: query, kinds: &[Kind::Artifact], from, to, record: None, limit, per_record: false };
-                    let hits = match index::search(&client, &ctx.data.profile_id, &viewer, &q).await {
-                        Ok((hits, _)) => hits,
+                    let q = index::Query { text: query, kinds: &[Kind::Artifact], from, to, record: None, limit, skip, per_record: false };
+                    let (hits, total) = match index::search(&client, &ctx.data.profile_id, &viewer, &q).await {
+                        Ok(found) => found,
                         Err(e) => return fail(e.to_string()),
                     };
                     let conn = match ctx.data.conn() {
                         Ok(c) => c,
                         Err(e) => return fail(e.to_string()),
                     };
+                    let hits_seen = hits.len();
                     let results: Vec<Value> = hits
                         .into_iter()
                         .filter_map(|h| {
@@ -279,7 +282,8 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                         })
                         .collect();
                     let hint = if results.is_empty() { "Nothing matched. Try other keywords, or list without a query." } else { "Read around a passage with artifact_view and the line number." };
-                    ok(json!({ "query": query, "results": results, "hint": hint }))
+                    let next = crate::tools::pages::next(skip, hits_seen, total);
+                    ok(json!({ "query": query, "matches": total, "results": results, "next_offset": next, "hint": hint }))
                 }
             }
         }

@@ -233,6 +233,8 @@ export function OverviewPage({
         bodyTask={bodyInstall}
         image={generation.status?.image ?? null}
         imageTask={generation.imageTask}
+        music={generation.status?.music ?? null}
+        musicTask={generation.musicTask}
         imageError={generation.error}
         onRetryImage={generation.reload}
         onOpenGeneration={() => {

@@ -21,6 +21,7 @@ mod tts_engine;
 mod face;
 mod body;
 mod imagegen;
+mod musicgen;
 mod pyengine;
 mod search;
 mod fetch;
@@ -109,6 +110,9 @@ pub fn run() {
             commands::generation::generation_image_install,
             commands::generation::generation_image_set,
             commands::generation::generation_image_remove,
+            commands::generation::generation_music_install,
+            commands::generation::generation_music_set,
+            commands::generation::generation_music_remove,
             commands::body::body_photos,
             commands::body::save_body_photo,
             commands::body::delete_body_photo,
@@ -205,6 +209,9 @@ pub fn run() {
             commands::chat::chat_settings_set,
             commands::chat::chat_list_sessions,
             commands::chat::chat_running,
+            commands::chat::chat_sessions_page,
+            commands::chat::chat_get_session,
+            commands::chat::chat_empty_session,
             commands::chat::chat_create_session,
             commands::chat::chat_rename_session,
             commands::chat::chat_delete_session,
@@ -233,6 +240,7 @@ pub fn run() {
             commands::data::agent_memory_edit,
             commands::data::agent_memory_remove,
             commands::automation::proactive_get,
+            commands::automation::proactive_conversations,
             commands::automation::proactive_save,
             commands::automation::proactive_run,
             commands::tools::chat_questions,
@@ -272,6 +280,7 @@ pub fn run() {
             commands::archive::archive_save_copy,
             commands::archive::archive_reveal,
             commands::archive::archive_drawing_delete,
+            commands::archive::archive_song_delete,
             commands::archive::archive_file_forget,
             commands::archive::archive_entries,
             commands::archive::archive_entry_text,
@@ -354,6 +363,8 @@ pub fn run() {
                     state.voice_engine.shutdown();
                     state.face_engine.shutdown();
                     state.body_engine.shutdown();
+                    state.image_engine.shutdown();
+                    state.music_engine.shutdown();
                     state.engrave.stop();
                     state.chat.stop_all();
                     state.chat.claude_login.cancel();

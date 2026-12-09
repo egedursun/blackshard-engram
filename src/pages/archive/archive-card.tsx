@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import { AlertTriangle, AudioLines, Brush, Code2, File, FileText, Film, FolderClosed, ImageOff, LayoutTemplate, Loader2, Package, PenLine, Presentation, Shapes, Sheet, type LucideIcon } from "lucide-react";
+import { AlertTriangle, AudioLines, Brush, Code2, File, FileText, Film, FolderClosed, ImageOff, LayoutTemplate, Loader2, Music, Package, PenLine, Presentation, Shapes, Sheet, type LucideIcon } from "lucide-react";
 
 import { fileUrl, type ArchiveItem } from "@/lib/api";
 import { formatBytes, formatClock, formatInteger, formatRelative } from "@/lib/format";
@@ -8,7 +8,7 @@ import { svgUrl } from "@/components/chat/artifacts/artifact-body";
 import { IconFill, ImageFill, TileCard, TileFrame, TileStatus, TileText, VideoFill } from "@/components/tile-card";
 
 const SENT_ICONS: Record<string, LucideIcon> = { document: FileText, image: ImageOff, audio: AudioLines, video: Film, package: Package, file: File, folder: FolderClosed };
-const MADE_ICONS: Record<string, LucideIcon> = { document: PenLine, code: Code2, html: LayoutTemplate, svg: Shapes, slides: Presentation, sheet: Sheet, drawing: Brush };
+const MADE_ICONS: Record<string, LucideIcon> = { document: PenLine, code: Code2, html: LayoutTemplate, svg: Shapes, slides: Presentation, sheet: Sheet, drawing: Brush, song: Music };
 
 export function isFile(item: ArchiveItem): boolean {
   return item.side === "sent" || item.written;
@@ -43,7 +43,7 @@ export function extensionOf(name: string): string | null {
 
 function badge(item: ArchiveItem): string | null {
   const C = t.archive.card;
-  if (item.durationMs !== null && (item.kind === "audio" || item.kind === "video")) return formatClock(item.durationMs);
+  if (item.durationMs !== null && (item.kind === "audio" || item.kind === "video" || item.kind === "song")) return formatClock(item.durationMs);
   if (item.kind === "drawing") return item.reason === "proactive" ? C.proactive : null;
   if (item.missing) return C.missing;
   if (item.side === "made" && !item.written) return item.kind === "code" && item.language ? item.language : item.lines ? C.lines(formatInteger(item.lines)) : null;
@@ -67,7 +67,7 @@ function Tile({ item }: { item: ArchiveItem }) {
         <img src={svgUrl(item.svg)} alt="" loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
       </span>
     );
-  else fill = <IconFill icon={Icon} tone={item.kind === "audio" ? "audio" : item.side === "made" ? "made" : "sent"} />;
+  else fill = <IconFill icon={Icon} tone={item.kind === "audio" || item.kind === "song" ? "audio" : item.side === "made" ? "made" : "sent"} />;
 
   const status =
     item.heard === "pending" ? (
@@ -93,8 +93,8 @@ function Tile({ item }: { item: ArchiveItem }) {
 
 export const ArchiveCard = memo(function ArchiveCard({ item, onOpen }: { item: ArchiveItem; onOpen: (item: ArchiveItem) => void }) {
   const C = t.archive.card;
-  const said = item.heard === "ready" ? (item.excerpt ?? C.noSpeech) : null;
-  const size = item.kind === "folder" || item.missing ? null : isFile(item) || item.kind === "drawing" ? formatBytes(item.bytes) : item.version && item.version > 1 ? C.version(item.version) : null;
+  const said = item.heard === "ready" ? (item.excerpt ?? C.noSpeech) : item.kind === "song" ? item.excerpt : null;
+  const size = item.kind === "folder" || item.missing ? null : isFile(item) || item.kind === "drawing" || item.kind === "song" ? formatBytes(item.bytes) : item.version && item.version > 1 ? C.version(item.version) : null;
   return (
     <TileCard
       label={C.open(item.title)}

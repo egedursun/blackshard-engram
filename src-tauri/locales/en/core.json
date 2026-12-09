@@ -553,7 +553,8 @@
     "agents_name": "Helpers",
     "conversation_name": "Conversation",
     "audio_name": "Audio and video",
-    "drawings_name": "Drawings"
+    "drawings_name": "Drawings",
+    "songs_name": "Songs"
   },
   "remote": {
     "credentials_unreadable": "The saved sign-in couldn't be read. Sign in again.",
@@ -589,7 +590,8 @@
     "read_title": "Read document",
     "image_search_title": "Search images",
     "image_view_title": "Look at images",
-    "file_send_title": "Give a file"
+    "file_send_title": "Give a file",
+    "image_list_title": "List images"
   },
   "web": {
     "search_title": "Search the web",
@@ -949,9 +951,39 @@
     "not_installed": "Image generation isn't installed. You can turn it on in the Generation tab of the chat settings.",
     "disabled": "Image generation is off. You can turn it on in the Generation tab of the chat settings."
   },
+  "music": {
+    "app_dir_missing": "The app folder couldn't be found.",
+    "installer_missing": "The music engine installer is missing from this installation. Try reinstalling the app.",
+    "installer_start_failed": "The music engine installer couldn't start: {error}",
+    "components_failed": "The music engine components couldn't be installed. Check your internet connection and try again.\n{tail}",
+    "cancelled": "Cancelled.",
+    "stopped": "The music engine stopped unexpectedly.",
+    "start_failed": "The music engine couldn't start.",
+    "start_failed_detail": "The music engine couldn't start: {error}",
+    "stdin_failed": "The music engine's input couldn't be opened.",
+    "stdout_failed": "The music engine's output couldn't be opened.",
+    "busy": "Another song is being composed right now; wait for it to finish.",
+    "request_failed": "The request couldn't be sent to the music engine.",
+    "unsupported": "Music generation isn't supported on Intel Macs; it needs an Apple Silicon Mac, Windows or Linux.",
+    "engine_missing": "The music engine is missing from this installation.",
+    "download_unverified": "A downloaded music model file couldn't be verified. Try again.",
+    "engine_error": "The music engine failed: {detail}",
+    "unknown_error": "unknown error",
+    "memory": "There isn't enough memory to compose. Close other apps and try again.",
+    "bad_request": "The song request isn't valid: {detail}",
+    "not_installed": "Music generation isn't installed. You can turn it on in the Generation tab of the chat settings.",
+    "disabled": "Music generation is off. You can turn it on in the Generation tab of the chat settings."
+  },
   "drawings": {
     "draw_title": "Draw",
     "search_title": "Search drawings",
-    "view_title": "Look at drawings"
+    "view_title": "Look at drawings",
+    "list_title": "List drawings"
+  },
+  "songs": {
+    "compose_title": "Compose",
+    "search_title": "Search songs",
+    "open_title": "Open songs",
+    "list_title": "List songs"
   }
 }

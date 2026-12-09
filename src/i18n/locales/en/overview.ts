@@ -134,7 +134,7 @@ export const overview: Messages["overview"] = {
     download: "Download models",
   },
   models: {
-    imageUnavailable: (detail: string) => `Couldn't get the image generation model's status: ${detail}`,
+    imageUnavailable: (detail: string) => `Couldn't get the generation models' status: ${detail}`,
     title: "Models",
     description: "The AI models that run on this computer. Each is downloaded once, and your records never leave your computer.",
     summary: (ready: number, total: number) => `${ready}/${total} ready`,
@@ -148,6 +148,7 @@ export const overview: Messages["overview"] = {
       face: { name: "Face clone", models: "LAM" },
       body: { name: "Body clone", models: "SAM 3D Body · LaMa" },
       image: { name: "Image generation", models: "Z-Image-Turbo" },
+      music: { name: "Music generation", models: "ACE-Step 1.5" },
     },
     state: {
       ready: "Ready",

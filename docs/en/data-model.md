@@ -23,7 +23,7 @@ com.blackshard.desktop/
 │       ├── face/              Face clone package and facial animation tracks (face/expressions)
 │       ├── body/              Body clone: the eight original photos (body/photos) and the rigged model (body/model)
 │       ├── profile/           Profile photo (profile/photo.jpg)
-│       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), every drawing as a PNG (chat/drawings), attachments not sent yet (chat/staging) and the subscription providers' working folders
+│       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), every drawing as a PNG (chat/drawings), every song as an MP3 (chat/songs), attachments not sent yet (chat/staging) and the subscription providers' working folders
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition
@@ -114,6 +114,8 @@ What the clone has lived since its identity snapshot, kept apart from the engram
 | `agent_made_files` | One row per file or folder the clone created in its workspace folder: with `file_create`, with a shell command (a new folder is one row) or by exporting an artifact (`how` is `file`, `shell` or `export`). `path` follows the file when the clone moves it; editing an existing file only updates `updated_at` of a file it made, and files elsewhere are never added. `session_id` (cleared when the chat is deleted), `speaker` and `source` (`chat`, `api` or `mcp`). Removing a row from the list leaves the file alone. |
 | `drawing_ai` | The SigLIP 2 vector of each drawing (same columns as `agent_image_ai`). |
 | `drawing_index_state` | What is already in the drawings index. |
+| `songs` | One row per song the clone composed: `title`, the English `style`, `lyrics` (empty for an instrumental), `language`, `voice` (`own` when the clone sang it itself, `other`, or `none` for an instrumental), `about`, `bpm`, `keyscale`, `timesignature`, `duration_ms`, `seed`, `model` and `revision`, `reason` (`request` or `proactive`), `file_name` in `chat/songs`, `byte_size`, `session_id` and `message_id`, `speaker` and `speaker_key`, and `source` (`chat`, `api` or `mcp`). |
+| `song_index_state` | What is already in the songs index. |
 | `artifact_versions` | Every version of every artifact: its zstd-compressed `content`, the operation that made it (`create`, `rewrite`, `replace`, `insert`, `edit` by the person, `restore`) and the assistant `message_id` that wrote it, used to take a regenerated reply's versions back. |
 
 A record tied to a person is visible only when the clone is talking with that person; anonymous records are visible to everyone. Deleting a chat deletes its summary, documents and images; the memories the clone saved in it and the artifacts it wrote stay.
@@ -155,6 +157,7 @@ Each user has five OpenSearch indices, reached through aliases so they can be re
 | Agent memory | `bs-agentmem-<user-id>-v<schema>-<language>`, alias `bs-agentmem-<user-id>` | Conversation summaries, saved memories, documents and artifacts, split into chunks of about 500 tokens. |
 | Agent images | `bs-agentimg-<user-id>-v<schema>-<language>`, alias `bs-agentimg-<user-id>` | One document per chat image with its caption and a SigLIP 2 image vector. |
 | Drawings | `bs-drawings-<user-id>-v<schema>-<language>`, alias `bs-drawings-<user-id>` | One document per drawing the clone made with its title, what it depicts, its prompt and a SigLIP 2 image vector. Kept apart from the engram and from images people sent. |
+| Songs | `bs-songs-<user-id>-v<schema>-<language>`, alias `bs-songs-<user-id>` | One document per song the clone composed with its title, what it is about, its lyrics, its style and whose voice it was. Kept apart from the engram and from recordings people sent. |
 
 **Text fields:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (with `content.exact` and `content.prefix` sub-fields), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
 

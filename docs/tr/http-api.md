@@ -118,6 +118,12 @@ Görsel üretimi açıksa (Sohbet ayarları → Üretim) ve ikiz cevap verirken 
 
 Bağlantı bu sunucudaki [`GET /v1/files/{id}.png`](#get-v1filesidpng) uç noktasını, isteğin gönderildiği adresle gösterir: `Host` başlığı ya da BlackShard'ın önündeki bir vekil sunucu koyuyorsa `X-Forwarded-Host` ve `X-Forwarded-Proto`. İkiz bu bağlantıları kendisi yazmaz; sunucu cevaptan sonra ekler, bu yüzden her zaman gerçek dosyaları gösterirler.
 
+Müzik üretimi açıksa ve ikiz cevap verirken beste yaparsa, her şarkı için MP3 bağlantısını içeren bir satır eklenir:
+
+```markdown
+**Şarkının adı**: [MP3](http://127.0.0.1:7731/v1/files/<id>.mp3?sig=<imza>)
+```
+
 İkizin cevap verirken yazdığı ya da değiştirdiği her parça (bir mektup, bir program, bir sunum, bir tablo…) için, dışa aktarılabildiği her biçimde bir indirme bağlantısı içeren bir satır eklenir:
 
 ```markdown
@@ -132,6 +138,10 @@ Bağlantı bu sunucudaki [`GET /v1/files/{id}.png`](#get-v1filesidpng) uç nokta
 - **Bir anahtarla** (`Authorization: Bearer …`), `sig` olmadan. Çizim anahtarın kişisine görünür olmalıdır: onun için çizilmiş ya da kimseye bağlı olmayan bir çizim. Değilse cevap `404`'tür. İkisi de yoksa istek `401` ile reddedilir.
 
 Bağlantıya sahip olan herkes, sunucu açıkken o çizimi açabilir; bu yüzden bağlantıyı yalnızca resmi paylaşacağın yerlerde paylaş.
+
+### `GET /v1/files/{id}.mp3`
+
+İkizin bestelediği bir şarkıyı `audio/mpeg` olarak döndürür. Bir çizimle aynı iki şekilde açılır: bağlantıdaki `sig` ile (yalnızca o şarkı için imzalıdır; bir çizimin imzası şarkı açmaz) ya da kişisi onu duyabilen bir anahtarla. Bağlantıya sahip olan herkes, sunucu açıkken o şarkıyı çalabilir.
 
 ### `GET /v1/files/{id}.{biçim}`
 
@@ -169,7 +179,7 @@ Bağlantıya sahip olan herkes, sunucu açıkken o çizimi açabilir; bu yüzden
 | Araç | `become_persona` | Tam kimlik ve kişinin ağzından konuşmanın kuralları: uygulamadaki sohbetin kullandığı sistem promptunun kimlik kartı dahil aynısı. Yalnızca okur. |
 | Araç | `read_instructions` | Yalnızca *kişiyi anlatır* modunda: sunucu talimatlarının kimlik kartı dahil tamamı. Yalnızca okur. |
 | Araçlar | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Yazılı hafızada (cevaplar, anılar, yazılar, yaşantılar) ve Kişiler izni açıkken kişiler dizininde (kişiler ve anekdotlar) arar. Yalnızca kişinin kendi dizinlerinde çalışır. |
-| Araçlar | `search_photos`, `view_photos` | Fotoğrafları gösterdikleri şeye göre bulur ve onlara bakar. |
+| Araçlar | `search_photos`, `list_photos`, `view_photos` | Fotoğrafları gösterdikleri şeye göre bulur, çekildikleri sırayla gezer ve onlara bakar. |
 | Araç | `see_own_face` | Kişinin kendi yüzüne bakar: yüzünün yapıldığı fotoğraf ve profil fotoğrafı. |
 | Araç | `see_own_body` | Kişinin bütün bedenine sekiz yönden birinden bakar (`view`: `front`, `front_right`, `right`, `back_right`, `back`, `back_left`, `left`, `front_left`; varsayılan `front`): beden klonunun yapıldığı sekiz fotoğraftan biri, girdiği boy ve kiloyla birlikte. |
 | Araç | `find_people` | Kişinin hayatındaki insanları ad, takma ad, yakınlık, iş yeri, telefon numarası ya da e-postayla bulur; her eşleşme onu ayırt eden bilgilerle gelir (yakınlık, iş, açıklama, önemli günler, iletişim bilgileri, kayıtlı konuşmalar, anekdotlar, fotoğraflar). |
@@ -177,16 +187,20 @@ Bağlantıya sahip olan herkes, sunucu açıkken o çizimi açabilir; bu yüzden
 | Araçlar | `memory_search`, `memory_list`, `memory_read` | İkizin engram'dan sonraki ajan hafızasını okur: konuşmalarının özetleri ve kaydettiği anılar. |
 | Araçlar | `memory_store`, `memory_update`, `memory_delete` | Ajan hafızasına anı kaydeder, yeniden yazar ve unutur. Konuşma özetleri ve engram değiştirilemez. |
 | Araç | `speaker_set` | Bu anahtarı kimin kullandığını kaydeder; ikizin o kişiye bağlı anıları görünür olur, yenileri ona ait olur. Kişiler izni açıkken sonuç, kişinin hayatında bu ada sahip insanları da listeler. Ad anahtarla birlikte saklanır, Sohbet ayarları → API ve MCP bölümünde anahtarın kartında görünür ve oradan kaldırılabilir; anahtar iptal edilince unutulur. Aynı ad, o anahtarla gelen ve `user` alanı olmayan API isteklerinde de geçerlidir. |
-| Araçlar | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_view` | İnsanların konuşmalarda ikize gösterdiği belgeleri ve görselleri okur. |
+| Araçlar | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_list`, `image_view` | İnsanların konuşmalarda ikize gösterdiği belgeleri ve görselleri okur. |
 | Araç | `file_send` | İkize, sohbetine ek ekler gibi bir dosya verir: bu bilgisayardaki bir dosya için `path` (yalnızca bağlantı bu bilgisayardan geliyorsa) ya da `name` ile birlikte `data` (base64), isteğe bağlı `mime`. Dosya sohbet ekiyle aynı adımlardan geçer: arşivde ve ajan hafızasında anahtarın kişisine bağlı olarak saklanır, belgenin metni çıkarılır, ses kaydı ya da video dinlenir, paketin içindeki dosya adları okunur. Sonuç dosyada ne olduğudur: belgenin metni (ya da başı ve gerisini okumak için kimlikler), görselin kendisi, söylenenler ya da içindeki dosyalar. |
 | Araç | `draw` | Yalnızca görsel üretimi açıkken: ikiz elle bir resim çizer (İngilizce `prompt`, `title`, `orientation`: `landscape` 1280×720, `portrait` 720×1280 ya da `square` 1024×1024, isteğe bağlı `depicts`). Sonuç, kimliğiyle birlikte görsel olarak çizimin kendisidir; çizim arşivde de saklanır. |
-| Araçlar | `drawing_search`, `drawing_view` | İkizin önceki çizimlerini gösterdikleri şeye göre bulur ve tarifleriyle birlikte onlara yeniden bakar. |
+| Araçlar | `drawing_list`, `drawing_search`, `drawing_view` | İkizin yaptığı bütün çizimleri en yeniden eskiye listeler, birini gösterdiği şeye göre bulur ve tarifiyle birlikte ona yeniden bakar. |
+| Araç | `compose` | Yalnızca müzik üretimi açıkken: ikiz bir şarkı besteler ve kaydeder (`title`, İngilizce `style`, bölüm etiketli `lyrics` ya da `instrumental`, `own_voice`, isteğe bağlı `language`, `duration`, `bpm`, `key`, `time_signature` ve `about`). Kendisi söylüyorsa ve bir ses klonu kaydedilmişse, o kayıt şarkıcının tınısını verir. Sonuç şarkının kimliği, uzunluğu, temposu, tonu ve ölçüsüdür; şarkı `blackshard://song/<id>` kaynağıdır ve arşivde saklanır. |
+| Araçlar | `song_list`, `song_search`, `song_open` | İkizin bestelediği bütün şarkıları en yeniden eskiye listeler, birini adına, konusuna, sözlerine ya da tarzına göre bulur; sözlerini ve nasıl yapıldığını okur. |
 | Araçlar | `artifact_create`, `artifact_view`, `artifact_str_replace`, `artifact_insert`, `artifact_list` | İkizin insanlar için yazdığı mektup, liste ya da kod gibi parçaları yazar, okur ve düzenler. Her değişiklik bir sürümdür; uygulamanın yapıt kütüphanesinde görünürler. Bkz. [Yapıtlar](ai-pipeline.md#yapıtlar). |
 | Prompt | `persona` | "… ile konuş": prompt destekleyen istemciler için tam kimlik, bir mesaj olarak. |
 | Kaynaklar | `blackshard://persona`, `blackshard://profile` | Markdown olarak tam kimlik ve JSON olarak temel bilgiler. |
-| Kaynaklar | `blackshard://archive/<id>`, `blackshard://artifact/<id>`, `blackshard://drawing/<id>` | Anahtarın kişisinin görebildiği arşivdeki her dosya özgün hâliyle (metin ya da base64), ikizin yazdığı her parça kendi biçiminde metin olarak ve yaptığı her çizim PNG (base64) olarak. |
+| Kaynaklar | `blackshard://archive/<id>`, `blackshard://artifact/<id>`, `blackshard://drawing/<id>`, `blackshard://song/<id>` | Anahtarın kişisinin görebildiği arşivdeki her dosya özgün hâliyle (metin ya da base64), ikizin yazdığı her parça kendi biçiminde metin olarak, yaptığı her çizim PNG (base64) olarak ve bestelediği her şarkı MP3 (base64) olarak. |
 
-Bunların ötesinde bir MCP bağlantısı, `ask_user` ve `stay_silent` dışında uygulama sohbetinin bütün araçlarını alır: kabuk ve dosyalar (`shell_run`, `file_view`, `file_create`, `file_str_replace`, `file_insert`, `file_move`, `file_delete`), ekran (`computer`), görevler, tetikleyiciler ve izlemeler (`watch` türünde `trigger_create`, `trigger_history`), yardımcılar (`agent_run`, `agent_wait`, `agent_stop`, `agent_list`, `agent_status`, `agent_message`), `listen_audio`, `artifact_export`, `reach_out`, `reach_out_list`, `proactive_update`, web araması ve kişinin kendi MCP sunucuları. Bunlar uygulamada anahtarın kendi konuşmasında, **Sohbet ayarları → Araçlar**'daki izin moduyla çalışır; onay gereken her şey o konuşmada kişiyi bekler ve kişiye her zaman bildirim gider. MCP üzerinden başlatılan yardımcılar bir sohbete rapor vermez: raporlarını `agent_wait` ya da `agent_status` ile al. Engram yalnızca okunur; diğer araçlar yalnızca kendi kayıtlarına yazar. Ajan hafızası, fotoğraf (`search_photos`, `view_photos`, `see_own_face`, `see_own_body`), kişiler (`find_people`, `read_person`), belge ve yapıt araçları **Sohbet ayarları → Araçlar** bölümüne uyar; orada kapatılan bir araç ne listelenir ne de çağrılabilir. Kişiler kapalıyken kişiler dizini ile kişi ve anekdot fotoğrafları da kapanır. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
+Bunların ötesinde bir MCP bağlantısı, `ask_user` ve `stay_silent` dışında uygulama sohbetinin bütün araçlarını alır: kabuk ve dosyalar (`shell_run`, `file_view`, `file_create`, `file_str_replace`, `file_insert`, `file_move`, `file_delete`), ekran (`computer`), görevler, tetikleyiciler ve izlemeler (`watch` türünde `trigger_create`, `trigger_history`), yardımcılar (`agent_run`, `agent_wait`, `agent_stop`, `agent_list`, `agent_status`, `agent_message`), `listen_audio`, `artifact_export`, `reach_out`, `reach_out_list`, `proactive_update`, web araması ve kişinin kendi MCP sunucuları. Bunlar uygulamada anahtarın kendi konuşmasında, **Sohbet ayarları → Araçlar**'daki izin moduyla çalışır; onay gereken her şey o konuşmada kişiyi bekler ve kişiye her zaman bildirim gider. MCP üzerinden başlatılan yardımcılar bir sohbete rapor vermez: raporlarını `agent_wait` ya da `agent_status` ile al. Engram yalnızca okunur; diğer araçlar yalnızca kendi kayıtlarına yazar. Ajan hafızası, fotoğraf (`search_photos`, `list_photos`, `view_photos`, `see_own_face`, `see_own_body`), kişiler (`find_people`, `read_person`), belge ve yapıt araçları **Sohbet ayarları → Araçlar** bölümüne uyar; orada kapatılan bir araç ne listelenir ne de çağrılabilir. Kişiler kapalıyken kişiler dizini ile kişi ve anekdot fotoğrafları da kapanır. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
+
+Liste ya da arama sonucu döndüren her araç `offset` alır ve `next_offset` ile cevap verir: ikiz bir sonraki sayfayı almak için onu geri verir, `next_offset` boşalana kadar. Bir sayfanın bitmesi yüzünden hiçbir şey ikizin erişiminin dışında kalmaz.
 
 ### Modlar
 
@@ -233,7 +247,7 @@ Hatalar OpenAI biçimindedir:
 | 403 | | Tarayıcıdan gelen bir istek bu bilgisayar dışındaki bir siteden geldi (MCP). |
 | 429 | `rate_limit_exceeded` | Anahtarın istek sınırına ulaşıldı; `Retry-After` kaç saniye bekleneceğini söyler. |
 | 404 | `not_found` | Bilinmeyen uç nokta. |
-| 404 | `file_not_found` | Çizim yok, imza tutmuyor ya da anahtarın kişisi onu göremiyor. |
+| 404 | `file_not_found` | Çizim, şarkı ya da parça yok, imza tutmuyor ya da anahtarın kişisi onu göremiyor. |
 | 409 | `subscription_provider` | Sohbet modeli bir abonelik; bir API ya da yerel model seç. |
 | 502 | `model_error` | Model başarısız oldu ya da hata döndürdü. Akışta hata, `[DONE]` öncesindeki son olay olarak gönderilir. |
 | 503 | `unavailable` | Sahibi oturumu kapatmış, hafıza dizini hazır değil ya da model bağlantısı hazır değil. |

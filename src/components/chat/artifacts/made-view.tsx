@@ -3,12 +3,12 @@ import { ArrowLeft, FolderOpen, ListX, Loader2, Save, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, fileUrl, toBackendError, type ArchiveItem } from "@/lib/api";
-import { formatBytes, formatRelative } from "@/lib/format";
+import { formatBytes, formatClock, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/pages/chat/controls";
 import { itemIcon, kindName } from "@/pages/archive/archive-card";
-import { SentBody } from "@/pages/archive/archive-detail";
+import { SentBody, SongBody } from "@/pages/archive/archive-detail";
 import type { ArtifactPanel } from "./use-artifact-panel";
 
 export function MadeIcon({ item, className }: { item: ArchiveItem; className?: string }) {
@@ -62,8 +62,18 @@ export function MadeView({ id, panel }: { id: string; panel: ArtifactPanel }) {
     });
 
   const drawing = item?.kind === "drawing";
+  const song = item?.kind === "song" ? item.song : null;
   const facts: [string, string][] = [];
-  if (item) {
+  if (item && song) {
+    facts.push([D.voice, D.voices[song.voice] ?? song.voice]);
+    if (item.durationMs !== null) facts.push([D.length, formatClock(item.durationMs)]);
+    if (song.bpm) facts.push([D.tempo, D.bpm(song.bpm)]);
+    if (song.keyscale) facts.push([D.key, song.keyscale]);
+    if (song.timesignature) facts.push([D.meter, D.meterValue(song.timesignature)]);
+    facts.push([D.size, formatBytes(item.bytes)]);
+    if (item.seed !== null) facts.push([D.seed, String(item.seed)]);
+  }
+  if (item && !song) {
     if (drawing && item.prompt) facts.push([D.prompt, item.prompt]);
     if (item.written && item.path) facts.push([D.where, item.path]);
     if (drawing && item.width && item.height) facts.push([D.dimensions, `${item.width} × ${item.height} · ${formatBytes(item.bytes)}`]);
@@ -101,6 +111,8 @@ export function MadeView({ id, panel }: { id: string; panel: ArtifactPanel }) {
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 scrollbar-thin">
           {drawing ? (
             item.path && fileUrl(item.path) && <img src={fileUrl(item.path)} alt={item.title} className="mx-auto max-h-[60vh] w-auto rounded-xl object-contain ring-1 ring-inset ring-border/60" />
+          ) : item.kind === "song" ? (
+            <SongBody key={item.id} item={item} />
           ) : (
             <SentBody key={item.id} item={item} />
           )}

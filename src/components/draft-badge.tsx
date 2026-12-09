@@ -14,3 +14,11 @@ export function DraftBadge({ label = t.questions.draft, className }: { label?: s
     </span>
   );
 }
+
+export function DraftDot({ label }: { label: string }) {
+  return (
+    <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-warning ring-2 ring-background" title={label}>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}

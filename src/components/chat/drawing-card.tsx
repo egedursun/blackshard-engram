@@ -29,7 +29,7 @@ export function drawingIdOf(block: ChatToolBlock): string | null {
   return ID.exec(block.result ?? "")?.[1] ?? null;
 }
 
-function subscribeTo<T>(
+export function subscribeTo<T>(
   listen: (handler: (value: T) => void) => Promise<() => void>,
   handler: (value: T) => void,
 ) {
@@ -105,7 +105,7 @@ function useSize<T extends HTMLElement>() {
   return { ref, size };
 }
 
-function TraceRing({ percent }: { percent: number | null }) {
+export function TraceRing({ percent }: { percent: number | null }) {
   const gradient = useId();
   const { ref, size } = useSize<HTMLSpanElement>();
   const dash = percent === null ? 0 : Math.max(0, Math.min(100, percent));

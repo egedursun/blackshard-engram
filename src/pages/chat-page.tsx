@@ -79,7 +79,7 @@ export function ChatPage({
   const autoSpeak = useRef<(m: ChatMessage) => void>(() => undefined);
   const pin = useRef<() => void>(() => undefined);
 
-  const chat = useChat({ profileId, onTurnDone: (m) => autoSpeak.current(m), onReveal: () => pin.current() });
+  const chat = useChat({ profileId, query, onTurnDone: (m) => autoSpeak.current(m), onReveal: () => pin.current() });
   const scroll = useStickToBottom(chat.running || chat.sending);
   pin.current = scroll.pin;
   const { settings, setSettings, settingsRef, codexNames, update } = useChatSettings({ codexConnected: connections.codex.connected, onError: chat.fail });
@@ -179,7 +179,7 @@ export function ChatPage({
   const memoryReady = search.status?.phase === "ready";
   const provider = settings?.provider ?? "claude";
   const connected = connections.isConnected(provider);
-  const activeSession = chat.sessions.find((s) => s.id === activeId) ?? null;
+  const activeSession = chat.activeSession;
   const lastAssistantId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "assistant") return messages[i].id;
     return null;
@@ -229,14 +229,18 @@ export function ChatPage({
         speaking={speech?.phase === "play"}
         state={twinState}
         progress={preparing ? voice.progress : null}
-        sessionCount={chat.sessions.length}
+        sessionCount={chat.sessionTotal}
         hasVoice={Boolean(voiceClone)}
       />
-      <Button onClick={chat.newChat} className="w-full">
-        <MessageSquarePlus /> {P.newChat}
-      </Button>
-      <SearchField value={query} onChange={setQuery} placeholder={P.searchChats} label={P.searchChats} />
-      <SessionList sessions={chat.sessions} query={query} activeId={activeId} isRunning={isRunning} isWaiting={isWaiting} onSelect={chat.setActiveId} onRename={chat.rename} onSpeaker={(id, speaker) => void chat.setSpeaker(id, speaker)} onDelete={setDeleting} />
+      <div className="flex items-center gap-2">
+        <SearchField value={query} onChange={setQuery} placeholder={P.searchChats} label={P.searchChats} className="min-w-0 flex-1" />
+        <Tip content={P.newChat}>
+          <Button onClick={chat.newChat} size="icon" aria-label={P.newChat} className="shrink-0">
+            <MessageSquarePlus />
+          </Button>
+        </Tip>
+      </div>
+      <SessionList sessions={chat.sessions} hasMore={chat.hasMoreSessions} onMore={() => void chat.moreSessions()} query={query} activeId={activeId} isRunning={isRunning} isWaiting={isWaiting} onSelect={chat.setActiveId} onRename={chat.rename} onSpeaker={(id, speaker) => void chat.setSpeaker(id, speaker)} onDelete={setDeleting} />
     </>
   );
 

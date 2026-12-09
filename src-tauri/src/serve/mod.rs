@@ -398,7 +398,7 @@ impl KeySpeaker {
                 let _ = self.app.emit(STATUS_EVENT, ());
             }
             if let Some(name) = now.as_deref() {
-                let drawn = crate::agent::drawings::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0);
+                let drawn = crate::agent::drawings::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0) | crate::agent::songs::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0);
                 if crate::agent::claim(&conn, &self.sent, name).is_ok_and(|n| n > 0) || drawn {
                     self.app.state::<AppState>().search.agent_changed();
                     let _ = self.app.emit(crate::agent::CHANGED_EVENT, ());

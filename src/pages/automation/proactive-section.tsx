@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Loader2, MessageCircleHeart, MessageSquare, Sparkles, UserRound } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api, toBackendError, type ProactiveSettings, type ProactiveUnit, type ProactiveView } from "@/lib/api";
+import { api, toBackendError, type ProactiveConversation, type ProactiveSettings, type ProactiveUnit, type ProactiveView } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/chat/shared";
@@ -209,32 +209,132 @@ export function ProactivePanel({ name, state, onOpenChat }: { name: string; stat
         {!view.running && view.lastOutcome === "silent" && reasons.length > 0 && <Reasons reasons={reasons} />}
         {(error || (view.lastOutcome === "error" && view.lastError)) && <div className="pb-4">{<ErrorNote>{error ?? view.lastError}</ErrorNote>}</div>}
       </div>
-      <div className="flex min-h-[280px] flex-col border-t border-border/60 lg:border-t-0 lg:border-l">
+      <div className="flex h-[420px] flex-col border-t border-border/60 lg:h-auto lg:min-h-[280px] lg:border-t-0 lg:border-l">
         <div className="border-b border-border/60 px-5 py-4">
           <h3 className="text-[13.5px] font-semibold text-foreground">{L.conversations}</h3>
           <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">{L.conversationsHint}</p>
         </div>
-        {view.conversations.length === 0 ? (
-          <EmptyState icon={MessageCircleHeart} title={L.noConversations} />
-        ) : (
-          <ul className="flex-1 space-y-0.5 overflow-y-auto p-2 scrollbar-thin">
-            {view.conversations.map((c) => (
-              <li key={c.sessionId}>
-                <button type="button" onClick={() => onOpenChat(c.sessionId)} className="group flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
-                    <MessageSquare className="size-4" />
+        <Conversations onOpenChat={onOpenChat} />
+      </div>
+    </div>
+  );
+}
+
+const PAGE = 30;
+
+function Conversations({ onOpenChat }: { onOpenChat: (sessionId: string) => void }) {
+  const L = t.automation.proactive;
+  const [items, setItems] = useState<ProactiveConversation[] | null>(null);
+  const [next, setNext] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  const sentinel = useRef<HTMLLIElement | null>(null);
+  const shown = useRef(0);
+  const busy = useRef(false);
+
+  const refresh = useCallback(() => {
+    api.proactiveConversations(0, Math.max(PAGE, shown.current)).then(
+      (page) => {
+        shown.current = page.items.length;
+        setItems(page.items);
+        setNext(page.nextOffset);
+        setError(null);
+      },
+      (err) => setError(toBackendError(err).message),
+    );
+  }, []);
+
+  const more = useCallback(() => {
+    if (busy.current || next === null) return;
+    busy.current = true;
+    setLoading(true);
+    api
+      .proactiveConversations(next, PAGE)
+      .then(
+        (page) => {
+          setItems((old) => {
+            const merged = [...(old ?? []), ...page.items.filter((c) => !(old ?? []).some((o) => o.sessionId === c.sessionId))];
+            shown.current = merged.length;
+            return merged;
+          });
+          setNext(page.nextOffset);
+          setError(null);
+        },
+        (err) => setError(toBackendError(err).message),
+      )
+      .finally(() => {
+        busy.current = false;
+        setLoading(false);
+      });
+  }, [next]);
+
+  useEffect(() => {
+    refresh();
+    let off: (() => void) | undefined;
+    let cancelled = false;
+    api
+      .onProactiveChanged(refresh)
+      .then((fn) => (cancelled ? fn() : (off = fn)))
+      .catch(() => undefined);
+    const timer = window.setInterval(refresh, 30_000);
+    return () => {
+      cancelled = true;
+      off?.();
+      window.clearInterval(timer);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || next === null) return;
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && more(), { root: box.current, rootMargin: "240px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [more, next, items]);
+
+  if (items === null) {
+    return error ? (
+      <div className="p-4">
+        <ErrorNote>{error}</ErrorNote>
+      </div>
+    ) : (
+      <div className="grid flex-1 place-items-center" role="status" aria-label={L.loadingConversations}>
+        <Loader2 className="size-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (items.length === 0) return <EmptyState icon={MessageCircleHeart} title={L.noConversations} />;
+  return (
+    <div className="relative min-h-0 flex-1">
+      <div ref={box} className="absolute inset-0 overflow-y-auto p-2 scrollbar-thin">
+        <ul className="space-y-0.5">
+          {items.map((c) => (
+            <li key={c.sessionId}>
+              <button type="button" onClick={() => onOpenChat(c.sessionId)} className="group flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+                  <MessageSquare className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-medium text-foreground/90">{c.person ?? L.you}</span>
+                  <span className="block text-[11.5px] text-muted-foreground tabular-nums">
+                    {L.messageCount(c.messages)} · {formatDateTime(c.updatedAt)}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium text-foreground/90">{c.person ?? L.you}</span>
-                    <span className="block text-[11.5px] text-muted-foreground tabular-nums">
-                      {L.messageCount(c.messages)} · {formatDateTime(c.updatedAt)}
-                    </span>
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5" />
-                </button>
-              </li>
-            ))}
-          </ul>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5" />
+              </button>
+            </li>
+          ))}
+          {next !== null && (
+            <li ref={sentinel} className="flex justify-center py-3" role="status" aria-label={L.loadingConversations}>
+              {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+            </li>
+          )}
+        </ul>
+        {error && (
+          <div className="px-2 pb-2">
+            <ErrorNote>{error}</ErrorNote>
+          </div>
         )}
       </div>
     </div>

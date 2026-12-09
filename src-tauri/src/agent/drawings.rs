@@ -134,6 +134,10 @@ pub fn all(conn: &Connection) -> AppResult<Vec<Drawing>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+pub fn visible(conn: &Connection, viewer: &Viewer) -> AppResult<Vec<Drawing>> {
+    Ok(all(conn)?.into_iter().filter(|d| sees(viewer, d)).collect())
+}
+
 pub fn unattached(conn: &Connection, session: &str, since: i64) -> AppResult<Vec<Drawing>> {
     let mut stmt = conn.prepare(&format!("SELECT {COLUMNS} FROM drawings WHERE session_id = ?1 AND message_id IS NULL AND created_at >= ?2 ORDER BY created_at"))?;
     let rows = stmt.query_map(params![session, since], map)?.collect::<Result<Vec<_>, _>>()?;
@@ -389,6 +393,7 @@ pub struct DrawingQuery<'a> {
     pub vector: Option<Vec<f32>>,
     pub text: &'a str,
     pub limit: usize,
+    pub skip: usize,
 }
 
 fn visibility(viewer: &Viewer) -> Value {
@@ -398,17 +403,18 @@ fn visibility(viewer: &Viewer) -> Value {
     }
 }
 
-pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &DrawingQuery<'_>) -> AppResult<Vec<DrawingHit>> {
-    let k = q.limit.clamp(1, 24);
+pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &DrawingQuery<'_>) -> AppResult<(Vec<DrawingHit>, Value)> {
+    let size = q.limit.clamp(1, 24);
+    let k = q.skip + size + 1;
     let filter = visibility(viewer);
     let text = json!({ "multi_match": { "query": q.text, "fields": ["title^3", "title.exact^2", "depicts^2", "prompt", "prompt.exact"], "type": "most_fields" } });
     let query = match &q.vector {
         Some(vector) => json!({ "bool": { "should": [{ "knn": { "embedding": { "vector": vector, "k": k, "filter": filter } } }, text], "filter": [filter], "minimum_should_match": 1 } }),
         None => json!({ "bool": { "must": [text], "filter": [filter] } }),
     };
-    let body = json!({ "size": k, "query": query, "_source": { "excludes": ["embedding"] } });
+    let body = json!({ "size": size + 1, "from": q.skip, "query": query, "_source": { "excludes": ["embedding"] } });
     let value = client.search(&alias(profile_id), body).await?;
-    Ok(value
+    let mut hits: Vec<DrawingHit> = value
         .pointer("/hits/hits")
         .and_then(Value::as_array)
         .map(|hits| {
@@ -429,7 +435,10 @@ pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Draw
                 })
                 .collect()
         })
-        .unwrap_or_default())
+        .unwrap_or_default();
+    let more = hits.len() > size;
+    hits.truncate(size);
+    Ok((hits, if more { json!(q.skip + size) } else { Value::Null }))
 }
 
 #[cfg(test)]

@@ -10,6 +10,30 @@ pub const WINDOW_TOKENS: usize = PAGE_TOKENS * 4 / 5;
 pub const CLIENT_TOOL_TOKENS: u32 = (PAGE_TOKENS * 2) as u32;
 const NOTE_TOKENS: usize = 200;
 
+pub const OFFSET: &str = "Skip this many to see the next ones: pass next_offset from the previous result. Default 0.";
+
+pub fn offset(args: &Value) -> usize {
+    match args.get("offset") {
+        Some(Value::Number(n)) => n.as_u64().unwrap_or(0) as usize,
+        Some(Value::String(s)) => s.trim().parse().unwrap_or(0),
+        _ => 0,
+    }
+}
+
+pub fn next(skip: usize, shown: usize, total: usize) -> Value {
+    if skip + shown < total {
+        json!(skip + shown)
+    } else {
+        Value::Null
+    }
+}
+
+pub fn slice<T>(items: Vec<T>, skip: usize, limit: usize) -> (Vec<T>, Value) {
+    let more = items.len() > skip + limit;
+    let page: Vec<T> = items.into_iter().skip(skip).take(limit).collect();
+    (page, if more { json!(skip + limit) } else { Value::Null })
+}
+
 pub fn dir(data: &crate::user_data::UserData) -> PathBuf {
     crate::chat::chat_dir(data).join("pages")
 }

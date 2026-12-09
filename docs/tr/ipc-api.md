@@ -63,8 +63,11 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | `body://progress` | `BodyJobProgress` | Bir beden klonu işi ilerledi. |
 | `image://install-progress` | `ImageInstallProgress` | Çizim modeli iniyor ya da çizim motoru kuruluyor. |
 | `image://progress` | `DrawProgress` | Bir çizim yapılıyor: motorun yüklenmesi, çizimin adımları ve kaydedilmesi. |
-| `generation://changed` | `GenerationStatus` | Görsel üretimi açıldı, kapandı, kuruldu ya da kaldırıldı. |
+| `generation://changed` | `GenerationStatus` | Görsel ya da müzik üretimi açıldı, kapandı, kuruldu ya da kaldırıldı. |
 | `drawing://changed` | `DrawingChange` | Bir çizim yapıldı ya da silindi. |
+| `music://install-progress` | `MusicInstallProgress` | Müzik modeli iniyor ya da müzik motoru kuruluyor. |
+| `music://progress` | `ComposeProgress` | Bir şarkı besteleniyor: motorun yüklenmesi, planlama, söyleme, karıştırma ve kaydetme. |
+| `song://changed` | `DrawingChange` | Bir şarkı bestelendi ya da silindi. |
 | `made-file://changed` | yok | Klon çalışma klasöründe bir dosya oluşturdu, taşıdı ya da düzenledi, ya da biri listeden kaldırıldı. |
 | `account://signed-in` | `Profile` | Yalnızca geliştirme sürümünde: uygulama `src-tauri/.dev-signin.json` ile kendiliğinden giriş yaptı. |
 | `anecdote://progress` | `{ memoryId, percent }` | Bir anekdotun ses kaydı yazıya dökülüyor. |

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Your clone can go through what it has page by page: every tool that lists or searches (memories, documents, images people sent, photos, people, drawings, songs, writings, messages it sent, helpers, trigger runs, web search) takes an offset and says where the next page starts, so nothing is out of its reach. New list tools: `list_photos` for the gallery in the order photos were taken, `image_list` for the images people sent, `drawing_list` and `song_list`.
+- Music generation: turn it on in Chat settings → Generation and your clone composes and sings songs when asked, or of its own accord when its character calls for it. It writes the lyrics and the style, and when it sings itself it uses the timbre of your recorded voice. Songs play under the message, are kept in the Archive under Made → Audio and in the chat's library, and your clone can find them and read their lyrics again. Over the API each song gets an MP3 link; over MCP it is a resource. It runs locally with ACE-Step 1.5; the download dialog shows the space and memory it needs.
 - A gender (male, female or other) is chosen with the date of birth when a user is created and can be changed on the Account page. Your clone knows itself by it, and it travels with the engram. Existing users start as other.
 - Presentations and spreadsheets: your clone can write a slide deck (in Markdown, with speaker notes) or a spreadsheet (CSV with formulas such as SUM, AVERAGE and IF) as an artifact. Decks show as slides with thumbnails, sheets as a grid whose cells you can edit in place, and both export from the app: decks as PowerPoint (.pptx) or Markdown, sheets as Excel (.xlsx, formulas kept) or CSV. The clone can export any piece into its workspace with `artifact_export` and hand the file on.
 - Watches: a new kind of trigger keeps something under watch, as Claude Code's Monitor does. A command or script runs in the background and every line it prints is an event (a log line with an error, a changed web page or price, a finished build), or a WebSocket feed is listened to; events wake your clone at most once a minute, and it hears how the watch ended. Watches start again when the app opens, and `trigger_history` shows every run with the event it carried. Folder triggers and watches now wait for a busy conversation instead of skipping the event.
@@ -32,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Results that were cut off without a way to reach the rest now come in full: every step of a helper in `agent_status`, every conversation with a person in `read_person`, every record asked for in `memory_read`, every ambiguous match when editing text, every helper of a conversation, and every run of a trigger, which are no longer deleted after 200.
+- When you switch users, the other user's drawing index is closed too, like the rest of their search indices.
 - Exporting an engram now carries the files and folders your clone created in its workspace, the ones listed in Artifacts. On another computer they are put back into the workspace folder and Artifacts points to them; on the same computer files that are still in place are left as they are.
 - MCP clients hear when the tool list changes, for example when a tool is turned on or off in the app or memory search becomes ready, instead of keeping an outdated list until they reconnect. The `blackshard mcp` bridge passes these on and starts a new session by itself when the app restarts. `ListIndexTool` is listed over MCP too, as in the app and the API.
 - The OpenAI-compatible API accepts images as `http://` and `https://` links, which the app downloads itself, as well as data URLs; the 25 MB limit per image is gone.
@@ -69,6 +73,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Long lists load page by page and never hide anything: the chat list (with search done on every chat, not only the ones shown), the artifacts panel (one list for writings, drawings, songs and files), the run history of a trigger, the people the clone wrote to on its own, the model picker and the results in a tool's details, which can now all be shown.
+- Your clone decides by its own character when a drawing says more than words, also when it writes first.
 - The computer and screen tools in Chat settings → Tools are shorter: the permission mode, the lasting permissions, the apps your clone may use without asking and the blocked apps each fold into one line that shows the chosen mode or how many entries there are, and opens when you need it. Full access stays highlighted while folded.
 - The lists on Experiences, Writings, Questions, Memories and People share one toolbar: search, sort, a **Filters** button that folds the filters away, and a count with **Clear filters**. Writings gain filters by date written, place and source, and are grouped by month or year when sorted by date; Questions can be filtered by status (unanswered, recorded, saved, with a draft) and by part; Memories keep their date range and People their filters behind the same button.
 

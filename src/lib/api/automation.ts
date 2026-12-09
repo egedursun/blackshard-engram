@@ -118,7 +118,12 @@ export interface ProactiveView {
   checks: number;
   reached: number;
   running: boolean;
-  conversations: ProactiveConversation[];
+}
+
+export interface ProactiveConversationPage {
+  items: ProactiveConversation[];
+  total: number;
+  nextOffset: number | null;
 }
 
 export interface ProactiveConversation {
@@ -226,6 +231,7 @@ export interface DataStats {
   messages: number;
   artifacts: number;
   drawings: number;
+  songs: number;
   tasks: number;
   triggers: number;
 }
@@ -298,7 +304,7 @@ export const automationApi = {
   shellJobStop: (id: string) => call<boolean>("shell_job_stop", { id }),
   onShellJob: (handler: (job: ShellJob) => void) => subscribe<ShellJob>("shell://job", handler),
   triggerUpdate: (id: string, input: TriggerInput) => call<AgentTrigger>("trigger_update", { id, input }),
-  triggerRuns: (id: string) => call<TriggerRun[]>("trigger_runs", { id }),
+  triggerRuns: (id: string, offset: number, limit: number) => call<{ items: TriggerRun[]; nextOffset: number | null }>("trigger_runs", { id, offset, limit }),
   cronPreview: (expr: string) => call<CronPreview>("cron_preview", { expr }),
   notifications: () => call<NotificationSettings>("notifications_get"),
   notificationsSave: (settings: NotificationSettings) => call<NotificationSettings>("notifications_save", { settings }),
@@ -321,4 +327,5 @@ export const automationApi = {
   proactiveSave: (settings: ProactiveSettings) => call<ProactiveView>("proactive_save", { settings }),
   proactiveRun: () => call<void>("proactive_run"),
   onProactiveChanged: (handler: () => void) => subscribe<null>("proactive://changed", handler),
+  proactiveConversations: (offset: number, limit: number) => call<ProactiveConversationPage>("proactive_conversations", { offset, limit }),
 };

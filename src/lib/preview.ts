@@ -293,21 +293,29 @@ const mockTransfers: Record<string, { running: boolean; stop: boolean; discard: 
   vision: { running: false, stop: false, discard: false, done: 0 },
   body: { running: false, stop: false, discard: false, done: 0 },
   image: { running: false, stop: false, discard: false, done: 0 },
+  music: { running: false, stop: false, discard: false, done: 0 },
 };
 
 const IMAGE_BYTES = 6_785_095_943;
 let imageEnabled = false;
+const MUSIC_BYTES = 10_079_045_123;
+let musicEnabled = false;
+const previewMemoryGb = Number(new URLSearchParams(window.location.search).get("memory") ?? "48");
 
 function generationStatus() {
   const tr = mockTransfers.image;
   const ready = tr.done >= IMAGE_BYTES;
+  const mt = mockTransfers.music;
+  const musicReady = mt.done >= MUSIC_BYTES;
   return {
     image: { supported: true, ready, modelsReady: ready, runtimeReady: ready, installing: tr.running, engineAvailable: true, downloadedBytes: tr.done, expectedBytes: IMAGE_BYTES, requiredBytes: ready ? 0 : IMAGE_BYTES - tr.done + 2_147_483_648, freeBytes: 182_000_000_000, accelerator: "mps" },
     imageEnabled: imageEnabled && ready,
+    music: { supported: true, ready: musicReady, modelsReady: musicReady, runtimeReady: musicReady, installing: mt.running, engineAvailable: true, downloadedBytes: mt.done, expectedBytes: MUSIC_BYTES, requiredBytes: musicReady ? 0 : MUSIC_BYTES - mt.done + 2_147_483_648, freeBytes: 182_000_000_000, accelerator: "mps", memoryBytes: previewMemoryGb * 1024 ** 3, recommendedMemoryBytes: 24 * 1024 ** 3 },
+    musicEnabled: musicEnabled && musicReady,
   };
 }
 
-async function mockTransfer(kind: "voice" | "face" | "speech" | "vision" | "body" | "image", total: number) {
+async function mockTransfer(kind: "voice" | "face" | "speech" | "vision" | "body" | "image" | "music", total: number) {
   const tr = mockTransfers[kind];
   tr.running = true;
   tr.stop = false;
@@ -377,6 +385,7 @@ function engraveStatus(): EngraveStatus {
   return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false };
 }
 
+const manySessions: ChatSession[] = Array.from({ length: Number(new URLSearchParams(window.location.search).get("chats") ?? "0") }, (_, i) => ({ id: (i + 1).toString(16).padStart(32, "a"), title: `Deneme sohbeti ${i + 1}`, createdAt: Date.now() - (i + 30) * 86_400_000, updatedAt: Date.now() - (i + 30) * 86_400_000, messageCount: 2, preview: `Önizleme ${i + 1}`, speaker: null, speakerSource: null, proactive: false, connection: false }));
 let chatSessions: ChatSession[] = [
   { id: "c".repeat(32), title: "Babamın dükkânı", createdAt: chatNow - 3_600_000, updatedAt: chatNow - 60_000, messageCount: 2, preview: "Dükkânın kapandığı gün…", speaker: "Deniz", speakerSource: "user", proactive: false, connection: false },
   { id: "d".repeat(32), title: "Bodrum tatili", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 80_000_000, messageCount: 4, preview: "O akşam gün batımını…", speaker: null, speakerSource: null, proactive: false, connection: false },
@@ -493,7 +502,7 @@ const proactiveSession = "pr".repeat(16);
 chatSessions.push({ id: "e".repeat(32), title: "Asistanım · bağlantı", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 30 * 60_000, messageCount: 0, preview: null, speaker: "Deniz", speakerSource: "user", proactive: false, connection: true });
 chatSessions.push({ id: proactiveSession, title: "Kendiliğinden", createdAt: chatNow - 2 * 86_400_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 1, preview: "Deniz'in doğum günü yarın…", speaker: null, speakerSource: null, proactive: true, connection: false });
 chatMessages[proactiveSession] = [
-  { id: "pm".repeat(16), sessionId: proactiveSession, seq: 1, role: "assistant", content: { blocks: [{ type: "text", text: "Deniz'in doğum günü yarın, unutmadın değil mi? Mektubu bitirdiysen bir okuyalım istersen." }], origin: { kind: "proactive" } }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
+  { id: "pm".repeat(16), sessionId: proactiveSession, seq: 1, role: "assistant", content: { blocks: [{ type: "text", text: "Deniz'in doğum günü yarın, unutmadın değil mi? Mektubu bitirdiysen bir okuyalım istersen. Ben de ona küçük bir şarkı yaptım." }, { type: "tool", id: "compose-preview", name: "compose", input: { title: "Sabah çayı" }, status: "done", result: JSON.stringify({ song_id: "dc".repeat(16), title: "Sabah çayı" }) }], origin: { kind: "proactive" } }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
 ];
 chatMessages[workSession] = [
   { id: "w1".repeat(16), sessionId: workSession, seq: 1, role: "user", content: { text: "Bugünkü planlarıma ve açık görevlerime bak, kısaca özetle.", attachments: [], origin: { kind: "trigger", id: "g1".repeat(16), name: "Sabah özeti", trigger: "cron", event: null } }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 10 * 3_600_000, updatedAt: chatNow - 10 * 3_600_000 },
@@ -567,7 +576,7 @@ let previewMemory: AgentMemoryRecord[] = [
 
 function previewDataStats(): DataStats {
   const kind = (k: string) => previewMemory.filter((r) => r.kind === k).length;
-  return { summaries: kind("summary"), notes: kind("note"), documents: kind("document"), images: kind("image"), audio: kind("audio"), videos: kind("video"), packages: kind("package"), files: kind("file"), sessions: chatSessions.length, messages: Object.values(chatMessages).flat().length, artifacts: previewArtifacts.length, drawings: 0, tasks: previewTasks.length, triggers: previewTriggers.length };
+  return { summaries: kind("summary"), notes: kind("note"), documents: kind("document"), images: kind("image"), audio: kind("audio"), videos: kind("video"), packages: kind("package"), files: kind("file"), sessions: chatSessions.length, messages: Object.values(chatMessages).flat().length, artifacts: previewArtifacts.length, drawings: 0, songs: 0, tasks: previewTasks.length, triggers: previewTriggers.length };
 }
 
 let previewMulti = false;
@@ -580,7 +589,11 @@ let previewApprovals: ToolApproval[] = [];
 let previewDecide: ((choice: string) => void) | null = null;
 let previewQuestions: ChatQuestion[] = [];
 let previewAnswer: ((answer: QuestionAnswer) => void) | null = null;
-let previewProactive: ProactiveView = { settings: { enabled: false, every: 4, unit: "hour", quietFrom: 22, quietTo: 9 }, sessionId: null, nextAt: null, lastAt: Date.now() - 7_200_000, lastOutcome: "silent", lastError: null, lastReasons: [{ person: null, reason: "Gece yarısı; yazacak tanıdık biri ya da bekleyen bir söz yok, son konuşanla iyi geceler dileşip vedalaştık." }, { person: "Deniz", reason: "Dün zaten yazdım ve cevap gelmedi; şimdi yeni bir mesaj atmak üstüne gitmek olur, kendisi yazarsa buradayım." }], checks: 3, reached: 2, running: false, conversations: [{ sessionId: "s-pro-deniz", person: "Deniz", messages: 1, updatedAt: Date.now() - 3_600_000 }, { sessionId: "s-pro", person: null, messages: 1, updatedAt: Date.now() - 86_400_000 }] };
+const previewConversations = [
+  ...[{ sessionId: "s-pro-deniz", person: "Deniz", messages: 1, updatedAt: Date.now() - 3_600_000 }, { sessionId: "s-pro", person: null, messages: 1, updatedAt: Date.now() - 86_400_000 }],
+  ...Array.from({ length: Number(new URLSearchParams(window.location.search).get("reach") ?? "0") }, (_, i) => ({ sessionId: `s-pro-${i}`, person: `Kişi ${i + 1}`, messages: (i % 7) + 1, updatedAt: Date.now() - (i + 2) * 86_400_000 })),
+];
+let previewProactive: ProactiveView = { settings: { enabled: false, every: 4, unit: "hour", quietFrom: 22, quietTo: 9 }, sessionId: null, nextAt: null, lastAt: Date.now() - 7_200_000, lastOutcome: "silent", lastError: null, lastReasons: [{ person: null, reason: "Gece yarısı; yazacak tanıdık biri ya da bekleyen bir söz yok, son konuşanla iyi geceler dileşip vedalaştık." }, { person: "Deniz", reason: "Dün zaten yazdım ve cevap gelmedi; şimdi yeni bir mesaj atmak üstüne gitmek olur, kendisi yazarsa buradayım." }], checks: 3, reached: 2, running: false };
 
 async function previewAsk(sid: string, reply: ChatMessage) {
   const push = (blocks: NonNullable<ChatMessage["content"]["blocks"]>, status: ChatMessage["status"], extra: Partial<ChatMessage["content"]> = {}) => {
@@ -676,6 +689,7 @@ const builtinTools = {
   ],
   photos: [
     { name: "search_photos", exposed: "search_photos", title: "Fotoğraflarda arama", description: "Finds photos by what they show.", enabled: true, destructive: false },
+    { name: "list_photos", exposed: "list_photos", title: "Fotoğrafları listeleme", description: "Lists photos in the order they were taken, page by page.", enabled: true, destructive: false },
     { name: "view_photos", exposed: "view_photos", title: "Fotoğraflara bakma", description: "Actually sees the photos it found.", enabled: true, destructive: false },
     { name: "see_own_face", exposed: "see_own_face", title: "Kendi yüzüne bakma", description: "Shows the face of the person you embody.", enabled: true, destructive: false },
     { name: "see_own_body", exposed: "see_own_body", title: "Kendi bedenine bakma", description: "Shows the whole body of the person you embody from one of eight sides.", enabled: true, destructive: false },
@@ -694,6 +708,7 @@ const builtinTools = {
     { name: "doc_search", exposed: "doc_search", title: "Belgede ara", description: "Keyword search inside the documents people showed the clone.", enabled: true, destructive: false },
     { name: "doc_read", exposed: "doc_read", title: "Belgeyi oku", description: "Reads part of a document starting at a character offset.", enabled: true, destructive: false },
     { name: "image_search", exposed: "image_search", title: "Görsellerde ara", description: "Finds images people sent by what they show.", enabled: true, destructive: false },
+    { name: "image_list", exposed: "image_list", title: "Görselleri listele", description: "Lists the images people sent, newest first, page by page.", enabled: true, destructive: false },
     { name: "image_view", exposed: "image_view", title: "Görsellere bak", description: "Shows images people sent.", enabled: true, destructive: false },
     { name: "file_send", exposed: "file_send", title: "Dosya ver", description: "Gives the twin a file over MCP, like attaching one in chat.", enabled: true, destructive: false },
   ],
@@ -702,7 +717,13 @@ const builtinTools = {
   ],
   drawings: [
     { name: "drawing_search", exposed: "drawing_search", title: "Çizimlerde ara", description: "Finds drawings it made earlier by what they show.", enabled: true, destructive: false },
+    { name: "drawing_list", exposed: "drawing_list", title: "Çizimleri listele", description: "Lists its drawings, newest first, page by page.", enabled: true, destructive: false },
     { name: "drawing_view", exposed: "drawing_view", title: "Çizimlere bak", description: "Shows its own earlier drawings with their prompts.", enabled: true, destructive: false },
+  ],
+  songs: [
+    { name: "song_search", exposed: "song_search", title: "Şarkılarda ara", description: "Finds songs it composed by title, subject, words or style.", enabled: true, destructive: false },
+    { name: "song_list", exposed: "song_list", title: "Şarkıları listele", description: "Lists its songs, newest first, page by page.", enabled: true, destructive: false },
+    { name: "song_open", exposed: "song_open", title: "Şarkıları aç", description: "Reads a song's lyrics and how it was made.", enabled: true, destructive: false },
   ],
   artifacts: [
     { name: "artifact_create", exposed: "artifact_create", title: "Yaz", description: "Writes something substantial for the person.", enabled: true, destructive: false },
@@ -790,6 +811,7 @@ let toolServers: ToolServer[] = [
   { id: "documents", name: "Belgeler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.documents, signedIn: false },
   { id: "audio", name: "Ses ve video", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.audio, signedIn: false },
   { id: "drawings", name: "Çizimler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.drawings, signedIn: false },
+  { id: "songs", name: "Şarkılar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.songs, signedIn: false },
   { id: "artifacts", name: "Yapıtlar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.artifacts, signedIn: false },
   { id: "tasks", name: "Görevler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.tasks, signedIn: false },
   { id: "triggers", name: "Tetikleyiciler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.triggers, signedIn: false },
@@ -1209,6 +1231,20 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return [];
     case "chat_list_sessions":
       return chatSessions;
+    case "chat_sessions_page": {
+      const fold = (v: string) => v.toLocaleLowerCase("tr");
+      const q = fold(String(args?.query ?? "").trim());
+      const ordered = [...chatSessions, ...manySessions].sort((a, b) => b.updatedAt - a.updatedAt);
+      const found = q ? ordered.filter((s) => [s.title, s.preview ?? "", s.speaker ?? ""].some((f) => fold(f).includes(q))) : ordered;
+      const offset = Number(args?.offset ?? 0);
+      const items = found.slice(offset, offset + Number(args?.limit ?? 40));
+      const shown = offset + items.length;
+      return { items, total: found.length, nextOffset: shown < found.length ? shown : null };
+    }
+    case "chat_get_session":
+      return [...chatSessions, ...manySessions].find((s) => s.id === args?.sessionId) ?? null;
+    case "chat_empty_session":
+      return chatSessions.find((s) => s.messageCount === 0 && !s.speaker) ?? null;
     case "chat_create_session": {
       const session: ChatSession = { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), title: "Yeni sohbet", createdAt: Date.now(), updatedAt: Date.now(), messageCount: 0, preview: null, speaker: null, speakerSource: null, proactive: false, connection: false };
       chatSessions = [session, ...chatSessions];
@@ -1269,6 +1305,13 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return true;
     case "proactive_get":
       return previewProactive;
+    case "proactive_conversations": {
+      const offset = Number(args?.offset ?? 0);
+      const limit = Number(args?.limit ?? 30);
+      const items = previewConversations.slice(offset, offset + limit);
+      const shown = offset + items.length;
+      return { items, total: previewConversations.length, nextOffset: shown < previewConversations.length ? shown : null };
+    }
     case "proactive_save": {
       const settings = args?.settings as ProactiveSettings;
       previewProactive = { ...previewProactive, settings, nextAt: settings.enabled ? Date.now() + settings.every * ({ minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000, month: 2_592_000_000 } as const)[settings.unit] : null };
@@ -1449,6 +1492,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return { next: [0, 1, 2].map((d) => first.getTime() + d * 86_400_000), error: null };
     }
     case "trigger_runs": {
+      const all = ((): TriggerRun[] => {
       const trigger = previewTriggers.find((x) => x.id === args?.id);
       if (!trigger || trigger.runs === 0) return [];
       if (trigger.kind === "watch") {
@@ -1464,6 +1508,10 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         { event: null, id: "u3".repeat(16), reason: "manual", status: "done", error: null, sessionId: trigger.sessionId, dueAt: null, startedAt: (trigger.lastRunAt ?? chatNow) - 2 * 86_400_000, finishedAt: (trigger.lastRunAt ?? chatNow) - 2 * 86_400_000 + 65_000 },
       ];
       return runs;
+          })();
+      const offset = Number(args?.offset ?? 0);
+      const items = all.slice(offset, offset + Number(args?.limit ?? 30));
+      return { items, nextOffset: offset + items.length < all.length ? offset + items.length : null };
     }
     case "notifications_get":
       return previewNotifications;
@@ -1610,6 +1658,19 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       imageEnabled = false;
       mockTransfers.image.done = 0;
       return generationStatus();
+    case "generation_music_install":
+      await mockTransfer("music", MUSIC_BYTES);
+      musicEnabled = true;
+      return generationStatus();
+    case "generation_music_set":
+      musicEnabled = Boolean(args?.enabled);
+      return generationStatus();
+    case "generation_music_remove":
+      musicEnabled = false;
+      mockTransfers.music.done = 0;
+      return generationStatus();
+    case "archive_song_delete":
+      return undefined;
     case "archive_drawing_delete":
       return undefined;
     case "body_install":

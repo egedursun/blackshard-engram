@@ -14,6 +14,7 @@ import { ResearchTrace } from "@/components/chat/trace/research-trace";
 import { ArtifactCard } from "@/components/chat/artifacts/artifact-card";
 import { AgentRunCard } from "@/components/chat/agent-run";
 import { DrawingCard } from "@/components/chat/drawing-card";
+import { SongCard } from "@/components/chat/song-card";
 import { AskedCard } from "@/components/chat/question-bar";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Button } from "@/components/ui/button";
@@ -286,6 +287,8 @@ export const AssistantMessage = memo(function AssistantMessage({
                   <AskedCard key={b.id} block={b} />
                 ) : b.type === "tool" && b.name === "draw" && b.status !== "error" ? (
                   <DrawingCard key={b.id} block={b} />
+                ) : b.type === "tool" && b.name === "compose" && b.status !== "error" ? (
+                  <SongCard key={b.id} block={b} />
                 ) : null,
               )}
               {written[i].map((a) => (

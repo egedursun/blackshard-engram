@@ -5,7 +5,7 @@ export type Category = "documents" | "code" | "images" | "audio" | "videos" | "p
 export type ArchiveCategory = "all" | Category;
 export type ArchiveSort = "newest" | "oldest" | "updated" | "name" | "largest";
 export type ArchiveSentKind = "document" | "image" | "audio" | "video" | "package" | "file";
-export type ArchiveMadeKind = "document" | "code" | "html" | "svg" | "slides" | "sheet" | "drawing" | "folder";
+export type ArchiveMadeKind = "document" | "code" | "html" | "svg" | "slides" | "sheet" | "drawing" | "song" | "folder";
 
 export interface ArchiveItem {
   id: string;
@@ -38,8 +38,19 @@ export interface ArchiveItem {
   height: number | null;
   written: boolean;
   missing: boolean;
+  song: SongDetails | null;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface SongDetails {
+  style: string;
+  lyrics: string | null;
+  voice: "own" | "other" | "none" | string;
+  about: string | null;
+  bpm: number | null;
+  keyscale: string | null;
+  timesignature: string | null;
 }
 
 export interface ArchiveEntry {
@@ -77,12 +88,14 @@ export const archiveApi = {
   archiveSaveCopy: (id: string) => call<string | null>("archive_save_copy", { id }),
   archiveReveal: (id: string) => call<void>("archive_reveal", { id }),
   drawingDelete: (id: string) => call<void>("archive_drawing_delete", { id }),
+  songDelete: (id: string) => call<void>("archive_song_delete", { id }),
   fileForget: (id: string) => call<void>("archive_file_forget", { id }),
   archiveEntries: (id: string) => call<ArchiveEntry[]>("archive_entries", { id }),
   archiveEntryText: (id: string, path: string) => call<string>("archive_entry_text", { id, path }),
   archiveEntryReveal: (id: string, path: string) => call<void>("archive_entry_reveal", { id, path }),
   onMadeFileChanged: (handler: () => void) => subscribe<null>("made-file://changed", () => handler()),
   onDrawingChanged: (handler: (change: DrawingChange) => void) => subscribe<DrawingChange>("drawing://changed", handler),
+  onSongChanged: (handler: (change: DrawingChange) => void) => subscribe<DrawingChange>("song://changed", handler),
 };
 
 export interface DrawingChange {

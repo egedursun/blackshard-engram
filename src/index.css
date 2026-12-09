@@ -80,6 +80,10 @@
   from { stroke-dashoffset: 0; }
   to { stroke-dashoffset: -100; }
 }
+@keyframes equalize {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
 @keyframes shimmer {
   from { background-position: 0% 50%; }
   to { background-position: 200% 50%; }

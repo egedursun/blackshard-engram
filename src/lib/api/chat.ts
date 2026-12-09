@@ -79,6 +79,12 @@ export interface GatewayStatus {
   version: string;
 }
 
+export interface ChatSessionPage {
+  items: ChatSession[];
+  total: number;
+  nextOffset: number | null;
+}
+
 export interface ChatSession {
   id: string;
   title: string;
@@ -231,6 +237,9 @@ export const chatApi = {
   apiGatewayStatus: () => call<GatewayStatus>("api_gateway_status"),
 
   chatSessions: () => call<ChatSession[]>("chat_list_sessions"),
+  chatSessionsPage: (query: string | null, offset: number, limit: number) => call<ChatSessionPage>("chat_sessions_page", { query, offset, limit }),
+  chatGetSession: (sessionId: string) => call<ChatSession | null>("chat_get_session", { sessionId }),
+  chatEmptySession: () => call<ChatSession | null>("chat_empty_session"),
   chatRunning: () => call<string[]>("chat_running"),
   createChatSession: () => call<ChatSession>("chat_create_session"),
   renameChatSession: (sessionId: string, title: string) => call<void>("chat_rename_session", { sessionId, title }),

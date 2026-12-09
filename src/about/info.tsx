@@ -22,6 +22,7 @@ const LOCAL_MODELS = [
   ["Qwen3-VL 2B", "vision"],
   ["SigLIP 2", "siglip"],
   ["Z-Image-Turbo", "drawing"],
+  ["ACE-Step 1.5", "music"],
 ] as const;
 
 const STACK = [

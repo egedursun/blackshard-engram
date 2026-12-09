@@ -110,7 +110,14 @@ pub struct View {
     #[serde(flatten)]
     pub stored: Stored,
     pub running: bool,
-    pub conversations: Vec<Reach>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReachPage {
+    pub items: Vec<Reach>,
+    pub total: usize,
+    pub next_offset: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -133,19 +140,35 @@ pub fn store(data: &UserData, stored: &Stored) -> AppResult<()> {
 }
 
 pub fn view(data: &UserData) -> AppResult<View> {
+    Ok(View { stored: load(data)?, running: RUNNING.load(Ordering::SeqCst) })
+}
+
+pub fn conversations(data: &UserData, offset: usize, limit: usize) -> AppResult<ReachPage> {
     let stored = load(data)?;
+    let mut ids: Vec<String> = stored.session_id.iter().chain(stored.people.values()).cloned().collect();
+    ids.sort();
+    ids.dedup();
+    if ids.is_empty() {
+        return Ok(ReachPage { items: Vec::new(), total: 0, next_offset: None });
+    }
     let conn = data.conn()?;
-    let mut conversations: Vec<Reach> = stored
-        .session_id
-        .iter()
-        .chain(stored.people.values())
-        .filter_map(|id| store::get_session(&conn, id).ok().flatten())
-        .filter(|s| s.message_count > 0)
-        .map(|s| Reach { session_id: s.id, person: s.speaker, messages: s.message_count, updated_at: s.updated_at })
-        .collect();
-    drop(conn);
-    conversations.sort_by_key(|c| std::cmp::Reverse(c.updated_at));
-    Ok(View { stored, running: RUNNING.load(Ordering::SeqCst), conversations })
+    let marks = vec!["?"; ids.len()].join(", ");
+    let filter = format!("s.id IN ({marks}) AND EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id)");
+    let total: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM chat_sessions s WHERE {filter}"), rusqlite::params_from_iter(ids.iter()), |r| r.get(0))?;
+    let limit = limit.max(1);
+    let mut args: Vec<rusqlite::types::Value> = ids.into_iter().map(rusqlite::types::Value::Text).collect();
+    args.push(rusqlite::types::Value::Integer(limit as i64));
+    args.push(rusqlite::types::Value::Integer(offset as i64));
+    let sql = format!(
+        "SELECT s.id, s.speaker, (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id), s.updated_at FROM chat_sessions s WHERE {filter} ORDER BY s.updated_at DESC, s.id LIMIT ? OFFSET ?"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let items: Vec<Reach> = stmt
+        .query_map(rusqlite::params_from_iter(args.iter()), |r| Ok(Reach { session_id: r.get(0)?, person: r.get(1)?, messages: r.get(2)?, updated_at: r.get(3)? }))?
+        .collect::<Result<_, _>>()?;
+    let total = total as usize;
+    let shown = offset + items.len();
+    Ok(ReachPage { items, total, next_offset: (shown < total).then_some(shown) })
 }
 
 fn quiet(settings: &Settings, hour: u32) -> bool {
@@ -503,12 +526,18 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
         let orientation = if d.width > d.height { "landscape" } else if d.width < d.height { "portrait" } else { "square" };
         blocks.push(json!({ "type": "tool", "id": format!("draw-{}", d.id), "name": crate::tools::draw::DRAW, "input": { "title": d.title, "orientation": orientation }, "status": "done", "result": json!({ "drawing_id": d.id, "title": d.title }).to_string() }));
     }
+    let composed = crate::agent::songs::unattached(&*data.conn()?, &session, started).unwrap_or_default();
+    for s in &composed {
+        blocks.push(json!({ "type": "tool", "id": format!("compose-{}", s.id), "name": crate::tools::compose::COMPOSE, "input": { "title": s.title }, "status": "done", "result": json!({ "song_id": s.id, "title": s.title }).to_string() }));
+    }
     let content = json!({ "blocks": blocks, "origin": { "kind": "proactive" } });
     let message = {
         let conn = data.conn()?;
         let message = store::insert_message(&conn, store::NewMessage { session_id: &session, role: "assistant", content: &content, status: "done", parent_session: None, model: Some(&model), provider: Some(&provider), now: crate::commands::now_ms() })?;
         let ids: Vec<String> = drawn.iter().map(|d| d.id.clone()).collect();
         crate::agent::drawings::attach(&conn, &ids, &message.id)?;
+        let sung: Vec<String> = composed.iter().map(|s| s.id.clone()).collect();
+        crate::agent::songs::attach(&conn, &sung, &message.id)?;
         message
     };
     let _ = app.emit(crate::chat::MESSAGE_EVENT, &message);
@@ -548,7 +577,17 @@ mod tests {
         let seen: Vec<String> = sent(&conn, &ali, None, None, 10).unwrap().into_iter().map(|m| m.text).collect();
         assert_eq!(seen, vec!["Ali'ye".to_string(), "Herkese açık".to_string()], "newest first, never another person's, never ordinary replies");
         assert_eq!(sent(&conn, &ali, Some(25), None, 10).unwrap().len(), 1, "the date range is applied");
+        let ids: Vec<String> = store::list_sessions(&conn).unwrap().into_iter().map(|s| s.id).collect();
+        let mut stored = Stored::default();
+        for (i, id) in ids.iter().enumerate() {
+            stored.people.insert(format!("p{i}"), id.clone());
+        }
         drop(conn);
+        store(&data, &stored).unwrap();
+        let first = conversations(&data, 0, 3).unwrap();
+        let rest = conversations(&data, 3, 3).unwrap();
+        assert_eq!((first.items.len(), first.total, first.next_offset, rest.items.len(), rest.next_offset), (3, 4, Some(3), 1, None), "every conversation is reachable page by page");
+        assert!(first.items.windows(2).all(|w| w[0].updated_at >= w[1].updated_at) && first.items[2].updated_at >= rest.items[0].updated_at, "newest first across pages");
         let _ = std::fs::remove_dir_all(&root);
     }
 

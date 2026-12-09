@@ -1,6 +1,7 @@
 pub mod approval;
 pub mod computer;
 pub mod documents;
+pub mod compose;
 pub mod draw;
 pub mod listen;
 pub mod pages;
@@ -26,7 +27,7 @@ use crate::agent::Caller;
 use crate::error::{AppError, AppResult};
 use crate::search::photo_mcp::PhotoTools;
 use crate::user_data::UserData;
-use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, CONVERSATION, DOCUMENTS, DRAWINGS, MEMORY, PEOPLE, PHOTOS, SCREEN, SYSTEM, TASKS, TRIGGERS, WEB};
+use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, CONVERSATION, DOCUMENTS, DRAWINGS, MEMORY, PEOPLE, PHOTOS, SCREEN, SONGS, SYSTEM, TASKS, TRIGGERS, WEB};
 use remote::{Failure, Remote};
 
 pub const CHANGED_EVENT: &str = "tools://changed";
@@ -102,6 +103,8 @@ enum Owner {
     Audio,
     Drawings,
     Draw,
+    Songs,
+    Compose,
     Artifacts,
     Conversation,
     System,
@@ -342,6 +345,7 @@ impl Hub {
                 DOCUMENTS => (State::Ready, None, documents::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 AUDIO => (State::Ready, None, listen::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 DRAWINGS => (State::Ready, None, draw::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
+                SONGS => (State::Ready, None, compose::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 ARTIFACTS => (State::Ready, None, crate::agent::artifact_tools::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 CONVERSATION => (State::Ready, None, crate::agent::conversation::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 SYSTEM => (State::Ready, None, computer::system_tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
@@ -409,6 +413,11 @@ impl Hub {
                         out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Drawings });
                     }
                 }
+                SONGS => {
+                    for tool in compose::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
+                        out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Songs });
+                    }
+                }
                 ARTIFACTS => {
                     for tool in crate::agent::artifact_tools::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
                         out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Artifacts });
@@ -470,6 +479,10 @@ impl Hub {
             let tool = draw::draw_tool();
             out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Draw });
         }
+        if crate::commands::generation::composing_available(data) {
+            let tool = compose::compose_tool(crate::commands::voice::own_voice(data).is_some());
+            out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Compose });
+        }
         let tool = pages::tool();
         out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Pages });
         out
@@ -527,7 +540,7 @@ impl Hub {
             Owner::System | Owner::Tasks | Owner::Triggers | Owner::Audio => caller.work_session().is_some(),
             Owner::Screen | Owner::Agents => !matches!(caller, Caller::Agent(..)) && caller.work_session().is_some(),
             Owner::Artifacts if exposed.original == crate::agent::artifact_tools::EXPORT => caller.work_session().is_some(),
-            Owner::Draw => match caller {
+            Owner::Draw | Owner::Compose => match caller {
                 Caller::Agent(_, lane) => lane == crate::agent::conversation::REACH_LANE,
                 _ => true,
             },
@@ -561,6 +574,7 @@ impl Hub {
             Owner::Documents => documents::call(&ctx, &exposed.original, &arguments).await,
             Owner::Audio => listen::call(&ctx, &arguments).await,
             Owner::Drawings | Owner::Draw => draw::call(&ctx, &exposed.original, &arguments).await,
+            Owner::Songs | Owner::Compose => compose::call(&ctx, &exposed.original, &arguments).await,
             Owner::Artifacts => crate::agent::artifact_tools::call(&ctx, &exposed.original, &arguments).await,
             Owner::Tasks => crate::agent::tasks::call(&ctx, &exposed.original, &arguments).await,
             Owner::Triggers => {
@@ -973,7 +987,7 @@ mod tests {
             names(outside(cell))
         };
         for (label, tools) in [("api", working(Caller::Api)), ("mcp", working(Caller::Mcp))] {
-            for tool in ["shell_run", "file_view", "file_move", "file_delete", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search"].iter().filter(|t| **t != "draw") {
+            for tool in ["shell_run", "file_view", "file_move", "file_delete", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search", "drawing_list", "song_search", "song_list", "song_open", "image_list", "image_search", "memory_search", "memory_list", "artifact_list", "doc_search", "reach_out_list", "agent_list", "trigger_history"].iter().filter(|t| **t != "draw") {
                 assert!(tools.contains(&tool.to_string()), "{label} lacks {tool}: everything the app's chat can do, a connection with its conversation can do");
             }
             assert!(!tools.contains(&"ask_user".to_string()), "questions with choices need the app's screen");

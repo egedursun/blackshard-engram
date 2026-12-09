@@ -141,11 +141,18 @@ pub async fn trigger_update(app: AppHandle, state: State<'_, AppState>, id: Stri
     Ok(view(&state, updated))
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunPage {
+    pub items: Vec<triggers::Run>,
+    pub next_offset: Option<usize>,
+}
+
 #[tauri::command]
-pub async fn trigger_runs(state: State<'_, AppState>, id: String) -> AppResult<Vec<triggers::Run>> {
+pub async fn trigger_runs(state: State<'_, AppState>, id: String, offset: usize, limit: usize) -> AppResult<RunPage> {
     valid(&id)?;
     let tenant = state.active_data()?;
-    blocking(move || triggers::runs(&*tenant.conn()?, &id, 100)).await
+    blocking(move || triggers::runs_page(&*tenant.conn()?, &id, offset, limit).map(|(items, next_offset)| RunPage { items, next_offset })).await
 }
 
 #[derive(Serialize)]
@@ -225,6 +232,12 @@ pub async fn automation_stats(state: State<'_, AppState>) -> AppResult<Automatio
 pub async fn proactive_get(state: State<'_, AppState>) -> AppResult<proactive::View> {
     let tenant = state.active_data()?;
     blocking(move || proactive::view(&tenant)).await
+}
+
+#[tauri::command]
+pub async fn proactive_conversations(state: State<'_, AppState>, offset: usize, limit: usize) -> AppResult<proactive::ReachPage> {
+    let tenant = state.active_data()?;
+    blocking(move || proactive::conversations(&tenant, offset, limit)).await
 }
 
 #[tauri::command]

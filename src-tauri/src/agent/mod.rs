@@ -2,6 +2,7 @@ pub mod artifact_tools;
 pub mod artifacts;
 pub mod conversation;
 pub mod drawings;
+pub mod songs;
 pub mod proactive;
 pub mod subagents;
 pub mod tasks;
@@ -537,6 +538,7 @@ pub fn set_session_speaker(conn: &Connection, session: &str, raw: Option<&str>, 
         conn.execute("UPDATE agent_memory SET speaker = ?2, speaker_key = ?3, updated_at = ?4 WHERE session_id = ?1", params![session, wanted, key, now])?;
         artifacts::retag(conn, session, wanted.as_deref())?;
         drawings::retag(conn, session, wanted.as_deref())?;
+        songs::retag(conn, session, wanted.as_deref())?;
         tasks::retag(conn, session, wanted.as_deref())?;
     }
     Ok(SpeakerChange::Changed)

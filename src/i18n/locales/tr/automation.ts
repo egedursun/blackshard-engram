@@ -132,6 +132,7 @@ export const automation = {
     reasonsTitle: "Neden yazmadı",
     reasonsHint: "Son düşündüğünde her kişi için kendi gerekçesi. Kimseye gönderilmez.",
     conversations: "Yazdıkları",
+    loadingConversations: "Konuşmalar yükleniyor",
     conversationsHint: "Konuştuğu kişilere kendiliğinden yazdıkları, kişi başına ayrı bir konuşmada durur. Adını söylemeyenlere yazdıkları Anonim altında toplanır.",
     noConversations: "Henüz kimseye kendiliğinden yazmadı.",
     panelHint: "Açarsan dijital ikizin belirlediğin aralıklarla kendi kendine düşünür ve yazmak isteyeceği bir şey olduğunda son bir haftada konuştuğu kişilere yazar; yoksa sessiz kalır.",

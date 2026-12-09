@@ -410,12 +410,13 @@ pub struct PhotoHit {
 pub struct SemanticQuery<'a> {
     pub vector: Vec<f32>,
     pub k: usize,
+    pub skip: usize,
     pub owner_kinds: &'a [String],
     pub taken_from: Option<&'a str>,
     pub taken_to: Option<&'a str>,
 }
 
-pub async fn semantic(client: &Client, profile_id: &str, q: SemanticQuery<'_>) -> AppResult<Vec<PhotoHit>> {
+pub async fn semantic(client: &Client, profile_id: &str, q: SemanticQuery<'_>) -> AppResult<(Vec<PhotoHit>, Value)> {
     let mut filters: Vec<Value> = Vec::new();
     if !q.owner_kinds.is_empty() {
         filters.push(json!({ "terms": { "owner_kind": q.owner_kinds } }));
@@ -430,13 +431,13 @@ pub async fn semantic(client: &Client, profile_id: &str, q: SemanticQuery<'_>) -
         }
         filters.push(json!({ "range": { "taken_on": range } }));
     }
-    let mut knn = json!({ "vector": q.vector, "k": q.k });
+    let mut knn = json!({ "vector": q.vector, "k": q.skip + q.k + 1 });
     if !filters.is_empty() {
         knn["filter"] = json!({ "bool": { "filter": filters } });
     }
-    let body = json!({ "size": q.k, "query": { "knn": { "embedding": knn } }, "_source": { "excludes": ["embedding"] } });
+    let body = json!({ "size": q.k + 1, "from": q.skip, "query": { "knn": { "embedding": knn } }, "_source": { "excludes": ["embedding"] } });
     let value = client.search(&alias(profile_id), body).await?;
-    Ok(value
+    let mut hits: Vec<PhotoHit> = value
         .pointer("/hits/hits")
         .and_then(Value::as_array)
         .map(|hits| {
@@ -456,5 +457,8 @@ pub async fn semantic(client: &Client, profile_id: &str, q: SemanticQuery<'_>) -
                 })
                 .collect()
         })
-        .unwrap_or_default())
+        .unwrap_or_default();
+    let more = hits.len() > q.k;
+    hits.truncate(q.k);
+    Ok((hits, if more { json!(q.skip + q.k) } else { Value::Null }))
 }

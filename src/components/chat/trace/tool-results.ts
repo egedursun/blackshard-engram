@@ -153,7 +153,7 @@ function toPhoto(p: Record<string, unknown>): PhotoHit | null {
 
 export function photoHits(block: ChatToolBlock): PhotoHit[] {
   const out =
-    block.name === "search_photos"
+    block.name === "search_photos" || block.name === "list_photos"
       ? records((parseJson(block.result) as { photos?: unknown } | null)?.photos).map(toPhoto)
       : (block.result ?? "")
           .split("\n")
@@ -229,7 +229,7 @@ function toImage(r: Record<string, unknown>): ImageHit | null {
 
 export function imageHits(block: ChatToolBlock): ImageHit[] {
   const out =
-    block.name === "image_search"
+    block.name === "image_search" || block.name === "image_list"
       ? records((parseJson(block.result) as { images?: unknown } | null)?.images).map(toImage)
       : block.name === "image_view"
         ? (block.result ?? "")

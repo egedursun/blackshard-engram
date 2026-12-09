@@ -41,7 +41,8 @@ pub fn tools() -> Vec<Tool> {
             schema(json!({ "type": "object", "properties": {
                 "query": { "type": "string", "description": "One to five keywords." },
                 "document_id": { "type": "string", "description": "Limit the search to one document. Omit to search every document." },
-                "limit": { "type": "integer", "description": "How many passages to return, 1 to 30. Default 10." }
+                "limit": { "type": "integer", "description": "How many passages to return, 1 to 30. Default 10." },
+                "offset": { "type": "integer", "description": crate::tools::pages::OFFSET }
             }, "required": ["query"] })),
         )
         .with_title(crate::t!("core.documents.search_title"))
@@ -63,11 +64,24 @@ pub fn tools() -> Vec<Tool> {
             schema(json!({ "type": "object", "properties": {
                 "query": { "type": "string", "description": "What the image should show, in English." },
                 "limit": { "type": "integer", "description": "How many images to return, 1 to 24. Default 8." },
+                "offset": { "type": "integer", "description": crate::tools::pages::OFFSET },
                 "from": { "type": "string", "description": "Only images sent on or after this day (YYYY-MM-DD)." },
                 "to": { "type": "string", "description": "Only images sent on or before this day (YYYY-MM-DD)." }
             }, "required": ["query"] })),
         )
         .with_title(crate::t!("core.documents.image_search_title"))
+        .with_annotations(read_only()),
+        Tool::new(
+            "image_list",
+            "Lists the images people sent you in your conversations, in this one or earlier ones, newest first: image_id, the file name, an objective English description, who sent it and when. Use it to go through what you were shown, page by page; use image_search to find one by what it shows, and image_view to look at them.",
+            schema(json!({ "type": "object", "properties": {
+                "limit": { "type": "integer", "description": "How many images to return, 1 to 50. Default 24." },
+                "offset": { "type": "integer", "description": crate::tools::pages::OFFSET },
+                "from": { "type": "string", "description": "Only images sent on or after this day (YYYY-MM-DD)." },
+                "to": { "type": "string", "description": "Only images sent on or before this day (YYYY-MM-DD)." }
+            } })),
+        )
+        .with_title(crate::t!("core.documents.image_list_title"))
         .with_annotations(read_only()),
         Tool::new(
             "image_view",
@@ -450,7 +464,8 @@ async fn search_documents(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallT
         return fail(e.to_string());
     }
     let Some(client) = search.client() else { return fail("Document search is starting; try again in a few seconds.") };
-    let q = index::Query { text: query, kinds: &[Kind::Document], from: None, to: None, record: only.as_deref(), limit, per_record: false };
+    let skip = crate::tools::pages::offset(args);
+    let q = index::Query { text: query, kinds: &[Kind::Document], from: None, to: None, record: only.as_deref(), limit, skip, per_record: false };
     match index::search(&client, &ctx.data.profile_id, viewer, &q).await {
         Ok((hits, total)) => {
             if hits.is_empty() && only.is_none() && ctx.data.conn().ok().and_then(|c| agent::list(&c, viewer, &agent::Filter { kinds: vec![Kind::Document], limit: 1, ..Default::default() }).ok()).map(|(l, _)| l.is_empty()).unwrap_or(false) {
@@ -461,7 +476,8 @@ async fn search_documents(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallT
                 .map(|h| json!({ "document_id": h.id, "name": h.title, "offset": h.offset, "part": format!("{}/{}", h.chunk_index + 1, h.chunk_count), "passages": h.passages }))
                 .collect();
             let hint = if total == 0 { "No match. Try shorter root words or synonyms." } else { "Use doc_read with an offset a little before the passage to read it in context." };
-            ok(json!({ "query": query, "matches": total, "results": passages, "hint": hint }))
+            let next = crate::tools::pages::next(skip, passages.len(), total);
+            ok(json!({ "query": query, "matches": total, "results": passages, "next_offset": next, "hint": hint }))
         }
         Err(e) => fail(e.to_string()),
     }
@@ -488,13 +504,42 @@ async fn search_images(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallTool
         Ok(Err(e)) => return fail(format!("The image search query could not be understood: {e}")),
         Err(e) => return fail(e.to_string()),
     };
-    let q = images::ImageQuery { vector, text: query, limit: number(args, "limit").unwrap_or(8), from, to };
+    let skip = crate::tools::pages::offset(args);
+    let q = images::ImageQuery { vector, text: query, limit: number(args, "limit").unwrap_or(8), skip, from, to };
     match images::search(&client, &ctx.data.profile_id, viewer, &q).await {
-        Ok(hits) => {
+        Ok((hits, next)) => {
             if hits.is_empty() && ctx.data.conn().ok().and_then(|c| agent::list(&c, viewer, &agent::Filter { kinds: vec![Kind::Image], limit: 1, ..Default::default() }).ok()).map(|(l, _)| l.is_empty()).unwrap_or(false) {
                 return fail("No one has sent you an image yet.");
             }
-            ok(json!({ "query": query, "count": hits.len(), "images": hits }))
+            ok(json!({ "query": query, "count": hits.len(), "images": hits, "next_offset": next }))
+        }
+        Err(e) => fail(e.to_string()),
+    }
+}
+
+fn list_images(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallToolResult {
+    let (from, to) = match range(args) {
+        Ok(r) => r,
+        Err(e) => return fail(e),
+    };
+    let limit = number(args, "limit").unwrap_or(24).clamp(1, 50);
+    let skip = crate::tools::pages::offset(args);
+    let conn = match ctx.data.conn() {
+        Ok(c) => c,
+        Err(e) => return fail(e.to_string()),
+    };
+    match agent::list(&conn, viewer, &agent::Filter { kinds: vec![Kind::Image], from, to, session: None, limit, offset: skip }) {
+        Ok((records, 0)) if records.is_empty() => fail("No one has sent you an image in this period."),
+        Ok((records, total)) => {
+            let items: Vec<Value> = records
+                .iter()
+                .map(|r| {
+                    let ai_caption = crate::db::get_photo_caption(&conn, crate::db::AiTable::Agent, &r.id, crate::vision::CAPTION_MODEL).ok().flatten();
+                    json!({ "image_id": r.id, "name": r.title, "ai_caption": ai_caption, "shown_by": r.speaker, "shown_on": crate::chat::iso_day(r.created_at) })
+                })
+                .collect();
+            let next = crate::tools::pages::next(skip, items.len(), total);
+            ok(json!({ "total": total, "images": items, "next_offset": next }))
         }
         Err(e) => fail(e.to_string()),
     }
@@ -575,6 +620,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
         }
         "image_search" => search_images(ctx, &viewer, args).await,
         "image_view" => view_images(ctx, &viewer, args).await,
+        "image_list" => list_images(ctx, &viewer, args),
         FILE_SEND => fail("file_send works only through the MCP connection."),
         _ => fail(format!("Unknown tool: {name}")),
     }

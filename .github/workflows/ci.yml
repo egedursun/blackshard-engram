@@ -67,9 +67,14 @@ jobs:
         run: |
           TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"
           EXT=""; case "$TRIPLE" in *windows*) EXT=".exe" ;; esac
-          mkdir -p src-tauri/binaries src-tauri/resources/face-engine src-tauri/resources/body-engine src-tauri/resources/image-engine dist
+          mkdir -p src-tauri/binaries src-tauri/resources/face-engine src-tauri/resources/body-engine src-tauri/resources/image-engine src-tauri/resources/music-engine dist
           echo "<!doctype html>" > dist/index.html
           touch "src-tauri/binaries/audio8-worker-$TRIPLE$EXT" "src-tauri/binaries/uv-$TRIPLE$EXT" "src-tauri/binaries/ffmpeg-$TRIPLE$EXT" "src-tauri/binaries/ffprobe-$TRIPLE$EXT"
+      - name: Check that the music engine can write MP3 here
+        shell: bash
+        run: |
+          python -m pip install --quiet soundfile==0.14.0 numpy
+          python -c "import numpy, soundfile, tempfile, os; p = os.path.join(tempfile.mkdtemp(), 'a.mp3'); soundfile.write(p, numpy.zeros((48000, 2), 'float32'), 48000, format='MP3', subtype='MPEG_LAYER_III'); assert os.path.getsize(p) > 0"
       - name: Clippy
         working-directory: src-tauri
         run: cargo clippy --all-targets ${{ runner.os == 'macOS' && '-- -D warnings' || '' }}

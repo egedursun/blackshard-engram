@@ -19,7 +19,7 @@ use super::photos::{self, SemanticQuery};
 use super::Service;
 use crate::db;
 
-pub const PHOTO_TOOLS: [&str; 4] = ["search_photos", "view_photos", "see_own_face", "see_own_body"];
+pub const PHOTO_TOOLS: [&str; 5] = ["search_photos", "list_photos", "view_photos", "see_own_face", "see_own_body"];
 pub const PEOPLE_TOOLS: [&str; 2] = ["find_people", "read_person"];
 const MAX_RESULTS: usize = 24;
 
@@ -30,6 +30,8 @@ pub struct SearchArgs {
     pub query: String,
     #[schemars(description = "How many photos to return, 1 to 24. Default 8.")]
     pub limit: Option<usize>,
+    #[schemars(description = "Skip this many to see the next ones: pass next_offset from the previous result. Default 0.")]
+    pub offset: Option<usize>,
     #[schemars(description = "Only photos attached to these record kinds: answer, memory, writing, experience, standalone. Photos of people and of their anecdotes are found with find_people and read_person instead.")]
     pub owner_kinds: Option<Vec<String>>,
     #[schemars(description = "Only photos taken on or after this day (YYYY-MM-DD).")]
@@ -39,11 +41,27 @@ pub struct SearchArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct ListPhotosArgs {
+    #[schemars(description = "Only photos attached to these record kinds: answer, memory, writing, experience, standalone. Photos of people and of their anecdotes are listed with find_people and read_person instead.")]
+    pub owner_kinds: Option<Vec<String>>,
+    #[schemars(description = "Only photos taken on or after this day (YYYY-MM-DD).")]
+    pub taken_from: Option<String>,
+    #[schemars(description = "Only photos taken on or before this day (YYYY-MM-DD).")]
+    pub taken_to: Option<String>,
+    #[schemars(description = "How many photos to return, 1 to 50. Default 24.")]
+    pub limit: Option<usize>,
+    #[schemars(description = "Skip this many to see the next ones: pass next_offset from the previous result. Default 0.")]
+    pub offset: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct FindPeopleArgs {
     #[schemars(description = "Name, nickname, relationship, workplace, phone number or e-mail address of the person, written as the person you embody would, e.g. \"Ahmet\", \"annem\" or \"Acme\".")]
     pub query: String,
     #[schemars(description = "How many people to return, 1 to 25. Default 10.")]
     pub limit: Option<usize>,
+    #[schemars(description = "Skip this many to see the next ones: pass next_offset from the previous result. Default 0.")]
+    pub offset: Option<usize>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -218,6 +236,7 @@ impl PhotoTools {
             SemanticQuery {
                 vector,
                 k: args.limit.unwrap_or(8).clamp(1, MAX_RESULTS),
+                skip: args.offset.unwrap_or(0),
                 owner_kinds: &kinds,
                 taken_from: args.taken_from.as_deref(),
                 taken_to: args.taken_to.as_deref(),
@@ -225,10 +244,66 @@ impl PhotoTools {
         )
         .await;
         match hits {
-            Ok(hits) => {
-                let body = json!({ "query": query, "count": hits.len(), "photos": hits });
+            Ok((hits, next)) => {
+                let body = json!({ "query": query, "count": hits.len(), "photos": hits, "next_offset": next });
                 Ok(CallToolResult::success(vec![Content::text(serde_json::to_string_pretty(&body).unwrap_or_default())]))
             }
+            Err(e) => fail(e.to_string()),
+        }
+    }
+
+    #[tool(
+        name = "list_photos",
+        description = "Lists the person's own photos in the order they were taken, newest first (photos without a date come last): photo_id, date, the person's own caption (in their own language), an objective AI caption and the text record each belongs to. Use it to go through the photos of a period, or all of them page by page; use search_photos to find photos by what they show. Call view_photos on the ones you want to look at before talking about them."
+    )]
+    async fn list_photos(&self, Parameters(args): Parameters<ListPhotosArgs>) -> Result<CallToolResult, ErrorData> {
+        for day in [args.taken_from.as_deref(), args.taken_to.as_deref()].into_iter().flatten() {
+            if !valid_day(day) {
+                return fail(format!("{day} is not a YYYY-MM-DD day."));
+            }
+        }
+        let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
+        let limit = args.limit.unwrap_or(24).clamp(1, 50);
+        let skip = args.offset.unwrap_or(0);
+        let kinds = args.owner_kinds.unwrap_or_default();
+        let (from, to) = (args.taken_from, args.taken_to);
+        let listed = tauri::async_runtime::spawn_blocking(move || -> crate::error::AppResult<(Vec<serde_json::Value>, usize, serde_json::Value)> {
+            let conn = data.conn()?;
+            let mut rows: Vec<db::PhotoRow> = db::list_photos(&conn)?
+                .into_iter()
+                .filter(|r| !photos::is_people_photo(&r.owner_kind))
+                .filter(|r| kinds.is_empty() || kinds.iter().any(|k| k == &r.owner_kind))
+                .filter(|r| match (r.taken_on.as_deref(), from.as_deref(), to.as_deref()) {
+                    (_, None, None) => true,
+                    (None, _, _) => false,
+                    (Some(day), from, to) => from.is_none_or(|f| day >= f) && to.is_none_or(|t| &day[..day.len().min(t.len())] <= t),
+                })
+                .collect();
+            rows.sort_by(|a, b| match (a.taken_on.as_deref(), b.taken_on.as_deref()) {
+                (Some(x), Some(y)) => y.cmp(x).then(b.created_at.cmp(&a.created_at)),
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                (None, None) => b.created_at.cmp(&a.created_at),
+            });
+            let total = rows.len();
+            let (page, next) = crate::tools::pages::slice(rows, skip, limit);
+            let items = page
+                .into_iter()
+                .map(|r| {
+                    let ai_caption = db::get_photo_caption(&conn, db::AiTable::Photos, &r.id, crate::vision::CAPTION_MODEL).ok().flatten();
+                    let record_key = (r.owner_kind != "standalone").then(|| format!("{}:{}", r.owner_kind, r.owner_key));
+                    json!({ "photo_id": r.id, "taken_on": r.taken_on, "owner_kind": r.owner_kind, "record_key": record_key, "user_caption": r.caption, "ai_caption": ai_caption })
+                })
+                .collect();
+            Ok((items, total, next))
+        })
+        .await;
+        match listed {
+            Ok(Ok((items, total, next))) => {
+                let body = json!({ "total": total, "count": items.len(), "photos": items, "next_offset": next });
+                Ok(CallToolResult::success(vec![Content::text(serde_json::to_string_pretty(&body).unwrap_or_default())]))
+            }
+            Ok(Err(e)) => fail(e.to_string()),
             Err(e) => fail(e.to_string()),
         }
     }
@@ -297,6 +372,8 @@ impl PhotoTools {
             return fail("query must name the person, their nickname, relationship, workplace, phone number or e-mail.");
         }
         let limit = args.limit.unwrap_or(10).clamp(1, 25);
+        let skip = args.offset.unwrap_or(0);
+        let wanted = skip + limit + 1;
         let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
         let source = Arc::clone(&data);
         let loaded = tauri::async_runtime::spawn_blocking(move || -> crate::error::AppResult<_> {
@@ -311,22 +388,22 @@ impl PhotoTools {
         };
         let mut ids: Vec<String> = Vec::new();
         if let Some(client) = self.service.client() {
-            if let Ok(found) = super::people_index::find(&client, &data.profile_id, &query, limit).await {
+            if let Ok(found) = super::people_index::find(&client, &data.profile_id, &query, wanted).await {
                 ids.extend(found.into_iter().map(|m| m.id));
             }
         }
-        for m in super::people_index::find_offline(&all, &query, limit) {
+        for m in super::people_index::find_offline(&all, &query, wanted) {
             if !ids.contains(&m.id) {
                 ids.push(m.id);
             }
         }
-        ids.truncate(limit);
+        let (ids, next) = crate::tools::pages::slice(ids, skip, limit);
         let people: Vec<serde_json::Value> = ids
             .iter()
             .filter_map(|id| all.iter().find(|p| &p.id == id))
             .map(|p| person_json(p, photos.get(&format!("person:{}", p.id)).map(Vec::as_slice).unwrap_or_default()))
             .collect();
-        let body = json!({ "query": query, "count": people.len(), "people": people });
+        let body = json!({ "query": query, "count": people.len(), "people": people, "next_offset": next });
         Ok(CallToolResult::success(vec![Content::text(serde_json::to_string_pretty(&body).unwrap_or_default())]))
     }
 
@@ -357,7 +434,7 @@ impl PhotoTools {
                 })
                 .collect();
             let mut stmt = conn.prepare(
-                "SELECT DISTINCT e.id, e.occurred_on, e.start_time FROM experience_speakers s JOIN experiences e ON e.id = s.experience_id WHERE s.person_id = ?1 ORDER BY e.occurred_on DESC, e.start_time DESC LIMIT 30",
+                "SELECT DISTINCT e.id, e.occurred_on, e.start_time FROM experience_speakers s JOIN experiences e ON e.id = s.experience_id WHERE s.person_id = ?1 ORDER BY e.occurred_on DESC, e.start_time DESC",
             )?;
             let conversations: Vec<serde_json::Value> = stmt
                 .query_map(rusqlite::params![id], |r| Ok(json!({ "experience_id": r.get::<_, String>(0)?, "day": r.get::<_, String>(1)?, "time": r.get::<_, Option<String>>(2)? })))?
@@ -682,9 +759,11 @@ pub fn normalize_arguments(name: &str, arguments: serde_json::Value) -> serde_js
                 args.insert("size".into(), size);
             }
         }
-        "search_photos" => {
-            if let Some(n) = args.get("limit").and_then(as_number) {
-                args.insert("limit".into(), n);
+        "search_photos" | "list_photos" | "find_people" => {
+            for key in ["limit", "offset"] {
+                if let Some(n) = args.get(key).and_then(as_number) {
+                    args.insert(key.into(), n);
+                }
             }
             if let Some(serde_json::Value::String(kind)) = args.get("owner_kinds").cloned() {
                 args.insert("owner_kinds".into(), json!(kind.split(',').map(|k| k.trim()).filter(|k| !k.is_empty()).collect::<Vec<_>>()));
@@ -816,6 +895,10 @@ impl PhotoTools {
         match name {
             "search_photos" => match serde_json::from_value::<SearchArgs>(arguments) {
                 Ok(args) => unwrap(self.search_photos(Parameters(args)).await),
+                Err(e) => CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),
+            },
+            "list_photos" => match serde_json::from_value::<ListPhotosArgs>(arguments) {
+                Ok(args) => unwrap(self.list_photos(Parameters(args)).await),
                 Err(e) => CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),
             },
             "view_photos" => match serde_json::from_value::<ViewArgs>(arguments) {

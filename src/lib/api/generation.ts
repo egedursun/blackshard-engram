@@ -14,15 +14,30 @@ export interface ImageStatus {
   accelerator: "mps" | "cuda" | "cpu" | string;
 }
 
+export interface MusicStatus extends ImageStatus {
+  memoryBytes: number | null;
+  recommendedMemoryBytes: number;
+}
+
 export interface GenerationStatus {
   image: ImageStatus;
   imageEnabled: boolean;
+  music: MusicStatus;
+  musicEnabled: boolean;
 }
 
 export interface ImageInstallProgress {
   stage: "download" | "runtime" | "done";
   downloadedBytes: number;
   totalBytes: number;
+}
+
+export type MusicInstallProgress = ImageInstallProgress;
+
+export interface ComposeProgress {
+  job: string;
+  stage: string;
+  progress: number;
 }
 
 export interface DrawProgress {
@@ -39,4 +54,9 @@ export const generationApi = {
   onGenerationChanged: (handler: (s: GenerationStatus) => void) => subscribe<GenerationStatus>("generation://changed", handler),
   onImageInstallProgress: (handler: (p: ImageInstallProgress) => void) => subscribe<ImageInstallProgress>("image://install-progress", handler),
   onDrawProgress: (handler: (p: DrawProgress) => void) => subscribe<DrawProgress>("image://progress", handler),
+  generationMusicInstall: () => call<GenerationStatus>("generation_music_install"),
+  generationMusicSet: (enabled: boolean) => call<GenerationStatus>("generation_music_set", { enabled }),
+  generationMusicRemove: () => call<GenerationStatus>("generation_music_remove"),
+  onMusicInstallProgress: (handler: (p: MusicInstallProgress) => void) => subscribe<MusicInstallProgress>("music://install-progress", handler),
+  onComposeProgress: (handler: (p: ComposeProgress) => void) => subscribe<ComposeProgress>("music://progress", handler),
 };

@@ -29,6 +29,7 @@ export function ListToolbar<K extends string>({
   filters,
   status,
   onClear,
+  action,
 }: {
   query: string;
   onQueryChange: (value: string) => void;
@@ -38,6 +39,7 @@ export function ListToolbar<K extends string>({
   filters?: ListFilters;
   status: ReactNode;
   onClear: (() => void) | null;
+  action?: ReactNode;
 }) {
   const panelId = useId();
   const [open, setOpen] = useState(() => (filters?.active ?? 0) > 0);
@@ -45,7 +47,10 @@ export function ListToolbar<K extends string>({
 
   return (
     <div className="space-y-2.5">
-      <SearchField value={query} onChange={onQueryChange} placeholder={placeholder} label={searchLabel} />
+      <div className="flex items-center gap-2">
+        <SearchField value={query} onChange={onQueryChange} placeholder={placeholder} label={searchLabel} className="min-w-0 flex-1" />
+        {action}
+      </div>
       {(sort || filters) && (
         <div className="flex items-center gap-2">
           {sort && (

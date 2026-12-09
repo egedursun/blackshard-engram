@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Contact, MessageSquarePlus, UserRoundPlus, X } from "lucide-react";
+import { CalendarDays, Contact, Plus, X } from "lucide-react";
 
 import { api, type AnecdoteDto, type Photo, type PersonRecord, type Profile, type VcardResult } from "@/lib/api";
 import { anecdoteAdapter } from "@/lib/entries";
@@ -14,6 +14,7 @@ import { EntryEditor } from "@/components/entry/entry-editor";
 import { entryDraftPrefix, useEntryDrafts } from "@/components/entry/drafts";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tip";
 import { Pagination } from "@/components/ui/pagination";
 import { ListToolbar } from "@/components/list-toolbar";
 import { Section } from "@/components/ui/section";
@@ -356,15 +357,19 @@ export function PeoplePage({
   const peopleAside = (
     <>
       {tabs}
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant={personId === NEW ? "secondary" : "default"} onClick={startPerson} disabled={busy} className="justify-center">
-          <UserRoundPlus /> {P.page.newPerson}
-        </Button>
-        <Button variant="outline" onClick={() => setImporting(true)} disabled={busy} className="justify-center">
-          <Contact /> {P.page.importContacts}
-        </Button>
-      </div>
       <ListToolbar
+        action={
+          <>
+            <Button variant={personId === NEW ? "secondary" : "default"} onClick={startPerson} disabled={busy} aria-label={P.page.newPerson} title={P.page.newPerson} className="shrink-0">
+              <Plus /> {t.common.add}
+            </Button>
+            <Tip content={P.page.importContacts}>
+              <Button variant="outline" size="icon" onClick={() => setImporting(true)} disabled={busy} aria-label={P.page.importContacts} className="shrink-0">
+                <Contact />
+              </Button>
+            </Tip>
+          </>
+        }
         query={peopleView.query}
         onQueryChange={(query) => setPeopleView((v) => ({ ...v, query }))}
         placeholder={P.list.searchPeople}
@@ -411,10 +416,12 @@ export function PeoplePage({
   const anecdoteAside = (
     <>
       {tabs}
-      <Button variant={anecdoteId === NEW ? "secondary" : "default"} onClick={() => setQuickOpen(true)} disabled={busy || needsBirth} className="w-full justify-center">
-        <MessageSquarePlus /> {P.page.addAnecdote}
-      </Button>
       <ListToolbar
+        action={
+          <Button variant={anecdoteId === NEW ? "secondary" : "default"} onClick={() => setQuickOpen(true)} disabled={busy || needsBirth} aria-label={P.page.addAnecdote} title={P.page.addAnecdote} className="shrink-0">
+            <Plus /> {t.common.add}
+          </Button>
+        }
         query={anecdoteView.query}
         onQueryChange={(query) => setAnecdoteView((v) => ({ ...v, query }))}
         placeholder={P.list.searchAnecdotes}

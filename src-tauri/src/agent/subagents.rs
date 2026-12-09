@@ -88,7 +88,8 @@ pub fn tools() -> Vec<Tool> {
             "Lists the helpers you started in this conversation, newest first: their run_id and index, title, status (running, done, error or stopped), how many steps they took, what a running helper is doing right now, and the start of each report.",
             schema(json!({ "type": "object", "properties": {
                 "status": { "type": "string", "enum": ["running", "finished", "all"], "description": "Default all." },
-                "limit": { "type": "integer", "description": "How many, 1 to 50. Default 20." }
+                "limit": { "type": "integer", "description": "How many, 1 to 50. Default 20." },
+                "offset": { "type": "integer", "description": crate::tools::pages::OFFSET }
             } })),
         )
         .with_title(crate::t!("core.subagents.tools.list"))
@@ -154,7 +155,7 @@ pub fn of_run(conn: &Connection, run_id: &str) -> AppResult<Vec<HelperView>> {
 }
 
 pub fn of_session(conn: &Connection, session: &str) -> AppResult<Vec<HelperView>> {
-    let mut stmt = conn.prepare(&format!("SELECT {COLUMNS} FROM agent_helper_runs WHERE session_id = ?1 ORDER BY started_at DESC, idx LIMIT 50"))?;
+    let mut stmt = conn.prepare(&format!("SELECT {COLUMNS} FROM agent_helper_runs WHERE session_id = ?1 ORDER BY started_at DESC, idx"))?;
     let rows = stmt.query_map(params![session], map)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
@@ -606,15 +607,19 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
         LIST => {
             let wanted = args.get("status").and_then(Value::as_str).unwrap_or("all");
             let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20).clamp(1, 50) as usize;
+            let skip = crate::tools::pages::offset(args);
             let views = ctx.data.conn().ok().and_then(|c| of_session(&c, session).ok()).unwrap_or_default();
-            let helpers: Vec<Value> = views
+            let wanted_views: Vec<_> = views
                 .into_iter()
                 .filter(|h| match wanted {
                     "running" => h.status == "running",
                     "finished" => h.status != "running",
                     _ => true,
                 })
-                .take(limit)
+                .collect();
+            let (page, next) = crate::tools::pages::slice(wanted_views, skip, limit);
+            let helpers: Vec<Value> = page
+                .into_iter()
                 .map(|h| {
                     let full = h.report.as_deref().unwrap_or("").trim();
                     let mut preview: String = full.chars().take(300).collect();
@@ -625,7 +630,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
                 })
                 .collect();
             let note = if helpers.is_empty() { "You haven't started any helpers in this conversation." } else { "Use agent_status for one run's details and full reports, agent_message to talk to a helper." };
-            CallToolResult::success(vec![Content::text(json!({ "count": helpers.len(), "helpers": helpers, "note": note }).to_string())])
+            CallToolResult::success(vec![Content::text(json!({ "count": helpers.len(), "helpers": helpers, "next_offset": next, "note": note }).to_string())])
         }
         STATUS => {
             let run_id = args.get("run_id").and_then(Value::as_str).unwrap_or("").trim().to_string();
@@ -638,13 +643,13 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
                 .map(|h| {
                     let blocks = ctx.data.conn().ok().and_then(|c| transcript(&c, &h.run_id, h.index).ok().flatten()).map(|t| t.blocks).unwrap_or_else(|| json!([]));
                     let list = blocks.as_array().cloned().unwrap_or_default();
-                    let recent: Vec<Value> = list.iter().filter(|b| b["type"] == "tool").rev().take(6).map(|b| json!({ "tool": b["name"], "status": b["status"], "input": b["input"] })).collect::<Vec<_>>().into_iter().rev().collect();
+                    let actions: Vec<Value> = list.iter().filter(|b| b["type"] == "tool").map(|b| json!({ "tool": b["name"], "status": b["status"], "input": b["input"] })).collect();
                     let latest = list.iter().rev().find(|b| b["type"] == "text").and_then(|b| b["text"].as_str()).map(|t| t.trim().to_string());
                     let finished = h.status != "running";
                     json!({
                         "index": h.index, "title": h.title, "status": h.status, "steps": h.steps, "doing": h.tool,
                         "seconds": (h.finished_at.unwrap_or(now) - h.started_at) / 1000,
-                        "recent_actions": recent,
+                        "actions": actions,
                         "latest_text": if finished { None } else { latest },
                         "report": if finished { h.report.clone() } else { None },
                     })

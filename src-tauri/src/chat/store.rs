@@ -95,6 +95,51 @@ pub fn new_id() -> String {
     uuid::Uuid::new_v4().simple().to_string()
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionPage {
+    pub items: Vec<Session>,
+    pub total: usize,
+    pub next_offset: Option<usize>,
+}
+
+fn folded(text: &str) -> String {
+    text.chars().map(crate::agent::fold).collect()
+}
+
+pub fn sessions_page(conn: &Connection, query: Option<&str>, offset: usize, limit: usize) -> AppResult<SessionPage> {
+    let limit = limit.max(1);
+    let wanted = query.map(folded).map(|q| q.trim().to_string()).filter(|q| !q.is_empty());
+    let (items, total) = match wanted {
+        None => {
+            let total: i64 = conn.query_row("SELECT COUNT(*) FROM chat_sessions", [], |r| r.get(0))?;
+            let mut stmt = conn.prepare(&format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s ORDER BY s.updated_at DESC, s.id LIMIT ?1 OFFSET ?2"))?;
+            let rows = stmt.query_map(params![limit as i64, offset as i64], map_session)?.collect::<Result<Vec<_>, _>>()?;
+            (rows, total as usize)
+        }
+        Some(q) => {
+            let found: Vec<Session> = list_sessions(conn)?
+                .into_iter()
+                .filter(|s| [Some(s.title.as_str()), s.preview.as_deref(), s.speaker.as_deref()].into_iter().flatten().any(|f| folded(f).contains(&q)))
+                .collect();
+            let total = found.len();
+            (found.into_iter().skip(offset).take(limit).collect(), total)
+        }
+    };
+    let shown = offset + items.len();
+    Ok(SessionPage { items, total, next_offset: (shown < total).then_some(shown) })
+}
+
+pub fn empty_session(conn: &Connection) -> AppResult<Option<Session>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s WHERE s.speaker IS NULL AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id) ORDER BY s.updated_at DESC LIMIT 1"),
+            [],
+            map_session,
+        )
+        .optional()?)
+}
+
 pub fn list_sessions(conn: &Connection) -> AppResult<Vec<Session>> {
     let mut stmt = conn.prepare(&format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s ORDER BY s.updated_at DESC"))?;
     let rows = stmt.query_map([], map_session)?;
@@ -270,4 +315,33 @@ pub fn recover_streaming(conn: &Connection) -> AppResult<()> {
 
 pub fn counts(conn: &Connection) -> AppResult<(i64, i64)> {
     Ok(conn.query_row("SELECT (SELECT COUNT(*) FROM chat_sessions), (SELECT COUNT(*) FROM chat_messages)", [], |r| Ok((r.get(0)?, r.get(1)?)))?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sessions_come_page_by_page_and_search_ignores_turkish_letters() {
+        let root = std::env::temp_dir().join(format!("bs-sessions-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let conn = data.conn().unwrap();
+        for i in 0..5 {
+            let id = create_session(&conn, &format!("Sohbet {i}"), 10 + i).unwrap().id;
+            insert_message(&conn, NewMessage { session_id: &id, role: "user", content: &serde_json::json!({ "blocks": [{ "type": "text", "text": "selam" }] }), status: "done", parent_session: None, model: None, provider: None, now: 10 + i }).unwrap();
+        }
+        let tea = create_session(&conn, "Çay sohbeti", 100).unwrap().id;
+        let blank = create_session(&conn, "Yeni", 200).unwrap().id;
+        let first = sessions_page(&conn, None, 0, 3).unwrap();
+        let rest = sessions_page(&conn, None, 3, 10).unwrap();
+        assert_eq!((first.items.len(), first.total, first.next_offset, rest.items.len(), rest.next_offset), (3, 7, Some(3), 4, None));
+        assert_eq!(first.items[0].id, blank, "newest first");
+        let found = sessions_page(&conn, Some("cay"), 0, 10).unwrap();
+        assert_eq!((found.total, found.items[0].id.as_str()), (1, tea.as_str()), "the search ignores Turkish letters and case");
+        assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(blank), "a new chat reuses the newest empty one");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

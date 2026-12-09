@@ -228,6 +228,19 @@ pub struct Run {
     pub finished_at: Option<i64>,
 }
 
+pub fn runs_page(conn: &Connection, trigger: &str, offset: usize, limit: usize) -> AppResult<(Vec<Run>, Option<usize>)> {
+    let limit = limit.max(1);
+    let mut stmt = conn.prepare("SELECT id, reason, status, error, session_id, due_at, started_at, finished_at, event FROM agent_trigger_runs WHERE trigger_id = ?1 ORDER BY started_at DESC, rowid DESC LIMIT ?2 OFFSET ?3")?;
+    let mut rows: Vec<Run> = stmt
+        .query_map(params![trigger, (limit + 1) as i64, offset as i64], |r| {
+            Ok(Run { id: r.get(0)?, reason: r.get(1)?, status: r.get(2)?, error: r.get(3)?, session_id: r.get(4)?, due_at: r.get(5)?, started_at: r.get(6)?, finished_at: r.get(7)?, event: r.get(8)? })
+        })?
+        .collect::<Result<_, _>>()?;
+    let more = rows.len() > limit;
+    rows.truncate(limit);
+    Ok((rows, more.then_some(offset + limit)))
+}
+
 pub fn runs(conn: &Connection, trigger: &str, limit: usize) -> AppResult<Vec<Run>> {
     let mut stmt = conn.prepare("SELECT id, reason, status, error, session_id, due_at, started_at, finished_at, event FROM agent_trigger_runs WHERE trigger_id = ?1 ORDER BY started_at DESC, rowid DESC LIMIT ?2")?;
     let rows = stmt.query_map(params![trigger, limit as i64], |r| {
@@ -254,7 +267,6 @@ fn record_run(conn: &Connection, run: NewRun<'_>, now: i64) -> AppResult<String>
         "INSERT INTO agent_trigger_runs (id, trigger_id, reason, status, error, session_id, due_at, started_at, finished_at, event) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![id, trigger, reason, status, error, session, due_at, now, finished, event],
     )?;
-    conn.execute("DELETE FROM agent_trigger_runs WHERE trigger_id = ?1 AND id NOT IN (SELECT id FROM agent_trigger_runs WHERE trigger_id = ?1 ORDER BY started_at DESC LIMIT 200)", params![trigger])?;
     Ok(id)
 }
 
@@ -414,7 +426,8 @@ pub fn tools() -> Vec<Tool> {
             "Shows how one of your triggers ran, newest first: when, why (schedule, missed, webhook, folder, watch), how it went and the event it carried, such as the lines a watch printed or the files that changed.",
             schema(json!({ "type": "object", "properties": {
                 "id": { "type": "string", "description": "id of the trigger, from trigger_list." },
-                "limit": { "type": "integer", "description": "How many runs, 1 to 50. Default 10." }
+                "limit": { "type": "integer", "description": "How many runs, 1 to 50. Default 10." },
+                "offset": { "type": "integer", "description": crate::tools::pages::OFFSET }
             }, "required": ["id"] })),
         )
         .with_title(crate::t!("core.triggers.tools.history"))
@@ -507,14 +520,16 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
         HISTORY => {
             let id = args.get("id").and_then(Value::as_str).unwrap_or("");
             let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(10).clamp(1, 50) as usize;
+            let skip = crate::tools::pages::offset(args);
             match get(&conn, id) {
-                Ok(Some(t)) if owned(&t) => runs(&conn, &t.id, limit).map_err(|e| e.to_string()).map(|all| {
+                Ok(Some(t)) if owned(&t) => runs(&conn, &t.id, skip + limit + 1).map_err(|e| e.to_string()).map(|all| {
+                    let (all, next) = crate::tools::pages::slice(all, skip, limit);
                     let when = |ms: i64| Local.timestamp_millis_opt(ms).single().map(|t| t.format("%Y-%m-%d %H:%M").to_string());
                     let list: Vec<Value> = all
                         .into_iter()
                         .map(|r| json!({ "started": when(r.started_at), "finished": r.finished_at.and_then(when), "reason": r.reason, "status": r.status, "error": r.error, "event": r.event }))
                         .collect();
-                    json!({ "trigger": summary(&t), "runs": list })
+                    json!({ "trigger": summary(&t), "runs": list, "next_offset": next })
                 }),
                 Ok(_) => Err(format!("No trigger with id {} exists for you. Find yours with trigger_list.", id.trim())),
                 Err(e) => Err(e.to_string()),

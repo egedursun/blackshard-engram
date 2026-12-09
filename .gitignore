@@ -24,6 +24,7 @@ src-tauri/binaries/
 src-tauri/resources/face-engine/
 src-tauri/resources/body-engine/
 src-tauri/resources/image-engine/
+src-tauri/resources/music-engine/
 _site/
 
 # local notes

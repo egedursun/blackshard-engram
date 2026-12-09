@@ -118,6 +118,12 @@ When image generation is on (Chat settings → Generation) and the clone draws w
 
 The link points to [`GET /v1/files/{id}.png`](#get-v1filesidpng) on this server, at the address the request was sent to: the `Host` header, or `X-Forwarded-Host` and `X-Forwarded-Proto` when a proxy in front of BlackShard sets them. The clone never writes these links itself; the server adds them after the answer, so they are always the real files.
 
+When music generation is on and the clone composes while answering, each song gets a line with its MP3 link:
+
+```markdown
+**Title of the song**: [MP3](http://127.0.0.1:7731/v1/files/<id>.mp3?sig=<signature>)
+```
+
 Each piece the clone writes or changes while answering (a letter, a program, a presentation, a spreadsheet…) gets a line with its download links, one per format it can be exported in:
 
 ```markdown
@@ -132,6 +138,10 @@ Returns a drawing the clone made, as `image/png`. Two ways to open it:
 - **With a key** (`Authorization: Bearer …`) and no `sig`. The drawing must be visible to the key's person: one drawn for them, or one not tied to anyone. Otherwise the answer is `404`. Without either, the request is refused with `401`.
 
 Anyone who has the link can open that drawing while the server is on, so share it only where you would share the picture.
+
+### `GET /v1/files/{id}.mp3`
+
+Returns a song the clone composed, as `audio/mpeg`. It opens the same two ways as a drawing: with the `sig` from the link (signed for that one song; a drawing's signature never opens a song), or with a key whose person may hear it. Anyone who has the link can play that song while the server is on.
 
 ### `GET /v1/files/{id}.{format}`
 
@@ -169,7 +179,7 @@ The clone works the same way as in the app: it searches its memory, may look at 
 | Tool | `become_persona` | The full identity and the rules for speaking as the person: the same system prompt the app's chat uses, identity card included. Read-only. |
 | Tool | `read_instructions` | Only in the *tells about the person* mode: the server instructions in full, identity card included. Read-only. |
 | Tools | `IndexMappingTool`, `SearchIndexTool`, `MsearchTool`, `CountTool`, `ExplainTool` | Search the written memory (answers, memories, writings, experiences) and, while the People permission is on, the people index (people and anecdotes). They work only on the person's own indices. |
-| Tools | `search_photos`, `view_photos` | Find photos by what they show and look at them. |
+| Tools | `search_photos`, `list_photos`, `view_photos` | Find photos by what they show, go through them in the order they were taken, and look at them. |
 | Tool | `see_own_face` | Look at the person's own face: the photo their face was made from and their profile photo. |
 | Tool | `see_own_body` | Look at the person's whole body from one of eight sides (`view`: `front`, `front_right`, `right`, `back_right`, `back`, `back_left`, `left`, `front_left`; default `front`): one of the eight photos the body clone was built from, with the height and weight they entered. |
 | Tool | `find_people` | Find people in the person's life by name, nickname, relationship, workplace, phone number or e-mail; every match comes with what tells it apart (relationship, work, description, important days, contact details, recorded conversations, anecdotes, photos). |
@@ -177,16 +187,20 @@ The clone works the same way as in the app: it searches its memory, may look at 
 | Tools | `memory_search`, `memory_list`, `memory_read` | Read the clone's agent memory: summaries of its conversations and the memories it saved, after the engram. |
 | Tools | `memory_store`, `memory_update`, `memory_delete` | Save, rewrite and forget memories in the agent memory. Conversation summaries and the engram can't be changed. |
 | Tool | `speaker_set` | Records who is using this key; the clone's memories tied to that person then become visible, and new ones belong to them. The result also lists the people in the person's life with that name, while the People permission is on. The name is saved with the key, shown on its card under Chat settings → API & MCP where it can be removed, and forgotten when the key is revoked. The same name applies to API requests through that key that have no `user` field. |
-| Tools | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_view` | Read the documents and images people showed the clone in its conversations. |
+| Tools | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_list`, `image_view` | Read the documents and images people showed the clone in its conversations. |
 | Tool | `file_send` | Give the clone a file, the way someone attaches one in its chat: `path` for a file on this computer (only when the connection comes from this computer) or `data` (base64) with `name`, and an optional `mime`. The file goes through the same steps as a chat attachment: it is kept in the archive and agent memory, tied to the key's person, a document's text is extracted, a recording or video is listened to, and an archive's file names are read. The result is what the file holds: the document's text (or its beginning, with the ids to read the rest), the image itself, what was said, or the files inside. |
 | Tool | `draw` | Only while image generation is on: the clone draws a picture by hand (`prompt` in English, `title`, `orientation`: `landscape` 1280×720, `portrait` 720×1280 or `square` 1024×1024, optional `depicts`). The result is the drawing itself as an image, with its id; it is also kept in the archive. |
-| Tools | `drawing_search`, `drawing_view` | Find the clone's earlier drawings by what they show and look at them again with their prompts. |
+| Tools | `drawing_list`, `drawing_search`, `drawing_view` | List every drawing the clone made, newest first, find one by what it shows and look at it again with its prompt. |
+| Tool | `compose` | Only while music generation is on: the clone composes and records a song (`title`, `style` in English, `lyrics` with section tags or `instrumental`, `own_voice`, optional `language`, `duration`, `bpm`, `key`, `time_signature` and `about`). When it sings itself and a voice clone is recorded, that recording gives the singer its timbre. The result is the song's id, length, tempo, key and time signature; the song is the resource `blackshard://song/<id>` and is kept in the archive. |
+| Tools | `song_list`, `song_search`, `song_open` | List every song the clone composed, newest first, find one by title, subject, words or style and read its lyrics and how it was made. |
 | Tools | `artifact_create`, `artifact_view`, `artifact_str_replace`, `artifact_insert`, `artifact_list` | Write, read and edit the pieces the clone writes for people, such as letters, lists or code. Every change is a version, and they appear in the app's artifact library. See [Artifacts](ai-pipeline.md#artifacts). |
 | Prompt | `persona` | "Talk to …": the full identity as a message, for clients that support prompts. |
 | Resources | `blackshard://persona`, `blackshard://profile` | The full identity as Markdown, and basic facts as JSON. |
-| Resources | `blackshard://archive/<id>`, `blackshard://artifact/<id>`, `blackshard://drawing/<id>` | Every file in the archive that the key's person may see, as the original file (text or base64), every piece the clone wrote, as text in its own format, and every drawing it made, as PNG (base64). |
+| Resources | `blackshard://archive/<id>`, `blackshard://artifact/<id>`, `blackshard://drawing/<id>`, `blackshard://song/<id>` | Every file in the archive that the key's person may see, as the original file (text or base64), every piece the clone wrote, as text in its own format, every drawing it made, as PNG (base64), and every song it composed, as MP3 (base64). |
 
-Beyond these, an MCP connection gets every tool the app's chat has except `ask_user` and `stay_silent`: the shell and files (`shell_run`, `file_view`, `file_create`, `file_str_replace`, `file_insert`, `file_move`, `file_delete`), the screen (`computer`), tasks, triggers and watches (`trigger_create` with kind `watch`, `trigger_history`), helpers (`agent_run`, `agent_wait`, `agent_stop`, `agent_list`, `agent_status`, `agent_message`), `listen_audio`, `artifact_export`, `reach_out`, `reach_out_list`, `proactive_update`, web search and the person's own MCP servers. They work in the key's own conversation in the app, under the permission mode set in **Chat settings → Tools**; anything that needs approval waits for the person in that conversation, and they are always notified. Helpers started over MCP don't report into a chat: get their reports with `agent_wait` or `agent_status`. The engram is read-only; the other tools write only to their own records. The agent memory, photo (`search_photos`, `view_photos`, `see_own_face`, `see_own_body`), people (`find_people`, `read_person`), document and artifact tools follow **Chat settings → Tools**; a tool turned off there is neither listed nor callable. While People is off, the people index and the photos of people and anecdotes are closed too. The memory tools that could list other users' indices are not offered.
+Beyond these, an MCP connection gets every tool the app's chat has except `ask_user` and `stay_silent`: the shell and files (`shell_run`, `file_view`, `file_create`, `file_str_replace`, `file_insert`, `file_move`, `file_delete`), the screen (`computer`), tasks, triggers and watches (`trigger_create` with kind `watch`, `trigger_history`), helpers (`agent_run`, `agent_wait`, `agent_stop`, `agent_list`, `agent_status`, `agent_message`), `listen_audio`, `artifact_export`, `reach_out`, `reach_out_list`, `proactive_update`, web search and the person's own MCP servers. They work in the key's own conversation in the app, under the permission mode set in **Chat settings → Tools**; anything that needs approval waits for the person in that conversation, and they are always notified. Helpers started over MCP don't report into a chat: get their reports with `agent_wait` or `agent_status`. The engram is read-only; the other tools write only to their own records. The agent memory, photo (`search_photos`, `list_photos`, `view_photos`, `see_own_face`, `see_own_body`), people (`find_people`, `read_person`), document and artifact tools follow **Chat settings → Tools**; a tool turned off there is neither listed nor callable. While People is off, the people index and the photos of people and anecdotes are closed too. The memory tools that could list other users' indices are not offered.
+
+Every tool that returns a list or search results takes `offset` and answers with `next_offset`: the clone passes it back to get the next page, until `next_offset` is empty. Nothing is out of its reach because a page ended.
 
 ### Modes
 
@@ -233,7 +247,7 @@ Errors use the OpenAI format:
 | 403 | | A browser request came from a site other than this computer (MCP). |
 | 429 | `rate_limit_exceeded` | The key's request limit was reached; `Retry-After` says how many seconds to wait. |
 | 404 | `not_found` | Unknown endpoint. |
-| 404 | `file_not_found` | The drawing doesn't exist, the signature doesn't match, or the key's person may not see it. |
+| 404 | `file_not_found` | The drawing, song or piece doesn't exist, the signature doesn't match, or the key's person may not see it. |
 | 409 | `subscription_provider` | The chat model is a subscription; choose an API or local model. |
 | 502 | `model_error` | The model failed or returned an error. In a stream, the error is sent as a final event before `[DONE]`. |
 | 503 | `unavailable` | The owner is signed out, the memory index is not ready, or the model connection is not ready. |

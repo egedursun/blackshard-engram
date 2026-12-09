@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { AudioLines, Brush, Captions, ChevronRight, PersonStanding, ScanEye, ScanFace } from "lucide-react";
+import { AudioLines, Brush, Captions, ChevronRight, Music, PersonStanding, ScanEye, ScanFace } from "lucide-react";
 
 import { t } from "@/i18n";
-import type { BodyStatus, FaceStatus, ImageStatus, ModelStatus, VisionStatus, VoiceModelStatus } from "@/lib/api";
+import type { BodyStatus, FaceStatus, ImageStatus, ModelStatus, MusicStatus, VisionStatus, VoiceModelStatus } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import type { InstallTask } from "@/lib/use-install-task";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,7 @@ import { InlineError } from "@/components/ui/inline-error";
 type RowState = "ready" | "downloading" | "paused" | "missing" | "unsupported" | "off";
 
 interface Row {
-  key: "speech" | "vision" | "voice" | "face" | "body" | "image";
+  key: "speech" | "vision" | "voice" | "face" | "body" | "image" | "music";
   page: PageKey;
   open?: () => void;
   icon: ReactNode;
@@ -88,6 +88,8 @@ export function ModelsCard({
   imageError,
   onRetryImage,
   imageTask,
+  music,
+  musicTask,
   onOpenGeneration,
   onNavigate,
 }: {
@@ -103,6 +105,8 @@ export function ModelsCard({
   bodyTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
   image: ImageStatus | null;
   imageTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
+  music: MusicStatus | null;
+  musicTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
   imageError: string | null;
   onRetryImage: () => void;
   onOpenGeneration: () => void;
@@ -116,9 +120,10 @@ export function ModelsCard({
     rowOf("face", "face", <ScanFace className="size-[18px]" />, face && { ready: face.ready, supported: face.engineAvailable, downloadedBytes: face.downloadedBytes, expectedBytes: face.expectedBytes }, faceTask),
     rowOf("body", "body", <PersonStanding className="size-[18px]" />, body && { ready: body.ready, supported: body.engineAvailable && body.supported, downloadedBytes: body.downloadedBytes, expectedBytes: body.expectedBytes }, bodyTask),
     rowOf("image", "chat", <Brush className="size-[18px]" />, image && { ready: image.ready, supported: image.engineAvailable && image.supported, downloadedBytes: image.downloadedBytes, expectedBytes: image.expectedBytes, optional: true }, imageTask),
+    rowOf("music", "chat", <Music className="size-[18px]" />, music && { ready: music.ready, supported: music.engineAvailable && music.supported, downloadedBytes: music.downloadedBytes, expectedBytes: music.expectedBytes, optional: true }, musicTask),
   ]
     .filter((r): r is Row => r !== null)
-    .map((r) => (r.key === "image" ? { ...r, open: onOpenGeneration } : r));
+    .map((r) => (r.key === "image" || r.key === "music" ? { ...r, open: onOpenGeneration } : r));
   if (rows.length === 0) return null;
 
   const counted = rows.filter((r) => r.state !== "unsupported" && r.state !== "off");

@@ -47,6 +47,10 @@ fn signature(key: &[u8], id: &str) -> String {
     hex::encode(&hmac(key, format!("drawing:{id}").as_bytes())[..16])
 }
 
+fn song_signature(key: &[u8], id: &str) -> String {
+    hex::encode(&hmac(key, format!("song:{id}").as_bytes())[..16])
+}
+
 fn piece_signature(key: &[u8], id: &str) -> String {
     hex::encode(&hmac(key, format!("artifact:{id}").as_bytes())[..16])
 }
@@ -54,6 +58,7 @@ fn piece_signature(key: &[u8], id: &str) -> String {
 fn content_type(format: &str) -> &'static str {
     match format {
         "png" => "image/png",
+        "mp3" => "audio/mpeg",
         "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "csv" => "text/csv; charset=utf-8",
@@ -97,6 +102,10 @@ pub fn appended(data: &UserData, headers: &HeaderMap, port: u16, ids: &[String],
         let Ok(conn) = data.conn() else { return String::new() };
         ids.iter().filter_map(|id| crate::agent::drawings::get_any(&conn, id).ok().flatten()).collect()
     };
+    let sung: Vec<crate::agent::songs::Song> = {
+        let Ok(conn) = data.conn() else { return String::new() };
+        ids.iter().filter_map(|id| crate::agent::songs::get_any(&conn, id).ok().flatten()).collect()
+    };
     let pieces: Vec<crate::agent::artifacts::Artifact> = {
         let Ok(conn) = data.conn() else { return String::new() };
         written.iter().filter_map(|id| crate::agent::artifacts::get_any(&conn, id).ok().flatten()).collect()
@@ -106,6 +115,9 @@ pub fn appended(data: &UserData, headers: &HeaderMap, port: u16, ids: &[String],
     let mut out = String::new();
     for drawing in drawn {
         out.push_str(&format!("\n\n![{}]({})", clean(&drawing.title), link(&key, headers, port, &drawing.id)));
+    }
+    for song in sung {
+        out.push_str(&format!("\n\n**{}**: [MP3]({}/v1/files/{}.mp3?sig={})", clean(&song.title), origin(headers, port), song.id, song_signature(&key, &song.id)));
     }
     for piece in pieces {
         let links: Vec<String> = crate::agent::artifacts::formats(&piece).iter().map(|f| format!("[{}]({}/v1/files/{}.{f}?sig={})", f.to_uppercase(), origin(headers, port), piece.id, piece_signature(&key, &piece.id))).collect();
@@ -125,6 +137,7 @@ fn not_found() -> RequestError {
 
 enum Served {
     Drawing(String),
+    Song(String),
     Piece(String, String),
 }
 
@@ -135,14 +148,17 @@ fn served(name: &str) -> Option<Served> {
         return None;
     }
     let ext = ext.to_ascii_lowercase();
-    Some(if ext == "png" { Served::Drawing(id) } else { Served::Piece(id, ext) })
+    Some(match ext.as_str() {
+        "png" => Served::Drawing(id),
+        "mp3" => Served::Song(id),
+        _ => Served::Piece(id, ext),
+    })
 }
 
 pub async fn file(State(ctx): State<Ctx>, Path(name): Path<String>, Query(signed): Query<Signed>, headers: HeaderMap) -> Response {
     let Some(target) = served(&name) else { return error_response(&not_found()) };
-    let (id, piece) = match &target {
-        Served::Drawing(id) => (id.clone(), false),
-        Served::Piece(id, _) => (id.clone(), true),
+    let id = match &target {
+        Served::Drawing(id) | Served::Song(id) | Served::Piece(id, _) => id.clone(),
     };
     let data: Arc<UserData> = match signed.sig.as_deref() {
         Some(sig) => {
@@ -152,7 +168,11 @@ pub async fn file(State(ctx): State<Ctx>, Path(name): Path<String>, Query(signed
                 return error_response(&not_found());
             }
             let Ok(key) = secret(&data) else { return error_response(&not_found()) };
-            let expected = if piece { piece_signature(&key, &id) } else { signature(&key, &id) };
+            let expected = match &target {
+                Served::Drawing(_) => signature(&key, &id),
+                Served::Song(_) => song_signature(&key, &id),
+                Served::Piece(..) => piece_signature(&key, &id),
+            };
             if !same(sig, &expected) {
                 return error_response(&not_found());
             }
@@ -162,7 +182,11 @@ pub async fn file(State(ctx): State<Ctx>, Path(name): Path<String>, Query(signed
             Ok((data, key)) => {
                 let speaker = data.conn().ok().and_then(|c| super::store::key_speaker(&c, &key).ok().flatten());
                 let viewer = crate::agent::Viewer { session: None, speaker, present: false, replies: true, works: false };
-                let visible = data.conn().ok().is_some_and(|c| if piece { crate::agent::artifacts::get(&c, &viewer, &id).ok().flatten().is_some() } else { crate::agent::drawings::get(&c, &viewer, &id).ok().flatten().is_some() });
+                let visible = data.conn().ok().is_some_and(|c| match &target {
+                    Served::Drawing(_) => crate::agent::drawings::get(&c, &viewer, &id).ok().flatten().is_some(),
+                    Served::Song(_) => crate::agent::songs::get(&c, &viewer, &id).ok().flatten().is_some(),
+                    Served::Piece(..) => crate::agent::artifacts::get(&c, &viewer, &id).ok().flatten().is_some(),
+                });
                 if !visible {
                     return error_response(&not_found());
                 }
@@ -180,6 +204,17 @@ pub async fn file(State(ctx): State<Ctx>, Path(name): Path<String>, Query(signed
             };
             match tokio::fs::read(&path).await {
                 Ok(bytes) => (bytes, "png".to_string()),
+                Err(_) => return error_response(&not_found()),
+            }
+        }
+        Served::Song(id) => {
+            let path = {
+                let Ok(conn) = data.conn() else { return error_response(&not_found()) };
+                let Ok(Some(song)) = crate::agent::songs::get_any(&conn, &id) else { return error_response(&not_found()) };
+                crate::agent::songs::file_path(&data, &song)
+            };
+            match tokio::fs::read(&path).await {
+                Ok(bytes) => (bytes, "mp3".to_string()),
                 Err(_) => return error_response(&not_found()),
             }
         }
@@ -247,6 +282,7 @@ mod tests {
         assert_eq!(signature(&key, &a), signature(&key, &a));
         assert_ne!(signature(&key, &a), signature(&key, &b));
         assert_ne!(signature(&key, &a), signature(&[8u8; 32], &a));
+        assert_ne!(signature(&key, &a), song_signature(&key, &a), "a drawing's link never opens a song with the same id");
         assert!(same(&signature(&key, &a), &signature(&key, &a)) && !same(&signature(&key, &a), &signature(&key, &b)));
         let mut headers = HeaderMap::new();
         headers.insert(header::HOST, HeaderValue::from_static("192.168.1.20:7731"));

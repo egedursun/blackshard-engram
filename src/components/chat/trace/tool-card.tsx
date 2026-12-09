@@ -32,7 +32,7 @@ function Highlighted({ text }: { text: string }) {
 
 function details(block: ChatToolBlock): ToolDetails {
   const search = block.name === "SearchIndexTool" || block.name === "MsearchTool";
-  const photo = block.name === "search_photos" || block.name === "view_photos";
+  const photo = block.name === "search_photos" || block.name === "list_photos" || block.name === "view_photos";
   return {
     queries: inputQueries(block),
     hits: search ? searchHits(parseJson(block.result)) : [],
@@ -57,12 +57,14 @@ function same(a: Props, b: Props): boolean {
 
 export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) {
   const [open, setOpen] = useState(false);
+  const [full, setFull] = useState(false);
   const parsed = useMemo(() => details(block), [block]);
   const { queries, web, page, found, hits, recalled, images } = parsed;
   const photoList = parsed.photos;
   const { icon, title } = describe(block, parsed, label);
   const failure = block.status === "error" ? toolFailure(block.name, block.result) : null;
   const L = t.chat.toolCard;
+  const cap = <T,>(list: T[], n: number): T[] => (full ? list : list.slice(0, n));
   const link = useOpenLink();
   const work = hasWork(block);
   const hasDetails = block.status !== "running" && (work || queries.length > 0 || hits.length > 0 || photoList.length > 0 || web.length > 0 || page !== null || found.length > 0 || recalled.length > 0 || images.length > 0 || block.status === "error");
@@ -100,7 +102,7 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
           )}
           {hits.length > 0 && (
             <ul className="space-y-2">
-              {hits.slice(0, 12).map((h) => (
+              {cap(hits, 12).map((h) => (
                 <li key={h.key} className="rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/50">
                   <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                     <span className="rounded bg-brand-violet/12 px-1.5 py-px font-medium text-brand-lavender">{kindLabel(h.kind)}</span>
@@ -119,7 +121,7 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
           )}
           {recalled.length > 0 && (
             <ul className="space-y-2">
-              {recalled.slice(0, 12).map((r) => (
+              {cap(recalled, 12).map((r) => (
                 <li key={r.id} className="rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/50">
                   <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                     <span className="rounded bg-success/12 px-1.5 py-px font-medium text-success">{kindLabel(r.kind)}</span>
@@ -133,7 +135,7 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
           )}
           {images.length > 0 && (
             <ul className="space-y-2">
-              {images.slice(0, 12).map((im) => (
+              {cap(images, 12).map((im) => (
                 <li key={im.id} className="flex items-start gap-2.5 rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/50">
                   <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-warning/10 text-warning ring-1 ring-inset ring-warning/20">
                     <ImageIcon className="size-3.5" />
@@ -154,7 +156,7 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
           )}
           {web.length > 0 && (
             <ul className="space-y-2">
-              {web.slice(0, 10).map((r) => (
+              {cap(web, 10).map((r) => (
                 <li key={r.url}>
                   <button type="button" onClick={() => link.open(r.url, WEB_ONLY)} className="group block w-full cursor-pointer rounded-lg bg-background/40 px-2.5 py-2 text-left ring-1 ring-inset ring-border/50 outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -184,7 +186,7 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
           )}
           {found.length > 0 && (
             <ul className="space-y-2">
-              {found.slice(0, 10).map((p, i) => (
+              {cap(found, 10).map((p, i) => (
                 <li key={`${p.offset}-${i}`} className="rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/50">
                   <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                     <span className="truncate font-medium text-brand-lavender">{p.name}</span>
@@ -194,6 +196,11 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
                 </li>
               ))}
             </ul>
+          )}
+          {!full && (hits.length > 12 || recalled.length > 12 || images.length > 12 || web.length > 10 || found.length > 10) && (
+            <button type="button" onClick={() => setFull(true)} className="w-full cursor-pointer rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-brand-lavender outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring">
+              {L.showAll(hits.length + recalled.length + images.length + web.length + found.length)}
+            </button>
           )}
           {photoList.length > 0 && (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2">

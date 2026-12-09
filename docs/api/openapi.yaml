@@ -569,6 +569,7 @@ paths:
                     - vision
                     - body
                     - image
+                    - music
                 discard:
                   type: boolean
               required:
@@ -2592,6 +2593,77 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/generation_music_install":
+    post:
+      tags:
+        - Generation
+      operationId: generation_music_install
+      summary: Generation music install
+      x-client-method: api.generationMusicInstall
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GenerationStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/generation_music_remove":
+    post:
+      tags:
+        - Generation
+      operationId: generation_music_remove
+      summary: Generation music remove
+      x-client-method: api.generationMusicRemove
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GenerationStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/generation_music_set":
+    post:
+      tags:
+        - Generation
+      operationId: generation_music_set
+      summary: Generation music set
+      x-client-method: api.generationMusicSet
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+              required:
+                - enabled
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GenerationStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/generation_status":
     post:
       tags:
@@ -3625,6 +3697,28 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/chat_empty_session":
+    post:
+      tags:
+        - Chat
+      operationId: chat_empty_session
+      summary: Chat empty session
+      x-client-method: api.chatEmptySession
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ChatSession"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/chat_face_track":
     post:
       tags:
@@ -3650,6 +3744,39 @@ paths:
             "application/json":
               schema:
                 type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_get_session":
+    post:
+      tags:
+        - Chat
+      operationId: chat_get_session
+      summary: Chat get session
+      x-client-method: api.chatGetSession
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sessionId:
+                  type: string
+              required:
+                - sessionId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ChatSession"
+                  - type: "null"
         default:
           description: The command failed.
           content:
@@ -3924,6 +4051,45 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/ChatSendResult"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_sessions_page":
+    post:
+      tags:
+        - Chat
+      operationId: chat_sessions_page
+      summary: Chat sessions page
+      x-client-method: api.chatSessionsPage
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                query:
+                  type:
+                    - string
+                    - "null"
+                offset:
+                  type: number
+                limit:
+                  type: number
+              required:
+                - query
+                - offset
+                - limit
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ChatSessionPage"
         default:
           description: The command failed.
           content:
@@ -4978,6 +5144,33 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/archive_song_delete":
+    post:
+      tags:
+        - Archive
+      operationId: archive_song_delete
+      summary: Song delete
+      x-client-method: api.songDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/archive_text":
     post:
       tags:
@@ -5798,6 +5991,40 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/proactive_conversations":
+    post:
+      tags:
+        - Automation
+      operationId: proactive_conversations
+      summary: Proactive conversations
+      x-client-method: api.proactiveConversations
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                offset:
+                  type: number
+                limit:
+                  type: number
+              required:
+                - offset
+                - limit
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ProactiveConversationPage"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/proactive_get":
     post:
       tags:
@@ -6216,17 +6443,33 @@ paths:
               properties:
                 id:
                   type: string
+                offset:
+                  type: number
+                limit:
+                  type: number
               required:
                 - id
+                - offset
+                - limit
       responses:
         "200":
           description: Success.
           content:
             "application/json":
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/TriggerRun"
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TriggerRun"
+                  nextOffset:
+                    type:
+                      - number
+                      - "null"
+                required:
+                  - items
+                  - nextOffset
         default:
           description: The command failed.
           content:
@@ -8138,6 +8381,36 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "music://install-progress":
+    post:
+      tags:
+        - Generation
+      operationId: event_music_install_progress
+      summary: Music install progress
+      x-client-method: api.onMusicInstallProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ImageInstallProgress"
+      responses:
+        "200":
+          description: Events need no response.
+  "music://progress":
+    post:
+      tags:
+        - Generation
+      operationId: event_music_progress
+      summary: Compose progress
+      x-client-method: api.onComposeProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ComposeProgress"
+      responses:
+        "200":
+          description: Events need no response.
   "proactive://changed":
     post:
       tags:
@@ -8194,6 +8467,21 @@ webhooks:
           "application/json":
             schema:
               $ref: "#/components/schemas/ShellJob"
+      responses:
+        "200":
+          description: Events need no response.
+  "song://changed":
+    post:
+      tags:
+        - Archive
+      operationId: event_song_changed
+      summary: Song changed
+      x-client-method: api.onSongChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/DrawingChange"
       responses:
         "200":
           description: Events need no response.
@@ -8861,6 +9149,7 @@ components:
             - slides
             - sheet
             - drawing
+            - song
             - folder
         title:
           type: string
@@ -8956,6 +9245,10 @@ components:
           type: boolean
         missing:
           type: boolean
+        song:
+          oneOf:
+            - $ref: "#/components/schemas/SongDetails"
+            - type: "null"
         createdAt:
           type: number
         updatedAt:
@@ -8991,6 +9284,7 @@ components:
         - height
         - written
         - missing
+        - song
         - createdAt
         - updatedAt
     ArchivePage:
@@ -9707,6 +10001,23 @@ components:
         - speakerSource
         - proactive
         - connection
+    ChatSessionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatSession"
+        total:
+          type: number
+        nextOffset:
+          type:
+            - number
+            - "null"
+      required:
+        - items
+        - total
+        - nextOffset
     ChatSettings:
       type: object
       properties:
@@ -9872,6 +10183,19 @@ components:
         - defaultEffort
         - efforts
         - contextWindow
+    ComposeProgress:
+      type: object
+      properties:
+        job:
+          type: string
+        stage:
+          type: string
+        progress:
+          type: number
+      required:
+        - job
+        - stage
+        - progress
     ComputerFrame:
       type: object
       properties:
@@ -9986,6 +10310,8 @@ components:
           type: number
         drawings:
           type: number
+        songs:
+          type: number
         tasks:
           type: number
         triggers:
@@ -10003,6 +10329,7 @@ components:
         - messages
         - artifacts
         - drawings
+        - songs
         - tasks
         - triggers
     DeckSlide:
@@ -10670,9 +10997,15 @@ components:
           $ref: "#/components/schemas/ImageStatus"
         imageEnabled:
           type: boolean
+        music:
+          $ref: "#/components/schemas/MusicStatus"
+        musicEnabled:
+          type: boolean
       required:
         - image
         - imageEnabled
+        - music
+        - musicEnabled
     HelperBlock:
       type: object
       properties:
@@ -11017,6 +11350,53 @@ components:
         - downloading
         - requiredBytes
         - freeBytes
+    MusicStatus:
+      type: object
+      properties:
+        memoryBytes:
+          type:
+            - number
+            - "null"
+        recommendedMemoryBytes:
+          type: number
+        supported:
+          type: boolean
+        ready:
+          type: boolean
+        modelsReady:
+          type: boolean
+        runtimeReady:
+          type: boolean
+        installing:
+          type: boolean
+        engineAvailable:
+          type: boolean
+        downloadedBytes:
+          type: number
+        expectedBytes:
+          type: number
+        requiredBytes:
+          type: number
+        freeBytes:
+          type:
+            - number
+            - "null"
+        accelerator:
+          type: string
+      required:
+        - memoryBytes
+        - recommendedMemoryBytes
+        - supported
+        - ready
+        - modelsReady
+        - runtimeReady
+        - installing
+        - engineAvailable
+        - downloadedBytes
+        - expectedBytes
+        - requiredBytes
+        - freeBytes
+        - accelerator
     NotificationSettings:
       type: object
       properties:
@@ -11420,6 +11800,23 @@ components:
         - person
         - messages
         - updatedAt
+    ProactiveConversationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProactiveConversation"
+        total:
+          type: number
+        nextOffset:
+          type:
+            - number
+            - "null"
+      required:
+        - items
+        - total
+        - nextOffset
     ProactiveSettings:
       type: object
       properties:
@@ -11494,10 +11891,6 @@ components:
           type: number
         running:
           type: boolean
-        conversations:
-          type: array
-          items:
-            $ref: "#/components/schemas/ProactiveConversation"
       required:
         - settings
         - sessionId
@@ -11509,7 +11902,6 @@ components:
         - checks
         - reached
         - running
-        - conversations
     Profile:
       type: object
       properties:
@@ -11964,6 +12356,41 @@ components:
         - output
         - offset
         - more
+    SongDetails:
+      type: object
+      properties:
+        style:
+          type: string
+        lyrics:
+          type:
+            - string
+            - "null"
+        voice:
+          type: string
+        about:
+          type:
+            - string
+            - "null"
+        bpm:
+          type:
+            - number
+            - "null"
+        keyscale:
+          type:
+            - string
+            - "null"
+        timesignature:
+          type:
+            - string
+            - "null"
+      required:
+        - style
+        - lyrics
+        - voice
+        - about
+        - bpm
+        - keyscale
+        - timesignature
     StandaloneMediaItem:
       type: object
       properties:

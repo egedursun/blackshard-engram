@@ -17,7 +17,7 @@ import {
 } from "@/lib/writings";
 import { WritingEditor } from "@/components/writing-editor/writing-editor";
 import { draftPrefix } from "@/components/writing-editor/form";
-import { DraftBadge } from "@/components/draft-badge";
+import { DraftBadge, DraftDot } from "@/components/draft-badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
@@ -260,16 +260,13 @@ export function WritingsPage({
       mainKey={editorId}
       aside={
         <>
-          <Button
-            onClick={() => setSelectedId(NEW_ID)}
-            variant={editorId === NEW_ID ? "secondary" : "default"}
-            className="w-full justify-start"
-          >
-            <Plus /> {t.writings.page.newWriting}
-            {newHasDraft && <DraftBadge label={t.writings.page.hasDraft} className="ml-auto" />}
-          </Button>
-
           <ListToolbar
+            action={
+              <Button onClick={() => setSelectedId(NEW_ID)} variant={editorId === NEW_ID ? "secondary" : "default"} aria-label={t.writings.page.newWriting} title={t.writings.page.newWriting} className="relative shrink-0">
+                <Plus /> {t.common.add}
+                {newHasDraft && <DraftDot label={t.writings.page.hasDraft} />}
+              </Button>
+            }
             query={view.query}
             onQueryChange={(v) => patchView({ query: v })}
             placeholder={t.writings.page.searchPlaceholder}

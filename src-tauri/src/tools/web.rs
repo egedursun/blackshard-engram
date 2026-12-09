@@ -83,6 +83,7 @@ pub fn tools() -> Vec<Tool> {
             schema(json!({ "type": "object", "properties": {
                 "query": { "type": "string", "description": "A short search query, in the language most likely to find good pages." },
                 "max_results": { "type": "integer", "description": "1 to 10. Default 6." },
+                "offset": { "type": "integer", "description": crate::tools::pages::OFFSET },
                 "news": { "type": "boolean", "description": "Search recent news articles instead of the web. Default false." },
                 "timelimit": { "type": "string", "enum": ["d", "w", "m", "y"], "description": "Only results from the last day, week, month or year." },
                 "region": { "type": "string", "description": format!("Region code such as tr-tr, us-en, de-de or wt-wt (no region). Default {}.", crate::t!("ai.web.default_region")) }
@@ -425,7 +426,8 @@ impl Web {
         let timelimit = args.get("timelimit").and_then(Value::as_str).filter(|t| ["d", "w", "m", "y"].contains(t));
         let news = args.get("news").map(|v| v.as_bool().unwrap_or_else(|| v.as_str() == Some("true"))).unwrap_or(false);
         let max = number(args, "max_results").unwrap_or(6).clamp(1, 10);
-        let input = json!({ "query": query.chars().take(400).collect::<String>(), "region": region, "timelimit": timelimit, "news": news, "max": max }).to_string();
+        let skip = crate::tools::pages::offset(args);
+        let input = json!({ "query": query.chars().take(400).collect::<String>(), "region": region, "timelimit": timelimit, "news": news, "max": skip + max + 1 }).to_string();
         let mut command = tokio::process::Command::new(crate::procs::short(&python));
         command
             .args(["-I", "-c", SEARCH_SCRIPT])
@@ -456,13 +458,16 @@ impl Web {
             let message = if reason.to_lowercase().contains("no results") { "No results. Try different or fewer words, another language or region=wt-wt." } else { "Search engines are not answering right now; try again in a little while." };
             return fail(message);
         }
-        let items: Vec<Value> = results
+        let usable: Vec<&Value> = results
             .iter()
             .filter(|r| {
                 let url = r.get("href").or_else(|| r.get("url")).and_then(Value::as_str).unwrap_or_default();
                 url.starts_with("http") && !url.contains("/aclick?") && !url.contains("duckduckgo.com/y.js") && !url.contains("bing.com/ck/")
             })
-            .take(max)
+            .collect();
+        let (usable, next) = crate::tools::pages::slice(usable, skip, max);
+        let items: Vec<Value> = usable
+            .into_iter()
             .map(|r| {
                 let mut item = json!({
                     "title": r.get("title").and_then(Value::as_str).unwrap_or_default(),
@@ -480,7 +485,7 @@ impl Web {
         if items.is_empty() {
             return fail("No results. Try different or fewer words, another language or region=wt-wt.");
         }
-        let body = json!({ "query": query, "news": news, "results": items });
+        let body = json!({ "query": query, "news": news, "results": items, "next_offset": next });
         CallToolResult::success(vec![Content::text(UNTRUSTED), Content::text(serde_json::to_string_pretty(&body).unwrap_or_default())])
     }
 

@@ -553,7 +553,8 @@
     "agents_name": "Yardımcılar",
     "conversation_name": "Sohbet",
     "audio_name": "Ses ve video",
-    "drawings_name": "Çizimler"
+    "drawings_name": "Çizimler",
+    "songs_name": "Şarkılar"
   },
   "remote": {
     "credentials_unreadable": "Kayıtlı giriş bilgisi okunamadı. Yeniden giriş yap.",
@@ -589,7 +590,8 @@
     "read_title": "Belgeyi oku",
     "image_search_title": "Görsellerde ara",
     "image_view_title": "Görsellere bak",
-    "file_send_title": "Dosya ver"
+    "file_send_title": "Dosya ver",
+    "image_list_title": "Görselleri listele"
   },
   "web": {
     "search_title": "İnternette ara",
@@ -949,9 +951,39 @@
     "not_installed": "Görsel üretimi kurulu değil. Sohbet ayarlarındaki Üretim sekmesinden açabilirsin.",
     "disabled": "Görsel üretimi kapalı. Sohbet ayarlarındaki Üretim sekmesinden açabilirsin."
   },
+  "music": {
+    "app_dir_missing": "Uygulama klasörü bulunamadı.",
+    "installer_missing": "Müzik motoru kurucusu bu kurulumda bulunamadı. Uygulamayı yeniden kurmayı dene.",
+    "installer_start_failed": "Müzik motoru kurucusu başlatılamadı: {error}",
+    "components_failed": "Müzik motoru bileşenleri kurulamadı. İnternet bağlantını kontrol edip yeniden dene.\n{tail}",
+    "cancelled": "İşlem iptal edildi.",
+    "stopped": "Müzik motoru beklenmedik şekilde durdu.",
+    "start_failed": "Müzik motoru başlatılamadı.",
+    "start_failed_detail": "Müzik motoru başlatılamadı: {error}",
+    "stdin_failed": "Müzik motoru girişi açılamadı.",
+    "stdout_failed": "Müzik motoru çıkışı açılamadı.",
+    "busy": "Şu an başka bir şarkı besteleniyor; bitmesini bekle.",
+    "request_failed": "Müzik motoruna istek gönderilemedi.",
+    "unsupported": "Müzik üretimi Intel işlemcili Mac'lerde desteklenmiyor; Apple Silicon bir Mac, Windows ya da Linux gerekiyor.",
+    "engine_missing": "Müzik motoru bu kurulumda bulunamadı.",
+    "download_unverified": "İndirilen müzik modeli dosyası doğrulanamadı. Yeniden dene.",
+    "engine_error": "Müzik motoru hata verdi: {detail}",
+    "unknown_error": "bilinmeyen hata",
+    "memory": "Beste için yeterli bellek yok. Diğer uygulamaları kapatıp yeniden dene.",
+    "bad_request": "Beste isteği geçersiz: {detail}",
+    "not_installed": "Müzik üretimi kurulu değil. Sohbet ayarlarındaki Üretim sekmesinden açabilirsin.",
+    "disabled": "Müzik üretimi kapalı. Sohbet ayarlarındaki Üretim sekmesinden açabilirsin."
+  },
   "drawings": {
     "draw_title": "Çiz",
     "search_title": "Çizimlerde ara",
-    "view_title": "Çizimlere bak"
+    "view_title": "Çizimlere bak",
+    "list_title": "Çizimleri listele"
+  },
+  "songs": {
+    "compose_title": "Beste yap",
+    "search_title": "Şarkılarda ara",
+    "open_title": "Şarkıları aç",
+    "list_title": "Şarkıları listele"
   }
 }

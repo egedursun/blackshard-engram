@@ -390,7 +390,7 @@ pub struct Match {
 
 pub async fn find(client: &Client, profile_id: &str, query: &str, limit: usize) -> AppResult<Vec<Match>> {
     let body = json!({
-        "size": limit.clamp(1, 25),
+        "size": limit.max(1),
         "_source": ["record_id"],
         "collapse": { "field": "record_id" },
         "query": {

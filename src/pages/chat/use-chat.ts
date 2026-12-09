@@ -5,8 +5,18 @@ import { usePersistentState } from "@/lib/use-persistent-state";
 import { mergeMessages, upsertMessage } from "./helpers";
 import { forgetDraft } from "@/components/chat/composer-drafts";
 
-export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string; onTurnDone: (message: ChatMessage) => void; onReveal: () => void }) {
+const SESSION_PAGE = 40;
+
+export function useChat({ profileId, query, onTurnDone, onReveal }: { profileId: string; query: string; onTurnDone: (message: ChatMessage) => void; onReveal: () => void }) {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [nextSessions, setNextSessions] = useState<number | null>(null);
+  const [sessionTotal, setSessionTotal] = useState(0);
+  const [activeSession, setActiveSession] = useState<ChatSession | null>(null);
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  const loadedSessions = useRef(0);
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  const loadingMore = useRef(false);
   const [activeId, setActiveId] = usePersistentState<string | null>(`blackshard.chat.${profileId}`, null, (v): v is string | null => v === null || typeof v === "string");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -22,16 +32,45 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
   const fail = useCallback((err: unknown) => setError(toBackendError(err).message), []);
 
   const refreshSessions = useCallback(async () => {
+    const asked = queryRef.current;
     try {
-      setSessions(await api.chatSessions());
+      const page = await api.chatSessionsPage(asked.trim() || null, 0, Math.max(SESSION_PAGE, loadedSessions.current));
+      if (queryRef.current !== asked) return;
+      loadedSessions.current = page.items.length;
+      setSessions(page.items);
+      setNextSessions(page.nextOffset);
+      if (!asked.trim()) setSessionTotal(page.total);
+      setSessionsLoaded(true);
     } catch (err) {
       fail(err);
     }
   }, [fail]);
 
+  const moreSessions = useCallback(async () => {
+    if (loadingMore.current || nextSessions === null) return;
+    loadingMore.current = true;
+    const asked = queryRef.current;
+    try {
+      const page = await api.chatSessionsPage(asked.trim() || null, nextSessions, SESSION_PAGE);
+      if (queryRef.current !== asked) return;
+      setSessions((list) => {
+        const merged = [...list, ...page.items.filter((s) => !list.some((o) => o.id === s.id))];
+        loadedSessions.current = merged.length;
+        return merged;
+      });
+      setNextSessions(page.nextOffset);
+    } catch (err) {
+      fail(err);
+    } finally {
+      loadingMore.current = false;
+    }
+  }, [fail, nextSessions]);
+
   useEffect(() => {
-    void refreshSessions();
-  }, [refreshSessions]);
+    loadedSessions.current = 0;
+    const timer = window.setTimeout(() => void refreshSessions(), query ? 180 : 0);
+    return () => window.clearTimeout(timer);
+  }, [refreshSessions, query]);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,8 +87,29 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
   }, [fail]);
 
   useEffect(() => {
-    if (activeId && sessions.length > 0 && !sessions.some((s) => s.id === activeId)) setActiveId(null);
-  }, [sessions, activeId, setActiveId]);
+    if (!activeId) {
+      setActiveSession(null);
+      return;
+    }
+    const loaded = sessions.find((s) => s.id === activeId);
+    if (loaded) {
+      setActiveSession(loaded);
+      return;
+    }
+    if (!sessionsLoaded) return;
+    let cancelled = false;
+    api.chatGetSession(activeId).then(
+      (found) => {
+        if (cancelled) return;
+        if (found) setActiveSession(found);
+        else setActiveId(null);
+      },
+      (err) => !cancelled && fail(err),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [sessions, sessionsLoaded, activeId, setActiveId, fail]);
 
   useEffect(() => {
     if (!activeId) {
@@ -108,7 +168,10 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     api
-      .onChatSession((updated) => setSessions((list) => list.map((s) => (s.id === updated.id ? { ...s, ...updated } : s))))
+      .onChatSession((updated) => {
+        setSessions((list) => list.map((s) => (s.id === updated.id ? { ...s, ...updated } : s)));
+        setActiveSession((current) => (current && current.id === updated.id ? { ...current, ...updated } : current));
+      })
       .then((fn) => {
         if (cancelled) fn();
         else unlisten = fn;
@@ -140,6 +203,7 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
     try {
       const created = await api.createChatSession();
       setSessions((list) => [created, ...list.filter((s) => s.id !== created.id)]);
+      setSessionTotal((n) => n + 1);
       activeRef.current = created.id;
       setActiveId(created.id);
       return created.id;
@@ -152,10 +216,16 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
   const ensureSession = useCallback(async () => activeRef.current ?? createSession(), [createSession]);
 
   const newChat = useCallback(() => {
-    const empty = sessions.find((s) => s.messageCount === 0 && !s.speaker);
-    if (empty) setActiveId(empty.id);
-    else void createSession();
-  }, [sessions, setActiveId, createSession]);
+    api.chatEmptySession().then(
+      (empty) => {
+        if (empty) {
+          setSessions((list) => (list.some((s) => s.id === empty.id) ? list : [empty, ...list]));
+          setActiveId(empty.id);
+        } else void createSession();
+      },
+      (err) => fail(err),
+    );
+  }, [setActiveId, createSession, fail]);
 
   const running = messages.some((m) => m.status === "streaming");
   const runningRef = useRef(running);
@@ -276,6 +346,7 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
         await api.deleteChatSession(target.id);
         forgetDraft(target.id);
         setSessions((list) => list.filter((s) => s.id !== target.id));
+        setSessionTotal((n) => Math.max(0, n - 1));
         if (activeRef.current === target.id) setActiveId(null);
       } catch (err) {
         fail(err);
@@ -290,6 +361,10 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
 
   return {
     sessions,
+    moreSessions,
+    hasMoreSessions: nextSessions !== null,
+    sessionTotal,
+    activeSession,
     activeId,
     setActiveId,
     messages,

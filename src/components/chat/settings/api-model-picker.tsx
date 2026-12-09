@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Loader2, RefreshCw, Search, Wrench } from "lucide-react";
 
 import { locale, t } from "@/i18n";
@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Choice } from "./fields";
+
+const MODEL_PAGE = 100;
 
 export function formatContext(tokens: number | null) {
   if (!tokens) return null;
@@ -25,6 +27,17 @@ export function ApiModelPicker({ models, value, onChange, loading, error, onRefr
       .sort((a, b) => Number(b.id === pinned) - Number(a.id === pinned) || a.name.localeCompare(b.name, locale()));
   }, [models, query, toolsOnly, pinned]);
   const hiddenNoTools = (models ?? []).filter((m) => !m.tools).length;
+  const [shown, setShown] = useState(MODEL_PAGE);
+  const box = useRef<HTMLDivElement | null>(null);
+  const sentinel = useRef<HTMLDivElement | null>(null);
+  useEffect(() => setShown(MODEL_PAGE), [query, toolsOnly, models]);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || shown >= filtered.length) return;
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setShown((n) => n + MODEL_PAGE), { root: box.current, rootMargin: "200px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shown, filtered.length]);
   return (
     <div className="space-y-2.5">
       <div className="flex items-center gap-2">
@@ -43,7 +56,7 @@ export function ApiModelPicker({ models, value, onChange, loading, error, onRefr
         </label>
         {models && <span className="tabular-nums">{L.modelCount(filtered.length)}</span>}
       </div>
-      <div className="max-h-[252px] space-y-1.5 overflow-y-auto pr-1 scrollbar-thin" role="listbox" aria-label={L.apiModelsLabel}>
+      <div ref={box} className="max-h-[252px] space-y-1.5 overflow-y-auto pr-1 scrollbar-thin" role="listbox" aria-label={L.apiModelsLabel}>
         {loading && !models ? (
           <div className="flex items-center gap-2 px-1 py-4 text-[12.5px] text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin" /> {L.loadingModels}
@@ -53,7 +66,7 @@ export function ApiModelPicker({ models, value, onChange, loading, error, onRefr
         ) : filtered.length === 0 ? (
           <p className="px-1 py-4 text-[12.5px] text-muted-foreground">{L.noModelMatch}</p>
         ) : (
-          filtered.slice(0, 200).map((m) => (
+          filtered.slice(0, shown).map((m) => (
             <Choice
               key={m.id}
               selected={m.id === value}
@@ -78,6 +91,7 @@ export function ApiModelPicker({ models, value, onChange, loading, error, onRefr
             />
           ))
         )}
+        {shown < filtered.length && <div ref={sentinel} className="h-4" aria-hidden="true" />}
       </div>
     </div>
   );

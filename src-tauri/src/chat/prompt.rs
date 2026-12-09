@@ -137,8 +137,10 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
     let (system, screen, tasks, triggers, agents) = (on(crate::tools::registry::SYSTEM), on(crate::tools::registry::SCREEN), on(crate::tools::registry::TASKS), on(crate::tools::registry::TRIGGERS), on(crate::tools::registry::AGENTS));
     let mcp = viewer.is_some_and(|v| v.session.is_none() && !v.replies);
     let drawing = tools_on && viewer.is_some() && crate::commands::generation::drawing_available(data);
+    let composing = tools_on && viewer.is_some() && crate::commands::generation::composing_available(data);
+    let recalling = tools_on && crate::tools::registry::find(data, crate::tools::registry::SONGS).is_ok_and(|e| e.enabled && [crate::tools::compose::SEARCH, crate::tools::compose::LIST, crate::tools::compose::OPEN].iter().any(|t| e.tool_enabled(t)));
     let telling = tools_on && beside && crate::tools::registry::conversation_tool_on(data, crate::agent::conversation::REACH);
-    let remembering = tools_on && crate::tools::registry::find(data, crate::tools::registry::DRAWINGS).is_ok_and(|e| e.enabled && e.tool_enabled(crate::tools::draw::SEARCH));
+    let remembering = tools_on && crate::tools::registry::find(data, crate::tools::registry::DRAWINGS).is_ok_and(|e| e.enabled && [crate::tools::draw::SEARCH, crate::tools::draw::LIST, crate::tools::draw::VIEW].iter().any(|t| e.tool_enabled(t)));
     let giving = tools_on && mcp && crate::tools::registry::find(data, crate::tools::registry::DOCUMENTS).is_ok_and(|e| e.enabled && e.tool_enabled(crate::tools::documents::FILE_SEND));
     let listening = on(crate::tools::registry::AUDIO) && crate::tools::registry::find(data, crate::tools::registry::AUDIO).is_ok_and(|e| e.tool_enabled(crate::tools::listen::LISTEN));
     let present = viewer.is_some_and(|v| v.present);
@@ -155,6 +157,8 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
         pick("ai.agent.prompt.draw", "ai.agent.prompt.draw_ref", drawing),
         pick("ai.agent.prompt.reach", "ai.agent.prompt.reach_ref", telling),
         pick("ai.agent.prompt.drawings", "ai.agent.prompt.drawings_ref", remembering),
+        pick("ai.agent.prompt.compose", "ai.agent.prompt.compose_ref", composing),
+        pick("ai.agent.prompt.songs", "ai.agent.prompt.songs_ref", recalling),
         if listening { (crate::i18n::t("ai.agent.prompt.audio"), String::new()) } else { (String::new(), String::new()) },
         match pick(if viewer.is_some_and(|v| v.session.is_none() && v.replies) { "ai.agent.prompt.artifacts_api" } else { "ai.agent.prompt.artifacts" }, "ai.agent.prompt.artifacts_ref", writings) {
             (_, narrator) if !beside => (String::new(), narrator),
@@ -248,7 +252,7 @@ fn prompt_values_in(lang: Lang, data: &UserData, persona: &Persona, settings: &C
 fn photo_values(data: &UserData, persona: &Persona) -> Values {
     let on = |tool: &str| crate::tools::registry::photos_tool_on(data, tool);
     let (search, view) = (on("search_photos"), on("view_photos"));
-    let lines = [("search", search), ("view", view), ("face", on("see_own_face")), ("body", on("see_own_body"))];
+    let lines = [("search", search), ("list", on("list_photos")), ("view", view), ("face", on("see_own_face")), ("body", on("see_own_body"))];
     let own = lines.iter().filter(|(_, on)| *on).map(|(key, _)| format!("\n  - {}", crate::i18n::t(&format!("ai.agent.prompt.photo_{key}")))).collect::<String>();
     let reference = lines
         .iter()

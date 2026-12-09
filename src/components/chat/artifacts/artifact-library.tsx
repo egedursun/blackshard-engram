@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Library, Loader2, X } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api, fileUrl, toBackendError, type ArchiveItem, type Artifact } from "@/lib/api";
+import { api, fileUrl, toBackendError, type ArchiveItem, type ArtifactKind } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
@@ -16,37 +16,40 @@ function thumbSrc(item: ArchiveItem): string {
   return path ? fileUrl(path) : "";
 }
 
-async function ownMade(query: string): Promise<ArchiveItem[]> {
-  const found: ArchiveItem[] = [];
-  for (let offset = 0; ; offset += 200) {
-    const page = await api.archiveList({ side: "made", category: "all", query, sort: "newest", speaker: null, unnamed: false, source: null, offset, limit: 200 });
-    found.push(...page.items.filter((i) => i.kind === "drawing" || i.written));
-    if (offset + 200 >= page.total) return found;
-  }
+function isPiece(item: ArchiveItem): boolean {
+  return !item.written && item.kind !== "drawing" && item.kind !== "song" && item.kind !== "folder";
 }
+
+const PAGE = 40;
 
 export function ArtifactLibrary({ activeSessionId, onOpen, onOpenMade, onClose }: { activeSessionId: string | null; onOpen: (id: string) => void; onOpenMade: (id: string) => void; onClose: () => void }) {
   const L = t.chat.artifacts;
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState<Artifact[] | null>(null);
-  const [others, setOthers] = useState<ArchiveItem[] | null>(null);
+  const [rows, setRows] = useState<ArchiveItem[] | null>(null);
+  const [next, setNext] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const loaded = useRef(0);
+  const busy = useRef(false);
+  const box = useRef<HTMLDivElement | null>(null);
+  const sentinel = useRef<HTMLLIElement | null>(null);
+  const asked = useRef(query);
+  asked.current = query;
+
+  const fetchPage = useCallback((offset: number, limit: number) => api.archiveList({ side: "made", category: "all", query: asked.current.trim(), sort: "updated", speaker: null, unnamed: false, source: null, offset, limit }), []);
 
   useEffect(() => {
     let cancelled = false;
     const handle = window.setTimeout(
       () => {
-        api
-          .artifacts(query.trim() || undefined)
-          .then((list) => {
+        fetchPage(0, Math.max(PAGE, loaded.current))
+          .then((page) => {
             if (cancelled) return;
-            setItems(list);
+            loaded.current = page.items.length;
+            setRows(page.items);
+            setNext(page.offset + page.items.length < page.total ? page.offset + page.items.length : null);
             setError(null);
           })
-          .catch((err) => !cancelled && setError(toBackendError(err).message));
-        ownMade(query.trim())
-          .then((list) => !cancelled && setOthers(list))
           .catch((err) => !cancelled && setError(toBackendError(err).message));
       },
       query ? 180 : 0,
@@ -55,20 +58,42 @@ export function ArtifactLibrary({ activeSessionId, onOpen, onOpenMade, onClose }
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, tick]);
+  }, [query, tick, fetchPage]);
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
+    loaded.current = 0;
+  }, [query]);
+
+  const more = useCallback(() => {
+    if (busy.current || next === null) return;
+    busy.current = true;
+    fetchPage(next, PAGE)
+      .then((page) => {
+        setRows((old) => {
+          const merged = [...(old ?? []), ...page.items.filter((i) => !(old ?? []).some((o) => o.id === i.id))];
+          loaded.current = merged.length;
+          return merged;
+        });
+        setNext(page.offset + page.items.length < page.total ? page.offset + page.items.length : null);
+      })
+      .catch((err) => setError(toBackendError(err).message))
+      .finally(() => {
+        busy.current = false;
+      });
+  }, [next, fetchPage]);
+
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || next === null) return;
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && more(), { root: box.current, rootMargin: "240px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [more, next, rows]);
+
+  useEffect(() => {
     let cancelled = false;
     const offs: (() => void)[] = [];
-    api
-      .onArtifactChanged(() => setTick((n) => n + 1))
-      .then((fn) => {
-        if (cancelled) fn();
-        else unlisten = fn;
-      })
-      .catch(() => undefined);
-    for (const listen of [api.onDrawingChanged, api.onMadeFileChanged])
+    for (const listen of [api.onArtifactChanged, api.onDrawingChanged, api.onSongChanged, api.onMadeFileChanged] as ((handler: () => void) => Promise<() => void>)[])
       listen(() => setTick((n) => n + 1))
         .then((fn) => {
           if (cancelled) fn();
@@ -77,19 +102,9 @@ export function ArtifactLibrary({ activeSessionId, onOpen, onOpenMade, onClose }
         .catch(() => undefined);
     return () => {
       cancelled = true;
-      unlisten?.();
       offs.forEach((off) => off());
     };
   }, []);
-
-  const rows = useMemo(() => {
-    if (items === null || others === null) return null;
-    const all: ({ type: "artifact"; at: number; artifact: Artifact } | { type: "made"; at: number; made: ArchiveItem })[] = [
-      ...items.map((artifact) => ({ type: "artifact" as const, at: artifact.updatedAt, artifact })),
-      ...others.map((made) => ({ type: "made" as const, at: made.updatedAt, made })),
-    ];
-    return all.sort((a, b) => b.at - a.at);
-  }, [items, others]);
 
   return (
     <>
@@ -106,7 +121,7 @@ export function ArtifactLibrary({ activeSessionId, onOpen, onOpenMade, onClose }
       <div className="shrink-0 px-4 pt-4 pb-2">
         <SearchField value={query} onChange={setQuery} placeholder={L.search} label={L.search} />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 scrollbar-thin">
+      <div ref={box} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 scrollbar-thin">
         {error ? (
           <p className="px-2 py-6 text-center text-[12.5px] text-destructive" role="alert">
             {error}
@@ -120,46 +135,51 @@ export function ArtifactLibrary({ activeSessionId, onOpen, onOpenMade, onClose }
         ) : (
           <ul className="space-y-1">
             {rows.map((row) =>
-              row.type === "made" ? (
-                <li key={`m-${row.made.id}`}>
+              isPiece(row) ? (
+                <li key={row.id}>
                   <button
                     type="button"
-                    onClick={() => onOpenMade(row.made.id)}
+                    onClick={() => onOpen(row.id)}
                     className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2.5 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    {thumbSrc(row.made) ? <img src={thumbSrc(row.made)} alt="" loading="lazy" className="size-9 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-border/60" /> : <MadeIcon item={row.made} className="size-9" />}
+                    <KindIcon kind={row.kind as ArtifactKind} className="size-9" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
-                        <span className="truncate text-[13.5px] font-medium text-foreground/90">{row.made.title}</span>
-                        {row.made.sessionId && row.made.sessionId === activeSessionId && <span className="size-1.5 shrink-0 rounded-full bg-brand-cyan" aria-hidden="true" />}
+                        <span className="truncate text-[13.5px] font-medium text-foreground/90">{row.title}</span>
+                        {row.sessionId && row.sessionId === activeSessionId && <span className="size-1.5 shrink-0 rounded-full bg-brand-cyan" aria-hidden="true" />}
                       </span>
                       <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground tabular-nums">
-                        {[kindName(row.made), row.made.missing ? t.archive.card.missing : null, formatRelative(row.made.updatedAt), row.made.speaker, row.made.source !== "chat" ? L.fromApi : null].filter(Boolean).join(" · ")}
+                        {[kindLabel(row.kind as ArtifactKind, row.language), row.lines !== null ? L.lines(row.lines) : null, formatRelative(row.updatedAt), row.speaker, row.source !== "chat" ? L.fromApi : null].filter(Boolean).join(" · ")}
                       </span>
                     </span>
+                    <span className={cn("shrink-0 rounded-md bg-accent/60 px-1.5 py-px text-[10.5px] text-muted-foreground tabular-nums", (row.version ?? 1) < 2 && "invisible")}>{L.versionOnly(row.version ?? 1)}</span>
                   </button>
                 </li>
               ) : (
-                <li key={row.artifact.id}>
+                <li key={`m-${row.id}`}>
                   <button
                     type="button"
-                    onClick={() => onOpen(row.artifact.id)}
+                    onClick={() => onOpenMade(row.id)}
                     className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2.5 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <KindIcon kind={row.artifact.kind} className="size-9" />
+                    {thumbSrc(row) ? <img src={thumbSrc(row)} alt="" loading="lazy" className="size-9 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-border/60" /> : <MadeIcon item={row} className="size-9" />}
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
-                        <span className="truncate text-[13.5px] font-medium text-foreground/90">{row.artifact.title}</span>
-                        {row.artifact.sessionId && row.artifact.sessionId === activeSessionId && <span className="size-1.5 shrink-0 rounded-full bg-brand-cyan" aria-hidden="true" />}
+                        <span className="truncate text-[13.5px] font-medium text-foreground/90">{row.title}</span>
+                        {row.sessionId && row.sessionId === activeSessionId && <span className="size-1.5 shrink-0 rounded-full bg-brand-cyan" aria-hidden="true" />}
                       </span>
                       <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground tabular-nums">
-                        {[kindLabel(row.artifact.kind, row.artifact.language), L.lines(row.artifact.lines), formatRelative(row.artifact.updatedAt), row.artifact.speaker, row.artifact.source !== "chat" ? L.fromApi : null].filter(Boolean).join(" · ")}
+                        {[kindName(row), row.missing ? t.archive.card.missing : null, formatRelative(row.updatedAt), row.speaker, row.source !== "chat" ? L.fromApi : null].filter(Boolean).join(" · ")}
                       </span>
                     </span>
-                    <span className={cn("shrink-0 rounded-md bg-accent/60 px-1.5 py-px text-[10.5px] text-muted-foreground tabular-nums", row.artifact.version < 2 && "invisible")}>{L.versionOnly(row.artifact.version)}</span>
                   </button>
                 </li>
               ),
+            )}
+            {next !== null && (
+              <li ref={sentinel} className="flex justify-center py-3" role="status" aria-label={L.loading}>
+                <Loader2 className="size-4 animate-spin text-muted-foreground" />
+              </li>
             )}
           </ul>
         )}

@@ -306,6 +306,45 @@ function DrawingBody({ item }: { item: ArchiveItem }) {
   );
 }
 
+export function SongBody({ item }: { item: ArchiveItem }) {
+  const D = t.archive.detail;
+  const [failed, setFailed] = useState(false);
+  const song = item.song;
+  return (
+    <div className="space-y-5">
+      {item.path && !item.missing && !failed ? <AudioPlayer item={{ path: item.path }} onFailed={() => setFailed(true)} /> : <Notice>{D.cannotPlay}</Notice>}
+      {song?.about && (
+        <section className="space-y-1.5">
+          <h3 className="text-[12px] font-medium text-muted-foreground">{D.about}</h3>
+          <p className="text-[13.5px] leading-6 break-words text-foreground/90">{song.about}</p>
+        </section>
+      )}
+      {song?.lyrics && (
+        <section className="space-y-1.5">
+          <h3 className="flex items-center justify-between gap-3 text-[12px] font-medium text-muted-foreground">
+            <span>{D.lyrics}</span>
+            <CopyText text={song.lyrics} />
+          </h3>
+          <pre data-selectable className="max-h-[40vh] overflow-auto rounded-xl bg-background/40 px-4 py-3.5 font-sans text-[13.5px] leading-6 whitespace-pre-wrap break-words text-foreground/90 ring-1 ring-inset ring-border/60 scrollbar-thin" lang={item.language ?? undefined}>
+            {song.lyrics}
+          </pre>
+        </section>
+      )}
+      {song?.style && (
+        <section className="space-y-1.5">
+          <h3 className="flex items-center justify-between gap-3 text-[12px] font-medium text-muted-foreground">
+            <span>{D.style}</span>
+            <CopyText text={song.style} />
+          </h3>
+          <p className="max-h-48 overflow-auto rounded-xl bg-background/40 px-3.5 py-3 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap text-foreground/85 ring-1 ring-inset ring-border/60 scrollbar-thin" lang="en">
+            {song.style}
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
 function CopyText({ text }: { text: string }) {
   const [done, copy, failed] = useCopy();
   return (
@@ -382,9 +421,11 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: Ar
   const sent = item.side === "sent";
   const file = isFile(item);
   const drawing = item.kind === "drawing";
+  const song = item.kind === "song";
+  const made = drawing || song;
   const length = item.durationMs !== null ? formatClock(item.durationMs) : null;
-  const size = item.kind === "folder" || item.missing ? null : file || drawing ? formatBytes(item.bytes) : item.lines ? t.archive.card.lines(formatInteger(item.lines)) : null;
-  const confirmKey = drawing ? "drawing" : item.written ? "written" : item.side;
+  const size = item.kind === "folder" || item.missing ? null : file || made ? formatBytes(item.bytes) : item.lines ? t.archive.card.lines(formatInteger(item.lines)) : null;
+  const confirmKey = drawing ? "drawing" : song ? "song" : item.written ? "written" : item.side;
   const copyable = !item.missing && item.kind !== "folder";
 
   async function run(which: "delete" | "reveal" | "keep", action: () => Promise<void>) {
@@ -405,13 +446,14 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: Ar
       if (sent) await api.agentMemoryRemove(item.id);
       else if (item.written) await api.fileForget(item.id);
       else if (drawing) await api.drawingDelete(item.id);
+      else if (song) await api.songDelete(item.id);
       else await api.artifactDelete(item.id);
       onClose();
     });
 
   const keep = () =>
     run("keep", async () => {
-      const path = file || drawing ? await api.archiveSaveCopy(item.id) : await api.artifactExport(item.id);
+      const path = file || made ? await api.archiveSaveCopy(item.id) : await api.artifactExport(item.id);
       if (path) setSaved(path);
     });
 
@@ -436,12 +478,17 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: Ar
             <Fact label={sent ? D.from : D.by}>{personName(item)}</Fact>
             <Fact label={D.chat}>{chatName(item)}</Fact>
             <Fact label={D.source}>{t.archive.source[item.source] ?? item.source}</Fact>
-            <Fact label={file ? D.date : drawing ? D.drawn : D.updated}>{formatDateTime(file || drawing ? item.createdAt : item.updatedAt)}</Fact>
+            <Fact label={file ? D.date : drawing ? D.drawn : song ? D.composed : D.updated}>{formatDateTime(file || made ? item.createdAt : item.updatedAt)}</Fact>
             {length && <Fact label={D.length}>{length}</Fact>}
-            {size && <Fact label={file || drawing ? D.size : D.extent}>{size}</Fact>}
+            {size && <Fact label={file || made ? D.size : D.extent}>{size}</Fact>}
             {drawing && item.width && item.height && <Fact label={D.dimensions}>{`${item.width} × ${item.height}`}</Fact>}
-            {drawing && item.reason && <Fact label={D.why}>{item.reason === "proactive" ? D.whyProactive : D.whyAsked}</Fact>}
-            {drawing && item.seed !== null && <Fact label={D.seed}>{String(item.seed)}</Fact>}
+            {song && item.song && <Fact label={D.voice}>{D.voices[item.song.voice] ?? item.song.voice}</Fact>}
+            {song && item.song?.bpm && <Fact label={D.tempo}>{D.bpm(item.song.bpm)}</Fact>}
+            {song && item.song?.keyscale && <Fact label={D.key}>{item.song.keyscale}</Fact>}
+            {song && item.song?.timesignature && <Fact label={D.meter}>{D.meterValue(item.song.timesignature)}</Fact>}
+            {song && item.language && <Fact label={D.language}>{item.language.toUpperCase()}</Fact>}
+            {made && item.reason && <Fact label={D.why}>{item.reason === "proactive" ? D.whyProactive : D.whyAsked}</Fact>}
+            {made && item.seed !== null && <Fact label={D.seed}>{String(item.seed)}</Fact>}
             {file && item.mime && <Fact label={D.type}>{item.mime}</Fact>}
             {item.written && item.path && (
               <Fact label={D.where} wide>
@@ -449,7 +496,7 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: Ar
               </Fact>
             )}
           </dl>
-          {file ? <SentBody key={item.id} item={item} /> : drawing ? <DrawingBody key={item.id} item={item} /> : <MadeBody key={item.id} item={item} />}
+          {file ? <SentBody key={item.id} item={item} /> : drawing ? <DrawingBody key={item.id} item={item} /> : song ? <SongBody key={item.id} item={item} /> : <MadeBody key={item.id} item={item} />}
           {saved && (
             <p role="status" className="flex items-center gap-1.5 text-[12.5px] break-all text-success">
               <Check className="size-3.5 shrink-0" /> {D.savedTo(saved)}
@@ -474,7 +521,7 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: Ar
             )}
             {(copyable || !file) && (
               <Button variant="secondary" onClick={() => void keep()} disabled={busy}>
-                {running === "keep" ? <Loader2 className="animate-spin" /> : file || drawing ? <Save /> : <Download />} {file || drawing ? D.saveCopy : D.export}
+                {running === "keep" ? <Loader2 className="animate-spin" /> : file || made ? <Save /> : <Download />} {file || made ? D.saveCopy : D.export}
               </Button>
             )}
           </div>

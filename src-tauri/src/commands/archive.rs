@@ -47,10 +47,23 @@ pub struct ArchiveItem {
     pub height: Option<i64>,
     pub written: bool,
     pub missing: bool,
+    pub song: Option<SongDetails>,
     pub created_at: i64,
     pub updated_at: i64,
     #[serde(skip)]
     search: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SongDetails {
+    pub style: String,
+    pub lyrics: Option<String>,
+    pub voice: String,
+    pub about: Option<String>,
+    pub bpm: Option<i64>,
+    pub keyscale: Option<String>,
+    pub timesignature: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -106,6 +119,7 @@ fn made_category(kind: &str) -> &'static str {
         "document" | "slides" | "sheet" => "documents",
         "code" | "html" => "code",
         "svg" | "drawing" => "images",
+        "song" => "audio",
         _ => "other",
     }
 }
@@ -166,6 +180,7 @@ fn sent_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
                 height: None,
                 written: false,
                 missing: false,
+                song: None,
                 created_at: r.created_at,
                 updated_at: r.updated_at,
                 search,
@@ -212,8 +227,57 @@ fn drawing_items(data: &UserData, conn: &Connection, titles: &HashMap<String, St
                 height: Some(d.height),
                 written: false,
                 missing: false,
+                song: None,
                 created_at: d.created_at,
                 updated_at: d.created_at,
+                search,
+            }
+        })
+        .collect())
+}
+
+fn song_items(data: &UserData, conn: &Connection, titles: &HashMap<String, String>) -> AppResult<Vec<ArchiveItem>> {
+    Ok(agent::songs::all(conn)?
+        .into_iter()
+        .map(|s| {
+            let session_title = s.session_id.as_ref().and_then(|id| titles.get(id)).cloned();
+            let path = agent::songs::file_path(data, &s);
+            let missing = !path.is_file();
+            let search = fold(&[s.title.as_str(), s.about.as_deref().unwrap_or(""), s.lyrics.as_deref().unwrap_or(""), &s.style, s.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or("")].join("\n"));
+            ArchiveItem {
+                id: s.id.clone(),
+                side: "made".into(),
+                category: made_category("song").into(),
+                kind: "song".into(),
+                title: s.title.clone(),
+                mime: Some("audio/mpeg".into()),
+                bytes: s.byte_size,
+                chars: s.lyrics.as_deref().map(|l| l.chars().count() as i64).unwrap_or(0),
+                duration_ms: Some(s.duration_ms),
+                heard: None,
+                speaker: s.speaker.clone(),
+                source: s.source.clone(),
+                session_id: s.session_id.clone(),
+                session_title,
+                path: Some(path.to_string_lossy().into_owned()),
+                language: s.language.clone(),
+                version: None,
+                lines: None,
+                files: None,
+                excerpt: s.about.clone().or_else(|| s.lyrics.as_deref().and_then(|l| excerpt(&l.lines().filter(|line| !line.trim_start().starts_with('[')).collect::<Vec<_>>().join(" ")))),
+                svg: None,
+                thumb: None,
+                text_only: false,
+                prompt: Some(s.style.clone()),
+                seed: Some(s.seed),
+                reason: Some(s.reason.clone()),
+                width: None,
+                height: None,
+                written: false,
+                missing,
+                song: Some(SongDetails { style: s.style.clone(), lyrics: s.lyrics.clone(), voice: s.voice.clone(), about: s.about.clone(), bpm: s.bpm, keyscale: s.keyscale.clone(), timesignature: s.timesignature.clone() }),
+                created_at: s.created_at,
+                updated_at: s.created_at,
                 search,
             }
         })
@@ -259,6 +323,7 @@ fn made_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
                 height: None,
                 written: false,
                 missing: false,
+                song: None,
                 created_at: a.created_at,
                 updated_at: a.updated_at,
                 search,
@@ -266,6 +331,7 @@ fn made_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
         })
         .collect::<AppResult<_>>()?;
     written.append(&mut drawn);
+    written.append(&mut song_items(data, conn, titles)?);
     written.append(&mut file_items(conn, titles, deep)?);
     Ok(written)
 }
@@ -417,6 +483,7 @@ fn file_items(conn: &Connection, titles: &HashMap<String, String>, deep: bool) -
                 height: None,
                 written: true,
                 missing: meta.is_none(),
+                song: None,
                 title,
                 created_at: f.created_at,
                 updated_at: f.updated_at,
@@ -504,6 +571,9 @@ pub fn item(data: &UserData, id: &str) -> AppResult<Option<ArchiveItem>> {
     }
     if agent::drawings::get_any(&conn, id)?.is_some() {
         return Ok(drawing_items(data, &conn, &titles)?.into_iter().find(|i| i.id == id));
+    }
+    if agent::songs::get_any(&conn, id)?.is_some() {
+        return Ok(song_items(data, &conn, &titles)?.into_iter().find(|i| i.id == id));
     }
     if let Some(found) = sent_items(data, &conn, &titles)?.into_iter().find(|i| i.id == id) {
         return Ok(Some(found));
@@ -603,9 +673,13 @@ pub async fn archive_save_copy(app: AppHandle, state: State<'_, AppState>, id: S
     let data = std::sync::Arc::clone(&tenant);
     let drawn_id = id.clone();
     let drawn = blocking(move || Ok(agent::drawings::get_any(&*data.conn()?, &drawn_id)?.map(|d| (d.title.clone(), agent::drawings::file_path(&data, &d))))).await?;
-    if let Some((title, source)) = drawn {
-        let name: String = format!("{}.png", title.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() { ' ' } else { c }).collect::<String>().trim());
-        let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_file_name(&name).add_filter("PNG", &["png"]).blocking_save_file()).await.map_err(|e| AppError::Internal(e.to_string()))?;
+    let data = std::sync::Arc::clone(&tenant);
+    let sung_id = id.clone();
+    let sung = blocking(move || Ok(agent::songs::get_any(&*data.conn()?, &sung_id)?.map(|s| (s.title.clone(), agent::songs::file_path(&data, &s))))).await?;
+    let made = drawn.map(|(title, source)| (title, source, "png", "PNG")).or(sung.map(|(title, source)| (title, source, "mp3", "MP3")));
+    if let Some((title, source, ext, label)) = made {
+        let name: String = format!("{}.{ext}", title.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() { ' ' } else { c }).collect::<String>().trim());
+        let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_file_name(&name).add_filter(label, &[ext]).blocking_save_file()).await.map_err(|e| AppError::Internal(e.to_string()))?;
         let Some(target) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
         let written = target.clone();
         blocking(move || Ok(std::fs::copy(&source, &written).map(|_| ())?)).await?;
@@ -653,6 +727,19 @@ pub async fn archive_drawing_delete(app: AppHandle, state: State<'_, AppState>, 
     if let Some(d) = removed {
         state.search.agent_changed();
         let _ = app.emit(agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": d.id, "sessionId": d.session_id, "messageId": d.message_id }));
+        let _ = app.emit(agent::CHANGED_EVENT, ());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn archive_song_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+    use tauri::Emitter;
+    valid(&id)?;
+    let tenant = state.active_data()?;
+    let removed = blocking(move || agent::songs::remove(&tenant, &*tenant.conn()?, &id)).await?;
+    if let Some(s) = removed {
+        let _ = app.emit(agent::songs::CHANGED_EVENT, serde_json::json!({ "id": s.id, "sessionId": s.session_id, "messageId": s.message_id }));
         let _ = app.emit(agent::CHANGED_EVENT, ());
     }
     Ok(())
@@ -708,6 +795,9 @@ pub async fn archive_reveal(app: AppHandle, state: State<'_, AppState>, id: Stri
             if let Some(drawing) = agent::drawings::get_any(&conn, &id)? {
                 return Ok(agent::drawings::file_path(&tenant, &drawing));
             }
+            if let Some(song) = agent::songs::get_any(&conn, &id)? {
+                return Ok(agent::songs::file_path(&tenant, &song));
+            }
             let Some(artifact) = artifacts::get_any(&conn, &id)? else { return Err(sent) };
             artifacts::mirror(&tenant, &conn, &id)?;
             Ok(artifacts::file_of(&tenant, &artifact))
@@ -727,7 +817,7 @@ mod tests {
         assert_eq!(transcript_text(text), "Merhaba. Kapadokya'ya gidiyoruz.");
         assert_eq!(excerpt(&"a ".repeat(200)).map(|e| e.ends_with('…')), Some(true));
         assert_eq!((sent_category(Kind::Package, "a.zip"), sent_category(Kind::File, "plan.psd"), made_category("svg"), made_category("html")), ("packages", "other", "images", "code"));
-        assert_eq!((sent_category(Kind::Document, "hesap.py"), sent_category(Kind::Document, "Kira.pdf"), made_category("code"), made_category("document"), made_category("drawing")), ("code", "documents", "code", "documents", "images"), "both sides share one set of categories");
+        assert_eq!((sent_category(Kind::Document, "hesap.py"), sent_category(Kind::Document, "Kira.pdf"), made_category("code"), made_category("document"), made_category("drawing"), made_category("song")), ("code", "documents", "code", "documents", "images", "audio"), "both sides share one set of categories");
         assert_eq!(tally(&[]).len(), CATEGORIES.len() + 1, "every category is counted on both sides");
         let record = |kind: Kind, title: &str| agent::Record { id: "a".repeat(32), kind, session_id: None, speaker: None, source: "chat".into(), title: Some(title.into()), content: String::new(), file_name: None, mime: None, byte_size: 0, chars: 0, message_count: 0, started_at: None, last_message_at: None, created_at: 0, updated_at: 0, heard: None, duration_ms: None, original_name: None };
         let kept = std::path::Path::new("/x/aa.file.zip");
