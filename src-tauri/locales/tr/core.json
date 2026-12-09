@@ -554,7 +554,8 @@
     "conversation_name": "Sohbet",
     "audio_name": "Ses ve video",
     "drawings_name": "Çizimler",
-    "songs_name": "Şarkılar"
+    "songs_name": "Şarkılar",
+    "perception_name": "Görüntü ve ses algısı"
   },
   "remote": {
     "credentials_unreadable": "Kayıtlı giriş bilgisi okunamadı. Yeniden giriş yap.",
@@ -985,5 +986,44 @@
     "search_title": "Şarkılarda ara",
     "open_title": "Şarkıları aç",
     "list_title": "Şarkıları listele"
+  },
+  "perception": {
+    "app_dir_missing": "Uygulama klasörü bulunamadı.",
+    "installer_missing": "Algı motoru kurucusu bu kurulumda bulunamadı. Uygulamayı yeniden kurmayı dene.",
+    "installer_start_failed": "Algı motoru kurucusu başlatılamadı: {error}",
+    "components_failed": "Algı motoru bileşenleri kurulamadı. İnternet bağlantını kontrol edip yeniden dene.\n{tail}",
+    "cancelled": "İşlem iptal edildi.",
+    "stopped": "Algı motoru beklenmedik şekilde durdu.",
+    "start_failed": "Algı motoru başlatılamadı.",
+    "start_failed_detail": "Algı motoru başlatılamadı: {error}",
+    "stdin_failed": "Algı motoru girişi açılamadı.",
+    "stdout_failed": "Algı motoru çıkışı açılamadı.",
+    "busy": "Algı modelleri şu an kuruluyor; bitmesini bekle.",
+    "request_failed": "Algı motoruna istek gönderilemedi.",
+    "unsupported": "Görüntü ve ses algısı Intel işlemcili Mac'lerde desteklenmiyor; Apple Silicon bir Mac, Windows ya da Linux gerekiyor.",
+    "engine_missing": "Algı motoru bu kurulumda bulunamadı.",
+    "download_unverified": "İndirilen algı modeli dosyası doğrulanamadı. Yeniden dene.",
+    "engine_error": "Algı motoru hata verdi: {detail}",
+    "unknown_error": "bilinmeyen hata",
+    "memory": "Bu dosyaya bakmak için yeterli bellek yok. Diğer uygulamaları kapatıp yeniden dene.",
+    "bad_request": "Bu dosyaya bakılamadı: {detail}",
+    "not_installed": "Görüntü ve ses algısı kurulu değil. Sohbet ayarlarının Medya sekmesinden kurabilirsin.",
+    "tools_unavailable": "Bu araçları kullanmak için sohbet ayarlarının Medya sekmesinden görüntü ve ses algısını kur.",
+    "tools": {
+      "describe_video": "Videoyu betimle",
+      "describe_audio": "Sesleri betimle",
+      "search_video": "Videoda an bul",
+      "search_audio": "Kayıtta an bul"
+    },
+    "errors": {
+      "path_required": "path gerekli: bir videonun ya da ses kaydının tam yolu.",
+      "no_file": "{path} konumunda dosya yok.",
+      "outside_needs_app": "Hafızanın dışındaki dosyalara yalnızca uygulamadaki bir sohbette bakılabilir.",
+      "no_picture": "Bu dosyada görüntü yok; describe_audio ya da listen_audio kullan.",
+      "no_sound": "Bu dosyada ses yok.",
+      "window_positive": "segment_duration_ms pozitif bir milisaniye değeri olmalı.",
+      "window_max": "Ses modeli bir seferde en fazla {most} ms dinleyebilir; {most} ms ya da daha kısa pencereler iste.",
+      "query_required": "query gerekli: İngilizce bir betimleme."
+    }
   }
 }

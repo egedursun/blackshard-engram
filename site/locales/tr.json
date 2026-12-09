@@ -152,7 +152,7 @@
       },
       "sights": {
         "title": "Gördüklerin ve duydukların",
-        "body": "Fotoğrafların, videoların ve ses kayıtların; klonun fotoğraflarına bakar ve hatırlar."
+        "body": "Fotoğrafların, videoların ve ses kayıtların; klonun fotoğraflarına bakar, videolarını izler, kayıtlarını dinler ve hatırlar."
       }
     }
   },
@@ -195,7 +195,7 @@
       "gallery": {
         "label": "Galeri",
         "title": "Gözlerinin gördükleri",
-        "body": "Tüm fotoğrafların tek bir yerde. Klonun onlara bakar, ne anlattıklarını kavrar ve hatırlar."
+        "body": "Fotoğrafların, videoların ve ses kayıtların tek bir yerde. Klonun onlara bakar, onları izler ve dinler; ne anlattıklarını kavrar ve hatırlar."
       },
       "voice": {
         "label": "Ses",
@@ -418,6 +418,10 @@
       "connectSafe": {
         "q": "Bu bağlantılar güvenli mi?",
         "a": "Bağlantılar varsayılan olarak yalnızca kendi bilgisayarından kurulabilir ve her istek senin oluşturduğun bir anahtar ister. Her anahtara bir geçerlilik süresi ve bir kullanım sınırı verebilir, dilediğin an iptal edebilirsin. Bağlanan araçlar engramında hiçbir şeyi değiştiremez. Bağladığın araç bir bulut modeli kullanıyorsa, sorduğun sorular ve bulduğu anılar o sağlayıcıya gider. Bağlanan bir aracın bilgisayarında yapacağı her şey, sen izin vermediysen onayını bekler."
+      },
+      "perceive": {
+        "q": "Klonum videolarımı ve kayıtlarımı anlayabilir mi?",
+        "a": "Evet, dilersen. Klonun videolarını izler, kayıtlarını dinler: neyin göründüğünü, hangi seslerin ve müziğin duyulduğunu öğrenir; bir anı tarif ettiğinde onu bulur. Söylenen sözleri zaten anlar; bu ona görüntüyü ve sesin kendisini de ekler. Bunların hepsi kendi bilgisayarında olur ve engramınla birlikte taşınır."
       },
       "engram": {
         "q": "Engram nedir?",

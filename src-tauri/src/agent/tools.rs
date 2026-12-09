@@ -52,7 +52,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             SEARCH,
-            "Keyword search in your memory of what happened after your identity snapshot: summaries of your earlier conversations (kind summary, written automatically and read-only), the memories you chose to save (kind note), what was said in recordings people sent you (kind audio and video), the names of the files they sent and of the files inside their archives (kind file and package), and the pieces you wrote for people, such as letters, stories or code (kind artifact). Matching ignores case and word endings; prefer two to four short keywords. Returns the matching passages and record ids; read summaries and notes in full with memory_read, and what you wrote with artifact_view. It does not hold your life before the snapshot (your answers, memories, writings, experiences and photos); search those in the written memory index with SearchIndexTool or MsearchTool.",
+            "Keyword search in your memory of what happened after your identity snapshot: summaries of your earlier conversations (kind summary, written automatically and read-only), the memories you chose to save (kind note), what was said in recordings people sent you (kind audio and video) and, when video and sound perception is on, English descriptions of what those recordings show and sound like (results with window_start_ms, window_end_ms and a path you can pass to describe_video, describe_audio, search_video or search_audio; search those with English words), the names of the files they sent and of the files inside their archives (kind file and package), and the pieces you wrote for people, such as letters, stories or code (kind artifact). Matching ignores case and word endings; prefer two to four short keywords. Returns the matching passages and record ids; read summaries and notes in full with memory_read, and what you wrote with artifact_view. It does not hold your life before the snapshot (your answers, memories, writings, experiences and photos); search those in the written memory index with SearchIndexTool or MsearchTool.",
             schema(with(
                 json!({ "type": "object", "properties": {
                     "query": { "type": "string", "description": "Two to four keywords." },
@@ -376,6 +376,12 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                                 item["read_with"] = json!(format!("artifact_view with id {}", h.id));
                             } else if h.title.is_some() {
                                 item["name"] = json!(h.title);
+                            }
+                            if let Some((start, end)) = h.window {
+                                item["window_start_ms"] = json!(start);
+                                item["window_end_ms"] = json!(end);
+                                item["seen_or_heard"] = json!(h.modality);
+                                item["path"] = json!(h.path);
                             }
                             item
                         })

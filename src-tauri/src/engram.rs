@@ -1015,6 +1015,42 @@ mod tests {
 
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+    fn perception_fixture(data: &crate::user_data::UserData) {
+        use crate::perception::store::{self, Finish, Modality, Scope};
+        let source = data.media_dir.with_file_name("kaynak.mp4");
+        fs::write(&source, b"video-bytes").unwrap();
+        let video = crate::media::import(data, &source, "standalone", "", None, None, 3).unwrap();
+        let _ = fs::remove_file(&source);
+        let conn = data.conn().unwrap();
+        let caption = crate::perception::Caption { window_start_ms: 0, window_end_ms: 16_000, caption: "A dog runs along a beach.".into() };
+        store::save_segments(&conn, Scope::Engram, &video.id, Modality::Visual, &[caption], true, 4).unwrap();
+        fs::create_dir_all(Scope::Engram.features_dir(data)).unwrap();
+        let features = store::feature_path(data, Scope::Engram, &video.id, crate::perception::Mode::Video);
+        fs::write(&features, b"safetensors-bytes").unwrap();
+        let name = features.file_name().unwrap().to_string_lossy().into_owned();
+        let done = Finish { status: "done", duration_ms: Some(16_000), source_hash: None, file_name: Some(&name), encoder: Some("e"), fingerprint: Some("f"), clip_ms: Some(2000), clips: Some(8) };
+        store::finish(&conn, Scope::Engram, &video.id, "video_features", &done, 4).unwrap();
+        let memory = "ef".repeat(16);
+        fs::create_dir_all(crate::agent::dir(data)).unwrap();
+        fs::write(crate::agent::dir(data).join(format!("{memory}.m4a")), b"audio-bytes").unwrap();
+        conn.execute("INSERT INTO agent_memory (id, kind, source, content, file_name, created_at, updated_at, heard) VALUES (?1, 'audio', 'chat', '', ?2, 4, 4, 'ready')", rusqlite::params![memory, format!("{memory}.m4a")]).unwrap();
+        let heard = crate::perception::Caption { window_start_ms: 0, window_end_ms: 10_000, caption: "Rain falls on a tin roof.".into() };
+        store::save_segments(&conn, Scope::Agent, &memory, Modality::Audio, &[heard], true, 4).unwrap();
+    }
+
+    fn perception_arrived(data: &crate::user_data::UserData) {
+        use crate::perception::store::{self, Scope};
+        let conn = data.conn().unwrap();
+        let engram = store::indexed_segments(&conn, Scope::Engram).unwrap();
+        let agent = store::indexed_segments(&conn, Scope::Agent).unwrap();
+        assert_eq!(engram.iter().map(|s| s.caption.as_str()).collect::<Vec<_>>(), ["A dog runs along a beach."], "the person's own video captions travel with the engram");
+        assert_eq!(agent.iter().map(|s| s.caption.as_str()).collect::<Vec<_>>(), ["Rain falls on a tin roof."], "what the clone heard later travels too, still apart");
+        let run = store::run(&conn, Scope::Engram, &engram[0].parent_id, "video_features").unwrap().expect("finished work is not redone after a restore");
+        assert_eq!(fs::read(Scope::Engram.features_dir(data).join(run.file_name.unwrap())).unwrap(), b"safetensors-bytes");
+        let video = &engram[0].parent_id;
+        assert!(crate::perception::worker::pending(data, &conn).unwrap().iter().all(|(stage, items)| *stage != crate::perception::worker::Stage::VideoFeatures || items.iter().all(|i| &i.id != video)));
+    }
+
     #[test]
     fn export_then_import_as_copy_keeps_everything() {
         let _serial = crate::state::lock(&SERIAL);
@@ -1043,6 +1079,8 @@ mod tests {
             fs::create_dir_all(crate::agent::songs::dir(&data)).unwrap();
             fs::write(crate::agent::songs::dir(&data).join(format!("{song}.mp3")), b"mp3-bytes").unwrap();
             crate::agent::songs::insert(&conn, &crate::agent::songs::NewSong { id: &song, session: None, speaker: None, source: "chat", reason: "request", title: "Eşikte", style: "rock", lyrics: Some("[Verse]\nSöz"), language: Some("tr"), voice: "own", about: None, bpm: Some(120), keyscale: None, timesignature: None, duration_ms: 1000, seed: 1, model: "m", revision: "r", file_name: &format!("{song}.mp3"), byte_size: 9, message_id: None }, 3).unwrap();
+            drop(conn);
+            perception_fixture(&data);
         }
         let file = dir.join("elif.blackshard");
         assert!(export(&state, &file, "yanlış-şifre-9", &|_| {}).is_err());
@@ -1070,6 +1108,7 @@ mod tests {
         assert_eq!((song.title.as_str(), song.lyrics.as_deref()), ("Eşikte", Some("[Verse]\nSöz")));
         assert_eq!(fs::read(crate::agent::songs::file_path(&data, &song)).unwrap(), b"mp3-bytes");
         drop(conn);
+        perception_arrived(&data);
         drop(data);
         state.sign_out().unwrap();
         let _ = fs::remove_dir_all(&dir);

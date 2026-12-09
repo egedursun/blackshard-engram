@@ -554,7 +554,8 @@
     "conversation_name": "Conversation",
     "audio_name": "Audio and video",
     "drawings_name": "Drawings",
-    "songs_name": "Songs"
+    "songs_name": "Songs",
+    "perception_name": "Video and sound perception"
   },
   "remote": {
     "credentials_unreadable": "The saved sign-in couldn't be read. Sign in again.",
@@ -985,5 +986,44 @@
     "search_title": "Search songs",
     "open_title": "Open songs",
     "list_title": "List songs"
+  },
+  "perception": {
+    "app_dir_missing": "The app folder couldn't be found.",
+    "installer_missing": "The perception engine installer is missing from this installation. Try reinstalling the app.",
+    "installer_start_failed": "The perception engine installer couldn't start: {error}",
+    "components_failed": "The perception engine components couldn't be installed. Check your internet connection and try again.\n{tail}",
+    "cancelled": "Cancelled.",
+    "stopped": "The perception engine stopped unexpectedly.",
+    "start_failed": "The perception engine couldn't start.",
+    "start_failed_detail": "The perception engine couldn't start: {error}",
+    "stdin_failed": "The perception engine's input couldn't be opened.",
+    "stdout_failed": "The perception engine's output couldn't be opened.",
+    "busy": "The perception models are being installed right now; wait for it to finish.",
+    "request_failed": "The request couldn't be sent to the perception engine.",
+    "unsupported": "Video and sound perception isn't supported on Intel Macs; it needs an Apple Silicon Mac, Windows or Linux.",
+    "engine_missing": "The perception engine is missing from this installation.",
+    "download_unverified": "A downloaded perception model file couldn't be verified. Try again.",
+    "engine_error": "The perception engine failed: {detail}",
+    "unknown_error": "unknown error",
+    "memory": "There isn't enough memory to look at this file. Close other apps and try again.",
+    "bad_request": "This file couldn't be looked at: {detail}",
+    "not_installed": "Video and sound perception isn't installed. You can install it in the Media tab of the chat settings.",
+    "tools_unavailable": "Install video and sound perception in the Media tab of the chat settings to use these tools.",
+    "tools": {
+      "describe_video": "Describe a video",
+      "describe_audio": "Describe sounds",
+      "search_video": "Find a moment in a video",
+      "search_audio": "Find a moment in a recording"
+    },
+    "errors": {
+      "path_required": "path is required: the full path of a video or recording.",
+      "no_file": "There is no file at {path}.",
+      "outside_needs_app": "Files outside your memory can be looked at only in a conversation in the app.",
+      "no_picture": "This file has no picture; use describe_audio or listen_audio.",
+      "no_sound": "This file has no sound.",
+      "window_positive": "segment_duration_ms must be a positive number of milliseconds.",
+      "window_max": "The audio model can listen to at most {most} ms at once; ask for windows of {most} ms or less.",
+      "query_required": "query is required: an English description."
+    }
   }
 }

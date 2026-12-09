@@ -22,7 +22,7 @@ impl Service {
             if self.stopping() {
                 return;
             }
-            if self.status().phase != Phase::Ready || self.photo_blocked() {
+            if self.status().phase != Phase::Ready {
                 continue;
             }
             let Some(data) = self.active_data() else { continue };
@@ -31,26 +31,31 @@ impl Service {
             if !isolated {
                 continue;
             }
-            match self.photo_stage(&client, &data).await {
-                Ok(()) => {
-                    if let Ok(mut b) = self.0.photo_backoff.lock() {
-                        *b = None;
+            if !self.photo_blocked() {
+                match self.photo_stage(&client, &data).await {
+                    Ok(()) => {
+                        if let Ok(mut b) = self.0.photo_backoff.lock() {
+                            *b = None;
+                        }
+                    }
+                    Err(e) => {
+                        if self.stopping() || !self.same_profile(&data.profile_id) {
+                            continue;
+                        }
+                        let attempt = self.0.photo_backoff.lock().ok().and_then(|b| b.map(|(_, a)| a)).unwrap_or(0) + 1;
+                        let wait = backoff(attempt);
+                        if let Ok(mut b) = self.0.photo_backoff.lock() {
+                            *b = Some((Instant::now() + wait, attempt));
+                        }
+                        self.update_photos(|p| {
+                            p.phase = PhotoPhase::Failed;
+                            p.error = Some(e.to_string());
+                        });
                     }
                 }
-                Err(e) => {
-                    if self.stopping() || !self.same_profile(&data.profile_id) {
-                        continue;
-                    }
-                    let attempt = self.0.photo_backoff.lock().ok().and_then(|b| b.map(|(_, a)| a)).unwrap_or(0) + 1;
-                    let wait = backoff(attempt);
-                    if let Ok(mut b) = self.0.photo_backoff.lock() {
-                        *b = Some((Instant::now() + wait, attempt));
-                    }
-                    self.update_photos(|p| {
-                        p.phase = PhotoPhase::Failed;
-                        p.error = Some(e.to_string());
-                    });
-                }
+            }
+            if !self.stopping() && self.same_profile(&data.profile_id) {
+                self.media_stage(&data).await;
             }
         }
     }

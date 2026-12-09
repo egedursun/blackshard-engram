@@ -2,7 +2,7 @@ use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -52,6 +52,8 @@ pub struct Spec {
     pub job_timeout: Duration,
     pub idle_shutdown: Duration,
     pub private_torch_home: bool,
+    pub threads: fn() -> usize,
+    pub low_priority: bool,
     pub texts: Texts,
     pub error: fn(&str, &Value) -> AppError,
 }
@@ -192,6 +194,69 @@ pub fn worker_threads() -> usize {
     std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(2, 12)).unwrap_or(4)
 }
 
+pub fn background_threads() -> usize {
+    let physical = sysinfo::System::physical_core_count().ok().filter(|n| *n > 0).or_else(|| std::thread::available_parallelism().ok().map(|n| n.get())).unwrap_or(2);
+    let half = (physical / 2).max(1);
+    performance_cores().map(|p| half.min(p)).unwrap_or(half).max(1)
+}
+
+#[cfg(target_os = "macos")]
+fn performance_cores() -> Option<usize> {
+    let read = |key: &str| Command::new("sysctl").args(["-n", key]).output().ok().and_then(|o| String::from_utf8(o.stdout).ok()).and_then(|v| v.trim().parse::<usize>().ok());
+    (read("hw.nperflevels")? > 1).then(|| read("hw.perflevel0.physicalcpu")).flatten().filter(|n| *n > 0)
+}
+
+#[cfg(target_os = "linux")]
+fn performance_cores() -> Option<usize> {
+    let list = fs::read_to_string("/sys/devices/cpu_core/cpus").ok()?;
+    let mut cores = std::collections::HashSet::new();
+    for part in list.trim().split(',').filter(|p| !p.is_empty()) {
+        let (a, b) = part.split_once('-').unwrap_or((part, part));
+        for cpu in a.trim().parse::<usize>().ok()?..=b.trim().parse::<usize>().ok()? {
+            let topology = format!("/sys/devices/system/cpu/cpu{cpu}/topology");
+            let package = fs::read_to_string(format!("{topology}/physical_package_id")).unwrap_or_default();
+            let core = fs::read_to_string(format!("{topology}/core_id")).ok()?;
+            cores.insert((package.trim().to_string(), core.trim().to_string()));
+        }
+    }
+    (!cores.is_empty()).then_some(cores.len())
+}
+
+#[cfg(windows)]
+fn performance_cores() -> Option<usize> {
+    use windows_sys::Win32::System::SystemInformation::{GetLogicalProcessorInformationEx, RelationProcessorCore, SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX};
+    let mut length = 0u32;
+    unsafe { GetLogicalProcessorInformationEx(RelationProcessorCore, std::ptr::null_mut(), &mut length) };
+    if length == 0 {
+        return None;
+    }
+    let mut buffer = vec![0u64; (length as usize).div_ceil(8)];
+    let base = buffer.as_mut_ptr() as *mut u8;
+    if unsafe { GetLogicalProcessorInformationEx(RelationProcessorCore, base as *mut SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX, &mut length) } == 0 {
+        return None;
+    }
+    let mut classes = Vec::new();
+    let mut offset = 0usize;
+    while offset < length as usize {
+        let entry = unsafe { &*(base.add(offset) as *const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX) };
+        if entry.Relationship == RelationProcessorCore {
+            classes.push(unsafe { entry.Anonymous.Processor.EfficiencyClass });
+        }
+        if entry.Size == 0 {
+            break;
+        }
+        offset += entry.Size as usize;
+    }
+    let top = *classes.iter().max()?;
+    let low = *classes.iter().min()?;
+    (top != low).then(|| classes.iter().filter(|c| **c == top).count())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+fn performance_cores() -> Option<usize> {
+    None
+}
+
 struct Io {
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
@@ -203,6 +268,7 @@ struct Shared {
     child: Arc<Mutex<Option<Child>>>,
     cancelled: AtomicBool,
     activity: AtomicU64,
+    waiting: AtomicUsize,
 }
 
 impl Drop for Shared {
@@ -269,11 +335,17 @@ impl Engine {
     fn spawn(&self, l: &Layout, engine: &Path, log: &Path) -> AppResult<Io> {
         self.kill();
         let texts = &self.spec.texts;
-        let mut command = Command::new(l.python());
+        let mut command = if self.spec.low_priority && cfg!(unix) {
+            let mut nice = Command::new("nice");
+            nice.args(["-n", "10"]).arg(l.python());
+            nice
+        } else {
+            Command::new(l.python())
+        };
         command
             .arg(engine.join("engine").join("worker.py"))
             .env(self.spec.root_env, &l.root)
-            .env(self.spec.threads_env, worker_threads().to_string())
+            .env(self.spec.threads_env, (self.spec.threads)().to_string())
             .env("PYTHONUNBUFFERED", "1")
             .env("TORCHDYNAMO_DISABLE", "1")
             .env("PYTHONIOENCODING", "utf-8")
@@ -291,7 +363,7 @@ impl Engine {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            command.creation_flags(0x0800_0000);
+            command.creation_flags(if self.spec.low_priority { 0x0800_0000 | 0x0000_4000 } else { 0x0800_0000 });
         }
         let mut child = command.spawn().map_err(|e| AppError::Model(crate::i18n::tf(texts.start_failed_detail, &[("error", &e)])))?;
         let Some(stdin) = child.stdin.take() else {
@@ -313,12 +385,37 @@ impl Engine {
         Ok(io)
     }
 
-    pub fn run<F>(&self, l: &Layout, engine: &Path, log: &Path, mut request: Value, mut on_progress: F) -> AppResult<Value>
+    pub fn run<F>(&self, l: &Layout, engine: &Path, log: &Path, request: Value, on_progress: F) -> AppResult<Value>
+    where
+        F: FnMut(&str, f64),
+    {
+        let slot = self.shared.io.try_lock().map_err(|_| AppError::Validation(self.text(self.spec.texts.busy)))?;
+        self.run_in(slot, l, engine, log, request, on_progress)
+    }
+
+    pub fn run_queued<F>(&self, l: &Layout, engine: &Path, log: &Path, request: Value, on_progress: F) -> AppResult<Value>
+    where
+        F: FnMut(&str, f64),
+    {
+        self.shared.waiting.fetch_add(1, Ordering::SeqCst);
+        let slot = self.shared.io.lock().unwrap_or_else(|e| e.into_inner());
+        self.shared.waiting.fetch_sub(1, Ordering::SeqCst);
+        self.run_in(slot, l, engine, log, request, on_progress)
+    }
+
+    pub fn waiting(&self) -> bool {
+        self.shared.waiting.load(Ordering::SeqCst) > 0
+    }
+
+    pub fn busy(&self) -> bool {
+        self.shared.io.try_lock().is_err()
+    }
+
+    fn run_in<F>(&self, mut slot: MutexGuard<'_, Option<Io>>, l: &Layout, engine: &Path, log: &Path, mut request: Value, mut on_progress: F) -> AppResult<Value>
     where
         F: FnMut(&str, f64),
     {
         let texts = &self.spec.texts;
-        let mut slot = self.shared.io.try_lock().map_err(|_| AppError::Validation(self.text(texts.busy)))?;
         if self.shared.cancelled.load(Ordering::SeqCst) {
             return Err(AppError::Validation(self.text(texts.cancelled)));
         }

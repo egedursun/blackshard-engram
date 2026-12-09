@@ -3,7 +3,7 @@ import { RotateCcw } from "lucide-react";
 import { t } from "@/i18n";
 import type { SearchStatus } from "@/lib/api";
 import { formatInteger, formatRelative } from "@/lib/format";
-import { describePhotos, describeSearch, TONE_STYLE, useDelayedFlag } from "@/lib/search-view";
+import { describeMedia, describePhotos, describeSearch, TONE_STYLE, useDelayedFlag } from "@/lib/search-view";
 import { cn } from "@/lib/utils";
 import { MemoryIndexProgress } from "@/components/memory-index-progress";
 import { Button } from "@/components/ui/button";
@@ -28,8 +28,12 @@ export function MemoryIndexCard({ status, onRetry, retryError, loadError, onRelo
   const ready = status?.phase === "ready";
   const photoView = describePhotos(status);
   const photoBusy = Boolean(photoView?.active);
+  const mediaView = describeMedia(status);
+  const mediaBusy = Boolean(mediaView?.active);
+  const mediaStats = status?.media.stats ?? null;
+  const mediaError = status?.media.phase === "failed" ? status.media.error : null;
   const longSync = useDelayedFlag(Boolean(ready && status?.syncing), 450);
-  const showProgress = !ready ? view.active : longSync || photoBusy;
+  const showProgress = !ready ? view.active : longSync || photoBusy || mediaBusy;
   const stats = status?.stats ?? null;
   const photoStats = status?.photos.stats ?? null;
   const settled = ready && !showProgress && view.tone !== "error";
@@ -38,7 +42,9 @@ export function MemoryIndexCard({ status, onRetry, retryError, loadError, onRelo
   const photoError = status?.photos.phase === "failed" ? status.photos.error : null;
 
   const description = ready
-    ? t.overview.memoryIndex.descriptionReady
+    ? mediaStats && mediaStats.files > 0
+      ? t.overview.memoryIndex.descriptionReadyMedia
+      : t.overview.memoryIndex.descriptionReady
     : status?.phase === "failed" || status?.phase === "unsupported"
       ? view.title
       : t.overview.memoryIndex.descriptionSetup;
@@ -59,16 +65,20 @@ export function MemoryIndexCard({ status, onRetry, retryError, loadError, onRelo
       <div className="space-y-4">
         <InlineError message={loadError && t.overview.memoryIndex.statusUnavailable} onRetry={onReload} />
         {(ready || stats) && (
-          <dl className="grid grid-cols-3 gap-2 xl:grid-cols-5">
+          <dl className={cn("grid grid-cols-3 gap-2", !(mediaStats && mediaStats.files > 0) && "xl:grid-cols-5")}>
             <Tile label={t.overview.memoryIndex.tiles.answers} value={stats?.answers ?? null} />
             <Tile label={t.overview.memoryIndex.tiles.memories} value={stats?.memories ?? null} />
             <Tile label={t.overview.memoryIndex.tiles.experiences} value={stats ? (stats.experiences ?? 0) : null} />
             <Tile label={t.overview.memoryIndex.tiles.writings} value={stats?.writings ?? null} />
             <Tile label={t.overview.memoryIndex.tiles.photos} value={photoStats?.total ?? null} hint={photoStats && pendingPhotos > 0 ? (photoStats.captioned === 0 ? t.overview.memoryIndex.awaitingAnalysis : t.overview.memoryIndex.analyzed(photoStats.captioned)) : undefined} />
+            {mediaStats && mediaStats.files > 0 && (
+              <Tile label={t.overview.memoryIndex.tiles.media} value={mediaStats.files} hint={mediaStats.described < mediaStats.files ? t.overview.memoryIndex.described(mediaStats.described) : undefined} />
+            )}
           </dl>
         )}
 
         {showProgress && <MemoryIndexProgress view={view} />}
+        {ready && mediaView?.active && view !== mediaView && view.title !== mediaView.title && <MemoryIndexProgress view={mediaView} />}
 
         {status?.phase === "failed" && (
           <div className="space-y-3">
@@ -95,6 +105,12 @@ export function MemoryIndexCard({ status, onRetry, retryError, loadError, onRelo
         {ready && photoError && (
           <p className="rounded-lg bg-warning/[0.08] px-3 py-2 text-[12px] leading-5 text-warning ring-1 ring-inset ring-warning/30">
             {t.overview.memoryIndex.photoStopped(photoError)}
+          </p>
+        )}
+
+        {ready && mediaError && (
+          <p className="rounded-lg bg-warning/[0.08] px-3 py-2 text-[12px] leading-5 text-warning ring-1 ring-inset ring-warning/30">
+            {t.overview.memoryIndex.mediaStopped(mediaError)}
           </p>
         )}
 

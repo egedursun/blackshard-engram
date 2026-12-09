@@ -68,6 +68,8 @@ Messages are translated into the active language on the Rust side. The client tu
 | `music://install-progress` | `MusicInstallProgress` | The music model is downloading or the music engine is installing. |
 | `music://progress` | `ComposeProgress` | A song is being composed: the engine loading, planning, singing, mixing and saving. |
 | `song://changed` | `DrawingChange` | A song was composed or deleted. |
+| `perception://install-progress` | `PerceptionInstallProgress` | The perception models are downloading or the perception engine is installing. |
+| `perception://changed` | `PerceptionStatus` | Video and sound perception was turned on or off, installed or removed. Indexing progress is in `SearchStatus.media` (`search://status`). |
 | `made-file://changed` | none | The clone created, moved or edited a file in its workspace, or one was removed from the list. |
 | `account://signed-in` | `Profile` | Development builds only: the app signed in by itself from `src-tauri/.dev-signin.json`. |
 | `anecdote://progress` | `{ memoryId, percent }` | An anecdote's recording is being transcribed. |

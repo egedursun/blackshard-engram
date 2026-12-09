@@ -162,6 +162,10 @@ jobs:
         shell: bash
         run: bash scripts/build-music-engine.sh
 
+      - name: Prepare the perception engine
+        shell: bash
+        run: bash scripts/build-perception-engine.sh
+
       - name: Enable macOS signing when certificates are configured
         if: runner.os == 'macOS'
         shell: bash
@@ -221,6 +225,7 @@ jobs:
               cp -R src-tauri/resources/body-engine "$DIR/body-engine"
               cp -R src-tauri/resources/image-engine "$DIR/image-engine"
               cp -R src-tauri/resources/music-engine "$DIR/music-engine"
+              cp -R src-tauri/resources/perception-engine "$DIR/perception-engine"
               cp -R src-tauri/resources/search "$DIR/search"
               cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$DIR/licenses/"
               (cd "$OUT" && 7z a -tzip "$NAME.zip" "$NAME" > /dev/null)
@@ -240,6 +245,7 @@ jobs:
               cp -R src-tauri/resources/body-engine "$DIR/lib/BlackShard/body-engine"
               cp -R src-tauri/resources/image-engine "$DIR/lib/BlackShard/image-engine"
               cp -R src-tauri/resources/music-engine "$DIR/lib/BlackShard/music-engine"
+              cp -R src-tauri/resources/perception-engine "$DIR/lib/BlackShard/perception-engine"
               cp -R src-tauri/resources/search "$DIR/lib/BlackShard/search"
               cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$DIR/lib/BlackShard/licenses/"
               (cd "$OUT" && tar -czf "$NAME.tar.gz" "$NAME")

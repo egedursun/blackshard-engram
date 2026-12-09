@@ -1168,6 +1168,87 @@ const MIGRATIONS: &[(i64, &str)] = &[
     );
     ",
 ),
+(
+    40,
+    "
+    CREATE TABLE media_ai_segments (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        media_id        TEXT    NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+        modality        TEXT    NOT NULL CHECK (modality IN ('visual', 'audio')),
+        window_start_ms INTEGER NOT NULL CHECK (window_start_ms >= 0),
+        window_end_ms   INTEGER NOT NULL CHECK (window_end_ms > window_start_ms),
+        caption         TEXT    NOT NULL CHECK (length(caption) >= 1),
+        language        TEXT    NOT NULL,
+        model           TEXT    NOT NULL,
+        model_revision  TEXT    NOT NULL,
+        source          TEXT    NOT NULL CHECK (source IN ('index', 'request')),
+        created_at      INTEGER NOT NULL,
+        UNIQUE (media_id, modality, window_start_ms, window_end_ms)
+    );
+    CREATE INDEX idx_media_ai_segments_window ON media_ai_segments(media_id, modality, window_end_ms);
+    CREATE TABLE media_ai_runs (
+        media_id     TEXT    NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+        stage        TEXT    NOT NULL CHECK (stage IN ('visual', 'audio', 'video_features', 'audio_features')),
+        status       TEXT    NOT NULL CHECK (status IN ('done', 'absent', 'failed')),
+        duration_ms  INTEGER CHECK (duration_ms IS NULL OR duration_ms >= 0),
+        source_hash  TEXT    CHECK (source_hash IS NULL OR length(source_hash) = 64),
+        file_name    TEXT,
+        encoder      TEXT,
+        fingerprint  TEXT,
+        format       TEXT,
+        clip_ms      INTEGER CHECK (clip_ms IS NULL OR clip_ms > 0),
+        clips        INTEGER CHECK (clips IS NULL OR clips >= 0),
+        failures     INTEGER NOT NULL DEFAULT 0,
+        last_error   TEXT,
+        updated_at   INTEGER NOT NULL,
+        PRIMARY KEY (media_id, stage)
+    );
+    CREATE TABLE media_index_state (
+        record_key    TEXT    PRIMARY KEY NOT NULL CHECK (length(record_key) BETWEEN 3 AND 64),
+        content_hash  TEXT    NOT NULL CHECK (length(content_hash) = 64),
+        chunk_count   INTEGER NOT NULL CHECK (chunk_count >= 1),
+        indexed_at    INTEGER NOT NULL
+    );
+    CREATE TABLE agent_media_ai_segments (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        memory_id        TEXT    NOT NULL REFERENCES agent_memory(id) ON DELETE CASCADE,
+        modality        TEXT    NOT NULL CHECK (modality IN ('visual', 'audio')),
+        window_start_ms INTEGER NOT NULL CHECK (window_start_ms >= 0),
+        window_end_ms   INTEGER NOT NULL CHECK (window_end_ms > window_start_ms),
+        caption         TEXT    NOT NULL CHECK (length(caption) >= 1),
+        language        TEXT    NOT NULL,
+        model           TEXT    NOT NULL,
+        model_revision  TEXT    NOT NULL,
+        source          TEXT    NOT NULL CHECK (source IN ('index', 'request')),
+        created_at      INTEGER NOT NULL,
+        UNIQUE (memory_id, modality, window_start_ms, window_end_ms)
+    );
+    CREATE INDEX idx_agent_media_ai_segments_window ON agent_media_ai_segments(memory_id, modality, window_end_ms);
+    CREATE TABLE agent_media_ai_runs (
+        memory_id     TEXT    NOT NULL REFERENCES agent_memory(id) ON DELETE CASCADE,
+        stage        TEXT    NOT NULL CHECK (stage IN ('visual', 'audio', 'video_features', 'audio_features')),
+        status       TEXT    NOT NULL CHECK (status IN ('done', 'absent', 'failed')),
+        duration_ms  INTEGER CHECK (duration_ms IS NULL OR duration_ms >= 0),
+        source_hash  TEXT    CHECK (source_hash IS NULL OR length(source_hash) = 64),
+        file_name    TEXT,
+        encoder      TEXT,
+        fingerprint  TEXT,
+        format       TEXT,
+        clip_ms      INTEGER CHECK (clip_ms IS NULL OR clip_ms > 0),
+        clips        INTEGER CHECK (clips IS NULL OR clips >= 0),
+        failures     INTEGER NOT NULL DEFAULT 0,
+        last_error   TEXT,
+        updated_at   INTEGER NOT NULL,
+        PRIMARY KEY (memory_id, stage)
+    );
+    CREATE TABLE agent_media_index_state (
+        record_key    TEXT    PRIMARY KEY NOT NULL CHECK (length(record_key) BETWEEN 3 AND 64),
+        content_hash  TEXT    NOT NULL CHECK (length(content_hash) = 64),
+        chunk_count   INTEGER NOT NULL CHECK (chunk_count >= 1),
+        indexed_at    INTEGER NOT NULL
+    );
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
@@ -1716,6 +1797,8 @@ pub enum IndexState {
     People,
     Drawings,
     Songs,
+    Media,
+    AgentMedia,
 }
 
 impl IndexState {
@@ -1726,6 +1809,8 @@ impl IndexState {
             IndexState::People => "people_index_state",
             IndexState::Drawings => "drawing_index_state",
             IndexState::Songs => "song_index_state",
+            IndexState::Media => "media_index_state",
+            IndexState::AgentMedia => "agent_media_index_state",
         }
     }
 
@@ -1735,6 +1820,7 @@ impl IndexState {
             IndexState::Agent | IndexState::People => "image:%",
             IndexState::Drawings => "drawing:%",
             IndexState::Songs => "song:%",
+            IndexState::Media | IndexState::AgentMedia => "segment:%",
         }
     }
 }

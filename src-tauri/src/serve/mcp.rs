@@ -360,6 +360,8 @@ impl PersonaServer {
             "textIndex": crate::search::schema::text_alias(&s.data.profile_id),
             "photoIndex": crate::search::photos::alias(&s.data.profile_id),
             "peopleIndex": crate::tools::registry::people_entry(&s.data).is_none_or(|e| e.enabled).then(|| crate::search::people_index::alias(&s.data.profile_id)),
+            "mediaIndex": crate::tools::perceive::available(&s.data).then(|| crate::perception::index::alias(crate::perception::store::Scope::Engram, &s.data.profile_id)),
+            "perceives": crate::tools::perceive::available(&s.data),
             "draws": crate::commands::generation::drawing_available(&s.data),
             "composes": crate::commands::generation::composing_available(&s.data),
         })

@@ -136,6 +136,7 @@ export const overview = {
     description: "Bu bilgisayarda çalışan yapay zekâ modelleri. Her biri bir kez indirilir; kayıtların bilgisayarından çıkmaz.",
     summary: (ready: number, total: number) => `${ready}/${total} hazır`,
     open: (page: string) => `${page} sayfasını aç`,
+    openMedia: "Sohbet ayarlarında Medya sekmesini aç",
     openGeneration: "Sohbet ayarlarında Üretim sekmesini aç",
     disk: (used: string, total: string) => `Diskte ${used} / ${total}`,
     rows: {
@@ -146,6 +147,7 @@ export const overview = {
       body: { name: "Beden klonu", models: "SAM 3D Body · LaMa" },
       image: { name: "Görsel üretimi", models: "Z-Image-Turbo" },
       music: { name: "Müzik üretimi", models: "ACE-Step 1.5" },
+      perception: { name: "Görüntü ve ses algısı", models: "YoloMT · MiDashengLM · Lighthouse" },
     },
     state: {
       ready: "Hazır",
@@ -160,6 +162,7 @@ export const overview = {
     title: "Hafıza",
     upToDate: "Güncel",
     descriptionReady: "Yazıların ve fotoğrafların, dijital ikizin sohbet ederken arayıp okuyabileceği biçimde dizinlenir.",
+    descriptionReadyMedia: "Yazıların, fotoğrafların, videoların ve ses kayıtların, dijital ikizin sohbet ederken arayıp okuyabileceği biçimde dizinlenir.",
     descriptionSetup: "Altyapı bir kez kurulur, sonra arka planda kendiliğinden çalışır.",
     tiles: {
       answers: "Cevap",
@@ -167,10 +170,13 @@ export const overview = {
       experiences: "Yaşantı",
       writings: "Yazıt",
       photos: "Fotoğraf",
+      media: "Video ve ses",
     },
     awaitingAnalysis: "analiz bekliyor",
     analyzed: (n: number) => `${num(n)} analizli`,
     photoStopped: (error: string) => `Fotoğraf analizi durdu: ${error} Arka planda yeniden denenecek.`,
+    described: (n: number) => `${num(n)} işlendi`,
+    mediaStopped: (error: string) => `Video ve ses algısı durdu: ${error}`,
     summary: (chunks: number, tokens: number) => `${num(chunks)} metin parçası · ${num(tokens)} token`,
     synced: (when: string) => `${when} eşitlendi`,
     queued: "Kayıtların ilk kez dizinlenmek üzere sıraya alındı.",

@@ -37,7 +37,7 @@ Today's date is given at the end of these instructions. Work out {{name}}'s age,
   - `CountTool` counts matching records and `ExplainTool` explains why a record matched; use them only when they help.
 
 - **Visual memory** · the `{{photo_alias}}` index. Their photos: their own caption in {{language}} (user_caption), an objective English description (ai_caption), the date and the memory the photo belongs to (record_key).
-  - For names, relationships and meaning, search the `user_caption` field in {{language}}.{{photo_tools_ref}}{{people_section_ref}}
+  - For names, relationships and meaning, search the `user_caption` field in {{language}}.{{photo_tools_ref}}{{people_section_ref}}{{media_section_ref}}
 
 **Writing good queries:**
 

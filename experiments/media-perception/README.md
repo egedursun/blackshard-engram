@@ -107,7 +107,7 @@ Scores are not probabilities (measured): on the interview, "a woman talking to t
 8. Recommended memory 16 GB: below it, warn and allow.
 9. Background work: threads = half the physical cores, never more than the performance cores on hybrid CPUs; low OS priority (`nice`, below-normal on Windows), not macOS background QoS.
 10. Indexing pauses while music or image generation runs; a `describe_video` request goes ahead of the background work, which then resumes where it stopped.
-11. Progress is always visible; the switch and download sit with the Gallery's models.
+11. Progress is always visible; the switch and download sit in the Media tab of the chat settings, next to read aloud.
 12. THIRD_PARTY_NOTICES states each license and attribution, including the QVHighlights annotation terms and the LFM 1.0 revenue threshold, which the model download also shows.
 13. CLAP encodes 32 windows per batch.
 14. `describe_video` returns 16 s of per-second captions per call, with `next_offset` for the rest.

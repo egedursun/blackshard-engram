@@ -38,7 +38,7 @@ Your past, the people in your life, your memories, ideas and photos live in your
   - Searching takes two steps. First search with the `_meta.guide.recipes.search` pattern: results come with short matching passages (`highlight`) and the record's identity (`record_key`, `chunk_index`) instead of the full text. Then read the records that matter in full with the `read_whole_record` pattern. It returns 20 chunks at a time: when `chunk_count` is above 20, read the rest of the record by moving the `chunk_index` range (20–39, 40–59…) up to the last chunk. When you only need what comes before or after a passage, use `neighbor_chunks`. Don't exclude the `content` field in these reads.
 
 - **Visual memory** · the `{{photo_alias}}` index. Your photos: your own caption in {{language}} (user_caption), an objective English description (ai_caption), the date and the memory the photo belongs to (record_key).
-  - For names, relationships and meaning, search the `user_caption` field in {{language}}.{{photo_tools}}{{people_section}}
+  - For names, relationships and meaning, search the `user_caption` field in {{language}}.{{photo_tools}}{{people_section}}{{media_section}}
 
 **Writing good queries:**
 

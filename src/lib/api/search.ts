@@ -30,6 +30,27 @@ export interface PhotoProgress {
   error: string | null;
 }
 
+export type MediaPhase = "off" | "indexing" | "waiting" | "ready" | "failed";
+
+export type MediaStage = "visual" | "audio" | "video_features" | "audio_features";
+
+export interface MediaIndexStats {
+  files: number;
+  described: number;
+  failed: number;
+  captions: number;
+}
+
+export interface MediaProgress {
+  phase: MediaPhase;
+  stage: MediaStage | null;
+  done: number;
+  total: number;
+  current: number;
+  stats: MediaIndexStats | null;
+  error: string | null;
+}
+
 export interface SearchStatus {
   phase: SearchPhase;
   stage: string | null;
@@ -44,6 +65,7 @@ export interface SearchStatus {
   failedRecords: number;
   rebuiltAt: number | null;
   photos: PhotoProgress;
+  media: MediaProgress;
 }
 
 export interface VisionStatus {

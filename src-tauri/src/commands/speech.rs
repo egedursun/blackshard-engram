@@ -48,6 +48,7 @@ pub async fn download_stop(state: State<'_, AppState>, kind: String, discard: bo
         "body" => (inner.body_installing.load(Ordering::SeqCst), &inner.body_transfer, Box::new(|| crate::body::discard_partial(&inner.models_dir))),
         "image" => (inner.image_installing.load(Ordering::SeqCst), &inner.image_transfer, Box::new(|| crate::imagegen::discard_partial(&inner.models_dir))),
         "music" => (inner.music_installing.load(Ordering::SeqCst), &inner.music_transfer, Box::new(|| crate::musicgen::discard_partial(&inner.models_dir))),
+        "perception" => (inner.perception_installing.load(Ordering::SeqCst), &inner.perception_transfer, Box::new(|| crate::perception::discard_partial(&inner.models_dir))),
         "vision" => {
             inner.search.stop_vision(discard);
             return Ok(());

@@ -26,6 +26,8 @@ pub static SPEC: Spec = Spec {
     job_timeout: Duration::from_secs(3 * 3600),
     idle_shutdown: Duration::from_secs(300),
     private_torch_home: true,
+    threads: crate::pyengine::worker_threads,
+    low_priority: false,
     texts: Texts {
         app_dir_missing: "core.music.app_dir_missing",
         installer_missing: "core.music.installer_missing",

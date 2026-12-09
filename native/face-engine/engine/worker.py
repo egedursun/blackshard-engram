@@ -315,7 +315,7 @@ def main():
         except FaceError as error:
             emit({"event": "error", "id": request_id, "kind": error.kind, "message": str(error)})
         except Exception as error:
-            emit({"event": "error", "id": request_id, "kind": "runtime", "message": f"{error}", "trace": traceback.format_exc()[-2000:]})
+            emit({"event": "error", "id": request_id, "kind": "runtime", "message": f"{error}", "trace": traceback.format_exc()})
     return 0
 
 

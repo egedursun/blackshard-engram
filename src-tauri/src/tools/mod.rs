@@ -4,6 +4,7 @@ pub mod documents;
 pub mod compose;
 pub mod draw;
 pub mod listen;
+pub mod perceive;
 pub mod pages;
 pub mod question;
 pub mod registry;
@@ -27,7 +28,7 @@ use crate::agent::Caller;
 use crate::error::{AppError, AppResult};
 use crate::search::photo_mcp::PhotoTools;
 use crate::user_data::UserData;
-use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, CONVERSATION, DOCUMENTS, DRAWINGS, MEMORY, PEOPLE, PHOTOS, SCREEN, SONGS, SYSTEM, TASKS, TRIGGERS, WEB};
+use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, CONVERSATION, DOCUMENTS, DRAWINGS, MEMORY, PEOPLE, PERCEPTION, PHOTOS, SCREEN, SONGS, SYSTEM, TASKS, TRIGGERS, WEB};
 use remote::{Failure, Remote};
 
 pub const CHANGED_EVENT: &str = "tools://changed";
@@ -101,6 +102,7 @@ enum Owner {
     Memory,
     Documents,
     Audio,
+    Perception,
     Drawings,
     Draw,
     Songs,
@@ -176,6 +178,7 @@ fn tool_view(tool: &Tool, exposed: String, enabled: bool) -> ToolView {
 impl Hub {
     pub fn configure(&self, app: AppHandle, engine: PathBuf, search: crate::search::Service) {
         crate::commands::generation::bind(app.clone());
+        perceive::bind(app.clone());
         let _ = self.0.app.set(app);
         let _ = self.0.search.set(search);
         self.0.web.set_engine(engine);
@@ -344,6 +347,13 @@ impl Hub {
                 PEOPLE => (State::Ready, None, PhotoTools::people_definitions().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 DOCUMENTS => (State::Ready, None, documents::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 AUDIO => (State::Ready, None, listen::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
+                PERCEPTION => {
+                    let tools = perceive::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect();
+                    match self.0.app.get() {
+                        Some(app) if crate::perception::on(app, data) => (State::Ready, None, tools),
+                        _ => (State::Error, Some(crate::t!("core.perception.tools_unavailable")), tools),
+                    }
+                }
                 DRAWINGS => (State::Ready, None, draw::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 SONGS => (State::Ready, None, compose::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 ARTIFACTS => (State::Ready, None, crate::agent::artifact_tools::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
@@ -406,6 +416,13 @@ impl Hub {
                 AUDIO => {
                     for tool in listen::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
                         out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Audio });
+                    }
+                }
+                PERCEPTION => {
+                    if self.0.app.get().is_some_and(|app| crate::perception::on(app, data)) {
+                        for tool in perceive::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
+                            out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Perception });
+                        }
                     }
                 }
                 DRAWINGS => {
@@ -573,6 +590,7 @@ impl Hub {
             Owner::Memory => crate::agent::tools::call(&ctx, &exposed.original, &arguments).await,
             Owner::Documents => documents::call(&ctx, &exposed.original, &arguments).await,
             Owner::Audio => listen::call(&ctx, &arguments).await,
+            Owner::Perception => perceive::call(&ctx, &exposed.original, &arguments).await,
             Owner::Drawings | Owner::Draw => draw::call(&ctx, &exposed.original, &arguments).await,
             Owner::Songs | Owner::Compose => compose::call(&ctx, &exposed.original, &arguments).await,
             Owner::Artifacts => crate::agent::artifact_tools::call(&ctx, &exposed.original, &arguments).await,

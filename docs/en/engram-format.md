@@ -45,7 +45,7 @@ This construction follows the STREAM pattern for online authenticated encryption
 |---|---|
 | `manifest.json` | Always the first entry, at most 1 MiB. Describes the engram (see below). |
 | `profile.db` | A consistent copy of the user's database, made with `VACUUM INTO` while the app keeps running. |
-| `files/<path>` | Everything in the user's folder: recordings, photos, the profile photo, voice and face files, chat attachments. The live database files and the API gateway folder are excluded. |
+| `files/<path>` | Everything in the user's folder: recordings, photos, the profile photo, voice and face files, chat attachments and the search features of videos and recordings (`media-features/`, `chat/memory-features/`). The live database files and the API gateway folder are excluded. |
 | `made/<id>/<name>` | Each file or folder the clone created in its workspace folder and that is listed in Artifacts, under the id of its record. Folders come whole, empty subfolders included. Items whose file is gone are left out. |
 
 ### Manifest

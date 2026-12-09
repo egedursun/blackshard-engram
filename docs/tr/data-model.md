@@ -19,11 +19,12 @@ com.blackshard.desktop/
 │       ├── recordings/        Sesli cevaplar, anılar ve içe aktarılan konuşmalar (WAV ve özgün dosyalar)
 │       ├── photos/            Rastgele adlarla saklanan fotoğraflar
 │       ├── media/             Olduğu gibi kopyalanıp rastgele adlarla saklanan video ve ses ekleri
+│       ├── media-features/    media/ içindeki videoların ve kayıtların Lighthouse arama öznitelikleri (safetensors)
 │       ├── voice/             Ses örneği ve üretilen klipler (voice/samples)
 │       ├── face/              Yüz klonu paketi ve yüz animasyon izleri (face/expressions)
 │       ├── body/              Beden klonu: sekiz orijinal fotoğraf (body/photos) ve iskeletli model (body/model)
 │       ├── profile/           Profil fotoğrafı (profile/photo.jpg)
-│       ├── chat/              Klona gönderilen bütün dosyalar ve belgelerle görsellerin özgünleri dahil ajan hafızası dosyaları (chat/memory), gerçek dosya olarak her yapıt (chat/artifacts), PNG olarak her çizim (chat/drawings), MP3 olarak her şarkı (chat/songs), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
+│       ├── chat/              Klona gönderilen bütün dosyalar ve belgelerle görsellerin özgünleri dahil ajan hafızası dosyaları (chat/memory), gerçek dosya olarak her yapıt (chat/artifacts), PNG olarak her çizim (chat/drawings), MP3 olarak her şarkı (chat/songs), insanların gönderdiği kayıtların Lighthouse arama öznitelikleri (chat/memory-features), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
 ├── models/                    İndirilen modeller ve çalışma ortamları; tüm kullanıcılar için ortak
 │   ├── ggml-large-v3-turbo-q5_0.bin   Konuşma tanıma
@@ -32,6 +33,7 @@ com.blackshard.desktop/
 │   ├── body/                  Beden motoru modelleri ve Python ortamı
 │   ├── speech/                Konuşma algılama ve konuşmacı tanıma
 │   ├── vision/                Fotoğraf açıklama ve görüntü gömme modelleri
+│   ├── perception/            Görüntü ve ses algısı modelleri ve algı motorunun Python ortamı
 │   ├── search/                OpenSearch, eklentileri, Java çalışma ortamı ve MCP köprüsü
 │   └── bifrost/               API ağ geçidinin çalıştırılabilir dosyası
 └── search/                    OpenSearch düğümünün verileri, yapılandırması ve sertifikaları
@@ -66,7 +68,7 @@ WAL günlüklü, `synchronous=FULL`, yabancı anahtarları açık ve `trusted_sc
 | `anecdotes` | Her anekdot için bir satır: başka birinin kullanıcı hakkında hatırladığı, kendi sözleriyle anlattığı bir şey. `memories` ile aynı ses, metin ve tarih sütunları; doğum tarihi değişince onlarla birlikte yeniden hesaplanır. Anekdotlar anılardan ayrı tutulur; böylece ikiz başkasının anısını hiçbir zaman kendi anısı sanmaz. |
 | `anecdote_tellers` | Her anekdotu kimin anlattığı: `person_id` ve adının bir kopyası (`name`). Kişi silinirse `person_id` boşalır, ad kalır. |
 | `photos` | `id`, `owner_kind` (`answer`, `memory`, `writing`, `experience`, `standalone`, `person`, `anecdote`), `owner_key`, `file_name`, `mime`, `byte_size`, `caption`, `position`, `taken_on`. Bir kişinin en fazla bir fotoğrafı olur. |
-| `media` | Video ve ses ekleri: `id`, `kind` (`video`, `audio`), `owner_kind` (`answer`, `memory`, `anecdote`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `original_name`, `mime`, `byte_size`, isteğe bağlı `caption`, `position` ve tek başına video ve sesli anılar için `taken_on`. Yalnızca saklanırlar: metne dönüştürülmez, açıklanmaz, dizinlenmezler. Bir kayıtta en fazla beş video ve beş ses kaydı olur ve kayıtla birlikte silinirler. |
+| `media` | Video ve ses ekleri: `id`, `kind` (`video`, `audio`), `owner_kind` (`answer`, `memory`, `anecdote`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `original_name`, `mime`, `byte_size`, isteğe bağlı `caption`, `position` ve tek başına video ve sesli anılar için `taken_on`. Metne dönüştürülmezler; görüntü ve ses algısı açıkken ne gösterdikleri ve nasıl duyuldukları açıklanır ve dizinlenir (aşağıya bak). Bir kayıtta en fazla beş video ve beş ses kaydı olur ve kayıtla birlikte silinirler. |
 
 Kullanıcının gördüğü metin, varsa `edited_text`, yoksa `raw_text` olur. Arayüzdeki durum sütunlardan çıkar: ne ses ne metin varsa "Cevapsız", metinsiz ses varsa "Kayıt yapıldı", herhangi bir metin varsa "Kaydedildi" gösterilir.
 
@@ -141,6 +143,18 @@ Bir kişiye bağlı kayıt yalnızca klon o kişiyle konuşurken görünür; ano
 | `people_index_state` | Aynısı, kişiler dizini için. |
 | `photo_ai` | Her fotoğraf için görüntü gömmesi, üretilen açıklama, bunları üreten modeller ve hata sayıları. |
 
+### Görüntü ve ses algısı
+
+Aynı sütunlara sahip iki tablo takımı: engramın videoları ve kayıtları için `media_…` (üst kayıt `media.id`, sütun `media_id`), insanların klona gönderdiği kayıtlar için `agent_media_…` (üst kayıt `agent_memory.id`, sütun `memory_id`). Satırlar üst kayıtlarıyla birlikte silinir.
+
+| Tablo | İçerik |
+|---|---|
+| `media_ai_segments`, `agent_media_ai_segments` | Her gözlem penceresi için bir açıklama: `modality` (`visual` ya da `audio`), dosyadaki `window_start_ms` ve `window_end_ms`, İngilizce `caption`, `language`, `model` ve `model_revision`, `source` (endeksleme aralığındakiler için `index`, bir aracın istek üzerine yaptıkları için `request`; yalnızca `index` açıklamaları dizinlenir) ve `created_at`. Dosya, kip ve pencere başına bir satır. |
+| `media_ai_runs`, `agent_media_ai_runs` | Dosya ve aşama (`visual`, `audio`, `video_features`, `audio_features`) başına bir satır: `status` (`done`, dosyada o akış yoksa `absent`, `failed`), `duration_ms`, `failures` ve `last_error`; öznitelikler için ayrıca `media-features` ya da `chat/memory-features` içindeki öznitelik dosyasının `file_name`'i, kaynak dosyanın SHA-256'sı (`source_hash`), `encoder`, `fingerprint` (sabitlenmiş kodlayıcı ve bütün ön işleme ayarları), `format` (`safetensors/f32`), `clip_ms` ve `clips`. Parmak izi tuttukça öznitelikler yeniden kullanılır. |
+| `media_index_state`, `agent_media_index_state` | İki medya dizininde zaten olanlar. |
+
+`perception.enabled` ayarı kullanıcı için algının açık olup olmadığını tutar.
+
 ### Geçişler
 
 İki veritabanı da `PRAGMA user_version` ile sürümlenir. Bir veritabanı açılırken geçişler sırayla ve bir işlem (transaction) içinde çalışır; işlenmeden önce yabancı anahtar denetiminden geçmeleri gerekir. Kullanıcı şeması `src-tauri/src/db.rs`, kayıt şeması `src-tauri/src/profiles.rs` dosyasında tanımlıdır. Veritabanı uygulamadan daha yeni olan bir engram reddedilir.
@@ -158,6 +172,8 @@ Her kullanıcının beş OpenSearch dizini vardır; kesinti olmadan yeniden kuru
 | Ajan görselleri | `bs-agentimg-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-agentimg-<kullanıcı-kimliği>` | Her sohbet görseli için açıklamasını ve SigLIP 2 görüntü vektörünü içeren bir belge. |
 | Çizimler | `bs-drawings-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-drawings-<kullanıcı-kimliği>` | Klonun yaptığı her çizim için başlığını, neyi gösterdiğini, promptunu ve SigLIP 2 görüntü vektörünü içeren bir belge. Engramdan ve insanların gönderdiği görsellerden ayrı tutulur. |
 | Şarkılar | `bs-songs-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-songs-<kullanıcı-kimliği>` | Klonun bestelediği her şarkı için başlığını, ne hakkında olduğunu, sözlerini, tarzını ve kimin sesi olduğunu içeren bir belge. Engramdan ve insanların gönderdiği kayıtlardan ayrı tutulur. |
+| Medya | `bs-media-<kullanıcı-kimliği>-v<şema>`, takma adı `bs-media-<kullanıcı-kimliği>` | Kişinin kendi videolarının ve kayıtlarının her açıklaması için bir belge. Engramın parçasıdır. |
+| Ajan medyası | `bs-agentmedia-<kullanıcı-kimliği>-v<şema>`, takma adı `bs-agentmedia-<kullanıcı-kimliği>` | İnsanların klona gönderdiği kayıtların her açıklaması için bir belge. `memory_search` ile aranır. |
 
 **Metin alanları:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (`content.exact` ve `content.prefix` alt alanlarıyla), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
 
@@ -166,6 +182,10 @@ Her kullanıcının beş OpenSearch dizini vardır; kesinti olmadan yeniden kuru
 **Kişi alanları:** `kind` (`person`, `anecdote`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `name`, `nickname`, `relation`, `title`, `organization`, `dates`, `phones`, `emails`, `addresses`, `experience_count`, `last_talked`, `anecdote_count`, `photo_ids`, `photo_captions`, `teller_id`, `teller_name`, `event_date`, `event_end`, `event_precision`, `event_year`, `origin`, `content`, `updated_at`.
 
 **Ajan hafızası alanları:** `kind` (`summary`, `note`, `document`, `artifact`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (parçanın belgesindeki karakter konumu), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
+
+**Medya alanları:** `segment_id`, `media_id`, `record_key`, `owner_kind`, `modality`, `window_start_ms`, `window_end_ms`, `content` (İngilizce, `content.exact` ile), `name`, `path`, `event_date`, `event_end`, `model`, `model_revision`.
+
+**Ajan medyası alanları:** `segment_id`, `record_id`, `kind` (`audio`, `video`), `modality`, `window_start_ms`, `window_end_ms`, `title`, `content`, `speaker`, `speaker_name`, `path`, `when`, `model`, `model_revision`.
 
 **Ajan görseli alanları:** `image_id`, `name`, `ai_caption`, `speaker`, `speaker_name`, `session_id`, `when`, `embedding` (`knn_vector`).
 

@@ -115,6 +115,7 @@
       "resources/body-engine/": "body-engine/",
       "resources/image-engine/": "image-engine/",
       "resources/music-engine/": "music-engine/",
+      "resources/perception-engine/": "perception-engine/",
       "resources/search/": "search/",
       "../LICENSE": "licenses/LICENSE",
       "../NOTICE": "licenses/NOTICE",

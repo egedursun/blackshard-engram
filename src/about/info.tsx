@@ -23,6 +23,10 @@ const LOCAL_MODELS = [
   ["SigLIP 2", "siglip"],
   ["Z-Image-Turbo", "drawing"],
   ["ACE-Step 1.5", "music"],
+  ["YoloMT", "yolomt"],
+  ["MiDashengLM", "midashenglm"],
+  ["CLIP · CG-DETR", "videoSearch"],
+  ["CLAP · QD-DETR", "audioSearch"],
 ] as const;
 
 const STACK = [

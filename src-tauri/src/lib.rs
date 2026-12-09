@@ -22,6 +22,7 @@ mod face;
 mod body;
 mod imagegen;
 mod musicgen;
+mod perception;
 mod pyengine;
 mod search;
 mod fetch;
@@ -111,6 +112,11 @@ pub fn run() {
             commands::generation::generation_image_set,
             commands::generation::generation_image_remove,
             commands::generation::generation_music_install,
+            commands::perception::perception_status,
+            commands::perception::perception_install,
+            commands::perception::perception_set,
+            commands::perception::perception_remove,
+            commands::perception::perception_retry,
             commands::generation::generation_music_set,
             commands::generation::generation_music_remove,
             commands::body::body_photos,
@@ -365,6 +371,7 @@ pub fn run() {
                     state.body_engine.shutdown();
                     state.image_engine.shutdown();
                     state.music_engine.shutdown();
+                    state.perception_engine.shutdown();
                     state.engrave.stop();
                     state.chat.stop_all();
                     state.chat.claude_login.cancel();

@@ -120,5 +120,12 @@ export const memories: Messages["memories"] = {
     captioningTitle: "Describing photos",
     captioningDetail: (done: string, total: string) => `${done} / ${total} photos · with the vision model on your computer`,
     photosFailedTitle: "Couldn't analyze photos",
+    mediaVisualTitle: "Watching videos",
+    mediaAudioTitle: "Listening to recordings",
+    mediaVideoSearchTitle: "Preparing videos for search",
+    mediaAudioSearchTitle: "Preparing sounds for search",
+    mediaWaitingTitle: "Video and sound perception is waiting its turn",
+    mediaProgress: (done: string, total: string) => `${done} / ${total} files · with the perception models on your computer`,
+    mediaFailedTitle: "Couldn't process videos and recordings",
   },
 };

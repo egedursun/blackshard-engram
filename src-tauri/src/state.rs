@@ -39,6 +39,9 @@ pub struct Inner {
     pub music_engine: crate::musicgen::Engine,
     pub music_installing: AtomicBool,
     pub music_transfer: Arc<crate::fetch::Transfer>,
+    pub perception_engine: crate::perception::Engine,
+    pub perception_installing: AtomicBool,
+    pub perception_transfer: Arc<crate::fetch::Transfer>,
     pub vcard_import: std::sync::Mutex<Option<(String, Vec<crate::vcard::Card>)>>,
     pub media_pick: std::sync::Mutex<Option<(String, Vec<std::path::PathBuf>)>>,
     pub speech_transfer: Arc<crate::fetch::Transfer>,
@@ -248,6 +251,9 @@ impl Inner {
             let _ = crate::agent::songs::sweep_orphan_files(&data, &conn);
             let _ = crate::tools::computer::checkpoints::sweep_held(&data, &conn);
             let _ = crate::agent::sweep_orphan_files(&data, &conn);
+            for scope in [crate::perception::store::Scope::Engram, crate::perception::store::Scope::Agent] {
+                let _ = crate::perception::store::sweep(&data, &conn, scope);
+            }
         }
         let data = Arc::new(data);
         *slot = Some(Arc::clone(&data));
@@ -379,6 +385,9 @@ impl AppState {
                 music_engine: crate::musicgen::engine(),
                 music_installing: AtomicBool::new(false),
                 music_transfer: Arc::default(),
+                perception_engine: crate::perception::engine(),
+                perception_installing: AtomicBool::new(false),
+                perception_transfer: Arc::default(),
                 vcard_import: std::sync::Mutex::new(None),
                 media_pick: std::sync::Mutex::new(None),
                 speech_transfer: Arc::default(),

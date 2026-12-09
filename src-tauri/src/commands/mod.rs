@@ -11,6 +11,7 @@ pub mod engram;
 pub mod engrave;
 pub mod face;
 pub mod generation;
+pub mod perception;
 pub mod memories;
 pub mod people;
 pub mod media;

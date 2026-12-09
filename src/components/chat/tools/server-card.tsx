@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlarmClock, AlertTriangle, AudioLines, BookHeart, Brush, CheckCircle2, ChevronDown, Contact, ExternalLink, FileText, Globe, Images, ListChecks, Loader2, LogIn, LogOut, MessagesSquare, MonitorSmartphone, Music, Pencil, PenLine, Plug, RefreshCw, ShieldAlert, SquareTerminal, Trash2, Users, X } from "lucide-react";
+import { AlarmClock, AlertTriangle, AudioLines, BookHeart, Brush, CheckCircle2, Clapperboard, ChevronDown, Contact, ExternalLink, FileText, Globe, Images, ListChecks, Loader2, LogIn, LogOut, MessagesSquare, MonitorSmartphone, Music, Pencil, PenLine, Plug, RefreshCw, ShieldAlert, SquareTerminal, Trash2, Users, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { toBackendError, type ToolInfo, type ToolServer } from "@/lib/api";
@@ -22,6 +22,7 @@ function builtinMeta(id: string): BuiltinMeta | null {
   if (id === "people") return { icon: Contact, description: B.people.description, notReady: null, tools: B.people.tools };
   if (id === "documents") return { icon: FileText, description: B.documents.description, notReady: null, tools: B.documents.tools };
   if (id === "audio") return { icon: AudioLines, description: B.audio.description, notReady: null, tools: B.audio.tools };
+  if (id === "perception") return { icon: Clapperboard, description: B.perception.description, notReady: B.perception.notReady, tools: B.perception.tools };
   if (id === "drawings") return { icon: Brush, description: B.drawings.description, notReady: null, tools: B.drawings.tools };
   if (id === "songs") return { icon: Music, description: B.songs.description, notReady: null, tools: B.songs.tools };
   if (id === "artifacts") return { icon: PenLine, description: B.artifacts.description, notReady: null, tools: B.artifacts.tools };

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { AudioLines, Brush, Captions, ChevronRight, Music, PersonStanding, ScanEye, ScanFace } from "lucide-react";
+import { AudioLines, Brush, Captions, ChevronRight, Clapperboard, Music, PersonStanding, ScanEye, ScanFace } from "lucide-react";
 
 import { t } from "@/i18n";
-import type { BodyStatus, FaceStatus, ImageStatus, ModelStatus, MusicStatus, VisionStatus, VoiceModelStatus } from "@/lib/api";
+import type { BodyStatus, FaceStatus, ImageStatus, ModelStatus, MusicStatus, PerceptionEngineStatus, VisionStatus, VoiceModelStatus } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import type { InstallTask } from "@/lib/use-install-task";
 import { cn } from "@/lib/utils";
@@ -14,9 +14,10 @@ import { InlineError } from "@/components/ui/inline-error";
 type RowState = "ready" | "downloading" | "paused" | "missing" | "unsupported" | "off";
 
 interface Row {
-  key: "speech" | "vision" | "voice" | "face" | "body" | "image" | "music";
+  key: "speech" | "vision" | "voice" | "face" | "body" | "image" | "music" | "perception";
   page: PageKey;
   open?: () => void;
+  label?: string;
   icon: ReactNode;
   state: RowState;
   percent: number;
@@ -90,7 +91,10 @@ export function ModelsCard({
   imageTask,
   music,
   musicTask,
+  perception,
+  perceptionTask,
   onOpenGeneration,
+  onOpenMedia,
   onNavigate,
 }: {
   speech: ModelStatus | null;
@@ -107,9 +111,12 @@ export function ModelsCard({
   imageTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
   music: MusicStatus | null;
   musicTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
+  perception: PerceptionEngineStatus | null;
+  perceptionTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
   imageError: string | null;
   onRetryImage: () => void;
   onOpenGeneration: () => void;
+  onOpenMedia: () => void;
   onNavigate: (page: PageKey) => void;
 }) {
   const m = t.overview.models;
@@ -121,9 +128,10 @@ export function ModelsCard({
     rowOf("body", "body", <PersonStanding className="size-[18px]" />, body && { ready: body.ready, supported: body.engineAvailable && body.supported, downloadedBytes: body.downloadedBytes, expectedBytes: body.expectedBytes }, bodyTask),
     rowOf("image", "chat", <Brush className="size-[18px]" />, image && { ready: image.ready, supported: image.engineAvailable && image.supported, downloadedBytes: image.downloadedBytes, expectedBytes: image.expectedBytes, optional: true }, imageTask),
     rowOf("music", "chat", <Music className="size-[18px]" />, music && { ready: music.ready, supported: music.engineAvailable && music.supported, downloadedBytes: music.downloadedBytes, expectedBytes: music.expectedBytes, optional: true }, musicTask),
+    rowOf("perception", "chat", <Clapperboard className="size-[18px]" />, perception && { ready: perception.ready, supported: perception.engineAvailable && perception.supported, downloadedBytes: perception.downloadedBytes, expectedBytes: perception.expectedBytes, optional: true }, perceptionTask),
   ]
     .filter((r): r is Row => r !== null)
-    .map((r) => (r.key === "image" || r.key === "music" ? { ...r, open: onOpenGeneration } : r));
+    .map((r) => (r.key === "image" || r.key === "music" ? { ...r, open: onOpenGeneration } : r.key === "perception" ? { ...r, open: onOpenMedia, label: m.openMedia } : r));
   if (rows.length === 0) return null;
 
   const counted = rows.filter((r) => r.state !== "unsupported" && r.state !== "off");
@@ -155,7 +163,7 @@ export function ModelsCard({
                 <button
                   type="button"
                   onClick={() => (row.open ? row.open() : onNavigate(row.page))}
-                  aria-label={`${name} · ${row.open ? m.openGeneration : m.open(t.shell.nav[row.page as keyof typeof t.shell.nav])}`}
+                  aria-label={`${name} · ${row.label ?? (row.open ? m.openGeneration : m.open(t.shell.nav[row.page as keyof typeof t.shell.nav]))}`}
                   className="group flex w-full cursor-pointer items-center gap-3.5 px-4 py-3 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 >
                   <span

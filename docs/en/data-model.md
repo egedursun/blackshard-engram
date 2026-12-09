@@ -19,11 +19,12 @@ com.blackshard.desktop/
 │       ├── recordings/        Spoken answers, memories and imported conversations (WAV and originals)
 │       ├── photos/            Photos, stored under random file names
 │       ├── media/             Video and audio attachments, copied as they are under random file names
+│       ├── media-features/    Lighthouse search features of the videos and recordings in media/ (safetensors)
 │       ├── voice/             Voice sample and generated clips (voice/samples)
 │       ├── face/              Face clone package and facial animation tracks (face/expressions)
 │       ├── body/              Body clone: the eight original photos (body/photos) and the rigged model (body/model)
 │       ├── profile/           Profile photo (profile/photo.jpg)
-│       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), every drawing as a PNG (chat/drawings), every song as an MP3 (chat/songs), attachments not sent yet (chat/staging) and the subscription providers' working folders
+│       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), every drawing as a PNG (chat/drawings), every song as an MP3 (chat/songs), the Lighthouse search features of recordings people sent (chat/memory-features), attachments not sent yet (chat/staging) and the subscription providers' working folders
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition
@@ -32,6 +33,7 @@ com.blackshard.desktop/
 │   ├── body/                  Body engine models and Python environment
 │   ├── speech/                Speech detection and speaker recognition
 │   ├── vision/                Photo captioning and image embedding models
+│   ├── perception/            Video and sound perception models and the perception engine's Python environment
 │   ├── search/                OpenSearch, its plugins, the Java runtime and the MCP bridge
 │   └── bifrost/               The API gateway binary
 └── search/                    The OpenSearch node's data, configuration and certificates
@@ -66,7 +68,7 @@ SQLite with WAL journaling, `synchronous=FULL`, foreign keys on and `trusted_sch
 | `anecdotes` | One row per anecdote: something another person remembers about the user, in that person's words. The same audio, text and date columns as `memories`, recalculated with them when the date of birth changes. Anecdotes are kept apart from memories so that the clone never takes someone else's memory for its own. |
 | `anecdote_tellers` | Who told each anecdote: `person_id` and a copy of their `name`. When the person is deleted, `person_id` is cleared and the name stays. |
 | `photos` | `id`, `owner_kind` (`answer`, `memory`, `writing`, `experience`, `standalone`, `person`, `anecdote`), `owner_key`, `file_name`, `mime`, `byte_size`, `caption`, `position`, `taken_on`. A person has at most one photo. |
-| `media` | Video and audio attachments: `id`, `kind` (`video`, `audio`), `owner_kind` (`answer`, `memory`, `anecdote`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `original_name`, `mime`, `byte_size`, the optional `caption`, `position` and, for standalone video and audio memories, `taken_on`. They are only kept: never transcribed, captioned or indexed. A record holds at most five videos and five recordings, and they are deleted with it. |
+| `media` | Video and audio attachments: `id`, `kind` (`video`, `audio`), `owner_kind` (`answer`, `memory`, `anecdote`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `original_name`, `mime`, `byte_size`, the optional `caption`, `position` and, for standalone video and audio memories, `taken_on`. They are never transcribed; while video and sound perception is on, what they show and sound like is captioned and indexed (see below). A record holds at most five videos and five recordings, and they are deleted with it. |
 
 The text a user sees is `edited_text` when it exists and `raw_text` otherwise. The status shown in the interface follows from the columns: no audio and no text means unanswered, audio without text means recorded, and any text means saved.
 
@@ -141,6 +143,18 @@ A record tied to a person is visible only when the clone is talking with that pe
 | `people_index_state` | The same for the people index. |
 | `photo_ai` | Per photo: the image embedding, the generated caption, the models that produced them, and failure counts. |
 
+### Video and sound perception
+
+Two sets of tables with the same columns: `media_…` for the engram's videos and recordings (parent `media.id`, column `media_id`) and `agent_media_…` for recordings people sent the clone (parent `agent_memory.id`, column `memory_id`). Rows are deleted with their parent.
+
+| Table | Contents |
+|---|---|
+| `media_ai_segments`, `agent_media_ai_segments` | One caption per observation window: `modality` (`visual` or `audio`), `window_start_ms` and `window_end_ms` in the file, the English `caption`, `language`, `model` and `model_revision`, `source` (`index` for the indexing cadence, `request` for one a tool made on demand; only `index` captions are indexed) and `created_at`. One row per file, modality and window. |
+| `media_ai_runs`, `agent_media_ai_runs` | One row per file and stage (`visual`, `audio`, `video_features`, `audio_features`): `status` (`done`, `absent` when the file has no such stream, `failed`), `duration_ms`, `failures` and `last_error`; for features also the feature file's `file_name` in `media-features` or `chat/memory-features`, the source file's SHA-256 (`source_hash`), `encoder`, `fingerprint` (the pinned encoder and every preprocessing setting), `format` (`safetensors/f32`), `clip_ms` and `clips`. Features are reused while the fingerprint matches. |
+| `media_index_state`, `agent_media_index_state` | What is already in the two media indices. |
+
+The `perception.enabled` setting holds whether perception is on for the user.
+
 ### Migrations
 
 Both databases are versioned with `PRAGMA user_version`. Migrations run in order inside a transaction when a database is opened, and the foreign-key check must pass before they commit. The per-user schema is defined in `src-tauri/src/db.rs`, the registry in `src-tauri/src/profiles.rs`. An engram whose database is newer than the app is refused.
@@ -158,6 +172,8 @@ Each user has five OpenSearch indices, reached through aliases so they can be re
 | Agent images | `bs-agentimg-<user-id>-v<schema>-<language>`, alias `bs-agentimg-<user-id>` | One document per chat image with its caption and a SigLIP 2 image vector. |
 | Drawings | `bs-drawings-<user-id>-v<schema>-<language>`, alias `bs-drawings-<user-id>` | One document per drawing the clone made with its title, what it depicts, its prompt and a SigLIP 2 image vector. Kept apart from the engram and from images people sent. |
 | Songs | `bs-songs-<user-id>-v<schema>-<language>`, alias `bs-songs-<user-id>` | One document per song the clone composed with its title, what it is about, its lyrics, its style and whose voice it was. Kept apart from the engram and from recordings people sent. |
+| Media | `bs-media-<user-id>-v<schema>`, alias `bs-media-<user-id>` | One document per caption of the person's own videos and recordings. Part of the engram. |
+| Agent media | `bs-agentmedia-<user-id>-v<schema>`, alias `bs-agentmedia-<user-id>` | One document per caption of recordings people sent the clone. Searched through `memory_search`. |
 
 **Text fields:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (with `content.exact` and `content.prefix` sub-fields), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
 
@@ -166,6 +182,10 @@ Each user has five OpenSearch indices, reached through aliases so they can be re
 **People fields:** `kind` (`person`, `anecdote`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `name`, `nickname`, `relation`, `title`, `organization`, `dates`, `phones`, `emails`, `addresses`, `experience_count`, `last_talked`, `anecdote_count`, `photo_ids`, `photo_captions`, `teller_id`, `teller_name`, `event_date`, `event_end`, `event_precision`, `event_year`, `origin`, `content`, `updated_at`.
 
 **Agent memory fields:** `kind` (`summary`, `note`, `document`, `artifact`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (the chunk's character offset in its document), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
+
+**Media fields:** `segment_id`, `media_id`, `record_key`, `owner_kind`, `modality`, `window_start_ms`, `window_end_ms`, `content` (English, with `content.exact`), `name`, `path`, `event_date`, `event_end`, `model`, `model_revision`.
+
+**Agent media fields:** `segment_id`, `record_id`, `kind` (`audio`, `video`), `modality`, `window_start_ms`, `window_end_ms`, `title`, `content`, `speaker`, `speaker_name`, `path`, `when`, `model`, `model_revision`.
 
 **Agent image fields:** `image_id`, `name`, `ai_caption`, `speaker`, `speaker_name`, `session_id`, `when`, `embedding` (`knn_vector`).
 

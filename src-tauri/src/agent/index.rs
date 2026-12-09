@@ -396,6 +396,9 @@ pub struct Hit {
     pub speaker: Option<String>,
     pub when: Option<i64>,
     pub passages: Vec<String>,
+    pub window: Option<(i64, i64)>,
+    pub modality: Option<String>,
+    pub path: Option<String>,
 }
 
 pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Query<'_>) -> AppResult<(Vec<Hit>, usize)> {
@@ -423,7 +426,8 @@ pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Quer
         body["collapse"] = json!({ "field": "record_id" });
         body["aggs"] = json!({ "records": { "cardinality": { "field": "record_id" } } });
     }
-    let value = client.search(&alias(profile_id), body).await?;
+    let media = crate::perception::index::alias(crate::perception::store::Scope::Agent, profile_id);
+    let value = client.search(&format!("{},{media}", alias(profile_id)), body).await?;
     let total = if q.per_record {
         value.pointer("/aggregations/records/value").and_then(Value::as_u64).unwrap_or(0) as usize
     } else {
@@ -454,6 +458,9 @@ pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Quer
                         speaker: text("speaker_name"),
                         when: src.get("when").and_then(Value::as_i64),
                         passages,
+                        window: src.get("window_start_ms").and_then(Value::as_i64).zip(src.get("window_end_ms").and_then(Value::as_i64)),
+                        modality: text("modality"),
+                        path: text("path"),
                     })
                 })
                 .collect()

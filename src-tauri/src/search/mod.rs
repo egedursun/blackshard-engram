@@ -5,6 +5,7 @@ pub mod install;
 pub mod node;
 pub mod people_index;
 pub mod photo_mcp;
+mod media_worker;
 mod photo_worker;
 mod vision_setup;
 pub mod photos;
@@ -82,6 +83,30 @@ pub struct SearchStatus {
     pub failed_records: usize,
     pub rebuilt_at: Option<i64>,
     pub photos: PhotoProgress,
+    pub media: MediaProgress,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum MediaPhase {
+    #[default]
+    Off,
+    Indexing,
+    Waiting,
+    Ready,
+    Failed,
+}
+
+#[derive(Clone, Debug, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaProgress {
+    pub phase: MediaPhase,
+    pub stage: Option<String>,
+    pub done: usize,
+    pub total: usize,
+    pub current: f64,
+    pub stats: Option<crate::perception::worker::Stats>,
+    pub error: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq, Default)]
@@ -326,6 +351,7 @@ impl Service {
             s.failed_records = 0;
             s.syncing = false;
             s.photos = PhotoProgress::default();
+            s.media = MediaProgress::default();
         });
         self.0.notify.notify_one();
     }
@@ -348,7 +374,8 @@ impl Service {
         let data = self.active_data().ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
         let client = self.client().ok_or_else(|| AppError::Validation(crate::t!("core.agent.search_starting")))?;
         let _guard = self.0.agent_sync.lock().await;
-        crate::agent::index::sync(&client, &data).await.map(|_| ())
+        crate::agent::index::sync(&client, &data).await?;
+        crate::perception::index::sync(&client, &data, crate::perception::store::Scope::Agent).await
     }
 
     pub fn brain_changed(&self) {
@@ -389,6 +416,14 @@ impl Service {
 
     fn update_photos(&self, f: impl FnOnce(&mut PhotoProgress)) {
         self.update(|s| f(&mut s.photos));
+    }
+
+    fn update_media(&self, f: impl FnOnce(&mut MediaProgress)) {
+        self.update(|s| f(&mut s.media));
+    }
+
+    pub fn media_changed(&self) {
+        self.0.photo_notify.notify_one();
     }
 
     fn paths(&self) -> Option<Paths> {
@@ -564,9 +599,15 @@ impl Service {
             let outcome = indexer::sync(&client, &data, &reporter).await;
             let agent_outcome = {
                 let _guard = self.0.agent_sync.lock().await;
-                crate::agent::index::sync(&client, &data).await
+                let outcome = crate::agent::index::sync(&client, &data).await;
+                let media = crate::perception::index::sync(&client, &data, crate::perception::store::Scope::Agent).await;
+                outcome.and_then(|n| media.map(|_| n))
             };
             let people_outcome = people_index::sync(&client, &data).await;
+            let media_outcome = crate::perception::index::sync(&client, &data, crate::perception::store::Scope::Engram).await;
+            if let (Err(e), true) = (&media_outcome, self.active_profile().as_deref() == Some(profile.as_str())) {
+                self.update(|s| s.media.error = Some(e.to_string()));
+            }
             let still_active = self.active_profile().as_deref() == Some(profile.as_str());
             if let (Err(e), true) = (&agent_outcome, still_active) {
                 self.update(|s| s.error = Some(e.to_string()));

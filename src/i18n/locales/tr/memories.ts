@@ -117,5 +117,12 @@ export const memories = {
     captioningTitle: "Fotoğraflar betimleniyor",
     captioningDetail: (done: string, total: string) => `${done} / ${total} fotoğraf · bilgisayarındaki görsel modelle`,
     photosFailedTitle: "Fotoğraflar analiz edilemedi",
+    mediaVisualTitle: "Videolar izleniyor",
+    mediaAudioTitle: "Ses kayıtları dinleniyor",
+    mediaVideoSearchTitle: "Videolar içinde aramaya hazırlanıyor",
+    mediaAudioSearchTitle: "Sesler içinde aramaya hazırlanıyor",
+    mediaWaitingTitle: "Video ve ses algısı sırasını bekliyor",
+    mediaProgress: (done: string, total: string) => `${done} / ${total} dosya · bilgisayarındaki algı modelleriyle`,
+    mediaFailedTitle: "Videolar ve kayıtlar işlenemedi",
   },
 };

@@ -152,7 +152,7 @@
       },
       "sights": {
         "title": "What you have seen and heard",
-        "body": "Your photos, videos and recordings; your clone looks at your photos and remembers."
+        "body": "Your photos, videos and recordings; your clone looks at your photos, watches your videos, listens to your recordings and remembers."
       }
     }
   },
@@ -195,7 +195,7 @@
       "gallery": {
         "label": "Gallery",
         "title": "What your eyes have seen",
-        "body": "Your photos, gathered in one place. Your clone looks at them and remembers them by their meaning."
+        "body": "Your photos, videos and recordings, gathered in one place. Your clone looks at them, watches and listens to them, and remembers them by their meaning."
       },
       "voice": {
         "label": "Voice",
@@ -418,6 +418,10 @@
       "connectSafe": {
         "q": "Are these connections safe?",
         "a": "By default, connections can only be made from your own computer, and every request needs a key you created. You can give each key a period it stays active and a usage limit, and revoke it at any time. Connected tools can't change anything in your engram. If the tool you connect uses a cloud model, your questions and the memories it finds go to that provider. Whatever a connected tool would do on your computer waits for your approval, unless you allowed it yourself."
+      },
+      "perceive": {
+        "q": "Can my clone understand my videos and recordings?",
+        "a": "Yes, if you wish. Your clone watches your videos and listens to your recordings: it learns what can be seen and which sounds and music can be heard, and finds a moment when you describe it. It already understands the words that are spoken; this adds the picture and the sound itself. All of it happens on your own computer and travels with your engram."
       },
       "engram": {
         "q": "What is an engram?",

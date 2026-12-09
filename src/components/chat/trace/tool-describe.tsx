@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, FolderInput, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Music, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
+import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Clapperboard, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, FolderInput, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Music, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
@@ -271,6 +271,21 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       const path = String((block.input as { path?: unknown } | null)?.path ?? "");
       const name = path.split(/[\\/]/).filter(Boolean).pop() ?? null;
       return { icon: <AudioLines className="size-3.5" />, title: running ? L.audioListening : done(L.audioListened, name) };
+    }
+    case "describe_video":
+    case "describe_audio":
+    case "search_video":
+    case "search_audio": {
+      const path = String((block.input as { path?: unknown } | null)?.path ?? "");
+      const name = path.split(/[\\/]/).filter(Boolean).pop() ?? null;
+      const [doing, did] = {
+        describe_video: [L.videoDescribing, L.videoDescribed],
+        describe_audio: [L.soundDescribing, L.soundDescribed],
+        search_video: [L.videoSearching, L.videoSearched],
+        search_audio: [L.soundSearching, L.soundSearched],
+      }[block.name];
+      const icon = block.name.endsWith("video") ? <Clapperboard className="size-3.5" /> : <AudioLines className="size-3.5" />;
+      return { icon, title: running ? doing : done(did, name) };
     }
     case "draw":
       return { icon: <Brush className="size-3.5" />, title: running ? L.drawing : failed ? L.failed(L.drawing) : L.drew };

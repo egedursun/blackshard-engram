@@ -139,6 +139,7 @@ export const overview: Messages["overview"] = {
     description: "The AI models that run on this computer. Each is downloaded once, and your records never leave your computer.",
     summary: (ready: number, total: number) => `${ready}/${total} ready`,
     open: (page: string) => `Open ${page}`,
+    openMedia: "Open the Media tab of the chat settings",
     openGeneration: "Open the Generation tab in chat settings",
     disk: (used: string, total: string) => `${used} of ${total} on disk`,
     rows: {
@@ -149,6 +150,7 @@ export const overview: Messages["overview"] = {
       body: { name: "Body clone", models: "SAM 3D Body · LaMa" },
       image: { name: "Image generation", models: "Z-Image-Turbo" },
       music: { name: "Music generation", models: "ACE-Step 1.5" },
+      perception: { name: "Video and sound perception", models: "YoloMT · MiDashengLM · Lighthouse" },
     },
     state: {
       ready: "Ready",
@@ -163,6 +165,7 @@ export const overview: Messages["overview"] = {
     title: "Memory index",
     upToDate: "Up to date",
     descriptionReady: "Your writing and photos are indexed so your digital clone can search and read them while you chat.",
+    descriptionReadyMedia: "Your writing, photos, videos and recordings are indexed so your digital clone can search and read them while you chat.",
     descriptionSetup: "It's set up once, then runs on its own in the background.",
     tiles: {
       answers: "Answers",
@@ -170,10 +173,13 @@ export const overview: Messages["overview"] = {
       experiences: "Experiences",
       writings: "Writings",
       photos: "Photos",
+      media: "Video & audio",
     },
     awaitingAnalysis: "awaiting analysis",
     analyzed: (n: number) => `${num(n)} analyzed`,
     photoStopped: (error: string) => `Photo analysis stopped: ${error} It will retry in the background.`,
+    described: (n: number) => `${num(n)} processed`,
+    mediaStopped: (error: string) => `Video and sound perception stopped: ${error}`,
     summary: (chunks: number, tokens: number) =>
       `${plural(chunks, { one: "# text chunk", other: "# text chunks" })} · ${plural(tokens, { one: "# token", other: "# tokens" })}`,
     synced: (when: string) => `synced ${when}`,

@@ -23,7 +23,7 @@ tags:
   - name: Photos
     description: Photos attached to entries and standalone photo memories.
   - name: Video and audio
-    description: Video and audio attachments of answers, memories, anecdotes, writings and experiences, and standalone video and audio memories. They are only kept, never processed.
+    description: "Video and audio attachments of answers, memories, anecdotes, writings and experiences, and standalone video and audio memories. They are kept as they are; while video and sound perception is on, what they show and sound like is captioned and indexed."
   - name: Writings
     description: Letters, messages, posts, notes and other written texts, including file import.
   - name: Voice clone
@@ -34,6 +34,8 @@ tags:
     description: Body engine installation, the eight body photos and body clone creation.
   - name: Generation
     description: "Local generation models turned on in the chat settings: image generation status, download and install, turning it on or off, and removing the model."
+  - name: Video and sound perception
+    description: "Local perception models turned on in the Media tab of the chat settings: status, download and install, turning it on or off, removing the models and retrying the files that failed. Indexing progress is part of the memory index status."
   - name: People and anecdotes
     description: "The people in the user's life, contacts import from vCard files, and the anecdotes they told about the user."
   - name: Chat
@@ -570,6 +572,7 @@ paths:
                     - body
                     - image
                     - music
+                    - perception
                 discard:
                   type: boolean
               required:
@@ -2678,6 +2681,117 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/GenerationStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/perception_install":
+    post:
+      tags:
+        - Video and sound perception
+      operationId: perception_install
+      summary: Perception install
+      x-client-method: api.perceptionInstall
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PerceptionStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/perception_remove":
+    post:
+      tags:
+        - Video and sound perception
+      operationId: perception_remove
+      summary: Perception remove
+      x-client-method: api.perceptionRemove
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PerceptionStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/perception_retry":
+    post:
+      tags:
+        - Video and sound perception
+      operationId: perception_retry
+      summary: Perception retry
+      x-client-method: api.perceptionRetry
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PerceptionStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/perception_set":
+    post:
+      tags:
+        - Video and sound perception
+      operationId: perception_set
+      summary: Perception set
+      x-client-method: api.perceptionSet
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+              required:
+                - enabled
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PerceptionStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/perception_status":
+    post:
+      tags:
+        - Video and sound perception
+      operationId: perception_status
+      summary: Perception status
+      x-client-method: api.perceptionStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PerceptionStatus"
         default:
           description: The command failed.
           content:
@@ -8411,6 +8525,36 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "perception://changed":
+    post:
+      tags:
+        - Video and sound perception
+      operationId: event_perception_changed
+      summary: Perception changed
+      x-client-method: api.onPerceptionChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/PerceptionStatus"
+      responses:
+        "200":
+          description: Events need no response.
+  "perception://install-progress":
+    post:
+      tags:
+        - Video and sound perception
+      operationId: event_perception_install_progress
+      summary: Perception install progress
+      x-client-method: api.onPerceptionInstallProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/PerceptionInstallProgress"
+      responses:
+        "200":
+          description: Events need no response.
   "proactive://changed":
     post:
       tags:
@@ -11179,6 +11323,22 @@ components:
         - kind
         - byteSize
         - error
+    MediaIndexStats:
+      type: object
+      properties:
+        files:
+          type: number
+        described:
+          type: number
+        failed:
+          type: number
+        captions:
+          type: number
+      required:
+        - files
+        - described
+        - failed
+        - captions
     MediaItem:
       type: object
       properties:
@@ -11248,6 +11408,48 @@ components:
       required:
         - token
         - candidates
+    MediaProgress:
+      type: object
+      properties:
+        phase:
+          type: string
+          enum:
+            - ready
+            - failed
+            - "off"
+            - indexing
+            - waiting
+        stage:
+          type:
+            - string
+            - "null"
+          enum:
+            - audio
+            - visual
+            - video_features
+            - audio_features
+        done:
+          type: number
+        total:
+          type: number
+        current:
+          type: number
+        stats:
+          oneOf:
+            - $ref: "#/components/schemas/MediaIndexStats"
+            - type: "null"
+        error:
+          type:
+            - string
+            - "null"
+      required:
+        - phase
+        - stage
+        - done
+        - total
+        - current
+        - stats
+        - error
     MemoryDto:
       type: object
       properties:
@@ -11413,6 +11615,33 @@ components:
         - triggers
         - proactive
         - helpers
+    PerceptionInstallProgress:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum:
+            - download
+            - runtime
+            - done
+        downloadedBytes:
+          type: number
+        totalBytes:
+          type: number
+      required:
+        - stage
+        - downloadedBytes
+        - totalBytes
+    PerceptionStatus:
+      type: object
+      properties:
+        engine:
+          $ref: "#/components/schemas/MusicStatus"
+        enabled:
+          type: boolean
+      required:
+        - engine
+        - enabled
     PermissionRule:
       type: object
       properties:
@@ -12129,6 +12358,8 @@ components:
             - "null"
         photos:
           $ref: "#/components/schemas/PhotoProgress"
+        media:
+          $ref: "#/components/schemas/MediaProgress"
       required:
         - phase
         - stage
@@ -12143,6 +12374,7 @@ components:
         - failedRecords
         - rebuiltAt
         - photos
+        - media
     ServeConfig:
       type: object
       properties:

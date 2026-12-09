@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Blocks, Brain, Link2, Loader2, Network, RotateCcw, Search, Sparkles, Volume2 } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Blocks, Brain, Clapperboard, Link2, Loader2, Network, RotateCcw, Search, Sparkles } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, toBackendError, type ChatSettings, type CodexModel } from "@/lib/api";
@@ -11,10 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ApiConnectionsSection, SubscriptionCard } from "@/components/chat/connections/connections-panel";
 import { ErrorNote } from "@/components/chat/shared";
-import { Toggle } from "@/components/chat/toggle";
 import { ToolsPanel } from "@/components/chat/tools/tools-panel";
 import { Field, Stepper } from "./fields";
 import { GenerationTab } from "./generation-tab";
+import { MediaTab } from "./media-tab";
 import { CLAUDE_MODELS, ModelTab } from "./model-tab";
 import { ServerTab } from "./server-tab";
 
@@ -22,16 +22,18 @@ const CONTEXT_MIN = 200_000;
 const CONTEXT_MAX = 1_000_000;
 const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, summaryEvery: 5 };
 
-export type SettingsTab = "connection" | "model" | "tools" | "generation" | "research" | "voice" | "server";
+export type SettingsTab = "connection" | "model" | "tools" | "generation" | "research" | "media" | "server";
 
-const TABS: { key: SettingsTab; icon: typeof Link2 }[] = [
-  { key: "connection", icon: Link2 },
-  { key: "model", icon: Brain },
-  { key: "tools", icon: Blocks },
-  { key: "generation", icon: Sparkles },
-  { key: "research", icon: Search },
-  { key: "voice", icon: Volume2 },
-  { key: "server", icon: Network },
+type TabGroup = "mind" | "abilities" | "sharing";
+
+const TABS: { key: SettingsTab; icon: typeof Link2; group: TabGroup }[] = [
+  { key: "connection", icon: Link2, group: "mind" },
+  { key: "model", icon: Brain, group: "mind" },
+  { key: "research", icon: Search, group: "mind" },
+  { key: "tools", icon: Blocks, group: "abilities" },
+  { key: "media", icon: Clapperboard, group: "abilities" },
+  { key: "generation", icon: Sparkles, group: "abilities" },
+  { key: "server", icon: Network, group: "sharing" },
 ];
 
 function same(a: ChatSettings, b: ChatSettings): boolean {
@@ -138,35 +140,42 @@ export function ChatSettingsDialog({
               <DialogTitle>{L.title}</DialogTitle>
               <DialogDescription className="mt-1 text-[12px]">{L.description}</DialogDescription>
             </div>
-            {TABS.map((item) => {
+            {TABS.map((item, index) => {
               const Icon = item.icon;
               const active = tab === item.key;
+              const opens = index === 0 || TABS[index - 1].group !== item.group;
               return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setTab(item.key)}
-                  role="tab"
-                  aria-selected={active}
-                  className={cn(
-                    "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                    active ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                <Fragment key={item.key}>
+                  {opens && (
+                    <div role="presentation" aria-hidden="true" className={cn("px-2.5 pb-1 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground/60 uppercase", index === 0 ? "pt-0" : "pt-4")}>
+                      {L.tabGroups[item.group]}
+                    </div>
                   )}
-                >
-                  <Icon className="size-4 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate text-left">{L.tabs[item.key]}</span>
-                  {item.key === "connection" && connections.ready && <span className={cn("size-1.5 shrink-0 rounded-full", connections.anyConnected ? "bg-success" : "bg-warning")} aria-hidden="true" />}
-                  {item.key === "model" && connections.ready && !providerReady && <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />}
-                  {item.key === "tools" && tools.servers && <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{tools.activeCount}</span>}
-                  {item.key === "server" && serveStatus?.config.enabled && <span className={cn("size-1.5 shrink-0 rounded-full", serveStatus.error ? "bg-destructive" : serveStatus.blocker ? "bg-warning" : serveStatus.running ? "bg-success" : "bg-muted-foreground/60")} aria-hidden="true" />}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab(item.key)}
+                    role="tab"
+                    aria-selected={active}
+                    className={cn(
+                      "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                      active ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                    )}
+                  >
+                    <Icon className="size-4 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate text-left">{L.tabs[item.key]}</span>
+                    {item.key === "connection" && connections.ready && <span className={cn("size-1.5 shrink-0 rounded-full", connections.anyConnected ? "bg-success" : "bg-warning")} aria-hidden="true" />}
+                    {item.key === "model" && connections.ready && !providerReady && <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />}
+                    {item.key === "tools" && tools.servers && <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{tools.activeCount}</span>}
+                    {item.key === "server" && serveStatus?.config.enabled && <span className={cn("size-1.5 shrink-0 rounded-full", serveStatus.error ? "bg-destructive" : serveStatus.blocker ? "bg-warning" : serveStatus.running ? "bg-success" : "bg-muted-foreground/60")} aria-hidden="true" />}
+                  </button>
+                </Fragment>
               );
             })}
           </nav>
 
           <div className="flex min-h-0 flex-col">
             <div className="flex h-[60px] shrink-0 items-center border-b border-border/70 pr-16 pl-7">
-              <h2 className="truncate text-[15px] font-semibold text-foreground">{tab === "research" ? L.research.title : tab === "voice" ? L.voice.title : tab === "server" ? L.server.title : L.tabs[tab]}</h2>
+              <h2 className="truncate text-[15px] font-semibold text-foreground">{tab === "research" ? L.research.title : tab === "server" ? L.server.title : L.tabs[tab]}</h2>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-6 scrollbar-thin" role="tabpanel" aria-label={L.tabs[tab]}>
               {tab === "connection" && (
@@ -213,14 +222,7 @@ export function ChatSettingsDialog({
                 </section>
               )}
 
-              {tab === "voice" && (
-                <section className="space-y-3">
-                  <p className="text-[12.5px] leading-5 text-muted-foreground">{L.voice.hint}</p>
-                  <div className="rounded-xl bg-background/40 p-4 ring-1 ring-inset ring-border/60">
-                    <Toggle checked={draft.autoSpeak} onChange={(autoSpeak) => patch({ autoSpeak })} label={L.voice.autoSpeak} description={L.voice.autoSpeakHint} />
-                  </div>
-                </section>
-              )}
+              {tab === "media" && <MediaTab autoSpeak={draft.autoSpeak} onAutoSpeak={(autoSpeak) => patch({ autoSpeak })} />}
 
               {error && <ErrorNote className="mt-5">{error}</ErrorNote>}
             </div>

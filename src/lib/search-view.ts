@@ -116,11 +116,45 @@ export function describePhotos(status: SearchStatus | null): SearchView | null {
   }
 }
 
+const MEDIA_TITLES = {
+  visual: () => t.memories.search.mediaVisualTitle,
+  audio: () => t.memories.search.mediaAudioTitle,
+  video_features: () => t.memories.search.mediaVideoSearchTitle,
+  audio_features: () => t.memories.search.mediaAudioSearchTitle,
+};
+
+export function describeMedia(status: SearchStatus | null): SearchView | null {
+  const media = status?.media;
+  if (!media) return null;
+  switch (media.phase) {
+    case "indexing": {
+      const total = Math.max(media.total, 1);
+      const done = Math.min(total, media.done + Math.max(0, Math.min(1, media.current)));
+      return {
+        tone: "busy",
+        badge: t.memories.search.analyzing,
+        title: media.stage ? MEDIA_TITLES[media.stage]() : t.memories.search.mediaVisualTitle,
+        detail: t.memories.search.mediaProgress(formatInteger(media.done), formatInteger(media.total)),
+        percent: Math.max(0, Math.min(100, Math.round((done / total) * 100))),
+        active: true,
+      };
+    }
+    case "waiting":
+      return { tone: "busy", badge: t.memories.search.analyzing, title: t.memories.search.mediaWaitingTitle, detail: media.total > 0 ? t.memories.search.mediaProgress(formatInteger(media.done), formatInteger(media.total)) : null, percent: null, active: true };
+    case "failed":
+      return { tone: "error", badge: t.memories.search.error, title: t.memories.search.mediaFailedTitle, detail: media.error, percent: null, active: false };
+    default:
+      return null;
+  }
+}
+
 export function describeSearch(status: SearchStatus | null): SearchView {
   const text = describeText(status);
   if (text.active || text.tone === "error" || text.tone === "muted") return text;
   const photos = describePhotos(status);
   if (photos && (photos.active || photos.tone === "error")) return photos;
+  const media = describeMedia(status);
+  if (media && (media.active || media.tone === "error")) return media;
   return text;
 }
 

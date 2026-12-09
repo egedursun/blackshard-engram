@@ -38,7 +38,7 @@ Geçmişin, insanların, anıların, fikirlerin ve fotoğrafların hafıza araç
   - Arama iki adımlıdır. Önce `_meta.guide.recipes.search` kalıbıyla ara: sonuçlar tam metin yerine eşleşen kısa parçalarla (`highlight`) ve kaydın kimliğiyle (`record_key`, `chunk_index`) gelir. Sonra işine yarayan kayıtların tamamını `read_whole_record` kalıbıyla oku. Bu kalıp bir seferde 20 parça getirir: `chunk_count` 20'den büyükse kaydın geri kalanını `chunk_index` aralığını kaydırarak (20–39, 40–59…) son parçaya kadar oku. Yalnızca bir parçanın öncesi ya da sonrası gerekiyorsa `neighbor_chunks` kalıbını kullan. Bu okumalarda `content` alanını dışarıda bırakma.
 
 - **Görsel hafıza** · `{{photo_alias}}` dizini. Fotoğrafların; senin Türkçe açıklaman (user_caption), nesnel İngilizce betimleme (ai_caption), tarih ve fotoğrafın bağlı olduğu anı (record_key).
-  - İsim, ilişki ve anlam için `user_caption` alanında Türkçe ara.{{photo_tools}}{{people_section}}
+  - İsim, ilişki ve anlam için `user_caption` alanında Türkçe ara.{{photo_tools}}{{people_section}}{{media_section}}
 
 **İyi sorgu yazmak:**
 

@@ -68,6 +68,8 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | `music://install-progress` | `MusicInstallProgress` | Müzik modeli iniyor ya da müzik motoru kuruluyor. |
 | `music://progress` | `ComposeProgress` | Bir şarkı besteleniyor: motorun yüklenmesi, planlama, söyleme, karıştırma ve kaydetme. |
 | `song://changed` | `DrawingChange` | Bir şarkı bestelendi ya da silindi. |
+| `perception://install-progress` | `PerceptionInstallProgress` | Algı modelleri iniyor ya da algı motoru kuruluyor. |
+| `perception://changed` | `PerceptionStatus` | Görüntü ve ses algısı açıldı ya da kapandı, kuruldu ya da kaldırıldı. Endeksleme ilerlemesi `SearchStatus.media` içindedir (`search://status`). |
 | `made-file://changed` | yok | Klon çalışma klasöründe bir dosya oluşturdu, taşıdı ya da düzenledi, ya da biri listeden kaldırıldı. |
 | `account://signed-in` | `Profile` | Yalnızca geliştirme sürümünde: uygulama `src-tauri/.dev-signin.json` ile kendiliğinden giriş yaptı. |
 | `anecdote://progress` | `{ memoryId, percent }` | Bir anekdotun ses kaydı yazıya dökülüyor. |

@@ -245,6 +245,7 @@ fn prompt_values_in(lang: Lang, data: &UserData, persona: &Persona, settings: &C
     values.extend(card_values(data, persona, lang)?);
     values.extend(photo_values(data, persona));
     values.extend(people_values(data, persona));
+    values.extend(media_values(data));
     values.extend(memory_values(data, viewer, tools_on)?);
     Ok(values)
 }
@@ -270,6 +271,23 @@ fn photo_research(data: &UserData, lang: crate::i18n::Lang) -> String {
         (false, true) => format!(" {}", crate::i18n::t_in(lang, "ai.engrave.prompt.photos_view")),
         (false, false) => String::new(),
     }
+}
+
+fn media_values(data: &UserData) -> Values {
+    let entry = crate::tools::registry::find(data, crate::tools::registry::PERCEPTION).ok().filter(|e| e.enabled);
+    let tools: Vec<&str> = match entry {
+        Some(e) if crate::tools::perceive::available(data) => crate::tools::perceive::NAMES.into_iter().filter(|t| e.tool_enabled(t)).collect(),
+        _ => Vec::new(),
+    };
+    if tools.is_empty() {
+        return vec![("media_section", String::new()), ("media_section_ref", String::new())];
+    }
+    let alias = crate::perception::index::alias(crate::perception::store::Scope::Engram, &data.profile_id);
+    let lines: String = tools.iter().map(|t| format!("\n  - {}", crate::i18n::t(&format!("ai.agent.prompt.media_{t}")))).collect();
+    vec![
+        ("media_section", format!("{}{lines}", crate::t!("ai.agent.prompt.media", alias = alias))),
+        ("media_section_ref", format!("{}{lines}", crate::t!("ai.agent.prompt.media_ref", alias = alias))),
+    ]
 }
 
 fn people_research(data: &UserData, lang: crate::i18n::Lang) -> String {

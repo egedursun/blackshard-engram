@@ -22,6 +22,8 @@ pub static SPEC: Spec = Spec {
     job_timeout: Duration::from_secs(1800),
     idle_shutdown: Duration::from_secs(600),
     private_torch_home: false,
+    threads: crate::pyengine::worker_threads,
+    low_priority: false,
     texts: Texts {
         app_dir_missing: "core.face.app_dir_missing",
         installer_missing: "core.face.installer_missing",

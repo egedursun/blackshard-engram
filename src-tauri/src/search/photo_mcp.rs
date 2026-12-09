@@ -674,7 +674,8 @@ fn foreign_index(name: &str, args: &serde_json::Value, profile: &str, people: bo
     let text = super::schema::text_alias(profile);
     let photo = photos::alias(profile);
     let folk = super::people_index::alias(profile);
-    index_names(name, args).into_iter().find(|index| !index.starts_with(&text) && !index.starts_with(&photo) && !(people && index.starts_with(&folk)))
+    let media = crate::perception::index::alias(crate::perception::store::Scope::Engram, profile);
+    index_names(name, args).into_iter().find(|index| !index.starts_with(&text) && !index.starts_with(&photo) && !index.starts_with(&media) && !(people && index.starts_with(&folk)))
 }
 
 fn path_segment(raw: &str) -> String {
@@ -795,7 +796,7 @@ impl PhotoTools {
         if !people && index.starts_with(&super::people_index::alias(&data.profile_id)) {
             return Some(people_off());
         }
-        Some(format!("{index} is not part of this person's memory. Search {} for text records and {} for photos.", super::schema::text_alias(&data.profile_id), photos::alias(&data.profile_id)))
+        Some(format!("{index} is not part of this person's memory. Search {} for text records, {} for photos and {} for what their videos and recordings show and sound like.", super::schema::text_alias(&data.profile_id), photos::alias(&data.profile_id), crate::perception::index::alias(crate::perception::store::Scope::Engram, &data.profile_id)))
     }
 
     pub fn bridged(&self) -> bool {
@@ -943,7 +944,7 @@ impl PhotoTools {
     }
 }
 
-const INSTRUCTIONS_HEAD: &str = "Memory of the person you embody. Text records (interview answers, memories, writings, experiences) live in the OpenSearch index named by the text alias; photos live in the photo alias. \
+const INSTRUCTIONS_HEAD: &str = "Memory of the person you embody. Text records (interview answers, memories, writings, experiences) live in the OpenSearch index named by the text alias; photos live in the photo alias; English descriptions of what the person's own videos and recordings show and sound like live in the media alias (bs-media-<profile>) once video and sound perception is installed. \
 Use IndexMappingTool on an alias first: its _meta.guide explains every field and gives ready query recipes. Use SearchIndexTool or MsearchTool for keyword search in the person's own language.";
 const INSTRUCTIONS_TAIL: &str = "Searching takes two steps: the recipes.search pattern returns short matching passages and record keys instead of full text, then read_whole_record reads the records you need in full, 20 chunks at a time up to chunk_count.";
 
@@ -1065,6 +1066,9 @@ mod normalize_tests {
         let other = "fedcba9876543210fedcba9876543210";
         let own = json!({ "index": format!("bs-text-{me}"), "query_dsl": {} });
         assert_eq!(super::foreign_index("SearchIndexTool", &own, me, true), None);
+        assert_eq!(super::foreign_index("SearchIndexTool", &json!({ "index": format!("bs-media-{me}") }), me, true), None, "the person's own videos are part of their memory");
+        assert!(super::foreign_index("SearchIndexTool", &json!({ "index": format!("bs-agentmedia-{me}") }), me, true).is_some(), "what people sent the clone later is not the engram");
+        assert!(super::foreign_index("SearchIndexTool", &json!({ "index": format!("bs-media-{other}") }), me, true).is_some());
         let mixed = json!({ "index": format!("bs-photos-{me},bs-text-{other}") });
         assert_eq!(super::foreign_index("SearchIndexTool", &mixed, me, true), Some(format!("bs-text-{other}")));
         assert!(super::foreign_index("SearchIndexTool", &json!({ "index": "bs-*" }), me, true).is_some());

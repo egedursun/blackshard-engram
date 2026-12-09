@@ -294,6 +294,7 @@ const mockTransfers: Record<string, { running: boolean; stop: boolean; discard: 
   body: { running: false, stop: false, discard: false, done: 0 },
   image: { running: false, stop: false, discard: false, done: 0 },
   music: { running: false, stop: false, discard: false, done: 0 },
+  perception: { running: false, stop: false, discard: false, done: new URLSearchParams(window.location.search).get("media") ? 5_493_336_729 : 0 },
 };
 
 const IMAGE_BYTES = 6_785_095_943;
@@ -301,6 +302,18 @@ let imageEnabled = false;
 const MUSIC_BYTES = 10_079_045_123;
 let musicEnabled = false;
 const previewMemoryGb = Number(new URLSearchParams(window.location.search).get("memory") ?? "48");
+
+const PERCEPTION_BYTES = 5_493_336_729;
+let perceptionEnabled = Boolean(new URLSearchParams(window.location.search).get("media"));
+
+function perceptionStatus() {
+  const tr = mockTransfers.perception;
+  const ready = tr.done >= PERCEPTION_BYTES;
+  return {
+    engine: { supported: true, ready, modelsReady: ready, runtimeReady: ready, installing: tr.running, engineAvailable: true, downloadedBytes: tr.done, expectedBytes: PERCEPTION_BYTES, requiredBytes: ready ? 0 : PERCEPTION_BYTES - tr.done + 2_147_483_648, freeBytes: 182_000_000_000, accelerator: "mps", memoryBytes: previewMemoryGb * 1024 ** 3, recommendedMemoryBytes: 16 * 1024 ** 3 },
+    enabled: perceptionEnabled && ready,
+  };
+}
 
 function generationStatus() {
   const tr = mockTransfers.image;
@@ -315,7 +328,7 @@ function generationStatus() {
   };
 }
 
-async function mockTransfer(kind: "voice" | "face" | "speech" | "vision" | "body" | "image" | "music", total: number) {
+async function mockTransfer(kind: "voice" | "face" | "speech" | "vision" | "body" | "image" | "music" | "perception", total: number) {
   const tr = mockTransfers[kind];
   tr.running = true;
   tr.stop = false;
@@ -715,6 +728,12 @@ const builtinTools = {
   audio: [
     { name: "listen_audio", exposed: "listen_audio", title: "Ses dinleme", description: "Listens to an audio or video file on this computer all the way through.", enabled: true, destructive: false },
   ],
+  perception: [
+    { name: "describe_video", exposed: "describe_video", title: "Videoyu betimle", description: "Describes what a video shows, second by second.", enabled: true, destructive: false },
+    { name: "describe_audio", exposed: "describe_audio", title: "Sesleri betimle", description: "Describes what can be heard in a recording, window by window.", enabled: true, destructive: false },
+    { name: "search_video", exposed: "search_video", title: "Videoda an bul", description: "Finds the moments in a video that match an English description.", enabled: true, destructive: false },
+    { name: "search_audio", exposed: "search_audio", title: "Kayıtta an bul", description: "Finds the moments in a recording that match an English description.", enabled: true, destructive: false },
+  ],
   drawings: [
     { name: "drawing_search", exposed: "drawing_search", title: "Çizimlerde ara", description: "Finds drawings it made earlier by what they show.", enabled: true, destructive: false },
     { name: "drawing_list", exposed: "drawing_list", title: "Çizimleri listele", description: "Lists its drawings, newest first, page by page.", enabled: true, destructive: false },
@@ -810,6 +829,7 @@ let toolServers: ToolServer[] = [
   { id: "people", name: "Kişiler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.people, signedIn: false },
   { id: "documents", name: "Belgeler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.documents, signedIn: false },
   { id: "audio", name: "Ses ve video", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.audio, signedIn: false },
+  { id: "perception", name: "Görüntü ve ses algısı", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: perceptionEnabled ? "ready" : "error", error: perceptionEnabled ? null : "Bu araçları kullanmak için sohbet ayarlarının Medya sekmesinden görüntü ve ses algısını kur.", tools: builtinTools.perception, signedIn: false },
   { id: "drawings", name: "Çizimler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.drawings, signedIn: false },
   { id: "songs", name: "Şarkılar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.songs, signedIn: false },
   { id: "artifacts", name: "Yapıtlar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.artifacts, signedIn: false },
@@ -1602,7 +1622,13 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         failedRecords: 0,
         rebuiltAt: null,
         photos: { phase: "ready", downloadedBytes: 0, totalBytes: 0, done: 0, total: 0, stats: { total: 21, embedded: 21, captioned: 21 }, error: null },
+        media: { phase: perceptionEnabled ? "ready" : "off", stage: null, done: 0, total: 0, current: 0, stats: perceptionEnabled ? { files: 6, described: 6, failed: 0, captions: 184 } : null, error: null },
       };
+      const media = new URLSearchParams(window.location.search).get("media");
+      if (media === "indexing") return { ...base, media: { phase: "indexing", stage: "visual", done: 2, total: 6, current: 0.4, stats: { files: 6, described: 2, failed: 0, captions: 61 }, error: null } };
+      if (media === "waiting") return { ...base, media: { phase: "waiting", stage: "audio", done: 3, total: 6, current: 0, stats: { files: 6, described: 3, failed: 0, captions: 92 }, error: null } };
+      if (media === "failed") return { ...base, media: { phase: "failed", stage: null, done: 0, total: 0, current: 0, stats: { files: 6, described: 4, failed: 2, captions: 120 }, error: "Algı motoru beklenmedik şekilde durdu." } };
+      if (media === "partial") return { ...base, media: { phase: "ready", stage: null, done: 0, total: 0, current: 0, stats: { files: 6, described: 5, failed: 1, captions: 150 }, error: null } };
       if (demo === "photos-installing")
         return { ...base, photos: { ...base.photos, phase: "installing", downloadedBytes: 1_210_000_000, totalBytes: 2_541_000_000, stats: { total: 21, embedded: 0, captioned: 0 } } };
       if (demo === "photos-captioning")
@@ -1645,6 +1671,20 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         return { supported: true, ready: false, modelsReady: false, runtimeReady: false, installing: tr.running, engineAvailable: true, downloadedBytes: tr.done, expectedBytes: BODY_BYTES, requiredBytes: BODY_BYTES - tr.done + 2_147_483_648, freeBytes: 182_000_000_000 };
       return { supported: true, ready: true, modelsReady: true, runtimeReady: true, installing: false, engineAvailable: true, downloadedBytes: BODY_BYTES, expectedBytes: BODY_BYTES, requiredBytes: 0, freeBytes: 182_000_000_000 };
     }
+    case "perception_status":
+    case "perception_retry":
+      return perceptionStatus();
+    case "perception_install":
+      await mockTransfer("perception", PERCEPTION_BYTES);
+      perceptionEnabled = true;
+      return perceptionStatus();
+    case "perception_set":
+      perceptionEnabled = Boolean(args?.enabled);
+      return perceptionStatus();
+    case "perception_remove":
+      perceptionEnabled = false;
+      mockTransfers.perception.done = 0;
+      return perceptionStatus();
     case "generation_status":
       return generationStatus();
     case "generation_image_install":

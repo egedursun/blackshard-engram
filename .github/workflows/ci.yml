@@ -67,7 +67,7 @@ jobs:
         run: |
           TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"
           EXT=""; case "$TRIPLE" in *windows*) EXT=".exe" ;; esac
-          mkdir -p src-tauri/binaries src-tauri/resources/face-engine src-tauri/resources/body-engine src-tauri/resources/image-engine src-tauri/resources/music-engine dist
+          mkdir -p src-tauri/binaries src-tauri/resources/face-engine src-tauri/resources/body-engine src-tauri/resources/image-engine src-tauri/resources/music-engine src-tauri/resources/perception-engine dist
           echo "<!doctype html>" > dist/index.html
           touch "src-tauri/binaries/audio8-worker-$TRIPLE$EXT" "src-tauri/binaries/uv-$TRIPLE$EXT" "src-tauri/binaries/ffmpeg-$TRIPLE$EXT" "src-tauri/binaries/ffprobe-$TRIPLE$EXT"
       - name: Check that the music engine can write MP3 here
