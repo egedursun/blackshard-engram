@@ -41,11 +41,11 @@ export function useChat({ profileId, onTurnDone, onReveal }: { profileId: string
         if (cancelled || ids.length === 0) return;
         setStreaming((set) => new Set([...set, ...ids]));
       })
-      .catch(() => undefined);
+      .catch((err) => !cancelled && fail(err));
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fail]);
 
   useEffect(() => {
     if (activeId && sessions.length > 0 && !sessions.some((s) => s.id === activeId)) setActiveId(null);

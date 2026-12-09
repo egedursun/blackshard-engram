@@ -1,6 +1,8 @@
 import { ChevronDown, Languages } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { retryUiLanguage, useUiLanguageError } from "@/lib/ui-language-sync";
+import { InlineError } from "@/components/ui/inline-error";
 
 import { LANGUAGES, t, useLanguage, type Language } from ".";
 
@@ -18,8 +20,10 @@ export function LanguageSelect({
   floating?: boolean;
 }) {
   const lang = useLanguage();
+  const error = useUiLanguageError();
   return (
-    <label className={cn("group relative inline-flex items-center", className)}>
+    <div className={cn("inline-flex flex-col gap-1", className)}>
+    <label className="group relative inline-flex w-full items-center">
       <span className="sr-only">{t.common.language}</span>
       <Languages
         className={cn("pointer-events-none absolute left-3 z-10 size-4", floating ? "text-brand-cyan" : "text-muted-foreground")}
@@ -45,5 +49,7 @@ export function LanguageSelect({
       </select>
       <ChevronDown className="pointer-events-none absolute right-3 z-10 size-4 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
     </label>
+    <InlineError message={error} onRetry={retryUiLanguage} className={cn(floating && "rounded-md bg-card/80 px-2 py-1 backdrop-blur-xl")} />
+    </div>
   );
 }

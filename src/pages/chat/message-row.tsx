@@ -8,7 +8,7 @@ import type { ToolLabel } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
 import type { SettingsTab } from "@/components/chat/settings/chat-settings-dialog";
 import { Markdown, domainOf, sourceKey } from "@/components/chat/markdown";
-import { openSafe } from "@/components/chat/links";
+import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 import { fetched, webHits } from "@/components/chat/trace/tool-results";
 import { ResearchTrace } from "@/components/chat/trace/research-trace";
 import { ArtifactCard } from "@/components/chat/artifacts/artifact-card";
@@ -145,6 +145,7 @@ function sourcesOf(blocks: ChatMessage["content"]["blocks"], text: string): { ci
 function Sources({ list }: { list: Source[] }) {
   const L = t.chat.sources;
   const [open, setOpen] = useState(false);
+  const link = useOpenLink();
   return (
     <div>
       <button
@@ -167,11 +168,12 @@ function Sources({ list }: { list: Source[] }) {
         <ul className="mt-2 max-w-xl space-y-1 rounded-xl bg-background/30 p-1.5 ring-1 ring-inset ring-border/60">
           {list.map((s) => (
             <li key={s.url}>
-              <button type="button" onClick={() => openSafe(s.url)} title={s.url} className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring">
+              <button type="button" onClick={() => link.open(s.url)} title={s.url} className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="grid size-6 shrink-0 place-items-center rounded-md bg-brand-cyan/10 text-[10.5px] font-semibold text-brand-cyan uppercase ring-1 ring-inset ring-brand-cyan/25">{domainOf(s.url).slice(0, 1)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12.5px] font-medium text-foreground/90">{s.title || domainOf(s.url)}</span>
                   <span className="block truncate text-[11px] text-muted-foreground">{domainOf(s.url)}</span>
+                  <LinkFailed show={link.failed === s.url} className="block" />
                 </span>
               </button>
             </li>

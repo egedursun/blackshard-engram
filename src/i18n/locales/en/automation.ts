@@ -151,6 +151,7 @@ export const automation: Messages["automation"] = {
     at: "Day and time",
     cronPlaceholder: "0 9 * * 1-5",
     schedule: {
+      previewFailed: "Couldn't get the preview.",
       modes: { easy: "Simple", expr: "Cron expression" },
       modeLabel: "How to enter the schedule",
       every: "How often",

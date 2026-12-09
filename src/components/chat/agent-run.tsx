@@ -10,6 +10,8 @@ import { parseJson } from "@/components/chat/trace/tool-results";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmStop, type Pending } from "@/components/chat/confirm-stop";
+import { InlineError } from "@/components/ui/inline-error";
+import { useAction } from "@/lib/use-action";
 
 export function helperKey(h: { runId: string; index: number }): string {
   return `${h.runId}:${h.index}`;
@@ -79,22 +81,25 @@ export function HelperDialog({ target, onClose }: { target: { runId: string; ind
   const L = t.chat.agentsRun;
   const [data, setData] = useState<HelperTranscript | null>(null);
   const [note, setNote] = useState("");
-  const [sending, setSending] = useState(false);
   const [confirming, setConfirming] = useState<Pending | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const pending = useRef<number | null>(null);
+  const loading = useAction();
+  const sender = useAction();
+  const sending = sender.busy;
+  const { run: runLoad, clear: clearLoad } = loading;
+  const { clear: clearSend } = sender;
 
   const load = useCallback(() => {
     if (!target) return;
-    api
-      .helperTranscript(target.runId, target.index)
-      .then(setData)
-      .catch(() => undefined);
-  }, [target]);
+    void runLoad(() => api.helperTranscript(target.runId, target.index).then(setData));
+  }, [target, runLoad]);
 
   useEffect(() => {
     setData(null);
     setNote("");
+    clearLoad();
+    clearSend();
     if (!target) return;
     load();
     let cancelled = false;
@@ -115,7 +120,7 @@ export function HelperDialog({ target, onClose }: { target: { runId: string; ind
       if (pending.current !== null) window.clearTimeout(pending.current);
       pending.current = null;
     };
-  }, [target, load]);
+  }, [target, load, clearLoad, clearSend]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
@@ -128,10 +133,11 @@ export function HelperDialog({ target, onClose }: { target: { runId: string; ind
   const send = async (e: FormEvent) => {
     e.preventDefault();
     if (!target || !note.trim() || sending) return;
-    setSending(true);
-    const ok = await api.helperMessage(target.runId, target.index, note.trim()).catch(() => false);
-    setSending(false);
-    if (ok) {
+    let delivered = false;
+    await sender.run(async () => {
+      delivered = await api.helperMessage(target.runId, target.index, note.trim());
+    });
+    if (delivered) {
       setNote("");
       load();
     }
@@ -148,11 +154,11 @@ export function HelperDialog({ target, onClose }: { target: { runId: string; ind
             <div className="min-w-0 flex-1">
               <DialogTitle className="truncate">{helper?.title ?? L.helper}</DialogTitle>
               <DialogDescription className="mt-0.5 flex items-center gap-1.5 text-[12px] tabular-nums">
-                {helper && <HelperStatusIcon status={helper.status} />} {helper ? helperLine(helper, now) : L.loading}
+                {helper && <HelperStatusIcon status={helper.status} />} {helper ? helperLine(helper, now) : loading.error ? "" : L.loading}
               </DialogDescription>
             </div>
             {running && target && (
-              <Button size="sm" variant="outline" onClick={() => setConfirming({ kind: "helper", name: helper?.title ?? L.helper, run: () => void api.helperStop(target.runId, target.index).catch(() => undefined) })}>
+              <Button size="sm" variant="outline" onClick={() => setConfirming({ kind: "helper", name: helper?.title ?? L.helper, run: () => api.helperStop(target.runId, target.index) })}>
                 <CircleStop /> {L.stop}
               </Button>
             )}
@@ -166,6 +172,7 @@ export function HelperDialog({ target, onClose }: { target: { runId: string; ind
                 <p className="border-t border-border/50 px-3 py-2.5 text-[12.5px] leading-5 whitespace-pre-wrap text-foreground/80 [overflow-wrap:anywhere]">{helper.prompt}</p>
               </details>
             )}
+            <InlineError message={loading.error} onRetry={load} />
             {data?.blocks.map((block, i) => <Step key={i} block={block} />)}
             {helper && helper.status !== "running" && helper.report && (
               <div className={cn("rounded-xl px-3.5 py-3 ring-1 ring-inset", helper.status === "done" ? "bg-success/[0.05] ring-success/25" : "bg-destructive/[0.05] ring-destructive/25")}>
@@ -181,7 +188,8 @@ export function HelperDialog({ target, onClose }: { target: { runId: string; ind
             <div ref={bottom} />
           </div>
           {helper && (
-            <form onSubmit={(e) => void send(e)} className="flex shrink-0 items-center gap-2 border-t border-border/70 px-6 py-3">
+            <div className="shrink-0 border-t border-border/70 px-6 py-3">
+            <form onSubmit={(e) => void send(e)} className="flex items-center gap-2">
               <MessageSquareText className="size-4 shrink-0 text-muted-foreground" />
               <input
                 value={note}
@@ -195,6 +203,8 @@ export function HelperDialog({ target, onClose }: { target: { runId: string; ind
                 {sending ? <Loader2 className="animate-spin" /> : <Send />} {L.sendNote}
               </Button>
             </form>
+            <InlineError message={sender.error} className="mt-1.5 pl-6" />
+            </div>
           )}
         </div>
         <ConfirmStop pending={confirming} onClose={() => setConfirming(null)} />

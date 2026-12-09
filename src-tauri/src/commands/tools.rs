@@ -186,8 +186,9 @@ pub async fn helper_stop(run_id: String, index: Option<usize>) -> usize {
 
 #[tauri::command]
 pub async fn helper_message(app: tauri::AppHandle, state: State<'_, AppState>, run_id: String, index: usize, text: String) -> AppResult<bool> {
-    let Ok(data) = state.active_data() else { return Ok(false) };
-    Ok(crate::agent::subagents::message(&app, &data, &run_id, index, &text, false, true).is_ok())
+    let data = state.active_data()?;
+    crate::agent::subagents::message(&app, &data, &run_id, index, &text, false, true)?;
+    Ok(true)
 }
 
 #[tauri::command]
@@ -262,7 +263,10 @@ pub async fn computer_request_access(kind: String) -> AppResult<crate::tools::co
         #[cfg(target_os = "macos")]
         {
             let pane = if kind == "input" { "Privacy_Accessibility" } else { "Privacy_ScreenCapture" };
-            let _ = std::process::Command::new("open").arg(format!("x-apple.systempreferences:com.apple.preference.security?{pane}")).spawn();
+            let opened = std::process::Command::new("open").arg(format!("x-apple.systempreferences:com.apple.preference.security?{pane}")).status().is_ok_and(|s| s.success());
+            if !opened {
+                return Err(crate::error::AppError::Validation(crate::t!("core.computer.settings_unopened")));
+            }
         }
         #[cfg(not(target_os = "macos"))]
         let _ = kind;

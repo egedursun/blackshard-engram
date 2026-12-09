@@ -11,6 +11,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { PasswordInput } from "@/components/ui/password-input";
 
 import { EngramDialogHeader, EngramTransferProgress, FieldMessage, baseName } from "./engram-shared";
+import { useAction } from "@/lib/use-action";
 
 type ImportStep =
   | { kind: "password"; path: string }
@@ -75,6 +76,7 @@ export function EngramImportDialog({ path, onClose, onImported }: { path: string
   const [mode, setMode] = useState<"copy" | "replace">("copy");
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const canceller = useAction();
   const transfer = useEngramProgress("import", step?.kind === "running");
   const inputRef = useRef<HTMLInputElement>(null);
   const cancelRequested = useRef(false);
@@ -139,7 +141,10 @@ export function EngramImportDialog({ path, onClose, onImported }: { path: string
   async function cancel() {
     cancelRequested.current = true;
     setCancelling(true);
-    await api.engramCancel().catch(() => undefined);
+    if (!(await canceller.run(() => api.engramCancel()))) {
+      cancelRequested.current = false;
+      setCancelling(false);
+    }
   }
 
   const conflict = step?.kind === "preview" ? step.preview.conflict : null;
@@ -247,7 +252,7 @@ export function EngramImportDialog({ path, onClose, onImported }: { path: string
           {step?.kind === "running" && (
             <>
               <EngramDialogHeader icon={ArchiveRestore} title={t.engram.import.runningTitle} description={baseName(step.path)} />
-              <EngramTransferProgress op="import" transfer={transfer} onCancel={() => void cancel()} cancelling={cancelling} />
+              <EngramTransferProgress op="import" transfer={transfer} onCancel={() => void cancel()} cancelling={cancelling} cancelError={canceller.error} />
             </>
           )}
           {step?.kind === "failed" && (

@@ -180,6 +180,7 @@ export const overview: Messages["overview"] = {
       `${plural(n, { one: "# entry", other: "# entries" })} couldn't be indexed. They'll be retried on the next sync.`,
     indicatorLabel: (summary: string) => `${summary}. See details on the Overview page.`,
     indicatorFailed: "Go to Overview for details and to try again.",
+    statusUnavailable: "Couldn't get the search status.",
   },
   engrave: {
     title: "Identity card",

@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Block, DetailHeader, EmptyState, Facts, ListControls, ListFooter, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
 import { TriggerDialog } from "./trigger-dialog";
+import { useAction } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 const KINDS = ["all", "at", "cron", "webhook", "folder", "watch"] as const;
 const STATES = ["all", "enabled", "paused", "failed"] as const;
@@ -71,13 +73,13 @@ function KindIcon({ trigger, size = "md" }: { trigger: AgentTrigger; size?: "md"
 function Runs({ trigger, onOpenChat }: { trigger: AgentTrigger; onOpenChat: (id: string) => void }) {
   const L = t.automation.triggers;
   const [runs, setRuns] = useState<TriggerRun[] | null>(null);
+  const loading = useAction();
+  const { run } = loading;
   const load = useCallback(() => {
-    api
-      .triggerRuns(trigger.id)
-      .then(setRuns)
-      .catch(() => setRuns([]));
-  }, [trigger.id]);
+    void run(() => api.triggerRuns(trigger.id).then(setRuns));
+  }, [trigger.id, run]);
   useEffect(() => load(), [load, trigger.runs, trigger.lastStatus]);
+  if (loading.error) return <InlineError message={loading.error} onRetry={load} className="py-2" />;
   if (runs === null)
     return (
       <p className="flex items-center gap-2 py-2 text-[12.5px] text-muted-foreground">

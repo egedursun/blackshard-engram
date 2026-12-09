@@ -175,6 +175,7 @@ export const overview = {
     failedRecords: (n: number) => `${num(n)} kayıt dizinlenemedi; bir sonraki eşitlemede yeniden denenecek.`,
     indicatorLabel: (summary: string) => `${summary}. Genel bakışta ayrıntıları gör.`,
     indicatorFailed: "Ayrıntılar ve yeniden deneme için Genel bakış'a git.",
+    statusUnavailable: "Arama durumu alınamadı.",
   },
   engrave: {
     title: "Kimlik kartı",

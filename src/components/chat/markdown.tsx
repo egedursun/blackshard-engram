@@ -5,7 +5,8 @@ import { Globe } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { openSafe, safeHref } from "@/components/chat/links";
+import { safeHref } from "@/components/chat/links";
+import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 import { CodeBlock } from "@/components/code";
 
 const REMARK_PLUGINS = [remarkGfm];
@@ -27,12 +28,14 @@ function MarkdownCode({ children }: { children: ReactNode }) {
 }
 
 function ExternalLink({ href, children, title }: { href: string; children: ReactNode; title?: string }) {
+  const link = useOpenLink();
   return (
+    <>
     <a
       href={href}
       onClick={(e) => {
         e.preventDefault();
-        openSafe(href);
+        link.open(href);
       }}
       title={title ?? href}
       rel="noreferrer noopener"
@@ -40,6 +43,30 @@ function ExternalLink({ href, children, title }: { href: string; children: React
     >
       {children}
     </a>
+    <LinkFailed show={link.failed !== null} className="ml-1.5" />
+    </>
+  );
+}
+
+function CitationLink({ href, title, children }: { href: string; title: string; children: ReactNode }) {
+  const link = useOpenLink();
+  return (
+    <>
+      <a
+        href={href}
+        onClick={(e) => {
+          e.preventDefault();
+          link.open(href);
+        }}
+        title={title ? `${title} · ${domainOf(href)}` : href}
+        rel="noreferrer noopener"
+        className="mx-0.5 inline-flex max-w-[18rem] translate-y-[-1px] cursor-pointer items-center gap-1 rounded-full bg-brand-cyan/10 px-2 py-px align-baseline text-[12.5px] leading-5 font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25 transition-colors hover:bg-brand-cyan/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <Globe className="size-3 shrink-0" />
+        <span className="truncate">{children}</span>
+      </a>
+      <LinkFailed show={link.failed !== null} className="mr-1" />
+    </>
   );
 }
 
@@ -104,19 +131,9 @@ function citing(sources: ReadonlyMap<string, string>): Components {
       const title = sources.get(sourceKey(target));
       if (title === undefined) return <ExternalLink href={target}>{children}</ExternalLink>;
       return (
-        <a
-          href={target}
-          onClick={(e) => {
-            e.preventDefault();
-            openSafe(target);
-          }}
-          title={title ? `${title} · ${domainOf(target)}` : target}
-          rel="noreferrer noopener"
-          className="mx-0.5 inline-flex max-w-[18rem] translate-y-[-1px] cursor-pointer items-center gap-1 rounded-full bg-brand-cyan/10 px-2 py-px align-baseline text-[12.5px] leading-5 font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25 transition-colors hover:bg-brand-cyan/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <Globe className="size-3 shrink-0" />
-          <span className="truncate">{children}</span>
-        </a>
+        <CitationLink href={target} title={title}>
+          {children}
+        </CitationLink>
       );
     },
   };

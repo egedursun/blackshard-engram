@@ -6,6 +6,8 @@ import { api, type AutomationStats } from "@/lib/api";
 import { formatDateTime, formatInteger } from "@/lib/format";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
+import { useAction } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 function Stat({ label, value, sub, muted }: { label: string; value: string; sub?: string; muted?: boolean }) {
   return (
@@ -21,12 +23,11 @@ export function AutomationCard({ onOpen }: { onOpen: () => void }) {
   const L = t.overview.automation;
   const [stats, setStats] = useState<AutomationStats | null>(null);
 
+  const load = useAction();
+  const { run } = load;
   const refresh = useCallback(() => {
-    api
-      .automationStats()
-      .then(setStats)
-      .catch(() => undefined);
-  }, []);
+    void run(() => api.automationStats().then(setStats));
+  }, [run]);
 
   useEffect(() => {
     refresh();
@@ -53,6 +54,7 @@ export function AutomationCard({ onOpen }: { onOpen: () => void }) {
         </button>
       }
     >
+      <InlineError message={load.error} onRetry={refresh} className={stats ? "mb-3" : undefined} />
       {stats && (
         <div className="space-y-3">
           <dl className="grid grid-cols-3 gap-2">

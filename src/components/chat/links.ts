@@ -14,9 +14,15 @@ export function safeHref(href: string | null | undefined, protocols: string[] = 
   }
 }
 
-export function openSafe(href: string | null | undefined, protocols?: string[]): void {
+export async function openSafe(href: string | null | undefined, protocols?: string[]): Promise<boolean> {
   const target = safeHref(href, protocols);
-  if (target) void api.openExternal(target).catch(() => undefined);
+  if (!target) return false;
+  try {
+    await api.openExternal(target);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export const WEB_ONLY = ["http:", "https:"];

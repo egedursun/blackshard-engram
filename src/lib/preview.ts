@@ -875,6 +875,7 @@ function previewSegments(id: string): ExperienceSegment[] {
 
 export async function previewInvoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 120));
+  if ((window as unknown as { __previewFail?: string[] }).__previewFail?.includes(cmd)) throw { code: "io", message: cmd };
   const people = peoplePreview(cmd, args, (id, when, at) => memoryShell(id, when, at, active?.birthDate ?? undefined), { get: () => previewPhotos, set: (next) => (previewPhotos = next) });
   if (people !== NOT_HANDLED) return people;
   attachToFirst(Object.keys(memories)[0]);

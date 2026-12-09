@@ -81,7 +81,7 @@ export function SynthesisPanel({ canSynthesize, modelReady }: { canSynthesize: b
       </div>
       {job && job.segments.length > 0 && (job.segments[0]?.total ?? 1) > 1 && <LiveSegmentsPlayer key={job.runId} segments={job.segments} generating />}
       {job ? (
-        <SynthesisProgress startedAt={job.startedAt} chars={trimmed.length} chunk={job.chunk} cancelling={job.cancelling} onCancel={cancelSynthesis} />
+        <SynthesisProgress startedAt={job.startedAt} chars={trimmed.length} chunk={job.chunk} cancelling={job.cancelling} cancelError={job.cancelError} onCancel={cancelSynthesis} />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Text variant="caption" className={cn("min-w-0 tabular-nums", atLimit && "text-warning")} aria-live="polite">

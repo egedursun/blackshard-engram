@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { LANGUAGES, messagesFor, t } from "@/i18n";
 import { api, toBackendError, type ApiConnection, type ApiModel, type ApiProviderInfo, type ChatProvider, type GatewayStatus, type SubscriptionStatus } from "@/lib/api";
+import { useAction } from "@/lib/use-action";
 
 type SubscriptionKind = "claude" | "codex";
 type SubscriptionTask = "idle" | "installing" | "login" | "logout";
@@ -144,6 +145,8 @@ export interface ApiConnections {
   modelsError: string | null;
   gateway: GatewayStatus | null;
   connected: boolean;
+  loadError: string | null;
+  reload: () => void;
   save: (kind: string, key: string | null, baseUrl: string | null) => Promise<void>;
   clearKey: (kind: string) => Promise<void>;
   remove: (kind: string) => Promise<void>;
@@ -158,11 +161,14 @@ function useApiConnections(): ApiConnections {
   const [modelsError, setModelsError] = useState<string | null>(null);
   const [gateway, setGateway] = useState<GatewayStatus | null>(null);
   const inflight = useRef<Promise<ApiModel[] | null> | null>(null);
+  const loading = useAction();
+  const { run: runLoad } = loading;
 
-  useEffect(() => {
-    void api.apiProviders().then(setProviders).catch(() => undefined);
-    void api.apiConnections().then(setConnections).catch(() => setConnections([]));
-  }, []);
+  const reload = useCallback(() => {
+    void runLoad(() => Promise.all([api.apiProviders().then(setProviders), api.apiConnections().then(setConnections)]));
+  }, [runLoad]);
+
+  useEffect(() => reload(), [reload]);
 
   useEffect(() => {
     if (!modelsLoading) return;
@@ -215,7 +221,8 @@ function useApiConnections(): ApiConnections {
   }, []);
 
   const connected = (connections?.length ?? 0) > 0;
-  return useMemo(() => ({ providers, connections, models, modelsLoading, modelsError, gateway, connected, save, clearKey, remove, loadModels }), [providers, connections, models, modelsLoading, modelsError, gateway, connected, save, clearKey, remove, loadModels]);
+  const loadError = loading.error;
+  return useMemo(() => ({ providers, connections, models, modelsLoading, modelsError, gateway, connected, loadError, reload, save, clearKey, remove, loadModels }), [providers, connections, models, modelsLoading, modelsError, gateway, connected, loadError, reload, save, clearKey, remove, loadModels]);
 }
 
 export interface ChatConnections {
@@ -232,7 +239,7 @@ export function useChatConnections(): ChatConnections {
   const claude = useSubscription("claude");
   const codex = useSubscription("codex");
   const apis = useApiConnections();
-  const ready = claude.status !== null && codex.status !== null && apis.connections !== null;
+  const ready = claude.status !== null && codex.status !== null && (apis.connections !== null || apis.loadError !== null);
   return useMemo(() => {
     const isConnected = (p: ChatProvider) => (p === "claude" ? claude.connected : p === "codex" ? codex.connected : apis.connected);
     const order: ChatProvider[] = ["claude", "codex", "api"];

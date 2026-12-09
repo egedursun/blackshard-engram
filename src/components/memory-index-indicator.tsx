@@ -10,12 +10,12 @@ const RADIUS = 17;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export function MemoryIndexIndicator({ onOpen, disabled }: { onOpen: () => void; disabled?: boolean }) {
-  const { status } = useSearchStatus();
+  const { status, loadError } = useSearchStatus();
   const view = describeSearch(status);
   const ready = status?.phase === "ready";
   const longSync = useDelayedFlag(Boolean(ready && status?.syncing), 600);
   const photos = describePhotos(status);
-  const failed = view.tone === "error";
+  const failed = view.tone === "error" || loadError !== null;
   const visible = failed || (status !== null && !ready && status.phase !== "unsupported" && status.phase !== "idle") || longSync || Boolean(photos?.active);
   if (!visible) return null;
 
@@ -65,7 +65,7 @@ export function MemoryIndexIndicator({ onOpen, disabled }: { onOpen: () => void;
         <p className="mb-2.5 text-[11.5px] font-medium text-muted-foreground">{t.overview.memoryIndex.title}</p>
         {failed ? (
           <div className="space-y-1.5">
-            <p className="text-[12.5px] font-medium text-destructive">{view.title}</p>
+            <p className="text-[12.5px] font-medium text-destructive">{loadError ? t.overview.memoryIndex.statusUnavailable : view.title}</p>
             <p className="line-clamp-3 text-[11.5px] text-muted-foreground">{t.overview.memoryIndex.indicatorFailed}</p>
           </div>
         ) : (

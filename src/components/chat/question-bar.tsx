@@ -7,16 +7,21 @@ import { cn } from "@/lib/utils";
 import { Markdown } from "@/components/chat/markdown";
 import { parseJson } from "@/components/chat/trace/tool-results";
 import { Button } from "@/components/ui/button";
+import { InlineError } from "@/components/ui/inline-error";
+import { useAction } from "@/lib/use-action";
 
 export function useQuestions(sessionId: string | null) {
   const [all, setAll] = useState<ChatQuestion[]>([]);
+  const load = useAction();
+  const { run } = load;
+
+  const reload = useCallback(() => {
+    void run(() => api.chatQuestions().then(setAll));
+  }, [run]);
 
   useEffect(() => {
     let cancelled = false;
-    api
-      .chatQuestions()
-      .then((list) => !cancelled && setAll(list))
-      .catch(() => undefined);
+    reload();
     let unlisten: (() => void) | undefined;
     api
       .onChatQuestion((q) => setAll((list) => (q.status === "pending" ? [...list.filter((x) => x.id !== q.id), q] : list.filter((x) => x.id !== q.id))))
@@ -29,15 +34,15 @@ export function useQuestions(sessionId: string | null) {
       cancelled = true;
       unlisten?.();
     };
-  }, []);
+  }, [reload]);
 
   const answer = useCallback(async (id: string, value: QuestionAnswer) => {
-    const sent = await api.chatQuestionAnswer(id, value).catch(() => false);
+    const sent = await api.chatQuestionAnswer(id, value);
     if (sent) setAll((list) => list.filter((x) => x.id !== id));
     return sent;
   }, []);
 
-  return { pending: all.filter((q) => q.sessionId === sessionId), others: all.filter((q) => q.sessionId !== sessionId), answer };
+  return { pending: all.filter((q) => q.sessionId === sessionId), others: all.filter((q) => q.sessionId !== sessionId), answer, error: load.error, reload };
 }
 
 const EMPTY: QuestionReply = { choices: [], other: null };
@@ -78,13 +83,16 @@ export function QuestionBar({ question, waiting, name, onAnswer }: { question: C
   const [replies, setReplies] = useState<QuestionReply[]>(() => items.map(() => EMPTY));
   const [focused, setFocused] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const action = useAction();
+  const { clear } = action;
 
   useEffect(() => {
     setStep(0);
     setReplies(items.map(() => EMPTY));
     setFocused(null);
     setBusy(false);
-  }, [question.id, items]);
+    clear();
+  }, [question.id, items, clear]);
 
   const item = items[step];
   const reply = replies[step] ?? EMPTY;
@@ -99,7 +107,11 @@ export function QuestionBar({ question, waiting, name, onAnswer }: { question: C
 
   const send = async (value: QuestionReply[]) => {
     setBusy(true);
-    if (!(await onAnswer(question.id, { answers: value }))) setBusy(false);
+    let sent = false;
+    await action.run(async () => {
+      sent = await onAnswer(question.id, { answers: value });
+    });
+    if (!sent) setBusy(false);
   };
 
   const update = (change: (current: QuestionReply) => QuestionReply) => {
@@ -216,6 +228,7 @@ export function QuestionBar({ question, waiting, name, onAnswer }: { question: C
         )
       )}
 
+      <InlineError message={action.error} className="px-3.5 pt-2.5" />
       <form
         className="flex flex-wrap items-center gap-2 px-3.5 py-3"
         onSubmit={(e) => {

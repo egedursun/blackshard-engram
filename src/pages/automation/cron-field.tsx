@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
+import { errorText } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 type Every = "day" | "weekdays" | "weekends" | "days" | "hour" | "month";
 interface Plan {
@@ -74,23 +76,28 @@ function weekdayName(day: number): string {
   return new Intl.DateTimeFormat(locale(), { weekday: "short" }).format(new Date(2026, 10, 1 + day));
 }
 
-function usePreview(expr: string): { next: number[]; error: string | null; checking: boolean } {
-  const [state, setState] = useState<{ expr: string; next: number[]; error: string | null } | null>(null);
+function usePreview(expr: string): { next: number[]; error: string | null; failed: string | null; checking: boolean; retry: () => void } {
+  const [state, setState] = useState<{ expr: string; next: number[]; error: string | null; failed: string | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     const handle = window.setTimeout(() => {
       api
         .cronPreview(expr)
-        .then((r) => live && setState({ expr, next: r.next, error: r.error }))
-        .catch(() => live && setState({ expr, next: [], error: null }));
+        .then((r) => live && setState({ expr, next: r.next, error: r.error, failed: null }))
+        .catch((err) => live && setState({ expr, next: [], error: null, failed: errorText(err) }));
     }, 250);
     return () => {
       live = false;
       window.clearTimeout(handle);
     };
-  }, [expr]);
-  if (!state || state.expr !== expr) return { next: [], error: null, checking: true };
-  return { next: state.next, error: state.error, checking: false };
+  }, [expr, attempt]);
+  const retry = () => {
+    setState(null);
+    setAttempt((n) => n + 1);
+  };
+  if (!state || state.expr !== expr) return { next: [], error: null, failed: null, checking: true, retry };
+  return { next: state.next, error: state.error, failed: state.failed, checking: false, retry };
 }
 
 export function CronFields({ expr }: { expr: string }) {
@@ -230,6 +237,8 @@ export function CronField({ value, onChange, onValidity }: { value: string; onCh
           <p className="flex items-center gap-2 text-[12px] text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin" /> {S.checking}
           </p>
+        ) : preview.failed ? (
+          <InlineError message={`${S.previewFailed} ${preview.failed}`} onRetry={preview.retry} />
         ) : preview.error ? (
           <p className="flex items-start gap-2 text-[12px] leading-5 text-destructive">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />

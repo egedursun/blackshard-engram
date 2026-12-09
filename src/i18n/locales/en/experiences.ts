@@ -42,6 +42,8 @@ export const experiences: Messages["experiences"] = {
     download: "Download models",
   },
   page: {
+    searchFailed: "Couldn't search inside transcripts",
+    resumeFailed: (detail: string) => `Couldn't resume unfinished transcripts: ${detail}`,
     title: "Experiences",
     description: "Conversations from your everyday life, just as they happened. Import your recordings and transcripts.",
     import: "Import",

@@ -3,6 +3,7 @@ import { plural } from "@/i18n/runtime";
 import type { Messages } from "../tr";
 
 export const chat: Messages["chat"] = {
+  linkFailed: "Couldn't open the link",
   percent: (n: number) => `${n}%`,
   page: {
     title: "Chat",
@@ -109,6 +110,7 @@ export const chat: Messages["chat"] = {
     placeholder: "Ask or tell me anything…",
     newLineHint: "Enter to send · Shift+Enter for a new line",
     record: "Record a voice message",
+    recordCheckFailed: "Couldn't check the speech recognition model. Click to try again.",
     stop: "Stop response",
     send: "Send",
   },

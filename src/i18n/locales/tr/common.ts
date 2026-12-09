@@ -19,6 +19,7 @@ export const common = {
   open: "Aç",
   copy: "Kopyala",
   copied: "Kopyalandı",
+  copyFailed: "Kopyalanamadı",
   unknownError: "Beklenmeyen bir hata oluştu.",
   language: "Dil",
   languageHint: "Arayüz, konuşma tanıma ve dijital klonun konuşma dili.",

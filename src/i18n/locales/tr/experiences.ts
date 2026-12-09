@@ -39,6 +39,8 @@ export const experiences = {
     download: "Modelleri indir",
   },
   page: {
+    searchFailed: "Dökümlerin içinde aranamadı",
+    resumeFailed: (detail: string) => `Yarım kalan dökümler sürdürülemedi: ${detail}`,
     title: "Yaşantılar",
     description: "Gündelik hayatından konuşmalar, olduğu gibi. Kaydettiğin sesleri ve dökümleri içe aktar.",
     import: "İçe aktar",

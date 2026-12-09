@@ -194,7 +194,7 @@ export function OverviewPage({
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <MemoryIndexCard status={search.status} onRetry={search.retry} />
+        <MemoryIndexCard status={search.status} onRetry={search.retry} retryError={search.retryError} loadError={search.loadError} onReload={search.reload} />
         <ChatOverviewCard onOpen={() => onNavigate("chat")} />
       </div>
 

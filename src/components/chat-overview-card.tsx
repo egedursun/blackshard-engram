@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, CircleDashed, MessageCircleHeart, Network } from "lucide-react";
 
 import { t } from "@/i18n";
@@ -10,6 +10,8 @@ import { serverName } from "@/lib/use-tools";
 import { formatInteger, formatRelative } from "@/lib/format";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
+import { InlineError } from "@/components/ui/inline-error";
+import { useAction } from "@/lib/use-action";
 
 function ApiLine({ status }: { status: ServeStatus }) {
   const L = t.chat.overview;
@@ -35,20 +37,27 @@ export function ChatOverviewCard({ onOpen }: { onOpen: () => void }) {
   const [tools, setTools] = useState<ToolServer[] | null>(null);
   const [state, setState] = useState<{ claude: SubscriptionStatus | null; codex: SubscriptionStatus | null; apis: ApiConnection[]; settings: ChatSettings | null } | null>(null);
 
+  const load = useAction();
+  const { run } = load;
+  const alive = useRef(true);
+
+  const reload = useCallback(() => {
+    void run(() =>
+      Promise.all([
+        api.chatOverview().then((o) => alive.current && setOverview(o)),
+        api.toolsList().then((list) => alive.current && setTools(list)),
+        Promise.all([api.claudeStatus(), api.codexStatus(), api.apiConnections(), api.chatSettings()]).then(([claude, codex, apis, settings]) => alive.current && setState({ claude, codex, apis, settings })),
+      ]),
+    );
+  }, [run]);
+
   useEffect(() => {
-    let cancelled = false;
-    void api.chatOverview().then((o) => !cancelled && setOverview(o)).catch(() => undefined);
-    void api.toolsList().then((list) => !cancelled && setTools(list)).catch(() => undefined);
-    void Promise.all([
-      api.claudeStatus().catch(() => null),
-      api.codexStatus().catch(() => null),
-      api.apiConnections().catch(() => [] as ApiConnection[]),
-      api.chatSettings().catch(() => null),
-    ]).then(([claude, codex, apis, settings]) => !cancelled && setState({ claude, codex, apis, settings }));
+    alive.current = true;
+    reload();
     return () => {
-      cancelled = true;
+      alive.current = false;
     };
-  }, []);
+  }, [reload]);
 
   const linked = state
     ? [
@@ -63,7 +72,9 @@ export function ChatOverviewCard({ onOpen }: { onOpen: () => void }) {
   const toolCount = activeServers.filter((s) => s.builtin || s.state === "ready").reduce((n, s) => n + s.tools.filter((x) => x.enabled).length, 0);
   const connected = linked.includes(selected);
   const description = !state
-    ? L.checking
+    ? load.error
+      ? null
+      : L.checking
     : connected
       ? L.connected
       : linked.length > 0
@@ -81,6 +92,8 @@ export function ChatOverviewCard({ onOpen }: { onOpen: () => void }) {
       }
     >
       <div className="space-y-4">
+        <InlineError message={load.error} onRetry={reload} />
+        {state && (
         <div className="flex items-center gap-2 text-[13px]">
           {connected ? <CheckCircle2 className="size-4 text-success" /> : <CircleDashed className="size-4 text-muted-foreground" />}
           <span className="text-foreground/90">
@@ -88,6 +101,7 @@ export function ChatOverviewCard({ onOpen }: { onOpen: () => void }) {
             {connected && linked.length > 1 && <span className="text-muted-foreground"> · {L.alsoLinked(linked.filter((l) => l !== selected).map((l) => PROVIDER_LABEL[l]).join(", "))}</span>}
           </span>
         </div>
+        )}
         <dl className="grid grid-cols-3 gap-2">
           <div className="rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/60">
             <dt className="text-[11.5px] text-muted-foreground">{L.chats}</dt>
@@ -130,7 +144,7 @@ export function ChatOverviewCard({ onOpen }: { onOpen: () => void }) {
             </span>
           </button>
         ) : (
-          <Text variant="caption">{L.emptyLatest}</Text>
+          overview && <Text variant="caption">{L.emptyLatest}</Text>
         )}
       </div>
     </Section>

@@ -8,7 +8,9 @@ import { providerLabel, type ApiConnections, type SubscriptionConnection } from 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ConnectionForm, ProviderPicker } from "@/components/chat/connections/api-connection-form";
-import { openSafe, WEB_ONLY } from "@/components/chat/links";
+import { WEB_ONLY } from "@/components/chat/links";
+import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
+import { InlineError } from "@/components/ui/inline-error";
 import { EmptyHint, ErrorNote, Monogram, SuccessNote, WarningNote } from "@/components/chat/shared";
 
 export function SubscriptionCard({
@@ -29,6 +31,7 @@ export function SubscriptionCard({
   selected?: boolean;
 }) {
   const L = t.chat.connections;
+  const link = useOpenLink();
   const { status, task } = conn;
   const busy = task !== "idle";
   const account = status?.account ?? null;
@@ -86,9 +89,12 @@ export function SubscriptionCard({
           <Loader2 className="size-3.5 shrink-0 animate-spin text-brand-cyan" />
           <span className="min-w-0 flex-1 text-[12.5px] text-foreground/90">{L.waitingBrowser}</span>
           {conn.loginUrl && (
-            <Button variant="outline" size="sm" onClick={() => openSafe(conn.loginUrl, WEB_ONLY)}>
+            <>
+            <LinkFailed show={link.failed !== null} />
+            <Button variant="outline" size="sm" onClick={() => link.open(conn.loginUrl, WEB_ONLY)}>
               <ExternalLink /> {L.openPage}
             </Button>
+            </>
           )}
           <Button variant="ghost" size="sm" onClick={conn.cancelLogin}>
             <X /> {t.common.cancel}
@@ -150,7 +156,9 @@ export function ApiConnectionsSection({ apis }: { apis: ApiConnections }) {
 
   return (
     <div className="space-y-3">
-      {apis.connections === null ? (
+      {apis.connections === null && apis.loadError ? (
+        <InlineError message={apis.loadError} onRetry={apis.reload} />
+      ) : apis.connections === null ? (
         <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground" role="status">
           <Loader2 className="size-3.5 animate-spin" /> {L.loading}
         </div>

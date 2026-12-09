@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import { api, type BodyClone, type BodyJobProgress, type FaceClone, type FaceJobProgress, type SynthesisSegment, type VoiceSample } from "@/lib/api";
 import { subscribe } from "@/lib/use-transfer";
+import { errorText } from "@/lib/use-action";
 import { setBrainActivity } from "@/brain/live";
 
 export interface SynthesisJob {
@@ -10,6 +11,7 @@ export interface SynthesisJob {
   chunk: { done: number; total: number; at: number } | null;
   segments: SynthesisSegment[];
   cancelling: boolean;
+  cancelError: string | null;
   runId: number;
 }
 
@@ -17,12 +19,14 @@ export interface FaceJob {
   startedAt: number;
   progress: FaceJobProgress | null;
   cancelling: boolean;
+  cancelError: string | null;
 }
 
 export interface BodyJob {
   startedAt: number;
   progress: BodyJobProgress | null;
   cancelling: boolean;
+  cancelError: string | null;
 }
 
 export interface CloneJobsState {
@@ -126,7 +130,7 @@ export async function startSynthesis(text: string) {
       });
     }),
   );
-  set({ synthesis: { text, startedAt: Date.now(), chunk: null, segments: [], cancelling: false, runId: runCounter }, synthesisError: null, finishedSampleId: null });
+  set({ synthesis: { text, startedAt: Date.now(), chunk: null, segments: [], cancelling: false, cancelError: null, runId: runCounter }, synthesisError: null, finishedSampleId: null });
   try {
     const sample = await api.synthesizeVoice(text);
     if (owner !== generation) return;
@@ -143,9 +147,9 @@ export async function startSynthesis(text: string) {
 export function cancelSynthesis() {
   const job = state.synthesis;
   if (!job || job.cancelling) return;
-  set({ synthesis: { ...job, cancelling: true } });
-  void api.cancelVoice().catch(() => {
-    if (state.synthesis) set({ synthesis: { ...state.synthesis, cancelling: false } });
+  set({ synthesis: { ...job, cancelling: true, cancelError: null } });
+  void api.cancelVoice().catch((err) => {
+    if (state.synthesis) set({ synthesis: { ...state.synthesis, cancelling: false, cancelError: errorText(err) } });
   });
 }
 
@@ -166,7 +170,7 @@ export async function startFaceCreation(bytes: Uint8Array, source: "camera" | "u
       set({ face: { ...state.face, progress: p } });
     }),
   );
-  set({ face: { startedAt: Date.now(), progress: null, cancelling: false }, faceError: null, finishedFaceAt: null });
+  set({ face: { startedAt: Date.now(), progress: null, cancelling: false, cancelError: null }, faceError: null, finishedFaceAt: null });
   setBrainActivity("face", true);
   try {
     const clone = await api.createFaceClone(bytes, source);
@@ -185,9 +189,9 @@ export async function startFaceCreation(bytes: Uint8Array, source: "camera" | "u
 export function cancelFaceCreation() {
   const job = state.face;
   if (!job || job.cancelling) return;
-  set({ face: { ...job, cancelling: true } });
-  void api.cancelFace().catch(() => {
-    if (state.face) set({ face: { ...state.face, cancelling: false } });
+  set({ face: { ...job, cancelling: true, cancelError: null } });
+  void api.cancelFace().catch((err) => {
+    if (state.face) set({ face: { ...state.face, cancelling: false, cancelError: errorText(err) } });
   });
 }
 
@@ -208,7 +212,7 @@ export async function startBodyCreation(heightCm: number, weightKg: number | nul
       set({ body: { ...state.body, progress: p } });
     }),
   );
-  set({ body: { startedAt: Date.now(), progress: null, cancelling: false }, bodyError: null, finishedBodyAt: null });
+  set({ body: { startedAt: Date.now(), progress: null, cancelling: false, cancelError: null }, bodyError: null, finishedBodyAt: null });
   setBrainActivity("body", true);
   try {
     const clone = await api.createBodyClone(heightCm, weightKg);
@@ -227,9 +231,9 @@ export async function startBodyCreation(heightCm: number, weightKg: number | nul
 export function cancelBodyCreation() {
   const job = state.body;
   if (!job || job.cancelling) return;
-  set({ body: { ...job, cancelling: true } });
-  void api.cancelBody().catch(() => {
-    if (state.body) set({ body: { ...state.body, cancelling: false } });
+  set({ body: { ...job, cancelling: true, cancelError: null } });
+  void api.cancelBody().catch((err) => {
+    if (state.body) set({ body: { ...state.body, cancelling: false, cancelError: errorText(err) } });
   });
 }
 

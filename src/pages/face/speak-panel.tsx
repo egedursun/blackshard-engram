@@ -13,6 +13,7 @@ import { Text } from "@/components/ui/typography";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_TEXT_CHARS } from "../voice/synthesis-panel";
 import { useFaceSpeech } from "./use-face-speech";
+import { InlineError } from "@/components/ui/inline-error";
 
 export function SpeakPanel({
   driver,
@@ -29,7 +30,7 @@ export function SpeakPanel({
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const { speech, playingId, job, cancelling, toggle, speak, cancel } = useFaceSpeech({ driver, onSample, onError: setError, onSpoke });
+  const { speech, playingId, job, cancelling, cancelError, toggle, speak, cancel } = useFaceSpeech({ driver, onSample, onError: setError, onSpoke });
   const busy = speech !== null && speech.phase !== "play";
   const trimmed = text.trim();
 
@@ -87,6 +88,7 @@ export function SpeakPanel({
             </Button>
           </div>
         </div>
+        <InlineError message={cancelError} className="justify-end text-right" />
         {error && (
           <Alert tone="destructive" onDismiss={() => setError(null)}>
             <span className="whitespace-pre-line">{error}</span>

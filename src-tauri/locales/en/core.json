@@ -788,7 +788,8 @@
       "file_delete": "Delete a file"
     },
     "rule_too_wide": "That rule would allow everything; name what to allow, such as git status *.",
-    "rule_limit": "There can be at most {max} rules."
+    "rule_limit": "There can be at most {max} rules.",
+    "settings_unopened": "Couldn't open System Settings. Open Privacy & Security yourself."
   },
   "tasks": {
     "not_found": "This task no longer exists.",

@@ -6,7 +6,8 @@ import { toBackendError, type ToolInfo, type ToolServer } from "@/lib/api";
 import { serverName, type ToolsState } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { openSafe, WEB_ONLY } from "@/components/chat/links";
+import { WEB_ONLY } from "@/components/chat/links";
+import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 import { ErrorNote, Monogram } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
 import { ScreenAccess, SystemSettings } from "@/components/chat/tools/computer-settings";
@@ -108,6 +109,7 @@ export function ServerCard({ server, tools, onEdit }: { server: ToolServer; tool
     };
   }, []);
   const L = t.chat.tools;
+  const link = useOpenLink();
   const meta = server.builtin ? builtinMeta(server.id) : null;
   const name = serverName(server);
   const Icon = meta?.icon ?? Plug;
@@ -223,9 +225,12 @@ export function ServerCard({ server, tools, onEdit }: { server: ToolServer; tool
           <Loader2 className="size-3.5 shrink-0 animate-spin text-brand-cyan" />
           <span className="min-w-0 flex-1 text-[12.5px] text-foreground/90">{t.chat.connections.waitingBrowser}</span>
           {loginUrl && (
-            <Button variant="outline" size="sm" onClick={() => openSafe(loginUrl, WEB_ONLY)}>
+            <>
+            <LinkFailed show={link.failed !== null} />
+            <Button variant="outline" size="sm" onClick={() => link.open(loginUrl, WEB_ONLY)}>
               <ExternalLink /> {t.chat.connections.openPage}
             </Button>
+            </>
           )}
           <Button variant="ghost" size="sm" onClick={() => void run("cancel", () => tools.cancelLogin(server.id))} disabled={busy === "cancel"}>
             <X /> {t.common.cancel}

@@ -10,6 +10,7 @@ import { errorMessage } from "@/components/clone/errors";
 import { PhotoGuide } from "@/components/face-photo-checks";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/typography";
 import { PhotoSlot } from "./photo-slot";
@@ -32,7 +33,7 @@ function stageLabel(stage: string): string {
   return (t.body.stages as Record<string, string>)[stage] ?? t.body.stageFallback;
 }
 
-function CreationProgress({ job, startedAt, cancelling, onCancel }: { job: BodyJobProgress | null; startedAt: number; cancelling: boolean; onCancel: () => void }) {
+function CreationProgress({ job, startedAt, cancelling, cancelError, onCancel }: { job: BodyJobProgress | null; startedAt: number; cancelling: boolean; cancelError: string | null; onCancel: () => void }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 500);
@@ -55,6 +56,7 @@ function CreationProgress({ job, startedAt, cancelling, onCancel }: { job: BodyJ
           </Button>
         </div>
       </div>
+      <InlineError message={cancelError} className="justify-end text-right" />
       <div className="h-1.5 overflow-hidden rounded-full bg-foreground/[0.07]">
         <div className="h-full rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan transition-[width] duration-500" style={{ width: `${Math.max(3, percent)}%` }} />
       </div>
@@ -140,7 +142,7 @@ export function CreatePanel({
   const canCreate = ready && filled === 8 && parsed.heightOk && parsed.weightOk && saving.size === 0;
   const g = t.body.guide;
 
-  if (job) return <CreationProgress job={job.progress} startedAt={job.startedAt} cancelling={job.cancelling} onCancel={cancelBodyCreation} />;
+  if (job) return <CreationProgress job={job.progress} startedAt={job.startedAt} cancelling={job.cancelling} cancelError={job.cancelError} onCancel={cancelBodyCreation} />;
 
   return (
     <div className="space-y-6">

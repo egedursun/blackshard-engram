@@ -46,6 +46,8 @@ import { useSpeech } from "./chat/use-speech";
 import { useStickToBottom } from "./chat/use-stick-to-bottom";
 import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
 import { takeSettingsRequest } from "@/lib/settings-request";
+import { useAction } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 export function ChatPage({
   profileId,
@@ -90,16 +92,13 @@ export function ChatPage({
     if (m.status === "done" && voiceClone && settingsRef.current?.autoSpeak && hasSpokenText(m)) void speak(m);
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .modelStatus()
-      .then((m) => !cancelled && setCanRecord(m.ready))
-      .catch(() => !cancelled && setCanRecord(false));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const recordCheck = useAction();
+  const { run: runRecordCheck } = recordCheck;
+  const checkRecord = useCallback(() => {
+    void runRecordCheck(() => api.modelStatus().then((m) => setCanRecord(m.ready)));
+  }, [runRecordCheck]);
+
+  useEffect(() => checkRecord(), [checkRecord]);
 
   useEffect(() => stopSpeech(), [chat.activeId, stopSpeech]);
 
@@ -123,9 +122,9 @@ export function ChatPage({
       api
         .chatRewindPreview(m.id)
         .then((preview) => (preview.files.length > 0 ? setRetryAsk({ message: m, files: preview.files }) : void retry(m, true)))
-        .catch(() => void retry(m, true));
+        .catch(fail);
     },
-    [retry, stopSpeech],
+    [retry, fail, stopSpeech],
   );
 
   const askRewind = useCallback(
@@ -382,11 +381,24 @@ export function ChatPage({
                   tasks={background.tasks}
                   helpers={background.helpers}
                   jobs={background.jobs}
-                  onTaskStatus={(task, status) => void api.taskSetStatus(task.id, status).then(background.reloadTasks).catch(fail)}
+                  onTaskStatus={(task, status) => api.taskSetStatus(task.id, status).then(background.reloadTasks)}
+                  onError={fail}
+                  error={background.error}
+                  onRetry={background.reload}
                   onOpenHelper={setHelperTarget}
                   onOpenJob={setJobTarget}
                   onOpenTasks={onOpenTasks}
                   yielding={questions.pending.length > 0 || approvals.pending.length > 0}
+                />
+                <InlineError
+                  message={approvals.error ?? questions.error ?? connections.apis.loadError ?? engrave.loadError}
+                  onRetry={() => {
+                    approvals.reload();
+                    questions.reload();
+                    connections.apis.reload();
+                    void engrave.refresh();
+                  }}
+                  className="px-1"
                 />
                 {questions.pending[0] && <QuestionBar question={questions.pending[0]} waiting={questions.pending.length} name={name} onAnswer={questions.answer} />}
                 {approvals.pending[0] && <ApprovalBar approval={approvals.pending[0]} waiting={approvals.pending.length} name={name} onDecide={approvals.decide} />}
@@ -421,6 +433,8 @@ export function ChatPage({
                   disabled={disabledReason !== null}
                   disabledReason={disabledReason}
                   canRecord={canRecord}
+                  recordCheckFailed={recordCheck.error !== null}
+                  onRecordCheck={checkRecord}
                   onSend={chat.send}
                   onStop={chat.stop}
                   ensureSession={chat.ensureSession}

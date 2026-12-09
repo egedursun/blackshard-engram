@@ -20,6 +20,7 @@ import { Text } from "@/components/ui/typography";
 import { CreatePanel, type Measures } from "./body/create-panel";
 import { poseFigure } from "./body/photo-slot";
 import { BodyInstallCard } from "./body/install-card";
+import { errorText } from "@/lib/use-action";
 
 interface Props {
   profileId: string;
@@ -191,7 +192,7 @@ export function BodyPage({ profileId, status, install, clone, onCloneChange }: P
                   setError(null);
                   clearBodyError();
                   setEditing(false);
-                  void api.getBodyClone().then(onCloneChange).catch(() => undefined);
+                  void api.getBodyClone().then(onCloneChange).catch((err) => setError(errorText(err)));
                 }}
               >
                 <X /> {t.body.section.cancel}

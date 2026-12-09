@@ -149,6 +149,7 @@ export const automation = {
     at: "Gün ve saat",
     cronPlaceholder: "0 9 * * 1-5",
     schedule: {
+      previewFailed: "Önizleme alınamadı.",
       modes: { easy: "Kolay", expr: "Cron ifadesi" },
       modeLabel: "Düzeni nasıl gireceksin",
       every: "Sıklık",

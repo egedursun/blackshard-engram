@@ -49,7 +49,7 @@ export function useInstallTask<S, P extends { downloadedBytes: number; totalByte
     void opts.current
       .fetchStatus()
       .then((next) => opts.current.onStatus(next))
-      .catch(() => undefined);
+      .catch((err) => setError(toBackendError(err).message));
   }, []);
 
   const isRunning = status !== null && options.running(status);

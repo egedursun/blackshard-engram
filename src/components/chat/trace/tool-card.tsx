@@ -7,7 +7,8 @@ import { formatInteger, formatMemoryDate } from "@/lib/format";
 import type { ToolLabel } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
 import { PhotoImage } from "@/components/photo-image";
-import { openSafe, WEB_ONLY } from "@/components/chat/links";
+import { WEB_ONLY } from "@/components/chat/links";
+import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 import { describe, kindLabel, tone, toolFailure, type ToolDetails } from "@/components/chat/trace/tool-describe";
 import { hasWork, WorkDetails } from "@/components/chat/trace/work-details";
 import { agentHits, fetched, host, imageHits, inputQueries, parseJson, passages, photoHits, readableUrl, searchHits, webHits } from "@/components/chat/trace/tool-results";
@@ -62,6 +63,7 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
   const { icon, title } = describe(block, parsed, label);
   const failure = block.status === "error" ? toolFailure(block.name, block.result) : null;
   const L = t.chat.toolCard;
+  const link = useOpenLink();
   const work = hasWork(block);
   const hasDetails = block.status !== "running" && (work || queries.length > 0 || hits.length > 0 || photoList.length > 0 || web.length > 0 || page !== null || found.length > 0 || recalled.length > 0 || images.length > 0 || block.status === "error");
 
@@ -154,7 +156,7 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
             <ul className="space-y-2">
               {web.slice(0, 10).map((r) => (
                 <li key={r.url}>
-                  <button type="button" onClick={() => openSafe(r.url, WEB_ONLY)} className="group block w-full cursor-pointer rounded-lg bg-background/40 px-2.5 py-2 text-left ring-1 ring-inset ring-border/50 outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring">
+                  <button type="button" onClick={() => link.open(r.url, WEB_ONLY)} className="group block w-full cursor-pointer rounded-lg bg-background/40 px-2.5 py-2 text-left ring-1 ring-inset ring-border/50 outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                       <span className="truncate">{host(r.url)}</span>
                       {r.date && <span className="shrink-0 tabular-nums">· {r.date.slice(0, 10)}</span>}
@@ -162,17 +164,19 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
                     </span>
                     <span className="mt-0.5 line-clamp-1 block text-[12.5px] font-medium text-foreground/90">{r.title || r.url}</span>
                     {r.snippet && <span className="mt-0.5 line-clamp-2 block text-[12px] leading-5 text-foreground/70">{r.snippet}</span>}
+                    <LinkFailed show={link.failed === r.url} className="mt-0.5 block" />
                   </button>
                 </li>
               ))}
             </ul>
           )}
           {page && (
-            <button type="button" onClick={() => openSafe(page.url, WEB_ONLY)} className="group flex w-full cursor-pointer items-center gap-2.5 rounded-lg bg-background/40 px-2.5 py-2 text-left ring-1 ring-inset ring-border/50 outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring">
+            <button type="button" onClick={() => link.open(page.url, WEB_ONLY)} className="group flex w-full cursor-pointer items-center gap-2.5 rounded-lg bg-background/40 px-2.5 py-2 text-left ring-1 ring-inset ring-border/50 outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring">
               <Globe className="size-4 shrink-0 text-brand-cyan" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[12.5px] font-medium text-foreground/90">{page.title ?? host(page.url)}</span>
                 <span className="block truncate font-mono text-[11px] text-muted-foreground">{readableUrl(page.url)}</span>
+                <LinkFailed show={link.failed === page.url} className="block" />
               </span>
               {page.total !== null && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{L.chars(page.total)}</span>}
               <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />

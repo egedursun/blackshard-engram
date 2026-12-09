@@ -35,7 +35,16 @@ export function SignInDialog({ profile, onClose, onSignedIn }: { profile: Profil
   async function close() {
     if (busy) return;
     if (signedIn.current && step === "renew") {
-      await api.signOut().catch(() => undefined);
+      setBusy(true);
+      setError(null);
+      try {
+        await api.signOut();
+      } catch (err) {
+        setError(toBackendError(err).message);
+        setBusy(false);
+        return;
+      }
+      setBusy(false);
     }
     signedIn.current = null;
     onClose();

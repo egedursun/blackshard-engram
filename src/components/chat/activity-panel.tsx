@@ -10,6 +10,8 @@ import { HelperStatusIcon, helperKey, helperLine } from "@/components/chat/agent
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmStop, type Pending } from "@/components/chat/confirm-stop";
+import { InlineError } from "@/components/ui/inline-error";
+import { useAction } from "@/lib/use-action";
 
 const RECENT_MS = 10 * 60_000;
 
@@ -34,30 +36,39 @@ export function useBackground(sessionId: string | null) {
   const [tasks, setTasks] = useState<AgentTask[]>([]);
   const session = useRef(sessionId);
   session.current = sessionId;
+  const load = useAction();
+  const { run, clear } = load;
+
+  const fetchTasks = useCallback(async (sid: string) => {
+    const list = await api.tasks();
+    if (session.current === sid) setTasks(list.filter((x) => x.sessionId === sid));
+  }, []);
 
   const loadTasks = useCallback(() => {
     const sid = session.current;
     if (!sid) return setTasks([]);
-    api
-      .tasks()
-      .then((list) => session.current === sid && setTasks(list.filter((x) => x.sessionId === sid)))
-      .catch(() => undefined);
-  }, []);
+    void run(() => fetchTasks(sid));
+  }, [run, fetchTasks]);
+
+  const reload = useCallback(() => {
+    const sid = session.current;
+    if (!sid) return;
+    void run(() =>
+      Promise.all([
+        api.helpersList(sid).then((list) => session.current === sid && setHelpers(list)),
+        api.shellJobs(sid).then((list) => session.current === sid && setJobs(list)),
+        fetchTasks(sid),
+      ]),
+    );
+  }, [run, fetchTasks]);
 
   useEffect(() => {
     setHelpers([]);
     setJobs([]);
     setTasks([]);
+    clear();
     if (!sessionId) return;
-    api
-      .helpersList(sessionId)
-      .then((list) => session.current === sessionId && setHelpers(list))
-      .catch(() => undefined);
-    api
-      .shellJobs(sessionId)
-      .then((list) => session.current === sessionId && setJobs(list))
-      .catch(() => undefined);
-    loadTasks();
+    reload();
     return subscribeAll([
       () =>
         api.onAgentProgress((p) => {
@@ -71,9 +82,9 @@ export function useBackground(sessionId: string | null) {
         }),
       () => api.onTasksChanged(loadTasks),
     ]);
-  }, [sessionId, loadTasks]);
+  }, [sessionId, loadTasks, reload, clear]);
 
-  return { helpers, jobs, tasks, reloadTasks: loadTasks };
+  return { helpers, jobs, tasks, reloadTasks: loadTasks, error: load.error, reload };
 }
 
 const TASK_ICON: Record<TaskStatus, typeof Check> = { open: CircleDashed, in_progress: Loader2, done: Check, cancelled: X };
@@ -169,7 +180,7 @@ export function JobDialog({ job, onClose }: { job: ShellJob | null; onClose: () 
               <DialogDescription className="mt-0.5 truncate text-[12px] tabular-nums">{current ? `${jobLine(current, now)} · ${current.cwd}` : ""}</DialogDescription>
             </div>
             {current?.status === "running" && (
-              <Button size="sm" variant="outline" onClick={() => setPending({ kind: "job", name: current.command.split("\n")[0], run: () => void api.shellJobStop(current.id).catch(() => undefined) })}>
+              <Button size="sm" variant="outline" onClick={() => setPending({ kind: "job", name: current.command.split("\n")[0], run: () => api.shellJobStop(current.id) })}>
                 <CircleStop /> {L.stop}
               </Button>
             )}
@@ -193,12 +204,18 @@ export function ActivityPanel({
   onOpenJob,
   onOpenTasks,
   yielding = false,
+  error,
+  onRetry,
+  onError,
 }: {
   yielding?: boolean;
   tasks: AgentTask[];
   helpers: HelperView[];
   jobs: ShellJob[];
-  onTaskStatus: (task: AgentTask, status: TaskStatus) => void;
+  error: string | null;
+  onRetry: () => void;
+  onError: (err: unknown) => void;
+  onTaskStatus: (task: AgentTask, status: TaskStatus) => Promise<void>;
   onOpenHelper: (target: { runId: string; index: number }) => void;
   onOpenJob: (job: ShellJob) => void;
   onOpenTasks: () => void;
@@ -235,7 +252,7 @@ export function ActivityPanel({
     if (yielding) setOpen(false);
   }, [yielding]);
 
-  if (tasks.length === 0 && shownHelpers.length === 0 && shownJobs.length === 0) return null;
+  if (tasks.length === 0 && shownHelpers.length === 0 && shownJobs.length === 0) return <InlineError message={error} onRetry={onRetry} className="px-1" />;
 
   return (
     <div className="overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
@@ -255,6 +272,7 @@ export function ActivityPanel({
         {!open && tasks.length > 0 && openTasks > 0 && <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{sortedTasks.find((x) => x.status === "in_progress" || x.status === "open")?.title}</span>}
         <ChevronDown className={cn("ml-auto size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
+      <InlineError message={error} onRetry={onRetry} className="border-t border-border/50 px-3.5 py-1.5" />
       {open && (
         <div className="max-h-[min(260px,30vh)] space-y-3 overflow-y-auto border-t border-border/50 px-2 py-2.5 scrollbar-thin">
           {sortedTasks.length > 0 && (
@@ -267,7 +285,7 @@ export function ActivityPanel({
               </div>
               <ul>
                 {sortedTasks.map((task) => (
-                  <TaskLine key={task.id} task={task} onStatus={(status) => onTaskStatus(task, status)} onCancel={() => setPending({ kind: "task", name: task.title, run: () => onTaskStatus(task, "cancelled") })} />
+                  <TaskLine key={task.id} task={task} onStatus={(status) => void onTaskStatus(task, status).catch(onError)} onCancel={() => setPending({ kind: "task", name: task.title, run: () => onTaskStatus(task, "cancelled") })} />
                 ))}
               </ul>
             </section>
@@ -286,7 +304,7 @@ export function ActivityPanel({
                       </span>
                     </button>
                     {h.status === "running" && (
-                      <button type="button" aria-label={L.stop} title={L.stop} onClick={() => setPending({ kind: "helper", name: h.title, run: () => void api.helperStop(h.runId, h.index).catch(() => undefined) })} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                      <button type="button" aria-label={L.stop} title={L.stop} onClick={() => setPending({ kind: "helper", name: h.title, run: () => api.helperStop(h.runId, h.index) })} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
                         <CircleStop className="size-3.5" />
                       </button>
                     )}
@@ -302,7 +320,7 @@ export function ActivityPanel({
                       </span>
                     </button>
                     {job.status === "running" && (
-                      <button type="button" aria-label={L.stop} title={L.stop} onClick={() => setPending({ kind: "job", name: job.command.split("\n")[0], run: () => void api.shellJobStop(job.id).catch(() => undefined) })} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                      <button type="button" aria-label={L.stop} title={L.stop} onClick={() => setPending({ kind: "job", name: job.command.split("\n")[0], run: () => api.shellJobStop(job.id) })} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
                         <CircleStop className="size-3.5" />
                       </button>
                     )}

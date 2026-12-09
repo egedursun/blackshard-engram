@@ -12,6 +12,9 @@ export function engravePercent(status: EngraveStatus): number {
 export function useEngrave({ onError }: { onError?: (message: string) => void } = {}) {
   const [status, setStatus] = useState<EngraveStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const failures = useRef(0);
+  const loaded = useRef(false);
   const errorRef = useRef(onError);
   errorRef.current = onError;
   const alive = useRef(true);
@@ -19,9 +22,15 @@ export function useEngrave({ onError }: { onError?: (message: string) => void } 
   const refresh = useCallback(async () => {
     try {
       const next = await api.engraveStatus();
-      if (alive.current) setStatus(next);
-    } catch {
-      return;
+      failures.current = 0;
+      loaded.current = true;
+      if (alive.current) {
+        setStatus(next);
+        setLoadError(null);
+      }
+    } catch (err) {
+      failures.current += 1;
+      if (alive.current && (!loaded.current || failures.current > 1)) setLoadError(toBackendError(err).message);
     }
   }, []);
 
@@ -68,5 +77,5 @@ export function useEngrave({ onError }: { onError?: (message: string) => void } 
   const resume = useCallback(() => act(api.engraveResume), [act]);
   const cancel = useCallback(() => act(api.engraveCancel), [act]);
 
-  return { status, busy, start, resume, cancel, refresh };
+  return { status, busy, start, resume, cancel, refresh, loadError };
 }

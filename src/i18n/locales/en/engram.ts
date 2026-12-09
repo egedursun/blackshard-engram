@@ -26,6 +26,7 @@ export const engram: Messages["engram"] = {
   password: "Password",
   approx: (size: string) => `about ${size}`,
   measuring: "Calculating size",
+  unmeasured: "Couldn't calculate the size",
   export: {
     title: "Export engram",
     body: "Your consciousness and all of its data are written to a single encrypted .blackshard file.",

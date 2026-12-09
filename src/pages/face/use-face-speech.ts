@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import type { AvatarDriver, ExpressionTrack } from "@/components/face-avatar";
 import { createDetachedAudio } from "@/components/clone/exclusive-audio";
 import { errorMessage } from "@/components/clone/errors";
+import { errorText } from "@/lib/use-action";
 
 type SpeechPhase = null | { phase: "voice" | "face" | "play"; sampleId?: string };
 
@@ -32,6 +33,7 @@ export function useFaceSpeech({
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [job, setJob] = useState<FaceJobProgress | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
   const onSpokeRef = useRef(onSpoke);
@@ -146,9 +148,17 @@ export function useFaceSpeech({
   const cancel = useCallback(() => {
     if (!speech || speech.phase === "play") return;
     setCancelling(true);
+    setCancelError(null);
     const request = speech.phase === "voice" ? api.cancelVoice() : api.cancelFace();
-    void request.catch(() => setCancelling(false));
+    void request.catch((err) => {
+      setCancelling(false);
+      setCancelError(errorText(err));
+    });
   }, [speech]);
 
-  return { speech, playingId, job, cancelling, toggle, speak, cancel };
+  useEffect(() => {
+    if (!speech) setCancelError(null);
+  }, [speech]);
+
+  return { speech, playingId, job, cancelling, cancelError, toggle, speak, cancel };
 }

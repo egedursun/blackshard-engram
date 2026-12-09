@@ -34,6 +34,7 @@ export const shell: Messages["shell"] = {
     failed: "A background task didn't finish; open the page for details",
   },
   account: "Account",
+  partialFailed: (detail: string) => `Some of the data on this page couldn't be loaded: ${detail}`,
   loadFailedTitle: "Couldn't load your data",
   loadFailed: "Your data couldn't be loaded.",
   crash: {

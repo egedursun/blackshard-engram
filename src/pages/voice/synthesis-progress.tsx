@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 
 import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
+import { InlineError } from "@/components/ui/inline-error";
 import { Text } from "@/components/ui/typography";
 
 export const CHUNK_CHARS = 240;
@@ -33,12 +34,14 @@ export function SynthesisProgress({
   chars,
   chunk,
   cancelling,
+  cancelError,
   onCancel,
 }: {
   startedAt: number;
   chars: number;
   chunk: ChunkProgress | null;
   cancelling: boolean;
+  cancelError: string | null;
   onCancel: () => void;
 }) {
   const [now, setNow] = useState(Date.now);
@@ -74,6 +77,7 @@ export function SynthesisProgress({
           </Button>
         </div>
       </div>
+      <InlineError message={cancelError} className="justify-end text-right" />
       <div className="h-1.5 overflow-hidden rounded-full bg-foreground/[0.07]">
         <div className="h-full rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan transition-[width] duration-300" style={{ width: `${percent}%` }} />
       </div>

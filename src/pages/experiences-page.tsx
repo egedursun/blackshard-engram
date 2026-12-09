@@ -5,7 +5,7 @@ import { api, toBackendError, type Experience, type ModelStatus, type Photo, typ
 import type { ModelDownload } from "@/lib/use-model-download";
 import { DownloadBanner } from "@/components/download-banner";
 import { closeImport, leaveImport, openFiles, openPaste, showImport, takeImported, useExperienceImport, type ImportSession } from "@/lib/experience-import";
-import { durationLabel, experienceMonth, experienceShortDate, experienceWeekday, speakerName, todayIso, useExperiences } from "@/lib/experiences";
+import { durationLabel, experienceMonth, experienceShortDate, experienceWeekday, resumeExperiences, speakerName, todayIso, useExperiences, useResumeError } from "@/lib/experiences";
 import { formatInteger } from "@/lib/format";
 import { locale, t } from "@/i18n";
 import { usePersistentState } from "@/lib/use-persistent-state";
@@ -24,6 +24,7 @@ import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { useMedia } from "@/lib/media-context";
+import { InlineError } from "@/components/ui/inline-error";
 
 
 type SortKey = "newest" | "oldest" | "added" | "longest";
@@ -100,6 +101,8 @@ interface Props {
 
 export function ExperiencesPage({ profile, model, modelDownload, photos, initialId, onPhotoAdded, onPhotoUpdated, onPhotoRemoved }: Props) {
   const state = useExperiences();
+  const [searchFailed, setSearchFailed] = useState(false);
+  const resumeError = useResumeError();
   const mediaStore = useMedia();
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const items = useMemo(() => (state.items ?? []).filter((e) => !removed.has(e.id)), [state.items, removed]);
@@ -131,16 +134,21 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
 
   useEffect(() => {
     const q = query.trim();
+    setSearchFailed(false);
     if (q.length < 2) {
       setTextHits(null);
       return;
     }
     let alive = true;
     const timer = window.setTimeout(() => {
-      api
-        .experienceSearch(q)
-        .then((ids) => alive && setTextHits({ query: q, ids: new Set(ids) }))
-        .catch(() => alive && setTextHits(null));
+      api.experienceSearch(q).then(
+        (ids) => alive && setTextHits({ query: q, ids: new Set(ids) }),
+        () => {
+          if (!alive) return;
+          setTextHits(null);
+          setSearchFailed(true);
+        },
+      );
     }, 220);
     return () => {
       alive = false;
@@ -299,7 +307,12 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
                 </>
               ),
             }}
-            status={!loaded ? t.common.loading : filtersActive ? t.experiences.page.countFiltered(filtered.length, items.length) : t.experiences.page.count(items.length)}
+            status={
+              <>
+                {!loaded ? t.common.loading : filtersActive ? t.experiences.page.countFiltered(filtered.length, items.length) : t.experiences.page.count(items.length)}
+                {searchFailed && <span className="text-destructive"> · {t.experiences.page.searchFailed}</span>}
+              </>
+            }
             onClear={filtersActive ? () => setView({ ...DEFAULT_VIEW, sort: view.sort }) : null}
           />
 
@@ -351,6 +364,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
             />
           )}
           {loaded && state.error && <p className="shrink-0 text-[12px] leading-4 text-destructive">{state.error}</p>}
+          <InlineError message={resumeError && t.experiences.page.resumeFailed(resumeError)} onRetry={resumeExperiences} className="shrink-0" />
           {loaded && summary && <p className="shrink-0 border-t border-border/60 pt-3 text-[11.5px] text-muted-foreground tabular-nums [@media(max-height:760px)]:hidden">{summary}</p>}
         </>
       }

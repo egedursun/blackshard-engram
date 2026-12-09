@@ -1,6 +1,7 @@
 import { plural } from "@/i18n/runtime";
 
 export const chat = {
+  linkFailed: "Bağlantı açılamadı",
   percent: (n: number) => `%${n}`,
   page: {
     title: "Sohbet",
@@ -107,6 +108,7 @@ export const chat = {
     placeholder: "Bir şey sor ya da anlat…",
     newLineHint: "Göndermek için Enter · yeni satır için Shift+Enter",
     record: "Sesli mesaj kaydet",
+    recordCheckFailed: "Konuşma tanıma modelinin durumu alınamadı. Yeniden denemek için tıkla.",
     stop: "Yanıtı durdur",
     send: "Gönder",
   },

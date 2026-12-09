@@ -8,6 +8,9 @@ import { resetExperienceImport } from "@/lib/experience-import";
 import { I18nRoot, setLanguage, t, useLanguage } from "@/i18n";
 import { ProfilesScreen } from "@/screens/ProfilesScreen";
 import { ErrorBoundary } from "@/shell/error-boundary";
+import { syncUiLanguage } from "@/lib/ui-language-sync";
+import { errorText } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 const AppShell = lazy(() => import("@/shell/app-shell").then((m) => ({ default: m.AppShell })));
 
@@ -32,7 +35,7 @@ export default function App() {
 function LanguageSync() {
   const lang = useLanguage();
   useEffect(() => {
-    void api.setUiLanguage(lang).catch(() => undefined);
+    syncUiLanguage(lang);
   }, [lang]);
   return null;
 }
@@ -73,23 +76,27 @@ function Screens() {
     };
   }, []);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     if (lastProfile) return;
     let alive = true;
-    api
-      .activeProfile()
-      .catch(() => null)
-      .then((active) => {
+    setLoadError(null);
+    api.activeProfile().then(
+      (active) => {
         if (!alive) return;
         setProfile(active);
         setReady(true);
-      });
+      },
+      (err) => alive && setLoadError(errorText(err)),
+    );
     return () => {
       alive = false;
     };
-  }, []);
+  }, [attempt]);
 
-  if (!ready) return <Splash />;
+  if (!ready) return <Splash error={loadError} onRetry={() => setAttempt((n) => n + 1)} />;
 
   if (!profile) {
     return <ProfilesScreen onSignedIn={setProfile} />;
@@ -102,7 +109,14 @@ function Screens() {
   );
 }
 
-function Splash() {
+function Splash({ error = null, onRetry }: { error?: string | null; onRetry?: () => void }) {
+  if (error) {
+    return (
+      <div className="grid h-full place-items-center px-6">
+        <InlineError message={error} onRetry={onRetry} className="max-w-md justify-center text-center text-[13.5px]" />
+      </div>
+    );
+  }
   return (
     <div role="status" className="grid h-full place-items-center">
       <Loader2 className="size-6 animate-spin text-brand-cyan" aria-hidden="true" />

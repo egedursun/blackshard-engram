@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -26,10 +26,17 @@ export function IconButton({ label, onClick, children, active, disabled, tone }:
 }
 
 export function CopyButton({ text }: { text: string }) {
-  const [copied, copy] = useCopy();
+  const [copied, copy, failed] = useCopy();
   return (
-    <IconButton label={copied ? t.common.copied : t.common.copy} onClick={() => copy(text)}>
-      {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-    </IconButton>
+    <>
+      <IconButton label={failed ? t.common.copyFailed : copied ? t.common.copied : t.common.copy} onClick={() => copy(text)}>
+        {failed ? <X className="size-3.5 text-destructive" /> : copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+      </IconButton>
+      {failed && (
+        <span role="alert" className="text-[11.5px] text-destructive">
+          {t.common.copyFailed}
+        </span>
+      )}
+    </>
   );
 }

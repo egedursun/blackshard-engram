@@ -7,6 +7,8 @@ import { formatInteger, formatRelative } from "@/lib/format";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { itemIcon, kindName, personName } from "@/pages/archive/archive-card";
+import { useAction } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
@@ -25,16 +27,11 @@ export function ArchiveCard({ onOpen, onOpenItem }: { onOpen: () => void; onOpen
   const [sent, setSent] = useState<ArchivePage | null>(null);
   const [made, setMade] = useState<ArchivePage | null>(null);
 
+  const load = useAction();
+  const { run } = load;
   const refresh = useCallback(() => {
-    api
-      .archiveList({ ...QUERY, side: "sent" })
-      .then(setSent)
-      .catch(() => undefined);
-    api
-      .archiveList({ ...QUERY, side: "made" })
-      .then(setMade)
-      .catch(() => undefined);
-  }, []);
+    void run(() => Promise.all([api.archiveList({ ...QUERY, side: "sent" }).then(setSent), api.archiveList({ ...QUERY, side: "made" }).then(setMade)]));
+  }, [run]);
 
   useEffect(() => {
     refresh();
@@ -71,6 +68,7 @@ export function ArchiveCard({ onOpen, onOpenItem }: { onOpen: () => void; onOpen
         </button>
       }
     >
+      <InlineError message={load.error} onRetry={refresh} className={counts ? "mb-3" : undefined} />
       {counts && (
         <div className="space-y-4">
           <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">

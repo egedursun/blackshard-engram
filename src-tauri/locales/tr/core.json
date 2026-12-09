@@ -788,7 +788,8 @@
       "file_delete": "Dosya silme"
     },
     "rule_too_wide": "Bu kural her şeye izin verir; neye izin verileceğini yaz, örneğin git status *.",
-    "rule_limit": "En fazla {max} kural olabilir."
+    "rule_limit": "En fazla {max} kural olabilir.",
+    "settings_unopened": "Sistem Ayarları açılamadı. Gizlilik ve Güvenlik bölümünü elle aç."
   },
   "tasks": {
     "not_found": "Bu görev artık yok.",

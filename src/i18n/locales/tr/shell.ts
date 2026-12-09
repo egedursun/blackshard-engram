@@ -32,6 +32,7 @@ export const shell = {
     failed: "Arka plandaki iş tamamlanamadı; ayrıntılar için sayfayı aç",
   },
   account: "Hesap",
+  partialFailed: (detail: string) => `Bu sayfadaki verilerin bir kısmı yüklenemedi: ${detail}`,
   loadFailedTitle: "Veriler yüklenemedi",
   loadFailed: "Veriler yüklenemedi.",
   crash: {

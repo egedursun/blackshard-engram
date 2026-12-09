@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -21,9 +21,9 @@ function shortSecret(secret: string): string {
 }
 
 export function Endpoint({ url, method = "POST", pendingLabel }: { url: string; method?: string; pendingLabel?: string }) {
-  const [copied, copy] = useCopy();
+  const [copied, copy, failed] = useCopy();
   const p = parts(url);
-  const label = copied ? t.common.copied : t.common.copy;
+  const label = failed ? t.common.copyFailed : copied ? t.common.copied : t.common.copy;
   return (
     <div className="flex min-w-0 items-center gap-2.5 rounded-lg bg-background/60 py-1.5 pr-1.5 pl-2 ring-1 ring-inset ring-border/70">
       <span className="shrink-0 rounded-md bg-brand-cyan/12 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tracking-wide text-brand-cyan ring-1 ring-inset ring-brand-cyan/30">{method}</span>
@@ -39,6 +39,11 @@ export function Endpoint({ url, method = "POST", pendingLabel }: { url: string; 
           url
         )}
       </code>
+      {failed && (
+        <span role="alert" className="shrink-0 text-[11.5px] text-destructive">
+          {t.common.copyFailed}
+        </span>
+      )}
       {!pendingLabel && (
         <button
           type="button"
@@ -47,7 +52,7 @@ export function Endpoint({ url, method = "POST", pendingLabel }: { url: string; 
           title={label}
           className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+          {failed ? <X className="size-3.5 text-destructive" /> : copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
         </button>
       )}
     </div>

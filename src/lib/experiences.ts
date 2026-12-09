@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { api, toBackendError, type Experience, type ExperienceProgress, type ExperienceSpeaker } from "@/lib/api";
 import { locale, t } from "@/i18n";
@@ -9,6 +9,32 @@ const weekday = () => new Intl.DateTimeFormat(locale(), { weekday: "long" });
 const monthTitle = () => new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric" });
 
 export { todayIso } from "@/lib/format";
+
+let resumeError: string | null = null;
+const resumeListeners = new Set<() => void>();
+
+function setResumeError(next: string | null) {
+  resumeError = next;
+  resumeListeners.forEach((fn) => fn());
+}
+
+export function resumeExperiences() {
+  api.experienceResume().then(
+    () => setResumeError(null),
+    (err) => setResumeError(toBackendError(err).message),
+  );
+}
+
+export function useResumeError(): string | null {
+  return useSyncExternalStore(
+    (cb) => {
+      resumeListeners.add(cb);
+      return () => resumeListeners.delete(cb);
+    },
+    () => resumeError,
+    () => resumeError,
+  );
+}
 
 function parseDay(iso: string): Date {
   const [y, m, d] = iso.split("-").map(Number);
@@ -187,7 +213,7 @@ export function useExperiences(): ExperiencesState {
 
   useEffect(() => {
     void refresh();
-    void api.experienceResume().catch(() => undefined);
+    resumeExperiences();
     let timer: number | null = null;
     const schedule = () => {
       if (timer !== null) window.clearTimeout(timer);

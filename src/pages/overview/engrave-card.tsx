@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
+import { InlineError } from "@/components/ui/inline-error";
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "warning" }) {
   return (
@@ -20,7 +21,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "wa
 
 export function EngraveOverviewCard({ onOpen }: { onOpen: () => void }) {
   const L = t.overview.engrave;
-  const { status } = useEngrave();
+  const { status, loadError, refresh } = useEngrave();
   const phase = status?.phase ?? null;
   const stale = phase === "done" && Boolean(status?.stale);
   const description = !status ? "" : phase === "running" ? L.running : phase === "paused" ? L.paused : phase === "done" ? (stale ? L.stale : L.done) : L.idle;
@@ -37,6 +38,7 @@ export function EngraveOverviewCard({ onOpen }: { onOpen: () => void }) {
         </button>
       }
     >
+      <InlineError message={loadError} onRetry={() => void refresh()} className={cn(status && "mb-3")} />
       {status && (
         <div className="space-y-4">
           {(phase === "running" || phase === "paused") && (

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AudioLines, ScanFace } from "lucide-react";
 
 import { t } from "@/i18n";
@@ -10,6 +10,8 @@ import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 
 import { SectionLink } from "./section-link";
+import { useAction } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 function IconTile({ children }: { children: ReactNode }) {
   return (
@@ -95,21 +97,26 @@ export function BodyCard({ status, clone, onOpen }: { status: BodyStatus | null;
   const [photos, setPhotos] = useState(0);
   const [front, setFront] = useState<string | null>(null);
   const [frontFailed, setFrontFailed] = useState(false);
-  useEffect(() => {
-    let live = true;
-    api
-      .bodyPhotos()
-      .then((list) => {
-        if (!live) return;
+  const load = useAction();
+  const { run } = load;
+  const live = useRef(true);
+  const refresh = useCallback(() => {
+    void run(() =>
+      api.bodyPhotos().then((list) => {
+        if (!live.current) return;
         setPhotos(list.filter(Boolean).length);
         setFront(list[0] ?? null);
         setFrontFailed(false);
-      })
-      .catch(() => undefined);
+      }),
+    );
+  }, [run]);
+  useEffect(() => {
+    live.current = true;
+    refresh();
     return () => {
-      live = false;
+      live.current = false;
     };
-  }, [clone]);
+  }, [clone, refresh]);
   return (
     <Section
       title={b.title}
@@ -124,6 +131,7 @@ export function BodyCard({ status, clone, onOpen }: { status: BodyStatus | null;
             <img src="/body/body-0.svg" alt="" aria-hidden="true" className="size-full object-contain p-1" />
           )}
         </div>
+        <div className="min-w-0 space-y-1">
         <Text variant="small">
           {clone
             ? b.created(formatDateTime(clone.createdAt), formatDecimal(clone.heightCm))
@@ -133,6 +141,8 @@ export function BodyCard({ status, clone, onOpen }: { status: BodyStatus | null;
                 : b.hintReady
               : b.hintNoEngine}
         </Text>
+        <InlineError message={load.error} onRetry={refresh} />
+        </div>
       </div>
     </Section>
   );

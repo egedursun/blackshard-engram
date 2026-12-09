@@ -23,6 +23,7 @@ export const engram = {
   password: "Şifre",
   approx: (size: string) => `yaklaşık ${size}`,
   measuring: "Boyut hesaplanıyor",
+  unmeasured: "Boyut hesaplanamadı",
   export: {
     title: "Engramı dışa aktar",
     body: "Bilincin, tüm verileriyle birlikte şifreli tek bir .blackshard dosyasına yazılır.",

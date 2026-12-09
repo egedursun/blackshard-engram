@@ -7,6 +7,7 @@ import { describePhotos, describeSearch, TONE_STYLE, useDelayedFlag } from "@/li
 import { cn } from "@/lib/utils";
 import { MemoryIndexProgress } from "@/components/memory-index-progress";
 import { Button } from "@/components/ui/button";
+import { InlineError } from "@/components/ui/inline-error";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 
@@ -22,7 +23,7 @@ function Tile({ label, value, hint }: { label: string; value: number | null; hin
   );
 }
 
-export function MemoryIndexCard({ status, onRetry }: { status: SearchStatus | null; onRetry: () => void }) {
+export function MemoryIndexCard({ status, onRetry, retryError, loadError, onReload }: { status: SearchStatus | null; onRetry: () => void; retryError: string | null; loadError: string | null; onReload: () => void }) {
   const view = describeSearch(status);
   const ready = status?.phase === "ready";
   const photoView = describePhotos(status);
@@ -56,6 +57,7 @@ export function MemoryIndexCard({ status, onRetry }: { status: SearchStatus | nu
       }
     >
       <div className="space-y-4">
+        <InlineError message={loadError && t.overview.memoryIndex.statusUnavailable} onRetry={onReload} />
         {(ready || stats) && (
           <dl className="grid grid-cols-3 gap-2 xl:grid-cols-5">
             <Tile label={t.overview.memoryIndex.tiles.answers} value={stats?.answers ?? null} />
@@ -78,6 +80,7 @@ export function MemoryIndexCard({ status, onRetry }: { status: SearchStatus | nu
             <Button variant="outline" size="sm" onClick={onRetry}>
               <RotateCcw /> {t.common.retry}
             </Button>
+            <InlineError message={retryError} />
           </div>
         )}
 

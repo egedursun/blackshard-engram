@@ -15,6 +15,8 @@ import { ErrorNote } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
 import { useCopy } from "@/components/chat/use-copy";
 import { Choice, Field } from "./fields";
+import { useAction } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 const DEFAULT_PORT = 7731;
 const DAY = 86_400_000;
@@ -46,12 +48,13 @@ function slug(name: string | null): string {
 }
 
 function CopyButton({ text, className }: { text: string; className?: string }) {
-  const [copied, copy] = useCopy();
+  const [copied, copy, failed] = useCopy();
   const L = t.chat.settings.server;
+  const label = failed ? t.common.copyFailed : copied ? L.copied : L.copy;
   return (
-    <Button type="button" variant="ghost" size="sm" className={cn("h-7 shrink-0 gap-1.5 px-2 text-[12px]", className)} onClick={() => copy(text)} aria-label={copied ? L.copied : L.copy}>
-      {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-      {copied ? L.copied : L.copy}
+    <Button type="button" variant="ghost" size="sm" className={cn("h-7 shrink-0 gap-1.5 px-2 text-[12px]", failed && "text-destructive", className)} onClick={() => copy(text)} aria-label={label}>
+      {failed ? <X className="size-3.5" /> : copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+      <span role={failed ? "alert" : undefined}>{label}</span>
     </Button>
   );
 }
@@ -258,8 +261,9 @@ function LimitFields({ validity, onValidity, rate, onRate, keep, disabled, idPre
   );
 }
 
-function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; onRevoke: () => void; onSave: (limits: ServeKeyLimits) => Promise<void>; onForgetSpeaker: () => void }) {
+function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; onRevoke: () => void; onSave: (limits: ServeKeyLimits) => Promise<void>; onForgetSpeaker: () => Promise<unknown> }) {
   const L = t.chat.settings.server;
+  const forget = useAction();
   const [editing, setEditing] = useState(false);
   const [validity, setValidity] = useState<Validity | "keep">("keep");
   const [rate, setRate] = useState("");
@@ -303,12 +307,13 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; o
               <span className="inline-flex items-center gap-1 rounded-full bg-success/10 py-0.5 pr-1 pl-2 text-[11px] font-medium text-success ring-1 ring-inset ring-success/25" title={L.keySpeakerHint}>
                 <UserRound className="size-3" />
                 {L.keySpeaker(item.speaker)}
-                <button type="button" onClick={onForgetSpeaker} aria-label={L.forgetSpeaker(item.speaker)} title={L.forgetSpeaker(item.speaker)} className="grid size-4 cursor-pointer place-items-center rounded-full outline-none transition-colors hover:bg-success/20 focus-visible:ring-2 focus-visible:ring-ring">
+                <button type="button" onClick={() => void forget.run(onForgetSpeaker)} disabled={forget.busy} aria-label={L.forgetSpeaker(item.speaker)} title={L.forgetSpeaker(item.speaker)} className="grid size-4 cursor-pointer place-items-center rounded-full outline-none transition-colors hover:bg-success/20 focus-visible:ring-2 focus-visible:ring-ring">
                   <X className="size-3" />
                 </button>
               </span>
             )}
           </div>
+          <InlineError message={forget.error} />
           <p className="text-[11.5px] leading-4 text-muted-foreground">
             {L.createdAt(formatRelative(item.createdAt))} · {item.lastUsedAt ? L.lastUsed(formatRelative(item.lastUsedAt)) : L.neverUsed}
           </p>
@@ -578,7 +583,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
           ) : (
             <ul className="divide-y divide-border/60 overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
               {status.keys.map((item) => (
-                <KeyRow key={item.id} item={item} onRevoke={() => setRevoking(item)} onSave={(limits) => save(item, limits)} onForgetSpeaker={() => void serve.forgetSpeaker(item.id).catch(() => undefined)} />
+                <KeyRow key={item.id} item={item} onRevoke={() => setRevoking(item)} onSave={(limits) => save(item, limits)} onForgetSpeaker={() => serve.forgetSpeaker(item.id)} />
               ))}
             </ul>
           )}

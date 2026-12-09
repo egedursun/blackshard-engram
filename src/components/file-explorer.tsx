@@ -21,6 +21,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CodeBlock } from "@/components/code";
 import { AudioPlayer } from "@/components/media-player";
+import { useAction } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 const STEP = 400;
 const collator = new Intl.Collator(undefined, {
@@ -328,6 +330,7 @@ function Preview({
     IMAGE.includes(ext) || AUDIO.includes(ext) || VIDEO.includes(ext);
   const [text, setText] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const reveal = useAction();
 
   useEffect(() => {
     if (media) return;
@@ -402,13 +405,12 @@ function Preview({
         <Button
           size="sm"
           variant="ghost"
-          onClick={() =>
-            void api.archiveEntryReveal(id, path).catch(() => undefined)
-          }
+          onClick={() => void reveal.run(() => api.archiveEntryReveal(id, path))}
         >
           <FolderOpen /> {D.reveal}
         </Button>
       </div>
+      <InlineError message={reveal.error} className="-mt-2" />
       {body}
     </div>
   );

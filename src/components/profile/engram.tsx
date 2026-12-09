@@ -11,6 +11,8 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Section } from "@/components/ui/section";
 
 import { EngramDialogHeader, EngramTransferProgress, FieldMessage, baseName } from "./engram-shared";
+import { useAction } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 type ExportStep = { kind: "password" } | { kind: "running"; path: string } | { kind: "done"; path: string } | { kind: "failed"; message: string };
 
@@ -20,6 +22,7 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const canceller = useAction();
   const transfer = useEngramProgress("export", step.kind === "running");
   const inputRef = useRef<HTMLInputElement>(null);
   const cancelRequested = useRef(false);
@@ -78,7 +81,10 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
   async function cancel() {
     cancelRequested.current = true;
     setCancelling(true);
-    await api.engramCancel().catch(() => undefined);
+    if (!(await canceller.run(() => api.engramCancel()))) {
+      cancelRequested.current = false;
+      setCancelling(false);
+    }
   }
 
   async function reveal(path: string) {
@@ -125,7 +131,7 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
           ) : step.kind === "running" ? (
             <>
               <EngramDialogHeader icon={FileArchive} title={t.engram.export.runningTitle} description={baseName(step.path)} />
-              <EngramTransferProgress op="export" transfer={transfer} onCancel={() => void cancel()} cancelling={cancelling} />
+              <EngramTransferProgress op="export" transfer={transfer} onCancel={() => void cancel()} cancelling={cancelling} cancelError={canceller.error} />
             </>
           ) : (
             <form onSubmit={submit} className="space-y-6">
@@ -179,13 +185,12 @@ export function EngramSection({ profile }: { profile: Profile }) {
   const [estimate, setEstimate] = useState<EngramEstimate | null>(null);
   const [open, setOpen] = useState(false);
   const alive = useRef(true);
+  const measure = useAction();
+  const { run } = measure;
 
   const refresh = useCallback(() => {
-    void api
-      .engramEstimate()
-      .then((next) => alive.current && setEstimate(next))
-      .catch(() => undefined);
-  }, []);
+    void run(() => api.engramEstimate().then((next) => alive.current && setEstimate(next)));
+  }, [run]);
 
   useEffect(() => {
     alive.current = true;
@@ -204,7 +209,13 @@ export function EngramSection({ profile }: { profile: Profile }) {
           </span>
           <div className="min-w-0">
             <p className="truncate text-[14px] font-medium text-foreground">{estimate?.lastExport ? t.engram.section.lastExport(formatRelative(estimate.lastExport)) : t.engram.section.never}</p>
-            <p className="text-[12px] text-muted-foreground tabular-nums">{estimate ? t.engram.section.stats(estimate.files, formatBytes(estimate.bytes)) : t.engram.measuring}</p>
+            {estimate ? (
+              <p className="text-[12px] text-muted-foreground tabular-nums">{t.engram.section.stats(estimate.files, formatBytes(estimate.bytes))}</p>
+            ) : measure.error ? (
+              <InlineError message={t.engram.unmeasured} onRetry={refresh} />
+            ) : (
+              <p className="text-[12px] text-muted-foreground tabular-nums">{t.engram.measuring}</p>
+            )}
           </div>
         </div>
         <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="shrink-0">

@@ -6,18 +6,23 @@ import { api, type ApprovalChoice, type ToolApproval } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { HighlightedCode } from "@/components/chat/highlighted-code";
 import { Button } from "@/components/ui/button";
+import { InlineError } from "@/components/ui/inline-error";
+import { useAction } from "@/lib/use-action";
 
 const ICONS = { shell: SquareTerminal, read: FileSearch, write: FilePen, screen: MonitorSmartphone, app: AppWindow };
 
 export function useApprovals(sessionId: string | null) {
   const [all, setAll] = useState<ToolApproval[]>([]);
+  const load = useAction();
+  const { run } = load;
+
+  const reload = useCallback(() => {
+    void run(() => api.toolApprovals().then(setAll));
+  }, [run]);
 
   useEffect(() => {
     let cancelled = false;
-    api
-      .toolApprovals()
-      .then((list) => !cancelled && setAll(list))
-      .catch(() => undefined);
+    reload();
     let unlisten: (() => void) | undefined;
     api
       .onToolApproval((a) => setAll((list) => (a.status === "pending" ? [...list.filter((x) => x.id !== a.id), a] : list.filter((x) => x.id !== a.id))))
@@ -30,26 +35,31 @@ export function useApprovals(sessionId: string | null) {
       cancelled = true;
       unlisten?.();
     };
-  }, []);
+  }, [reload]);
 
   const decide = useCallback(async (id: string, choice: ApprovalChoice, pattern?: string | null) => {
+    await api.toolApprovalDecide(id, choice, pattern);
     setAll((list) => list.filter((x) => x.id !== id));
-    await api.toolApprovalDecide(id, choice, pattern).catch(() => undefined);
   }, []);
 
-  return { pending: all.filter((a) => a.sessionId === sessionId), others: all.filter((a) => a.sessionId !== sessionId), decide };
+  return { pending: all.filter((a) => a.sessionId === sessionId), others: all.filter((a) => a.sessionId !== sessionId), decide, error: load.error, reload };
 }
 
 export function ApprovalBar({ approval, waiting, name, onDecide }: { approval: ToolApproval; waiting: number; name: string; onDecide: (id: string, choice: ApprovalChoice, pattern?: string | null) => Promise<void> }) {
   const L = t.chat.approvals;
   const [busy, setBusy] = useState<ApprovalChoice | null>(null);
+  const action = useAction();
+  const { clear } = action;
   const Icon = ICONS[approval.scope];
 
-  useEffect(() => setBusy(null), [approval.id]);
+  useEffect(() => {
+    setBusy(null);
+    clear();
+  }, [approval.id, clear]);
 
   const choose = (choice: ApprovalChoice) => {
     setBusy(choice);
-    void onDecide(approval.id, choice, choice === "always" ? approval.suggestion : null);
+    void action.run(() => onDecide(approval.id, choice, choice === "always" ? approval.suggestion : null)).then((ok) => !ok && setBusy(null));
   };
 
   return (
@@ -88,6 +98,7 @@ export function ApprovalBar({ approval, waiting, name, onDecide }: { approval: T
           </p>
         )}
       </div>
+      <InlineError message={action.error} className="px-3.5 pt-2.5" />
       <div className="flex flex-wrap items-center justify-end gap-2 px-3.5 py-3">
         {approval.suggestion && (
           <Button size="sm" variant="ghost" className="mr-auto max-w-full min-w-0 text-muted-foreground" onClick={() => choose("always")} disabled={busy !== null} title={L.alwaysHint(approval.suggestion)}>

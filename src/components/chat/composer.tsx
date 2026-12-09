@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, ArrowUp, AudioLines, Check, File, FileText, Film, Loader2, Mic, Package, Paperclip, Square, X } from "lucide-react";
+import { AlertTriangle, ArrowUp, AudioLines, Check, File, FileText, Film, Loader2, Mic, MicOff, Package, Paperclip, Square, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, fileUrl, toBackendError, type ChatAttachment } from "@/lib/api";
@@ -51,6 +51,8 @@ export function Composer({
   disabled,
   disabledReason,
   canRecord,
+  recordCheckFailed = false,
+  onRecordCheck,
   onSend,
   onStop,
   ensureSession,
@@ -63,6 +65,8 @@ export function Composer({
   disabled: boolean;
   disabledReason: string | null;
   canRecord: boolean;
+  recordCheckFailed?: boolean;
+  onRecordCheck?: () => void;
   onSend: (text: string, attachments: string[]) => Promise<boolean>;
   onStop: () => void;
   ensureSession: () => Promise<string | null>;
@@ -367,6 +371,11 @@ export function Composer({
           {canRecord && !running && (
             <button type="button" onClick={() => void startRecording()} disabled={disabled || transcribing || sending} aria-label={transcribing ? L.transcribing : L.record} title={transcribing ? L.transcribing : L.record} className={iconButton}>
               {transcribing ? <Loader2 className="size-[18px] animate-spin" /> : <Mic className="size-[18px]" />}
+            </button>
+          )}
+          {!canRecord && recordCheckFailed && !running && (
+            <button type="button" onClick={onRecordCheck} aria-label={L.recordCheckFailed} title={L.recordCheckFailed} className={cn(iconButton, "text-destructive")}>
+              <MicOff className="size-[18px]" />
             </button>
           )}
           {running ? (

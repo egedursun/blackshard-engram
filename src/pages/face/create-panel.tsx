@@ -10,6 +10,7 @@ import { FaceGuide } from "@/components/face-photo-checks";
 import { FacePhotoCapture, type CapturedPhoto } from "@/components/face-photo-capture";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { InlineError } from "@/components/ui/inline-error";
 import { Text } from "@/components/ui/typography";
 import { CreateRow } from "./create-row";
 import { ProfileSource } from "./profile-source";
@@ -18,7 +19,7 @@ function stageLabel(stage: string): string {
   return (t.face.stages as Record<string, string>)[stage] ?? t.face.stageFallback;
 }
 
-function CreationProgress({ job, startedAt, cancelling, onCancel }: { job: FaceJobProgress | null; startedAt: number; cancelling: boolean; onCancel: () => void }) {
+function CreationProgress({ job, startedAt, cancelling, cancelError, onCancel }: { job: FaceJobProgress | null; startedAt: number; cancelling: boolean; cancelError: string | null; onCancel: () => void }) {
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
@@ -43,6 +44,7 @@ function CreationProgress({ job, startedAt, cancelling, onCancel }: { job: FaceJ
           </Button>
         </div>
       </div>
+      <InlineError message={cancelError} className="justify-end text-right" />
       <div className="h-1.5 overflow-hidden rounded-full bg-foreground/[0.07]">
         <div className="h-full rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan transition-[width] duration-500" style={{ width: `${Math.max(3, percent)}%` }} />
       </div>
@@ -80,7 +82,7 @@ export function CreatePanel({ ready, profileId, onOpenAccount }: { ready: boolea
     void startFaceCreation(new Uint8Array(), "profile");
   }
 
-  if (job) return <CreationProgress job={job.progress} startedAt={job.startedAt} cancelling={job.cancelling} onCancel={cancelFaceCreation} />;
+  if (job) return <CreationProgress job={job.progress} startedAt={job.startedAt} cancelling={job.cancelling} cancelError={job.cancelError} onCancel={cancelFaceCreation} />;
 
   return (
     <div className="space-y-6">

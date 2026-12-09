@@ -21,6 +21,7 @@ export const common: Messages["common"] = {
   open: "Open",
   copy: "Copy",
   copied: "Copied",
+  copyFailed: "Couldn't copy",
   unknownError: "Something went wrong.",
   language: "Language",
   languageHint: "The interface, speech recognition and the language your digital clone speaks.",

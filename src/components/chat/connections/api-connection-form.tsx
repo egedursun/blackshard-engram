@@ -7,7 +7,8 @@ import { providerLabel, type ApiConnections } from "@/lib/use-connections";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
-import { openSafe, WEB_ONLY } from "@/components/chat/links";
+import { WEB_ONLY } from "@/components/chat/links";
+import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 import { BackButton, ErrorNote, Monogram } from "@/components/chat/shared";
 
 export function useReveal<T extends HTMLElement>() {
@@ -20,6 +21,7 @@ export function useReveal<T extends HTMLElement>() {
 
 export function ConnectionForm({ provider, existing, apis, onDone, onBack }: { provider: ApiProviderInfo; existing: ApiConnection | null; apis: ApiConnections; onDone: (message: string, warning?: boolean) => void; onBack: () => void }) {
   const L = t.chat.connections;
+  const link = useOpenLink();
   const label = providerLabel(provider.kind, provider.label);
   const reveal = useReveal<HTMLFormElement>();
   const [key, setKey] = useState("");
@@ -96,9 +98,12 @@ export function ConnectionForm({ provider, existing, apis, onDone, onBack }: { p
               {needsKey ? L.apiKey : L.apiKeyOptional}
             </label>
             {provider.keyUrl && (
-              <button type="button" onClick={() => openSafe(provider.keyUrl, WEB_ONLY)} className="flex cursor-pointer items-center gap-1 rounded-sm text-[12px] text-brand-lavender outline-none hover:underline focus-visible:underline">
-                {L.getKey} <ExternalLink className="size-3" />
-              </button>
+              <span className="flex items-center gap-2">
+                <LinkFailed show={link.failed !== null} />
+                <button type="button" onClick={() => link.open(provider.keyUrl, WEB_ONLY)} className="flex cursor-pointer items-center gap-1 rounded-sm text-[12px] text-brand-lavender outline-none hover:underline focus-visible:underline">
+                  {L.getKey} <ExternalLink className="size-3" />
+                </button>
+              </span>
             )}
           </div>
           <PasswordInput id="api-key" value={key} onChange={(e) => setKey(e.target.value)} placeholder={existing?.hasKey ? L.storedKey(existing.keyHint ?? "••••") : L.pasteKey} disabled={busy || clearing} autoComplete="off" spellCheck={false} className="font-mono text-[13px]" />

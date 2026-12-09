@@ -7,6 +7,8 @@ import { formatInteger, formatRelative } from "@/lib/format";
 import { useTools } from "@/lib/use-tools";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
+import { useAction } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
@@ -23,12 +25,11 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
   const tools = useTools();
   const [stats, setStats] = useState<AgentMemoryStats | null>(null);
 
+  const load = useAction();
+  const { run } = load;
   const refresh = useCallback(() => {
-    api
-      .agentMemoryStats()
-      .then(setStats)
-      .catch(() => undefined);
-  }, []);
+    void run(() => api.agentMemoryStats().then(setStats));
+  }, [run]);
 
   useEffect(() => {
     refresh();
@@ -52,6 +53,7 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
         </button>
       }
     >
+      <InlineError message={load.error} onRetry={refresh} className={stats ? "mb-3" : undefined} />
       {stats && (
         <div className="space-y-4">
           <dl className="grid grid-cols-3 gap-2 sm:grid-cols-5">

@@ -38,7 +38,7 @@ import { MemoryIndexIndicator } from "@/components/memory-index-indicator";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AccountPage } from "@/pages/account-page";
-import { experienceLabel } from "@/lib/experiences";
+import { experienceLabel, resumeExperiences } from "@/lib/experiences";
 import { PAGE_CONTAINER } from "@/components/layout/page";
 import { ALL_QUESTIONS } from "@/lib/questions";
 import { BrainProvider } from "@/brain/brain-provider";
@@ -59,11 +59,24 @@ import type { PeopleTab } from "@/pages/people-page";
 import { notifyPeopleChanged, onPeopleChanged } from "@/lib/people";
 import { MediaProvider, type MediaStore } from "@/lib/media-context";
 import { openGalleryTab } from "@/pages/gallery/gallery-view";
+import { errorText } from "@/lib/use-action";
+import { InlineError } from "@/components/ui/inline-error";
 
 export type PageKey = "overview" | "chat" | "automation" | "archive" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "account" | "about";
 
 const PAGE_KEYS: PageKey[] = ["overview", "chat", "automation", "archive", "questions", "memories", "experiences", "people", "writings", "gallery", "voice", "face", "body", "account", "about"];
 const isPageKey = (value: unknown): value is PageKey => PAGE_KEYS.includes(value as PageKey);
+
+type ShellPart = "media" | "people" | "vision" | "body" | "memories" | "anecdotes" | "experiences";
+const PART_PAGES: Record<ShellPart, PageKey[]> = {
+  media: ["overview", "questions", "memories", "people", "writings", "gallery", "experiences"],
+  people: ["overview", "people", "memories", "questions", "experiences", "gallery", "writings"],
+  vision: ["overview", "gallery"],
+  body: ["overview", "body"],
+  memories: ["overview", "memories"],
+  anecdotes: ["overview", "people"],
+  experiences: ["overview", "experiences", "memories", "people", "writings", "gallery", "questions"],
+};
 
 type NavKey = Exclude<PageKey, "about">;
 
@@ -131,6 +144,24 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   const [bodyClone, setBodyClone] = useState<BodyClone | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [partial, setPartial] = useState<Partial<Record<ShellPart, string>>>({});
+  const track = useCallback(<T,>(part: ShellPart, request: Promise<T>): Promise<T | undefined> => {
+    return request.then(
+      (value) => {
+        setPartial((now) => {
+          if (!(part in now)) return now;
+          const next = { ...now };
+          delete next[part];
+          return next;
+        });
+        return value;
+      },
+      (err) => {
+        setPartial((now) => ({ ...now, [part]: errorText(err) }));
+        return undefined;
+      },
+    );
+  }, []);
 
   const [busy, setBusy] = useState(false);
   const jobs = useCloneJobs();
@@ -172,32 +203,27 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
       setPhotos(photoList);
       setMemories(memoryList);
       const mediaLoad = ++mediaLoads.current;
-      api
-        .listMedia()
-        .then((list) => mediaLoad === mediaLoads.current && setMedia(list))
-        .catch(() => undefined);
+      void track("media", api.listMedia()).then((list) => list && mediaLoad === mediaLoads.current && setMedia(list));
       setWritings(writingList);
       setModel(status);
-      Promise.all([api.peopleAll(), api.listAnecdotes()])
-        .then(([personList, anecdoteList]) => {
-          setPeople(personList);
-          setAnecdotes(anecdoteList);
-          setPeopleLoaded(true);
-        })
-        .catch(() => undefined);
-      api.visionStatus().then(setVision).catch(() => undefined);
-      Promise.all([api.bodyStatus(), api.getBodyClone()])
-        .then(([nextStatus, nextClone]) => {
-          setBodyStatus(nextStatus);
-          setBodyClone(nextClone);
-        })
-        .catch(() => undefined);
+      void track("people", Promise.all([api.peopleAll(), api.listAnecdotes()])).then((loaded) => {
+        if (!loaded) return;
+        setPeople(loaded[0]);
+        setAnecdotes(loaded[1]);
+        setPeopleLoaded(true);
+      });
+      void track("vision", api.visionStatus()).then((next) => next && setVision(next));
+      void track("body", Promise.all([api.bodyStatus(), api.getBodyClone()])).then((loaded) => {
+        if (!loaded) return;
+        setBodyStatus(loaded[0]);
+        setBodyClone(loaded[1]);
+      });
     } catch (err) {
       setLoadError(err instanceof BackendError ? err.message : t.shell.loadFailed);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [track]);
 
   useEffect(() => {
     void load();
@@ -230,14 +256,13 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   }, []);
 
   const reloadPeople = useCallback(() => {
-    void Promise.all([api.peopleAll(), api.listAnecdotes(), api.listPhotos()])
-      .then(([personList, anecdoteList, photoList]) => {
-        setPeople(personList);
-        setAnecdotes(anecdoteList);
-        setPhotos(photoList);
-      })
-      .catch(() => undefined);
-  }, []);
+    void track("people", Promise.all([api.peopleAll(), api.listAnecdotes(), api.listPhotos()])).then((loaded) => {
+      if (!loaded) return;
+      setPeople(loaded[0]);
+      setAnecdotes(loaded[1]);
+      setPhotos(loaded[2]);
+    });
+  }, [track]);
 
   const mediaStore = useMemo<MediaStore>(
     () => ({
@@ -284,37 +309,27 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     if (loadedBirth.current === profile.birthDate) return;
     loadedBirth.current = profile.birthDate;
     let alive = true;
-    api
-      .listMemories()
-      .then((list) => alive && setMemories(list))
-      .catch(() => undefined);
-    api
-      .listAnecdotes()
-      .then((list) => alive && setAnecdotes(list))
-      .catch(() => undefined);
+    void track("memories", api.listMemories()).then((list) => list && alive && setMemories(list));
+    void track("anecdotes", api.listAnecdotes()).then((list) => list && alive && setAnecdotes(list));
     return () => {
       alive = false;
     };
-  }, [profile.birthDate]);
+  }, [profile.birthDate, track]);
 
   useEffect(() => {
     let alive = true;
-    const refresh = () =>
-      api
-        .experiencesList()
-        .then((list) => alive && setExperienceTitles(Object.fromEntries(list.items.map((e) => [e.id, experienceLabel(e)]))))
-        .catch(() => undefined);
+    const refresh = () => track("experiences", api.experiencesList()).then((list) => list && alive && setExperienceTitles(Object.fromEntries(list.items.map((e) => [e.id, experienceLabel(e)]))));
     void refresh();
     const off = api.onExperienceChanged(() => {
       void refresh();
       notifyPeopleChanged();
     });
-    void api.experienceResume().catch(() => undefined);
+    resumeExperiences();
     return () => {
       alive = false;
       void off.then((f) => f());
     };
-  }, []);
+  }, [track]);
 
 
   useEffect(() => {
@@ -440,6 +455,14 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     );
   }
 
+  const partialError = (Object.keys(partial) as ShellPart[]).filter((part) => PART_PAGES[part].includes(page)).map((part) => partial[part])[0] ?? null;
+  const retryPartial = () => {
+    if ("experiences" in partial) void track("experiences", api.experiencesList()).then((list) => list && setExperienceTitles(Object.fromEntries(list.items.map((e) => [e.id, experienceLabel(e)]))));
+    if ("memories" in partial) void track("memories", api.listMemories()).then((list) => list && setMemories(list));
+    if ("anecdotes" in partial) void track("anecdotes", api.listAnecdotes()).then((list) => list && setAnecdotes(list));
+    if ("people" in partial || "media" in partial || "vision" in partial || "body" in partial) void load();
+  };
+
   const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
 
   const renderNav = (item: NavItem, progress?: number) => {
@@ -536,6 +559,13 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             <BrainWidget />
           </div>
         </div>
+        {partialError && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
+            <div className={cn(PAGE_CONTAINER, "pt-3")}>
+              <InlineError message={t.shell.partialFailed(partialError)} onRetry={retryPartial} className="pointer-events-auto inline-flex max-w-full rounded-lg bg-card/90 px-3 py-1.5 ring-1 ring-inset ring-destructive/30 backdrop-blur-xl" />
+            </div>
+          </div>
+        )}
         <ErrorBoundary resetKey={page}>
         <Suspense fallback={<PageFallback />}>
         {page === "chat" && (
