@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { Tip } from "@/components/ui/tip";
 import { BandMeter, capitalize, markerLabel, markerText, StrengthMark, traitName } from "./shared";
 import { Genotype, InfoTip, Insight, Pill, Times, type Tone } from "./topic";
-import { phenotypesOf, xLinked } from "./insights";
+import { phenotypeOf, xLinked } from "./insights";
 
 function Stars({ finding }: { finding: ClinvarFinding }) {
   return (
@@ -172,21 +172,18 @@ function listOf(text: string): string {
 
 export function GeneRow({ gene }: { gene: DrugGene }) {
   const options = gene.diplotype.split(" OR ").map((d) => d.trim()).filter(Boolean);
-  const list = phenotypesOf(gene);
-  const long = list.length === 1 ? (t.dna.drugsTopic.phenotypes[list[0]] ?? list[0]) : list.length > 1 ? t.dna.drugs.uncertain(list.join(", ")) : "";
-  const short = list.length === 1 ? long.split(":")[0] : list.length > 1 ? t.dna.drugsTopic.uncertainShort : "—";
+  const p = phenotypeOf(gene, t.dna.drugsTopic.phenotypeNames, t.dna.drugsTopic.phenotypes, { name: t.dna.drugsTopic.uncertainShort, meaning: t.dna.drugs.uncertain });
   return (
     <Insight
       tone="calm"
       title={
         <span className="flex items-center gap-2.5">
           {gene.gene}
-          <span className="text-[13px] font-normal text-foreground/70">{short}</span>
-          {long && <InfoTip text={long} />}
+          <Pill tone={p.severity === "high" ? "pink" : p.severity === "medium" ? "violet" : "neutral"}>{p.name}</Pill>
+          {p.meaning && <InfoTip text={p.meaning} />}
         </span>
       }
-      meta={options.length > 1 ? t.dna.drugs.alternatives(options.length - 1) : gene.missing_positions ? t.dna.drugs.missing : undefined}
-      aside={<Genotype value={options[0] ?? "—"} />}
+      meta={[t.dna.drugsTopic.pairLabel(options[0] ?? "—"), options.length > 1 ? t.dna.drugs.alternatives(options.length - 1) : null, gene.missing_positions ? t.dna.drugs.missing : null].filter(Boolean).join(" · ")}
     />
   );
 }

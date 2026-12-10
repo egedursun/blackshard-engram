@@ -5,9 +5,9 @@ import { formatDecimal, formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { Text } from "@/components/ui/typography";
-import { Empty, percent, ShareBars } from "./shared";
+import { capitalize, Empty, markerText, percent, ShareBars, traitName } from "./shared";
 import { Group, HowToRead, InfoTip, Lines, Notice, TopicHeader } from "./topic";
-import { alteredGenes, clinvarGroups, guidanceFor, scoreGroups } from "./insights";
+import { alteredGenes, clinvarGroups, drugsFor, guidanceFor, maternalMeaning, paternalMeaning, scoreGroups } from "./insights";
 import { diseaseScores, readMarkers, traitScores, type Results } from "./use-results";
 import type { TopicKey } from "./nav";
 
@@ -76,6 +76,33 @@ function MiniShares({ shares, names }: { shares: [string, number][]; names: Reco
   );
 }
 
+function Tags({ items, tone }: { items: { label: string; tone?: Glow }[]; tone?: Glow }) {
+  const cls: Record<Glow, string> = {
+    pink: "bg-brand-pink/12 text-brand-pink ring-brand-pink/30",
+    violet: "bg-brand-violet/14 text-brand-lavender ring-brand-violet/30",
+    cyan: "bg-brand-cyan/10 text-brand-cyan ring-brand-cyan/30",
+  };
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {items.map((it) => (
+        <span key={it.label} className={cn("rounded-md px-1.5 py-0.5 text-[11.5px] font-medium ring-1 ring-inset", cls[it.tone ?? tone ?? "violet"])}>
+          {it.label}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function Line({ children }: { children: ReactNode }) {
+  return <span className="block text-[12.5px] leading-5 text-foreground/75">{children}</span>;
+}
+
+const MAX_TAGS = 6;
+
+function capped(items: string[]): string[] {
+  return items.length > MAX_TAGS ? [...items.slice(0, MAX_TAGS), `+${items.length - MAX_TAGS}`] : items;
+}
+
 export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (topic: TopicKey) => void }) {
   const S = t.dna.summary;
   const N = t.dna.nav;
@@ -87,11 +114,14 @@ export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (t
   const drugs = results.drugs.value;
   const genes = useMemo(() => drugs?.genes ?? [], [drugs]);
   const altered = useMemo(() => alteredGenes(genes), [genes]);
-  const related = useMemo(() => guidanceFor(drugs?.guidance ?? [], altered).length, [drugs, altered]);
-  const markers = readMarkers(results).filter((m) => m.category === "trait").length;
-  const mt = results.mtdna.value?.haplogroup ?? "—";
+  const advice = useMemo(() => guidanceFor(drugs?.guidance ?? [], altered), [drugs, altered]);
+  const medicines = useMemo(() => drugsFor(advice), [advice]);
+  const traitMarkers = readMarkers(results).filter((m) => m.category === "trait" && m.interpretation);
+  const mt = results.mtdna.value?.haplogroup ?? null;
   const y = results.y.value?.haplogroup ?? null;
-  const neanderthal = results.neanderthal.value;
+  const mtLine = maternalMeaning(mt, t.dna.haplogroups.mt);
+  const yLine = paternalMeaning(results.y.value?.lineage, y, t.dna.haplogroups.y);
+  const findingTags = [...groups.doctor.map((f) => ({ label: f.gene, tone: "pink" as Glow })), ...groups.carrier.map((f) => ({ label: f.gene, tone: "cyan" as Glow }))];
 
   return (
     <div className="space-y-7">
@@ -106,7 +136,16 @@ export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (t
             { value: formatInteger(groups.carrier.length), label: S.statCarrier },
           ]}
           onOpen={() => onOpen("findings")}
-        />
+        >
+          {findingTags.length > 0 ? (
+            <span className="block space-y-2">
+              <Tags items={findingTags} />
+              <Line>{S.lineFindings}</Line>
+            </span>
+          ) : (
+            <Line>{S.lineFindingsNone}</Line>
+          )}
+        </SummaryCard>
         <SummaryCard
           icon={HeartPulse}
           glow={risks.alarming.length > 0 ? "pink" : "violet"}
@@ -116,28 +155,47 @@ export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (t
             { value: formatInteger(risks.raised.length), label: S.statRaised },
           ]}
           onOpen={() => onOpen("risks")}
-        />
+        >
+          {risks.raised.length > 0 ? (
+            <span className="block space-y-2">
+              <Line>{S.lineRisksTop}</Line>
+              <Tags items={risks.raised.slice(0, 4).map((r) => ({ label: traitName(r.trait), tone: r.strength === "strong" && r.band === "very_high" ? "pink" : "violet" }))} />
+            </span>
+          ) : (
+            <Line>{S.lineRisksNone}</Line>
+          )}
+        </SummaryCard>
         <SummaryCard
           icon={Pill}
           glow={altered.length > 0 ? "pink" : "cyan"}
           title={N.drugs}
           stats={[
             { value: `${formatInteger(altered.length)}/${formatInteger(genes.length)}`, label: S.statAltered },
-            { value: formatInteger(related), label: S.statGuidance },
+            { value: formatInteger(medicines.length), label: S.statMedicines },
           ]}
           onOpen={() => onOpen("drugs")}
-        />
+        >
+          {medicines.length > 0 ? (
+            <span className="block space-y-2">
+              <Line>{S.lineDrugs}</Line>
+              <Tags items={capped(medicines.map(capitalize)).map((label) => ({ label }))} tone="pink" />
+            </span>
+          ) : (
+            <Line>{S.lineDrugsNone}</Line>
+          )}
+        </SummaryCard>
         <SummaryCard
           icon={Network}
           glow="violet"
           title={N.lineages}
-          stats={[
-            { value: mt, label: S.statMaternal },
-            ...(y ? [{ value: y, label: S.statPaternal }] : []),
-            ...(neanderthal ? [{ value: t.dna.percent(formatDecimal(Math.round(neanderthal.percent * 10) / 10)), label: S.statNeanderthal }] : []),
-          ]}
+          stats={[{ value: mt ?? "—", label: S.statMaternal }, ...(y ? [{ value: y, label: S.statPaternal }] : [])]}
           onOpen={() => onOpen("lineages")}
-        />
+        >
+          <span className="block space-y-1">
+            {mtLine && <Line>{mtLine}</Line>}
+            {yLine && <Line>{yLine}</Line>}
+          </span>
+        </SummaryCard>
         {shares.length > 0 && (
           <SummaryCard icon={Globe2} glow="violet" title={N.ancestry} stats={[{ value: t.dna.percent(percent(shares[0][1], 0)), label: t.dna.regional.names[shares[0][0]] ?? shares[0][0] }]} onOpen={() => onOpen("ancestry")}>
             <MiniShares shares={shares} names={t.dna.regional.names} />
@@ -148,11 +206,18 @@ export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (t
           glow="cyan"
           title={N.traits}
           stats={[
-            { value: formatInteger(markers), label: S.statMarkers },
+            { value: formatInteger(traitMarkers.length), label: S.statMarkers },
             { value: formatInteger(measured), label: S.statMeasured },
           ]}
           onOpen={() => onOpen("traits")}
-        />
+        >
+          {traitMarkers.length > 0 && (
+            <span className="block space-y-2">
+              <Line>{S.lineTraits}</Line>
+              <Tags items={traitMarkers.slice(0, 4).map((m) => ({ label: markerText(m.interpretation) ?? "" }))} tone="cyan" />
+            </span>
+          )}
+        </SummaryCard>
       </ul>
       <Notice>{t.dna.health.disclaimer}</Notice>
     </div>
@@ -210,15 +275,15 @@ function LineageCard({ glow, label, explain, value, children }: { glow: Glow; la
 }
 
 function Path({ steps }: { steps: string[] }) {
-  const shown = steps.length > 5 ? [steps[0], "…", ...steps.slice(-4)] : steps;
+  const shown = steps.slice(-4);
   return (
-    <ol className="flex flex-wrap items-center gap-y-2">
+    <ol className="flex items-center overflow-hidden whitespace-nowrap">
       {shown.map((step, i) => {
         const last = i === shown.length - 1;
         return (
-          <li key={`${step}-${i}`} className="flex items-center">
-            {i > 0 && <span className="h-px w-4 bg-gradient-to-r from-brand-violet/30 to-brand-cyan/50" aria-hidden="true" />}
-            <span className={cn("rounded-md px-1.5 py-0.5 font-mono text-[11.5px]", last ? "bg-brand-cyan/15 text-brand-cyan ring-1 ring-inset ring-brand-cyan/35" : step === "…" ? "text-muted-foreground" : "bg-accent text-foreground/75")}>{step}</span>
+          <li key={`${step}-${i}`} className="flex shrink-0 items-center">
+            {i > 0 && <span className="h-px w-3 bg-gradient-to-r from-brand-violet/30 to-brand-cyan/50" aria-hidden="true" />}
+            <span className={cn("rounded-md px-1.5 py-0.5 font-mono text-[11px]", last ? "bg-brand-cyan/15 text-brand-cyan ring-1 ring-inset ring-brand-cyan/35" : "bg-accent text-foreground/70")}>{step}</span>
           </li>
         );
       })}
@@ -226,38 +291,76 @@ function Path({ steps }: { steps: string[] }) {
   );
 }
 
-function Range({ value, min, max, from, to, caption }: { value: number; min: number; max: number; from: number; to: number; caption: string }) {
-  const at = (v: number) => Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100));
+type Verdict = { text: string; tone: Glow };
+
+function Range({ value, max, from, to, format, verdict }: { value: number; max: number; from: number; to: number; format: (v: number) => string; verdict: Verdict }) {
+  const at = (v: number) => Math.min(100, Math.max(0, (v / max) * 100));
+  const ticks = [0, from, to, max].filter((v, i, a) => a.indexOf(v) === i);
+  const tone = { pink: "text-brand-pink", violet: "text-brand-lavender", cyan: "text-brand-cyan" }[verdict.tone];
   return (
-    <div className="space-y-2">
-      <div className="relative h-2 rounded-full bg-foreground/[0.07]">
-        <span className="absolute inset-y-0 rounded-full bg-brand-violet/35" style={{ left: `${at(from)}%`, width: `${at(to) - at(from)}%` }} />
-        <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-cyan shadow-[0_0_12px_2px_color-mix(in_oklab,var(--brand-cyan)_55%,transparent)] ring-2 ring-background" style={{ left: `${at(value)}%` }} />
+    <div className="space-y-2.5">
+      <div className="relative pt-4">
+        <span className="absolute top-0 -translate-x-1/2 text-[10.5px] font-medium tracking-wide text-brand-lavender/80" style={{ left: `${(at(from) + at(to)) / 2}%` }}>
+          {t.dna.range.typical}
+        </span>
+        <div className="relative h-2 rounded-full bg-foreground/[0.07]">
+          <span className="absolute inset-y-0 rounded-full bg-brand-violet/35 ring-1 ring-inset ring-brand-violet/40" style={{ left: `${at(from)}%`, width: `${at(to) - at(from)}%` }} />
+          <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-cyan shadow-[0_0_12px_2px_color-mix(in_oklab,var(--brand-cyan)_55%,transparent)] ring-2 ring-background" style={{ left: `${at(value)}%` }} />
+        </div>
+        <div className="relative mt-1 h-3.5">
+          {ticks.map((v) => (
+            <span key={v} className="absolute -translate-x-1/2 text-[10.5px] whitespace-nowrap tabular-nums text-muted-foreground first:translate-x-0 last:-translate-x-full" style={{ left: `${at(v)}%` }}>
+              {format(v)}
+            </span>
+          ))}
+        </div>
       </div>
-      <p className="text-[12px] text-muted-foreground">{caption}</p>
+      <p className={cn("text-[12.5px] font-medium", tone)}>{verdict.text}</p>
     </div>
   );
+}
+
+function neanderthalVerdict(p: number): Verdict {
+  if (p < 1.5) return { text: t.dna.range.below, tone: "violet" };
+  if (p > 2.5) return { text: t.dna.range.above, tone: "violet" };
+  return { text: t.dna.range.inside, tone: "cyan" };
+}
+
+function rohVerdict(mb: number): Verdict {
+  if (mb < 50) return { text: t.dna.range.rohNormal, tone: "cyan" };
+  if (mb < 100) return { text: t.dna.range.rohRaised, tone: "violet" };
+  return { text: t.dna.range.rohHigh, tone: "pink" };
 }
 
 export function LineagesTopic({ results }: { results: Results }) {
   const L = t.dna.lineagesTopic;
   const { mtdna, y, neanderthal, homozygosity: roh } = results;
   const lineage = (y.value?.lineage ?? []).filter(Boolean);
+  const mtLine = maternalMeaning(mtdna.value?.haplogroup, t.dna.haplogroups.mt);
+  const yLine = paternalMeaning(y.value?.lineage, y.value?.haplogroup, t.dna.haplogroups.y);
+  const pct = (v: number) => t.dna.percent(formatDecimal(v));
   return (
     <div className="space-y-7">
       <TopicHeader title={t.dna.nav.lineages} lead={L.lead} source={mtdna.source ?? y.source} />
       <div className="grid gap-3 md:grid-cols-2">
         <LineageCard glow="pink" label={t.dna.lineages.maternal} explain={L.mtMeaning} value={<span className="brand-text">{mtdna.value?.haplogroup ?? "—"}</span>}>
-          <p className="text-[12.5px] text-muted-foreground">{L.mtCaption}</p>
+          <p className="text-[13px] leading-5 text-foreground/80">{mtLine ?? L.mtCaption}</p>
         </LineageCard>
         <LineageCard glow="cyan" label={t.dna.lineages.paternal} explain={y.value ? L.yMeaning : L.yFemale} value={y.value ? <span className="brand-text">{y.value.haplogroup}</span> : <span className="text-muted-foreground/50">—</span>}>
-          {y.value ? <Path steps={lineage} /> : <p className="text-[12.5px] text-muted-foreground">{L.yFemaleShort}</p>}
+          {y.value ? (
+            <div className="space-y-2.5">
+              <Path steps={lineage} />
+              {yLine && <p className="text-[13px] leading-5 text-foreground/80">{yLine}</p>}
+            </div>
+          ) : (
+            <p className="text-[13px] leading-5 text-muted-foreground">{L.yFemaleShort}</p>
+          )}
         </LineageCard>
         <LineageCard glow="violet" label={t.dna.lineages.neanderthal} explain={t.dna.lineages.neanderthalNote} value={neanderthal.value ? t.dna.lineages.neanderthalValue(formatDecimal(Math.round(neanderthal.value.percent * 10) / 10), formatDecimal(Math.round(neanderthal.value.standard_error * 10) / 10)) : "—"}>
-          {neanderthal.value && <Range value={neanderthal.value.percent} min={0} max={4} from={1.5} to={2.5} caption={L.neanderthalRange} />}
+          {neanderthal.value && <Range value={neanderthal.value.percent} max={4} from={1.5} to={2.5} format={pct} verdict={neanderthalVerdict(neanderthal.value.percent)} />}
         </LineageCard>
         <LineageCard glow="violet" label={t.dna.lineages.homozygosity} explain={t.dna.lineages.homozygosityNote} value={roh.value ? t.dna.lineages.homozygosityValue(formatDecimal(Math.round(roh.value.total_mb * 10) / 10), roh.value.runs.length) : "—"}>
-          {roh.value && <Range value={roh.value.total_mb} min={0} max={200} from={0} to={50} caption={L.rohRange} />}
+          {roh.value && <Range value={roh.value.total_mb} max={Math.max(150, Math.ceil(roh.value.total_mb / 50) * 50 + 50)} from={0} to={50} format={(v) => `${formatInteger(v)} Mb`} verdict={rohVerdict(roh.value.total_mb)} />}
         </LineageCard>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from "react";
-import { Dna, FileUp, Loader2, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import { Check, Dna, FileUp, Loader2, RefreshCw, Trash2, Upload, X } from "lucide-react";
 
 import { api, toBackendError, type DnaAnalysisEvent, type DnaFile } from "@/lib/api";
 import { formatBytes, formatDateTime, formatInteger } from "@/lib/format";
@@ -168,30 +168,26 @@ export function FilesSection({ files, best, progress, started, ready, bare, onCh
           </Button>
         </div>
 
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-[12px] font-medium text-muted-foreground">{F.guide.reads}</span>
-            {SOURCES.map((name) => (
-              <span key={name} className="inline-flex items-center gap-1.5 rounded-full bg-card/60 px-2.5 py-1 text-[12px] text-foreground/85 ring-1 ring-inset ring-border/70">
-                <span className="size-1.5 rounded-full bg-brand-cyan" aria-hidden="true" />
-                {name}
-              </span>
-            ))}
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-violet/12 px-2.5 py-1 text-[12px] text-brand-lavender ring-1 ring-inset ring-brand-violet/30">
-              <span className="size-1.5 rounded-full bg-brand-violet" aria-hidden="true" />
-              {F.guide.genomeChip}
-            </span>
-            <InfoTip text={`${F.guide.vendors} ${F.guide.genome} ${F.guide.many}`} />
+        <div className="grid overflow-hidden rounded-2xl bg-card/50 ring-1 ring-inset ring-border/70 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="space-y-2 px-4 py-3.5">
+            <p className="flex items-center gap-1.5 text-[12px] font-medium text-brand-cyan">
+              <Check className="size-3.5" aria-hidden="true" />
+              {F.guide.readsTitle}
+              <InfoTip text={`${F.guide.vendors} ${F.guide.genome} ${F.guide.many}`} />
+            </p>
+            <p className="text-[13px] leading-6 text-foreground/85">
+              {SOURCES.join(" · ")} · <span className="text-brand-lavender">{F.guide.genomeChip}</span>
+            </p>
           </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <X className="size-3.5 text-brand-pink" aria-hidden="true" />
-              {F.guide.reports}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <X className="size-3.5 text-brand-pink" aria-hidden="true" />
-              {F.guide.others}
-            </span>
+          <div className="space-y-2 border-t border-border/60 px-4 py-3.5 md:border-t-0 md:border-l">
+            <p className="flex items-center gap-1.5 text-[12px] font-medium text-brand-pink">
+              <X className="size-3.5" aria-hidden="true" />
+              {F.guide.notTitle}
+            </p>
+            <ul className="space-y-1 text-[12.5px] leading-5 text-foreground/75">
+              <li>{F.guide.reports}</li>
+              <li>{F.guide.others}</li>
+            </ul>
           </div>
         </div>
 

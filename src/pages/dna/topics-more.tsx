@@ -3,8 +3,9 @@ import { AlertTriangle, Pill as PillIcon } from "lucide-react";
 
 import type { DrugGene, DrugGuidance } from "@/lib/api";
 import { t } from "@/i18n";
-import { Calm, Genotype, Group, Highlights, HowToRead, InfoTip, Insight, Lines, Notice, ShowAll, TopicHeader } from "./topic";
-import { alteredGenes, guidanceFor, phenotypesOf, scoreGroups } from "./insights";
+import { Calm, Group, Highlights, HowToRead, Insight, Lines, Notice, Pill, ShowAll, TopicHeader } from "./topic";
+import { capitalize } from "./shared";
+import { alteredGenes, drugsFor, guidanceFor, phenotypeOf, scoreGroups } from "./insights";
 import { MarkerList } from "./traits-lists";
 import { AnnotationList, GeneList, GuidanceList } from "./drugs-lists";
 import { ScoresList } from "./scores-list";
@@ -41,30 +42,28 @@ export function TraitsTopic({ results }: { results: Results }) {
   );
 }
 
-function phenotypeMeaning(gene: DrugGene): { short: string; long: string } {
-  const list = phenotypesOf(gene);
-  if (list.length !== 1) return { short: t.dna.drugsTopic.uncertainShort, long: t.dna.drugs.uncertain(list.join(", ")) };
-  const long = t.dna.drugsTopic.phenotypes[list[0]] ?? list[0];
-  return { short: long.split(":")[0], long };
+function phenotype(gene: DrugGene) {
+  return phenotypeOf(gene, t.dna.drugsTopic.phenotypeNames, t.dna.drugsTopic.phenotypes, { name: t.dna.drugsTopic.uncertainShort, meaning: t.dna.drugs.uncertain });
 }
 
-
 function GeneCard({ gene, guidance }: { gene: DrugGene; guidance: DrugGuidance[] }) {
+  const D = t.dna.drugsTopic;
   const options = gene.diplotype.split(" OR ").map((d) => d.trim()).filter(Boolean);
-  const meaning = phenotypeMeaning(gene);
+  const p = phenotype(gene);
+  const medicines = drugsFor(guidance);
   return (
     <Insight
       tone="attention"
       title={
         <span className="flex items-center gap-2.5">
           {gene.gene}
-          <span className="text-[13px] font-normal text-foreground/75">{meaning.short}</span>
-          <InfoTip text={meaning.long} />
+          <Pill tone={p.severity === "high" ? "pink" : "violet"}>{p.name}</Pill>
         </span>
       }
       meta={
-        <span className="flex items-center gap-2">
-          {options.length > 1 && <span>{t.dna.drugs.alternatives(options.length - 1)}</span>}
+        <span className="flex flex-wrap items-center gap-x-2">
+          <span className="font-mono">{D.pairLabel(options[0] ?? "—")}</span>
+          {options.length > 1 && <span>· {t.dna.drugs.alternatives(options.length - 1)}</span>}
           {gene.missing_positions && (
             <span className="inline-flex items-center gap-1 text-brand-pink">
               <AlertTriangle className="size-3" /> {t.dna.drugs.missing}
@@ -72,21 +71,34 @@ function GeneCard({ gene, guidance }: { gene: DrugGene; guidance: DrugGuidance[]
           )}
         </span>
       }
-      aside={
-        <Genotype value={options[0] ?? "—"} />
-      }
       footer={
-        guidance.length > 0 && (
-          <ShowAll label={t.dna.drugsTopic.related(guidance.length)}>
-            <ul className="space-y-1.5">
-              {guidance.map((g, i) => (
-                <GuidanceLine key={`${g.drug}-${g.source}-${i}`} item={g} />
+        <div className="space-y-2.5">
+          {medicines.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[12px] text-muted-foreground">{D.drugsLabel}</span>
+              {medicines.map((m) => (
+                <Pill key={m} tone="pink">
+                  {capitalize(m)}
+                </Pill>
               ))}
-            </ul>
-          </ShowAll>
-        )
+            </div>
+          ) : (
+            <p className="text-[12px] text-muted-foreground">{D.noDrugs}</p>
+          )}
+          {guidance.length > 0 && (
+            <ShowAll label={D.showAdvice(guidance.length)}>
+              <ul className="space-y-1.5">
+                {guidance.map((g, i) => (
+                  <GuidanceLine key={`${g.drug}-${g.source}-${i}`} item={g} />
+                ))}
+              </ul>
+            </ShowAll>
+          )}
+        </div>
       }
-    />
+    >
+      {p.meaning}
+    </Insight>
   );
 }
 

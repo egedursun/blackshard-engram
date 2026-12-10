@@ -61,3 +61,45 @@ export function guidanceFor(guidance: DrugGuidance[], genes: DrugGene[]): DrugGu
   const names = new Set(genes.map((g) => g.gene));
   return guidance.filter((g) => g.recommendation && g.implications.some((i) => names.has(i.split(":")[0].trim()) && !i.endsWith(": n/a")));
 }
+
+function longestPrefix(value: string, table: Record<string, string>): string | null {
+  let best: string | null = null;
+  for (const key of Object.keys(table)) {
+    if (value.startsWith(key) && (best === null || key.length > best.length)) best = key;
+  }
+  return best;
+}
+
+export function maternalMeaning(haplogroup: string | null | undefined, table: Record<string, string>): string | null {
+  if (!haplogroup) return null;
+  const key = longestPrefix(haplogroup, table);
+  return key ? table[key] : null;
+}
+
+export function paternalMeaning(lineage: string[] | undefined, haplogroup: string | null | undefined, table: Record<string, string>): string | null {
+  const path = [...(lineage ?? []), ...(haplogroup ? [haplogroup] : [])].filter(Boolean);
+  for (let i = path.length - 1; i >= 0; i--) {
+    if (table[path[i]]) return table[path[i]];
+  }
+  return null;
+}
+
+export function drugsFor(guidance: DrugGuidance[]): string[] {
+  return [...new Set(guidance.map((g) => g.drug.toLocaleLowerCase()))].sort();
+}
+
+export interface Phenotype {
+  name: string;
+  meaning: string;
+  severity: "high" | "medium" | "none";
+}
+
+const HIGH = /poor|ultrarapid|deficient|positive|malignant/i;
+
+export function phenotypeOf(gene: DrugGene, names: Record<string, string>, meanings: Record<string, string>, uncertain: { name: string; meaning: (list: string) => string }): Phenotype {
+  const list = phenotypesOf(gene);
+  if (list.length === 0) return { name: "—", meaning: "", severity: "none" };
+  if (list.length > 1) return { name: uncertain.name, meaning: uncertain.meaning(list.map((p) => names[p] ?? p).join(", ")), severity: "medium" };
+  const p = list[0];
+  return { name: names[p] ?? p, meaning: meanings[p] ?? "", severity: HIGH.test(p) ? "high" : "medium" };
+}
