@@ -1,0 +1,19 @@
+atomicwrites==1.4.1
+    # via snps
+numpy==2.5.5
+    # via
+    #   -r /private/tmp/claude-501/-Users-egedogan-dursun-Repositories-Personal-blackshard-site/055aeda6-f583-4d2a-bc68-f43a307be661/scratchpad/dna-in.txt
+    #   pandas
+    #   snps
+pandas==3.1.2
+    # via
+    #   -r /private/tmp/claude-501/-Users-egedogan-dursun-Repositories-Personal-blackshard-site/055aeda6-f583-4d2a-bc68-f43a307be661/scratchpad/dna-in.txt
+    #   snps
+python-dateutil==4.0.0
+    # via pandas
+snps==2.12.1
+    # via -r /private/tmp/claude-501/-Users-egedogan-dursun-Repositories-Personal-blackshard-site/055aeda6-f583-4d2a-bc68-f43a307be661/scratchpad/dna-in.txt
+tzdata==2026.6
+    # via
+    #   pandas
+    #   python-dateutil

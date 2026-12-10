@@ -26,6 +26,7 @@ src-tauri/resources/body-engine/
 src-tauri/resources/image-engine/
 src-tauri/resources/music-engine/
 src-tauri/resources/perception-engine/
+src-tauri/resources/dna-engine/
 _site/
 
 # experiment downloads

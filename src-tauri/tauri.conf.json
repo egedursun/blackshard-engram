@@ -116,6 +116,7 @@
       "resources/image-engine/": "image-engine/",
       "resources/music-engine/": "music-engine/",
       "resources/perception-engine/": "perception-engine/",
+      "resources/dna-engine/": "dna-engine/",
       "resources/search/": "search/",
       "../LICENSE": "licenses/LICENSE",
       "../NOTICE": "licenses/NOTICE",
