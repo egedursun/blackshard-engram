@@ -19,6 +19,7 @@ STARS = {
     "criteria_provided,_multiple_submitters,_no_conflicts": 2,
     "criteria_provided,_single_submitter": 1,
 }
+EVIDENCE_LEVEL = {4: "expert", 3: "expert", 2: "multiple labs", 1: "single lab"}
 CHIPS = {
     "a-23andme-v5": "openhumans/person-a/chip-23andme-v5.txt",
     "a-ancestrydna": "openhumans/person-a/chip-ancestrydna.txt",
@@ -72,11 +73,15 @@ def clinvar(genes):
             hit = symbols & genes.keys()
             if not hit:
                 continue
+            stars = STARS.get(i.get("CLNREVSTAT", ""), 0)
+            if stars == 0:
+                continue
             rs = i.get("RS")
             out[f"{chrom}:{pos}:{ref}:{alt}"] = {
                 "rsid": f"rs{rs}" if rs else None,
                 "gene": sorted(hit)[0],
-                "stars": STARS.get(i.get("CLNREVSTAT", ""), 0),
+                "stars": stars,
+                "evidence": EVIDENCE_LEVEL[stars],
                 "snv": len(ref) == 1 and len(alt) == 1,
                 "alt": alt,
                 "af": max([float(i[k]) for k in ("AF_ESP", "AF_EXAC", "AF_TGP") if k in i] or [0.0]),
@@ -131,7 +136,7 @@ def main():
         "genes_x": sum("XL" in g["modes"] for g in genes.values()),
         "genes_also_dominant": sum(g["dominant"] for g in genes.values()),
         "variants": len(variants),
-        "variants_by_stars": dict(sorted(Counter(v["stars"] for v in variants.values()).items())),
+        "variants_by_evidence": dict(Counter(v["evidence"] for v in variants.values())),
         "variants_snv": sum(v["snv"] for v in variants.values()),
         "chips": {},
     }
