@@ -1,0 +1,1575 @@
+{
+ "min_group": 10,
+ "groups": 154,
+ "samples": 3151,
+ "sites": 50008,
+ "load_seconds": 3.5,
+ "test_seconds": 4331.9,
+ "overall_top_group_correct": 0.598,
+ "overall_same_country": 0.784,
+ "groups_table": {
+  "Adygei": {
+   "country": "Russia",
+   "tested": 15,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.07,
+   "confused_with": {}
+  },
+  "AfricanAmericans": {
+   "country": "USA",
+   "tested": 6,
+   "top_group_correct": 0.333,
+   "top_group_same_country": 0.333,
+   "mean_own_share": 0.217,
+   "confused_with": {
+    "YRI": 4
+   }
+  },
+  "Akha": {
+   "country": "Thailand",
+   "tested": 15,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.435,
+   "confused_with": {}
+  },
+  "Altaian": {
+   "country": "Russia",
+   "tested": 12,
+   "top_group_correct": 0.833,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.075,
+   "confused_with": {
+    "Nganasan": 1,
+    "Tuvinian": 1
+   }
+  },
+  "Ami": {
+   "country": "Taiwan",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.396,
+   "confused_with": {}
+  },
+  "Armenian": {
+   "country": "Armenia",
+   "tested": 6,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.031,
+   "confused_with": {
+    "Georgian": 3,
+    "Druze": 3
+   }
+  },
+  "Assyrian": {
+   "country": "Turkey",
+   "tested": 7,
+   "top_group_correct": 0.571,
+   "top_group_same_country": 0.571,
+   "mean_own_share": 0.048,
+   "confused_with": {
+    "Druze": 3
+   }
+  },
+  "Azeri": {
+   "country": "Azerbaijan",
+   "tested": 6,
+   "top_group_correct": 0.5,
+   "top_group_same_country": 0.5,
+   "mean_own_share": 0.043,
+   "confused_with": {
+    "Adygei": 1,
+    "Iranian": 1,
+    "Druze": 1
+   }
+  },
+  "Balkar": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.4,
+   "mean_own_share": 0.026,
+   "confused_with": {
+    "Georgian": 3,
+    "Adygei": 2
+   }
+  },
+  "Balochi": {
+   "country": "Pakistan",
+   "tested": 9,
+   "top_group_correct": 0.333,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.082,
+   "confused_with": {
+    "Brahui": 6
+   }
+  },
+  "Bashkir": {
+   "country": "Russia",
+   "tested": 26,
+   "top_group_correct": 0.692,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.038,
+   "confused_with": {
+    "Russian": 8
+   }
+  },
+  "Basque": {
+   "country": "Spain",
+   "tested": 14,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.254,
+   "confused_with": {}
+  },
+  "BedouinA": {
+   "country": "Israel",
+   "tested": 12,
+   "top_group_correct": 0.5,
+   "top_group_same_country": 0.833,
+   "mean_own_share": 0.062,
+   "confused_with": {
+    "BedouinB": 4,
+    "Yemeni_Northwest": 1,
+    "Yemeni_Highlands": 1
+   }
+  },
+  "BedouinB": {
+   "country": "Israel",
+   "tested": 9,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.475,
+   "confused_with": {}
+  },
+  "Belarusian": {
+   "country": "Belarus",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.026,
+   "confused_with": {
+    "Russian": 5
+   }
+  },
+  "Biaka": {
+   "country": "Central African Republic",
+   "tested": 10,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.614,
+   "confused_with": {}
+  },
+  "Bonan": {
+   "country": "China",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.017,
+   "confused_with": {
+    "Han": 5
+   }
+  },
+  "Brahui": {
+   "country": "Pakistan",
+   "tested": 10,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.139,
+   "confused_with": {}
+  },
+  "Bulgarian": {
+   "country": "Bulgaria",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.013,
+   "confused_with": {
+    "Spanish": 5
+   }
+  },
+  "Burmese": {
+   "country": "Myanmar",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.019,
+   "confused_with": {
+    "Han": 3,
+    "Tibetan": 1,
+    "Akha": 1
+   }
+  },
+  "Burusho": {
+   "country": "Pakistan",
+   "tested": 11,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.146,
+   "confused_with": {}
+  },
+  "Buryat": {
+   "country": "Russia",
+   "tested": 18,
+   "top_group_correct": 0.833,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.097,
+   "confused_with": {
+    "Nganasan": 3
+   }
+  },
+  "Chukchi": {
+   "country": "Russia",
+   "tested": 11,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.645,
+   "confused_with": {}
+  },
+  "Chuvash": {
+   "country": "Russia",
+   "tested": 7,
+   "top_group_correct": 0.429,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.047,
+   "confused_with": {
+    "Russian": 4
+   }
+  },
+  "Czech": {
+   "country": "Czechia",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.019,
+   "confused_with": {
+    "Russian": 5
+   }
+  },
+  "Dai": {
+   "country": "China",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.062,
+   "confused_with": {
+    "Han": 5
+   }
+  },
+  "Dong": {
+   "country": "China",
+   "tested": 10,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.082,
+   "confused_with": {
+    "Han": 10
+   }
+  },
+  "Druze": {
+   "country": "Israel",
+   "tested": 19,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.185,
+   "confused_with": {}
+  },
+  "Dungan": {
+   "country": "Uzbekistan",
+   "tested": 6,
+   "top_group_correct": 0.167,
+   "top_group_same_country": 0.167,
+   "mean_own_share": 0.053,
+   "confused_with": {
+    "Han": 5
+   }
+  },
+  "Dusun": {
+   "country": "Brunei",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.27,
+   "confused_with": {}
+  },
+  "Egyptian": {
+   "country": "Egypt",
+   "tested": 9,
+   "top_group_correct": 0.333,
+   "top_group_same_country": 0.333,
+   "mean_own_share": 0.042,
+   "confused_with": {
+    "Yemeni_Highlands": 3,
+    "BedouinB": 1,
+    "Yemeni_Northwest": 1
+   }
+  },
+  "Emirati": {
+   "country": "United Arab Emirates",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.014,
+   "confused_with": {
+    "BedouinB": 1,
+    "Yemeni_Desert": 1,
+    "Burusho": 1
+   }
+  },
+  "English": {
+   "country": "United Kingdom",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.025,
+   "confused_with": {
+    "Spanish": 4,
+    "French": 1
+   }
+  },
+  "Eskimo_Naukan": {
+   "country": "Russia",
+   "tested": 6,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.565,
+   "confused_with": {}
+  },
+  "Estonian": {
+   "country": "Estonia",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.032,
+   "confused_with": {
+    "Russian": 5
+   }
+  },
+  "Faza_Bajun": {
+   "country": "Kenya",
+   "tested": 11,
+   "top_group_correct": 0.455,
+   "top_group_same_country": 0.636,
+   "mean_own_share": 0.096,
+   "confused_with": {
+    "YRI": 4,
+    "Ndau_Bajun": 2
+   }
+  },
+  "French": {
+   "country": "France",
+   "tested": 30,
+   "top_group_correct": 0.367,
+   "top_group_same_country": 0.367,
+   "mean_own_share": 0.071,
+   "confused_with": {
+    "Spanish": 14,
+    "Basque": 5
+   }
+  },
+  "Georgian": {
+   "country": "Georgia",
+   "tested": 11,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.089,
+   "confused_with": {}
+  },
+  "Greek": {
+   "country": "Greece",
+   "tested": 9,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.03,
+   "confused_with": {
+    "Spanish": 7,
+    "Sardinian": 1,
+    "Italian_North": 1
+   }
+  },
+  "Greek_WGA": {
+   "country": "Greece",
+   "tested": 8,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.028,
+   "confused_with": {
+    "Spanish": 5,
+    "Sardinian": 3
+   }
+  },
+  "Han": {
+   "country": "China",
+   "tested": 53,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.163,
+   "confused_with": {}
+  },
+  "Hazara": {
+   "country": "Pakistan",
+   "tested": 7,
+   "top_group_correct": 0.571,
+   "top_group_same_country": 0.571,
+   "mean_own_share": 0.029,
+   "confused_with": {
+    "Buryat": 1,
+    "Mongol": 1,
+    "Tuvinian": 1
+   }
+  },
+  "Hmong": {
+   "country": "Thailand",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.408,
+   "confused_with": {}
+  },
+  "Htin_Mal": {
+   "country": "Thailand",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.573,
+   "confused_with": {}
+  },
+  "Hungarian": {
+   "country": "Hungary",
+   "tested": 10,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.032,
+   "confused_with": {
+    "Spanish": 4,
+    "Russian": 4,
+    "French": 2
+   }
+  },
+  "Icelandic": {
+   "country": "Iceland",
+   "tested": 6,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.05,
+   "confused_with": {
+    "French": 6
+   }
+  },
+  "Ingushian": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.4,
+   "top_group_same_country": 0.6,
+   "mean_own_share": 0.047,
+   "confused_with": {
+    "Georgian": 2,
+    "Adygei": 1
+   }
+  },
+  "Iranian": {
+   "country": "Iran",
+   "tested": 18,
+   "top_group_correct": 0.944,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.046,
+   "confused_with": {
+    "Iranian_Zoroastrian": 1
+   }
+  },
+  "Iranian_Non_Zoroastrian": {
+   "country": "Iran",
+   "tested": 8,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.024,
+   "confused_with": {
+    "Iranian": 8
+   }
+  },
+  "Iranian_Zoroastrian": {
+   "country": "Iran",
+   "tested": 12,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.419,
+   "confused_with": {}
+  },
+  "Italian_Central": {
+   "country": "Italy",
+   "tested": 8,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.125,
+   "mean_own_share": 0.024,
+   "confused_with": {
+    "Spanish": 7,
+    "Sardinian": 1
+   }
+  },
+  "Italian_North": {
+   "country": "Italy",
+   "tested": 18,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.111,
+   "mean_own_share": 0.05,
+   "confused_with": {
+    "Spanish": 16,
+    "Sardinian": 2
+   }
+  },
+  "Italian_South": {
+   "country": "Italy",
+   "tested": 11,
+   "top_group_correct": 0.091,
+   "top_group_same_country": 0.545,
+   "mean_own_share": 0.06,
+   "confused_with": {
+    "Spanish": 5,
+    "Sardinian": 4,
+    "Italian_North": 1
+   }
+  },
+  "Japanese": {
+   "country": "Japan",
+   "tested": 14,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.24,
+   "confused_with": {}
+  },
+  "Jomvu_Mjomvu": {
+   "country": "Kenya",
+   "tested": 6,
+   "top_group_correct": 0.833,
+   "top_group_same_country": 0.833,
+   "mean_own_share": 0.177,
+   "confused_with": {
+    "YRI": 1
+   }
+  },
+  "Kalash": {
+   "country": "Pakistan",
+   "tested": 8,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.608,
+   "confused_with": {}
+  },
+  "Kalmyk": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.8,
+   "mean_own_share": 0.018,
+   "confused_with": {
+    "Buryat": 3,
+    "Ulchi": 1,
+    "Mongol": 1
+   }
+  },
+  "Karachai": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.8,
+   "top_group_same_country": 0.8,
+   "mean_own_share": 0.076,
+   "confused_with": {
+    "Georgian": 1
+   }
+  },
+  "Karakalpak": {
+   "country": "Uzbekistan",
+   "tested": 7,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.009,
+   "confused_with": {
+    "Mongol": 3,
+    "Tuvinian": 2,
+    "Buryat": 1
+   }
+  },
+  "Karelian": {
+   "country": "Russia",
+   "tested": 7,
+   "top_group_correct": 0.714,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.095,
+   "confused_with": {
+    "Russian": 2
+   }
+  },
+  "Karen_Sgaw": {
+   "country": "Thailand",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.353,
+   "confused_with": {}
+  },
+  "Karitiana": {
+   "country": "Brazil",
+   "tested": 6,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.845,
+   "confused_with": {}
+  },
+  "Kazakh": {
+   "country": "Russia",
+   "tested": 32,
+   "top_group_correct": 0.031,
+   "top_group_same_country": 0.75,
+   "mean_own_share": 0.025,
+   "confused_with": {
+    "Buryat": 11,
+    "Mongol": 8,
+    "Tuvinian": 4
+   }
+  },
+  "Ket": {
+   "country": "Russia",
+   "tested": 24,
+   "top_group_correct": 0.875,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.512,
+   "confused_with": {
+    "Selkup": 3
+   }
+  },
+  "Khakass": {
+   "country": "Russia",
+   "tested": 7,
+   "top_group_correct": 0.429,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.07,
+   "confused_with": {
+    "Nganasan": 3,
+    "Tuvinian": 1
+   }
+  },
+  "Khamnegan": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.2,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.046,
+   "confused_with": {
+    "Nganasan": 4
+   }
+  },
+  "Khanty": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.276,
+   "confused_with": {}
+  },
+  "Khmer": {
+   "country": "Thailand",
+   "tested": 5,
+   "top_group_correct": 0.8,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.215,
+   "confused_with": {
+    "Kuy_Suay": 1
+   }
+  },
+  "Khomani": {
+   "country": "South Africa",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.644,
+   "confused_with": {}
+  },
+  "Kinh_Vietnamese": {
+   "country": "Vietnam",
+   "tested": 9,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.069,
+   "confused_with": {
+    "Han": 8,
+    "Zhuang": 1
+   }
+  },
+  "Komi_Zyrian": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.42,
+   "confused_with": {}
+  },
+  "Kusunda": {
+   "country": "Nepal",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.367,
+   "confused_with": {}
+  },
+  "Kuy_Suay": {
+   "country": "Thailand",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.299,
+   "confused_with": {}
+  },
+  "Kyrgyz_China": {
+   "country": "China",
+   "tested": 6,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.02,
+   "confused_with": {
+    "Ulchi": 3,
+    "Buryat": 2,
+    "Tuvinian": 1
+   }
+  },
+  "Lak": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.8,
+   "top_group_same_country": 0.8,
+   "mean_own_share": 0.089,
+   "confused_with": {
+    "Georgian": 1
+   }
+  },
+  "Lao": {
+   "country": "Laos",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.033,
+   "confused_with": {
+    "Kinh_Vietnamese": 2,
+    "Han": 2,
+    "Zhuang": 1
+   }
+  },
+  "Lebanese_Muslim": {
+   "country": "Lebanon",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.017,
+   "confused_with": {
+    "Druze": 4,
+    "Yemeni_Northwest": 1
+   }
+  },
+  "Lithuanian": {
+   "country": "Lithuania",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.055,
+   "confused_with": {
+    "Russian": 5
+   }
+  },
+  "Makrani": {
+   "country": "Pakistan",
+   "tested": 10,
+   "top_group_correct": 0.4,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.081,
+   "confused_with": {
+    "Brahui": 5,
+    "Balochi": 1
+   }
+  },
+  "Malawi_Chewa": {
+   "country": "Malawi",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.132,
+   "confused_with": {
+    "YRI": 5
+   }
+  },
+  "Malawi_Tumbuka": {
+   "country": "Malawi",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.101,
+   "confused_with": {
+    "YRI": 5
+   }
+  },
+  "Mandenka": {
+   "country": "Senegal",
+   "tested": 8,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.309,
+   "confused_with": {}
+  },
+  "Maonan": {
+   "country": "China",
+   "tested": 8,
+   "top_group_correct": 0.875,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.115,
+   "confused_with": {
+    "Dong": 1
+   }
+  },
+  "Masai": {
+   "country": "Kenya",
+   "tested": 6,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.22,
+   "confused_with": {}
+  },
+  "Mayan": {
+   "country": "Mexico",
+   "tested": 9,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.419,
+   "confused_with": {}
+  },
+  "Mbuti": {
+   "country": "Congo",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.616,
+   "confused_with": {}
+  },
+  "Miao": {
+   "country": "China",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.05,
+   "confused_with": {
+    "Han": 5
+   }
+  },
+  "Micronesian": {
+   "country": "Federated States of Micronesia",
+   "tested": 5,
+   "top_group_correct": 0.6,
+   "top_group_same_country": 0.6,
+   "mean_own_share": 0.348,
+   "confused_with": {
+    "Papuan": 2
+   }
+  },
+  "Mixe": {
+   "country": "Mexico",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.485,
+   "confused_with": {}
+  },
+  "Mixtec": {
+   "country": "Mexico",
+   "tested": 5,
+   "top_group_correct": 0.8,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.333,
+   "confused_with": {
+    "Mayan": 1
+   }
+  },
+  "Mlabri": {
+   "country": "Thailand",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.92,
+   "confused_with": {}
+  },
+  "Moldavian": {
+   "country": "Moldova",
+   "tested": 5,
+   "top_group_correct": 0.2,
+   "top_group_same_country": 0.2,
+   "mean_own_share": 0.029,
+   "confused_with": {
+    "Spanish": 4
+   }
+  },
+  "Mon": {
+   "country": "Thailand",
+   "tested": 5,
+   "top_group_correct": 0.4,
+   "top_group_same_country": 0.4,
+   "mean_own_share": 0.156,
+   "confused_with": {
+    "Han": 3
+   }
+  },
+  "Mongol": {
+   "country": "Mongolia",
+   "tested": 34,
+   "top_group_correct": 0.294,
+   "top_group_same_country": 0.294,
+   "mean_own_share": 0.057,
+   "confused_with": {
+    "Ulchi": 13,
+    "Buryat": 7,
+    "Nganasan": 4
+   }
+  },
+  "Mordovian": {
+   "country": "Russia",
+   "tested": 16,
+   "top_group_correct": 0.188,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.069,
+   "confused_with": {
+    "Russian": 13
+   }
+  },
+  "Moroccan": {
+   "country": "Morocco",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.054,
+   "confused_with": {
+    "Mozabite": 5
+   }
+  },
+  "Mozabite": {
+   "country": "Algeria",
+   "tested": 10,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.374,
+   "confused_with": {}
+  },
+  "Mulam": {
+   "country": "China",
+   "tested": 8,
+   "top_group_correct": 0.625,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.12,
+   "confused_with": {
+    "Han": 3
+   }
+  },
+  "Nanai": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.102,
+   "confused_with": {
+    "Ulchi": 5
+   }
+  },
+  "Nasioi": {
+   "country": "Papua New Guinea",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.701,
+   "confused_with": {}
+  },
+  "Ndau_Bajun": {
+   "country": "Kenya",
+   "tested": 9,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.39,
+   "confused_with": {}
+  },
+  "Nganasan": {
+   "country": "Russia",
+   "tested": 16,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.768,
+   "confused_with": {}
+  },
+  "Nivh": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.4,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.372,
+   "confused_with": {
+    "Ulchi": 3
+   }
+  },
+  "Nogai_Stavropol": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.6,
+   "mean_own_share": 0.006,
+   "confused_with": {
+    "Mongol": 2,
+    "Tuvinian": 2,
+    "Buryat": 1
+   }
+  },
+  "Norwegian": {
+   "country": "Norway",
+   "tested": 5,
+   "top_group_correct": 0.2,
+   "top_group_same_country": 0.2,
+   "mean_own_share": 0.039,
+   "confused_with": {
+    "French": 3,
+    "Spanish": 1
+   }
+  },
+  "Orcadian": {
+   "country": "United Kingdom",
+   "tested": 6,
+   "top_group_correct": 0.5,
+   "top_group_same_country": 0.5,
+   "mean_own_share": 0.076,
+   "confused_with": {
+    "Spanish": 2,
+    "French": 1
+   }
+  },
+  "Ossetian": {
+   "country": "Russia",
+   "tested": 8,
+   "top_group_correct": 0.75,
+   "top_group_same_country": 0.875,
+   "mean_own_share": 0.05,
+   "confused_with": {
+    "Georgian": 1,
+    "Adygei": 1
+   }
+  },
+  "Palestinian": {
+   "country": "Israel",
+   "tested": 17,
+   "top_group_correct": 0.882,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.106,
+   "confused_with": {
+    "Druze": 2
+   }
+  },
+  "Papuan": {
+   "country": "Papua New Guinea",
+   "tested": 7,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.872,
+   "confused_with": {}
+  },
+  "Pathan": {
+   "country": "Pakistan",
+   "tested": 8,
+   "top_group_correct": 0.5,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.055,
+   "confused_with": {
+    "Brahui": 3,
+    "Balochi": 1
+   }
+  },
+  "Pima": {
+   "country": "Mexico",
+   "tested": 7,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.776,
+   "confused_with": {}
+  },
+  "Qiang": {
+   "country": "China",
+   "tested": 10,
+   "top_group_correct": 0.1,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.132,
+   "confused_with": {
+    "Tibetan": 6,
+    "Han": 3
+   }
+  },
+  "Romanian": {
+   "country": "Romania",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.026,
+   "confused_with": {
+    "Spanish": 5
+   }
+  },
+  "Russian": {
+   "country": "Russia",
+   "tested": 35,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.087,
+   "confused_with": {}
+  },
+  "Sardinian": {
+   "country": "Italy",
+   "tested": 13,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.253,
+   "confused_with": {}
+  },
+  "Selkup": {
+   "country": "Russia",
+   "tested": 12,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.425,
+   "confused_with": {}
+  },
+  "Serbian_Serb": {
+   "country": "Serbia",
+   "tested": 9,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.033,
+   "confused_with": {
+    "Spanish": 6,
+    "Russian": 3
+   }
+  },
+  "She": {
+   "country": "China",
+   "tested": 5,
+   "top_group_correct": 0.4,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.144,
+   "confused_with": {
+    "Han": 3
+   }
+  },
+  "Sicilian": {
+   "country": "Italy",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.6,
+   "mean_own_share": 0.018,
+   "confused_with": {
+    "Sardinian": 3,
+    "Spanish": 2
+   }
+  },
+  "Sindhi_Pakistan": {
+   "country": "Pakistan",
+   "tested": 7,
+   "top_group_correct": 0.429,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.073,
+   "confused_with": {
+    "Balochi": 2,
+    "Brahui": 2
+   }
+  },
+  "Somali": {
+   "country": "Kenya",
+   "tested": 6,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.248,
+   "confused_with": {}
+  },
+  "Spanish": {
+   "country": "Spain",
+   "tested": 86,
+   "top_group_correct": 0.919,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.085,
+   "confused_with": {
+    "Basque": 7
+   }
+  },
+  "Tabasaran": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.6,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.039,
+   "confused_with": {
+    "Lak": 1,
+    "Adygei": 1
+   }
+  },
+  "Tai_Lue": {
+   "country": "Thailand",
+   "tested": 5,
+   "top_group_correct": 0.2,
+   "top_group_same_country": 0.2,
+   "mean_own_share": 0.049,
+   "confused_with": {
+    "Han": 4
+   }
+  },
+  "Tajik": {
+   "country": "Tajikistan",
+   "tested": 11,
+   "top_group_correct": 0.455,
+   "top_group_same_country": 0.455,
+   "mean_own_share": 0.028,
+   "confused_with": {
+    "Iranian": 4,
+    "Brahui": 1,
+    "Adygei": 1
+   }
+  },
+  "Tatar_Astrakhan": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.007,
+   "confused_with": {
+    "Russian": 3,
+    "Ket": 1,
+    "Tuvinian": 1
+   }
+  },
+  "Tatar_Kazan": {
+   "country": "Russia",
+   "tested": 6,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.016,
+   "confused_with": {
+    "Russian": 6
+   }
+  },
+  "Tatar_Mishar": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.2,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.042,
+   "confused_with": {
+    "Russian": 4
+   }
+  },
+  "Tatar_Siberian": {
+   "country": "Russia",
+   "tested": 9,
+   "top_group_correct": 0.333,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.029,
+   "confused_with": {
+    "Ket": 4,
+    "Nganasan": 1,
+    "Selkup": 1
+   }
+  },
+  "Thai": {
+   "country": "Thailand",
+   "tested": 5,
+   "top_group_correct": 0.2,
+   "top_group_same_country": 0.2,
+   "mean_own_share": 0.2,
+   "confused_with": {
+    "Han": 4
+   }
+  },
+  "Tibetan": {
+   "country": "China",
+   "tested": 48,
+   "top_group_correct": 0.938,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.274,
+   "confused_with": {
+    "Han": 3
+   }
+  },
+  "Tofalar": {
+   "country": "Russia",
+   "tested": 13,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.664,
+   "confused_with": {}
+  },
+  "Tu": {
+   "country": "China",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.022,
+   "confused_with": {
+    "Tibetan": 5
+   }
+  },
+  "Tubalar": {
+   "country": "Russia",
+   "tested": 13,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.387,
+   "confused_with": {}
+  },
+  "Tujia": {
+   "country": "China",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.027,
+   "confused_with": {
+    "Han": 5
+   }
+  },
+  "Turkish": {
+   "country": "Turkey",
+   "tested": 23,
+   "top_group_correct": 0.087,
+   "top_group_same_country": 0.087,
+   "mean_own_share": 0.028,
+   "confused_with": {
+    "Druze": 7,
+    "Georgian": 6,
+    "Spanish": 5
+   }
+  },
+  "Tuvinian": {
+   "country": "Russia",
+   "tested": 27,
+   "top_group_correct": 0.667,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.123,
+   "confused_with": {
+    "Tofalar": 8,
+    "Nganasan": 1
+   }
+  },
+  "Udmurt": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.133,
+   "confused_with": {}
+  },
+  "Ukrainian": {
+   "country": "Ukraine",
+   "tested": 6,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.033,
+   "confused_with": {
+    "Russian": 6
+   }
+  },
+  "Ulchi": {
+   "country": "Russia",
+   "tested": 12,
+   "top_group_correct": 0.833,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.307,
+   "confused_with": {
+    "Nivh": 1,
+    "Nganasan": 1
+   }
+  },
+  "Uyghur": {
+   "country": "China",
+   "tested": 5,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.8,
+   "mean_own_share": 0.008,
+   "confused_with": {
+    "Tibetan": 4,
+    "Buryat": 1
+   }
+  },
+  "Uzbek": {
+   "country": "Uzbekistan",
+   "tested": 12,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.0,
+   "mean_own_share": 0.013,
+   "confused_with": {
+    "Iranian": 3,
+    "Kazakh": 2,
+    "Buryat": 2
+   }
+  },
+  "Veps": {
+   "country": "Russia",
+   "tested": 5,
+   "top_group_correct": 0.8,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.116,
+   "confused_with": {
+    "Russian": 1
+   }
+  },
+  "YRI": {
+   "country": "Nigeria",
+   "tested": 24,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.378,
+   "confused_with": {}
+  },
+  "Yakut": {
+   "country": "Russia",
+   "tested": 10,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.276,
+   "confused_with": {}
+  },
+  "Yemeni_Desert": {
+   "country": "Yemen",
+   "tested": 8,
+   "top_group_correct": 1.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.309,
+   "confused_with": {}
+  },
+  "Yemeni_Desert2-2": {
+   "country": "Yemen",
+   "tested": 7,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 0.714,
+   "mean_own_share": 0.032,
+   "confused_with": {
+    "Yemeni_Desert": 3,
+    "Yemeni_Northwest": 1,
+    "Somali": 1
+   }
+  },
+  "Yemeni_Highlands": {
+   "country": "Yemen",
+   "tested": 14,
+   "top_group_correct": 0.286,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.112,
+   "confused_with": {
+    "Yemeni_Northwest": 8,
+    "Yemeni_Desert": 2
+   }
+  },
+  "Yemeni_Northwest": {
+   "country": "Yemen",
+   "tested": 14,
+   "top_group_correct": 0.714,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.135,
+   "confused_with": {
+    "Yemeni_Highlands": 4
+   }
+  },
+  "Yoruba": {
+   "country": "Nigeria",
+   "tested": 10,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.206,
+   "confused_with": {
+    "YRI": 10
+   }
+  },
+  "Yugur": {
+   "country": "China",
+   "tested": 8,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.041,
+   "confused_with": {
+    "Han": 5,
+    "Tibetan": 3
+   }
+  },
+  "Yukagir_Tundra": {
+   "country": "Russia",
+   "tested": 7,
+   "top_group_correct": 0.0,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.16,
+   "confused_with": {
+    "Chukchi": 4,
+    "Nganasan": 3
+   }
+  },
+  "Zapotec": {
+   "country": "Mexico",
+   "tested": 5,
+   "top_group_correct": 0.8,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.26,
+   "confused_with": {
+    "Mayan": 1
+   }
+  },
+  "Zhuang": {
+   "country": "China",
+   "tested": 9,
+   "top_group_correct": 0.111,
+   "top_group_same_country": 1.0,
+   "mean_own_share": 0.085,
+   "confused_with": {
+    "Han": 8
+   }
+  }
+ },
+ "people": {
+  "A 23andMe v5": {
+   "top": {
+    "Sardinian": 0.041,
+    "Spanish": 0.041,
+    "French": 0.04,
+    "Basque": 0.032,
+    "Italian_North": 0.03,
+    "Icelandic": 0.027
+   },
+   "sites_used": 49812
+  },
+  "A AncestryDNA": {
+   "top": {
+    "Sardinian": 0.037,
+    "French": 0.034,
+    "Spanish": 0.033,
+    "Basque": 0.031,
+    "Icelandic": 0.03,
+    "English": 0.027
+   },
+   "sites_used": 31585
+  },
+  "B 23andMe v5": {
+   "top": {
+    "French": 0.058,
+    "Spanish": 0.049,
+    "Basque": 0.046,
+    "Icelandic": 0.042,
+    "Norwegian": 0.037,
+    "Russian": 0.035
+   },
+   "sites_used": 49777
+  },
+  "C 23andMe v3": {
+   "top": {
+    "Sardinian": 0.038,
+    "Spanish": 0.031,
+    "Druze": 0.03,
+    "Basque": 0.029,
+    "Italian_South": 0.029,
+    "Assyrian": 0.027
+   },
+   "sites_used": 35988
+  }
+ }
+}

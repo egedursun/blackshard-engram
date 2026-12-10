@@ -1,0 +1,249 @@
+{
+ "step": 1,
+ "panel_sites": 261495,
+ "samples": 1693,
+ "load_seconds": 100.7,
+ "test_seconds": 1585.5,
+ "populations": {
+  "ACB": {
+   "region": "AFR",
+   "tested": 38,
+   "top_population_correct": 0.0,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.224,
+   "confused_with": {
+    "YRI": 38
+   }
+  },
+  "ASW": {
+   "region": "AFR",
+   "tested": 27,
+   "top_population_correct": 0.0,
+   "region_majority_correct": 0.889,
+   "mean_own_share": 0.121,
+   "confused_with": {
+    "YRI": 25,
+    "PEL": 2
+   }
+  },
+  "LWK": {
+   "region": "AFR",
+   "tested": 49,
+   "top_population_correct": 1.0,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.523,
+   "confused_with": {}
+  },
+  "YRI": {
+   "region": "AFR",
+   "tested": 54,
+   "top_population_correct": 1.0,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.514,
+   "confused_with": {}
+  },
+  "CLM": {
+   "region": "AMR",
+   "tested": 33,
+   "top_population_correct": 0.364,
+   "region_majority_correct": 0.394,
+   "mean_own_share": 0.146,
+   "confused_with": {
+    "PEL": 18,
+    "IBS": 3
+   }
+  },
+  "MXL": {
+   "region": "AMR",
+   "tested": 31,
+   "top_population_correct": 0.065,
+   "region_majority_correct": 0.774,
+   "mean_own_share": 0.219,
+   "confused_with": {
+    "PEL": 27,
+    "TSI": 1,
+    "IBS": 1
+   }
+  },
+  "PEL": {
+   "region": "AMR",
+   "tested": 34,
+   "top_population_correct": 1.0,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.782,
+   "confused_with": {}
+  },
+  "PUR": {
+   "region": "AMR",
+   "tested": 35,
+   "top_population_correct": 0.657,
+   "region_majority_correct": 0.0,
+   "mean_own_share": 0.138,
+   "confused_with": {
+    "IBS": 6,
+    "TSI": 4,
+    "YRI": 2
+   }
+  },
+  "CDX": {
+   "region": "EAS",
+   "tested": 45,
+   "top_population_correct": 0.978,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.372,
+   "confused_with": {
+    "CHS": 1
+   }
+  },
+  "CHB": {
+   "region": "EAS",
+   "tested": 51,
+   "top_population_correct": 0.882,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.284,
+   "confused_with": {
+    "CHS": 6
+   }
+  },
+  "CHS": {
+   "region": "EAS",
+   "tested": 46,
+   "top_population_correct": 0.804,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.245,
+   "confused_with": {
+    "CHB": 7,
+    "CDX": 2
+   }
+  },
+  "JPT": {
+   "region": "EAS",
+   "tested": 52,
+   "top_population_correct": 1.0,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.524,
+   "confused_with": {}
+  },
+  "KHV": {
+   "region": "EAS",
+   "tested": 49,
+   "top_population_correct": 0.816,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.294,
+   "confused_with": {
+    "CDX": 9
+   }
+  },
+  "CEU": {
+   "region": "EUR",
+   "tested": 49,
+   "top_population_correct": 0.633,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.218,
+   "confused_with": {
+    "GBR": 18
+   }
+  },
+  "FIN": {
+   "region": "EUR",
+   "tested": 48,
+   "top_population_correct": 1.0,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.431,
+   "confused_with": {}
+  },
+  "GBR": {
+   "region": "EUR",
+   "tested": 45,
+   "top_population_correct": 0.689,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.226,
+   "confused_with": {
+    "CEU": 14
+   }
+  },
+  "IBS": {
+   "region": "EUR",
+   "tested": 50,
+   "top_population_correct": 0.86,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.234,
+   "confused_with": {
+    "TSI": 7
+   }
+  },
+  "TSI": {
+   "region": "EUR",
+   "tested": 53,
+   "top_population_correct": 1.0,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.287,
+   "confused_with": {}
+  },
+  "GIH": {
+   "region": "SAS",
+   "tested": 51,
+   "top_population_correct": 1.0,
+   "region_majority_correct": 1.0,
+   "mean_own_share": 0.736,
+   "confused_with": {}
+  }
+ },
+ "people": {
+  "A 23andMe v5": {
+   "top": {
+    "TSI": 0.37,
+    "GBR": 0.145,
+    "IBS": 0.134,
+    "CEU": 0.131,
+    "FIN": 0.074
+   },
+   "sites_used": 258608,
+   "seconds": 8.11
+  },
+  "A AncestryDNA": {
+   "top": {
+    "TSI": 0.379,
+    "GBR": 0.144,
+    "CEU": 0.131,
+    "IBS": 0.13,
+    "FIN": 0.071
+   },
+   "sites_used": 127612,
+   "seconds": 3.91
+  },
+  "B 23andMe v5": {
+   "top": {
+    "TSI": 0.277,
+    "GBR": 0.185,
+    "CEU": 0.176,
+    "IBS": 0.135,
+    "FIN": 0.117
+   },
+   "sites_used": 259587,
+   "seconds": 8.72
+  },
+  "C 23andMe v3": {
+   "top": {
+    "TSI": 0.41,
+    "IBS": 0.156,
+    "CEU": 0.101,
+    "GBR": 0.099,
+    "GIH": 0.059
+   },
+   "sites_used": 164551,
+   "seconds": 5.4
+  },
+  "Corpas 23andMe v2": {
+   "top": {
+    "CEU": 0.331,
+    "JPT": 0.269,
+    "FIN": 0.206,
+    "ASW": 0.087,
+    "ACB": 0.06
+   },
+   "sites_used": 46,
+   "seconds": 0.02
+  }
+ }
+}
