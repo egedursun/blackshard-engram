@@ -107,6 +107,7 @@ export function DrugsTopic({ results }: { results: Results }) {
   const value = results.drugs.value;
   const altered = useMemo(() => alteredGenes(value?.genes ?? []), [value]);
   const usable = useMemo(() => (value?.guidance ?? []).filter((g) => g.recommendation), [value]);
+  const medicineMarkers = useMemo(() => readMarkers(results).filter((m) => m.category === "pgx"), [results]);
   return (
     <div className="space-y-7">
       <TopicHeader title={t.dna.nav.drugs} lead={D.lead} source={results.drugs.source} />
@@ -123,6 +124,11 @@ export function DrugsTopic({ results }: { results: Results }) {
             <ShowAll label={D.allGenes(value.genes.length)}>
               <GeneList genes={value.genes} />
             </ShowAll>
+            {medicineMarkers.length > 0 && (
+              <ShowAll label={D.allMarkers(medicineMarkers.length)}>
+                <MarkerList markers={medicineMarkers} />
+              </ShowAll>
+            )}
             <ShowAll label={D.allGuidance(usable.length)}>
               <GuidanceList items={value.guidance} />
             </ShowAll>

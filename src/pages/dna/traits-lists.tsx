@@ -31,12 +31,14 @@ export function MarkerList({ markers }: { markers: Marker[] }) {
       }}
       toolbar={<SearchField value={query} onChange={setQuery} placeholder={t.dna.list.searchMarkers} label={t.dna.list.searchMarkers} className="min-w-[9rem] flex-1" />}
       chips={
-        <Chips<MarkerFilter>
-          label={t.dna.traits.markerFilter}
-          value={filter}
-          onChange={setFilter}
-          options={[{ value: "all", label: t.dna.all, count: searched.length }, ...present.map((c) => ({ value: c, label: t.dna.traits.markerCategories[c], count: searched.filter((m) => m.category === c).length }))]}
-        />
+        present.length > 1 && (
+          <Chips<MarkerFilter>
+            label={t.dna.traits.markerFilter}
+            value={filter}
+            onChange={setFilter}
+            options={[{ value: "all", label: t.dna.all, count: searched.length }, ...present.map((c) => ({ value: c, label: t.dna.traits.markerCategories[c], count: searched.filter((m) => m.category === c).length }))]}
+          />
+        )
       }
     >
       {paged.visible.map((m) => (

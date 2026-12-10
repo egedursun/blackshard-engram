@@ -318,6 +318,7 @@ export const dna = {
     allGenes: (n: number) => `Bütün ilaç genleri (${n})`,
     allGuidance: (n: number) => `Bütün kılavuz önerileri (${n})`,
     allAnnotations: (n: number) => `PharmGKB notları (${n})`,
+    allMarkers: (n: number) => `İlaç genlerindeki tek varyantlar (${n})`,
     phenotypeNames: {
       "Poor Metabolizer": "Yavaş metabolizör",
       "Intermediate Metabolizer": "Ara metabolizör",

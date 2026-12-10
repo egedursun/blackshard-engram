@@ -317,6 +317,7 @@ export const dna: Messages["dna"] = {
     allGenes: (n: number) => `All medicine genes (${n})`,
     allGuidance: (n: number) => `All guideline advice (${n})`,
     allAnnotations: (n: number) => `PharmGKB annotations (${n})`,
+    allMarkers: (n: number) => `Single variants in medicine genes (${n})`,
     phenotypeNames: {
       "Poor Metabolizer": "Poor metabolizer",
       "Intermediate Metabolizer": "Intermediate metabolizer",
