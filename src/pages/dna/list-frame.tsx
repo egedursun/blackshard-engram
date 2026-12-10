@@ -32,7 +32,7 @@ export interface Chip<T extends string> {
 
 export function Chips<T extends string>({ value, options, onChange, label }: { value: T; options: Chip<T>[]; onChange: (value: T) => void; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label={label} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [mask-image:linear-gradient(to_right,black_92%,transparent)] scrollbar-none">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -43,12 +43,12 @@ export function Chips<T extends string>({ value, options, onChange, label }: { v
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-full py-1 pr-1 pl-3 text-[12.5px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full py-0.5 pr-0.5 pl-2.5 text-[12px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               active ? "bg-brand-violet/15 font-medium text-foreground ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70 hover:bg-accent/60 hover:text-foreground",
             )}
           >
             {o.label}
-            <span className={cn("min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] tabular-nums", active ? "bg-brand-violet/25 text-brand-lavender" : "bg-accent text-muted-foreground")}>
+            <span className={cn("min-w-5 rounded-full px-1.5 py-px text-center text-[10.5px] tabular-nums", active ? "bg-brand-violet/25 text-brand-lavender" : "bg-accent text-muted-foreground")}>
               {formatInteger(o.count)}
             </span>
           </button>
@@ -61,6 +61,7 @@ export function Chips<T extends string>({ value, options, onChange, label }: { v
 export function ListFrame({
   toolbar,
   chips,
+  cards,
   page,
   pageCount,
   total,
@@ -71,6 +72,7 @@ export function ListFrame({
 }: {
   toolbar?: ReactNode;
   chips?: ReactNode;
+  cards?: boolean;
   page: number;
   pageCount: number;
   total: number;
@@ -84,8 +86,8 @@ export function ListFrame({
   return (
     <div className="overflow-hidden rounded-xl border border-border/70 bg-background/30">
       {(toolbar || chips) && (
-        <div className="space-y-3 border-b border-border/70 p-3">
-          {toolbar && <div className="flex flex-wrap items-center gap-2">{toolbar}</div>}
+        <div className="space-y-2.5 border-b border-border/70 p-3">
+          {toolbar && <div className="flex min-w-0 items-center gap-2">{toolbar}</div>}
           {chips}
         </div>
       )}
@@ -100,7 +102,7 @@ export function ListFrame({
           )}
         </div>
       ) : (
-        <ul className="divide-y divide-border/50">{children}</ul>
+        <ul className={cn(cards ? "space-y-2 p-3" : "divide-y divide-border/50")}>{children}</ul>
       )}
       <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-t border-border/70 px-3 py-2">
         <Text variant="caption" className="tabular-nums" aria-live="polite">

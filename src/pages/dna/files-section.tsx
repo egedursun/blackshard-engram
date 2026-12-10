@@ -1,15 +1,15 @@
 import { useState, type DragEvent, type ReactNode } from "react";
-import { Dna, FileUp, Loader2, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Dna, FileUp, Loader2, RefreshCw, Trash2, Upload, X } from "lucide-react";
 
 import { api, toBackendError, type DnaAnalysisEvent, type DnaFile } from "@/lib/api";
 import { formatBytes, formatDateTime, formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { AnalysisSteps } from "./analysis-steps";
-import { TopicHeader } from "./topic";
+import { InfoTip, TopicHeader } from "./topic";
+
 import { ConfirmDeleteDialog } from "@/components/clone/confirm-delete-dialog";
 import { ConsentCheck } from "@/components/clone/consent-check";
-import { PhotoGuide } from "@/components/face-photo-checks";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 
 const CHUNK = 8 * 1024 * 1024;
+const SOURCES = ["23andMe", "AncestryDNA", "MyHeritage", "FamilyTreeDNA", "LivingDNA"];
 
 async function uploadFile(file: File, onProgress: (sent: number) => void): Promise<DnaFile> {
   const token = await api.dnaUploadBegin();
@@ -49,8 +50,8 @@ function Wrapper({ bare, title, description, children }: { bare?: boolean; title
   );
 }
 
-function statusTone(status: DnaFile["status"]): "success" | "violet" | "outline" | "destructive" {
-  return status === "done" ? "success" : status === "running" ? "violet" : status === "failed" ? "destructive" : "outline";
+function statusTone(status: DnaFile["status"]): "cyan" | "violet" | "outline" | "destructive" {
+  return status === "done" ? "cyan" : status === "running" ? "violet" : status === "failed" ? "destructive" : "outline";
 }
 
 interface Props {
@@ -155,17 +156,43 @@ export function FilesSection({ files, best, progress, started, ready, bare, onCh
   return (
     <Wrapper bare={bare} title={F.title} description={F.description}>
       <div className="space-y-6">
-        <div className="space-y-3 rounded-2xl bg-brand-violet/[0.05] p-5 ring-1 ring-inset ring-brand-violet/25">
-          <Text variant="label">{F.guide.title}</Text>
-          <PhotoGuide
-            items={[
-              { ok: true, text: F.guide.vendors },
-              { ok: true, text: F.guide.genome },
-              { ok: true, text: F.guide.many },
-              { ok: false, text: F.guide.reports },
-              { ok: false, text: F.guide.others },
-            ]}
-          />
+        <div className="relative flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl bg-card/60 px-4 py-3.5 ring-1 ring-inset ring-brand-violet/30">
+          <span className="pointer-events-none absolute -top-14 -left-10 size-36 rounded-full bg-brand-violet/20 blur-3xl" aria-hidden="true" />
+          <div className="relative min-w-0 flex-1">
+            <ConsentCheck checked={consent} onChange={setConsent}>
+              {F.consent}
+            </ConsentCheck>
+          </div>
+          <Button onClick={() => void pick()} disabled={blocked} className="relative shrink-0">
+            {picking ? <Loader2 className="animate-spin" /> : <FileUp />} {files.length === 0 ? F.choose : F.add}
+          </Button>
+        </div>
+
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[12px] font-medium text-muted-foreground">{F.guide.reads}</span>
+            {SOURCES.map((name) => (
+              <span key={name} className="inline-flex items-center gap-1.5 rounded-full bg-card/60 px-2.5 py-1 text-[12px] text-foreground/85 ring-1 ring-inset ring-border/70">
+                <span className="size-1.5 rounded-full bg-brand-cyan" aria-hidden="true" />
+                {name}
+              </span>
+            ))}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-violet/12 px-2.5 py-1 text-[12px] text-brand-lavender ring-1 ring-inset ring-brand-violet/30">
+              <span className="size-1.5 rounded-full bg-brand-violet" aria-hidden="true" />
+              {F.guide.genomeChip}
+            </span>
+            <InfoTip text={`${F.guide.vendors} ${F.guide.genome} ${F.guide.many}`} />
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <X className="size-3.5 text-brand-pink" aria-hidden="true" />
+              {F.guide.reports}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <X className="size-3.5 text-brand-pink" aria-hidden="true" />
+              {F.guide.others}
+            </span>
+          </div>
         </div>
 
         {errors.length > 0 && (
@@ -216,7 +243,7 @@ export function FilesSection({ files, best, progress, started, ready, bare, onCh
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="min-w-0 truncate text-[14px] font-medium text-foreground">{file.name}</span>
                         <Badge variant={statusTone(status)}>{F.statuses[status]}</Badge>
-                        {best === file.id && <Badge variant="cyan">{F.best}</Badge>}
+                        {best === file.id && <Badge variant="violet">{F.best}</Badge>}
                       </div>
                       <Text variant="caption" className="truncate tabular-nums">{details.join(" · ")}</Text>
                       {running && (
@@ -250,16 +277,6 @@ export function FilesSection({ files, best, progress, started, ready, bare, onCh
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border/70 bg-background/30 px-4 py-3.5">
-          <div className="min-w-0 flex-1">
-            <ConsentCheck checked={consent} onChange={setConsent}>
-              {F.consent}
-            </ConsentCheck>
-          </div>
-          <Button onClick={() => void pick()} disabled={blocked} className="shrink-0">
-            {picking ? <Loader2 className="animate-spin" /> : <FileUp />} {files.length === 0 ? F.choose : F.add}
-          </Button>
-        </div>
       </div>
       <ConfirmDeleteDialog
         open={confirm !== null}

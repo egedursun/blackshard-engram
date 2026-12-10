@@ -1,25 +1,27 @@
 import { useMemo } from "react";
-import { Dna, FolderOpen, Globe2, HeartPulse, LayoutGrid, Network, Pill, ShieldAlert, Sparkles, Target, type LucideIcon } from "lucide-react";
+import { FolderOpen, Globe2, HeartPulse, LayoutGrid, Loader2, Network, Pill, ShieldAlert, Sparkles, Target, type LucideIcon } from "lucide-react";
 
 import { formatInteger } from "@/lib/format";
+import type { DnaState } from "@/lib/use-dna";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { percent } from "./shared";
 import { alteredGenes, clinvarGroups, notableHighlights, scoreGroups } from "./insights";
 import { diseaseScores, readMarkers, type Results } from "./use-results";
 
-export const TOPICS = ["summary", "ancestry", "lineages", "findings", "risks", "variants", "traits", "drugs", "files"] as const;
+export const TOPICS = ["files", "summary", "ancestry", "lineages", "findings", "risks", "variants", "traits", "drugs"] as const;
 export type TopicKey = (typeof TOPICS)[number];
 export const isTopic = (v: unknown): v is TopicKey => TOPICS.includes(v as TopicKey);
 
-const ICONS: Record<TopicKey, LucideIcon> = { summary: LayoutGrid, ancestry: Globe2, lineages: Network, findings: ShieldAlert, risks: HeartPulse, variants: Target, traits: Sparkles, drugs: Pill, files: FolderOpen };
+const RESULT_TOPICS = TOPICS.filter((k) => k !== "files");
+const ICONS: Record<Exclude<TopicKey, "files">, LucideIcon> = { summary: LayoutGrid, ancestry: Globe2, lineages: Network, findings: ShieldAlert, risks: HeartPulse, variants: Target, traits: Sparkles, drugs: Pill };
 
 interface Line {
   sub: string;
   attention: number;
 }
 
-function lines(r: Results, files: number): Record<TopicKey, Line> {
+function lines(r: Results): Record<Exclude<TopicKey, "files">, Line> {
   const regional = r.regional.value;
   const top = regional ? Object.entries(regional.shares).sort((a, b) => b[1] - a[1])[0] : null;
   const groups = clinvarGroups(r.clinvar.value ?? []);
@@ -38,21 +40,60 @@ function lines(r: Results, files: number): Record<TopicKey, Line> {
     variants: { sub: N.variants(variants.length), attention: 0 },
     traits: { sub: N.traits(readMarkers(r).filter((m) => m.category === "trait").length), attention: 0 },
     drugs: { sub: altered.length > 0 ? N.drugs(altered.length) : N.drugsNone, attention: altered.length },
-    files: { sub: t.dna.strip.files(files), attention: 0 },
   };
 }
 
-export function TopicNav({ topic, onChange, results, files, analyzing }: { topic: TopicKey; onChange: (topic: TopicKey) => void; results: Results; files: number; analyzing: boolean }) {
-  const info = useMemo(() => lines(results, files), [results, files]);
+function SourceCard({ dna, active, onClick }: { dna: DnaState; active: boolean; onClick: () => void }) {
+  const best = dna.files.find((f) => f.id === dna.best);
+  const running = dna.files.find((f) => f.status === "running" || dna.progress[f.id]?.status === "running");
+  const event = running ? dna.progress[running.id] : undefined;
   return (
-    <nav aria-label={t.dna.nav.label} className="min-h-0 overflow-y-auto pr-1 scrollbar-thin">
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "relative w-full cursor-pointer overflow-hidden rounded-2xl p-3.5 text-left ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        active ? "bg-brand-violet/[0.12] ring-brand-violet/45" : "bg-card/60 ring-border/70 hover:ring-brand-violet/35",
+      )}
+    >
+      <span className="pointer-events-none absolute -top-12 -right-10 size-32 rounded-full bg-brand-violet/20 blur-3xl" aria-hidden="true" />
+      <span className="relative flex items-center gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/35">
+          {running ? <Loader2 className="size-[17px] animate-spin text-brand-cyan" /> : <FolderOpen className="size-[17px]" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center justify-between gap-2">
+            <span className="text-[14px] font-medium text-foreground">{t.dna.nav.files}</span>
+            <span className="rounded-md bg-accent px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">{formatInteger(dna.files.length)}</span>
+          </span>
+          <span className="block truncate text-[12px] text-muted-foreground">{running ? t.dna.strip.analysing(running.name) : best ? t.dna.strip.best(best.name) : t.dna.strip.files(dna.files.length)}</span>
+        </span>
+      </span>
+      {running && (
+        <span className="relative mt-3 block space-y-1.5">
+          <span className="block h-1.5 overflow-hidden rounded-full bg-foreground/[0.08]">
+            <span className="block h-full rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan transition-[width] duration-700" style={{ width: `${Math.round((event?.progress ?? 0) * 100)}%` }} />
+          </span>
+          {event?.part && event.parts ? <span className="block text-[11px] tabular-nums text-muted-foreground">{t.dna.files.steps.chromosome(formatInteger(event.part), formatInteger(event.parts))}</span> : null}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function TopicNav({ topic, onChange, results, dna }: { topic: TopicKey; onChange: (topic: TopicKey) => void; results: Results; dna: DnaState }) {
+  const info = useMemo(() => lines(results), [results]);
+  return (
+    <nav aria-label={t.dna.nav.label} className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1 scrollbar-thin">
+      <SourceCard dna={dna} active={topic === "files"} onClick={() => onChange("files")} />
       <ul className="space-y-0.5">
-        {TOPICS.map((key) => {
+        {RESULT_TOPICS.map((key) => {
           const active = key === topic;
-          const Icon = key === "files" && analyzing ? Dna : ICONS[key];
+          const Icon = ICONS[key];
           const line = info[key];
           return (
-            <li key={key} className={cn(key === "files" && "mt-3 border-t border-border/60 pt-3")}>
+            <li key={key}>
               <button
                 type="button"
                 onClick={() => onChange(key)}
@@ -61,14 +102,14 @@ export function TopicNav({ topic, onChange, results, files, analyzing }: { topic
               >
                 {active && <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />}
                 <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg ring-1 ring-inset", active ? "bg-brand-violet/15 text-brand-lavender ring-brand-violet/35" : "bg-background/50 text-muted-foreground ring-border/70")}>
-                  <Icon className={cn("size-[17px]", key === "files" && analyzing && "animate-pulse text-brand-cyan")} />
+                  <Icon className="size-[17px]" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-medium text-foreground">{t.dna.nav[key]}</span>
-                  <span className="block truncate text-[12px] text-muted-foreground">{key === "files" && analyzing ? t.dna.files.statuses.running : line.sub}</span>
+                  <span className="block truncate text-[12px] text-muted-foreground">{line.sub}</span>
                 </span>
                 {line.attention > 0 && (
-                  <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium tabular-nums text-warning ring-1 ring-inset ring-warning/30" title={t.dna.navSub.attentionHint}>
+                  <span className="shrink-0 rounded-full bg-brand-pink/15 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-brand-pink ring-1 ring-inset ring-brand-pink/35" title={t.dna.navSub.attentionHint}>
                     {formatInteger(line.attention)}
                   </span>
                 )}

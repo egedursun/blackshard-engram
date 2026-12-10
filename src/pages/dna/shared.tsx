@@ -83,14 +83,14 @@ const BANDS: Band[] = ["very_low", "low", "average", "high", "very_high"];
 export function BandMeter({ band }: { band: Band }) {
   const index = BANDS.indexOf(band);
   return (
-    <div className="flex items-center gap-2.5">
-      <div className="flex gap-[3px]" aria-hidden="true">
+    <span className="inline-flex items-center gap-2.5">
+      <span className="flex gap-[3px]" aria-hidden="true">
         {BANDS.map((b, i) => (
-          <span key={b} className={cn("h-2 w-5 rounded-[3px]", i === index ? (i === 2 ? "bg-foreground/60" : i > 2 ? "bg-brand-violet" : "bg-brand-cyan") : "bg-foreground/[0.08]")} />
+          <span key={b} className={cn("h-2 w-5 rounded-full", i !== index ? "bg-foreground/[0.08]" : i < 2 ? "bg-brand-cyan" : i > 2 ? "bg-brand-pink" : "bg-foreground/50")} />
         ))}
-      </div>
-      <span className="w-[76px] text-[12.5px] font-medium text-foreground">{t.dna.bands[band]}</span>
-    </div>
+      </span>
+      <span className={cn("w-[4.75rem] text-[12.5px] font-medium", index < 2 ? "text-brand-cyan" : index > 2 ? "text-brand-pink" : "text-foreground/80")}>{t.dna.bands[band]}</span>
+    </span>
   );
 }
 

@@ -5,6 +5,7 @@ import { t } from "@/i18n";
 import { SearchField } from "@/components/ui/search-field";
 import { Chips, ListFrame, matches, usePage } from "./list-frame";
 import { markerLabel, markerText } from "./shared";
+import { MarkerRow } from "./rows";
 
 type MarkerFilter = "all" | Marker["category"];
 const MARKER_ORDER: Marker["category"][] = ["trait", "ancestry", "health", "carrier", "pgx"];
@@ -18,6 +19,7 @@ export function MarkerList({ markers }: { markers: Marker[] }) {
   const present = MARKER_ORDER.filter((c) => markers.some((m) => m.category === c));
   return (
     <ListFrame
+      cards
       page={paged.page}
       pageCount={paged.pageCount}
       total={paged.total}
@@ -27,7 +29,7 @@ export function MarkerList({ markers }: { markers: Marker[] }) {
         setQuery("");
         setFilter("all");
       }}
-      toolbar={<SearchField value={query} onChange={setQuery} placeholder={t.dna.list.searchMarkers} label={t.dna.list.searchMarkers} className="min-w-[14rem] flex-1" />}
+      toolbar={<SearchField value={query} onChange={setQuery} placeholder={t.dna.list.searchMarkers} label={t.dna.list.searchMarkers} className="min-w-[9rem] flex-1" />}
       chips={
         <Chips<MarkerFilter>
           label={t.dna.traits.markerFilter}
@@ -38,16 +40,7 @@ export function MarkerList({ markers }: { markers: Marker[] }) {
       }
     >
       {paged.visible.map((m) => (
-        <li key={`${m.rsid}-${m.label}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6 px-4 py-3 transition-colors hover:bg-accent/30">
-          <div className="min-w-0 space-y-1">
-            <p className="truncate text-[14px] font-medium text-foreground" title={m.label}>
-              {markerLabel(m.label)}
-            </p>
-            {m.interpretation && <p className="text-[13px] leading-5 text-foreground/80">{markerText(m.interpretation)}</p>}
-            <p className="truncate text-[12px] text-muted-foreground">{[t.dna.traits.markerCategories[m.category], m.gene, m.rsid, markerText(m.note)].filter(Boolean).join(" · ")}</p>
-          </div>
-          <span className="rounded-md bg-accent px-2 py-1 font-mono text-[12.5px] text-foreground/90 ring-1 ring-inset ring-border/70">{m.genotype}</span>
-        </li>
+        <MarkerRow key={`${m.rsid}-${m.label}`} marker={m} />
       ))}
     </ListFrame>
   );

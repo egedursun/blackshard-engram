@@ -1,15 +1,11 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, ExternalLink } from "lucide-react";
-
-import { openExternal } from "@/lib/api/core";
 import type { ClinvarFinding, NotableVariant } from "@/lib/api";
-import { formatDecimal } from "@/lib/format";
 import { t } from "@/i18n";
-import { Badge } from "@/components/ui/badge";
 import { SearchField } from "@/components/ui/search-field";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { traitName } from "./shared";
+import { FindingRow, VariantRow } from "./rows";
 import { ListFrame, matches, usePage } from "./list-frame";
 
 type ClinvarFilter = "all" | "carrier" | "caution";
@@ -28,6 +24,7 @@ export function ClinvarList({ findings }: { findings: ClinvarFinding[] }) {
   const paged = usePage(filtered, `${query}|${filter}`);
   return (
     <ListFrame
+      cards
       page={paged.page}
       pageCount={paged.pageCount}
       total={paged.total}
@@ -39,58 +36,25 @@ export function ClinvarList({ findings }: { findings: ClinvarFinding[] }) {
       }}
       toolbar={
         <>
-          <SearchField value={query} onChange={setQuery} placeholder={t.dna.list.searchClinvar} label={t.dna.list.searchClinvar} className="min-w-[14rem] flex-1" />
-          <Segmented<ClinvarFilter>
-            label={t.dna.health.clinvar}
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "all", label: t.dna.all, count: searched.length },
-              { value: "carrier", label: t.dna.health.carrier, count: searched.filter((f) => f.carrier).length },
-              { value: "caution", label: t.dna.health.cautionShort, count: searched.filter((f) => f.chip_caution).length },
-            ]}
-          />
+          <SearchField value={query} onChange={setQuery} placeholder={t.dna.list.searchClinvar} label={t.dna.list.searchClinvar} className="min-w-[9rem] flex-1" />
+          <div className="shrink-0">
+            <Segmented<ClinvarFilter>
+              label={t.dna.health.clinvar}
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "all", label: t.dna.all, count: searched.length },
+                { value: "carrier", label: t.dna.health.carrier, count: searched.filter((f) => f.carrier).length },
+                { value: "caution", label: t.dna.health.cautionShort, count: searched.filter((f) => f.chip_caution).length },
+              ]}
+            />
+          </div>
         </>
       }
     >
-      {paged.visible.map((f) => {
-        const shown = f.conditions.slice(0, 4);
-        return (
-          <li key={`${f.variant}-${f.pos}`} className="space-y-2.5 px-4 py-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[14.5px] font-semibold text-foreground">{f.gene}</span>
-              <span className="font-mono text-[12px] text-muted-foreground">{f.variant}</span>
-              <Badge variant="outline">{f.genotype}</Badge>
-              <Badge variant="outline">{t.dna.health.copies(f.copies)}</Badge>
-              {f.carrier && <Badge variant="cyan">{t.dna.health.carrier}</Badge>}
-              {f.also_dominant && <Badge variant="warning">{t.dna.health.alsoDominant}</Badge>}
-            </div>
-            <p className="text-[13.5px] leading-5 text-foreground/85">
-              {shown.join(" · ")}
-              {f.conditions.length > shown.length && <span className="text-muted-foreground"> · {t.dna.health.moreConditions(f.conditions.length - shown.length)}</span>}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
-              <span>{f.significance}</span>
-              <span className="inline-flex items-center gap-1">
-                {[1, 2, 3, 4].map((n) => (
-                  <span key={n} aria-hidden="true" className={n <= f.stars ? "text-brand-lavender" : "text-foreground/15"}>
-                    ★
-                  </span>
-                ))}
-                <span className="ml-1">{t.dna.health.evidence[f.evidence]}</span>
-              </span>
-              <button type="button" className="inline-flex cursor-pointer items-center gap-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => void openExternal(`https://www.ncbi.nlm.nih.gov/clinvar/variation/${f.clinvar_id}/`)}>
-                ClinVar <ExternalLink className="size-3" />
-              </button>
-            </div>
-            {f.chip_caution && (
-              <p className="flex items-start gap-1.5 text-[12.5px] text-warning">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> {t.dna.health.chipCaution}
-              </p>
-            )}
-          </li>
-        );
-      })}
+      {paged.visible.map((f) => (
+        <FindingRow key={`${f.variant}-${f.pos}`} finding={f} />
+      ))}
     </ListFrame>
   );
 }
@@ -112,6 +76,7 @@ export function NotableList({ variants }: { variants: NotableVariant[] }) {
   const paged = usePage(filtered, `${query}|${strength}|${sort}`);
   return (
     <ListFrame
+      cards
       page={paged.page}
       pageCount={paged.pageCount}
       total={paged.total}
@@ -123,18 +88,20 @@ export function NotableList({ variants }: { variants: NotableVariant[] }) {
       }}
       toolbar={
         <>
-          <SearchField value={query} onChange={setQuery} placeholder={t.dna.list.searchVariants} label={t.dna.list.searchVariants} className="min-w-[14rem] flex-1" />
-          <Segmented
-            label={t.dna.strengthFilter}
-            value={strength}
-            onChange={setStrength}
-            options={[
-              { value: "all", label: t.dna.all, count: searched.length },
-              { value: "strong", label: t.dna.health.orStrong, count: searched.filter((v) => v.strength === "strong").length },
-              { value: "moderate", label: t.dna.health.orModerate, count: searched.filter((v) => v.strength === "moderate").length },
-            ]}
-          />
-          <div className="w-48">
+          <SearchField value={query} onChange={setQuery} placeholder={t.dna.list.searchVariants} label={t.dna.list.searchVariants} className="min-w-[9rem] flex-1" />
+          <div className="shrink-0">
+            <Segmented
+              label={t.dna.strengthFilter}
+              value={strength}
+              onChange={setStrength}
+              options={[
+                { value: "all", label: t.dna.all, count: searched.length },
+                { value: "strong", label: t.dna.list.timesStrong, count: searched.filter((v) => v.strength === "strong").length },
+                { value: "moderate", label: t.dna.list.timesModerate, count: searched.filter((v) => v.strength === "moderate").length },
+              ]}
+            />
+          </div>
+          <div className="w-44 shrink-0">
             <Select aria-label={t.dna.list.sortLabel} value={sort} onChange={(e) => setSort(e.target.value as NotableSort)}>
               {NOTABLE_SORTS.map((s) => (
                 <option key={s} value={s}>
@@ -147,18 +114,7 @@ export function NotableList({ variants }: { variants: NotableVariant[] }) {
       }
     >
       {paged.visible.map((v) => (
-        <li key={`${v.variant}-${v.trait}-${v.study}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6 px-4 py-3 transition-colors hover:bg-accent/30">
-          <div className="min-w-0">
-            <p className="truncate text-[14px] font-medium text-foreground" title={v.trait}>
-              {traitName(v.trait)}
-            </p>
-            <p className="truncate text-[12px] text-muted-foreground">{[v.gene || null, v.variant, `${v.genotype} · ${t.dna.health.copies(v.copies)}`].filter(Boolean).join(" · ")}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-[14px] font-semibold tabular-nums text-foreground">{t.dna.health.oddsRatio(formatDecimal(v.odds_ratio))}</p>
-            <p className="text-[11.5px] tabular-nums text-muted-foreground">{v.confidence_interval.replace(/^\[|\]$/g, "")}</p>
-          </div>
-        </li>
+        <VariantRow key={`${v.variant}-${v.trait}-${v.study}`} variant={v} />
       ))}
     </ListFrame>
   );
