@@ -27,11 +27,13 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     ids = [r["pgs_id"] for r in csv.DictReader(open(ROOT / "results" / "pgs-traits-clean.tsv"), delimiter="\t")]
     jobs = [(i, b) for i in ids for b in ("GRCh37", "GRCh38")]
-    with ThreadPoolExecutor(3) as pool:
+    with ThreadPoolExecutor(8) as pool:
         results = list(pool.map(fetch, jobs))
     failed = [r for r in results if r[2] == "failed"]
     total = sum(p.stat().st_size for p in OUT.glob("*.txt.gz"))
     print(json.dumps({"files": len(results), "failed": failed, "bytes": total}))
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

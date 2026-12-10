@@ -55,7 +55,10 @@ def split_score(job):
         count += 1
         ea, oa = (a.get("effect_allele") or "").upper(), (a.get("other_allele") or a.get("hm_inferOtherAllele") or "").upper()
         p37, p38 = a.get("hm_pos") or "", (b.get("hm_pos") or "") if b.get("hm_chr") == chrom else ""
-        if ea not in BASES or oa not in BASES or not p37.isdigit():
+        if oa not in BASES:
+            described = (a.get("variant_description") or "").upper().split(":")
+            oa = next((x for x in described[2:4] if x in BASES and x != ea), "") if len(described) >= 4 else ""
+        if ea not in BASES or oa not in BASES | {""} or not p37.isdigit():
             continue
         try:
             w = float(a["effect_weight"])
@@ -111,10 +114,10 @@ def score_chromosome(chrom):
         dosage = (gt[0::4] - 48) + (gt[2::4] - 48)
         weights = []
         for k, ea, oa, w, p38 in entries:
-            if ea == alt and oa == ref:
+            if ea == alt and oa in (ref, ""):
                 sums[k] += w * dosage
                 weights.append(f"{k}:{w:.6g}")
-            elif ea == ref and oa == alt:
+            elif ea == ref and oa in (alt, ""):
                 sums[k] -= w * dosage
                 weights.append(f"{k}:{-w:.6g}")
             else:

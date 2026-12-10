@@ -1,0 +1,165 @@
+category	trait	pgs_id	variants	metric	value	strength	eval_ancestry	source_trait	auc_includes_covariates	evaluations	panel_coverage	grade_basis
+Biological process	alcohol drinking	PGS005216	221689	R2	0.017	weak	European	alcohol consumption characteristic	False	1	0.884	automatic
+Biological process	smoking cessation	PGS003370	1109663	R2	0.007	weak	Hispanic or Latin American	smoking cessation	False	1	1.0	automatic
+Biological process	smoking initiation	PGS002375	920934	R2	0.0	weak	African unspecified, East Asian, European, South Asian	smoking status measurement	False	4	1.0	automatic
+Body measurement	body mass index	PGS004150	1039042	R2	0.083	moderate	European, South Asian	body mass index	False	3	0.995	automatic
+Cancer	actinic keratosis	PGS020001	6794567	AUC	0.73	moderate	European	actinic keratosis	True	3	1.0	Reported AUCs (0.80-0.92) include age and sex; the odds ratio per SD of 2.38 implies about 0.73 for the score alone
+Cancer	acute lymphoblastic leukemia	PGS019961	1083523	AUC	0.53	weak	European	acute lymphoblastic leukemia	False	1	0.997	automatic
+Cancer	acute myeloid leukemia	PGS019962	1083494	AUC	0.508	weak	European	acute myeloid leukemia	False	1	0.997	automatic
+Cancer	any cancer	PGS004875	818872	AUC	0.532	weak	European	cancer	False	6	0.997	automatic
+Cancer	brain cancer	PGS019964	1083386	AUC	0.58	weak	European	brain cancer	False	1	0.997	automatic
+Cancer	breast cancer	PGS019965	1044110	AUC	0.66	moderate	European	breast cancer	False	1	0.996	automatic
+Cancer	cervical cancer	PGS019966	1083447	AUC	0.5	weak	European	cervical cancer	False	1	0.997	automatic
+Cancer	chronic lymphocytic leukemia/small lymphocytic lymphoma	PGS019967	1083426	AUC	0.652	moderate	European	chronic lymphocytic leukemia/small lymphocytic lymphoma	False	1	0.997	automatic
+Cancer	chronic myeloid leukemia	PGS019968	1083473	AUC	0.5	weak	European	chronic myeloid leukemia	False	1	0.997	automatic
+Cancer	colorectal cancer	PGS000370	87	AUC	0.62	weak	Not reported	colorectal cancer	False	1	0.977	automatic
+Cancer	diffuse large B-cell lymphoma	PGS002303	9	AUC	0.56	weak	European	diffuse large B-cell lymphoma	False	1	1.0	automatic
+Cancer	endometrial carcinoma	PGS001795	911692	AUC	0.66	moderate	European	uterine carcinoma	True	1	1.0	automatic
+Cancer	estrogen-receptor negative breast cancer	PGS005106	24	AUC	0.62	weak	African American or Afro-Caribbean	estrogen-receptor negative breast cancer	False	1	0.833	automatic
+Cancer	estrogen-receptor positive breast cancer	PGS000008	3820	AUC	0.647	weak	European	estrogen-receptor positive breast cancer	False	1	0.832	automatic
+Cancer	exocrine pancreatic carcinoma	PGS000725	22	AUC	0.639	weak	European	exocrine pancreatic carcinoma	False	1	1.0	automatic
+Cancer	follicular lymphoma	PGS002304	6	AUC	0.61	weak	European	follicular lymphoma	False	1	1.0	automatic
+Cancer	gastric cancer	PGS019982	1083401	AUC	0.506	weak	European	gastric cancer	False	1	0.997	automatic
+Cancer	glioma	PGS002302	28	AUC	0.61	weak	European	glioma	False	1	1.0	automatic
+Cancer	keratinocyte carcinoma	PGS004592	78	AUC	0.615	weak	European	keratinocyte carcinoma	True	1	0.987	automatic
+Cancer	kidney cancer	PGS000722	15	AUC	0.567	weak	European	renal carcinoma	False	1	1.0	automatic
+Cancer	lung cancer	PGS000721	19	AUC	0.591	weak	European	lung carcinoma	False	1	1.0	automatic
+Cancer	lymphoid leukemia	PGS002305	43	AUC	0.57	weak	European	lymphoid leukemia	False	1	1.0	automatic
+Cancer	melanoma	PGS019946	7280842	AUC	0.643	weak	European	cutaneous melanoma	False	1	0.989	automatic
+Cancer	nasopharyngeal carcinoma	PGS019974	1083569	AUC	0.5	weak	European	nasopharyngeal carcinoma	False	1	0.997	automatic
+Cancer	non-Hodgkin lymphoma	PGS019975	1083395	AUC	0.57	weak	European	non-Hodgkin lymphoma	False	1	0.997	automatic
+Cancer	oral cavity cancer	PGS019977	1083407	AUC	0.51	weak	European	oral cavity cancer	False	1	0.997	automatic
+Cancer	oropharynx cancer	PGS019978	1083588	AUC	0.52	weak	European	oropharynx cancer	False	1	0.996	automatic
+Cancer	ovarian cancer	PGS003394	36	AUC	0.608	weak	European	ovarian carcinoma	False	2	0.972	automatic
+Cancer	plasma cell myeloma	PGS019973	1083375	AUC	0.539	weak	European	plasma cell myeloma	False	1	0.997	automatic
+Cancer	prostate cancer	PGS003415	268	AUC	0.79	moderate	European	prostate carcinoma	False	2	0.927	Incident-cancer C-index of 0.77-0.79 without listed covariates; for a 5-10 year horizon age is likely part of the model, so not graded strong
+Cancer	skin cancer	PGS019976	1083386	AUC	0.62	weak	European	skin cancer	False	1	0.997	automatic
+Cancer	testicular cancer	PGS019983	1083407	AUC	0.61	weak	European	testicular cancer	False	1	0.997	automatic
+Cancer	thyroid gland carcinoma	PGS005259	1085173	AUC	0.693	moderate	African American or Afro-Caribbean, Hispanic or Latin American, European	thyroid gland carcinoma	False	1	1.0	automatic
+Cancer	triple-negative breast carcinoma	PGS005386	162	AUC	0.655	moderate	African American or Afro-Caribbean	triple-negative breast carcinoma	False	1	0.895	automatic
+Cancer	urinary bladder cancer	PGS019963	1083375	AUC	0.588	weak	European	urinary bladder cancer	False	1	0.997	automatic
+Cardiovascular disease	abdominal aortic aneurysm	PGS003972	1118997	AUC	0.65	moderate	European	abdominal aortic aneurysm	False	2	1.0	automatic
+Cardiovascular disease	angina pectoris	PGS005048	1286612	AUC	0.57	weak	African American or Afro-Caribbean, European, Hispanic or Latin American	angina pectoris	True	3	1.0	automatic
+Cardiovascular disease	aortic stenosis	PGS005252	1119377	AUC	0.669	moderate	European	aortic stenosis	True	2	1.0	automatic
+Cardiovascular disease	atrial fibrillation	PGS004878	785779	AUC	0.621	weak	European	atrial fibrillation	False	6	0.993	automatic
+Cardiovascular disease	brain aneurysm	PGS003410	6618190	AUC	0.543	weak	European	brain aneurysm	False	1	0.99	automatic
+Cardiovascular disease	Brugada syndrome	PGS000737	3	AUC	0.68	moderate	European	Brugada syndrome	False	1	1.0	automatic
+Cardiovascular disease	coronary artery disorder	PGS000337	75028	AUC	0.663	moderate	Greater Middle Eastern (Middle Eastern, North African or Persian)	coronary artery disorder	False	1	1.0	automatic
+Cardiovascular disease	dilated cardiomyopathy	PGS004862	709534	AUC	0.655	moderate	European	dilated cardiomyopathy	True	1	1.0	automatic
+Cardiovascular disease	heart failure	PGS001790	910146	AUC	0.58	weak	European	heart failure	True	1	1.0	AUC 0.75 comes from a model with sex and age terms; the score adds a Nagelkerke R² of about 0.007
+Cardiovascular disease	hemorrhoid	PGS004933	184519	AUC	0.527	weak	European	hemorrhoid	False	1	0.998	automatic
+Cardiovascular disease	hypertensive disorder	PGS004934	15056	AUC	0.598	weak	European	hypertensive disorder	False	1	0.988	automatic
+Cardiovascular disease	hypertrophic cardiomyopathy	PGS004911	374114	AUC	0.726	moderate	European	hypertrophic cardiomyopathy	True	1	1.0	automatic
+Cardiovascular disease	Mitral valve prolapse	PGS002271	1097364	AUC	0.66	weak	European	Mitral valve prolapse	True	2	1.0	Both AUCs come from models with age and sex (one also with hypertension)
+Cardiovascular disease	myocardial infarction	PGS005039	1286612	AUC	0.598	weak	African American or Afro-Caribbean, European, Hispanic or Latin American	myocardial infarction	True	3	1.0	automatic
+Cardiovascular disease	stroke disorder	PGS000039	3225583	AUC	0.582	weak	European	Ischemic stroke	False	1	0.989	automatic
+Cardiovascular disease	venous thromboembolism	PGS001796	910337	AUC	0.673	moderate	African unspecified, European	venous thromboembolism	True	2	1.0	automatic
+Cardiovascular measurement	apolipoprotein A 1 measurement	PGS000671	19324	R2	0.058	moderate	European	apolipoprotein A 1 measurement	False	1	0.984	automatic
+Cardiovascular measurement	diastolic blood pressure	PGS002362	920925	R2	0.001	weak	African unspecified, East Asian, European, South Asian	diastolic blood pressure	False	4	1.0	automatic
+Cardiovascular measurement	low density lipoprotein cholesterol measurement	PGS000814	16	R2	0.11	strong	European	low density lipoprotein cholesterol measurement	False	1	1.0	automatic
+Cardiovascular measurement	PR interval	PGS000735	44	R2	0.03	moderate	European	PR interval	False	2	1.0	automatic
+Cardiovascular measurement	systolic blood pressure	PGS002807	1084157	R2	0.053	moderate	African American or Afro-Caribbean, Asian unspecified, European, Hispanic or Latin American	systolic blood pressure	False	5	0.999	Reported R² (0.24) is a full model; β of 4.39 mmHg per SD of the score against a population SD near 19 mmHg gives r ≈ 0.23
+Digestive system disorder	alcoholic liver cirrhosis	PGS001777	3	AUC	0.635	weak	European	alcoholic liver cirrhosis	False	9	1.0	automatic
+Digestive system disorder	appendicitis	PGS001785	911334	AUC	0.584	weak	European	appendicitis	True	1	1.0	automatic
+Digestive system disorder	celiac disease	PGS000316	53	AUC	0.857	strong	European, NR	celiac disease	False	2	0.974	automatic
+Digestive system disorder	Crohn disease	PGS004254	744682	AUC	0.709	moderate	European	Crohn disease	True	1	1.0	automatic
+Digestive system disorder	gallstones	PGS000705	183458	AUC	0.582	weak	European	gallstones	True	1	0.983	automatic
+Digestive system disorder	inflammatory bowel disease	PGS004151	1102205	AUC	0.656	moderate	European, South Asian	inflammatory bowel disease	False	4	0.997	automatic
+Digestive system disorder	metabolic dysfunction-associated steatotic liver disease	PGS000872	5	AUC	0.63	weak	European	metabolic dysfunction-associated steatotic liver disease	True	4	0.8	Evaluated only on cirrhosis and liver cancer, not on the disease itself
+Digestive system disorder	type 1 diabetes mellitus	PGS000024	85	AUC	0.861	strong	African American or Afro-Caribbean, East Asian, South East Asian, Native American, South Asian, Other, European, Hispanic or Latin American, NR, Native American, Asian unspecified, Oceanian, Other, Not reported	type 1 diabetes mellitus	False	10	0.925	automatic
+Digestive system disorder	type 2 diabetes mellitus	PGS003103	945820	AUC	0.679	moderate	European	type 2 diabetes mellitus	False	1	1.0	automatic
+Digestive system disorder	ulcerative colitis	PGS002066	566637	AUC	0.529	weak	European	ulcerative colitis	False	1	1.0	automatic
+Hematological measurement	basophil count	PGS005175	9437557	R2	0.043	weak	European	basophil count	False	1	0.281	automatic; one grade lower: only 28% of the score's variants are in the reference panel
+Hematological measurement	basophil percentage of leukocytes	PGS005181	9493222	R2	0.03	weak	European	basophil percentage of leukocytes	False	1	0.282	automatic; one grade lower: only 28% of the score's variants are in the reference panel
+Hematological measurement	eosinophil count	PGS005182	8862968	R2	0.155	moderate	European	eosinophil count	False	1	0.282	automatic; one grade lower: only 28% of the score's variants are in the reference panel
+Hematological measurement	eosinophil percentage of leukocytes	PGS005183	9498015	R2	0.142	moderate	European	eosinophil percentage of leukocytes	False	1	0.282	automatic; one grade lower: only 28% of the score's variants are in the reference panel
+Hematological measurement	erythrocyte count	PGS000110	23242	R2	0.181	strong	European	erythrocyte count	False	1	0.85	automatic
+Hematological measurement	HbA1c measurement	PGS000685	14658	R2	0.047	moderate	European	HbA1c measurement	False	1	0.984	automatic
+Hematological measurement	hematocrit	PGS000092	28214	R2	0.089	moderate	European	hematocrit	False	1	0.857	automatic
+Hematological measurement	hemoglobin measurement	PGS000093	25090	R2	0.092	moderate	European	hemoglobin measurement	False	1	0.853	automatic
+Hematological measurement	lymphocyte count	PGS000097	24646	R2	0.164	strong	European	lymphocyte count	False	1	0.852	automatic
+Hematological measurement	lymphocyte percentage of leukocytes	PGS000098	22363	R2	0.11	strong	European	lymphocyte percentage of leukocytes	False	1	0.854	automatic
+Hematological measurement	mean corpuscular hemoglobin	PGS000099	27081	R2	0.247	strong	European	mean corpuscular hemoglobin	False	1	0.852	automatic
+Hematological measurement	mean corpuscular hemoglobin concentration	PGS000100	11832	R2	0.085	moderate	European	mean corpuscular hemoglobin concentration	False	1	0.852	automatic
+Hematological measurement	monocyte count	PGS000102	28162	R2	0.227	strong	European	monocyte count	False	1	0.854	automatic
+Hematological measurement	monocyte percentage of leukocytes	PGS000103	22843	R2	0.21	strong	European	monocyte percentage of leukocytes	False	1	0.857	automatic
+Hematological measurement	neutrophil count	PGS005191	9499020	R2	0.126	moderate	European	neutrophil count	False	1	0.282	automatic; one grade lower: only 28% of the score's variants are in the reference panel
+Hematological measurement	neutrophil percentage of leukocytes	PGS000106	22049	R2	0.102	strong	European	neutrophil percentage of leukocytes	False	1	0.856	automatic
+Hematological measurement	platelet component distribution width	PGS000108	25995	R2	0.08	moderate	European	platelet component distribution width	False	1	0.853	automatic
+Hematological measurement	platelet count	PGS000109	26683	R2	0.289	strong	European	platelet count	False	1	0.853	automatic
+Hematological measurement	platelet crit	PGS000107	30459	R2	0.239	strong	European	platelet crit	False	1	0.854	automatic
+Immune system disorder	allergic disease	PGS000800	133	AUC	0.675	moderate	European	allergic disease	True	2	0.962	automatic
+Immune system disorder	atopic eczema	PGS002363	920927	R2	0.0	weak	African unspecified, East Asian, European, South Asian	Eczematoid dermatitis	False	4	1.0	automatic
+Immune system disorder	autoimmune disease	PGS002359	920927	R2	0.0	weak	African unspecified, East Asian, European, South Asian	autoimmune disease	False	4	1.0	automatic
+Immune system disorder	Graves disease	PGS005265	1085173	AUC	0.634	weak	African American or Afro-Caribbean, Hispanic or Latin American, European	Graves disease	False	1	1.0	automatic
+Immune system disorder	Hashimoto thyroiditis	PGS005271	1085156	AUC	0.622	weak	African American or Afro-Caribbean, Hispanic or Latin American, European	Hashimoto thyroiditis	False	1	1.0	automatic
+Immune system disorder	multiple sclerosis	PGS002726	476399	AUC	0.765	strong	European	multiple sclerosis	False	2	1.0	automatic
+Immune system disorder	psoriatic arthritis	PGS000198	31	AUC	0.62	weak	European, European, African unspecified, Asian unspecified, NR	psoriatic arthritis	False	3	0.944	automatic
+Immune system disorder	rheumatoid arthritis	PGS004873	551074	AUC	0.652	moderate	European	rheumatoid arthritis	False	6	1.0	automatic
+Inflammatory measurement	C-reactive protein measurement	PGS000675	17378	R2	0.065	moderate	European	C-reactive protein measurement	False	1	0.984	automatic
+Lipid or lipoprotein measurement	amount of vitamin D	PGS000702	8012	R2	0.019	weak	European	amount of vitamin D	False	1	0.988	automatic
+Lipid or lipoprotein measurement	high density lipoprotein cholesterol measurement	PGS004156	1138452	R2	0.121	strong	European, South Asian	high density lipoprotein cholesterol measurement	False	3	0.995	automatic
+Lipid or lipoprotein measurement	lipoprotein A measurement	PGS000667	43	R2	0.094	moderate	European	lipoprotein A measurement	False	1	0.837	Median of the four reported R² values (0.038, 0.078, 0.11, 0.595), which differ by cohort
+Lipid or lipoprotein measurement	testosterone measurement	PGS000696	8223	R2	0.011	weak	European	testosterone measurement	False	1	0.984	automatic
+Lipid or lipoprotein measurement	total cholesterol measurement	PGS000658	229	R2	0.035	moderate	East Asian	total cholesterol measurement	False	3	1.0	automatic
+Lipid or lipoprotein measurement	triglyceride measurement	PGS000699	16003	R2	0.075	moderate	European	triglyceride measurement	False	2	0.983	automatic
+Metabolic disorder	gout	PGS004160	976174	AUC	0.645	weak	European, South Asian	gout	False	4	1.0	automatic
+Neurological disorder	age-related macular degeneration	PGS004606	1000946	AUC	0.655	moderate	European	age-related macular degeneration	True	1	0.995	automatic
+Neurological disorder	Alzheimer disease	PGS004590	363	AUC	0.68	moderate	European, Native American, African unspecified	Alzheimer disease	True	1	0.992	automatic
+Neurological disorder	autism spectrum disorder	PGS002790	916713	R2	0.001	weak	European	autism spectrum disorder	False	62	1.0	automatic
+Neurological disorder	bipolar disorder	PGS002786	948996	R2	0.0	weak	European	bipolar disorder	False	76	1.0	automatic
+Neurological disorder	dementia	PGS005170	1320229	AUC	0.563	weak	European	dementia	True	1	1.0	automatic
+Neurological disorder	epilepsy	PGS004881	605432	AUC	0.527	weak	European	epilepsy	False	6	0.998	automatic
+Neurological disorder	fibromyalgia	PGS012561	1113197	AUC	0.59	weak	European	fibromyalgia	False	1	0.999	automatic
+Neurological disorder	insomnia	PGS019928	1069748	R2	0.007	weak	European, European, African American or Afro-Caribbean, Hispanic or Latin American, East Asian, Hispanic or Latin American	insomnia	False	1	1.0	automatic
+Neurological disorder	major depressive disorder	PGS004885	801544	AUC	0.564	weak	European	major depressive disorder	False	6	1.0	automatic
+Neurological disorder	Parkinson disease	PGS000903	1805	AUC	0.617	weak	European	Parkinson disease	True	2	0.99	automatic
+Neurological disorder	schizophrenia	PGS002785	964422	R2	0.001	weak	European	schizophrenia	False	106	1.0	automatic
+Other disease	asthma	PGS002727	985837	AUC	0.6	weak	African unspecified, East Asian, European, Hispanic or Latin American, South Asian	asthma	False	5	1.0	automatic
+Other disease	childhood onset asthma	PGS002248	105	AUC	0.61	weak	European	childhood onset asthma	False	2	0.981	automatic
+Other disease	chronic kidney disease	PGS004158	1135455	AUC	0.551	weak	European, South Asian	chronic kidney disease	False	4	0.996	automatic
+Other disease	chronic obstructive pulmonary disease	PGS001783	884139	AUC	0.60	weak	European	chronic obstructive pulmonary disease	True	1	1.0	AUC 0.74 comes from a model with age, sex and 20 PCs; no estimate for the score alone
+Other disease	glaucoma	PGS000137	2673	AUC	0.665	moderate	European, South Asian	glaucoma	False	4	0.986	automatic
+Other disease	hearing loss disorder	PGS018414	2370365	R2	0.023	weak	African American or Afro-Caribbean, European, Hispanic or Latin American	hearing loss disorder	False	1	1.0	automatic
+Other disease	hypothyroidism	PGS005268	1085173	AUC	0.639	weak	African American or Afro-Caribbean, Hispanic or Latin American, European	hypothyroidism	False	1	1.0	automatic
+Other disease	idiopathic pulmonary fibrosis	PGS001791	910439	AUC	0.70	moderate	European	idiopathic pulmonary fibrosis	True	1	1.0	AUC 0.76 comes from a model with age and sex; the MUC5B variant alone is a large effect, so moderate rather than weak
+Other disease	juvenile idiopathic arthritis	PGS000324	138	AUC	0.724	moderate	European	enthesitis-related juvenile idiopathic arthritis	False	2	0.964	automatic
+Other disease	kidney failure	PGS000708	183272	AUC	0.534	weak	European	kidney failure	True	5	0.983	automatic
+Other disease	osteoarthritis, hip	PGS004882	773587	AUC	0.582	weak	European	osteoarthritis, hip	False	6	1.0	automatic
+Other disease	osteoarthritis, knee	PGS004883	952133	AUC	0.574	weak	European	osteoarthritis, knee	False	6	0.998	automatic
+Other disease	pelvic organ prolapse	PGS002288	3242959	AUC	0.576	weak	European	pelvic organ prolapse	False	1	0.969	automatic
+Other disease	sleep apnea syndrome	PGS003857	18	AUC	0.60	weak	African unspecified, Asian unspecified, European, Hispanic or Latin American, Not reported	obstructive sleep apnea syndrome	True	2	0.944	Both AUCs come from models with age, sex and BMI; the score's coefficients are small (β 0.014-0.082)
+Other measurement	age at initiation of smoking	PGS003364	1055960	R2	0.014	weak	European	age at initiation of smoking	False	1	1.0	automatic
+Other measurement	blood glucose amount	PGS000684	3313	R2	0.018	weak	European	glucose measurement	False	2	0.984	automatic
+Other measurement	blood protein amount	PGS000253	552132	R2	0.281	strong	European	blood protein amount	False	1	0.999	automatic
+Other measurement	body height	PGS002368	920927	R2	0.039	moderate	African unspecified, East Asian, European, South Asian	body height	False	4	1.0	automatic
+Other measurement	calcium measurement	PGS000676	12334	R2	0.041	moderate	European	calcium measurement	False	1	0.985	automatic
+Other measurement	cigarettes per day measurement	PGS003368	1055811	R2	0.045	moderate	European	cigarettes per day measurement	False	1	1.0	automatic
+Other measurement	cystatin C measurement	PGS000680	24487	R2	0.065	moderate	European	cystatin C measurement	False	1	0.984	automatic
+Other measurement	erythrocyte volume	PGS000101	25001	R2	0.228	strong	European	erythrocyte volume	False	1	0.853	automatic
+Other measurement	FEV/FVC ratio	PGS000210	279	R2	0.023	weak	African American or Afro-Caribbean, European	FEV/FVC ratio	False	16	0.993	automatic
+Other measurement	forced expiratory volume	PGS001800	1713430	AUC	0.60	weak	African American or Afro-Caribbean, European	forced expiratory volume	True	2	0.991	The AUCs come from models with another score and early-life risk factors; odds ratios per SD 1.2-1.6
+Other measurement	glomerular filtration rate	PGS004159	1141659	R2	0.054	moderate	European, South Asian	glomerular filtration rate	False	2	0.996	automatic
+Other measurement	intraocular pressure measurement	PGS000124	103	AUC	0.65	moderate	European	intraocular pressure measurement	True	1	0.971	automatic
+Other measurement	leukocyte quantity	PGS000113	28383	R2	0.151	strong	European	leukocyte quantity	False	1	0.852	automatic
+Other measurement	liver fat measurement	PGS000865	4	AUC	0.63	weak	European	liver fat measurement	True	4	1.0	Evaluated only on cirrhosis and liver cancer, not on liver fat
+Other measurement	nicotine metabolite ratio	PGS004922	12	R2	0.343	strong	African unspecified	nicotine metabolite ratio	False	1	1.0	automatic
+Other measurement	phosphate measurement	PGS000692	12448	R2	0.062	moderate	European	phosphate measurement	False	1	0.985	automatic
+Other measurement	platelet volume	PGS000104	25745	R2	0.371	strong	European	platelet volume	False	1	0.854	automatic
+Other measurement	prostate specific antigen amount	PGS005101	1070230	R2	0.135	strong	African unspecified, Asian unspecified, European, Hispanic or Latin American, Other	prostate specific antigen amount	False	7	1.0	automatic
+Other measurement	QRS duration	PGS000736	26	R2	0.021	weak	European	QRS duration	False	2	1.0	automatic
+Other measurement	refractive error measurement	PGS003860	767867	R2	0.118	strong	European, Not reported	refractive error measurement	False	4	1.0	automatic
+Other measurement	reticulocyte count	PGS000112	25939	R2	0.205	strong	European	reticulocyte count	False	1	0.852	automatic
+Other measurement	serum creatinine amount	PGS000678	21027	R2	0.058	moderate	European	serum creatinine amount	False	1	0.986	automatic
+Other measurement	sex hormone-binding globulin measurement	PGS000694	19328	R2	0.036	moderate	European	sex hormone-binding globulin measurement	False	1	0.985	automatic
+Other measurement	sleep duration trait	PGS019924	1116211	R2	0.0016	weak	African American or Afro-Caribbean, European, European, European, African American or Afro-Caribbean, Hispanic or Latin American, East Asian, Hispanic or Latin American	short sleep	False	1	0.994	Incremental variance explained 0.16 is in percent: the odds ratio of 1.23 implies under 1% of liability
+Other measurement	Thyroid preparation use measurement	PGS000821	872391	AUC	0.60	weak	European, European, African unspecified, Asian unspecified, Hispanic or Latin American, NR	Thyroid preparation use measurement	True	2	1.0	All AUCs come from models with age and sex
+Other measurement	urate measurement	PGS004161	1005478	R2	0.077	moderate	European	urate measurement	False	1	1.0	automatic
+Other measurement	urinary albumin to creatinine ratio	PGS000690	111	R2	0.0	weak	European	urinary microalbumin measurement	False	1	0.955	automatic
+Other measurement	urinary metabolite measurement	PGS000695	5833	R2	0.003	weak	European	urinary metabolite measurement	False	1	0.982	automatic
+Other measurement	urine potassium amount	PGS000693	2423	R2	0.004	weak	European	urine potassium amount	False	1	0.978	automatic
+Other trait	appendectomy	PGS001786	899660	AUC	0.574	weak	European	appendectomy	True	1	1.0	automatic
+Other trait	Back pain	PGS004926	1090574	AUC	0.58	weak	European	Back pain	True	1	0.996	automatic
+Other trait	cleft lip	PGS002266	29	AUC	0.66	moderate	European	cleft lip	False	1	1.0	automatic
+Other trait	Nasal polyposis	PGS002060	553242	AUC	0.561	weak	East Asian	Nasal polyposis	False	2	1.0	automatic
+Other trait	ototoxicity	PGS018415	138670	AUC	0.60	weak	Not reported	ototoxicity	True	1	0.991	AUC 0.73 comes from a model with age and treatment protocol; the score alone has R² 0.024-0.041

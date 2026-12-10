@@ -1,0 +1,17 @@
+trait	action	metric	value	strength	basis
+actinic keratosis	grade	AUC	0.73	moderate	Reported AUCs (0.80-0.92) include age and sex; the odds ratio per SD of 2.38 implies about 0.73 for the score alone
+prostate cancer	grade	AUC	0.79	moderate	Incident-cancer C-index of 0.77-0.79 without listed covariates; for a 5-10 year horizon age is likely part of the model, so not graded strong
+cardiovascular disorder	drop				Only one evaluation without development overlap: R² 0.229 with an odds ratio of 4.08 of unknown scale; nothing attributable to the score
+heart failure	grade	AUC	0.58	weak	AUC 0.75 comes from a model with sex and age terms; the score adds a Nagelkerke R² of about 0.007
+Mitral valve prolapse	grade	AUC	0.66	weak	Both AUCs come from models with age and sex (one also with hypertension)
+systolic blood pressure	grade	R2	0.053	moderate	Reported R² (0.24) is a full model; β of 4.39 mmHg per SD of the score against a population SD near 19 mmHg gives r ≈ 0.23
+metabolic dysfunction-associated steatotic liver disease	grade	AUC	0.63	weak	Evaluated only on cirrhosis and liver cancer, not on the disease itself
+liver fat measurement	grade	AUC	0.63	weak	Evaluated only on cirrhosis and liver cancer, not on liver fat
+lipoprotein A measurement	grade	R2	0.094	moderate	Median of the four reported R² values (0.038, 0.078, 0.11, 0.595), which differ by cohort
+chronic obstructive pulmonary disease	grade	AUC	0.60	weak	AUC 0.74 comes from a model with age, sex and 20 PCs; no estimate for the score alone
+idiopathic pulmonary fibrosis	grade	AUC	0.70	moderate	AUC 0.76 comes from a model with age and sex; the MUC5B variant alone is a large effect, so moderate rather than weak
+sleep apnea syndrome	grade	AUC	0.60	weak	Both AUCs come from models with age, sex and BMI; the score's coefficients are small (β 0.014-0.082)
+forced expiratory volume	grade	AUC	0.60	weak	The AUCs come from models with another score and early-life risk factors; odds ratios per SD 1.2-1.6
+sleep duration trait	grade	R2	0.0016	weak	"Incremental variance explained 0.16" is in percent: the odds ratio of 1.23 implies under 1% of liability
+ototoxicity	grade	AUC	0.60	weak	AUC 0.73 comes from a model with age and treatment protocol; the score alone has R² 0.024-0.041
+Thyroid preparation use measurement	grade	AUC	0.60	weak	All AUCs come from models with age and sex
