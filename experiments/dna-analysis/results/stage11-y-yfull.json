@@ -1,0 +1,45 @@
+{
+ "tree_nodes": 69676,
+ "nodes_with_positions": 40755,
+ "positions": 243469,
+ "truth_mapped": 1183,
+ "truth_total": 1244,
+ "all 60,555 sites": {
+  "relation": {
+   "same or deeper": 1181,
+   "different lineage": 2
+  },
+  "same_letter": "1183/1183",
+  "mean_depth_vs_poznik": 6.35,
+  "different_lineage_examples": [
+   {
+    "person_truth": "R-Y232577",
+    "call": "R-S3233"
+   },
+   {
+    "person_truth": "R-Y232577",
+    "call": "R-S3238"
+   }
+  ]
+ },
+ "23andMe v5 sites": {
+  "relation": {
+   "same or deeper": 1098,
+   "no call": 3,
+   "shallower": 80,
+   "different lineage": 2
+  },
+  "same_letter": "1180/1183",
+  "mean_depth_vs_poznik": 2.05,
+  "different_lineage_examples": [
+   {
+    "person_truth": "R-Y232577",
+    "call": "R-Z281"
+   },
+   {
+    "person_truth": "R-Y232577",
+    "call": "R-Z281"
+   }
+  ]
+ }
+}
