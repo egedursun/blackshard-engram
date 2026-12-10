@@ -1,4 +1,4 @@
-import { AudioLines, Brain, BookHeart, HardDrive, Heart, Images, KeyRound, Lightbulb, MessageCircleHeart, Mic, ScanFace, ScrollText, ShieldAlert, Waves, Infinity as InfinityIcon, PersonStanding, Contact } from "lucide-react";
+import { AudioLines, Brain, BookHeart, Dna, HardDrive, Heart, Images, KeyRound, Lightbulb, MessageCircleHeart, Mic, ScanFace, ScrollText, ShieldAlert, Waves, Infinity as InfinityIcon, PersonStanding, Contact } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ const FACETS = [
   { key: "voice", icon: AudioLines },
   { key: "face", icon: ScanFace },
   { key: "body", icon: PersonStanding },
+  { key: "dna", icon: Dna },
   { key: "thinking", icon: Lightbulb },
   { key: "feeling", icon: Heart },
   { key: "memories", icon: BookHeart },

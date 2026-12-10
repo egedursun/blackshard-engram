@@ -33,6 +33,7 @@ function PreviewCard({ preview }: { preview: EngramPreview }) {
     [formatInteger(s.people ?? 0), p.people(s.people ?? 0)],
     [formatInteger(s.anecdotes ?? 0), p.anecdotes(s.anecdotes ?? 0)],
     [formatInteger(s.chats), p.chats(s.chats)],
+    [formatInteger(s.dna ?? 0), p.dna(s.dna ?? 0)],
   ];
   return (
     <div className="space-y-4 rounded-xl bg-background/50 px-5 py-4 ring-1 ring-inset ring-border/70">

@@ -59,6 +59,8 @@ pub struct Stats {
     pub face: bool,
     #[serde(default)]
     pub body: bool,
+    #[serde(default)]
+    pub dna: i64,
     pub bytes: u64,
     pub files: u64,
 }
@@ -386,10 +388,14 @@ fn temp_dir(users_root: &Path, tag: &str) -> AppResult<PathBuf> {
 fn skip(rel: &Path, path: &Path) -> bool {
     let mut parts = rel.components();
     let first = parts.next().map(|c| c.as_os_str().to_string_lossy().into_owned()).unwrap_or_default();
-    if parts.next().is_none() && SKIP_ROOT.contains(&first.as_str()) {
+    let second = parts.next().map(|c| c.as_os_str().to_string_lossy().into_owned());
+    if second.is_none() && SKIP_ROOT.contains(&first.as_str()) {
         return true;
     }
     if first == "bifrost" {
+        return true;
+    }
+    if first == "dna" && matches!(second.as_deref(), Some("work" | "incoming")) {
         return true;
     }
     rel.as_os_str() == "data.db" && fs::metadata(path).map(|m| m.len() == 0).unwrap_or(false)
@@ -466,6 +472,7 @@ fn stats_of(conn: &Connection, bytes: u64, files: u64) -> AppResult<Stats> {
         voice: count("SELECT COUNT(*) FROM voice_clone")? > 0,
         face: count("SELECT COUNT(*) FROM face_clone")? > 0,
         body: count("SELECT COUNT(*) FROM body_clone")? > 0,
+        dna: count("SELECT COUNT(*) FROM dna_files")?,
         bytes,
         files,
     })
@@ -1177,7 +1184,7 @@ mod tests {
             birth_date: None,
             created_at: 1,
             credentials: SealedHex { kdf: crate::vault::KDF.into(), salt: String::new(), nonce: String::new(), wrapped: String::new() },
-            stats: Stats { answers: 0, memories: 0, writings: 0, experiences: 0, photos: 0, chats: 0, people: 0, anecdotes: 0, videos: 0, audios: 0, voice: false, face: false, body: false, bytes: 8, files: 1 },
+            stats: Stats { answers: 0, memories: 0, writings: 0, experiences: 0, photos: 0, chats: 0, people: 0, anecdotes: 0, videos: 0, audios: 0, voice: false, face: false, body: false, dna: 0, bytes: 8, files: 1 },
             language: None,
             gender: None,
         };

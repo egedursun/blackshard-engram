@@ -31,6 +31,7 @@ export interface EngramStats {
   voice: boolean;
   face: boolean;
   body?: boolean;
+  dna?: number;
   bytes: number;
   files: number;
 }

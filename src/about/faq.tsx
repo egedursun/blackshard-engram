@@ -8,7 +8,7 @@ import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 
 type Category = Exclude<keyof Messages["about"]["faq"]["categories"], "all">;
 
-const CATEGORIES: (Category | "all")[] = ["all", "general", "privacy", "engram", "voiceFace", "chat", "brain", "legal"];
+const CATEGORIES: (Category | "all")[] = ["all", "general", "privacy", "engram", "voiceFace", "dna", "chat", "brain", "legal"];
 
 type Item = Messages["about"]["faq"]["items"][number];
 

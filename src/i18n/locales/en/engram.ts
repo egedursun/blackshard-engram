@@ -87,6 +87,7 @@ export const engram: Messages["engram"] = {
     people: noun("person", "people"),
     anecdotes: noun("anecdote", "anecdotes"),
     chats: noun("chat", "chats"),
+    dna: (n: number) => (n === 1 ? "DNA file" : "DNA files"),
     voiceYes: "Voice clone included",
     voiceNo: "No voice clone",
     faceYes: "Face clone included",

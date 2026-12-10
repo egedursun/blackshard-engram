@@ -84,6 +84,7 @@ export const engram = {
     people: (_n: number) => "kişi",
     anecdotes: (_n: number) => "anekdot",
     chats: (_n: number) => "sohbet",
+    dna: (_n: number) => "DNA dosyası",
     voiceYes: "Ses klonu var",
     voiceNo: "Ses klonu yok",
     faceYes: "Yüz klonu var",
