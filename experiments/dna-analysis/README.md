@@ -217,6 +217,19 @@ Runs of homozygosity (gnomancer's scan, at least 3 Mb and 150 SNPs) on 84 people
 
 The marker panel covers caffeine metabolism, lactase persistence, bitter taste, MTHFR, hemochromatosis, ALDH2, ADH1B, ACTN3 and celiac HLA tags. The PGS Catalog has scores for lean mass, grip strength, coffee intake, ferritin, vitamin B12 and heart rate, but none evaluated in independent cohorts, so none is kept.
 
+### 4.16 Checks before the integration
+
+Measured on the real chip-genome pairs and the AADR panel:
+
+- FLARE with the final reference (2,811 people, 20 regions, admixed groups left out): 86.6% of 477 test people in their region, mean share of the true region 0.705 (`results/stage14-flare-validation.json`). Admixed groups come out as mixtures (Turkish: 38% Anatolia and Caucasus, 16% Southern Europe, 13% Iran, 11% Arabia).
+- FLARE for one person: without a model file FLARE re-estimates its parameters from reference haplotypes on every run (about 190 s on chromosome 1 whatever the number of people); with the parameters estimated once into `flare.model`, the reference in bref3 and seven chromosomes at a time, a whole genome takes 22 s to prepare and 15 s (files cached) to 55 s (first read) in FLARE, with the same shares as the text reference (`scripts/flare_pack.py`).
+- Neanderthal share: person A's imputed chips give 1.75% and 1.59% against 1.69 ± 0.44% from the genome; raw chips give 0.13% and 0.47% (`results/stage15-neanderthal-chips.json`).
+- Y: both of A's chips call R-L20 like the genome. B is female; a variants-only genome read with absent sites as reference gives her the reference's own Y lineage, so Y needs a sex call first (`results/stage16-y-pairs.json`).
+- Runs of homozygosity: runs spanning centromeres were artefacts; breaking runs at gaps over 1 Mb (PLINK's default) makes the raw chips match the genomes exactly (`results/stage17-roh-pairs.json`).
+- Lift-over uses Ensembl's chain files; UCSC's are licensed for non-commercial use only.
+
+The data pack is in the mirror at commit `8b1b312467e6c6dfc088f390a6128a0a72fb424d`: 106 files, 1.14 GB, each checked by SHA-256 after upload.
+
 ## 5. Problems found
 
 1. Downloads at run time: the `snps` chip-cluster table (Zenodo, 14.6 MB), the ezancestry models and AISNP files (written to `~/.ezancestry`), an Ensembl REST lift-over for build-36 files, and ClinVar GRCh38 (200 MB) on the first whole genome. Each must come from the project mirror at a fixed version.
