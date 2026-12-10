@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { AudioLines, Brush, Captions, ChevronRight, Clapperboard, Music, PersonStanding, ScanEye, ScanFace } from "lucide-react";
+import { AudioLines, Brush, Captions, ChevronRight, Clapperboard, Dna, Music, PersonStanding, ScanEye, ScanFace } from "lucide-react";
 
 import { t } from "@/i18n";
-import type { BodyStatus, FaceStatus, ImageStatus, ModelStatus, MusicStatus, PerceptionEngineStatus, VisionStatus, VoiceModelStatus } from "@/lib/api";
+import type { BodyStatus, DnaStatus, FaceStatus, ImageStatus, ModelStatus, MusicStatus, PerceptionEngineStatus, VisionStatus, VoiceModelStatus } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import type { InstallTask } from "@/lib/use-install-task";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,7 @@ import { InlineError } from "@/components/ui/inline-error";
 type RowState = "ready" | "downloading" | "paused" | "missing" | "unsupported" | "off";
 
 interface Row {
-  key: "speech" | "vision" | "voice" | "face" | "body" | "image" | "music" | "perception";
+  key: "speech" | "vision" | "voice" | "face" | "body" | "dna" | "image" | "music" | "perception";
   page: PageKey;
   open?: () => void;
   label?: string;
@@ -85,6 +85,8 @@ export function ModelsCard({
   faceTask,
   body,
   bodyTask,
+  dna,
+  dnaTask,
   image,
   imageError,
   onRetryImage,
@@ -107,6 +109,8 @@ export function ModelsCard({
   faceTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
   body: BodyStatus | null;
   bodyTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
+  dna: DnaStatus | null;
+  dnaTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
   image: ImageStatus | null;
   imageTask: InstallTask<{ downloadedBytes: number; totalBytes: number }>;
   music: MusicStatus | null;
@@ -126,6 +130,7 @@ export function ModelsCard({
     rowOf("voice", "voice", <AudioLines className="size-[18px]" />, voice && { ready: voice.ready, supported: voice.runtimeAvailable, downloadedBytes: voice.downloadedBytes, expectedBytes: voice.expectedBytes }, voiceTask),
     rowOf("face", "face", <ScanFace className="size-[18px]" />, face && { ready: face.ready, supported: face.engineAvailable, downloadedBytes: face.downloadedBytes, expectedBytes: face.expectedBytes }, faceTask),
     rowOf("body", "body", <PersonStanding className="size-[18px]" />, body && { ready: body.ready, supported: body.engineAvailable && body.supported, downloadedBytes: body.downloadedBytes, expectedBytes: body.expectedBytes }, bodyTask),
+    rowOf("dna", "dna", <Dna className="size-[18px]" />, dna && { ready: dna.ready, supported: dna.engineAvailable, downloadedBytes: dna.downloadedBytes, expectedBytes: dna.expectedBytes }, dnaTask),
     rowOf("image", "chat", <Brush className="size-[18px]" />, image && { ready: image.ready, supported: image.engineAvailable && image.supported, downloadedBytes: image.downloadedBytes, expectedBytes: image.expectedBytes, optional: true }, imageTask),
     rowOf("music", "chat", <Music className="size-[18px]" />, music && { ready: music.ready, supported: music.engineAvailable && music.supported, downloadedBytes: music.downloadedBytes, expectedBytes: music.expectedBytes, optional: true }, musicTask),
     rowOf("perception", "chat", <Clapperboard className="size-[18px]" />, perception && { ready: perception.ready, supported: perception.engineAvailable && perception.supported, downloadedBytes: perception.downloadedBytes, expectedBytes: perception.expectedBytes, optional: true }, perceptionTask),

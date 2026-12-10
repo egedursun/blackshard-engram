@@ -628,6 +628,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             bodyStatus={bodyStatus}
             bodyClone={bodyClone}
             bodyInstall={bodyInstall}
+            dna={dna}
             model={model}
             vision={vision}
             visionDownload={visionDownload}

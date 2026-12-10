@@ -14,6 +14,7 @@ import type { VisionDownload } from "@/lib/use-vision-download";
 import type { VoiceModelDownload } from "@/lib/use-voice-model";
 import type { FaceInstall } from "@/lib/use-face-install";
 import type { BodyInstall } from "@/lib/use-body-install";
+import type { DnaState } from "@/lib/use-dna";
 import { useGeneration } from "@/lib/use-generation";
 import { usePerception } from "@/lib/use-perception";
 import { requestSettings } from "@/lib/settings-request";
@@ -27,6 +28,7 @@ import { Page } from "@/components/layout/page";
 import { Section } from "@/components/ui/section";
 
 import { BodyCard, FaceCard, SpeedCard, VoiceCard } from "./overview/clone-cards";
+import { DnaCard } from "./overview/dna-card";
 import { AgentMemoryCard } from "./overview/agent-memory-card";
 import { AutomationCard } from "./overview/automation-card";
 import { ArchiveCard } from "./overview/archive-card";
@@ -67,6 +69,7 @@ interface Props {
   bodyStatus: BodyStatus | null;
   bodyClone: BodyClone | null;
   bodyInstall: BodyInstall;
+  dna: DnaState;
   model: ModelStatus | null;
   vision: VisionStatus | null;
   visionDownload: VisionDownload;
@@ -103,6 +106,7 @@ export function OverviewPage({
   bodyStatus,
   bodyClone,
   bodyInstall,
+  dna,
   model,
   vision,
   visionDownload,
@@ -222,6 +226,8 @@ export function OverviewPage({
         <SpeedCard ratio={totals.speedRatio} text={totals.speedText} />
       </div>
 
+      <DnaCard dna={dna} onOpen={() => onNavigate("dna")} />
+
       <ModelsCard
         speech={model}
         speechTask={modelDownload}
@@ -233,6 +239,8 @@ export function OverviewPage({
         faceTask={faceInstall}
         body={bodyStatus}
         bodyTask={bodyInstall}
+        dna={dna.status}
+        dnaTask={dna.install}
         image={generation.status?.image ?? null}
         imageTask={generation.imageTask}
         music={generation.status?.music ?? null}
