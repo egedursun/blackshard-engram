@@ -1,0 +1,1145 @@
+{
+ "sites": 579720,
+ "chip_sites": 51526,
+ "per_group": {
+  "French": {
+   "all_sites": 1.91,
+   "all_se": 0.42,
+   "chip_sites": 0.47,
+   "chip_se": 1.05,
+   "people": 8
+  },
+  "English": {
+   "all_sites": 1.77,
+   "all_se": 0.42,
+   "chip_sites": 0.34,
+   "chip_se": 1.05,
+   "people": 8
+  },
+  "Spanish": {
+   "all_sites": 1.72,
+   "all_se": 0.42,
+   "chip_sites": 0.71,
+   "chip_se": 1.03,
+   "people": 8
+  },
+  "Sardinian": {
+   "all_sites": 1.9,
+   "all_se": 0.43,
+   "chip_sites": 0.05,
+   "chip_se": 1.05,
+   "people": 8
+  },
+  "Russian": {
+   "all_sites": 1.82,
+   "all_se": 0.43,
+   "chip_sites": 0.45,
+   "chip_se": 1.05,
+   "people": 8
+  },
+  "Turkish": {
+   "all_sites": 1.88,
+   "all_se": 0.42,
+   "chip_sites": 0.1,
+   "chip_se": 1.04,
+   "people": 8
+  },
+  "Iranian": {
+   "all_sites": 1.5,
+   "all_se": 0.42,
+   "chip_sites": -1.15,
+   "chip_se": 1.04,
+   "people": 8
+  },
+  "Druze": {
+   "all_sites": 1.55,
+   "all_se": 0.42,
+   "chip_sites": -0.18,
+   "chip_se": 1.05,
+   "people": 8
+  },
+  "Han": {
+   "all_sites": 2.14,
+   "all_se": 0.45,
+   "chip_sites": 0.33,
+   "chip_se": 1.07,
+   "people": 8
+  },
+  "Japanese": {
+   "all_sites": 1.86,
+   "all_se": 0.45,
+   "chip_sites": -0.31,
+   "chip_se": 1.05,
+   "people": 8
+  },
+  "Papuan": {
+   "all_sites": 2.82,
+   "all_se": 0.5,
+   "chip_sites": 0.94,
+   "chip_se": 1.12,
+   "people": 8
+  },
+  "Karitiana": {
+   "all_sites": 2.12,
+   "all_se": 0.45,
+   "chip_sites": 1.6,
+   "chip_se": 1.09,
+   "people": 8
+  },
+  "Yoruba": {
+   "all_sites": -0.4,
+   "all_se": 0.35,
+   "chip_sites": -1.16,
+   "chip_se": 0.92,
+   "people": 8
+  },
+  "YRI": {
+   "all_sites": -0.15,
+   "all_se": 0.35,
+   "chip_sites": -1.32,
+   "chip_se": 0.94,
+   "people": 8
+  },
+  "Mandenka": {
+   "all_sites": 0.08,
+   "all_se": 0.35,
+   "chip_sites": -1.04,
+   "chip_se": 0.93,
+   "people": 8
+  },
+  "Biaka": {
+   "all_sites": -0.1,
+   "all_se": 0.34,
+   "chip_sites": -0.39,
+   "chip_se": 0.89,
+   "people": 8
+  }
+ },
+ "chip_vs_all_correlation": 0.636,
+ "people": [
+  {
+   "group": "Russian",
+   "all_sites": 2.09,
+   "all_se": 0.44,
+   "chip_sites": 0.63,
+   "chip_se": 1.09,
+   "chip_n": 47771
+  },
+  {
+   "group": "Russian",
+   "all_sites": 2.09,
+   "all_se": 0.45,
+   "chip_sites": 0.16,
+   "chip_se": 1.04,
+   "chip_n": 47662
+  },
+  {
+   "group": "Russian",
+   "all_sites": 1.67,
+   "all_se": 0.43,
+   "chip_sites": -0.78,
+   "chip_se": 1.09,
+   "chip_n": 47786
+  },
+  {
+   "group": "Russian",
+   "all_sites": 1.52,
+   "all_se": 0.41,
+   "chip_sites": -0.29,
+   "chip_se": 1.04,
+   "chip_n": 47780
+  },
+  {
+   "group": "Russian",
+   "all_sites": 2.09,
+   "all_se": 0.41,
+   "chip_sites": 1.54,
+   "chip_se": 1.02,
+   "chip_n": 47801
+  },
+  {
+   "group": "Russian",
+   "all_sites": 1.68,
+   "all_se": 0.44,
+   "chip_sites": 0.6,
+   "chip_se": 1.02,
+   "chip_n": 47820
+  },
+  {
+   "group": "Russian",
+   "all_sites": 1.92,
+   "all_se": 0.41,
+   "chip_sites": 0.65,
+   "chip_se": 1.0,
+   "chip_n": 47778
+  },
+  {
+   "group": "Russian",
+   "all_sites": 1.51,
+   "all_se": 0.42,
+   "chip_sites": 1.09,
+   "chip_se": 1.07,
+   "chip_n": 47667
+  },
+  {
+   "group": "Biaka",
+   "all_sites": 0.42,
+   "all_se": 0.34,
+   "chip_sites": -0.81,
+   "chip_se": 0.92,
+   "chip_n": 47588
+  },
+  {
+   "group": "Biaka",
+   "all_sites": -0.28,
+   "all_se": 0.36,
+   "chip_sites": 0.62,
+   "chip_se": 0.94,
+   "chip_n": 47711
+  },
+  {
+   "group": "Biaka",
+   "all_sites": -0.32,
+   "all_se": 0.33,
+   "chip_sites": 0.33,
+   "chip_se": 0.85,
+   "chip_n": 47703
+  },
+  {
+   "group": "Biaka",
+   "all_sites": -0.19,
+   "all_se": 0.34,
+   "chip_sites": -1.7,
+   "chip_se": 0.87,
+   "chip_n": 47731
+  },
+  {
+   "group": "Biaka",
+   "all_sites": -0.12,
+   "all_se": 0.34,
+   "chip_sites": -0.69,
+   "chip_se": 0.89,
+   "chip_n": 47210
+  },
+  {
+   "group": "Biaka",
+   "all_sites": -0.02,
+   "all_se": 0.33,
+   "chip_sites": -0.75,
+   "chip_se": 0.93,
+   "chip_n": 47746
+  },
+  {
+   "group": "Biaka",
+   "all_sites": -0.19,
+   "all_se": 0.34,
+   "chip_sites": 0.36,
+   "chip_se": 0.88,
+   "chip_n": 47632
+  },
+  {
+   "group": "Biaka",
+   "all_sites": -0.09,
+   "all_se": 0.34,
+   "chip_sites": -0.49,
+   "chip_se": 0.85,
+   "chip_n": 47760
+  },
+  {
+   "group": "French",
+   "all_sites": 2.3,
+   "all_se": 0.43,
+   "chip_sites": 2.04,
+   "chip_se": 1.09,
+   "chip_n": 47958
+  },
+  {
+   "group": "French",
+   "all_sites": 1.92,
+   "all_se": 0.41,
+   "chip_sites": 1.39,
+   "chip_se": 1.01,
+   "chip_n": 47915
+  },
+  {
+   "group": "French",
+   "all_sites": 2.14,
+   "all_se": 0.44,
+   "chip_sites": -0.11,
+   "chip_se": 1.1,
+   "chip_n": 47930
+  },
+  {
+   "group": "French",
+   "all_sites": 1.33,
+   "all_se": 0.42,
+   "chip_sites": 0.1,
+   "chip_se": 1.04,
+   "chip_n": 47788
+  },
+  {
+   "group": "French",
+   "all_sites": 2.04,
+   "all_se": 0.42,
+   "chip_sites": 0.6,
+   "chip_se": 1.07,
+   "chip_n": 47943
+  },
+  {
+   "group": "French",
+   "all_sites": 1.63,
+   "all_se": 0.43,
+   "chip_sites": 0.31,
+   "chip_se": 1.03,
+   "chip_n": 47897
+  },
+  {
+   "group": "French",
+   "all_sites": 1.65,
+   "all_se": 0.42,
+   "chip_sites": -0.98,
+   "chip_se": 1.02,
+   "chip_n": 47841
+  },
+  {
+   "group": "French",
+   "all_sites": 2.29,
+   "all_se": 0.43,
+   "chip_sites": 0.38,
+   "chip_se": 1.03,
+   "chip_n": 47926
+  },
+  {
+   "group": "Papuan",
+   "all_sites": 2.7,
+   "all_se": 0.5,
+   "chip_sites": 0.89,
+   "chip_se": 1.11,
+   "chip_n": 47875
+  },
+  {
+   "group": "Papuan",
+   "all_sites": 3.55,
+   "all_se": 0.49,
+   "chip_sites": 1.65,
+   "chip_se": 1.05,
+   "chip_n": 47922
+  },
+  {
+   "group": "Papuan",
+   "all_sites": 2.76,
+   "all_se": 0.5,
+   "chip_sites": 1.65,
+   "chip_se": 1.08,
+   "chip_n": 47955
+  },
+  {
+   "group": "Papuan",
+   "all_sites": 2.93,
+   "all_se": 0.5,
+   "chip_sites": 0.58,
+   "chip_se": 1.15,
+   "chip_n": 47964
+  },
+  {
+   "group": "Papuan",
+   "all_sites": 2.31,
+   "all_se": 0.49,
+   "chip_sites": 1.12,
+   "chip_se": 1.13,
+   "chip_n": 47945
+  },
+  {
+   "group": "Papuan",
+   "all_sites": 2.97,
+   "all_se": 0.52,
+   "chip_sites": 0.59,
+   "chip_se": 1.24,
+   "chip_n": 47926
+  },
+  {
+   "group": "Papuan",
+   "all_sites": 2.98,
+   "all_se": 0.49,
+   "chip_sites": 1.64,
+   "chip_se": 1.1,
+   "chip_n": 47945
+  },
+  {
+   "group": "Papuan",
+   "all_sites": 2.38,
+   "all_se": 0.49,
+   "chip_sites": -0.61,
+   "chip_se": 1.07,
+   "chip_n": 47938
+  },
+  {
+   "group": "Druze",
+   "all_sites": 1.08,
+   "all_se": 0.42,
+   "chip_sites": -1.33,
+   "chip_se": 1.03,
+   "chip_n": 47878
+  },
+  {
+   "group": "Druze",
+   "all_sites": 1.44,
+   "all_se": 0.43,
+   "chip_sites": -0.48,
+   "chip_se": 1.07,
+   "chip_n": 47911
+  },
+  {
+   "group": "Druze",
+   "all_sites": 1.39,
+   "all_se": 0.43,
+   "chip_sites": 1.08,
+   "chip_se": 1.09,
+   "chip_n": 47839
+  },
+  {
+   "group": "Druze",
+   "all_sites": 1.5,
+   "all_se": 0.41,
+   "chip_sites": -0.2,
+   "chip_se": 1.0,
+   "chip_n": 47949
+  },
+  {
+   "group": "Druze",
+   "all_sites": 1.39,
+   "all_se": 0.4,
+   "chip_sites": 0.13,
+   "chip_se": 1.07,
+   "chip_n": 47585
+  },
+  {
+   "group": "Druze",
+   "all_sites": 1.61,
+   "all_se": 0.42,
+   "chip_sites": -0.53,
+   "chip_se": 0.99,
+   "chip_n": 47946
+  },
+  {
+   "group": "Druze",
+   "all_sites": 2.12,
+   "all_se": 0.4,
+   "chip_sites": -1.02,
+   "chip_se": 1.03,
+   "chip_n": 47847
+  },
+  {
+   "group": "Druze",
+   "all_sites": 1.85,
+   "all_se": 0.41,
+   "chip_sites": 0.88,
+   "chip_se": 1.09,
+   "chip_n": 47640
+  },
+  {
+   "group": "Sardinian",
+   "all_sites": 1.96,
+   "all_se": 0.45,
+   "chip_sites": -0.25,
+   "chip_se": 0.99,
+   "chip_n": 47827
+  },
+  {
+   "group": "Sardinian",
+   "all_sites": 2.09,
+   "all_se": 0.44,
+   "chip_sites": 0.55,
+   "chip_se": 0.97,
+   "chip_n": 47904
+  },
+  {
+   "group": "Sardinian",
+   "all_sites": 1.95,
+   "all_se": 0.43,
+   "chip_sites": 0.53,
+   "chip_se": 1.12,
+   "chip_n": 47933
+  },
+  {
+   "group": "Sardinian",
+   "all_sites": 1.55,
+   "all_se": 0.43,
+   "chip_sites": 0.03,
+   "chip_se": 1.08,
+   "chip_n": 47924
+  },
+  {
+   "group": "Sardinian",
+   "all_sites": 2.19,
+   "all_se": 0.46,
+   "chip_sites": 0.78,
+   "chip_se": 1.06,
+   "chip_n": 47907
+  },
+  {
+   "group": "Sardinian",
+   "all_sites": 2.0,
+   "all_se": 0.42,
+   "chip_sites": 0.23,
+   "chip_se": 1.07,
+   "chip_n": 47975
+  },
+  {
+   "group": "Sardinian",
+   "all_sites": 1.89,
+   "all_se": 0.44,
+   "chip_sites": -0.4,
+   "chip_se": 1.07,
+   "chip_n": 47868
+  },
+  {
+   "group": "Sardinian",
+   "all_sites": 1.61,
+   "all_se": 0.41,
+   "chip_sites": -1.07,
+   "chip_se": 1.04,
+   "chip_n": 47878
+  },
+  {
+   "group": "Japanese",
+   "all_sites": 2.0,
+   "all_se": 0.45,
+   "chip_sites": 0.48,
+   "chip_se": 1.09,
+   "chip_n": 47628
+  },
+  {
+   "group": "Japanese",
+   "all_sites": 1.72,
+   "all_se": 0.44,
+   "chip_sites": -0.46,
+   "chip_se": 1.03,
+   "chip_n": 47875
+  },
+  {
+   "group": "Japanese",
+   "all_sites": 1.99,
+   "all_se": 0.46,
+   "chip_sites": -1.21,
+   "chip_se": 1.02,
+   "chip_n": 47855
+  },
+  {
+   "group": "Japanese",
+   "all_sites": 1.72,
+   "all_se": 0.45,
+   "chip_sites": -0.05,
+   "chip_se": 1.04,
+   "chip_n": 47889
+  },
+  {
+   "group": "Japanese",
+   "all_sites": 2.09,
+   "all_se": 0.46,
+   "chip_sites": -0.1,
+   "chip_se": 1.05,
+   "chip_n": 47853
+  },
+  {
+   "group": "Japanese",
+   "all_sites": 2.14,
+   "all_se": 0.45,
+   "chip_sites": 0.13,
+   "chip_se": 1.04,
+   "chip_n": 47881
+  },
+  {
+   "group": "Japanese",
+   "all_sites": 1.71,
+   "all_se": 0.44,
+   "chip_sites": -0.25,
+   "chip_se": 1.09,
+   "chip_n": 47756
+  },
+  {
+   "group": "Japanese",
+   "all_sites": 1.49,
+   "all_se": 0.46,
+   "chip_sites": -1.01,
+   "chip_se": 1.08,
+   "chip_n": 47888
+  },
+  {
+   "group": "Han",
+   "all_sites": 2.01,
+   "all_se": 0.45,
+   "chip_sites": 0.66,
+   "chip_se": 1.03,
+   "chip_n": 47898
+  },
+  {
+   "group": "Han",
+   "all_sites": 2.35,
+   "all_se": 0.47,
+   "chip_sites": 0.31,
+   "chip_se": 1.07,
+   "chip_n": 47886
+  },
+  {
+   "group": "Han",
+   "all_sites": 1.71,
+   "all_se": 0.47,
+   "chip_sites": -0.44,
+   "chip_se": 1.09,
+   "chip_n": 47961
+  },
+  {
+   "group": "Han",
+   "all_sites": 2.29,
+   "all_se": 0.41,
+   "chip_sites": 1.16,
+   "chip_se": 1.0,
+   "chip_n": 47940
+  },
+  {
+   "group": "Han",
+   "all_sites": 1.89,
+   "all_se": 0.45,
+   "chip_sites": -0.52,
+   "chip_se": 1.1,
+   "chip_n": 47876
+  },
+  {
+   "group": "Han",
+   "all_sites": 2.13,
+   "all_se": 0.45,
+   "chip_sites": -0.11,
+   "chip_se": 1.16,
+   "chip_n": 47962
+  },
+  {
+   "group": "Han",
+   "all_sites": 2.63,
+   "all_se": 0.44,
+   "chip_sites": 1.22,
+   "chip_se": 1.08,
+   "chip_n": 47942
+  },
+  {
+   "group": "Han",
+   "all_sites": 2.1,
+   "all_se": 0.48,
+   "chip_sites": 0.39,
+   "chip_se": 1.07,
+   "chip_n": 47869
+  },
+  {
+   "group": "Mandenka",
+   "all_sites": 0.39,
+   "all_se": 0.37,
+   "chip_sites": -1.44,
+   "chip_se": 0.88,
+   "chip_n": 47808
+  },
+  {
+   "group": "Mandenka",
+   "all_sites": -0.4,
+   "all_se": 0.35,
+   "chip_sites": -1.58,
+   "chip_se": 0.99,
+   "chip_n": 47743
+  },
+  {
+   "group": "Mandenka",
+   "all_sites": 0.57,
+   "all_se": 0.34,
+   "chip_sites": -1.0,
+   "chip_se": 0.92,
+   "chip_n": 47921
+  },
+  {
+   "group": "Mandenka",
+   "all_sites": -0.2,
+   "all_se": 0.35,
+   "chip_sites": -0.88,
+   "chip_se": 0.88,
+   "chip_n": 47533
+  },
+  {
+   "group": "Mandenka",
+   "all_sites": -0.02,
+   "all_se": 0.33,
+   "chip_sites": -0.05,
+   "chip_se": 0.93,
+   "chip_n": 47777
+  },
+  {
+   "group": "Mandenka",
+   "all_sites": -0.33,
+   "all_se": 0.37,
+   "chip_sites": -1.14,
+   "chip_se": 0.95,
+   "chip_n": 47735
+  },
+  {
+   "group": "Mandenka",
+   "all_sites": 0.47,
+   "all_se": 0.35,
+   "chip_sites": -0.49,
+   "chip_se": 0.93,
+   "chip_n": 47679
+  },
+  {
+   "group": "Mandenka",
+   "all_sites": 0.13,
+   "all_se": 0.35,
+   "chip_sites": -1.78,
+   "chip_se": 0.99,
+   "chip_n": 47769
+  },
+  {
+   "group": "Yoruba",
+   "all_sites": -0.24,
+   "all_se": 0.35,
+   "chip_sites": -0.67,
+   "chip_se": 0.89,
+   "chip_n": 47754
+  },
+  {
+   "group": "Yoruba",
+   "all_sites": -0.31,
+   "all_se": 0.34,
+   "chip_sites": -1.81,
+   "chip_se": 0.94,
+   "chip_n": 47816
+  },
+  {
+   "group": "Yoruba",
+   "all_sites": -0.08,
+   "all_se": 0.35,
+   "chip_sites": -1.39,
+   "chip_se": 0.87,
+   "chip_n": 47666
+  },
+  {
+   "group": "Yoruba",
+   "all_sites": -1.27,
+   "all_se": 0.34,
+   "chip_sites": -3.25,
+   "chip_se": 0.91,
+   "chip_n": 47795
+  },
+  {
+   "group": "Yoruba",
+   "all_sites": 0.01,
+   "all_se": 0.38,
+   "chip_sites": 0.06,
+   "chip_se": 0.97,
+   "chip_n": 47754
+  },
+  {
+   "group": "Yoruba",
+   "all_sites": -0.58,
+   "all_se": 0.36,
+   "chip_sites": -1.75,
+   "chip_se": 0.96,
+   "chip_n": 47801
+  },
+  {
+   "group": "Yoruba",
+   "all_sites": -0.74,
+   "all_se": 0.36,
+   "chip_sites": -1.39,
+   "chip_se": 0.97,
+   "chip_n": 47715
+  },
+  {
+   "group": "Yoruba",
+   "all_sites": 0.02,
+   "all_se": 0.34,
+   "chip_sites": 0.94,
+   "chip_se": 0.88,
+   "chip_n": 47341
+  },
+  {
+   "group": "Karitiana",
+   "all_sites": 1.95,
+   "all_se": 0.45,
+   "chip_sites": 0.28,
+   "chip_se": 1.11,
+   "chip_n": 47583
+  },
+  {
+   "group": "Karitiana",
+   "all_sites": 2.41,
+   "all_se": 0.45,
+   "chip_sites": 2.42,
+   "chip_se": 1.1,
+   "chip_n": 47613
+  },
+  {
+   "group": "Karitiana",
+   "all_sites": 2.12,
+   "all_se": 0.44,
+   "chip_sites": 2.36,
+   "chip_se": 1.1,
+   "chip_n": 47472
+  },
+  {
+   "group": "Karitiana",
+   "all_sites": 2.12,
+   "all_se": 0.46,
+   "chip_sites": 2.05,
+   "chip_se": 1.12,
+   "chip_n": 47853
+  },
+  {
+   "group": "Karitiana",
+   "all_sites": 2.12,
+   "all_se": 0.47,
+   "chip_sites": 1.61,
+   "chip_se": 1.08,
+   "chip_n": 47778
+  },
+  {
+   "group": "Karitiana",
+   "all_sites": 2.04,
+   "all_se": 0.44,
+   "chip_sites": 1.18,
+   "chip_se": 1.06,
+   "chip_n": 47630
+  },
+  {
+   "group": "Karitiana",
+   "all_sites": 2.13,
+   "all_se": 0.44,
+   "chip_sites": 1.92,
+   "chip_se": 1.1,
+   "chip_n": 47822
+  },
+  {
+   "group": "Karitiana",
+   "all_sites": 2.06,
+   "all_se": 0.46,
+   "chip_sites": 0.98,
+   "chip_se": 1.08,
+   "chip_n": 47595
+  },
+  {
+   "group": "YRI",
+   "all_sites": -0.39,
+   "all_se": 0.34,
+   "chip_sites": -1.34,
+   "chip_se": 0.88,
+   "chip_n": 47819
+  },
+  {
+   "group": "YRI",
+   "all_sites": -0.03,
+   "all_se": 0.37,
+   "chip_sites": -1.19,
+   "chip_se": 1.07,
+   "chip_n": 47748
+  },
+  {
+   "group": "YRI",
+   "all_sites": -0.02,
+   "all_se": 0.35,
+   "chip_sites": -1.21,
+   "chip_se": 0.89,
+   "chip_n": 47773
+  },
+  {
+   "group": "YRI",
+   "all_sites": -0.04,
+   "all_se": 0.37,
+   "chip_sites": -2.12,
+   "chip_se": 0.93,
+   "chip_n": 47815
+  },
+  {
+   "group": "YRI",
+   "all_sites": -0.51,
+   "all_se": 0.35,
+   "chip_sites": -1.43,
+   "chip_se": 0.9,
+   "chip_n": 47878
+  },
+  {
+   "group": "YRI",
+   "all_sites": 0.03,
+   "all_se": 0.33,
+   "chip_sites": -0.55,
+   "chip_se": 0.93,
+   "chip_n": 47681
+  },
+  {
+   "group": "YRI",
+   "all_sites": -0.09,
+   "all_se": 0.36,
+   "chip_sites": -1.01,
+   "chip_se": 0.94,
+   "chip_n": 47764
+  },
+  {
+   "group": "YRI",
+   "all_sites": -0.18,
+   "all_se": 0.34,
+   "chip_sites": -1.72,
+   "chip_se": 0.94,
+   "chip_n": 47802
+  },
+  {
+   "group": "Iranian",
+   "all_sites": 1.18,
+   "all_se": 0.43,
+   "chip_sites": -1.79,
+   "chip_se": 1.07,
+   "chip_n": 47922
+  },
+  {
+   "group": "Iranian",
+   "all_sites": 2.05,
+   "all_se": 0.42,
+   "chip_sites": -0.35,
+   "chip_se": 1.02,
+   "chip_n": 47955
+  },
+  {
+   "group": "Iranian",
+   "all_sites": 1.65,
+   "all_se": 0.43,
+   "chip_sites": -1.09,
+   "chip_se": 1.05,
+   "chip_n": 47938
+  },
+  {
+   "group": "Iranian",
+   "all_sites": 1.36,
+   "all_se": 0.43,
+   "chip_sites": -0.95,
+   "chip_se": 1.01,
+   "chip_n": 47911
+  },
+  {
+   "group": "Iranian",
+   "all_sites": 1.69,
+   "all_se": 0.42,
+   "chip_sites": -0.9,
+   "chip_se": 1.0,
+   "chip_n": 47923
+  },
+  {
+   "group": "Iranian",
+   "all_sites": 1.25,
+   "all_se": 0.42,
+   "chip_sites": -1.42,
+   "chip_se": 1.05,
+   "chip_n": 47902
+  },
+  {
+   "group": "Iranian",
+   "all_sites": 1.35,
+   "all_se": 0.41,
+   "chip_sites": -1.6,
+   "chip_se": 1.09,
+   "chip_n": 47787
+  },
+  {
+   "group": "Iranian",
+   "all_sites": 1.49,
+   "all_se": 0.41,
+   "chip_sites": -1.09,
+   "chip_se": 1.05,
+   "chip_n": 47769
+  },
+  {
+   "group": "English",
+   "all_sites": 1.45,
+   "all_se": 0.41,
+   "chip_sites": 0.59,
+   "chip_se": 1.04,
+   "chip_n": 47938
+  },
+  {
+   "group": "English",
+   "all_sites": 2.22,
+   "all_se": 0.41,
+   "chip_sites": 0.51,
+   "chip_se": 1.05,
+   "chip_n": 47895
+  },
+  {
+   "group": "English",
+   "all_sites": 1.44,
+   "all_se": 0.41,
+   "chip_sites": 0.87,
+   "chip_se": 1.06,
+   "chip_n": 47958
+  },
+  {
+   "group": "English",
+   "all_sites": 1.97,
+   "all_se": 0.44,
+   "chip_sites": 0.06,
+   "chip_se": 1.07,
+   "chip_n": 47902
+  },
+  {
+   "group": "English",
+   "all_sites": 1.6,
+   "all_se": 0.42,
+   "chip_sites": -0.24,
+   "chip_se": 1.07,
+   "chip_n": 47955
+  },
+  {
+   "group": "English",
+   "all_sites": 1.72,
+   "all_se": 0.43,
+   "chip_sites": -0.59,
+   "chip_se": 1.07,
+   "chip_n": 47941
+  },
+  {
+   "group": "English",
+   "all_sites": 1.85,
+   "all_se": 0.43,
+   "chip_sites": 1.26,
+   "chip_se": 1.03,
+   "chip_n": 47940
+  },
+  {
+   "group": "Spanish",
+   "all_sites": 1.65,
+   "all_se": 0.42,
+   "chip_sites": 1.12,
+   "chip_se": 1.06,
+   "chip_n": 47922
+  },
+  {
+   "group": "Spanish",
+   "all_sites": 2.01,
+   "all_se": 0.42,
+   "chip_sites": 0.14,
+   "chip_se": 1.02,
+   "chip_n": 47934
+  },
+  {
+   "group": "Spanish",
+   "all_sites": 1.24,
+   "all_se": 0.44,
+   "chip_sites": 0.02,
+   "chip_se": 1.05,
+   "chip_n": 47905
+  },
+  {
+   "group": "Spanish",
+   "all_sites": 1.36,
+   "all_se": 0.41,
+   "chip_sites": 1.34,
+   "chip_se": 1.03,
+   "chip_n": 47935
+  },
+  {
+   "group": "Spanish",
+   "all_sites": 1.74,
+   "all_se": 0.43,
+   "chip_sites": 0.46,
+   "chip_se": 1.07,
+   "chip_n": 47944
+  },
+  {
+   "group": "Spanish",
+   "all_sites": 2.01,
+   "all_se": 0.43,
+   "chip_sites": 0.14,
+   "chip_se": 1.01,
+   "chip_n": 47951
+  },
+  {
+   "group": "Spanish",
+   "all_sites": 1.68,
+   "all_se": 0.41,
+   "chip_sites": 1.21,
+   "chip_se": 1.07,
+   "chip_n": 47917
+  },
+  {
+   "group": "Spanish",
+   "all_sites": 2.05,
+   "all_se": 0.41,
+   "chip_sites": 1.22,
+   "chip_se": 0.96,
+   "chip_n": 47909
+  },
+  {
+   "group": "English",
+   "all_sites": 1.94,
+   "all_se": 0.43,
+   "chip_sites": 0.27,
+   "chip_se": 1.01,
+   "chip_n": 47961
+  },
+  {
+   "group": "Turkish",
+   "all_sites": 2.01,
+   "all_se": 0.43,
+   "chip_sites": -0.88,
+   "chip_se": 1.04,
+   "chip_n": 47846
+  },
+  {
+   "group": "Turkish",
+   "all_sites": 1.73,
+   "all_se": 0.45,
+   "chip_sites": 0.03,
+   "chip_se": 1.04,
+   "chip_n": 47885
+  },
+  {
+   "group": "Turkish",
+   "all_sites": 1.81,
+   "all_se": 0.42,
+   "chip_sites": 0.74,
+   "chip_se": 1.01,
+   "chip_n": 47881
+  },
+  {
+   "group": "Turkish",
+   "all_sites": 1.83,
+   "all_se": 0.42,
+   "chip_sites": 0.61,
+   "chip_se": 1.03,
+   "chip_n": 47904
+  },
+  {
+   "group": "Turkish",
+   "all_sites": 1.66,
+   "all_se": 0.42,
+   "chip_sites": 0.67,
+   "chip_se": 1.03,
+   "chip_n": 47893
+  },
+  {
+   "group": "Turkish",
+   "all_sites": 1.97,
+   "all_se": 0.43,
+   "chip_sites": -0.45,
+   "chip_se": 1.06,
+   "chip_n": 47925
+  },
+  {
+   "group": "Turkish",
+   "all_sites": 1.83,
+   "all_se": 0.42,
+   "chip_sites": 0.66,
+   "chip_se": 1.05,
+   "chip_n": 47901
+  },
+  {
+   "group": "Turkish",
+   "all_sites": 2.16,
+   "all_se": 0.4,
+   "chip_sites": -0.6,
+   "chip_se": 1.02,
+   "chip_n": 47949
+  }
+ ]
+}
