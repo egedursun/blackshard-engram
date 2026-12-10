@@ -1,0 +1,291 @@
+category	trait	pgs_id	variants	metric	value	eval_ancestry	eval_cohorts	license
+Biological process	alcohol drinking	PGS019953	10	other		European	UKB	EMBL-EBI
+Biological process	intelligence	PGS003724	6683248	R2	0.121	European	COL_Twin	EMBL-EBI
+Biological process	response to beta blocker	PGS000718	44	other		European	UKB	EMBL-EBI
+Biological process	response to bronchodilator	PGS000769	16	other		Hispanic or Latin American	GACRS	EMBL-EBI
+Biological process	risk-taking behaviour	PGS000205	1110737	other		European	COGA	EMBL-EBI
+Biological process	smoking cessation	PGS003372	1055802	other		European	Add Health	EMBL-EBI
+Biological process	smoking initiation	PGS003360	1055915	other		European	Add Health	EMBL-EBI
+Body measurement	birth weight	PGS005232	710799	other		European	CCPM	EMBL-EBI
+Body measurement	body fat distribution	PGS005233	710487	other		European	CCPM	EMBL-EBI
+Body measurement	body fat percentage	PGS002133	995419	other		European	PDAY	EMBL-EBI
+Body measurement	body mass index	PGS005332	1297046	AUC	0.785	South Asian	MGBB	EMBL-EBI
+Body measurement	body weight	PGS005234	709193	other		European	CCPM	EMBL-EBI
+Cancer	actinic keratosis	PGS020001	6794567	AUC	0.92	European	QSKIN	EMBL-EBI
+Cancer	acute lymphoblastic leukemia	PGS019961	1083523	AUC	0.53	European	UKB	EMBL-EBI
+Cancer	acute myeloid leukemia	PGS019962	1083494	AUC	0.51	European	UKB	EMBL-EBI
+Cancer	B-cell chronic lymphocytic leukemia	PGS000651	76	other		European	UKB	EMBL-EBI
+Cancer	basal cell carcinoma	PGS000119	32	other		European	UKB	EMBL-EBI
+Cancer	brain cancer	PGS019964	1083386	AUC	0.58	European	UKB	EMBL-EBI
+Cancer	brain neoplasm	PGS003737	26	other		European	TCGA	EMBL-EBI
+Cancer	breast cancer	PGS019965	1044110	AUC	0.66	European	UKB	EMBL-EBI
+Cancer	breast carcinoma	PGS000007	3820	AUC	0.78	European	CG	EMBL-EBI
+Cancer	cancer	PGS004875	818872	AUC	0.55	European	GS:SFHS	EMBL-EBI
+Cancer	cervical cancer	PGS019966	1083447	AUC	0.5	European	UKB	EMBL-EBI
+Cancer	cervical carcinoma	PGS000073	10	AUC	0.75	European	UKB	EMBL-EBI
+Cancer	chronic lymphocytic leukemia/small lymphocytic lymphoma	PGS019967	1083426	AUC	0.66	European	UKB	EMBL-EBI
+Cancer	chronic myeloid leukemia	PGS019968	1083473	AUC	0.5	European	UKB	EMBL-EBI
+Cancer	colorectal cancer	PGS000765	95	AUC	0.905	European	CRCGEN	EMBL-EBI
+Cancer	colorectal carcinoma	PGS004586	287	AUC	0.658	European	PLCO	EMBL-EBI
+Cancer	cutaneous melanoma	PGS019946	7280842	AUC	0.729	European	QSKIN	EMBL-EBI
+Cancer	diffuse large B-cell lymphoma	PGS002303	9	AUC	0.56	European	UKB	EMBL-EBI
+Cancer	digestive system carcinoma	PGS004320	16	other		European	UKB	EMBL-EBI
+Cancer	endometrial carcinoma	PGS000786	9	AUC	0.754	European	UKB	EMBL-EBI
+Cancer	esophageal cancer	PGS000363	1081646	other		European	UKB	EMBL-EBI
+Cancer	estrogen-receptor negative breast cancer	PGS005106	24	AUC	0.62	African American or Afro-Caribbean	AABCG	EMBL-EBI
+Cancer	estrogen-receptor positive breast cancer	PGS000008	3820	AUC	0.647	European	AHS, BGS, EPIC, FHRISK, KARMA, NHS, NHS2, PLCO, PROCAS, SISTER	EMBL-EBI
+Cancer	exocrine pancreatic carcinoma	PGS000083	22	AUC	0.745	European	UKB	EMBL-EBI
+Cancer	follicular lymphoma	PGS002304	6	AUC	0.61	European	UKB	EMBL-EBI
+Cancer	gastric cancer	PGS019982	1083401	AUC	0.51	European	UKB	EMBL-EBI
+Cancer	glioma	PGS002302	28	AUC	0.61	European	UKB	EMBL-EBI
+Cancer	head and neck squamous cell carcinoma	PGS012586	972182	other		European	UKB	EMBL-EBI
+Cancer	keratinocyte carcinoma	PGS004592	78	AUC	0.74	European	NSCS	EMBL-EBI
+Cancer	kidney cancer	PGS019970	1083402	AUC	0.56	European	UKB	EMBL-EBI
+Cancer	lung adenocarcinoma	PGS005169	25	other		East Asian	GELAC	EMBL-EBI
+Cancer	lung cancer	PGS019971	950353	AUC	0.59	European	UKB	EMBL-EBI
+Cancer	lung carcinoma	PGS000078	109	AUC	0.849	European	UKB	EMBL-EBI
+Cancer	lymphoid leukemia	PGS000788	75	AUC	0.756	European	UKB	EMBL-EBI
+Cancer	melanoma	PGS000813	46	AUC	0.77	European	NBS	EMBL-EBI
+Cancer	nasopharyngeal carcinoma	PGS019974	1083569	AUC	0.49	European	UKB	EMBL-EBI
+Cancer	non-Hodgkin lymphoma	PGS000791	19	AUC	0.677	European	UKB	EMBL-EBI
+Cancer	oral cavity cancer	PGS000081	14	AUC	0.702	European	UKB	EMBL-EBI
+Cancer	oropharynx cancer	PGS019978	1083588	AUC	0.53	European	UKB	EMBL-EBI
+Cancer	ovarian cancer	PGS019979	1048838	AUC	0.56	European	UKB	EMBL-EBI
+Cancer	ovarian carcinoma	PGS000793	36	AUC	0.66	European	UKB	EMBL-EBI
+Cancer	pancreatic neoplasm	PGS003742	19	other		European	TCGA	EMBL-EBI
+Cancer	plasma cell myeloma	PGS019973	1083375	AUC	0.55	European	UKB	EMBL-EBI
+Cancer	prostate cancer	PGS019981	1016708	AUC	0.69	European	UKB	EMBL-EBI
+Cancer	prostate carcinoma	PGS005395	138272	AUC	0.89	Sub-Saharan African	UKB	EMBL-EBI
+Cancer	renal carcinoma	PGS004908	107	AUC	0.74	European	UKB	EMBL-EBI
+Cancer	renal cell carcinoma	PGS000076	19	AUC	0.724	European	UKB	EMBL-EBI
+Cancer	respiratory system cancer	PGS000387	879334	other		European	UKB	EMBL-EBI
+Cancer	skin cancer	PGS019976	1083386	AUC	0.62	European	UKB	EMBL-EBI
+Cancer	skin carcinoma	PGS000398	1103220	other		European	UKB	EMBL-EBI
+Cancer	squamous cell carcinoma	PGS000120	10	other		European	UKB	EMBL-EBI
+Cancer	testicular cancer	PGS000796	52	AUC	0.787	European	UKB	EMBL-EBI
+Cancer	thyroid gland carcinoma	PGS001354	12	AUC	0.842	European	SJCRH	EMBL-EBI
+Cancer	tracheal cancer	PGS000392	19	AUC	0.733	European	MCRC	EMBL-EBI
+Cancer	triple-negative breast carcinoma	PGS005386	162	AUC	0.655	African American or Afro-Caribbean	BEST_Florida, BioVU, WFBC	EMBL-EBI
+Cancer	urinary bladder cancer	PGS019963	1083375	AUC	0.59	European	UKB	EMBL-EBI
+Cancer	urinary bladder carcinoma	PGS000782	15	AUC	0.814	European	UKB	EMBL-EBI
+Cancer	uterine carcinoma	PGS001795	911692	AUC	0.66	European	UKB	EMBL-EBI
+Cancer	uterine corpus cancer	PGS003740	16	other		European	TCGA	EMBL-EBI
+Cardiovascular disease	abdominal aortic aneurysm	PGS003973	1118997	AUC	0.882	European	UKB	EMBL-EBI
+Cardiovascular disease	angina pectoris	PGS005057	1273665	AUC	0.8	Hispanic or Latin American	AllofUs	EMBL-EBI
+Cardiovascular disease	aortic stenosis	PGS005252	1119377	AUC	0.87	European	UKB	EMBL-EBI
+Cardiovascular disease	atrial fibrillation	PGS005168	1113668	AUC	0.872	European	HUNT	EMBL-EBI
+Cardiovascular disease	brain aneurysm	PGS003408	6671269	AUC	0.77	European	HUNT2	EMBL-EBI
+Cardiovascular disease	Brugada syndrome	PGS000737	3	AUC	0.68	European	Amsterdam	EMBL-EBI
+Cardiovascular disease	cardiovascular disorder	PGS000117	297862	AUC	0.768	European	CoLaus	EMBL-EBI
+Cardiovascular disease	congestive heart failure	PGS005084	1273897	AUC	0.793	Hispanic or Latin American	AllofUs	EMBL-EBI
+Cardiovascular disease	coronary artery calcification	PGS005096	11	other		European	LURIC	EMBL-EBI
+Cardiovascular disease	coronary artery disorder	PGS000013	6630150	AUC	0.921	African unspecified, Asian unspecified, Oceanian, European, Native American, Not reported	MGI	EMBL-EBI
+Cardiovascular disease	diabetic retinopathy	PGS000819	3537914	other		African American or Afro-Caribbean, Asian unspecified, Native American, NR, European, Hispanic or Latin American	BioMe	EMBL-EBI
+Cardiovascular disease	dilated cardiomyopathy	PGS004862	709534	AUC	0.71	European	UKB	EMBL-EBI
+Cardiovascular disease	heart failure	PGS001790	910146	AUC	0.75	European	UKB	EMBL-EBI
+Cardiovascular disease	hemorrhoid	PGS004933	184519	AUC	0.56	European	BBofA	EMBL-EBI
+Cardiovascular disease	hypertensive disorder	PGS004236	398805	AUC	0.764	African American or Afro-Caribbean, Asian unspecified, European, Hispanic or Latin American	ARIC, CHS, FHS, GENOA, HCHS-SOL, JHS, MESA, WHI	EMBL-EBI
+Cardiovascular disease	hypertrophic cardiomyopathy	PGS004911	374114	AUC	0.8	European	UKB	EMBL-EBI
+Cardiovascular disease	Ischemic stroke	PGS002725	6010730	AUC	0.765	East Asian	TWB	EMBL-EBI
+Cardiovascular disease	Mitral valve prolapse	PGS002271	1097364	AUC	0.677	European	UKB	EMBL-EBI
+Cardiovascular disease	myocardial infarction	PGS005039	1286612	AUC	0.827	Hispanic or Latin American	AllofUs	EMBL-EBI
+Cardiovascular disease	peripheral arterial disease	PGS005217	1296292	R2	0.317	Greater Middle Eastern (Middle Eastern, North African or Persian)	AllofUs	EMBL-EBI
+Cardiovascular disease	preeclampsia	PGS003586	1087033	other		European	HUNT	EMBL-EBI
+Cardiovascular disease	spontaneous coronary artery dissection	PGS004899	7	other		European	UKB	EMBL-EBI
+Cardiovascular disease	stroke disorder	PGS001793	910099	AUC	0.745	Asian unspecified	UKB	EMBL-EBI
+Cardiovascular disease	venous thromboembolism	PGS003332	1092045	AUC	0.68	European, Not reported	UKB	EMBL-EBI
+Cardiovascular measurement	aortic measurement	PGS002236	92299	other		Hispanic or Latin American	MVP	EMBL-EBI
+Cardiovascular measurement	apolipoprotein A 1 measurement	PGS000671	19324	other		European	MESA	CC BY
+Cardiovascular measurement	diastolic blood pressure	PGS000912	1098015	AUC	0.803	European	FINRISK	EMBL-EBI
+Cardiovascular measurement	left ventricular mass index	PGS003427	465	other		European, NR	PHB	EMBL-EBI
+Cardiovascular measurement	left ventricular systolic function measurement	PGS000666	28	other		European	Pro@Heart, ProAFHeart	EMBL-EBI
+Cardiovascular measurement	low density lipoprotein cholesterol measurement	PGS000192	9	AUC	0.8	European	MDC	EMBL-EBI
+Cardiovascular measurement	PR interval	PGS000735	44	other		European	Amsterdam	EMBL-EBI
+Cardiovascular measurement	pulse pressure measurement	PGS004605	7356519	R2	0.073	European	LifeLines	EMBL-EBI
+Cardiovascular measurement	QT interval	PGS002276	1110494	R2	0.087	European, African unspecified, Asian unspecified, Other admixed ancestry, Not reported	ARIC, BioMe, CFS, CHS, FHS, JHS, MESA, OOA, WHI	EMBL-EBI
+Cardiovascular measurement	systolic blood pressure	PGS002807	1084157	AUC	0.83	African American or Afro-Caribbean, Asian unspecified, European, Hispanic or Latin American	ARIC, CARDIA, CHS, FHS, JHS, MESA	EMBL-EBI
+Digestive system disorder	alcoholic liver cirrhosis	PGS000704	183271	AUC	0.711	European	FinnGen	CC BY
+Digestive system disorder	appendicitis	PGS001785	911334	AUC	0.584	European	UKB	EMBL-EBI
+Digestive system disorder	celiac disease	PGS000040	228	AUC	0.9	European	FINRISK, Health2000	EMBL-EBI
+Digestive system disorder	cholelithiasis	PGS012582	13	other		European	UKB	EMBL-EBI
+Digestive system disorder	Crohn disease	PGS004254	744682	AUC	0.72	European	BioVU	EMBL-EBI
+Digestive system disorder	gallstones	PGS000705	183458	AUC	0.605	European	FinnGen	CC BY
+Digestive system disorder	inflammatory bowel disease	PGS004151	1102205	AUC	0.694	European	FinnGen	EMBL-EBI
+Digestive system disorder	metabolic dysfunction-associated steatotic liver disease	PGS000872	5	AUC	0.71	European	UKB	EMBL-EBI
+Digestive system disorder	polyp of colon	PGS005151	496139	other		East Asian	HEXA	EMBL-EBI
+Digestive system disorder	type 1 diabetes mellitus	PGS000021	33	AUC	0.96	European	P2ID	EMBL-EBI
+Digestive system disorder	type 2 diabetes mellitus	PGS004859	1108235	AUC	0.88	South Asian	AllofUs	EMBL-EBI
+Digestive system disorder	ulcerative colitis	PGS004253	744575	AUC	0.65	European	BioVU	EMBL-EBI
+Hematological measurement	basophil count	PGS005175	9437557	R2	0.043	European	INTERVAL	EMBL-EBI
+Hematological measurement	basophil percentage of leukocytes	PGS005181	9493222	R2	0.03	European	INTERVAL	EMBL-EBI
+Hematological measurement	eosinophil count	PGS005182	8862968	R2	0.155	European	INTERVAL	EMBL-EBI
+Hematological measurement	eosinophil percentage of leukocytes	PGS005183	9498015	R2	0.142	European	INTERVAL	EMBL-EBI
+Hematological measurement	erythrocyte count	PGS005195	9501618	R2	0.177	European	INTERVAL	EMBL-EBI
+Hematological measurement	HbA1c measurement	PGS004157	1009664	R2	0.031	European	HUNT	EMBL-EBI
+Hematological measurement	hematocrit	PGS005177	9502208	R2	0.086	European	INTERVAL	EMBL-EBI
+Hematological measurement	hemoglobin measurement	PGS005178	9500975	R2	0.091	European	INTERVAL	EMBL-EBI
+Hematological measurement	lymphocyte count	PGS005174	9501646	R2	0.163	European	INTERVAL	EMBL-EBI
+Hematological measurement	lymphocyte percentage of leukocytes	PGS005184	9502358	R2	0.108	European	INTERVAL	EMBL-EBI
+Hematological measurement	mean corpuscular hemoglobin	PGS005186	9498745	R2	0.243	European	INTERVAL	EMBL-EBI
+Hematological measurement	mean corpuscular hemoglobin concentration	PGS005185	9502181	R2	0.077	European	INTERVAL	EMBL-EBI
+Hematological measurement	monocyte count	PGS005189	9489073	R2	0.224	European	INTERVAL	EMBL-EBI
+Hematological measurement	monocyte percentage of leukocytes	PGS005190	9488343	R2	0.208	European	INTERVAL	EMBL-EBI
+Hematological measurement	neutrophil count	PGS005191	9499020	R2	0.126	European	INTERVAL	EMBL-EBI
+Hematological measurement	neutrophil percentage of leukocytes	PGS005192	9499990	R2	0.102	European	INTERVAL	EMBL-EBI
+Hematological measurement	platelet component distribution width	PGS005194	9454587	R2	0.079	European	INTERVAL	EMBL-EBI
+Hematological measurement	platelet count	PGS005193	9451248	R2	0.289	European	INTERVAL	EMBL-EBI
+Hematological measurement	platelet crit	PGS005173	9451377	R2	0.238	European	INTERVAL	EMBL-EBI
+Hematological measurement	Red cell distribution width	PGS000188	546	R2	0.095	European	INTERVAL	EMBL-EBI
+Immune system disorder	ACPA-negative rheumatoid arthritis	PGS000195	96	AUC	0.75	European	PHB	EMBL-EBI
+Immune system disorder	ACPA-positive rheumatoid arthritis	PGS000194	114	AUC	0.75	European	PHB	EMBL-EBI
+Immune system disorder	allergic disease	PGS000800	133	AUC	0.7	European	BAMSE	EMBL-EBI
+Immune system disorder	atopic eczema	PGS004903	38	other		European	BSTOP	EMBL-EBI
+Immune system disorder	autoimmune disease	PGS002359	920927	R2	0.0	African unspecified	UKB	EMBL-EBI
+Immune system disorder	Graves disease	PGS005265	1085173	AUC	0.665	African American or Afro-Caribbean, Hispanic or Latin American, European	CCPM	EMBL-EBI
+Immune system disorder	Hashimoto thyroiditis	PGS005270	55	AUC	0.639	African American or Afro-Caribbean, Hispanic or Latin American, European	CCPM	EMBL-EBI
+Immune system disorder	multiple sclerosis	PGS002726	476399	AUC	0.8	European	KP	EMBL-EBI
+Immune system disorder	psoriasis	PGS005307	64	other		European	UKB	EMBL-EBI
+Immune system disorder	psoriatic arthritis	PGS000198	31	AUC	0.71	European	PHB	EMBL-EBI
+Immune system disorder	rheumatoid arthritis	PGS004873	551074	AUC	0.85	European	GS:SFHS	EMBL-EBI
+Immune system disorder	systemic lupus erythematosus	PGS000772	95	other		European	UKB	EMBL-EBI
+Immune system disorder	vitiligo	PGS000760	42	other		European	GNEHGI2020Q2	EMBL-EBI
+Inflammatory measurement	C-reactive protein measurement	PGS000675	17378	other		European	MESA	CC BY
+Lipid or lipoprotein measurement	amount of vitamin D	PGS000702	8012	AUC	0.68	Greater Middle Eastern (Middle Eastern, North African or Persian)	QBB	CC BY
+Lipid or lipoprotein measurement	docosahexaenoic acid measurement	PGS012565	13083387	R2	0.078	African unspecified, Central Asian, South Asian, East Asian, European	UKB	EMBL-EBI
+Lipid or lipoprotein measurement	docosahexaenoic acid to total fatty acids percentage	PGS012566	13083387	R2	0.053	African unspecified, Central Asian, South Asian, East Asian, European	UKB	EMBL-EBI
+Lipid or lipoprotein measurement	fatty acid amount	PGS012568	13083387	R2	0.104	African unspecified, Central Asian, South Asian, East Asian, European	UKB	EMBL-EBI
+Lipid or lipoprotein measurement	high density lipoprotein cholesterol measurement	PGS004932	17151	AUC	0.6	European	BBofA	EMBL-EBI
+Lipid or lipoprotein measurement	lipoprotein A measurement	PGS000667	43	AUC	0.642	European	UKB	EMBL-EBI
+Lipid or lipoprotein measurement	omega-3 polyunsaturated fatty acid measurement	PGS012567	13083387	R2	0.111	African unspecified, Central Asian, South Asian, East Asian, European	UKB	EMBL-EBI
+Lipid or lipoprotein measurement	testosterone measurement	PGS000696	8223	other		European	MESA	CC BY
+Lipid or lipoprotein measurement	total cholesterol measurement	PGS002286	286	AUC	0.651	Sub-Saharan African	SAZ	EMBL-EBI
+Lipid or lipoprotein measurement	triglyceride measurement	PGS004937	8337	AUC	0.68	European	BBofA	EMBL-EBI
+Metabolic disorder	gout	PGS001789	910151	AUC	0.807	European	UKB	EMBL-EBI
+Metabolic disorder	metabolic syndrome	PGS004928	916017	R2	0.046	European	UKB	EMBL-EBI
+Neurological disorder	age-related macular degeneration	PGS004952	52	AUC	84.2	European	AugUR	EMBL-EBI
+Neurological disorder	Alzheimer disease	PGS012590	1070111	AUC	0.78	European, African unspecified, East Asian, South Asian, Hispanic or Latin American, Native American	ADSP	EMBL-EBI
+Neurological disorder	autism spectrum disorder	PGS002790	916713	R2	0.005	European	ABCD	EMBL-EBI
+Neurological disorder	bipolar disorder	PGS002786	948996	R2	0.003	European	ABCD	EMBL-EBI
+Neurological disorder	bipolar I disorder	PGS002787	937511	R2	0.003	European	ABCD	EMBL-EBI
+Neurological disorder	bipolar II disorder	PGS002788	935292	R2	0.003	European	ABCD	EMBL-EBI
+Neurological disorder	dementia	PGS005170	1320229	AUC	0.761	European	MEMENTO	EMBL-EBI
+Neurological disorder	depressive disorder	PGS001829	7534	other		Greater Middle Eastern (Middle Eastern, North African or Persian)	BIOPATH	EMBL-EBI
+Neurological disorder	epilepsy	PGS004881	605432	AUC	0.59	European	GS:SFHS	EMBL-EBI
+Neurological disorder	fibromyalgia	PGS012560	1118760	AUC	0.59	European	UKB	EMBL-EBI
+Neurological disorder	Headache	PGS000909	2862172	R2	0.49	European	AGDS	EMBL-EBI
+Neurological disorder	insomnia	PGS003328	1065129	AUC	0.524	European	MGI	EMBL-EBI
+Neurological disorder	late-onset Alzheimer's disease	PGS000053	21	other		European	NIA-LOAD	EMBL-EBI
+Neurological disorder	major depressive disorder	PGS004885	801544	AUC	0.62	European	GS:SFHS	EMBL-EBI
+Neurological disorder	Parkinson disease	PGS000903	1805	AUC	0.645	European	DeNoPa, EPIPARK, KIEL, Other	EMBL-EBI
+Neurological disorder	schizophrenia	PGS002785	964422	R2	0.008	European	ABCD	EMBL-EBI
+Other disease	alcohol dependence	PGS002738	326000	other		European	COGA	EMBL-EBI
+Other disease	asthma	PGS001787	909990	AUC	0.796	Other admixed ancestry	UKB	EMBL-EBI
+Other disease	benign prostatic hyperplasia	PGS001865	1712	other		East Asian	TPMI	EMBL-EBI
+Other disease	cataract	PGS005142	908465	other		East Asian	HEXA	EMBL-EBI
+Other disease	childhood onset asthma	PGS002248	105	AUC	0.85	European	MAAS	EMBL-EBI
+Other disease	chronic kidney disease	PGS005090	1142436	AUC	0.9	African American or Afro-Caribbean	HYPERGEN	EMBL-EBI
+Other disease	chronic obstructive pulmonary disease	PGS001783	884139	AUC	0.74	European	CanPath	EMBL-EBI
+Other disease	enthesitis-related juvenile idiopathic arthritis	PGS000324	138	AUC	0.93	European	CLARITY	EMBL-EBI
+Other disease	glaucoma	PGS001792	911402	AUC	0.856	Asian unspecified	UKB	EMBL-EBI
+Other disease	hearing loss disorder	PGS018414	2370365	R2	0.023	African American or Afro-Caribbean, European, Hispanic or Latin American	PCL	EMBL-EBI
+Other disease	hypothyroidism	PGS004935	6127	AUC	0.7	European	BBofA	EMBL-EBI
+Other disease	idiopathic pulmonary fibrosis	PGS005323	653482	AUC	0.77	European	UKB	EMBL-EBI
+Other disease	juvenile idiopathic arthritis	PGS000114	26	AUC	0.738	European	CLARITY	EMBL-EBI
+Other disease	kidney failure	PGS000708	183272	AUC	0.779	European	FinnGen	CC BY
+Other disease	nicotine dependence	PGS002037	847691	other		European	UCLA	EMBL-EBI
+Other disease	obesity disorder	PGS005235	709828	other		European	CCPM	EMBL-EBI
+Other disease	obstructive sleep apnea syndrome	PGS005219	982740	AUC	0.79	European, African American or Afro-Caribbean, East Asian, Hispanic or Latin American	OOA	EMBL-EBI
+Other disease	oligoarticular juvenile idiopathic arthritis	PGS000325	21	AUC	0.8	European	CHOP	EMBL-EBI
+Other disease	open-angle glaucoma	PGS001797	885417	AUC	0.749	European	CanPath	EMBL-EBI
+Other disease	osteoarthritis, hip	PGS002728	44	AUC	0.66	European	RS	EMBL-EBI
+Other disease	osteoarthritis, knee	PGS002729	24	AUC	0.66	European	RS	EMBL-EBI
+Other disease	osteoporosis	PGS005146	908465	other		East Asian	HEXA	EMBL-EBI
+Other disease	pelvic organ prolapse	PGS002288	3242959	AUC	0.592	European	EB	EMBL-EBI
+Other disease	presbycusis	PGS000763	4270	R2	0.192	European	TwinsUK	EMBL-EBI
+Other disease	prurigo nodularis	PGS004324	6314	other		European	UKB	EMBL-EBI
+Other disease	rheumatoid factor-negative juvenile idiopathic arthritis	PGS000326	12	AUC	0.76	European	CHOP	EMBL-EBI
+Other disease	sleep apnea syndrome	PGS003213	1111194	AUC	0.527	European	MGI	EMBL-EBI
+Other disease	substance-related disorder	PGS005215	11627	R2	-0.06	European	PATH	EMBL-EBI
+Other measurement	adipose amount	PGS002811	1125301	other		European	ARIC	EMBL-EBI
+Other measurement	age at initiation of smoking	PGS003364	1055960	other		European	Add Health	EMBL-EBI
+Other measurement	alcohol consumption characteristic	PGS005216	221689	R2	1.68	European	PATH	EMBL-EBI
+Other measurement	alcohol dependence measurement	PGS000201	1094954	other		European	COGA	EMBL-EBI
+Other measurement	alkaline phosphatase measurement	PGS000815	290	other		European	Airwave	EMBL-EBI
+Other measurement	aspartate aminotransferase measurement	PGS003343	54	other		East Asian	KBA, KoGES	EMBL-EBI
+Other measurement	blood glucose amount	PGS000305	31	R2	0.037	European	TRAILS	EMBL-EBI
+Other measurement	blood insulin amount	PGS001351	1025098	other		European	PDAY	EMBL-EBI
+Other measurement	blood protein amount	PGS000267	552328	R2	0.403	European	MDC	EMBL-EBI
+Other measurement	BMI-adjusted fasting blood glucose measurement	PGS000306	19	R2	0.009	European	TRAILS	EMBL-EBI
+Other measurement	body height	PGS002802	1103042	R2	0.401	European	UKB	EMBL-EBI
+Other measurement	calcium measurement	PGS000676	12334	other		European	MESA	CC BY
+Other measurement	chronotype measurement	PGS000336	313	R2	0.019	European	FINRISK	EMBL-EBI
+Other measurement	cigarettes per day measurement	PGS003368	1055811	other		European	Add Health	EMBL-EBI
+Other measurement	cystatin C measurement	PGS000680	24487	other		European	MESA	CC BY
+Other measurement	dentate gyrus volume	PGS003596	346	R2	0.007	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	depressive symptom measurement	PGS000144	21828	AUC	0.516	European	BOMA, CoLaus, Edinburgh, GenPOD, GenRED, MARS, MPIP, NESDA, QIMR, RADIANT, RS, S	EMBL-EBI
+Other measurement	erythrocyte volume	PGS005187	9500832	R2	0.217	European	INTERVAL	EMBL-EBI
+Other measurement	excessive daytime sleepiness measurement	PGS019935	1089038	other		European, European, African American or Afro-Caribbean, European, African American or Afro-Caribbean, Hispanic or Latin American, East Asian, Hispanic or Latin American	ARIC, BHS_b, HCHS/SOL, MESA	EMBL-EBI
+Other measurement	executive function measurement	PGS003723	6683248	R2	0.136	European	COL_Twin	EMBL-EBI
+Other measurement	FEV/FVC ratio	PGS001801	1232916	AUC	0.739	European	COPDGene	EMBL-EBI
+Other measurement	forced expiratory volume	PGS001800	1713430	AUC	0.739	European	COPDGene	EMBL-EBI
+Other measurement	frailty measurement	PGS005229	2761868	R2	0.03	European	PISA	EMBL-EBI
+Other measurement	gestational age	PGS012573	1030658	R2	0.019	European	ALSPAC	EMBL-EBI
+Other measurement	glomerular filtration rate	PGS000883	1477661	AUC	0.79	European	ASPREE	EMBL-EBI
+Other measurement	glucose measurement	PGS002365	920926	R2	0.007	East Asian	UKB	EMBL-EBI
+Other measurement	heel bone mineral density	PGS001955	73565	other		East Asian	TPMI	EMBL-EBI
+Other measurement	hippocampal amigdala transition area volume	PGS003605	30268	R2	0.006	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	hippocampal CA1 volume	PGS003616	19937	R2	0.012	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	hippocampal CA3 volume	PGS003627	3205	R2	0.008	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	hippocampal CA4 volume	PGS003638	894	R2	0.009	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	hippocampal fissure volume	PGS003647	6350	R2	0.006	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	hippocampal formation volume	PGS003654	22	R2	0.014	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	hippocampal volume	PGS003667	2784	R2	0.014	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	hippocampus fimbria volume	PGS003677	19944	R2	0.014	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	hippocampus molecular layer volume	PGS003688	1889	R2	0.012	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	insulin secretion trait	PGS000871	14	other		Not reported	CGS, CWRU, FrGMC, JHU, UNC	EMBL-EBI
+Other measurement	intraocular pressure measurement	PGS000124	103	AUC	0.65	European	ANZRAG	EMBL-EBI
+Other measurement	leukocyte quantity	PGS005197	9503677	R2	0.151	European	INTERVAL	EMBL-EBI
+Other measurement	liver fat measurement	PGS000865	4	AUC	0.7	European	UKB	EMBL-EBI
+Other measurement	neuroticism measurement	PGS004608	1000537	R2	0.028	African unspecified, Asian unspecified, European, Hispanic or Latin American, Native American, Not reported	T1000	EMBL-EBI
+Other measurement	nicotine metabolite ratio	PGS004909	8	AUC	0.78	European	Q2L	EMBL-EBI
+Other measurement	parasubiculum volume	PGS003696	73898	R2	0.004	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	phosphate measurement	PGS000692	12448	other		European	MESA	CC BY
+Other measurement	physical activity measurement	PGS002255	1140182	R2	0.96	European	NFBC	EMBL-EBI
+Other measurement	platelet volume	PGS005188	9454052	R2	0.369	European	INTERVAL	EMBL-EBI
+Other measurement	presubiculum volume	PGS003706	79285	R2	0.006	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	prostate specific antigen amount	PGS003379	1071278	R2	10.94	European	SELECT	EMBL-EBI
+Other measurement	QRS duration	PGS000736	26	other		European	Amsterdam	EMBL-EBI
+Other measurement	refractive error measurement	PGS003860	767867	AUC	0.783	European	Generation_R	CC BY
+Other measurement	renal transplant outcome measurement	PGS019955	1308	other		European	GEN-03	EMBL-EBI
+Other measurement	reticulocyte amount	PGS005196	9470586	R2	0.201	European	INTERVAL	EMBL-EBI
+Other measurement	reticulocyte count	PGS005176	9469884	R2	0.196	European	INTERVAL	EMBL-EBI
+Other measurement	serum alanine aminotransferase amount	PGS000816	150	other		European	Airwave	EMBL-EBI
+Other measurement	serum creatinine amount	PGS000678	21027	other		European	MESA	CC BY
+Other measurement	serum gamma-glutamyl transferase measurement	PGS000817	200	other		European	Airwave	EMBL-EBI
+Other measurement	sex hormone-binding globulin measurement	PGS000694	19328	other		European	MESA	CC BY
+Other measurement	short sleep	PGS019924	1116211	other		African American or Afro-Caribbean, European, European, European, African American or Afro-Caribbean, Hispanic or Latin American, East Asian, Hispanic or Latin American	ARIC, BHS_b, HCHS/SOL, MESA	EMBL-EBI
+Other measurement	sleep duration trait	PGS019921	769142	other		African American or Afro-Caribbean, European, European, European, African American or Afro-Caribbean, Hispanic or Latin American, East Asian, Hispanic or Latin American	ARIC, BHS_b, HCHS/SOL, MESA	EMBL-EBI
+Other measurement	smoking status measurement	PGS002375	920934	R2	0.001	East Asian	UKB	EMBL-EBI
+Other measurement	subiculum volume	PGS003717	15	R2	0.011	East Asian	CHIMGEN	EMBL-EBI
+Other measurement	Thyroid preparation use measurement	PGS000821	872391	AUC	0.7	European, African unspecified, Asian unspecified, Hispanic or Latin American, NR	MSKCC	EMBL-EBI
+Other measurement	urate measurement	PGS004161	1005478	R2	0.077	European	G&H	EMBL-EBI
+Other measurement	urinary albumin to creatinine ratio	PGS004897	28	R2	0.093	European	UKB	EMBL-EBI
+Other measurement	urinary metabolite measurement	PGS000695	5833	other		European	MESA	CC BY
+Other measurement	urinary microalbumin measurement	PGS000690	111	other		European	MESA	CC BY
+Other measurement	urine potassium amount	PGS000693	2423	other		European	MESA	CC BY
+Other measurement	visceral adipose tissue quantity	PGS002813	1125301	other		European	ARIC	EMBL-EBI
+Other measurement	worry measurement	PGS001920	2894	other		Greater Middle Eastern (Middle Eastern, North African or Persian)	BIOPATH	EMBL-EBI
+Other trait	appendectomy	PGS001786	899660	AUC	0.574	European	UKB	EMBL-EBI
+Other trait	Back pain	PGS004926	1090574	AUC	0.58	European	TwinsUK	EMBL-EBI
+Other trait	benign	PGS005273	1085164	AUC	0.617	African American or Afro-Caribbean, Hispanic or Latin American, European	CCPM	EMBL-EBI
+Other trait	cleft lip	PGS002266	29	AUC	0.66	European	BioVU	EMBL-EBI
+Other trait	Eczematoid dermatitis	PGS002363	920927	R2	0.0	East Asian	UKB	EMBL-EBI
+Other trait	Hypercholesterolemia	PGS002764	1091280	other		European	FinnGen	EMBL-EBI
+Other trait	Insulin resistance	PGS000877	53	other		European	InterAct	EMBL-EBI
+Other trait	Moderate albuminuria	PGS004896	29	R2	0.093	European	UKB	EMBL-EBI
+Other trait	Nasal polyposis	PGS002060	553242	AUC	0.588	East Asian	TPMI	EMBL-EBI
+Other trait	ototoxicity	PGS018415	138670	AUC	0.732	Not reported	NR	EMBL-EBI
+Other trait	rapid kidney function decline	PGS020015	11	other		East Asian	DFTJ	EMBL-EBI
+Other trait	recurrent	PGS000139	21980	AUC	0.549	European	BOMA, CoLaus, Edinburgh, GenPOD, GenRED, MARS, MPIP, NESDA, QIMR, RADIANT, RS, S	EMBL-EBI
+Other trait	seeing a general practitioner for nerves, anxiety, tension or depression, self-reported	PGS000143	21042	AUC	0.534	European	BOMA, CoLaus, Edinburgh, GenPOD, GenRED, MARS, MPIP, NESDA, QIMR, RADIANT, RS, S	EMBL-EBI
+Other trait	seeing a psychiatrist for nerves, anxiety, tension or depression, self-reported	PGS000141	22728	AUC	0.53	European	BOMA, CoLaus, Edinburgh, GenPOD, GenRED, MARS, MPIP, NESDA, QIMR, RADIANT, RS, S	EMBL-EBI

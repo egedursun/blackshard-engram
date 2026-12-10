@@ -1,0 +1,167 @@
+import csv
+import json
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CACHE = ROOT / "data" / "pgs-catalog"
+OUT = ROOT / "results" / "pgs-traits-clean.tsv"
+API = "https://www.pgscatalog.org/rest"
+
+MERGE = {
+    "breast carcinoma": "breast cancer",
+    "cervical carcinoma": "cervical cancer",
+    "colorectal carcinoma": "colorectal cancer",
+    "lung carcinoma": "lung cancer",
+    "tracheal cancer": "lung cancer",
+    "respiratory system cancer": "lung cancer",
+    "ovarian carcinoma": "ovarian cancer",
+    "prostate carcinoma": "prostate cancer",
+    "renal carcinoma": "kidney cancer",
+    "renal cell carcinoma": "kidney cancer",
+    "urinary bladder carcinoma": "urinary bladder cancer",
+    "uterine carcinoma": "endometrial carcinoma",
+    "uterine corpus cancer": "endometrial carcinoma",
+    "skin carcinoma": "skin cancer",
+    "cutaneous melanoma": "melanoma",
+    "brain neoplasm": "brain cancer",
+    "pancreatic neoplasm": "exocrine pancreatic carcinoma",
+    "B-cell chronic lymphocytic leukemia": "chronic lymphocytic leukemia/small lymphocytic lymphoma",
+    "benign": "thyroid gland carcinoma",
+    "open-angle glaucoma": "glaucoma",
+    "enthesitis-related juvenile idiopathic arthritis": "juvenile idiopathic arthritis",
+    "oligoarticular juvenile idiopathic arthritis": "juvenile idiopathic arthritis",
+    "rheumatoid factor-negative juvenile idiopathic arthritis": "juvenile idiopathic arthritis",
+    "obstructive sleep apnea syndrome": "sleep apnea syndrome",
+    "presbycusis": "hearing loss disorder",
+    "alcohol dependence measurement": "alcohol dependence",
+    "alcohol consumption characteristic": "alcohol drinking",
+    "congestive heart failure": "heart failure",
+    "Ischemic stroke": "stroke disorder",
+    "late-onset Alzheimer's disease": "Alzheimer disease",
+    "bipolar I disorder": "bipolar disorder",
+    "bipolar II disorder": "bipolar disorder",
+    "depressive disorder": "major depressive disorder",
+    "recurrent": "major depressive disorder",
+    "depressive symptom measurement": "major depressive disorder",
+    "seeing a general practitioner for nerves, anxiety, tension or depression, self-reported": "major depressive disorder",
+    "seeing a psychiatrist for nerves, anxiety, tension or depression, self-reported": "major depressive disorder",
+    "ACPA-negative rheumatoid arthritis": "rheumatoid arthritis",
+    "ACPA-positive rheumatoid arthritis": "rheumatoid arthritis",
+    "Eczematoid dermatitis": "atopic eczema",
+    "cholelithiasis": "gallstones",
+    "dentate gyrus volume": "hippocampal volume",
+    "hippocampal amigdala transition area volume": "hippocampal volume",
+    "hippocampal CA1 volume": "hippocampal volume",
+    "hippocampal CA3 volume": "hippocampal volume",
+    "hippocampal CA4 volume": "hippocampal volume",
+    "hippocampal fissure volume": "hippocampal volume",
+    "hippocampal formation volume": "hippocampal volume",
+    "hippocampus fimbria volume": "hippocampal volume",
+    "hippocampus molecular layer volume": "hippocampal volume",
+    "parasubiculum volume": "hippocampal volume",
+    "presubiculum volume": "hippocampal volume",
+    "subiculum volume": "hippocampal volume",
+    "reticulocyte amount": "reticulocyte count",
+    "urinary microalbumin measurement": "urinary albumin to creatinine ratio",
+    "Moderate albuminuria": "urinary albumin to creatinine ratio",
+    "glucose measurement": "blood glucose amount",
+    "smoking status measurement": "smoking initiation",
+    "adipose amount": "body fat percentage",
+    "short sleep": "sleep duration trait",
+    "docosahexaenoic acid to total fatty acids percentage": "docosahexaenoic acid measurement",
+}
+
+RENAME = {
+    "digestive system carcinoma": "upper gastrointestinal cancer",
+    "cancer": "any cancer",
+}
+
+
+def get(url):
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=180) as r:
+                return json.load(r)
+        except Exception:
+            time.sleep(5)
+    sys.exit(f"failed: {url}")
+
+
+def all_pages(path):
+    out, url = [], f"{API}/{path}?limit=250"
+    while url:
+        page = get(url)
+        out += page["results"]
+        url = page.get("next")
+    return out
+
+
+def cached(name, path):
+    file = CACHE / f"{name}.json"
+    if not file.exists():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        file.write_text(json.dumps(all_pages(path)))
+    return json.loads(file.read_text())
+
+
+def licensed(score):
+    text = (score.get("license") or "").lower()
+    return not any(k in text for k in ("non-commercial", "noncommercial", "by-nc", "no derivatives", "-nd"))
+
+
+def cohorts(samples):
+    return {c.get("name_short") for s in samples or [] for c in s.get("cohorts") or []}
+
+
+def trait_of(score):
+    return (score.get("trait_efo") or [{}])[0].get("label") or score.get("trait_reported")
+
+
+def metric(perf):
+    m = perf.get("performance_metrics") or {}
+    auc = [x["estimate"] for x in m.get("class_acc", []) if x.get("name_short") in ("AUROC", "AUC", "C-index") and x.get("estimate") is not None and 0.5 <= x["estimate"] <= 1]
+    r2 = [x["estimate"] for x in m.get("othermetrics", []) + m.get("class_acc", []) if any(k in (x.get("name_short") or "") for k in ("R2", "R²")) and x.get("estimate") is not None and 0 <= x["estimate"] <= 0.7]
+    if auc:
+        return "AUC", max(auc)
+    if r2:
+        return "R2", max(r2)
+    invalid = bool(m.get("class_acc") or m.get("othermetrics"))
+    return ("invalid" if invalid and not m.get("effect_sizes") else "other"), None
+
+
+def main():
+    scores = {s["id"]: s for s in cached("scores", "score/all")}
+    perfs = cached("performance", "performance/all")
+    categories = {t["label"]: (t.get("trait_categories") or ["Other"])[0] for t in cached("traits", "trait/all")}
+    best = {}
+    for perf in perfs:
+        score = scores.get(perf["associated_pgs_id"])
+        if not score or not licensed(score):
+            continue
+        dev = cohorts(score.get("samples_variants")) | cohorts(score.get("samples_training"))
+        ev = cohorts((perf.get("sampleset") or {}).get("samples"))
+        if not ev or not dev or not ev.isdisjoint(dev):
+            continue
+        kind, value = metric(perf)
+        if kind == "invalid":
+            kind = "other"
+        trait = trait_of(score)
+        key = MERGE.get(trait, trait)
+        rank = (kind == "AUC", value if value is not None else -1)
+        ancestry = sorted({s.get("ancestry_broad") for s in perf["sampleset"]["samples"] if s.get("ancestry_broad")})
+        if key not in best or rank > best[key]["rank"]:
+            best[key] = {"rank": rank, "trait": RENAME.get(key, key), "category": categories.get(key, categories.get(trait, "Other")), "pgs": score["id"], "variants": score.get("variants_number"), "metric": kind, "value": value, "ancestry": ", ".join(ancestry), "source_trait": trait}
+    rows = sorted(best.values(), key=lambda r: (r["category"], r["trait"].lower()))
+    with open(OUT, "w", newline="") as f:
+        w = csv.writer(f, delimiter="\t")
+        w.writerow(["category", "trait", "pgs_id", "variants", "metric", "value", "eval_ancestry", "source_trait"])
+        for r in rows:
+            w.writerow([r["category"], r["trait"], r["pgs"], r["variants"], r["metric"], "" if r["value"] is None else round(r["value"], 3), r["ancestry"], r["source_trait"]])
+    print(len(rows))
+
+
+if __name__ == "__main__":
+    main()
