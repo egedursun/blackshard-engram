@@ -1,5 +1,6 @@
 import csv
 import json
+import math
 import sys
 import time
 import urllib.request
@@ -120,16 +121,44 @@ def trait_of(score):
     return (score.get("trait_efo") or [{}])[0].get("label") or score.get("trait_reported")
 
 
+R2_NAMES = ("R2", "R²", "R^2", "R-squared", "variance explained")
+R_NAMES = ("partial-r", "Spearman", "Correlation", "(r)")
+EXTREME = ("top", "bottom", "vs", "quartile", "quintile", "decile", "%")
+
+
+def as_fraction(value):
+    return value / 100 if 1 < value <= 100 else value
+
+
 def metric(perf):
     m = perf.get("performance_metrics") or {}
-    auc = [x["estimate"] for x in m.get("class_acc", []) if x.get("name_short") in ("AUROC", "AUC", "C-index") and x.get("estimate") is not None and 0.5 <= x["estimate"] <= 1]
-    r2 = [x["estimate"] for x in m.get("othermetrics", []) + m.get("class_acc", []) if any(k in (x.get("name_short") or "") for k in ("R2", "R²")) and x.get("estimate") is not None and 0 <= x["estimate"] <= 0.7]
+    entries = m.get("class_acc", []) + m.get("othermetrics", []) + m.get("effect_sizes", [])
+    auc, r2, approx_auc = [], [], []
+    for x in entries:
+        value = x.get("estimate")
+        if value is None:
+            continue
+        short, long = x.get("name_short") or "", x.get("name_long") or ""
+        names = f"{short} {long}"
+        if short in ("AUROC", "AUC", "C-index") and 0.4 <= value <= 1:
+            auc.append(max(value, 0.5))
+        elif any(k in names for k in R2_NAMES):
+            v = as_fraction(value)
+            if 0 <= v <= 0.7:
+                r2.append(v)
+        elif any(k in names for k in R_NAMES):
+            v = as_fraction(abs(value)) ** 2
+            if v <= 0.7:
+                r2.append(v)
+        elif short in ("OR", "HR") and not any(k in long for k in EXTREME) and 1 < value < 20:
+            approx_auc.append(0.5 * (1 + math.erf(math.log(value) / 2)))
     if auc:
         return "AUC", max(auc)
     if r2:
         return "R2", max(r2)
-    invalid = bool(m.get("class_acc") or m.get("othermetrics"))
-    return ("invalid" if invalid and not m.get("effect_sizes") else "other"), None
+    if approx_auc:
+        return "AUC~", max(approx_auc)
+    return "unspecified", None
 
 
 def main():
@@ -146,11 +175,9 @@ def main():
         if not ev or not dev or not ev.isdisjoint(dev):
             continue
         kind, value = metric(perf)
-        if kind == "invalid":
-            kind = "other"
         trait = trait_of(score)
         key = MERGE.get(trait, trait)
-        rank = (kind == "AUC", value if value is not None else -1)
+        rank = ({"AUC": 3, "R2": 2, "AUC~": 1}.get(kind, 0), value if value is not None else -1)
         ancestry = sorted({s.get("ancestry_broad") for s in perf["sampleset"]["samples"] if s.get("ancestry_broad")})
         if key not in best or rank > best[key]["rank"]:
             best[key] = {"rank": rank, "trait": RENAME.get(key, key), "category": categories.get(key, categories.get(trait, "Other")), "pgs": score["id"], "variants": score.get("variants_number"), "metric": kind, "value": value, "ancestry": ", ".join(ancestry), "source_trait": trait}
