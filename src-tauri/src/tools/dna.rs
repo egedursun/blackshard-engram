@@ -64,7 +64,7 @@ pub fn tools() -> Vec<Tool> {
         } })))
             .with_title(crate::t!("core.dna.tools.clinvar"))
             .with_annotations(read_only()),
-        Tool::new(DRUGS, "Shows how the person's genes may affect medicines: PharmCAT star-allele diplotypes and phenotypes for the guideline genes, CPIC, DPWG and FDA guidance that matches them, and PharmGKB clinical annotations (levels 1A to 3) that match the person's genotypes. 25 entries per call after the gene list; pass next_offset for the rest, and filter by drug, gene or level. Never change a prescription from this alone.", schema(json!({ "type": "object", "properties": {
+        Tool::new(DRUGS, "Shows how the person's genes may affect medicines: PharmCAT star-allele diplotypes and phenotypes for the guideline genes, CPIC, DPWG and FDA guidance that matches them, single variants in medicine genes read directly from the file (marker), and PharmGKB clinical annotations (levels 1A to 3) that match the person's genotypes. 25 entries per call after the gene list, in that order; pass next_offset for the rest, and filter by drug, gene or level. Never change a prescription from this alone.", schema(json!({ "type": "object", "properties": {
             "drug": { "type": "string", "description": "Only this medicine, in English (for example \"clopidogrel\")." },
             "gene": { "type": "string", "description": "Only this gene symbol." },
             "level": { "type": "string", "enum": ["1A", "1B", "2A", "2B", "3"], "description": "Only PharmGKB annotations of this evidence level." },
@@ -489,5 +489,46 @@ mod tests {
             let full = format!("core.dna.tools.{key}");
             assert_ne!(crate::i18n::t(&full), full, "{full}");
         }
+    }
+
+    fn user_with_results(tag: &str, results: &[(&str, Value)]) -> (std::path::PathBuf, UserData) {
+        let root = std::env::temp_dir().join(format!("bs-dna-tools-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let source = data.dna_dir.join("chip.txt");
+        std::fs::write(&source, "rs1\t1\t100\tAA\n").unwrap();
+        let file = store::add(&data, &source, "chip.txt").unwrap();
+        let conn = data.conn().unwrap();
+        conn.execute("UPDATE dna_files SET status = 'done', kind = 'chip', genotypes = 1, analyzed_at = 1 WHERE id = ?1", [&file.id]).unwrap();
+        for (section, body) in results {
+            conn.execute("INSERT INTO dna_results (file_id, section, body) VALUES (?1, ?2, ?3)", rusqlite::params![file.id, section, body.to_string()]).unwrap();
+        }
+        drop(conn);
+        (root, data)
+    }
+
+    #[test]
+    fn overview_and_drug_lists_page_without_dropping_entries() {
+        let runs: Vec<Value> = (0..30).map(|i| json!({ "chrom": "1", "length_mb": 30 - i })).collect();
+        let drug = json!({
+            "genes": [{ "gene": "CYP2C19", "diplotype": "*1/*2", "phenotype": "Intermediate Metabolizer" }],
+            "guidance": [{ "drug": "clopidogrel", "genotypes": ["CYP2C19 *1/*2"], "implications": [] }],
+            "annotations": [{ "drugs": "clopidogrel", "gene": "CYP2C19", "level": "1A" }]
+        });
+        let markers = json!([
+            { "category": "pgx", "gene": "CYP2C19", "rsid": "rs4244285", "label": "*2", "genotype": "AG" },
+            { "category": "pgx", "gene": "CYP2C9", "rsid": "rs1799853", "label": "*2", "genotype": "CC" },
+            { "category": "pgx", "gene": "CYP2C19", "rsid": "rs4986893", "label": "*3", "genotype": null }
+        ]);
+        let (root, data) = user_with_results("paging", &[("homozygosity", json!({ "runs": runs, "total_mb": 1 })), ("drug_response", drug), ("markers", markers)]);
+        let first = overview(&data, &json!({})).unwrap()["runs_of_homozygosity"]["runs"].clone();
+        assert_eq!((first["total"].as_u64(), first["items"].as_array().map(Vec::len), first["next_offset"].as_u64()), (Some(30), Some(25), Some(25)));
+        let rest = overview(&data, &json!({ "offset": 25 })).unwrap()["runs_of_homozygosity"]["runs"].clone();
+        assert_eq!((rest["items"].as_array().map(Vec::len), rest["next_offset"].is_null()), (Some(5), true));
+        let listed = drugs(&data.conn().unwrap(), &json!({ "gene": "CYP2C19" })).unwrap();
+        let types: Vec<&str> = listed["items"].as_array().unwrap().iter().filter_map(|i| i["type"].as_str()).collect();
+        assert_eq!(types, ["guideline", "marker", "pharmgkb_annotation"]);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

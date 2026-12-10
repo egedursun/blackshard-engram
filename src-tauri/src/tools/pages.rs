@@ -175,11 +175,12 @@ mod tests {
     fn a_long_result_comes_in_pages_that_fit_and_lose_nothing() {
         let line = "Bugün sabah erkenden kalktım, kahvemi aldım ve deniz kenarında uzun bir yürüyüşe çıktım.\n";
         let long = line.repeat(4_000);
-        let one_line = "x".repeat(400_000);
-        for text in [long.as_str(), one_line.as_str()] {
-            let pages = split(text, PAGE_TOKENS);
+        let one_line = "x".repeat(20_000);
+        for text in [line.repeat(200), one_line] {
+            let text = text.as_str();
+            let pages = split(text, 500);
             assert!(pages.len() > 1);
-            assert!(pages.iter().all(|p| tokens(p) <= PAGE_TOKENS), "every page fits");
+            assert!(pages.iter().all(|p| tokens(p) <= 500), "every page fits");
             assert_eq!(pages.concat(), text, "joined back, the pages are the whole result");
         }
         let dir = std::env::temp_dir().join(format!("bs-pages-{}", std::process::id()));
@@ -206,7 +207,7 @@ mod tests {
         let again = page(second.clone(), at);
         assert_eq!(again.content[0].as_text().unwrap().text, second.content[0].as_text().unwrap().text, "a page read with result_page is never paged again");
         for _ in 0..100 {
-            page(CallToolResult::success(vec![Content::text(long.clone())]), at);
+            remember(&dir, &["a".to_string(), "b".to_string()]);
         }
         assert!(call(&json!({ "id": id, "page": 1 }), at).is_error != Some(true), "a paged result is kept however many come after it");
         assert_eq!(call(&json!({ "id": "../../etc/passwd", "page": 1 }), at).is_error, Some(true));

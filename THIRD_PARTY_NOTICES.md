@@ -4,7 +4,7 @@ BlackShard is licensed under the [Apache License 2.0](LICENSE). It is built on o
 
 ## Models downloaded on first use
 
-These files are not part of the BlackShard source code or installers. When the user turns the related feature on, the app downloads them, verifies their SHA-256 checksums and stores them on the user's computer. Unchanged copies of the files, each with its license text, are kept in [egedursun/blackshard-models](https://huggingface.co/egedursun/blackshard-models), and the app downloads from there so it keeps working if an original source goes offline. The LAM assets (`LAM_human_model.tar`, `thirdparty_models.tar`) are the exception: they are still downloaded from [3DAIGC/LAM-assets](https://huggingface.co/3DAIGC/LAM-assets). The Source column below names where each file originally comes from.
+These files are not part of the BlackShard source code or installers. When the user turns the related feature on, the app downloads them, verifies their SHA-256 checksums and stores them on the user's computer. Unchanged copies of the files, each with its license text, are kept in [egedursun/blackshard-models](https://huggingface.co/egedursun/blackshard-models), and the app downloads from there so it keeps working if an original source goes offline. The LAM assets (`LAM_human_model.tar`, `thirdparty_models.tar`) are the exception: they are still downloaded from [3DAIGC/LAM-assets](https://huggingface.co/3DAIGC/LAM-assets). They contain the FLAME 2023 head model, whose [license](https://flame.is.tue.mpg.de/modellicense.html) does not allow it to be copied, shared or distributed, so the mirror cannot hold a copy. The Source column below names where each file originally comes from.
 
 | Model | Used for | Source | License |
 |---|---|---|---|
