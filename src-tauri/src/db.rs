@@ -1249,6 +1249,35 @@ const MIGRATIONS: &[(i64, &str)] = &[
     );
     ",
 ),
+(
+    41,
+    "
+    CREATE TABLE dna_files (
+        id           TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32),
+        name         TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 255),
+        bytes        INTEGER NOT NULL CHECK (bytes > 0),
+        sha256       TEXT    NOT NULL CHECK (length(sha256) = 64),
+        status       TEXT    NOT NULL CHECK (status IN ('pending', 'running', 'done', 'failed')),
+        kind         TEXT    CHECK (kind IS NULL OR kind IN ('chip', 'wgs')),
+        vendor       TEXT,
+        build        INTEGER CHECK (build IS NULL OR build IN (36, 37, 38)),
+        sex          TEXT    CHECK (sex IS NULL OR sex IN ('male', 'female')),
+        genotypes    INTEGER CHECK (genotypes IS NULL OR genotypes >= 0),
+        error        TEXT,
+        pack         TEXT,
+        seconds      REAL    CHECK (seconds IS NULL OR seconds >= 0),
+        created_at   INTEGER NOT NULL,
+        analyzed_at  INTEGER
+    );
+    CREATE UNIQUE INDEX dna_files_sha ON dna_files(sha256);
+    CREATE TABLE dna_results (
+        file_id  TEXT NOT NULL REFERENCES dna_files(id) ON DELETE CASCADE,
+        section  TEXT NOT NULL CHECK (length(section) BETWEEN 1 AND 64),
+        body     TEXT NOT NULL,
+        PRIMARY KEY (file_id, section)
+    );
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)

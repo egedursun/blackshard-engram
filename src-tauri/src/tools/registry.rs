@@ -13,6 +13,7 @@ pub const PEOPLE: &str = "people";
 pub const DOCUMENTS: &str = "documents";
 pub const AUDIO: &str = "audio";
 pub const PERCEPTION: &str = "perception";
+pub const DNA: &str = "dna";
 pub const DRAWINGS: &str = "drawings";
 pub const SONGS: &str = "songs";
 pub const ARTIFACTS: &str = "artifacts";
@@ -23,7 +24,7 @@ pub const TRIGGERS: &str = "triggers";
 pub const AGENTS: &str = "agents";
 pub const WEB: &str = "web";
 pub const CONVERSATION: &str = "conversation";
-pub const BUILTINS: [&str; 16] = [MEMORY, PHOTOS, PEOPLE, DOCUMENTS, AUDIO, PERCEPTION, DRAWINGS, SONGS, ARTIFACTS, CONVERSATION, TASKS, TRIGGERS, AGENTS, SYSTEM, SCREEN, WEB];
+pub const BUILTINS: [&str; 17] = [MEMORY, PHOTOS, PEOPLE, DOCUMENTS, AUDIO, PERCEPTION, DNA, DRAWINGS, SONGS, ARTIFACTS, CONVERSATION, TASKS, TRIGGERS, AGENTS, SYSTEM, SCREEN, WEB];
 const MAX_SERVERS: usize = 40;
 const MAX_PAIRS: usize = 32;
 
@@ -106,6 +107,7 @@ fn builtin_entry(id: &str) -> ServerEntry {
             DOCUMENTS => crate::t!("core.registry.documents_name"),
             AUDIO => crate::t!("core.registry.audio_name"),
             PERCEPTION => crate::t!("core.registry.perception_name"),
+            DNA => crate::t!("core.registry.dna_name"),
             DRAWINGS => crate::t!("core.registry.drawings_name"),
             SONGS => crate::t!("core.registry.songs_name"),
             ARTIFACTS => crate::t!("core.registry.artifacts_name"),

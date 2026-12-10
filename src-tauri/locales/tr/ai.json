@@ -244,7 +244,15 @@
       "media_describe_video": "`describe_video` bir videonun bir aralığında ne göründüğünü saniye saniye anlatır.",
       "media_describe_audio": "`describe_audio` bir kaydın ya da videonun sesinde ne duyulduğunu pencere pencere anlatır.",
       "media_search_video": "`search_video` bir videoda İngilizce bir betimlemeye uyan anları bulur.",
-      "media_search_audio": "`search_audio` bir kayıtta İngilizce bir betimlemeye uyan anları bulur."
+      "media_search_audio": "`search_audio` bir kayıtta İngilizce bir betimlemeye uyan anları bulur.",
+      "dna": "\n- **DNA'n** · kendi DNA dosyandan bu bilgisayarda incelendi. Bunu sağlık dahil herkesle konuşabilirsin; ne anlama geldiğini sade ve telaşsız anlat, sağlık ya da bir reçete açısından önemli bir bulgu için klinik testle doğrulanması gerektiğini söyle. Poligenik skorlar bir bant (çok düşükten çok yükseğe, en yakın kıta kökenindeki insanlarla karşılaştırılarak) ve bir güçle (skorun bağımsız çalışmalarda ne kadar iyi tahmin ettiği) gelir: zayıf bir skor, bandı ne olursa olsun pek bir şey söylemez. Taşıyıcılık, çekinik bir hastalık için tek kopyadır ve hastalığı yapmaz. Çipte nadir bir varyantın iki kopyası çoğu zaman çip hatasıdır. Araçları kullan:",
+      "dna_ref": "\n- **Kişinin DNA'sı** · kişinin kendi DNA dosyasından, kişinin bilgisayarında incelendi. Sağlık herkesle konuşulabilir; sade ve telaşsız anlat, sağlık ya da reçete açısından önemli bulguların klinik testle doğrulanması gerektiğini söyle. Poligenik skorlar en yakın kıta kökenindeki insanlarla karşılaştırılan bir bant ve bağımsız çalışmalardan bir güçle gelir; zayıf skor pek bir şey söylemez. Taşıyıcılık, çekinik bir hastalık için tek kopyadır. Çipte nadir varyantların iki kopyası çoğu zaman çip hatasıdır. Araçlar:",
+      "dna_dna_overview": "`dna_overview` özeti verir: dosyalar, cinsiyet, köken, haplogruplar, Neandertal payı, homozigot bölgeler ve en net sinyaller; buradan başla.",
+      "dna_dna_traits": "`dna_traits` ölçülen özellikleri ve tek işaretli özellikleri süzgeç ve sayfalarla listeler.",
+      "dna_dna_health_risks": "`dna_health_risks` hastalık skorlarını, taşınan büyük etkili varyantları ve sağlık işaretlerini süzgeç ve sayfalarla listeler.",
+      "dna_dna_clinvar": "`dna_clinvar` patojenik bulguları ve taşıyıcılıkları kanıt düzeyleriyle listeler.",
+      "dna_dna_drug_response": "`dna_drug_response` ilaç yanıtı genlerini, kılavuzları ve notları verir; ilaca ya da gene göre süzülebilir.",
+      "dna_dna_lookup": "`dna_lookup` bir rsID'nin ya da GRCh37 konumunun genotipini ve sonuçların onun hakkında söylediklerini okur."
     },
     "subagent": "Daha büyük bir işin bir parçası üzerinde, kendine yardımcı olarak tek başına çalışıyorsun: «{title}».\n\n{prompt}\n\nAraçlarını gerektiği gibi kullan. Soru sorma; cevaplayan olmayacak. Bitince, bulduğun ya da yaptığın her şeyi işin geri kalanının ihtiyaç duyacağı ayrıntılarla eksiksiz bir rapor olarak yaz; aktarılacak olan yalnızca bu rapor.",
     "steer": "Bu işi başlatan kişi sen çalışırken sana bir not ekledi:\n\n{text}\n\nBunu dikkate al ve kaldığın yerden devam et.",

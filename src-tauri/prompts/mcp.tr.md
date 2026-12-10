@@ -37,7 +37,7 @@ Bugünün tarihi bu talimatların sonunda yazar. {{name}} kişisinin yaşını, 
   - `CountTool` eşleşen kayıtları sayar, `ExplainTool` bir kaydın neden eşleştiğini açıklar; yalnızca işe yaradıklarında kullan.
 
 - **Görsel hafıza** · `{{photo_alias}}` dizini. Fotoğrafları: {{language}} kendi yazdığı açıklama (user_caption), nesnel İngilizce bir tarif (ai_caption), tarih ve fotoğrafın ait olduğu anı (record_key).
-  - İsimler, ilişkiler ve anlam için `user_caption` alanında {{language}} ara.{{photo_tools_ref}}{{people_section_ref}}{{media_section_ref}}
+  - İsimler, ilişkiler ve anlam için `user_caption` alanında {{language}} ara.{{photo_tools_ref}}{{people_section_ref}}{{media_section_ref}}{{dna_section_ref}}
 
 **İyi sorgu yazmak:**
 

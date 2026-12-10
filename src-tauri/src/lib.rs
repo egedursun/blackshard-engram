@@ -20,6 +20,7 @@ mod voice;
 mod tts_engine;
 mod face;
 mod body;
+mod dna;
 mod imagegen;
 mod musicgen;
 mod perception;
@@ -106,6 +107,14 @@ pub fn run() {
             commands::search::vision_status,
             commands::search::vision_install,
             commands::body::body_status,
+            commands::dna::dna_status,
+            commands::dna::dna_install,
+            commands::dna::dna_files,
+            commands::dna::dna_pick,
+            commands::dna::dna_add,
+            commands::dna::dna_delete,
+            commands::dna::dna_reanalyze,
+            commands::dna::dna_section,
             commands::body::body_install,
             commands::generation::generation_status,
             commands::generation::generation_image_install,
@@ -370,6 +379,7 @@ pub fn run() {
                     state.voice_engine.shutdown();
                     state.face_engine.shutdown();
                     state.body_engine.shutdown();
+                    state.dna_engine.shutdown();
                     state.image_engine.shutdown();
                     state.music_engine.shutdown();
                     state.perception_engine.shutdown();

@@ -12,6 +12,7 @@ import drugs
 import genome as reader
 import homozygosity
 import impute
+import lookup
 import markers
 import mtdna
 import regions
@@ -52,6 +53,7 @@ def analyze(request, progress):
     timing["read"] = round(time.time() - t, 1)
     result = {"version": VERSION, "source": {"kind": g.kind, "vendor": g.source, "build": g.build, "sex": g.sex or None, "genotypes": g.count, "notes": g.notes, "absent_sites_read_as_reference": g.absent_is_reference, "reference_blocks": g.reference_blocks}}
 
+    lookup.write(request["genotypes"], g)
     step("markers", 0.04)
     result["markers"] = markers.evaluate(pack, g)
     step("clinvar", 0.06)
@@ -101,14 +103,14 @@ def analyze(request, progress):
         if regions.write_target(flare_target, chrom, phased, flare_sites):
             flare_targets.append((chrom, flare_target))
         if g.kind == "chip":
-            lookup = {(int(p), r, a): float(d) for p, r, a, d in zip(phased["pos"], phased["ref"], phased["alt"], phased["ds"])}
-            dosage_at = lambda pos, ref, alt: lookup.get((pos, ref, alt))
+            imputed = {(int(p), r, a): float(d) for p, r, a, d in zip(phased["pos"], phased["ref"], phased["alt"], phased["ds"])}
+            dosage_at = lambda pos, ref, alt: imputed.get((pos, ref, alt))
             for c, p, a, b, *_ in archaic_by_chrom.get(chrom, []):
-                d = lookup.get((p, a, b))
+                d = imputed.get((p, a, b))
                 if d is not None:
                     frequencies[(c, p)] = d / 2
                 else:
-                    d = lookup.get((p, b, a))
+                    d = imputed.get((p, b, a))
                     if d is not None:
                         frequencies[(c, p)] = 1 - d / 2
         else:

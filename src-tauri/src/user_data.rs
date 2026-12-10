@@ -29,6 +29,7 @@ pub struct UserData {
     pub voice_dir: PathBuf,
     pub face_dir: PathBuf,
     pub body_dir: PathBuf,
+    pub dna_dir: PathBuf,
     pub profile_dir: PathBuf,
     pub vault: crate::vault::Vault,
     db: ReentrantMutex<Connection>,
@@ -52,6 +53,8 @@ impl UserData {
         fs::create_dir_all(face_dir.join("expressions"))?;
         let body_dir = root.join("body");
         fs::create_dir_all(&body_dir)?;
+        let dna_dir = root.join("dna");
+        fs::create_dir_all(dna_dir.join("files"))?;
         let profile_dir = root.join("profile");
         fs::create_dir_all(&profile_dir)?;
         let conn = db::open(&root.join("blackshard.db"))?;
@@ -63,6 +66,7 @@ impl UserData {
             voice_dir,
             face_dir,
             body_dir,
+            dna_dir,
             profile_dir,
             vault,
             db: ReentrantMutex::new(conn),

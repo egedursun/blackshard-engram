@@ -99,7 +99,7 @@ def pharmcat(pack, genome, chain, work):
 
 def annotations(pack, genome, diplotypes):
     out = []
-    with open(Path(pack["tables"]) / "pharmgkb-annotations.tsv", newline="") as f:
+    with open(pack["pharmgkb_table"], newline="") as f:
         for r in csv.DictReader(f, delimiter="\t"):
             if r["level"] not in LEVELS:
                 continue

@@ -559,7 +559,8 @@
     "audio_name": "Audio and video",
     "drawings_name": "Drawings",
     "songs_name": "Songs",
-    "perception_name": "Video and sound perception"
+    "perception_name": "Video and sound perception",
+    "dna_name": "DNA"
   },
   "remote": {
     "credentials_unreadable": "The saved sign-in couldn't be read. Sign in again.",
@@ -1029,5 +1030,48 @@
       "window_max": "The audio model can listen to at most {most} ms at once; ask for windows of {most} ms or less.",
       "query_required": "query is required: an English description."
     }
+  },
+  "dna": {
+    "app_dir_missing": "The app folder could not be found.",
+    "installer_missing": "The DNA engine installer is missing from this installation. Try reinstalling the app.",
+    "installer_start_failed": "The DNA engine installer could not start: {error}",
+    "components_failed": "The DNA engine components could not be installed. Check your internet connection and try again.\n{tail}",
+    "cancelled": "Cancelled.",
+    "stopped": "The DNA engine stopped unexpectedly.",
+    "start_failed": "The DNA engine could not start.",
+    "start_failed_detail": "The DNA engine could not start: {error}",
+    "stdin_failed": "The DNA engine's input could not be opened.",
+    "stdout_failed": "The DNA engine's output could not be opened.",
+    "busy": "The DNA engine is analysing a file right now; wait for it to finish.",
+    "request_failed": "The request could not be sent to the DNA engine.",
+    "engine_missing": "The DNA engine is missing from this installation.",
+    "download_unverified": "A downloaded DNA data file could not be verified. Try again.",
+    "java_missing": "The DNA analysis needs the Java runtime that the search engine installs. Wait until search is ready and try again.",
+    "unreadable": "The DNA file could not be read: {detail}",
+    "unknown_error": "unknown error",
+    "engine_error": "The DNA analysis failed: {detail}",
+    "empty_file": "The file is empty.",
+    "already_added": "This file is already added as “{name}”.",
+    "missing_after_add": "The DNA file was saved but could not be found afterwards.",
+    "delete_while_running": "This file is being analysed right now; delete it when the analysis has finished.",
+    "not_found": "That DNA file no longer exists.",
+    "cannot_reanalyze": "This file is already waiting for analysis or being analysed.",
+    "unknown_section": "Unknown DNA section.",
+    "tools": {
+      "overview": "DNA overview",
+      "traits": "DNA traits",
+      "health": "DNA health risks",
+      "clinvar": "DNA ClinVar findings",
+      "drugs": "DNA drug response",
+      "lookup": "DNA variant lookup",
+      "no_results": "There is no analysed DNA file yet. Upload one on the DNA page and wait for its analysis to finish.",
+      "no_files": "No DNA file has been added yet. Upload one on the DNA page.",
+      "variant_required": "Give a variant: an rsID such as rs429358 or a GRCh37 position such as 19:45411941.",
+      "variant_invalid": "That is not an rsID or a GRCh37 position (chromosome:position, chromosomes 1-22, X, Y or MT).",
+      "unknown": "Unknown DNA tool.",
+      "unavailable": "No analysed DNA file yet; the tools appear once one is analysed."
+    },
+    "pick_title": "Choose DNA files",
+    "unreadable_source": "“{name}” could not be read."
   }
 }

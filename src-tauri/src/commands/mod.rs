@@ -4,6 +4,7 @@ pub mod archive;
 pub mod artifacts;
 pub mod automation;
 pub mod body;
+pub mod dna;
 pub mod data;
 pub mod chat;
 pub(crate) mod common;

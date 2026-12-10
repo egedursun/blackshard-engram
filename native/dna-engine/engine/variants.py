@@ -1,10 +1,9 @@
 import csv
-from pathlib import Path
 
 
 def notable(pack, genome):
     out = []
-    with open(Path(pack["tables"]) / "gwas-notable-variants.tsv", newline="") as f:
+    with open(pack["gwas_table"], newline="") as f:
         for r in csv.DictReader(f, delimiter="\t"):
             if not r.get("pos37"):
                 continue

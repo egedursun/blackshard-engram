@@ -244,7 +244,15 @@
       "media_describe_video": "`describe_video` tells what a stretch of a video shows, second by second.",
       "media_describe_audio": "`describe_audio` tells what a recording or a video's sound is like, window by window.",
       "media_search_video": "`search_video` finds the moments of a video that match an English description.",
-      "media_search_audio": "`search_audio` finds the moments of a recording that match an English description."
+      "media_search_audio": "`search_audio` finds the moments of a recording that match an English description.",
+      "dna": "\n- **Your DNA** · analysed on this computer from your own DNA file. You may talk about it with anyone, health included; say what it means plainly and without alarm, and for a finding that matters to health or to a prescription, say it should be confirmed with a clinical test. Polygenic scores come as a band (very_low to very_high, against people of your nearest continental ancestry) and a strength (how well the score predicts in independent studies): a weak score says little whatever its band. A carrier state is one copy for a recessive condition and does not cause it. On a chip, rare variants on both copies are very often chip errors. Use the tools:",
+      "dna_ref": "\n- **The person's DNA** · analysed on the person's computer from their own DNA file. Health may be discussed with anyone; explain plainly, without alarm, and say that findings that matter to health or to a prescription need a clinical test. Polygenic scores come as a band against people of the nearest continental ancestry and a strength from independent studies; a weak score says little. A carrier state is one copy for a recessive condition. On a chip, rare variants on both copies are very often chip errors. Tools:",
+      "dna_dna_overview": "`dna_overview` gives the summary: files, sex, ancestry, haplogroups, Neanderthal share, runs of homozygosity and the clearest signals; start here.",
+      "dna_dna_traits": "`dna_traits` lists measured traits and single-marker traits, with filters and pages.",
+      "dna_dna_health_risks": "`dna_health_risks` lists disease scores, large-effect variants carried and health markers, with filters and pages.",
+      "dna_dna_clinvar": "`dna_clinvar` lists pathogenic findings and carrier states with their evidence.",
+      "dna_dna_drug_response": "`dna_drug_response` gives drug-response genes, guidance and annotations, filterable by drug or gene.",
+      "dna_dna_lookup": "`dna_lookup` reads the genotype at one rsID or GRCh37 position and what the results say about it."
     },
     "subagent": "You are working on one part of a bigger job, on your own, as a helper to yourself: «{title}».\n\n{prompt}\n\nUse your tools as needed. Don't ask questions; nobody will answer them. When you are done, write a complete report of what you found or did, with the details the rest of the job needs; that report is all that will be passed on.",
     "steer": "The person who started this job added a note for you while you were working:\n\n{text}\n\nTake it into account and carry on from where you were.",

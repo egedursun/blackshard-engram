@@ -430,6 +430,14 @@ impl Service {
         self.0.paths.get().cloned()
     }
 
+    pub fn app(&self) -> Option<AppHandle> {
+        self.0.app.get().cloned()
+    }
+
+    pub fn java(&self) -> Option<std::path::PathBuf> {
+        self.paths().and_then(|p| install::java_executable(&p))
+    }
+
     fn stopping(&self) -> bool {
         self.0.shutting_down.load(Ordering::SeqCst)
     }

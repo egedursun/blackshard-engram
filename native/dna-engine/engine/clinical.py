@@ -1,6 +1,5 @@
 import csv
 import gzip
-from pathlib import Path
 
 STARS = {
     "practice_guideline": 4,
@@ -33,7 +32,7 @@ def conditions(raw):
 
 def genes(pack):
     table = {}
-    with open(Path(pack["tables"]) / "carrier-genes.tsv", newline="") as f:
+    with open(pack["carrier_genes"], newline="") as f:
         for r in csv.DictReader(f, delimiter="\t"):
             table[r["gene"]] = {"inheritance": r["inheritance"].split(","), "also_dominant": r["also_dominant"] == "True"}
     return table

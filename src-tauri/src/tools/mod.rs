@@ -1,5 +1,6 @@
 pub mod approval;
 pub mod computer;
+pub mod dna;
 pub mod documents;
 pub mod compose;
 pub mod draw;
@@ -28,7 +29,7 @@ use crate::agent::Caller;
 use crate::error::{AppError, AppResult};
 use crate::search::photo_mcp::PhotoTools;
 use crate::user_data::UserData;
-use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, CONVERSATION, DOCUMENTS, DRAWINGS, MEMORY, PEOPLE, PERCEPTION, PHOTOS, SCREEN, SONGS, SYSTEM, TASKS, TRIGGERS, WEB};
+use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, CONVERSATION, DNA, DOCUMENTS, DRAWINGS, MEMORY, PEOPLE, PERCEPTION, PHOTOS, SCREEN, SONGS, SYSTEM, TASKS, TRIGGERS, WEB};
 use remote::{Failure, Remote};
 
 pub const CHANGED_EVENT: &str = "tools://changed";
@@ -103,6 +104,7 @@ enum Owner {
     Documents,
     Audio,
     Perception,
+    Dna,
     Drawings,
     Draw,
     Songs,
@@ -354,6 +356,14 @@ impl Hub {
                         _ => (State::Error, Some(crate::t!("core.perception.tools_unavailable")), tools),
                     }
                 }
+                DNA => {
+                    let tools = dna::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect();
+                    if dna::available(data) {
+                        (State::Ready, None, tools)
+                    } else {
+                        (State::Error, Some(crate::t!("core.dna.tools.unavailable")), tools)
+                    }
+                }
                 DRAWINGS => (State::Ready, None, draw::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 SONGS => (State::Ready, None, compose::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 ARTIFACTS => (State::Ready, None, crate::agent::artifact_tools::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
@@ -422,6 +432,13 @@ impl Hub {
                     if self.0.app.get().is_some_and(|app| crate::perception::on(app, data)) {
                         for tool in perceive::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
                             out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Perception });
+                        }
+                    }
+                }
+                DNA => {
+                    if dna::available(data) {
+                        for tool in dna::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
+                            out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Dna });
                         }
                     }
                 }
@@ -591,6 +608,7 @@ impl Hub {
             Owner::Documents => documents::call(&ctx, &exposed.original, &arguments).await,
             Owner::Audio => listen::call(&ctx, &arguments).await,
             Owner::Perception => perceive::call(&ctx, &exposed.original, &arguments).await,
+            Owner::Dna => dna::call(&ctx, &exposed.original, &arguments).await,
             Owner::Drawings | Owner::Draw => draw::call(&ctx, &exposed.original, &arguments).await,
             Owner::Songs | Owner::Compose => compose::call(&ctx, &exposed.original, &arguments).await,
             Owner::Artifacts => crate::agent::artifact_tools::call(&ctx, &exposed.original, &arguments).await,

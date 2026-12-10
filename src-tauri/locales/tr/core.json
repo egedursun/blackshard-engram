@@ -559,7 +559,8 @@
     "audio_name": "Ses ve video",
     "drawings_name": "Çizimler",
     "songs_name": "Şarkılar",
-    "perception_name": "Görüntü ve ses algısı"
+    "perception_name": "Görüntü ve ses algısı",
+    "dna_name": "DNA"
   },
   "remote": {
     "credentials_unreadable": "Kayıtlı giriş bilgisi okunamadı. Yeniden giriş yap.",
@@ -1029,5 +1030,48 @@
       "window_max": "Ses modeli bir seferde en fazla {most} ms dinleyebilir; {most} ms ya da daha kısa pencereler iste.",
       "query_required": "query gerekli: İngilizce bir betimleme."
     }
+  },
+  "dna": {
+    "app_dir_missing": "Uygulama klasörü bulunamadı.",
+    "installer_missing": "DNA motorunun kurulum aracı bu kurulumda yok. Uygulamayı yeniden kurmayı dene.",
+    "installer_start_failed": "DNA motorunun kurulumu başlatılamadı: {error}",
+    "components_failed": "DNA motorunun bileşenleri kurulamadı. İnternet bağlantını kontrol edip yeniden dene.\n{tail}",
+    "cancelled": "İptal edildi.",
+    "stopped": "DNA motoru beklenmedik biçimde durdu.",
+    "start_failed": "DNA motoru başlatılamadı.",
+    "start_failed_detail": "DNA motoru başlatılamadı: {error}",
+    "stdin_failed": "DNA motorunun girişi açılamadı.",
+    "stdout_failed": "DNA motorunun çıkışı açılamadı.",
+    "busy": "DNA motoru şu anda bir dosyayı inceliyor; bitmesini bekle.",
+    "request_failed": "İstek DNA motoruna gönderilemedi.",
+    "engine_missing": "DNA motoru bu kurulumda yok.",
+    "download_unverified": "İndirilen bir DNA veri dosyası doğrulanamadı. Yeniden dene.",
+    "java_missing": "DNA incelemesi, arama motorunun kurduğu Java çalışma ortamına ihtiyaç duyuyor. Arama hazır olunca yeniden dene.",
+    "unreadable": "DNA dosyası okunamadı: {detail}",
+    "unknown_error": "bilinmeyen hata",
+    "engine_error": "DNA incelemesi başarısız oldu: {detail}",
+    "empty_file": "Dosya boş.",
+    "already_added": "Bu dosya zaten “{name}” adıyla eklenmiş.",
+    "missing_after_add": "DNA dosyası kaydedildi ama sonra bulunamadı.",
+    "delete_while_running": "Bu dosya şu anda inceleniyor; inceleme bitince silebilirsin.",
+    "not_found": "Bu DNA dosyası artık yok.",
+    "cannot_reanalyze": "Bu dosya zaten incelenmeyi bekliyor ya da inceleniyor.",
+    "unknown_section": "Bilinmeyen DNA bölümü.",
+    "tools": {
+      "overview": "DNA özeti",
+      "traits": "DNA özellikleri",
+      "health": "DNA sağlık riskleri",
+      "clinvar": "DNA ClinVar bulguları",
+      "drugs": "DNA ilaç yanıtı",
+      "lookup": "DNA varyant sorgusu",
+      "no_results": "Henüz incelenmiş bir DNA dosyası yok. DNA sayfasından bir dosya yükle ve incelemenin bitmesini bekle.",
+      "no_files": "Henüz DNA dosyası eklenmedi. DNA sayfasından bir dosya yükle.",
+      "variant_required": "Bir varyant ver: rs429358 gibi bir rsID ya da 19:45411941 gibi bir GRCh37 konumu.",
+      "variant_invalid": "Bu bir rsID ya da GRCh37 konumu değil (kromozom:konum; 1-22, X, Y ya da MT).",
+      "unknown": "Bilinmeyen DNA aracı.",
+      "unavailable": "Henüz incelenmiş DNA dosyası yok; araçlar bir dosya incelenince görünür."
+    },
+    "pick_title": "DNA dosyalarını seç",
+    "unreadable_source": "“{name}” okunamadı."
   }
 }

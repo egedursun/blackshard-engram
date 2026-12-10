@@ -33,6 +33,9 @@ pub struct Inner {
     pub body_engine: crate::body::Engine,
     pub body_installing: AtomicBool,
     pub body_transfer: Arc<crate::fetch::Transfer>,
+    pub dna_engine: crate::dna::Engine,
+    pub dna_installing: AtomicBool,
+    pub dna_transfer: Arc<crate::fetch::Transfer>,
     pub image_engine: crate::imagegen::Engine,
     pub image_installing: AtomicBool,
     pub image_transfer: Arc<crate::fetch::Transfer>,
@@ -255,8 +258,14 @@ impl Inner {
                 let _ = crate::perception::store::sweep(&data, &conn, scope);
             }
         }
+        if let Ok(conn) = data.conn() {
+            let _ = crate::dna::store::requeue_stale(&conn);
+        }
         let data = Arc::new(data);
         *slot = Some(Arc::clone(&data));
+        if let Some(app) = self.search.app() {
+            crate::dna::store::kick(app, Arc::clone(&data));
+        }
         self.search.set_active(Some(data));
         Ok(Profile {
             last_signed_in_at: Some(now_ms),
@@ -379,6 +388,9 @@ impl AppState {
                 body_engine: crate::body::engine(),
                 body_installing: AtomicBool::new(false),
                 body_transfer: Arc::default(),
+                dna_engine: crate::dna::engine(),
+                dna_installing: AtomicBool::new(false),
+                dna_transfer: Arc::default(),
                 image_engine: crate::imagegen::engine(),
                 image_installing: AtomicBool::new(false),
                 image_transfer: Arc::default(),

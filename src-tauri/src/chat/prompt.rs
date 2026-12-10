@@ -246,6 +246,7 @@ fn prompt_values_in(lang: Lang, data: &UserData, persona: &Persona, settings: &C
     values.extend(photo_values(data, persona));
     values.extend(people_values(data, persona));
     values.extend(media_values(data));
+    values.extend(dna_values(data));
     values.extend(memory_values(data, viewer, tools_on)?);
     Ok(values)
 }
@@ -288,6 +289,19 @@ fn media_values(data: &UserData) -> Values {
         ("media_section", format!("{}{lines}", crate::t!("ai.agent.prompt.media", alias = alias))),
         ("media_section_ref", format!("{}{lines}", crate::t!("ai.agent.prompt.media_ref", alias = alias))),
     ]
+}
+
+fn dna_values(data: &UserData) -> Values {
+    let entry = crate::tools::registry::find(data, crate::tools::registry::DNA).ok().filter(|e| e.enabled);
+    let tools: Vec<&str> = match entry {
+        Some(e) if crate::tools::dna::available(data) => crate::tools::dna::NAMES.into_iter().filter(|t| e.tool_enabled(t)).collect(),
+        _ => Vec::new(),
+    };
+    if tools.is_empty() {
+        return vec![("dna_section", String::new()), ("dna_section_ref", String::new())];
+    }
+    let lines: String = tools.iter().map(|t| format!("\n  - {}", crate::i18n::t(&format!("ai.agent.prompt.dna_{t}")))).collect();
+    vec![("dna_section", format!("{}{lines}", crate::t!("ai.agent.prompt.dna"))), ("dna_section_ref", format!("{}{lines}", crate::t!("ai.agent.prompt.dna_ref")))]
 }
 
 fn people_research(data: &UserData, lang: crate::i18n::Lang) -> String {
