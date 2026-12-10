@@ -2,6 +2,7 @@ import csv
 import json
 import math
 import re
+import statistics
 import sys
 import time
 import urllib.request
@@ -127,7 +128,6 @@ R_NAMES = ("partial-r", "Spearman", "Correlation", "(r)")
 INCREMENTAL = ("incremental", "∆", "Δ", "difference", "partial", "by the prs", "by the pgs", "only by")
 PERCENT = ("%", "*100", "percent")
 EXTREME = ("top", "bottom", "vs", "quartile", "quintile", "decile", "%")
-PER_SD = re.compile(r"\bSD\b|standard deviation|per s\.?d|1-SD|1 SD", re.I)
 
 
 def as_fraction(value, names=""):
@@ -136,18 +136,19 @@ def as_fraction(value, names=""):
     return value / 100 if 1 < value <= 100 else value
 
 
-BIOLOGICAL = ("age", "sex", "gender", "bmi", "body mass", "smok", "pgs", "prs", "score", "blocker", "medication", "volume", "height", "weight", "diabetes", "statin", "education", "income")
+TECHNICAL = re.compile(r"(principal|\bpcs?\b|\bpc ?\d|\bpcs? ?\d|ancestry|batch|array|genotyp|cent(re|er)|chip|platform|site|cohort|study|^\s*(none|na|n/a|0)?\s*$)", re.I)
 
 
 def covariates(perf):
-    text = (perf.get("covariates") or "").strip().lower()
-    return any(k in text for k in BIOLOGICAL)
+    text = (perf.get("covariates") or "").strip()
+    parts = [p for p in re.split(r",|;|\band\b|\+", text) if p.strip()]
+    return any(not TECHNICAL.search(p) for p in parts)
 
 
-def metric(perf):
+def metric(perf, binary=True):
     m = perf.get("performance_metrics") or {}
     entries = m.get("class_acc", []) + m.get("othermetrics", []) + m.get("effect_sizes", [])
-    auc, r2_plain, r2_own, approx_auc = [], [], [], []
+    auc, r2_plain, r2_own, odds = [], [], [], []
     for x in entries:
         value = x.get("estimate")
         if value is None:
@@ -164,15 +165,17 @@ def metric(perf):
             v = as_fraction(abs(value), names) ** 2
             if v <= 0.7:
                 r2_own.append(v)
-        elif short in ("OR", "HR") and PER_SD.search(names) and not any(k in long for k in EXTREME) and 1 < value < 20:
-            approx_auc.append(0.5 * (1 + math.erf(math.log(value) / 2)))
+        elif short in ("OR", "HR") and not any(k in long for k in EXTREME) and 0.05 < value < 20 and value != 1:
+            odds.append(max(value, 1 / value))
     r2 = r2_own or ([] if covariates(perf) else r2_plain)
+    if odds and binary:
+        log = math.log(max(odds))
+        auc = [min(v, 0.5 * (1 + math.erf(log / 2))) for v in auc]
+        r2 = [min(v, log * log / (math.pi ** 2 / 3 + log * log)) for v in r2]
     if auc:
         return "AUC", max(auc)
     if r2:
         return "R2", max(r2)
-    if approx_auc:
-        return "AUC~", max(approx_auc)
     return "unspecified", None
 
 
@@ -186,7 +189,7 @@ def main():
     scores = {s["id"]: s for s in cached("scores", "score/all")}
     perfs = cached("performance", "performance/all")
     categories = {t["label"]: (t.get("trait_categories") or ["Other"])[0] for t in cached("traits", "trait/all")}
-    best = {}
+    found = {}
     for perf in perfs:
         score = scores.get(perf["associated_pgs_id"])
         if not score or not licensed(score):
@@ -195,25 +198,37 @@ def main():
         ev = cohorts((perf.get("sampleset") or {}).get("samples"))
         if not ev or not dev or not ev.isdisjoint(dev):
             continue
-        kind, value = metric(perf)
+        trait = trait_of(score)
+        measured = "measurement" in categories.get(trait, "").lower() or "measurement" in (trait or "").lower()
+        kind, value = metric(perf, binary=not measured)
         if kind == "unspecified":
             continue
+        ancestry = {s.get("ancestry_broad") for s in perf["sampleset"]["samples"] if s.get("ancestry_broad")}
+        found.setdefault(score["id"], []).append((kind, value, kind == "AUC" and covariates(perf), ancestry))
+    best = {}
+    for pgs, evaluations in found.items():
+        score = scores[pgs]
         trait = trait_of(score)
         key = MERGE.get(trait, trait)
-        adjusted = kind == "AUC" and covariates(perf)
-        tier = {"strong": 3, "moderate": 2, "weak": 1}[strength(kind, value)]
         measured = "measurement" in categories.get(trait, "").lower() or "measurement" in (trait or "").lower()
-        order = {"R2": 3, "AUC": 2, "AUC~": 1} if measured else {"AUC": 3, "AUC~": 2, "R2": 1}
-        rank = (not adjusted, order[kind], tier, value)
-        ancestry = sorted({s.get("ancestry_broad") for s in perf["sampleset"]["samples"] if s.get("ancestry_broad")})
+        order = {"R2": 2, "AUC": 1} if measured else {"AUC": 2, "R2": 1}
+        kind = max({e[0] for e in evaluations}, key=order.get)
+        same = [e for e in evaluations if e[0] == kind]
+        clean = [e for e in same if not e[2]]
+        chosen = clean or same
+        adjusted = not clean
+        value = float(statistics.median(e[1] for e in chosen))
+        tier = {"strong": 3, "moderate": 2, "weak": 1}[strength(kind, value)]
+        rank = (not adjusted, order[kind], tier, value, len(chosen))
+        ancestry = sorted(set().union(*(e[3] for e in chosen)))
         if key not in best or rank > best[key]["rank"]:
-            best[key] = {"rank": rank, "adjusted": adjusted, "trait": RENAME.get(key, key), "category": categories.get(key, categories.get(trait, "Other")), "pgs": score["id"], "variants": score.get("variants_number"), "metric": kind, "value": value, "ancestry": ", ".join(ancestry), "source_trait": trait}
+            best[key] = {"rank": rank, "adjusted": adjusted, "evaluations": len(chosen), "trait": RENAME.get(key, key), "category": categories.get(key, categories.get(trait, "Other")), "pgs": pgs, "variants": score.get("variants_number"), "metric": kind, "value": value, "ancestry": ", ".join(ancestry), "source_trait": trait}
     rows = sorted(best.values(), key=lambda r: (r["category"], r["trait"].lower()))
     with open(OUT, "w", newline="") as f:
         w = csv.writer(f, delimiter="\t")
-        w.writerow(["category", "trait", "pgs_id", "variants", "metric", "value", "strength", "eval_ancestry", "source_trait", "auc_includes_covariates"])
+        w.writerow(["category", "trait", "pgs_id", "variants", "metric", "value", "strength", "eval_ancestry", "source_trait", "auc_includes_covariates", "evaluations"])
         for r in rows:
-            w.writerow([r["category"], r["trait"], r["pgs"], r["variants"], r["metric"], round(r["value"], 3), strength(r["metric"], r["value"]), r["ancestry"], r["source_trait"], r["adjusted"]])
+            w.writerow([r["category"], r["trait"], r["pgs"], r["variants"], r["metric"], round(r["value"], 3), strength(r["metric"], r["value"]), r["ancestry"], r["source_trait"], r["adjusted"], r["evaluations"]])
     print(len(rows))
 
 

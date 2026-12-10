@@ -1,166 +1,166 @@
-category	trait	pgs_id	variants	metric	value	strength	eval_ancestry	source_trait	auc_includes_covariates
-Biological process	alcohol drinking	PGS005216	221689	R2	0.017	weak	European	alcohol consumption characteristic	False
-Biological process	smoking cessation	PGS003372	1055802	R2	0.026	weak	European	smoking cessation	False
-Biological process	smoking initiation	PGS002375	920934	R2	0.001	weak	East Asian	smoking status measurement	False
-Body measurement	body mass index	PGS004150	1039042	R2	0.089	moderate	European	body mass index	False
-Cancer	actinic keratosis	PGS020001	6794567	AUC	0.92	strong	European	actinic keratosis	True
-Cancer	acute lymphoblastic leukemia	PGS019961	1083523	AUC	0.53	weak	European	acute lymphoblastic leukemia	False
-Cancer	acute myeloid leukemia	PGS019962	1083494	AUC	0.51	weak	European	acute myeloid leukemia	False
-Cancer	any cancer	PGS004875	818872	AUC	0.55	weak	European	cancer	False
-Cancer	brain cancer	PGS019964	1083386	AUC	0.58	weak	European	brain cancer	False
-Cancer	breast cancer	PGS005349	5387266	AUC	0.727	moderate	European	breast carcinoma	False
-Cancer	cervical cancer	PGS019966	1083447	AUC	0.5	weak	European	cervical cancer	False
-Cancer	chronic lymphocytic leukemia/small lymphocytic lymphoma	PGS019967	1083426	AUC	0.66	moderate	European	chronic lymphocytic leukemia/small lymphocytic lymphoma	False
-Cancer	chronic myeloid leukemia	PGS019968	1083473	AUC	0.5	weak	European	chronic myeloid leukemia	False
-Cancer	colorectal cancer	PGS001776	45	AUC	0.674	moderate	European	colorectal cancer	False
-Cancer	diffuse large B-cell lymphoma	PGS002303	9	AUC	0.56	weak	European	diffuse large B-cell lymphoma	False
-Cancer	endometrial carcinoma	PGS000786	9	AUC	0.754	strong	European	endometrial carcinoma	True
-Cancer	estrogen-receptor negative breast cancer	PGS005106	24	AUC	0.62	weak	African American or Afro-Caribbean	estrogen-receptor negative breast cancer	False
-Cancer	estrogen-receptor positive breast cancer	PGS000008	3820	AUC	0.647	weak	European	estrogen-receptor positive breast cancer	False
-Cancer	exocrine pancreatic carcinoma	PGS000725	22	AUC	0.639	weak	European	exocrine pancreatic carcinoma	False
-Cancer	follicular lymphoma	PGS002304	6	AUC	0.61	weak	European	follicular lymphoma	False
-Cancer	gastric cancer	PGS019982	1083401	AUC	0.51	weak	European	gastric cancer	False
-Cancer	glioma	PGS002302	28	AUC	0.61	weak	European	glioma	False
-Cancer	keratinocyte carcinoma	PGS004592	78	AUC	0.74	moderate	European	keratinocyte carcinoma	True
-Cancer	kidney cancer	PGS000722	15	AUC	0.567	weak	European	renal carcinoma	False
-Cancer	lung cancer	PGS004884	655479	AUC	0.62	weak	European	lung carcinoma	False
-Cancer	lymphoid leukemia	PGS002305	43	AUC	0.57	weak	European	lymphoid leukemia	False
-Cancer	melanoma	PGS004886	692834	AUC	0.65	moderate	European	melanoma	False
-Cancer	nasopharyngeal carcinoma	PGS019974	1083569	AUC	0.5	weak	European	nasopharyngeal carcinoma	False
-Cancer	non-Hodgkin lymphoma	PGS019975	1083395	AUC	0.57	weak	European	non-Hodgkin lymphoma	False
-Cancer	oral cavity cancer	PGS019977	1083407	AUC	0.51	weak	European	oral cavity cancer	False
-Cancer	oropharynx cancer	PGS019978	1083588	AUC	0.53	weak	European	oropharynx cancer	False
-Cancer	ovarian cancer	PGS002250	27240	AUC	0.624	weak	European	ovarian carcinoma	False
-Cancer	plasma cell myeloma	PGS019973	1083375	AUC	0.55	weak	European	plasma cell myeloma	False
-Cancer	prostate cancer	PGS003415	268	AUC	0.79	strong	European	prostate carcinoma	False
-Cancer	skin cancer	PGS019976	1083386	AUC	0.62	weak	European	skin cancer	False
-Cancer	testicular cancer	PGS019983	1083407	AUC	0.61	weak	European	testicular cancer	False
-Cancer	thyroid gland carcinoma	PGS005259	1085173	AUC	0.695	moderate	African American or Afro-Caribbean, Hispanic or Latin American, European	thyroid gland carcinoma	False
-Cancer	triple-negative breast carcinoma	PGS005386	162	AUC	0.655	moderate	African American or Afro-Caribbean	triple-negative breast carcinoma	False
-Cancer	urinary bladder cancer	PGS019963	1083375	AUC	0.59	weak	European	urinary bladder cancer	False
-Cardiovascular disease	abdominal aortic aneurysm	PGS003972	1118997	AUC	0.66	moderate	European	abdominal aortic aneurysm	False
-Cardiovascular disease	angina pectoris	PGS005057	1273665	AUC	0.8	strong	Hispanic or Latin American	angina pectoris	True
-Cardiovascular disease	aortic stenosis	PGS005252	1119377	AUC	0.87	strong	European	aortic stenosis	True
-Cardiovascular disease	atrial fibrillation	PGS004929	178814	AUC	0.71	moderate	European	atrial fibrillation	False
-Cardiovascular disease	brain aneurysm	PGS003408	6671269	AUC	0.77	strong	European	brain aneurysm	False
-Cardiovascular disease	Brugada syndrome	PGS000737	3	AUC	0.68	moderate	European	Brugada syndrome	False
-Cardiovascular disease	cardiovascular disorder	PGS002633	381036	R2	0.229	strong	European	cardiovascular disorder	False
-Cardiovascular disease	coronary artery disorder	PGS003725	1296172	AUC	0.86	strong	African unspecified, Asian unspecified, European, Greater Middle Eastern (Middle Eastern, North African or Persian), Not reported	coronary artery disorder	False
-Cardiovascular disease	dilated cardiomyopathy	PGS004862	709534	AUC	0.71	moderate	European	dilated cardiomyopathy	True
-Cardiovascular disease	heart failure	PGS005084	1273897	AUC	0.793	strong	Hispanic or Latin American	congestive heart failure	True
-Cardiovascular disease	hemorrhoid	PGS004933	184519	AUC	0.56	weak	European	hemorrhoid	False
-Cardiovascular disease	hypertensive disorder	PGS004934	15056	AUC	0.72	moderate	European	hypertensive disorder	False
-Cardiovascular disease	hypertrophic cardiomyopathy	PGS004911	374114	AUC	0.8	strong	European	hypertrophic cardiomyopathy	True
-Cardiovascular disease	Mitral valve prolapse	PGS002271	1097364	AUC	0.677	moderate	European	Mitral valve prolapse	True
-Cardiovascular disease	myocardial infarction	PGS005039	1286612	AUC	0.827	strong	Hispanic or Latin American	myocardial infarction	True
-Cardiovascular disease	stroke disorder	PGS000039	3225583	AUC	0.582	weak	European	Ischemic stroke	False
-Cardiovascular disease	venous thromboembolism	PGS003332	1092045	AUC	0.68	moderate	European, Not reported	venous thromboembolism	True
-Cardiovascular measurement	apolipoprotein A 1 measurement	PGS000671	19324	R2	0.058	moderate	European	apolipoprotein A 1 measurement	False
-Cardiovascular measurement	diastolic blood pressure	PGS002362	920925	R2	0.027	weak	East Asian	diastolic blood pressure	False
-Cardiovascular measurement	low density lipoprotein cholesterol measurement	PGS000814	16	R2	0.11	strong	European	low density lipoprotein cholesterol measurement	False
-Cardiovascular measurement	PR interval	PGS000735	44	R2	0.053	moderate	European	PR interval	False
-Cardiovascular measurement	systolic blood pressure	PGS002734	362	R2	0.613	strong	Not reported	systolic blood pressure	False
-Digestive system disorder	alcoholic liver cirrhosis	PGS001777	3	AUC	0.671	moderate	European	alcoholic liver cirrhosis	False
-Digestive system disorder	appendicitis	PGS001785	911334	AUC	0.584	weak	European	appendicitis	True
-Digestive system disorder	celiac disease	PGS000040	228	AUC	0.9	strong	European	celiac disease	False
-Digestive system disorder	Crohn disease	PGS004254	744682	AUC	0.72	moderate	European	Crohn disease	True
-Digestive system disorder	gallstones	PGS000705	183458	AUC	0.605	weak	European	gallstones	True
-Digestive system disorder	inflammatory bowel disease	PGS004151	1102205	AUC	0.694	moderate	European	inflammatory bowel disease	False
-Digestive system disorder	metabolic dysfunction-associated steatotic liver disease	PGS000872	5	AUC	0.71	moderate	European	metabolic dysfunction-associated steatotic liver disease	True
-Digestive system disorder	type 1 diabetes mellitus	PGS000024	85	AUC	0.96	strong	NR	type 1 diabetes mellitus	False
-Digestive system disorder	type 2 diabetes mellitus	PGS003103	945820	AUC	0.75	strong	European	type 2 diabetes mellitus	False
-Digestive system disorder	ulcerative colitis	PGS002066	566637	AUC	0.57	weak	European	ulcerative colitis	False
-Hematological measurement	basophil count	PGS005175	9437557	R2	0.043	moderate	European	basophil count	False
-Hematological measurement	basophil percentage of leukocytes	PGS005181	9493222	R2	0.03	moderate	European	basophil percentage of leukocytes	False
-Hematological measurement	eosinophil count	PGS005182	8862968	R2	0.155	strong	European	eosinophil count	False
-Hematological measurement	eosinophil percentage of leukocytes	PGS005183	9498015	R2	0.142	strong	European	eosinophil percentage of leukocytes	False
-Hematological measurement	erythrocyte count	PGS000110	23242	R2	0.181	strong	European	erythrocyte count	False
-Hematological measurement	HbA1c measurement	PGS000685	14658	R2	0.047	moderate	European	HbA1c measurement	False
-Hematological measurement	hematocrit	PGS000092	28214	R2	0.089	moderate	European	hematocrit	False
-Hematological measurement	hemoglobin measurement	PGS000093	25090	R2	0.092	moderate	European	hemoglobin measurement	False
-Hematological measurement	lymphocyte count	PGS000097	24646	R2	0.164	strong	European	lymphocyte count	False
-Hematological measurement	lymphocyte percentage of leukocytes	PGS000098	22363	R2	0.11	strong	European	lymphocyte percentage of leukocytes	False
-Hematological measurement	mean corpuscular hemoglobin	PGS000099	27081	R2	0.247	strong	European	mean corpuscular hemoglobin	False
-Hematological measurement	mean corpuscular hemoglobin concentration	PGS000100	11832	R2	0.085	moderate	European	mean corpuscular hemoglobin concentration	False
-Hematological measurement	monocyte count	PGS000102	28162	R2	0.227	strong	European	monocyte count	False
-Hematological measurement	monocyte percentage of leukocytes	PGS000103	22843	R2	0.21	strong	European	monocyte percentage of leukocytes	False
-Hematological measurement	neutrophil count	PGS005191	9499020	R2	0.126	strong	European	neutrophil count	False
-Hematological measurement	neutrophil percentage of leukocytes	PGS000106	22049	R2	0.102	strong	European	neutrophil percentage of leukocytes	False
-Hematological measurement	platelet component distribution width	PGS000108	25995	R2	0.08	moderate	European	platelet component distribution width	False
-Hematological measurement	platelet count	PGS000109	26683	R2	0.289	strong	European	platelet count	False
-Hematological measurement	platelet crit	PGS000107	30459	R2	0.239	strong	European	platelet crit	False
-Immune system disorder	allergic disease	PGS000800	133	AUC	0.7	moderate	European	allergic disease	True
-Immune system disorder	atopic eczema	PGS002363	920927	R2	0.0	weak	East Asian	Eczematoid dermatitis	False
-Immune system disorder	autoimmune disease	PGS002359	920927	R2	0.0	weak	African unspecified	autoimmune disease	False
-Immune system disorder	Graves disease	PGS005265	1085173	AUC	0.665	moderate	African American or Afro-Caribbean, Hispanic or Latin American, European	Graves disease	False
-Immune system disorder	Hashimoto thyroiditis	PGS005270	55	AUC	0.639	weak	African American or Afro-Caribbean, Hispanic or Latin American, European	Hashimoto thyroiditis	False
-Immune system disorder	multiple sclerosis	PGS002726	476399	AUC	0.8	strong	European	multiple sclerosis	False
-Immune system disorder	psoriatic arthritis	PGS000198	31	AUC	0.71	moderate	European	psoriatic arthritis	False
-Immune system disorder	rheumatoid arthritis	PGS004873	551074	AUC	0.85	strong	European	rheumatoid arthritis	False
-Inflammatory measurement	C-reactive protein measurement	PGS000675	17378	R2	0.065	moderate	European	C-reactive protein measurement	False
-Lipid or lipoprotein measurement	amount of vitamin D	PGS000702	8012	R2	0.019	weak	European	amount of vitamin D	False
-Lipid or lipoprotein measurement	high density lipoprotein cholesterol measurement	PGS004156	1138452	R2	0.126	strong	European	high density lipoprotein cholesterol measurement	False
-Lipid or lipoprotein measurement	lipoprotein A measurement	PGS000667	43	AUC	0.642	weak	European	lipoprotein A measurement	False
-Lipid or lipoprotein measurement	testosterone measurement	PGS000696	8223	R2	0.011	weak	European	testosterone measurement	False
-Lipid or lipoprotein measurement	total cholesterol measurement	PGS002377	920922	R2	0.064	moderate	East Asian	total cholesterol measurement	False
-Lipid or lipoprotein measurement	triglyceride measurement	PGS000699	16003	R2	0.084	moderate	European	triglyceride measurement	False
-Metabolic disorder	gout	PGS004931	1138	AUC	0.73	moderate	European	gout	False
-Neurological disorder	age-related macular degeneration	PGS004606	1000946	AUC	0.71	moderate	European	age-related macular degeneration	True
-Neurological disorder	Alzheimer disease	PGS012590	1070111	AUC	0.78	strong	European, African unspecified, East Asian, South Asian, Hispanic or Latin American, Native American	Alzheimer disease	True
-Neurological disorder	autism spectrum disorder	PGS002790	916713	R2	0.005	weak	European	autism spectrum disorder	False
-Neurological disorder	bipolar disorder	PGS002788	935292	R2	0.003	weak	European	bipolar II disorder	False
-Neurological disorder	dementia	PGS005170	1320229	AUC	0.761	strong	European	dementia	True
-Neurological disorder	epilepsy	PGS004881	605432	AUC	0.59	weak	European	epilepsy	False
-Neurological disorder	fibromyalgia	PGS012560	1118760	AUC	0.59	weak	European	fibromyalgia	False
-Neurological disorder	insomnia	PGS019928	1069748	R2	0.27	strong	European, European, African American or Afro-Caribbean, Hispanic or Latin American, East Asian, Hispanic or Latin American	insomnia	False
-Neurological disorder	major depressive disorder	PGS004885	801544	AUC	0.62	weak	European	major depressive disorder	False
-Neurological disorder	Parkinson disease	PGS000903	1805	AUC	0.645	weak	European	Parkinson disease	True
-Neurological disorder	schizophrenia	PGS002785	964422	R2	0.008	weak	European	schizophrenia	False
-Other disease	asthma	PGS002727	985837	AUC	0.73	moderate	East Asian	asthma	False
-Other disease	childhood onset asthma	PGS002248	105	AUC	0.85	strong	European	childhood onset asthma	False
-Other disease	chronic kidney disease	PGS004158	1135455	AUC	0.56	weak	European	chronic kidney disease	False
-Other disease	chronic obstructive pulmonary disease	PGS001783	884139	AUC	0.74	moderate	European	chronic obstructive pulmonary disease	True
-Other disease	glaucoma	PGS000137	2673	AUC	0.71	moderate	European	glaucoma	False
-Other disease	hearing loss disorder	PGS018414	2370365	R2	0.023	weak	African American or Afro-Caribbean, European, Hispanic or Latin American	hearing loss disorder	False
-Other disease	hypothyroidism	PGS004935	6127	AUC	0.7	moderate	European	hypothyroidism	False
-Other disease	idiopathic pulmonary fibrosis	PGS005323	653482	AUC	0.77	strong	European	idiopathic pulmonary fibrosis	True
-Other disease	juvenile idiopathic arthritis	PGS000324	138	AUC	0.84	strong	European	enthesitis-related juvenile idiopathic arthritis	False
-Other disease	kidney failure	PGS000708	183272	AUC	0.779	strong	European	kidney failure	True
-Other disease	osteoarthritis, hip	PGS004882	773587	AUC	0.6	weak	European	osteoarthritis, hip	False
-Other disease	osteoarthritis, knee	PGS004883	952133	AUC	0.6	weak	European	osteoarthritis, knee	False
-Other disease	pelvic organ prolapse	PGS002288	3242959	AUC	0.592	weak	European	pelvic organ prolapse	False
-Other disease	sleep apnea syndrome	PGS005219	982740	AUC	0.79	strong	European, African American or Afro-Caribbean, East Asian, Hispanic or Latin American	obstructive sleep apnea syndrome	True
-Other measurement	age at initiation of smoking	PGS003364	1055960	R2	0.014	weak	European	age at initiation of smoking	False
-Other measurement	blood glucose amount	PGS000684	3313	R2	0.018	weak	European	glucose measurement	False
-Other measurement	blood protein amount	PGS000253	552132	R2	0.281	strong	European	blood protein amount	False
-Other measurement	body height	PGS002368	920927	R2	0.146	strong	East Asian	body height	False
-Other measurement	calcium measurement	PGS000676	12334	R2	0.041	moderate	European	calcium measurement	False
-Other measurement	cigarettes per day measurement	PGS003368	1055811	R2	0.045	moderate	European	cigarettes per day measurement	False
-Other measurement	cystatin C measurement	PGS000680	24487	R2	0.065	moderate	European	cystatin C measurement	False
-Other measurement	erythrocyte volume	PGS000101	25001	R2	0.228	strong	European	erythrocyte volume	False
-Other measurement	FEV/FVC ratio	PGS000210	279	R2	0.046	moderate	European	FEV/FVC ratio	False
-Other measurement	forced expiratory volume	PGS001800	1713430	AUC	0.739	moderate	European	forced expiratory volume	True
-Other measurement	glomerular filtration rate	PGS004159	1141659	R2	0.055	moderate	European	glomerular filtration rate	False
-Other measurement	intraocular pressure measurement	PGS000124	103	AUC	0.65	moderate	European	intraocular pressure measurement	True
-Other measurement	leukocyte quantity	PGS000113	28383	R2	0.151	strong	European	leukocyte quantity	False
-Other measurement	liver fat measurement	PGS000865	4	AUC	0.7	moderate	European	liver fat measurement	True
-Other measurement	nicotine metabolite ratio	PGS004922	12	R2	0.343	strong	African unspecified	nicotine metabolite ratio	False
-Other measurement	phosphate measurement	PGS000692	12448	R2	0.062	moderate	European	phosphate measurement	False
-Other measurement	platelet volume	PGS000104	25745	R2	0.371	strong	European	platelet volume	False
-Other measurement	prostate specific antigen amount	PGS005101	1070230	R2	0.147	strong	European	prostate specific antigen amount	False
-Other measurement	QRS duration	PGS000736	26	R2	0.022	weak	European	QRS duration	False
-Other measurement	refractive error measurement	PGS003860	767867	R2	0.141	strong	European	refractive error measurement	False
-Other measurement	reticulocyte count	PGS000112	25939	R2	0.205	strong	European	reticulocyte count	False
-Other measurement	serum creatinine amount	PGS000678	21027	R2	0.058	moderate	European	serum creatinine amount	False
-Other measurement	sex hormone-binding globulin measurement	PGS000694	19328	R2	0.036	moderate	European	sex hormone-binding globulin measurement	False
-Other measurement	sleep duration trait	PGS019924	1116211	R2	0.16	strong	African American or Afro-Caribbean, European, European, European, African American or Afro-Caribbean, Hispanic or Latin American, East Asian, Hispanic or Latin American	short sleep	False
-Other measurement	Thyroid preparation use measurement	PGS000821	872391	AUC	0.7	moderate	European, African unspecified, Asian unspecified, Hispanic or Latin American, NR	Thyroid preparation use measurement	True
-Other measurement	urate measurement	PGS004161	1005478	R2	0.077	moderate	European	urate measurement	False
-Other measurement	urinary albumin to creatinine ratio	PGS000690	111	R2	0.0	weak	European	urinary microalbumin measurement	False
-Other measurement	urinary metabolite measurement	PGS000695	5833	R2	0.003	weak	European	urinary metabolite measurement	False
-Other measurement	urine potassium amount	PGS000693	2423	R2	0.004	weak	European	urine potassium amount	False
-Other trait	appendectomy	PGS001786	899660	AUC	0.574	weak	European	appendectomy	True
-Other trait	Back pain	PGS004926	1090574	AUC	0.58	weak	European	Back pain	True
-Other trait	cleft lip	PGS002266	29	AUC	0.66	moderate	European	cleft lip	False
-Other trait	Nasal polyposis	PGS002060	553242	AUC	0.588	weak	East Asian	Nasal polyposis	False
-Other trait	ototoxicity	PGS018415	138670	R2	0.041	moderate	African American or Afro-Caribbean, European, Hispanic or Latin American	ototoxicity	False
+category	trait	pgs_id	variants	metric	value	strength	eval_ancestry	source_trait	auc_includes_covariates	evaluations
+Biological process	alcohol drinking	PGS005216	221689	R2	0.017	weak	European	alcohol consumption characteristic	False	1
+Biological process	smoking cessation	PGS003370	1109663	R2	0.007	weak	Hispanic or Latin American	smoking cessation	False	1
+Biological process	smoking initiation	PGS002375	920934	R2	0.0	weak	African unspecified, East Asian, European, South Asian	smoking status measurement	False	4
+Body measurement	body mass index	PGS004150	1039042	R2	0.083	moderate	European, South Asian	body mass index	False	3
+Cancer	actinic keratosis	PGS020001	6794567	AUC	0.9	strong	European	actinic keratosis	True	3
+Cancer	acute lymphoblastic leukemia	PGS019961	1083523	AUC	0.53	weak	European	acute lymphoblastic leukemia	False	1
+Cancer	acute myeloid leukemia	PGS019962	1083494	AUC	0.508	weak	European	acute myeloid leukemia	False	1
+Cancer	any cancer	PGS004875	818872	AUC	0.532	weak	European	cancer	False	6
+Cancer	brain cancer	PGS019964	1083386	AUC	0.58	weak	European	brain cancer	False	1
+Cancer	breast cancer	PGS019965	1044110	AUC	0.66	moderate	European	breast cancer	False	1
+Cancer	cervical cancer	PGS019966	1083447	AUC	0.5	weak	European	cervical cancer	False	1
+Cancer	chronic lymphocytic leukemia/small lymphocytic lymphoma	PGS019967	1083426	AUC	0.652	moderate	European	chronic lymphocytic leukemia/small lymphocytic lymphoma	False	1
+Cancer	chronic myeloid leukemia	PGS019968	1083473	AUC	0.5	weak	European	chronic myeloid leukemia	False	1
+Cancer	colorectal cancer	PGS000370	87	AUC	0.62	weak	Not reported	colorectal cancer	False	1
+Cancer	diffuse large B-cell lymphoma	PGS002303	9	AUC	0.56	weak	European	diffuse large B-cell lymphoma	False	1
+Cancer	endometrial carcinoma	PGS001795	911692	AUC	0.66	moderate	European	uterine carcinoma	True	1
+Cancer	estrogen-receptor negative breast cancer	PGS005106	24	AUC	0.62	weak	African American or Afro-Caribbean	estrogen-receptor negative breast cancer	False	1
+Cancer	estrogen-receptor positive breast cancer	PGS000008	3820	AUC	0.647	weak	European	estrogen-receptor positive breast cancer	False	1
+Cancer	exocrine pancreatic carcinoma	PGS000725	22	AUC	0.639	weak	European	exocrine pancreatic carcinoma	False	1
+Cancer	follicular lymphoma	PGS002304	6	AUC	0.61	weak	European	follicular lymphoma	False	1
+Cancer	gastric cancer	PGS019982	1083401	AUC	0.506	weak	European	gastric cancer	False	1
+Cancer	glioma	PGS002302	28	AUC	0.61	weak	European	glioma	False	1
+Cancer	keratinocyte carcinoma	PGS004592	78	AUC	0.615	weak	European	keratinocyte carcinoma	True	1
+Cancer	kidney cancer	PGS000722	15	AUC	0.567	weak	European	renal carcinoma	False	1
+Cancer	lung cancer	PGS000721	19	AUC	0.591	weak	European	lung carcinoma	False	1
+Cancer	lymphoid leukemia	PGS002305	43	AUC	0.57	weak	European	lymphoid leukemia	False	1
+Cancer	melanoma	PGS019946	7280842	AUC	0.643	weak	European	cutaneous melanoma	False	1
+Cancer	nasopharyngeal carcinoma	PGS019974	1083569	AUC	0.5	weak	European	nasopharyngeal carcinoma	False	1
+Cancer	non-Hodgkin lymphoma	PGS019975	1083395	AUC	0.57	weak	European	non-Hodgkin lymphoma	False	1
+Cancer	oral cavity cancer	PGS019977	1083407	AUC	0.51	weak	European	oral cavity cancer	False	1
+Cancer	oropharynx cancer	PGS019978	1083588	AUC	0.52	weak	European	oropharynx cancer	False	1
+Cancer	ovarian cancer	PGS003394	36	AUC	0.608	weak	European	ovarian carcinoma	False	2
+Cancer	plasma cell myeloma	PGS019973	1083375	AUC	0.539	weak	European	plasma cell myeloma	False	1
+Cancer	prostate cancer	PGS003415	268	AUC	0.781	strong	European	prostate carcinoma	False	2
+Cancer	skin cancer	PGS019976	1083386	AUC	0.62	weak	European	skin cancer	False	1
+Cancer	testicular cancer	PGS019983	1083407	AUC	0.61	weak	European	testicular cancer	False	1
+Cancer	thyroid gland carcinoma	PGS005259	1085173	AUC	0.693	moderate	African American or Afro-Caribbean, Hispanic or Latin American, European	thyroid gland carcinoma	False	1
+Cancer	triple-negative breast carcinoma	PGS005386	162	AUC	0.655	moderate	African American or Afro-Caribbean	triple-negative breast carcinoma	False	1
+Cancer	urinary bladder cancer	PGS019963	1083375	AUC	0.588	weak	European	urinary bladder cancer	False	1
+Cardiovascular disease	abdominal aortic aneurysm	PGS003972	1118997	AUC	0.65	moderate	European	abdominal aortic aneurysm	False	2
+Cardiovascular disease	angina pectoris	PGS005048	1286612	AUC	0.57	weak	African American or Afro-Caribbean, European, Hispanic or Latin American	angina pectoris	True	3
+Cardiovascular disease	aortic stenosis	PGS005252	1119377	AUC	0.669	moderate	European	aortic stenosis	True	2
+Cardiovascular disease	atrial fibrillation	PGS004878	785779	AUC	0.621	weak	European	atrial fibrillation	False	6
+Cardiovascular disease	brain aneurysm	PGS003410	6618190	AUC	0.543	weak	European	brain aneurysm	False	1
+Cardiovascular disease	Brugada syndrome	PGS000737	3	AUC	0.68	moderate	European	Brugada syndrome	False	1
+Cardiovascular disease	cardiovascular disorder	PGS002633	381036	R2	0.229	strong	European	cardiovascular disorder	False	1
+Cardiovascular disease	coronary artery disorder	PGS000337	75028	AUC	0.663	moderate	Greater Middle Eastern (Middle Eastern, North African or Persian)	coronary artery disorder	False	1
+Cardiovascular disease	dilated cardiomyopathy	PGS004862	709534	AUC	0.655	moderate	European	dilated cardiomyopathy	True	1
+Cardiovascular disease	heart failure	PGS001790	910146	AUC	0.75	strong	European	heart failure	True	1
+Cardiovascular disease	hemorrhoid	PGS004933	184519	AUC	0.527	weak	European	hemorrhoid	False	1
+Cardiovascular disease	hypertensive disorder	PGS004934	15056	AUC	0.598	weak	European	hypertensive disorder	False	1
+Cardiovascular disease	hypertrophic cardiomyopathy	PGS004911	374114	AUC	0.726	moderate	European	hypertrophic cardiomyopathy	True	1
+Cardiovascular disease	Mitral valve prolapse	PGS002271	1097364	AUC	0.669	moderate	European	Mitral valve prolapse	True	2
+Cardiovascular disease	myocardial infarction	PGS005039	1286612	AUC	0.598	weak	African American or Afro-Caribbean, European, Hispanic or Latin American	myocardial infarction	True	3
+Cardiovascular disease	stroke disorder	PGS000039	3225583	AUC	0.582	weak	European	Ischemic stroke	False	1
+Cardiovascular disease	venous thromboembolism	PGS001796	910337	AUC	0.673	moderate	African unspecified, European	venous thromboembolism	True	2
+Cardiovascular measurement	apolipoprotein A 1 measurement	PGS000671	19324	R2	0.058	moderate	European	apolipoprotein A 1 measurement	False	1
+Cardiovascular measurement	diastolic blood pressure	PGS002362	920925	R2	0.001	weak	African unspecified, East Asian, European, South Asian	diastolic blood pressure	False	4
+Cardiovascular measurement	low density lipoprotein cholesterol measurement	PGS000814	16	R2	0.11	strong	European	low density lipoprotein cholesterol measurement	False	1
+Cardiovascular measurement	PR interval	PGS000735	44	R2	0.03	moderate	European	PR interval	False	2
+Cardiovascular measurement	systolic blood pressure	PGS002807	1084157	R2	0.214	strong	African American or Afro-Caribbean, Asian unspecified, European, Hispanic or Latin American	systolic blood pressure	False	5
+Digestive system disorder	alcoholic liver cirrhosis	PGS001777	3	AUC	0.635	weak	European	alcoholic liver cirrhosis	False	9
+Digestive system disorder	appendicitis	PGS001785	911334	AUC	0.584	weak	European	appendicitis	True	1
+Digestive system disorder	celiac disease	PGS000316	53	AUC	0.857	strong	European, NR	celiac disease	False	2
+Digestive system disorder	Crohn disease	PGS004254	744682	AUC	0.709	moderate	European	Crohn disease	True	1
+Digestive system disorder	gallstones	PGS000705	183458	AUC	0.582	weak	European	gallstones	True	1
+Digestive system disorder	inflammatory bowel disease	PGS004151	1102205	AUC	0.656	moderate	European, South Asian	inflammatory bowel disease	False	4
+Digestive system disorder	metabolic dysfunction-associated steatotic liver disease	PGS000872	5	AUC	0.66	moderate	European	metabolic dysfunction-associated steatotic liver disease	True	4
+Digestive system disorder	type 1 diabetes mellitus	PGS000024	85	AUC	0.861	strong	African American or Afro-Caribbean, East Asian, South East Asian, Native American, South Asian, Other, European, Hispanic or Latin American, NR, Native American, Asian unspecified, Oceanian, Other, Not reported	type 1 diabetes mellitus	False	10
+Digestive system disorder	type 2 diabetes mellitus	PGS003103	945820	AUC	0.679	moderate	European	type 2 diabetes mellitus	False	1
+Digestive system disorder	ulcerative colitis	PGS002066	566637	AUC	0.529	weak	European	ulcerative colitis	False	1
+Hematological measurement	basophil count	PGS005175	9437557	R2	0.043	moderate	European	basophil count	False	1
+Hematological measurement	basophil percentage of leukocytes	PGS005181	9493222	R2	0.03	moderate	European	basophil percentage of leukocytes	False	1
+Hematological measurement	eosinophil count	PGS005182	8862968	R2	0.155	strong	European	eosinophil count	False	1
+Hematological measurement	eosinophil percentage of leukocytes	PGS005183	9498015	R2	0.142	strong	European	eosinophil percentage of leukocytes	False	1
+Hematological measurement	erythrocyte count	PGS000110	23242	R2	0.181	strong	European	erythrocyte count	False	1
+Hematological measurement	HbA1c measurement	PGS000685	14658	R2	0.047	moderate	European	HbA1c measurement	False	1
+Hematological measurement	hematocrit	PGS000092	28214	R2	0.089	moderate	European	hematocrit	False	1
+Hematological measurement	hemoglobin measurement	PGS000093	25090	R2	0.092	moderate	European	hemoglobin measurement	False	1
+Hematological measurement	lymphocyte count	PGS000097	24646	R2	0.164	strong	European	lymphocyte count	False	1
+Hematological measurement	lymphocyte percentage of leukocytes	PGS000098	22363	R2	0.11	strong	European	lymphocyte percentage of leukocytes	False	1
+Hematological measurement	mean corpuscular hemoglobin	PGS000099	27081	R2	0.247	strong	European	mean corpuscular hemoglobin	False	1
+Hematological measurement	mean corpuscular hemoglobin concentration	PGS000100	11832	R2	0.085	moderate	European	mean corpuscular hemoglobin concentration	False	1
+Hematological measurement	monocyte count	PGS000102	28162	R2	0.227	strong	European	monocyte count	False	1
+Hematological measurement	monocyte percentage of leukocytes	PGS000103	22843	R2	0.21	strong	European	monocyte percentage of leukocytes	False	1
+Hematological measurement	neutrophil count	PGS005191	9499020	R2	0.126	strong	European	neutrophil count	False	1
+Hematological measurement	neutrophil percentage of leukocytes	PGS000106	22049	R2	0.102	strong	European	neutrophil percentage of leukocytes	False	1
+Hematological measurement	platelet component distribution width	PGS000108	25995	R2	0.08	moderate	European	platelet component distribution width	False	1
+Hematological measurement	platelet count	PGS000109	26683	R2	0.289	strong	European	platelet count	False	1
+Hematological measurement	platelet crit	PGS000107	30459	R2	0.239	strong	European	platelet crit	False	1
+Immune system disorder	allergic disease	PGS000800	133	AUC	0.675	moderate	European	allergic disease	True	2
+Immune system disorder	atopic eczema	PGS002363	920927	R2	0.0	weak	African unspecified, East Asian, European, South Asian	Eczematoid dermatitis	False	4
+Immune system disorder	autoimmune disease	PGS002359	920927	R2	0.0	weak	African unspecified, East Asian, European, South Asian	autoimmune disease	False	4
+Immune system disorder	Graves disease	PGS005265	1085173	AUC	0.634	weak	African American or Afro-Caribbean, Hispanic or Latin American, European	Graves disease	False	1
+Immune system disorder	Hashimoto thyroiditis	PGS005271	1085156	AUC	0.622	weak	African American or Afro-Caribbean, Hispanic or Latin American, European	Hashimoto thyroiditis	False	1
+Immune system disorder	multiple sclerosis	PGS002726	476399	AUC	0.765	strong	European	multiple sclerosis	False	2
+Immune system disorder	psoriatic arthritis	PGS000198	31	AUC	0.62	weak	European, European, African unspecified, Asian unspecified, NR	psoriatic arthritis	False	3
+Immune system disorder	rheumatoid arthritis	PGS004873	551074	AUC	0.652	moderate	European	rheumatoid arthritis	False	6
+Inflammatory measurement	C-reactive protein measurement	PGS000675	17378	R2	0.065	moderate	European	C-reactive protein measurement	False	1
+Lipid or lipoprotein measurement	amount of vitamin D	PGS000702	8012	R2	0.019	weak	European	amount of vitamin D	False	1
+Lipid or lipoprotein measurement	high density lipoprotein cholesterol measurement	PGS004156	1138452	R2	0.121	strong	European, South Asian	high density lipoprotein cholesterol measurement	False	3
+Lipid or lipoprotein measurement	lipoprotein A measurement	PGS000667	43	AUC	0.611	weak	European	lipoprotein A measurement	False	1
+Lipid or lipoprotein measurement	testosterone measurement	PGS000696	8223	R2	0.011	weak	European	testosterone measurement	False	1
+Lipid or lipoprotein measurement	total cholesterol measurement	PGS000658	229	R2	0.035	moderate	East Asian	total cholesterol measurement	False	3
+Lipid or lipoprotein measurement	triglyceride measurement	PGS000699	16003	R2	0.075	moderate	European	triglyceride measurement	False	2
+Metabolic disorder	gout	PGS004160	976174	AUC	0.645	weak	European, South Asian	gout	False	4
+Neurological disorder	age-related macular degeneration	PGS004606	1000946	AUC	0.655	moderate	European	age-related macular degeneration	True	1
+Neurological disorder	Alzheimer disease	PGS004590	363	AUC	0.68	moderate	European, Native American, African unspecified	Alzheimer disease	True	1
+Neurological disorder	autism spectrum disorder	PGS002790	916713	R2	0.001	weak	European	autism spectrum disorder	False	62
+Neurological disorder	bipolar disorder	PGS002786	948996	R2	0.0	weak	European	bipolar disorder	False	76
+Neurological disorder	dementia	PGS005170	1320229	AUC	0.563	weak	European	dementia	True	1
+Neurological disorder	epilepsy	PGS004881	605432	AUC	0.527	weak	European	epilepsy	False	6
+Neurological disorder	fibromyalgia	PGS012561	1113197	AUC	0.59	weak	European	fibromyalgia	False	1
+Neurological disorder	insomnia	PGS019928	1069748	R2	0.007	weak	European, European, African American or Afro-Caribbean, Hispanic or Latin American, East Asian, Hispanic or Latin American	insomnia	False	1
+Neurological disorder	major depressive disorder	PGS004885	801544	AUC	0.564	weak	European	major depressive disorder	False	6
+Neurological disorder	Parkinson disease	PGS000903	1805	AUC	0.617	weak	European	Parkinson disease	True	2
+Neurological disorder	schizophrenia	PGS002785	964422	R2	0.001	weak	European	schizophrenia	False	106
+Other disease	asthma	PGS002727	985837	AUC	0.6	weak	African unspecified, East Asian, European, Hispanic or Latin American, South Asian	asthma	False	5
+Other disease	childhood onset asthma	PGS002248	105	AUC	0.61	weak	European	childhood onset asthma	False	2
+Other disease	chronic kidney disease	PGS004158	1135455	AUC	0.551	weak	European, South Asian	chronic kidney disease	False	4
+Other disease	chronic obstructive pulmonary disease	PGS001783	884139	AUC	0.74	moderate	European	chronic obstructive pulmonary disease	True	1
+Other disease	glaucoma	PGS000137	2673	AUC	0.665	moderate	European, South Asian	glaucoma	False	4
+Other disease	hearing loss disorder	PGS018414	2370365	R2	0.023	weak	African American or Afro-Caribbean, European, Hispanic or Latin American	hearing loss disorder	False	1
+Other disease	hypothyroidism	PGS005268	1085173	AUC	0.639	weak	African American or Afro-Caribbean, Hispanic or Latin American, European	hypothyroidism	False	1
+Other disease	idiopathic pulmonary fibrosis	PGS001791	910439	AUC	0.758	strong	European	idiopathic pulmonary fibrosis	True	1
+Other disease	juvenile idiopathic arthritis	PGS000324	138	AUC	0.724	moderate	European	enthesitis-related juvenile idiopathic arthritis	False	2
+Other disease	kidney failure	PGS000708	183272	AUC	0.534	weak	European	kidney failure	True	5
+Other disease	osteoarthritis, hip	PGS004882	773587	AUC	0.582	weak	European	osteoarthritis, hip	False	6
+Other disease	osteoarthritis, knee	PGS004883	952133	AUC	0.574	weak	European	osteoarthritis, knee	False	6
+Other disease	pelvic organ prolapse	PGS002288	3242959	AUC	0.576	weak	European	pelvic organ prolapse	False	1
+Other disease	sleep apnea syndrome	PGS003857	18	AUC	0.715	moderate	African unspecified, Asian unspecified, European, Hispanic or Latin American, Not reported	obstructive sleep apnea syndrome	True	2
+Other measurement	age at initiation of smoking	PGS003364	1055960	R2	0.014	weak	European	age at initiation of smoking	False	1
+Other measurement	blood glucose amount	PGS000684	3313	R2	0.018	weak	European	glucose measurement	False	2
+Other measurement	blood protein amount	PGS000253	552132	R2	0.281	strong	European	blood protein amount	False	1
+Other measurement	body height	PGS002368	920927	R2	0.039	moderate	African unspecified, East Asian, European, South Asian	body height	False	4
+Other measurement	calcium measurement	PGS000676	12334	R2	0.041	moderate	European	calcium measurement	False	1
+Other measurement	cigarettes per day measurement	PGS003368	1055811	R2	0.045	moderate	European	cigarettes per day measurement	False	1
+Other measurement	cystatin C measurement	PGS000680	24487	R2	0.065	moderate	European	cystatin C measurement	False	1
+Other measurement	erythrocyte volume	PGS000101	25001	R2	0.228	strong	European	erythrocyte volume	False	1
+Other measurement	FEV/FVC ratio	PGS000210	279	R2	0.023	weak	African American or Afro-Caribbean, European	FEV/FVC ratio	False	16
+Other measurement	forced expiratory volume	PGS001800	1713430	AUC	0.687	moderate	African American or Afro-Caribbean, European	forced expiratory volume	True	2
+Other measurement	glomerular filtration rate	PGS004159	1141659	R2	0.054	moderate	European, South Asian	glomerular filtration rate	False	2
+Other measurement	intraocular pressure measurement	PGS000124	103	AUC	0.65	moderate	European	intraocular pressure measurement	True	1
+Other measurement	leukocyte quantity	PGS000113	28383	R2	0.151	strong	European	leukocyte quantity	False	1
+Other measurement	liver fat measurement	PGS000865	4	AUC	0.66	moderate	European	liver fat measurement	True	4
+Other measurement	nicotine metabolite ratio	PGS004922	12	R2	0.343	strong	African unspecified	nicotine metabolite ratio	False	1
+Other measurement	phosphate measurement	PGS000692	12448	R2	0.062	moderate	European	phosphate measurement	False	1
+Other measurement	platelet volume	PGS000104	25745	R2	0.371	strong	European	platelet volume	False	1
+Other measurement	prostate specific antigen amount	PGS005101	1070230	R2	0.135	strong	African unspecified, Asian unspecified, European, Hispanic or Latin American, Other	prostate specific antigen amount	False	7
+Other measurement	QRS duration	PGS000736	26	R2	0.021	weak	European	QRS duration	False	2
+Other measurement	refractive error measurement	PGS003860	767867	R2	0.118	strong	European, Not reported	refractive error measurement	False	4
+Other measurement	reticulocyte count	PGS000112	25939	R2	0.205	strong	European	reticulocyte count	False	1
+Other measurement	serum creatinine amount	PGS000678	21027	R2	0.058	moderate	European	serum creatinine amount	False	1
+Other measurement	sex hormone-binding globulin measurement	PGS000694	19328	R2	0.036	moderate	European	sex hormone-binding globulin measurement	False	1
+Other measurement	sleep duration trait	PGS019924	1116211	R2	0.16	strong	African American or Afro-Caribbean, European, European, European, African American or Afro-Caribbean, Hispanic or Latin American, East Asian, Hispanic or Latin American	short sleep	False	1
+Other measurement	Thyroid preparation use measurement	PGS000821	872391	AUC	0.65	weak	European, European, African unspecified, Asian unspecified, Hispanic or Latin American, NR	Thyroid preparation use measurement	True	2
+Other measurement	urate measurement	PGS004161	1005478	R2	0.077	moderate	European	urate measurement	False	1
+Other measurement	urinary albumin to creatinine ratio	PGS000690	111	R2	0.0	weak	European	urinary microalbumin measurement	False	1
+Other measurement	urinary metabolite measurement	PGS000695	5833	R2	0.003	weak	European	urinary metabolite measurement	False	1
+Other measurement	urine potassium amount	PGS000693	2423	R2	0.004	weak	European	urine potassium amount	False	1
+Other trait	appendectomy	PGS001786	899660	AUC	0.574	weak	European	appendectomy	True	1
+Other trait	Back pain	PGS004926	1090574	AUC	0.58	weak	European	Back pain	True	1
+Other trait	cleft lip	PGS002266	29	AUC	0.66	moderate	European	cleft lip	False	1
+Other trait	Nasal polyposis	PGS002060	553242	AUC	0.561	weak	East Asian	Nasal polyposis	False	2
+Other trait	ototoxicity	PGS018415	138670	AUC	0.732	moderate	Not reported	ototoxicity	True	1
