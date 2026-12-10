@@ -1,115 +1,94 @@
-import { useRef, type KeyboardEvent } from "react";
-import { Globe2, HeartPulse, Pill, Sparkles } from "lucide-react";
+import { FolderOpen, Loader2 } from "lucide-react";
 
 import { formatInteger } from "@/lib/format";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import type { DnaState } from "@/lib/use-dna";
-import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
-import { Page } from "@/components/layout/page";
+import { Page, SplitPage } from "@/components/layout/page";
 import { Steps } from "@/components/clone/steps";
-import { Section } from "@/components/ui/section";
-import { Text } from "@/components/ui/typography";
+import { Button } from "@/components/ui/button";
 import { DnaInstallCard } from "@/pages/dna/install-card";
 import { FilesSection } from "@/pages/dna/files-section";
-import { OverviewTab } from "@/pages/dna/overview-tab";
-import { HealthTab } from "@/pages/dna/health-tab";
-import { TraitsTab } from "@/pages/dna/traits-tab";
-import { DrugsTab } from "@/pages/dna/drugs-tab";
-import { diseaseScores, readMarkers, traitScores, useResults, type Results } from "@/pages/dna/use-results";
+import { isTopic, TopicNav, type TopicKey } from "@/pages/dna/nav";
+import { AncestryTopic, LineagesTopic, SummaryTopic } from "@/pages/dna/topics-identity";
+import { FindingsTopic, RisksTopic, VariantsTopic } from "@/pages/dna/topics-health";
+import { DrugsTopic, TraitsTopic } from "@/pages/dna/topics-more";
+import { useResults } from "@/pages/dna/use-results";
 
-type Tab = "overview" | "health" | "traits" | "drugs";
-const TABS: Tab[] = ["overview", "health", "traits", "drugs"];
-const ICONS = { overview: Globe2, health: HeartPulse, traits: Sparkles, drugs: Pill } as const;
-const isTab = (v: unknown): v is Tab => TABS.includes(v as Tab);
-
-function counts(r: Results): Record<Tab, number | null> {
-  const d = r.drugs.value;
-  return {
-    overview: null,
-    health: (r.clinvar.value?.length ?? 0) + diseaseScores(r).length + (r.notable.value?.length ?? 0),
-    traits: traitScores(r).length + readMarkers(r).length,
-    drugs: d ? d.genes.length + d.guidance.filter((g) => g.recommendation).length + d.annotations.length : 0,
-  };
-}
-
-function TabBar({ tab, onChange, results }: { tab: Tab; onChange: (tab: Tab) => void; results: Results }) {
-  const refs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
-  const n = counts(results);
-  function onKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const next = e.key === "ArrowRight" ? (index + 1) % TABS.length : e.key === "ArrowLeft" ? (index + TABS.length - 1) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : null;
-    if (next === null) return;
-    e.preventDefault();
-    onChange(TABS[next]);
-    refs.current[TABS[next]]?.focus();
-  }
+function Strip({ dna, onFiles }: { dna: DnaState; onFiles: () => void }) {
+  const best = dna.files.find((f) => f.id === dna.best);
+  const running = dna.files.find((f) => f.status === "running" || dna.progress[f.id]?.status === "running");
+  const event = running ? dna.progress[running.id] : undefined;
   return (
-    <div role="tablist" aria-label={t.dna.results} className="flex min-w-0 gap-x-7 overflow-x-auto border-b border-border/60 scrollbar-none">
-      {TABS.map((key, i) => {
-        const active = key === tab;
-        const Icon = ICONS[key];
-        return (
-          <button
-            key={key}
-            ref={(el) => {
-              refs.current[key] = el;
-            }}
-            role="tab"
-            id={`dna-tab-${key}`}
-            aria-selected={active}
-            aria-controls="dna-panel"
-            tabIndex={active ? 0 : -1}
-            type="button"
-            onClick={() => onChange(key)}
-            onKeyDown={(e) => onKey(e, i)}
-            className={cn(
-              "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-              active ? "border-brand-violet font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Icon className={cn("size-4", active ? "text-brand-lavender" : "text-muted-foreground")} />
-            {t.dna.tabs[key]}
-            {n[key] !== null && (
-              <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] tabular-nums", active ? "bg-brand-violet/15 text-brand-lavender" : "bg-accent text-muted-foreground")}>{formatInteger(n[key] ?? 0)}</span>
-            )}
-          </button>
-        );
-      })}
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-background/40 px-4 py-2.5 ring-1 ring-inset ring-border/70">
+      {running ? (
+        <span className="flex min-w-0 flex-1 items-center gap-2.5 text-[13px] text-foreground">
+          <Loader2 className="size-4 shrink-0 animate-spin text-brand-cyan" />
+          <span className="truncate">{t.dna.strip.analysing(running.name)}</span>
+          {event?.part && event.parts ? <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{t.dna.files.steps.chromosome(formatInteger(event.part), formatInteger(event.parts))}</span> : null}
+          <span className="h-1.5 w-28 shrink-0 overflow-hidden rounded-full bg-foreground/[0.08]">
+            <span className="block h-full rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan transition-[width] duration-700" style={{ width: `${Math.round((event?.progress ?? 0) * 100)}%` }} />
+          </span>
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
+          {best ? t.dna.strip.source(best.name, best.kind ? t.dna.files.kinds[best.kind] : "") : null} · {t.dna.strip.files(dna.files.length)}
+        </span>
+      )}
+      <Button variant="outline" size="sm" onClick={onFiles}>
+        <FolderOpen /> {t.dna.strip.manage}
+      </Button>
     </div>
   );
 }
 
 export function DnaPage({ profileId, dna }: { profileId: string; dna: DnaState }) {
-  const [tab, setTab] = usePersistentState<Tab>(`blackshard.dna.tab.${profileId}`, "overview", isTab);
+  const [topic, setTopic] = usePersistentState<TopicKey>(`blackshard.dna.topic.${profileId}`, "summary", isTopic);
   const { status, install, files, progress, best, revision } = dna;
   const results = useResults(revision);
   const ready = status?.ready ?? false;
-  const analysed = best !== null;
+  const filesSection = <FilesSection files={files} best={best} progress={progress} started={dna.started} ready={ready} onChanged={dna.refresh} />;
+  const installCard = status && <DnaInstallCard status={status} install={install} />;
+
+  if (best === null) {
+    return (
+      <Page title={t.dna.title} description={t.dna.description}>
+        <Steps
+          label={t.dna.steps.label}
+          items={[
+            { label: t.dna.steps.install, done: status?.dataReady === true && status.runtimeReady },
+            { label: t.dna.steps.add, done: files.length > 0 },
+            { label: t.dna.steps.analyse, done: false },
+          ]}
+        />
+        {installCard}
+        {filesSection}
+      </Page>
+    );
+  }
 
   return (
-    <Page title={t.dna.title} description={t.dna.description}>
-      <Steps
-        label={t.dna.steps.label}
-        items={[
-          { label: t.dna.steps.install, done: status?.dataReady === true && status.runtimeReady },
-          { label: t.dna.steps.add, done: files.length > 0 },
-          { label: t.dna.steps.analyse, done: analysed },
-        ]}
-      />
-      {status && <DnaInstallCard status={status} install={install} />}
-      <FilesSection files={files} best={best} progress={progress} started={dna.started} ready={ready} onChanged={dna.refresh} />
-      <Section title={t.dna.results} description={analysed ? t.dna.resultsDescription : undefined}>
-        {!analysed ? (
-          <Text variant="small">{t.dna.noResults}</Text>
-        ) : (
-          <div className="space-y-8">
-            <TabBar tab={tab} onChange={setTab} results={results} />
-            <div id="dna-panel" role="tabpanel" aria-labelledby={`dna-tab-${tab}`}>
-              {tab === "overview" ? <OverviewTab results={results} /> : tab === "health" ? <HealthTab results={results} /> : tab === "traits" ? <TraitsTab results={results} /> : <DrugsTab results={results} />}
-            </div>
-          </div>
-        )}
-      </Section>
-    </Page>
+    <SplitPage
+      title={t.dna.title}
+      description={t.dna.description}
+      mainKey={topic}
+      banner={
+        <div className="space-y-3">
+          {installCard}
+          <Strip dna={dna} onFiles={() => setTopic("files")} />
+        </div>
+      }
+      aside={<TopicNav topic={topic} onChange={setTopic} results={results} files={files.length} analyzing={dna.analyzing} />}
+    >
+      {topic === "summary" && <SummaryTopic results={results} onOpen={setTopic} />}
+      {topic === "ancestry" && <AncestryTopic results={results} />}
+      {topic === "lineages" && <LineagesTopic results={results} />}
+      {topic === "findings" && <FindingsTopic results={results} />}
+      {topic === "risks" && <RisksTopic results={results} />}
+      {topic === "variants" && <VariantsTopic results={results} />}
+      {topic === "traits" && <TraitsTopic results={results} />}
+      {topic === "drugs" && <DrugsTopic results={results} />}
+      {topic === "files" && <FilesSection files={files} best={best} progress={progress} started={dna.started} ready={ready} bare onChanged={dna.refresh} />}
+    </SplitPage>
   );
 }

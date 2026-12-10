@@ -7,9 +7,8 @@ import { t } from "@/i18n";
 import { Badge } from "@/components/ui/badge";
 import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
-import { capitalize, Empty, Notice, Panel, SourceLine } from "./shared";
+import { capitalize } from "./shared";
 import { Chips, ListFrame, matches, usePage } from "./list-frame";
-import type { Results } from "./use-results";
 
 function alternatives(diplotype: string): string[] {
   return diplotype.split(" OR ").map((d) => d.trim()).filter(Boolean);
@@ -27,7 +26,7 @@ function sourceName(source: string): string {
   return source.replace(/ (Guideline|Label) Annotation$| PGx Association$/, "");
 }
 
-function GeneList({ genes }: { genes: DrugGene[] }) {
+export function GeneList({ genes }: { genes: DrugGene[] }) {
   const [query, setQuery] = useState("");
   const filtered = useMemo(() => genes.filter((g) => matches(query, g.gene, g.diplotype, g.phenotype)).sort((a, b) => a.gene.localeCompare(b.gene)), [genes, query]);
   const paged = usePage(filtered, query);
@@ -66,7 +65,7 @@ function GeneList({ genes }: { genes: DrugGene[] }) {
   );
 }
 
-function GuidanceList({ items }: { items: DrugGuidance[] }) {
+export function GuidanceList({ items }: { items: DrugGuidance[] }) {
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("all");
   const usable = useMemo(() => items.filter((g) => g.recommendation), [items]);
@@ -119,7 +118,7 @@ function GuidanceList({ items }: { items: DrugGuidance[] }) {
 
 type Level = "all" | "1" | "2" | "3";
 
-function AnnotationList({ items }: { items: DrugAnnotation[] }) {
+export function AnnotationList({ items }: { items: DrugAnnotation[] }) {
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState<Level>("all");
   const [category, setCategory] = useState("all");
@@ -178,30 +177,5 @@ function AnnotationList({ items }: { items: DrugAnnotation[] }) {
         </li>
       ))}
     </ListFrame>
-  );
-}
-
-export function DrugsTab({ results }: { results: Results }) {
-  const { drugs } = results;
-  const value = drugs.value;
-  return (
-    <div className="space-y-10">
-      <Notice>{t.dna.drugs.disclaimer}</Notice>
-      {drugs.loading ? null : !value ? (
-        <Empty />
-      ) : (
-        <>
-          <Panel title={t.dna.drugs.genes} description={t.dna.drugs.genesDescription} aside={<SourceLine source={drugs.source} />}>
-            <GeneList genes={value.genes} />
-          </Panel>
-          <Panel title={t.dna.drugs.guidance} description={t.dna.drugs.guidanceDescription}>
-            <GuidanceList items={value.guidance} />
-          </Panel>
-          <Panel title={t.dna.drugs.annotations} description={t.dna.drugs.annotationsDescription}>
-            <AnnotationList items={value.annotations} />
-          </Panel>
-        </>
-      )}
-    </div>
   );
 }

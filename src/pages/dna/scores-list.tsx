@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 import { SearchField } from "@/components/ui/search-field";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
-import { BandMeter, capitalize, StrengthMark } from "./shared";
+import { BandMeter, StrengthMark, traitName } from "./shared";
 import { Chips, ListFrame, matches, usePage } from "./list-frame";
 
 const ORDER: Record<Strength, number> = { strong: 0, moderate: 1, weak: 2 };
@@ -19,11 +19,11 @@ export function ScoresList({ scores }: { scores: PolygenicScore[] }) {
   const [strength, setStrength] = useState<StrengthFilter>("all");
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState<Sort>("strength");
-  const searched = useMemo(() => scores.filter((s) => matches(query, s.trait, t.dna.categories[s.category], s.pgs_id)), [scores, query]);
+  const searched = useMemo(() => scores.filter((s) => matches(query, s.trait, traitName(s.trait), t.dna.categories[s.category], s.pgs_id)), [scores, query]);
   const inStrength = useMemo(() => searched.filter((s) => strength === "all" || s.strength === strength), [searched, strength]);
   const filtered = useMemo(() => {
     const list = inStrength.filter((s) => category === "all" || s.category === category);
-    const byName = (a: PolygenicScore, b: PolygenicScore) => a.trait.localeCompare(b.trait);
+    const byName = (a: PolygenicScore, b: PolygenicScore) => traitName(a.trait).localeCompare(traitName(b.trait));
     if (sort === "name") return list.sort(byName);
     if (sort === "extreme") return list.sort((a, b) => EXTREMITY[a.band] - EXTREMITY[b.band] || ORDER[a.strength] - ORDER[b.strength] || byName(a, b));
     return list.sort((a, b) => ORDER[a.strength] - ORDER[b.strength] || EXTREMITY[a.band] - EXTREMITY[b.band] || byName(a, b));
@@ -84,7 +84,7 @@ export function ScoresList({ scores }: { scores: PolygenicScore[] }) {
         <li key={s.pgs_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 px-4 py-3 transition-colors hover:bg-accent/30 sm:grid-cols-[minmax(0,1fr)_auto_8.5rem]">
           <div className="min-w-0">
             <p className="truncate text-[14px] font-medium text-foreground" title={s.trait}>
-              {capitalize(s.trait)}
+              {traitName(s.trait)}
             </p>
             <p className="truncate text-[12px] text-muted-foreground">{[t.dna.categories[s.category] ?? s.category, s.pgs_id].join(" · ")}</p>
           </div>

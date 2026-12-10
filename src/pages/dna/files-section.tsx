@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import { Dna, FileUp, Loader2, RefreshCw, Trash2, Upload } from "lucide-react";
 
 import { api, toBackendError, type DnaAnalysisEvent, type DnaFile } from "@/lib/api";
@@ -6,6 +6,7 @@ import { formatBytes, formatDateTime, formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { AnalysisSteps } from "./analysis-steps";
+import { TopicHeader } from "./topic";
 import { ConfirmDeleteDialog } from "@/components/clone/confirm-delete-dialog";
 import { ConsentCheck } from "@/components/clone/consent-check";
 import { PhotoGuide } from "@/components/face-photo-checks";
@@ -32,6 +33,22 @@ async function uploadFile(file: File, onProgress: (sent: number) => void): Promi
   }
 }
 
+function Wrapper({ bare, title, description, children }: { bare?: boolean; title: string; description: string; children: ReactNode }) {
+  if (!bare) {
+    return (
+      <Section title={title} description={description}>
+        {children}
+      </Section>
+    );
+  }
+  return (
+    <div className="space-y-8">
+      <TopicHeader title={title} lead={description} />
+      {children}
+    </div>
+  );
+}
+
 function statusTone(status: DnaFile["status"]): "success" | "violet" | "outline" | "destructive" {
   return status === "done" ? "success" : status === "running" ? "violet" : status === "failed" ? "destructive" : "outline";
 }
@@ -42,10 +59,11 @@ interface Props {
   progress: Record<string, DnaAnalysisEvent>;
   started: Record<string, number>;
   ready: boolean;
+  bare?: boolean;
   onChanged: () => void;
 }
 
-export function FilesSection({ files, best, progress, started, ready, onChanged }: Props) {
+export function FilesSection({ files, best, progress, started, ready, bare, onChanged }: Props) {
   const F = t.dna.files;
   const [consent, setConsent] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -135,7 +153,7 @@ export function FilesSection({ files, best, progress, started, ready, onChanged 
   );
 
   return (
-    <Section title={F.title} description={F.description}>
+    <Wrapper bare={bare} title={F.title} description={F.description}>
       <div className="space-y-6">
         <div className="space-y-3 rounded-2xl bg-brand-violet/[0.05] p-5 ring-1 ring-inset ring-brand-violet/25">
           <Text variant="label">{F.guide.title}</Text>
@@ -256,6 +274,6 @@ export function FilesSection({ files, best, progress, started, ready, onChanged 
           if (target) void act(target.id, () => api.dnaDelete(target.id));
         }}
       />
-    </Section>
+    </Wrapper>
   );
 }

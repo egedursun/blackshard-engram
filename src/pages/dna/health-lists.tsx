@@ -9,14 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { SearchField } from "@/components/ui/search-field";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
-import { capitalize, Empty, Notice, Panel, SourceLine } from "./shared";
+import { traitName } from "./shared";
 import { ListFrame, matches, usePage } from "./list-frame";
-import { ScoresList } from "./scores-list";
-import { diseaseScores, type Results } from "./use-results";
 
 type ClinvarFilter = "all" | "carrier" | "caution";
 
-function ClinvarList({ findings }: { findings: ClinvarFinding[] }) {
+export function ClinvarList({ findings }: { findings: ClinvarFinding[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ClinvarFilter>("all");
   const searched = useMemo(() => findings.filter((f) => matches(query, f.gene, f.variant, ...f.conditions)), [findings, query]);
@@ -100,14 +98,14 @@ function ClinvarList({ findings }: { findings: ClinvarFinding[] }) {
 const NOTABLE_SORTS = ["copies", "odds", "name"] as const;
 type NotableSort = (typeof NOTABLE_SORTS)[number];
 
-function NotableList({ variants }: { variants: NotableVariant[] }) {
+export function NotableList({ variants }: { variants: NotableVariant[] }) {
   const [query, setQuery] = useState("");
   const [strength, setStrength] = useState<"all" | "strong" | "moderate">("all");
   const [sort, setSort] = useState<NotableSort>("copies");
-  const searched = useMemo(() => variants.filter((v) => matches(query, v.trait, v.gene, v.variant)), [variants, query]);
+  const searched = useMemo(() => variants.filter((v) => matches(query, v.trait, traitName(v.trait), v.gene, v.variant)), [variants, query]);
   const filtered = useMemo(() => {
     const list = searched.filter((v) => strength === "all" || v.strength === strength);
-    if (sort === "name") return list.sort((a, b) => a.trait.localeCompare(b.trait));
+    if (sort === "name") return list.sort((a, b) => traitName(a.trait).localeCompare(traitName(b.trait)));
     if (sort === "odds") return list.sort((a, b) => b.odds_ratio - a.odds_ratio);
     return list.sort((a, b) => b.copies - a.copies || b.odds_ratio - a.odds_ratio);
   }, [searched, strength, sort]);
@@ -152,7 +150,7 @@ function NotableList({ variants }: { variants: NotableVariant[] }) {
         <li key={`${v.variant}-${v.trait}-${v.study}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6 px-4 py-3 transition-colors hover:bg-accent/30">
           <div className="min-w-0">
             <p className="truncate text-[14px] font-medium text-foreground" title={v.trait}>
-              {capitalize(v.trait)}
+              {traitName(v.trait)}
             </p>
             <p className="truncate text-[12px] text-muted-foreground">{[v.gene || null, v.variant, `${v.genotype} · ${t.dna.health.copies(v.copies)}`].filter(Boolean).join(" · ")}</p>
           </div>
@@ -163,24 +161,5 @@ function NotableList({ variants }: { variants: NotableVariant[] }) {
         </li>
       ))}
     </ListFrame>
-  );
-}
-
-export function HealthTab({ results }: { results: Results }) {
-  const { clinvar, notable, scores } = results;
-  const diseases = useMemo(() => diseaseScores(results), [results]);
-  return (
-    <div className="space-y-10">
-      <Notice>{t.dna.health.disclaimer}</Notice>
-      <Panel title={t.dna.health.clinvar} description={t.dna.health.clinvarDescription} aside={<SourceLine source={clinvar.source} />}>
-        {clinvar.loading ? null : (clinvar.value ?? []).length === 0 ? <Empty /> : <ClinvarList findings={clinvar.value ?? []} />}
-      </Panel>
-      <Panel title={t.dna.health.scores} description={t.dna.health.scoresDescription} aside={<SourceLine source={scores.source} />}>
-        {!scores.loading && (diseases.length === 0 ? <Empty /> : <ScoresList scores={diseases} />)}
-      </Panel>
-      <Panel title={t.dna.health.notable} description={t.dna.health.notableDescription} aside={<SourceLine source={notable.source} />}>
-        {!notable.loading && ((notable.value ?? []).length === 0 ? <Empty /> : <NotableList variants={notable.value ?? []} />)}
-      </Panel>
-    </div>
   );
 }

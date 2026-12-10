@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 
 import { api, toBackendError, type Band, type DnaFile, type DnaSectionName, type Strength } from "@/lib/api";
 import { formatDecimal } from "@/lib/format";
@@ -27,6 +27,18 @@ export function useSection<T>(section: DnaSectionName, revision: number): Loaded
     };
   }, [section, revision]);
   return state;
+}
+
+export function traitName(trait: string): string {
+  return t.dna.traitNames[trait] ?? capitalize(trait);
+}
+
+export function markerLabel(label: string): string {
+  return t.dna.markerLabels[label] ?? label;
+}
+
+export function markerText(text: string | null | undefined): string | null {
+  return text ? (t.dna.markerTexts[text] ?? text) : null;
 }
 
 export function capitalize(text: string): string {
@@ -98,32 +110,9 @@ export function StrengthMark({ strength }: { strength: Strength }) {
   );
 }
 
-export function SourceLine({ source }: { source: DnaFile | null }) {
-  if (!source) return null;
-  return <Text variant="caption">{t.dna.source(source.name)}</Text>;
-}
 
-export function Panel({ title, description, aside, children, className }: { title: string; description?: string; aside?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <section className={cn("min-w-0 space-y-4", className)}>
-      <header className="flex items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <Text as="h3" variant="h3">
-            {title}
-          </Text>
-          {description && <Text variant="small">{description}</Text>}
-        </div>
-        {aside && <div className="shrink-0">{aside}</div>}
-      </header>
-      {children}
-    </section>
-  );
-}
 
 export function Empty() {
   return <Text variant="small">{t.dna.none}</Text>;
 }
 
-export function Notice({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl bg-warning/[0.07] px-4 py-3 text-[13px] leading-5 text-foreground/85 ring-1 ring-inset ring-warning/25">{children}</p>;
-}
