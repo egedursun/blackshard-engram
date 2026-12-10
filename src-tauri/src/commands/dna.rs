@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, State};
+use tauri::{ipc::Request, AppHandle, State};
 
-use super::common::{blocking, Busy};
+use super::common::{blocking, header, raw_body, Busy};
 use crate::dna::{self, store};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -84,7 +84,8 @@ pub async fn dna_add(app: AppHandle, state: State<'_, AppState>, paths: Vec<Stri
                 errors.push(crate::t!("core.dna.unreadable_source", name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
                 continue;
             }
-            match store::add(&data_c, &path) {
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            match store::add(&data_c, &path, &name) {
                 Ok(row) => added.push(row),
                 Err(e) => errors.push(e.to_string()),
             }
@@ -96,6 +97,66 @@ pub async fn dna_add(app: AppHandle, state: State<'_, AppState>, paths: Vec<Stri
         store::kick(app, data);
     }
     Ok(result)
+}
+
+fn upload_token(token: &str) -> AppResult<&str> {
+    if token.len() == 32 && token.chars().all(|c| c.is_ascii_hexdigit()) {
+        Ok(token)
+    } else {
+        Err(AppError::Validation(crate::t!("core.dna.upload_lost")))
+    }
+}
+
+#[tauri::command]
+pub async fn dna_upload_begin(state: State<'_, AppState>) -> AppResult<String> {
+    let data = state.active_data()?;
+    blocking(move || {
+        let dir = store::incoming_dir(&data);
+        std::fs::create_dir_all(&dir)?;
+        let token = super::common::new_id();
+        std::fs::File::create(dir.join(&token))?;
+        Ok(token)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn dna_upload_chunk(state: State<'_, AppState>, request: Request<'_>) -> AppResult<()> {
+    let data = state.active_data()?;
+    let token = header(&request, "x-token").ok_or_else(|| AppError::Validation(crate::t!("core.dna.upload_lost")))?;
+    let bytes = raw_body(&request, || crate::t!("core.commands.photo.raw_body"))?;
+    blocking(move || {
+        let path = store::incoming_dir(&data).join(upload_token(&token)?);
+        let mut file = std::fs::OpenOptions::new().append(true).open(&path).map_err(|_| AppError::Validation(crate::t!("core.dna.upload_lost")))?;
+        std::io::Write::write_all(&mut file, &bytes)?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn dna_upload_finish(app: AppHandle, state: State<'_, AppState>, token: String, name: String) -> AppResult<store::FileRow> {
+    let data = state.active_data()?;
+    let data_c = Arc::clone(&data);
+    let row = blocking(move || {
+        let path = store::incoming_dir(&data_c).join(upload_token(&token)?);
+        let result = store::add(&data_c, &path, &name);
+        let _ = std::fs::remove_file(&path);
+        result
+    })
+    .await?;
+    store::kick(app, data);
+    Ok(row)
+}
+
+#[tauri::command]
+pub async fn dna_upload_abort(state: State<'_, AppState>, token: String) -> AppResult<()> {
+    let data = state.active_data()?;
+    blocking(move || {
+        let _ = std::fs::remove_file(store::incoming_dir(&data).join(upload_token(&token)?));
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]

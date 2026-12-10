@@ -11,6 +11,7 @@ import { faceApi } from "./api/face";
 import { generationApi } from "./api/generation";
 import { perceptionApi } from "./api/perception";
 import { bodyApi } from "./api/body";
+import { dnaApi } from "./api/dna";
 import { photoApi } from "./api/photos";
 import { peopleApi } from "./api/people";
 import { mediaApi } from "./api/media";
@@ -35,6 +36,7 @@ export type * from "./api/entries";
 export type * from "./api/experiences";
 export type * from "./api/face";
 export type * from "./api/body";
+export type * from "./api/dna";
 export type * from "./api/photos";
 export type * from "./api/people";
 export type * from "./api/media";
@@ -57,6 +59,7 @@ export const api = {
   ...voiceApi,
   ...faceApi,
   ...bodyApi,
+  ...dnaApi,
   ...generationApi,
   ...perceptionApi,
   ...chatApi,

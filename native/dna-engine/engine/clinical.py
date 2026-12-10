@@ -22,7 +22,7 @@ def info(field):
 
 def conditions(raw):
     seen, out = set(), []
-    for part in raw.replace(",", "|").split("|"):
+    for part in raw.split("|"):
         name = part.replace("_", " ").strip()
         if name and name.lower() not in ("not provided", "not specified") and name.lower() not in seen:
             seen.add(name.lower())

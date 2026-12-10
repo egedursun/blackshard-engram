@@ -16,6 +16,7 @@ const loaders = {
   voice: () => import("@/pages/voice-page").then((m) => ({ default: m.VoicePage })),
   face: () => import("@/pages/face-page").then((m) => ({ default: m.FacePage })),
   body: () => import("@/pages/body-page").then((m) => ({ default: m.BodyPage })),
+  dna: () => import("@/pages/dna-page").then((m) => ({ default: m.DnaPage })),
   people: () => import("@/pages/people-page").then((m) => ({ default: m.PeoplePage })),
 };
 
@@ -31,6 +32,7 @@ export const GalleryPage = lazy(loaders.gallery);
 export const VoicePage = lazy(loaders.voice);
 export const FacePage = lazy(loaders.face);
 export const BodyPage = lazy(loaders.body);
+export const DnaPage = lazy(loaders.dna);
 export const PeoplePage = lazy(loaders.people);
 
 export function preloadPages() {

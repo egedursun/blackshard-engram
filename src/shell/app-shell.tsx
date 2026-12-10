@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Archive, AudioLines, BookHeart, Contact, Images, LayoutDashboard, ListTodo, Loader2, MessageCircleHeart, MessagesSquare, PersonStanding, ScanFace, ScrollText, Waves } from "lucide-react";
+import { Archive, AudioLines, BookHeart, Contact, Dna, Images, LayoutDashboard, ListTodo, Loader2, MessageCircleHeart, MessagesSquare, PersonStanding, ScanFace, ScrollText, Waves } from "lucide-react";
 
 import {
   api,
@@ -30,6 +30,7 @@ import { usePersistentState } from "@/lib/use-persistent-state";
 import { useModelDownload } from "@/lib/use-model-download";
 import { useVisionDownload } from "@/lib/use-vision-download";
 import { useBodyInstall } from "@/lib/use-body-install";
+import { useDna } from "@/lib/use-dna";
 import { useVoiceModelDownload } from "@/lib/use-voice-model";
 import { useFaceInstall } from "@/lib/use-face-install";
 import { ShardMark } from "@/components/icons";
@@ -54,7 +55,7 @@ import { locale, t } from "@/i18n";
 import { writingHeadline } from "@/lib/writings";
 import { memoryLabel } from "@/lib/memory-when";
 import { ErrorBoundary } from "@/shell/error-boundary";
-import { ArchivePage, AutomationPage, BodyPage, ChatPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, PeoplePage, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
+import { ArchivePage, AutomationPage, BodyPage, ChatPage, DnaPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, PeoplePage, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
 import type { PeopleTab } from "@/pages/people-page";
 import { notifyPeopleChanged, onPeopleChanged } from "@/lib/people";
 import { MediaProvider, type MediaStore } from "@/lib/media-context";
@@ -62,17 +63,18 @@ import { openGalleryTab } from "@/pages/gallery/gallery-view";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 
-export type PageKey = "overview" | "chat" | "automation" | "archive" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "account" | "about";
+export type PageKey = "overview" | "chat" | "automation" | "archive" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "about";
 
-const PAGE_KEYS: PageKey[] = ["overview", "chat", "automation", "archive", "questions", "memories", "experiences", "people", "writings", "gallery", "voice", "face", "body", "account", "about"];
+const PAGE_KEYS: PageKey[] = ["overview", "chat", "automation", "archive", "questions", "memories", "experiences", "people", "writings", "gallery", "voice", "face", "body", "dna", "account", "about"];
 const isPageKey = (value: unknown): value is PageKey => PAGE_KEYS.includes(value as PageKey);
 
-type ShellPart = "media" | "people" | "vision" | "body" | "memories" | "anecdotes" | "experiences";
+type ShellPart = "media" | "people" | "vision" | "body" | "dna" | "memories" | "anecdotes" | "experiences";
 const PART_PAGES: Record<ShellPart, PageKey[]> = {
   media: ["overview", "questions", "memories", "people", "writings", "gallery", "experiences"],
   people: ["overview", "people", "memories", "questions", "experiences", "gallery", "writings"],
   vision: ["overview", "gallery"],
   body: ["overview", "body"],
+  dna: ["overview", "dna"],
   memories: ["overview", "memories"],
   anecdotes: ["overview", "people"],
   experiences: ["overview", "experiences", "memories", "people", "writings", "gallery", "questions"],
@@ -99,6 +101,7 @@ const ENGRAM_NAV: NavItem[] = [
   { key: "voice", icon: AudioLines },
   { key: "face", icon: ScanFace },
   { key: "body", icon: PersonStanding },
+  { key: "dna", icon: Dna },
 ];
 
 interface Props {
@@ -162,6 +165,9 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
       },
     );
   }, []);
+
+  const trackDna = useCallback(<T,>(request: Promise<T>) => track("dna", request), [track]);
+  const dna = useDna(trackDna);
 
   const [busy, setBusy] = useState(false);
   const jobs = useCloneJobs();
@@ -461,6 +467,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     if ("memories" in partial) void track("memories", api.listMemories()).then((list) => list && setMemories(list));
     if ("anecdotes" in partial) void track("anecdotes", api.listAnecdotes()).then((list) => list && setAnecdotes(list));
     if ("people" in partial || "media" in partial || "vision" in partial || "body" in partial) void load();
+    if ("dna" in partial) dna.refresh();
   };
 
   const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
@@ -470,9 +477,9 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     const locked = busy && !active;
     const Icon = item.icon;
     const label = t.shell.nav[item.key];
-    const running = (item.key === "voice" && jobs.synthesis !== null) || (item.key === "face" && jobs.face !== null) || (item.key === "body" && jobs.body !== null);
+    const running = (item.key === "voice" && jobs.synthesis !== null) || (item.key === "face" && jobs.face !== null) || (item.key === "body" && jobs.body !== null) || (item.key === "dna" && dna.analyzing);
     const failed = !running && ((item.key === "voice" && jobs.synthesisError !== null) || (item.key === "face" && jobs.faceError !== null) || (item.key === "body" && jobs.bodyError !== null));
-    const hint = running ? (item.key === "voice" ? t.shell.jobs.synthesis : item.key === "face" ? t.shell.jobs.face : t.shell.jobs.body) : failed ? t.shell.jobs.failed : progress !== undefined ? t.shell.engram.filled(percentLabel(progress)) : null;
+    const hint = running ? (item.key === "voice" ? t.shell.jobs.synthesis : item.key === "face" ? t.shell.jobs.face : item.key === "dna" ? t.shell.jobs.dna : t.shell.jobs.body) : failed ? t.shell.jobs.failed : progress !== undefined ? t.shell.engram.filled(percentLabel(progress)) : null;
     return (
       <li key={item.key} className="w-full">
         <button
@@ -771,6 +778,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             onCloneChange={setBodyClone}
           />
         )}
+        {page === "dna" && <DnaPage profileId={profile.id} dna={dna} />}
         {page === "about" && <AboutPage profileId={profile.id} onNavigate={goToGuide} onSeen={markAboutSeen} />}
         {page === "account" && (
           <AccountPage profile={profile} onProfileChange={onProfileChange} onSignedOut={onSignedOut} />

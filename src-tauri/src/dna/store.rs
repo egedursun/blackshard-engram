@@ -73,6 +73,10 @@ pub fn files_dir(data: &UserData) -> PathBuf {
     data.dna_dir.join("files")
 }
 
+pub fn incoming_dir(data: &UserData) -> PathBuf {
+    data.dna_dir.join("incoming")
+}
+
 fn work_dir(data: &UserData, id: &str) -> PathBuf {
     data.dna_dir.join("work").join(id)
 }
@@ -102,8 +106,8 @@ pub fn get(conn: &Connection, id: &str) -> AppResult<Option<FileRow>> {
     Ok(conn.query_row(&format!("SELECT {COLUMNS} FROM dna_files WHERE id = ?1"), [id], row).optional()?)
 }
 
-pub fn add(data: &UserData, source: &std::path::Path) -> AppResult<FileRow> {
-    let name = safe_name(&source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+pub fn add(data: &UserData, source: &std::path::Path, name: &str) -> AppResult<FileRow> {
+    let name = safe_name(name);
     let mut input = fs::File::open(source).map_err(|_| AppError::Validation(crate::t!("core.dna.unreadable_source", name = name)))?;
     let id = crate::commands::common::new_id();
     let dir = files_dir(data).join(&id);
@@ -174,6 +178,11 @@ pub fn reanalyze(conn: &Connection, id: &str) -> AppResult<()> {
         return Err(AppError::Validation(crate::t!("core.dna.cannot_reanalyze")));
     }
     Ok(())
+}
+
+pub fn sweep(data: &UserData) {
+    let _ = fs::remove_dir_all(incoming_dir(data));
+    let _ = fs::remove_dir_all(data.dna_dir.join("work"));
 }
 
 pub fn requeue_stale(conn: &Connection) -> AppResult<()> {

@@ -1072,6 +1072,7 @@
       "unavailable": "Henüz incelenmiş DNA dosyası yok; araçlar bir dosya incelenince görünür."
     },
     "pick_title": "DNA dosyalarını seç",
-    "unreadable_source": "“{name}” okunamadı."
+    "unreadable_source": "“{name}” okunamadı.",
+    "upload_lost": "Yükleme yarıda kaldı; dosyayı yeniden ekle."
   }
 }

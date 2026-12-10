@@ -1072,6 +1072,7 @@
       "unavailable": "No analysed DNA file yet; the tools appear once one is analysed."
     },
     "pick_title": "Choose DNA files",
-    "unreadable_source": "“{name}” could not be read."
+    "unreadable_source": "“{name}” could not be read.",
+    "upload_lost": "The upload was interrupted; add the file again."
   }
 }

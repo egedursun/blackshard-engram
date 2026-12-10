@@ -13,6 +13,7 @@ export const shell = {
     voice: "Ses",
     face: "Yüz",
     body: "Beden",
+    dna: "DNA",
     account: "Hesap",
   },
   engram: {
@@ -29,6 +30,7 @@ export const shell = {
     synthesis: "Konuşma arka planda üretiliyor",
     face: "Yüz klonu arka planda oluşturuluyor",
     body: "Beden klonu arka planda oluşturuluyor",
+    dna: "DNA arka planda inceleniyor",
     failed: "Arka plandaki iş tamamlanamadı; ayrıntılar için sayfayı aç",
   },
   account: "Hesap",

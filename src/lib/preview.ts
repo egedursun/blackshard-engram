@@ -10,6 +10,7 @@ const PHOTO = {
 import { NOT_HANDLED, peoplePreview, peoplePreviewStats } from "./preview-people";
 import { NOT_MEDIA, attachToFirst, mediaCounts, mediaPreview } from "./preview-media";
 import { NOT_ARCHIVE, archivePreview, clearSentPreview } from "./preview-archive";
+import { NOT_DNA, dnaPreview } from "./preview-dna";
 import { APP_VERSION } from "@/lib/version";
 import type { AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
 import { ALL_QUESTIONS } from "@/lib/questions";
@@ -929,6 +930,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     () => previewArtifacts.map((a) => ({ artifact: a.artifact, content: a.versions[a.versions.length - 1]?.content ?? "" })),
   );
   if (archived !== NOT_ARCHIVE) return archived;
+  const dna = await dnaPreview(cmd, args, previewEmit);
+  if (dna !== NOT_DNA) return dna;
   switch (cmd) {
     case "list_profiles":
       return profiles;

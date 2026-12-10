@@ -15,6 +15,7 @@ export const shell: Messages["shell"] = {
     voice: "Voice",
     face: "Face",
     body: "Body",
+    dna: "DNA",
     account: "Account",
   },
   engram: {
@@ -31,6 +32,7 @@ export const shell: Messages["shell"] = {
     synthesis: "Generating speech in the background",
     face: "Creating your face clone in the background",
     body: "Creating your body clone in the background",
+    dna: "Analysing DNA in the background",
     failed: "A background task didn't finish; open the page for details",
   },
   account: "Account",

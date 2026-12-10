@@ -20,6 +20,7 @@ import { archive } from "./archive";
 import { voice } from "./voice";
 import { face } from "./face";
 import { body } from "./body";
+import { dna } from "./dna";
 import { people } from "./people";
 import { attachments } from "./attachments";
 import { about } from "./about";
@@ -46,6 +47,7 @@ export const en: Messages = {
   voice,
   face,
   body,
+  dna,
   people,
   attachments,
   about,

@@ -58,7 +58,7 @@ class Tree:
             return None
         markers = [name for pos, anc, der, name in self.sites[best] if alleles.get(pos) == der]
         path = self.ancestors(best)
-        return {"haplogroup": best, "depth": self.depth[best], "derived_on_path": sum(score.get(p, (0, 0))[0] for p in path), "ancestral_on_path": sum(score.get(p, (0, 0))[1] for p in path), "defining_markers_seen": markers[:20], "lineage": [p for p in reversed(path) if p != "ROOT"]}
+        return {"haplogroup": best, "depth": self.depth[best], "derived_on_path": sum(score.get(p, (0, 0))[0] for p in path), "ancestral_on_path": sum(score.get(p, (0, 0))[1] for p in path), "defining_markers_seen": markers[:20], "lineage": [p for p in reversed(path) if p and p != "ROOT"]}
 
 
 def reference(fasta):

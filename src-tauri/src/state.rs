@@ -258,6 +258,7 @@ impl Inner {
                 let _ = crate::perception::store::sweep(&data, &conn, scope);
             }
         }
+        crate::dna::store::sweep(&data);
         if let Ok(conn) = data.conn() {
             let _ = crate::dna::store::requeue_stale(&conn);
         }
