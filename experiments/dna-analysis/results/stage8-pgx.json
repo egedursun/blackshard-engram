@@ -1,0 +1,53 @@
+{
+  "annotations": 4878,
+  "by_level": {
+    "1A": 311,
+    "1B": 17,
+    "2A": 43,
+    "2B": 25,
+    "3": 4482
+  },
+  "genes": 1075,
+  "drugs": 852,
+  "snp_annotations_with_genotypes": 2741,
+  "chips": {
+    "a-23andme-v5": {
+      "typed": 1423,
+      "strand": {
+        "same strand": 1421,
+        "allele not in annotation": 2
+      },
+      "vs_genome_variant_sites": {
+        "agree": 711
+      }
+    },
+    "a-ancestrydna": {
+      "typed": 1338,
+      "strand": {
+        "same strand": 1337,
+        "allele not in annotation": 1
+      },
+      "vs_genome_variant_sites": {
+        "agree": 662,
+        "differ": 13
+      }
+    },
+    "b-23andme-v5": {
+      "typed": 1425,
+      "strand": {
+        "same strand": 1423,
+        "allele not in annotation": 2
+      },
+      "vs_genome_variant_sites": {}
+    },
+    "c-23andme-v3": {
+      "typed": 1510,
+      "strand": {
+        "same strand": 1506,
+        "opposite strand": 2,
+        "allele not in annotation": 2
+      },
+      "vs_genome_variant_sites": {}
+    }
+  }
+}
