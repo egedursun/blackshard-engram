@@ -1,0 +1,23 @@
+{
+ "prepare_seconds": 22.4,
+ "flare_vcf_seconds": 92.3,
+ "shares_vcf": {
+  "Southern_Europe": 0.594,
+  "Northwestern_Europe": 0.243,
+  "Anatolia_and_Caucasus": 0.046,
+  "North_Africa": 0.032,
+  "Eastern_Europe": 0.031,
+  "Arabia": 0.024,
+  "Iran": 0.012
+ },
+ "flare_bref3_seconds": 69.9,
+ "shares_bref3": {
+  "Southern_Europe": 0.594,
+  "Northwestern_Europe": 0.243,
+  "Anatolia_and_Caucasus": 0.046,
+  "North_Africa": 0.032,
+  "Eastern_Europe": 0.031,
+  "Arabia": 0.024,
+  "Iran": 0.012
+ }
+}
