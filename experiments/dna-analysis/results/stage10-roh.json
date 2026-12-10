@@ -1,0 +1,772 @@
+{
+ "summary": {
+  "people": 84,
+  "sites": 579720,
+  "chip_sites": {
+   "23andMe v5": 51526,
+   "AncestryDNA": 128689
+  },
+  "23andMe v5_correlation": 0.916,
+  "23andMe v5_mean_ratio": 0.672,
+  "AncestryDNA_correlation": 0.975,
+  "AncestryDNA_mean_ratio": 0.929
+ },
+ "people": [
+  {
+   "sample_group": "Brahui",
+   "all_sites_mb": 59.5,
+   "all_sites_long": 3,
+   "23andMe v5_mb": 12.4,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 20.6,
+   "AncestryDNA_long": 2
+  },
+  {
+   "sample_group": "Brahui",
+   "all_sites_mb": 263.3,
+   "all_sites_long": 22,
+   "23andMe v5_mb": 228.2,
+   "23andMe v5_long": 13,
+   "AncestryDNA_mb": 263.7,
+   "AncestryDNA_long": 18
+  },
+  {
+   "sample_group": "Brahui",
+   "all_sites_mb": 21.8,
+   "all_sites_long": 3,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 16.1,
+   "AncestryDNA_long": 2
+  },
+  {
+   "sample_group": "Brahui",
+   "all_sites_mb": 9.1,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 9.1,
+   "AncestryDNA_long": 1
+  },
+  {
+   "sample_group": "Brahui",
+   "all_sites_mb": 14.9,
+   "all_sites_long": 2,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 14.6,
+   "AncestryDNA_long": 2
+  },
+  {
+   "sample_group": "Brahui",
+   "all_sites_mb": 106.2,
+   "all_sites_long": 8,
+   "23andMe v5_mb": 100.0,
+   "23andMe v5_long": 7,
+   "AncestryDNA_mb": 108.0,
+   "AncestryDNA_long": 6
+  },
+  {
+   "sample_group": "Balochi",
+   "all_sites_mb": 334.5,
+   "all_sites_long": 25,
+   "23andMe v5_mb": 315.2,
+   "23andMe v5_long": 12,
+   "AncestryDNA_mb": 348.3,
+   "AncestryDNA_long": 13
+  },
+  {
+   "sample_group": "Balochi",
+   "all_sites_mb": 76.2,
+   "all_sites_long": 8,
+   "23andMe v5_mb": 8.7,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 67.3,
+   "AncestryDNA_long": 8
+  },
+  {
+   "sample_group": "Balochi",
+   "all_sites_mb": 3.4,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 3.4,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Balochi",
+   "all_sites_mb": 108.7,
+   "all_sites_long": 7,
+   "23andMe v5_mb": 86.3,
+   "23andMe v5_long": 3,
+   "AncestryDNA_mb": 95.0,
+   "AncestryDNA_long": 4
+  },
+  {
+   "sample_group": "Balochi",
+   "all_sites_mb": 9.3,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 10.7,
+   "AncestryDNA_long": 2
+  },
+  {
+   "sample_group": "Balochi",
+   "all_sites_mb": 195.8,
+   "all_sites_long": 20,
+   "23andMe v5_mb": 229.6,
+   "23andMe v5_long": 14,
+   "AncestryDNA_mb": 218.8,
+   "AncestryDNA_long": 15
+  },
+  {
+   "sample_group": "Makrani",
+   "all_sites_mb": 62.5,
+   "all_sites_long": 5,
+   "23andMe v5_mb": 35.0,
+   "23andMe v5_long": 2,
+   "AncestryDNA_mb": 36.5,
+   "AncestryDNA_long": 2
+  },
+  {
+   "sample_group": "Makrani",
+   "all_sites_mb": 258.7,
+   "all_sites_long": 16,
+   "23andMe v5_mb": 247.8,
+   "23andMe v5_long": 13,
+   "AncestryDNA_mb": 271.2,
+   "AncestryDNA_long": 15
+  },
+  {
+   "sample_group": "Makrani",
+   "all_sites_mb": 182.2,
+   "all_sites_long": 16,
+   "23andMe v5_mb": 150.8,
+   "23andMe v5_long": 11,
+   "AncestryDNA_mb": 204.1,
+   "AncestryDNA_long": 17
+  },
+  {
+   "sample_group": "Makrani",
+   "all_sites_mb": 9.1,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 4.6,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Makrani",
+   "all_sites_mb": 4.9,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Makrani",
+   "all_sites_mb": 94.3,
+   "all_sites_long": 8,
+   "23andMe v5_mb": 76.6,
+   "23andMe v5_long": 5,
+   "AncestryDNA_mb": 97.8,
+   "AncestryDNA_long": 8
+  },
+  {
+   "sample_group": "Sindhi_Pakistan",
+   "all_sites_mb": 17.0,
+   "all_sites_long": 3,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Sindhi_Pakistan",
+   "all_sites_mb": 17.6,
+   "all_sites_long": 2,
+   "23andMe v5_mb": 36.6,
+   "23andMe v5_long": 3,
+   "AncestryDNA_mb": 33.1,
+   "AncestryDNA_long": 3
+  },
+  {
+   "sample_group": "Sindhi_Pakistan",
+   "all_sites_mb": 221.7,
+   "all_sites_long": 20,
+   "23andMe v5_mb": 139.8,
+   "23andMe v5_long": 11,
+   "AncestryDNA_mb": 200.4,
+   "AncestryDNA_long": 17
+  },
+  {
+   "sample_group": "Sindhi_Pakistan",
+   "all_sites_mb": 59.9,
+   "all_sites_long": 4,
+   "23andMe v5_mb": 70.4,
+   "23andMe v5_long": 6,
+   "AncestryDNA_mb": 91.3,
+   "AncestryDNA_long": 8
+  },
+  {
+   "sample_group": "Sindhi_Pakistan",
+   "all_sites_mb": 242.0,
+   "all_sites_long": 20,
+   "23andMe v5_mb": 212.4,
+   "23andMe v5_long": 15,
+   "AncestryDNA_mb": 237.5,
+   "AncestryDNA_long": 17
+  },
+  {
+   "sample_group": "Sindhi_Pakistan",
+   "all_sites_mb": 0.0,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Pathan",
+   "all_sites_mb": 8.1,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Pathan",
+   "all_sites_mb": 19.0,
+   "all_sites_long": 2,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Pathan",
+   "all_sites_mb": 3.3,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Pathan",
+   "all_sites_mb": 5.5,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Pathan",
+   "all_sites_mb": 142.3,
+   "all_sites_long": 13,
+   "23andMe v5_mb": 178.0,
+   "23andMe v5_long": 11,
+   "AncestryDNA_mb": 187.9,
+   "AncestryDNA_long": 14
+  },
+  {
+   "sample_group": "Pathan",
+   "all_sites_mb": 5.3,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Kalash",
+   "all_sites_mb": 46.0,
+   "all_sites_long": 5,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 31.5,
+   "AncestryDNA_long": 3
+  },
+  {
+   "sample_group": "Kalash",
+   "all_sites_mb": 43.9,
+   "all_sites_long": 3,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 15.5,
+   "AncestryDNA_long": 1
+  },
+  {
+   "sample_group": "Kalash",
+   "all_sites_mb": 81.6,
+   "all_sites_long": 5,
+   "23andMe v5_mb": 30.5,
+   "23andMe v5_long": 2,
+   "AncestryDNA_mb": 78.5,
+   "AncestryDNA_long": 4
+  },
+  {
+   "sample_group": "Kalash",
+   "all_sites_mb": 43.7,
+   "all_sites_long": 3,
+   "23andMe v5_mb": 6.7,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 40.6,
+   "AncestryDNA_long": 3
+  },
+  {
+   "sample_group": "Kalash",
+   "all_sites_mb": 77.9,
+   "all_sites_long": 6,
+   "23andMe v5_mb": 34.4,
+   "23andMe v5_long": 3,
+   "AncestryDNA_mb": 81.3,
+   "AncestryDNA_long": 7
+  },
+  {
+   "sample_group": "Kalash",
+   "all_sites_mb": 22.9,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 29.2,
+   "AncestryDNA_long": 3
+  },
+  {
+   "sample_group": "Burusho",
+   "all_sites_mb": 0.0,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Burusho",
+   "all_sites_mb": 10.3,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Burusho",
+   "all_sites_mb": 0.0,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 3.7,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Burusho",
+   "all_sites_mb": 41.0,
+   "all_sites_long": 5,
+   "23andMe v5_mb": 108.3,
+   "23andMe v5_long": 2,
+   "AncestryDNA_mb": 81.2,
+   "AncestryDNA_long": 7
+  },
+  {
+   "sample_group": "Burusho",
+   "all_sites_mb": 12.1,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 9.9,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 21.1,
+   "AncestryDNA_long": 1
+  },
+  {
+   "sample_group": "Burusho",
+   "all_sites_mb": 55.0,
+   "all_sites_long": 3,
+   "23andMe v5_mb": 17.5,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 16.7,
+   "AncestryDNA_long": 1
+  },
+  {
+   "sample_group": "Mbuti",
+   "all_sites_mb": 15.7,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 15.2,
+   "23andMe v5_long": 2,
+   "AncestryDNA_mb": 24.1,
+   "AncestryDNA_long": 2
+  },
+  {
+   "sample_group": "Mbuti",
+   "all_sites_mb": 11.9,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 6.2,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 20.3,
+   "AncestryDNA_long": 3
+  },
+  {
+   "sample_group": "Mbuti",
+   "all_sites_mb": 30.2,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 21.1,
+   "AncestryDNA_long": 2
+  },
+  {
+   "sample_group": "Mbuti",
+   "all_sites_mb": 0.0,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Mbuti",
+   "all_sites_mb": 3.8,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 9.1,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Mbuti",
+   "all_sites_mb": 22.7,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 17.3,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 33.8,
+   "AncestryDNA_long": 3
+  },
+  {
+   "sample_group": "Druze",
+   "all_sites_mb": 37.5,
+   "all_sites_long": 3,
+   "23andMe v5_mb": 32.4,
+   "23andMe v5_long": 2,
+   "AncestryDNA_mb": 46.8,
+   "AncestryDNA_long": 3
+  },
+  {
+   "sample_group": "Druze",
+   "all_sites_mb": 39.4,
+   "all_sites_long": 2,
+   "23andMe v5_mb": 14.2,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 27.1,
+   "AncestryDNA_long": 1
+  },
+  {
+   "sample_group": "Druze",
+   "all_sites_mb": 103.0,
+   "all_sites_long": 6,
+   "23andMe v5_mb": 77.1,
+   "23andMe v5_long": 6,
+   "AncestryDNA_mb": 127.2,
+   "AncestryDNA_long": 8
+  },
+  {
+   "sample_group": "Druze",
+   "all_sites_mb": 25.6,
+   "all_sites_long": 3,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 16.9,
+   "AncestryDNA_long": 2
+  },
+  {
+   "sample_group": "Druze",
+   "all_sites_mb": 8.3,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 3.5,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Druze",
+   "all_sites_mb": 65.5,
+   "all_sites_long": 5,
+   "23andMe v5_mb": 38.2,
+   "23andMe v5_long": 3,
+   "AncestryDNA_mb": 62.8,
+   "AncestryDNA_long": 4
+  },
+  {
+   "sample_group": "BedouinB",
+   "all_sites_mb": 66.8,
+   "all_sites_long": 4,
+   "23andMe v5_mb": 57.5,
+   "23andMe v5_long": 2,
+   "AncestryDNA_mb": 71.7,
+   "AncestryDNA_long": 3
+  },
+  {
+   "sample_group": "BedouinB",
+   "all_sites_mb": 101.1,
+   "all_sites_long": 7,
+   "23andMe v5_mb": 90.7,
+   "23andMe v5_long": 4,
+   "AncestryDNA_mb": 94.4,
+   "AncestryDNA_long": 5
+  },
+  {
+   "sample_group": "BedouinA",
+   "all_sites_mb": 131.0,
+   "all_sites_long": 8,
+   "23andMe v5_mb": 114.5,
+   "23andMe v5_long": 7,
+   "AncestryDNA_mb": 126.8,
+   "AncestryDNA_long": 8
+  },
+  {
+   "sample_group": "BedouinB",
+   "all_sites_mb": 107.7,
+   "all_sites_long": 7,
+   "23andMe v5_mb": 64.0,
+   "23andMe v5_long": 5,
+   "AncestryDNA_mb": 105.8,
+   "AncestryDNA_long": 9
+  },
+  {
+   "sample_group": "BedouinA",
+   "all_sites_mb": 11.6,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "BedouinB",
+   "all_sites_mb": 154.8,
+   "all_sites_long": 10,
+   "23andMe v5_mb": 45.8,
+   "23andMe v5_long": 4,
+   "AncestryDNA_mb": 94.9,
+   "AncestryDNA_long": 7
+  },
+  {
+   "sample_group": "BedouinA",
+   "all_sites_mb": 5.6,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "BedouinA",
+   "all_sites_mb": 48.6,
+   "all_sites_long": 5,
+   "23andMe v5_mb": 19.9,
+   "23andMe v5_long": 2,
+   "AncestryDNA_mb": 38.9,
+   "AncestryDNA_long": 4
+  },
+  {
+   "sample_group": "BedouinA",
+   "all_sites_mb": 234.5,
+   "all_sites_long": 14,
+   "23andMe v5_mb": 221.3,
+   "23andMe v5_long": 13,
+   "AncestryDNA_mb": 219.3,
+   "AncestryDNA_long": 15
+  },
+  {
+   "sample_group": "BedouinB",
+   "all_sites_mb": 164.6,
+   "all_sites_long": 13,
+   "23andMe v5_mb": 99.8,
+   "23andMe v5_long": 6,
+   "AncestryDNA_mb": 137.0,
+   "AncestryDNA_long": 9
+  },
+  {
+   "sample_group": "BedouinB",
+   "all_sites_mb": 133.3,
+   "all_sites_long": 8,
+   "23andMe v5_mb": 40.3,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 122.8,
+   "AncestryDNA_long": 7
+  },
+  {
+   "sample_group": "BedouinA",
+   "all_sites_mb": 16.5,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 10.2,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 13.1,
+   "AncestryDNA_long": 1
+  },
+  {
+   "sample_group": "Karitiana",
+   "all_sites_mb": 165.4,
+   "all_sites_long": 11,
+   "23andMe v5_mb": 47.4,
+   "23andMe v5_long": 3,
+   "AncestryDNA_mb": 112.7,
+   "AncestryDNA_long": 9
+  },
+  {
+   "sample_group": "Karitiana",
+   "all_sites_mb": 232.2,
+   "all_sites_long": 19,
+   "23andMe v5_mb": 116.3,
+   "23andMe v5_long": 8,
+   "AncestryDNA_mb": 176.7,
+   "AncestryDNA_long": 14
+  },
+  {
+   "sample_group": "Karitiana",
+   "all_sites_mb": 146.9,
+   "all_sites_long": 16,
+   "23andMe v5_mb": 39.6,
+   "23andMe v5_long": 4,
+   "AncestryDNA_mb": 112.5,
+   "AncestryDNA_long": 10
+  },
+  {
+   "sample_group": "Karitiana",
+   "all_sites_mb": 219.7,
+   "all_sites_long": 18,
+   "23andMe v5_mb": 165.0,
+   "23andMe v5_long": 11,
+   "AncestryDNA_mb": 224.7,
+   "AncestryDNA_long": 18
+  },
+  {
+   "sample_group": "Karitiana",
+   "all_sites_mb": 210.8,
+   "all_sites_long": 15,
+   "23andMe v5_mb": 135.9,
+   "23andMe v5_long": 7,
+   "AncestryDNA_mb": 192.8,
+   "AncestryDNA_long": 15
+  },
+  {
+   "sample_group": "Karitiana",
+   "all_sites_mb": 96.7,
+   "all_sites_long": 9,
+   "23andMe v5_mb": 46.5,
+   "23andMe v5_long": 4,
+   "AncestryDNA_mb": 69.9,
+   "AncestryDNA_long": 7
+  },
+  {
+   "sample_group": "Mozabite",
+   "all_sites_mb": 70.9,
+   "all_sites_long": 5,
+   "23andMe v5_mb": 45.6,
+   "23andMe v5_long": 3,
+   "AncestryDNA_mb": 61.3,
+   "AncestryDNA_long": 4
+  },
+  {
+   "sample_group": "Mozabite",
+   "all_sites_mb": 69.1,
+   "all_sites_long": 4,
+   "23andMe v5_mb": 6.9,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 71.9,
+   "AncestryDNA_long": 7
+  },
+  {
+   "sample_group": "Mozabite",
+   "all_sites_mb": 38.7,
+   "all_sites_long": 4,
+   "23andMe v5_mb": 9.7,
+   "23andMe v5_long": 1,
+   "AncestryDNA_mb": 32.7,
+   "AncestryDNA_long": 3
+  },
+  {
+   "sample_group": "Mozabite",
+   "all_sites_mb": 35.3,
+   "all_sites_long": 3,
+   "23andMe v5_mb": 18.3,
+   "23andMe v5_long": 2,
+   "AncestryDNA_mb": 32.1,
+   "AncestryDNA_long": 3
+  },
+  {
+   "sample_group": "Mozabite",
+   "all_sites_mb": 64.9,
+   "all_sites_long": 5,
+   "23andMe v5_mb": 35.1,
+   "23andMe v5_long": 3,
+   "AncestryDNA_mb": 59.2,
+   "AncestryDNA_long": 3
+  },
+  {
+   "sample_group": "Mozabite",
+   "all_sites_mb": 0.0,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Yemeni_Highlands",
+   "all_sites_mb": 22.0,
+   "all_sites_long": 3,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Yemeni_Highlands",
+   "all_sites_mb": 61.2,
+   "all_sites_long": 7,
+   "23andMe v5_mb": 36.8,
+   "23andMe v5_long": 3,
+   "AncestryDNA_mb": 46.2,
+   "AncestryDNA_long": 5
+  },
+  {
+   "sample_group": "Yemeni_Highlands",
+   "all_sites_mb": 0.0,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 0.0,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Yemeni_Highlands",
+   "all_sites_mb": 11.2,
+   "all_sites_long": 0,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 3.5,
+   "AncestryDNA_long": 0
+  },
+  {
+   "sample_group": "Yemeni_Highlands",
+   "all_sites_mb": 9.1,
+   "all_sites_long": 1,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 9.0,
+   "AncestryDNA_long": 1
+  },
+  {
+   "sample_group": "Yemeni_Highlands",
+   "all_sites_mb": 13.9,
+   "all_sites_long": 2,
+   "23andMe v5_mb": 0.0,
+   "23andMe v5_long": 0,
+   "AncestryDNA_mb": 5.4,
+   "AncestryDNA_long": 1
+  }
+ ]
+}

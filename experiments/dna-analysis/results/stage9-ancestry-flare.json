@@ -1,0 +1,887 @@
+{
+ "timing": {
+  "phase_seconds_per_chrom": {
+   "1": 1909.0,
+   "2": 1996.0,
+   "3": 1637.0,
+   "4": 1391.4,
+   "5": 1418.7,
+   "6": 1380.2,
+   "7": 1164.2,
+   "8": 1176.6,
+   "9": 1023.8,
+   "10": 1264.2,
+   "11": 1176.5,
+   "12": 1175.7,
+   "13": 773.6,
+   "14": 776.6,
+   "15": 760.0,
+   "16": 772.1,
+   "17": 628.4,
+   "18": 663.0,
+   "19": 396.9,
+   "20": 565.9,
+   "21": 332.1,
+   "22": 0.0
+  },
+  "phase_wall_seconds": 3391.9,
+  "flare_seconds_per_chrom": {
+   "1": 1931.5,
+   "2": 2010.6,
+   "3": 1672.9,
+   "4": 1394.0,
+   "5": 1419.9,
+   "6": 1423.7,
+   "7": 1181.8,
+   "8": 1207.9,
+   "9": 1013.4,
+   "10": 1258.2,
+   "11": 1158.4,
+   "12": 1191.4,
+   "13": 730.6,
+   "14": 795.8,
+   "15": 736.5,
+   "16": 750.4,
+   "17": 606.1,
+   "18": 647.3,
+   "19": 356.7,
+   "20": 553.3,
+   "21": 317.1,
+   "22": 262.2
+  },
+  "flare_wall_seconds": 3359.7
+ },
+ "overall_top_region_correct": 0.825,
+ "overall_mean_own_share": 0.661,
+ "regions_table": {
+  "Iran": {
+   "tested": 38,
+   "top_region_correct": 0.316,
+   "mean_own_share": 0.428
+  },
+  "East_and_Southeast_Africa": {
+   "tested": 48,
+   "top_region_correct": 0.312,
+   "mean_own_share": 0.227
+  },
+  "Arabia": {
+   "tested": 69,
+   "top_region_correct": 0.971,
+   "mean_own_share": 0.745
+  },
+  "Anatolia_and_Caucasus": {
+   "tested": 106,
+   "top_region_correct": 0.953,
+   "mean_own_share": 0.635
+  },
+  "Mongolia_and_South_Siberia": {
+   "tested": 143,
+   "top_region_correct": 0.79,
+   "mean_own_share": 0.534
+  },
+  "North_Siberia": {
+   "tested": 113,
+   "top_region_correct": 0.982,
+   "mean_own_share": 0.784
+  },
+  "Volga_and_Urals": {
+   "tested": 59,
+   "top_region_correct": 0.593,
+   "mean_own_share": 0.411
+  },
+  "Eastern_Europe": {
+   "tested": 123,
+   "top_region_correct": 0.789,
+   "mean_own_share": 0.689
+  },
+  "Central_Asia": {
+   "tested": 86,
+   "top_region_correct": 0.302,
+   "mean_own_share": 0.19
+  },
+  "Central_and_Southern_African_foragers": {
+   "tested": 20,
+   "top_region_correct": 1.0,
+   "mean_own_share": 0.893
+  },
+  "South_Asia": {
+   "tested": 68,
+   "top_region_correct": 0.971,
+   "mean_own_share": 0.747
+  },
+  "Northwestern_Europe": {
+   "tested": 52,
+   "top_region_correct": 0.769,
+   "mean_own_share": 0.64
+  },
+  "Oceania": {
+   "tested": 17,
+   "top_region_correct": 1.0,
+   "mean_own_share": 0.954
+  },
+  "Levant": {
+   "tested": 41,
+   "top_region_correct": 0.683,
+   "mean_own_share": 0.361
+  },
+  "Southern_Europe": {
+   "tested": 172,
+   "top_region_correct": 1.0,
+   "mean_own_share": 0.755
+  },
+  "East_Asia": {
+   "tested": 105,
+   "top_region_correct": 0.848,
+   "mean_own_share": 0.739
+  },
+  "Americas": {
+   "tested": 37,
+   "top_region_correct": 1.0,
+   "mean_own_share": 0.906
+  },
+  "West_Africa": {
+   "tested": 42,
+   "top_region_correct": 1.0,
+   "mean_own_share": 0.989
+  },
+  "North_Africa": {
+   "tested": 24,
+   "top_region_correct": 0.667,
+   "mean_own_share": 0.552
+  },
+  "Southeast_Asia": {
+   "tested": 124,
+   "top_region_correct": 0.96,
+   "mean_own_share": 0.846
+  },
+  "Tibet": {
+   "tested": 58,
+   "top_region_correct": 0.897,
+   "mean_own_share": 0.872
+  }
+ },
+ "group_mean_shares": {
+  "Iranian_Non_Zoroastrian": {
+   "Iran": 0.198,
+   "Arabia": 0.093,
+   "Anatolia_and_Caucasus": 0.404,
+   "South_Asia": 0.098,
+   "Levant": 0.065,
+   "Southern_Europe": 0.078
+  },
+  "Malawi_Chewa": {
+   "Central_and_Southern_African_foragers": 0.067,
+   "West_Africa": 0.916
+  },
+  "Malawi_Tumbuka": {
+   "Central_and_Southern_African_foragers": 0.064,
+   "West_Africa": 0.91
+  },
+  "Iranian_Zoroastrian": {
+   "Iran": 0.907
+  },
+  "Emirati": {
+   "Arabia": 0.599,
+   "South_Asia": 0.173
+  },
+  "Karachai": {
+   "Anatolia_and_Caucasus": 0.782
+  },
+  "Adygei": {
+   "Anatolia_and_Caucasus": 0.796,
+   "Southern_Europe": 0.054
+  },
+  "Tubalar": {
+   "Mongolia_and_South_Siberia": 0.659,
+   "North_Siberia": 0.199
+  },
+  "Altaian": {
+   "Mongolia_and_South_Siberia": 0.668,
+   "North_Siberia": 0.094,
+   "East_Asia": 0.076
+  },
+  "Nivh": {
+   "Mongolia_and_South_Siberia": 0.057,
+   "North_Siberia": 0.737,
+   "East_Asia": 0.161
+  },
+  "Nanai": {
+   "Mongolia_and_South_Siberia": 0.22,
+   "North_Siberia": 0.411,
+   "East_Asia": 0.298,
+   "Tibet": 0.053
+  },
+  "Azeri": {
+   "Iran": 0.114,
+   "Arabia": 0.086,
+   "Anatolia_and_Caucasus": 0.511,
+   "Levant": 0.052,
+   "Southern_Europe": 0.08
+  },
+  "Bashkir": {
+   "Mongolia_and_South_Siberia": 0.071,
+   "Volga_and_Urals": 0.456,
+   "Eastern_Europe": 0.178,
+   "Central_Asia": 0.052
+  },
+  "Buryat": {
+   "Mongolia_and_South_Siberia": 0.694,
+   "North_Siberia": 0.067,
+   "East_Asia": 0.114
+  },
+  "Khamnegan": {
+   "Mongolia_and_South_Siberia": 0.541,
+   "North_Siberia": 0.168,
+   "East_Asia": 0.16,
+   "Tibet": 0.069
+  },
+  "Tabasaran": {
+   "Iran": 0.056,
+   "Anatolia_and_Caucasus": 0.738,
+   "Southern_Europe": 0.077
+  },
+  "Lak": {
+   "Anatolia_and_Caucasus": 0.779,
+   "Southern_Europe": 0.064
+  },
+  "Georgian": {
+   "Anatolia_and_Caucasus": 0.815,
+   "Southern_Europe": 0.054
+  },
+  "Ingushian": {
+   "Anatolia_and_Caucasus": 0.83
+  },
+  "Karelian": {
+   "Eastern_Europe": 0.935
+  },
+  "Veps": {
+   "Eastern_Europe": 0.929
+  },
+  "Khakass": {
+   "Mongolia_and_South_Siberia": 0.656,
+   "North_Siberia": 0.058,
+   "Central_Asia": 0.076,
+   "East_Asia": 0.06
+  },
+  "Karakalpak": {
+   "Anatolia_and_Caucasus": 0.069,
+   "Mongolia_and_South_Siberia": 0.217,
+   "Volga_and_Urals": 0.061,
+   "Central_Asia": 0.277,
+   "East_Asia": 0.101,
+   "Tibet": 0.054
+  },
+  "Kazakh": {
+   "Anatolia_and_Caucasus": 0.052,
+   "Mongolia_and_South_Siberia": 0.287,
+   "Volga_and_Urals": 0.053,
+   "Central_Asia": 0.21,
+   "East_Asia": 0.122,
+   "Tibet": 0.076
+  },
+  "Mordovian": {
+   "Eastern_Europe": 0.865,
+   "Northwestern_Europe": 0.058
+  },
+  "Moldavian": {
+   "Anatolia_and_Caucasus": 0.073,
+   "Eastern_Europe": 0.294,
+   "Northwestern_Europe": 0.224,
+   "Southern_Europe": 0.322
+  },
+  "Mongol": {
+   "Mongolia_and_South_Siberia": 0.416,
+   "Central_Asia": 0.066,
+   "East_Asia": 0.303,
+   "Tibet": 0.108
+  },
+  "Tatar_Astrakhan": {
+   "Anatolia_and_Caucasus": 0.086,
+   "Mongolia_and_South_Siberia": 0.124,
+   "Volga_and_Urals": 0.134,
+   "Eastern_Europe": 0.187,
+   "Central_Asia": 0.144,
+   "Northwestern_Europe": 0.055,
+   "East_Asia": 0.065
+  },
+  "Nogai_Stavropol": {
+   "Anatolia_and_Caucasus": 0.113,
+   "Mongolia_and_South_Siberia": 0.212,
+   "Volga_and_Urals": 0.064,
+   "Eastern_Europe": 0.055,
+   "Central_Asia": 0.199,
+   "East_Asia": 0.093,
+   "Tibet": 0.065
+  },
+  "Ossetian": {
+   "Anatolia_and_Caucasus": 0.853
+  },
+  "Russian": {
+   "Eastern_Europe": 0.84,
+   "Northwestern_Europe": 0.097
+  },
+  "Tatar_Siberian": {
+   "Anatolia_and_Caucasus": 0.055,
+   "Mongolia_and_South_Siberia": 0.172,
+   "North_Siberia": 0.103,
+   "Volga_and_Urals": 0.249,
+   "Eastern_Europe": 0.104,
+   "Central_Asia": 0.131
+  },
+  "Tajik": {
+   "Iran": 0.114,
+   "Anatolia_and_Caucasus": 0.318,
+   "Central_Asia": 0.072,
+   "South_Asia": 0.191,
+   "Southern_Europe": 0.059
+  },
+  "Tatar_Kazan": {
+   "Volga_and_Urals": 0.281,
+   "Eastern_Europe": 0.416,
+   "Northwestern_Europe": 0.094
+  },
+  "Tatar_Mishar": {
+   "Volga_and_Urals": 0.134,
+   "Eastern_Europe": 0.522,
+   "Northwestern_Europe": 0.106
+  },
+  "Chuvash": {
+   "Volga_and_Urals": 0.492,
+   "Eastern_Europe": 0.346
+  },
+  "Tuvinian": {
+   "Mongolia_and_South_Siberia": 0.671,
+   "North_Siberia": 0.129,
+   "East_Asia": 0.075
+  },
+  "Udmurt": {
+   "Volga_and_Urals": 0.853,
+   "Eastern_Europe": 0.083
+  },
+  "Ukrainian": {
+   "Eastern_Europe": 0.71,
+   "Northwestern_Europe": 0.178,
+   "Southern_Europe": 0.068
+  },
+  "Uzbek": {
+   "Iran": 0.064,
+   "Anatolia_and_Caucasus": 0.18,
+   "Mongolia_and_South_Siberia": 0.087,
+   "Central_Asia": 0.21,
+   "South_Asia": 0.109,
+   "East_Asia": 0.063
+  },
+  "Dungan": {
+   "East_Asia": 0.678,
+   "Tibet": 0.116
+  },
+  "Khomani": {
+   "Central_and_Southern_African_foragers": 0.877
+  },
+  "Yukagir_Tundra": {
+   "Mongolia_and_South_Siberia": 0.061,
+   "North_Siberia": 0.903
+  },
+  "Chukchi": {
+   "North_Siberia": 0.961
+  },
+  "Eskimo_Naukan": {
+   "North_Siberia": 0.933,
+   "Americas": 0.058
+  },
+  "Ulchi": {
+   "Mongolia_and_South_Siberia": 0.166,
+   "North_Siberia": 0.59,
+   "East_Asia": 0.19
+  },
+  "Brahui": {
+   "Iran": 0.06,
+   "South_Asia": 0.804
+  },
+  "Balochi": {
+   "Iran": 0.062,
+   "Anatolia_and_Caucasus": 0.07,
+   "South_Asia": 0.783
+  },
+  "Hazara": {
+   "Anatolia_and_Caucasus": 0.071,
+   "Mongolia_and_South_Siberia": 0.137,
+   "Central_Asia": 0.249,
+   "South_Asia": 0.121,
+   "East_Asia": 0.133,
+   "Tibet": 0.081
+  },
+  "Makrani": {
+   "Iran": 0.071,
+   "Anatolia_and_Caucasus": 0.056,
+   "South_Asia": 0.723
+  },
+  "Sindhi_Pakistan": {
+   "Iran": 0.051,
+   "Anatolia_and_Caucasus": 0.062,
+   "South_Asia": 0.798
+  },
+  "Pathan": {
+   "Iran": 0.082,
+   "Anatolia_and_Caucasus": 0.13,
+   "South_Asia": 0.656
+  },
+  "Kalash": {
+   "North_Siberia": 0.062,
+   "South_Asia": 0.912
+  },
+  "Burusho": {
+   "South_Asia": 0.796
+  },
+  "Biaka": {
+   "North_Siberia": 0.051,
+   "Central_and_Southern_African_foragers": 0.864,
+   "West_Africa": 0.079
+  },
+  "Mbuti": {
+   "Central_and_Southern_African_foragers": 0.968
+  },
+  "French": {
+   "Northwestern_Europe": 0.502,
+   "Southern_Europe": 0.444
+  },
+  "Papuan": {
+   "Oceania": 0.999
+  },
+  "Druze": {
+   "Arabia": 0.124,
+   "Anatolia_and_Caucasus": 0.09,
+   "North_Siberia": 0.084,
+   "Levant": 0.507,
+   "Southern_Europe": 0.079
+  },
+  "BedouinB": {
+   "Arabia": 0.881
+  },
+  "BedouinA": {
+   "Arabia": 0.533,
+   "Anatolia_and_Caucasus": 0.056,
+   "Levant": 0.08,
+   "Southern_Europe": 0.05,
+   "West_Africa": 0.054,
+   "North_Africa": 0.099
+  },
+  "Nasioi": {
+   "Oceania": 0.994
+  },
+  "Sardinian": {
+   "Southern_Europe": 0.94
+  },
+  "Palestinian": {
+   "Iran": 0.053,
+   "Arabia": 0.278,
+   "Anatolia_and_Caucasus": 0.074,
+   "North_Siberia": 0.06,
+   "Levant": 0.27,
+   "Southern_Europe": 0.081,
+   "North_Africa": 0.088
+  },
+  "Japanese": {
+   "East_Asia": 0.982
+  },
+  "Han": {
+   "East_Asia": 0.793,
+   "Southeast_Asia": 0.152,
+   "Tibet": 0.051
+  },
+  "Orcadian": {
+   "Northwestern_Europe": 0.855,
+   "Southern_Europe": 0.089
+  },
+  "Mayan": {
+   "Americas": 0.94
+  },
+  "Mandenka": {
+   "West_Africa": 0.968
+  },
+  "Yoruba": {
+   "West_Africa": 0.993
+  },
+  "Yakut": {
+   "Mongolia_and_South_Siberia": 0.362,
+   "North_Siberia": 0.504
+  },
+  "Karitiana": {
+   "North_Siberia": 0.275,
+   "Americas": 0.724
+  },
+  "Pima": {
+   "North_Siberia": 0.104,
+   "Americas": 0.872
+  },
+  "Tujia": {
+   "East_Asia": 0.783,
+   "Southeast_Asia": 0.167
+  },
+  "Italian_North": {
+   "Northwestern_Europe": 0.149,
+   "Southern_Europe": 0.751
+  },
+  "Miao": {
+   "East_Asia": 0.42,
+   "Southeast_Asia": 0.533
+  },
+  "Mozabite": {
+   "West_Africa": 0.082,
+   "North_Africa": 0.82
+  },
+  "Uyghur": {
+   "Iran": 0.05,
+   "Anatolia_and_Caucasus": 0.085,
+   "Mongolia_and_South_Siberia": 0.102,
+   "Central_Asia": 0.26,
+   "South_Asia": 0.092,
+   "East_Asia": 0.167,
+   "Tibet": 0.095
+  },
+  "Dai": {
+   "East_Asia": 0.058,
+   "Southeast_Asia": 0.929
+  },
+  "She": {
+   "East_Asia": 0.674,
+   "Southeast_Asia": 0.281
+  },
+  "Tu": {
+   "East_Asia": 0.504,
+   "Tibet": 0.412
+  },
+  "Basque": {
+   "Northwestern_Europe": 0.168,
+   "Southern_Europe": 0.823
+  },
+  "Nganasan": {
+   "North_Siberia": 0.976
+  },
+  "Somali": {
+   "East_and_Southeast_Africa": 0.56,
+   "Central_and_Southern_African_foragers": 0.069,
+   "West_Africa": 0.294
+  },
+  "Mixe": {
+   "Americas": 0.994
+  },
+  "Masai": {
+   "East_and_Southeast_Africa": 0.173,
+   "Central_and_Southern_African_foragers": 0.165,
+   "West_Africa": 0.59
+  },
+  "Armenian": {
+   "Iran": 0.11,
+   "Arabia": 0.119,
+   "Anatolia_and_Caucasus": 0.495,
+   "Levant": 0.081,
+   "Southern_Europe": 0.14
+  },
+  "Assyrian": {
+   "Iran": 0.11,
+   "Arabia": 0.129,
+   "Anatolia_and_Caucasus": 0.506,
+   "Levant": 0.088,
+   "Southern_Europe": 0.111
+  },
+  "Greek_WGA": {
+   "Anatolia_and_Caucasus": 0.157,
+   "Southern_Europe": 0.594
+  },
+  "YRI": {
+   "West_Africa": 0.995
+  },
+  "Bulgarian": {
+   "Eastern_Europe": 0.245,
+   "Northwestern_Europe": 0.247,
+   "Southern_Europe": 0.388
+  },
+  "Iranian": {
+   "Iran": 0.21,
+   "Arabia": 0.09,
+   "Anatolia_and_Caucasus": 0.388,
+   "South_Asia": 0.092,
+   "Levant": 0.071,
+   "Southern_Europe": 0.077
+  },
+  "Hungarian": {
+   "Eastern_Europe": 0.338,
+   "Northwestern_Europe": 0.418,
+   "Southern_Europe": 0.188
+  },
+  "Lithuanian": {
+   "Eastern_Europe": 0.894,
+   "Northwestern_Europe": 0.074
+  },
+  "Egyptian": {
+   "East_and_Southeast_Africa": 0.052,
+   "Arabia": 0.386,
+   "Levant": 0.065,
+   "West_Africa": 0.085,
+   "North_Africa": 0.247
+  },
+  "Balkar": {
+   "Anatolia_and_Caucasus": 0.798
+  },
+  "Kalmyk": {
+   "Mongolia_and_South_Siberia": 0.488,
+   "Central_Asia": 0.069,
+   "East_Asia": 0.213,
+   "Tibet": 0.098
+  },
+  "Selkup": {
+   "North_Siberia": 0.842,
+   "Eastern_Europe": 0.051
+  },
+  "Belarusian": {
+   "Eastern_Europe": 0.819,
+   "Northwestern_Europe": 0.117
+  },
+  "Estonian": {
+   "Eastern_Europe": 0.905,
+   "Northwestern_Europe": 0.082
+  },
+  "Czech": {
+   "Eastern_Europe": 0.462,
+   "Northwestern_Europe": 0.439,
+   "Southern_Europe": 0.071
+  },
+  "Ami": {
+   "East_Asia": 0.353,
+   "Southeast_Asia": 0.63
+  },
+  "Icelandic": {
+   "Eastern_Europe": 0.083,
+   "Northwestern_Europe": 0.871
+  },
+  "Greek": {
+   "Anatolia_and_Caucasus": 0.085,
+   "Eastern_Europe": 0.086,
+   "Northwestern_Europe": 0.11,
+   "Southern_Europe": 0.603
+  },
+  "English": {
+   "Northwestern_Europe": 0.711,
+   "Southern_Europe": 0.233
+  },
+  "Spanish": {
+   "Northwestern_Europe": 0.157,
+   "Southern_Europe": 0.775
+  },
+  "Kinh_Vietnamese": {
+   "East_Asia": 0.162,
+   "Southeast_Asia": 0.824
+  },
+  "Thai": {
+   "North_Siberia": 0.061,
+   "East_Asia": 0.109,
+   "Southeast_Asia": 0.761
+  },
+  "Zapotec": {
+   "Americas": 0.96
+  },
+  "Mixtec": {
+   "Americas": 0.968
+  },
+  "Kusunda": {
+   "North_Siberia": 0.107,
+   "South_Asia": 0.323,
+   "East_Asia": 0.13,
+   "Tibet": 0.352
+  },
+  "Norwegian": {
+   "Eastern_Europe": 0.087,
+   "Northwestern_Europe": 0.862
+  },
+  "Sicilian": {
+   "Arabia": 0.059,
+   "Anatolia_and_Caucasus": 0.091,
+   "Southern_Europe": 0.623,
+   "North_Africa": 0.055
+  },
+  "Turkish": {
+   "Iran": 0.084,
+   "Arabia": 0.064,
+   "Anatolia_and_Caucasus": 0.426,
+   "Levant": 0.063,
+   "Southern_Europe": 0.168
+  },
+  "Tibetan": {
+   "East_Asia": 0.066,
+   "Tibet": 0.906
+  },
+  "Maonan": {
+   "Southeast_Asia": 0.956
+  },
+  "Zhuang": {
+   "East_Asia": 0.093,
+   "Southeast_Asia": 0.9
+  },
+  "Bonan": {
+   "East_Asia": 0.623,
+   "Tibet": 0.284
+  },
+  "Yugur": {
+   "East_Asia": 0.627,
+   "Tibet": 0.297
+  },
+  "Kyrgyz_China": {
+   "Mongolia_and_South_Siberia": 0.272,
+   "Central_Asia": 0.197,
+   "East_Asia": 0.151,
+   "Tibet": 0.126
+  },
+  "Dong": {
+   "East_Asia": 0.198,
+   "Southeast_Asia": 0.781
+  },
+  "Mulam": {
+   "East_Asia": 0.094,
+   "Southeast_Asia": 0.89
+  },
+  "Qiang": {
+   "East_Asia": 0.216,
+   "Southeast_Asia": 0.062,
+   "Tibet": 0.709
+  },
+  "Lebanese_Muslim": {
+   "Iran": 0.076,
+   "Arabia": 0.241,
+   "Anatolia_and_Caucasus": 0.243,
+   "Levant": 0.117,
+   "Southern_Europe": 0.177,
+   "North_Africa": 0.063
+  },
+  "Burmese": {
+   "South_Asia": 0.061,
+   "East_Asia": 0.433,
+   "Southeast_Asia": 0.327,
+   "Tibet": 0.128
+  },
+  "Dusun": {
+   "Southeast_Asia": 0.942
+  },
+  "Italian_South": {
+   "Arabia": 0.05,
+   "Anatolia_and_Caucasus": 0.104,
+   "Northwestern_Europe": 0.051,
+   "Levant": 0.054,
+   "Southern_Europe": 0.61
+  },
+  "Ket": {
+   "North_Siberia": 0.824,
+   "Eastern_Europe": 0.084
+  },
+  "Moroccan": {
+   "Arabia": 0.111,
+   "West_Africa": 0.183,
+   "North_Africa": 0.566
+  },
+  "Tofalar": {
+   "Mongolia_and_South_Siberia": 0.29,
+   "North_Siberia": 0.67
+  },
+  "Romanian": {
+   "Eastern_Europe": 0.297,
+   "Northwestern_Europe": 0.283,
+   "Southern_Europe": 0.318
+  },
+  "Italian_Central": {
+   "Anatolia_and_Caucasus": 0.053,
+   "Northwestern_Europe": 0.08,
+   "Southern_Europe": 0.746
+  },
+  "Khmer": {
+   "Southeast_Asia": 0.935
+  },
+  "Mon": {
+   "North_Siberia": 0.064,
+   "East_Asia": 0.175,
+   "Southeast_Asia": 0.659
+  },
+  "Hmong": {
+   "North_Siberia": 0.065,
+   "Southeast_Asia": 0.898
+  },
+  "Karen_Sgaw": {
+   "Southeast_Asia": 0.963
+  },
+  "Mlabri": {
+   "North_Siberia": 0.447,
+   "Southeast_Asia": 0.553
+  },
+  "Htin_Mal": {
+   "North_Siberia": 0.188,
+   "Southeast_Asia": 0.808
+  },
+  "Lao": {
+   "East_Asia": 0.051,
+   "Southeast_Asia": 0.935
+  },
+  "Tai_Lue": {
+   "Southeast_Asia": 0.943
+  },
+  "Khanty": {
+   "Mongolia_and_South_Siberia": 0.081,
+   "North_Siberia": 0.556,
+   "Volga_and_Urals": 0.29
+  },
+  "Kuy_Suay": {
+   "North_Siberia": 0.051,
+   "Southeast_Asia": 0.926
+  },
+  "Micronesian": {
+   "Oceania": 0.85,
+   "East_Asia": 0.057,
+   "Southeast_Asia": 0.068
+  },
+  "Komi_Zyrian": {
+   "North_Siberia": 0.24,
+   "Volga_and_Urals": 0.327,
+   "Eastern_Europe": 0.387
+  },
+  "Akha": {
+   "Southeast_Asia": 0.929
+  },
+  "Yemeni_Highlands": {
+   "Arabia": 0.83
+  },
+  "Yemeni_Desert": {
+   "Arabia": 0.884
+  },
+  "Yemeni_Northwest": {
+   "Arabia": 0.858
+  },
+  "Yemeni_Desert2-2": {
+   "East_and_Southeast_Africa": 0.146,
+   "Arabia": 0.479,
+   "West_Africa": 0.138,
+   "North_Africa": 0.067
+  },
+  "Serbian_Serb": {
+   "Eastern_Europe": 0.35,
+   "Northwestern_Europe": 0.268,
+   "Southern_Europe": 0.304
+  },
+  "Faza_Bajun": {
+   "East_and_Southeast_Africa": 0.255,
+   "Arabia": 0.099,
+   "North_Siberia": 0.08,
+   "Central_and_Southern_African_foragers": 0.062,
+   "West_Africa": 0.354
+  },
+  "Ndau_Bajun": {
+   "East_and_Southeast_Africa": 0.282,
+   "Arabia": 0.059,
+   "North_Siberia": 0.293,
+   "West_Africa": 0.183
+  },
+  "Jomvu_Mjomvu": {
+   "East_and_Southeast_Africa": 0.157,
+   "North_Siberia": 0.083,
+   "Central_and_Southern_African_foragers": 0.08,
+   "West_Africa": 0.567
+  }
+ }
+}
