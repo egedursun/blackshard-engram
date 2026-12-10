@@ -538,7 +538,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         <ul className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-hidden px-2 [@media(max-height:820px)]:gap-1">
           {AGENT_NAV.map((item) => renderNav(item))}
           <EngramGroup onOpen={() => go("overview")} disabled={busy && page !== "overview"} activeKey={page}>
-            {(progress) => ENGRAM_NAV.map((item) => renderNav(item, progress[item.key as EngramPage]))}
+            {(progress) => ENGRAM_NAV.map((item) => renderNav(item, item.key === "dna" ? (dna.best ? 1 : 0) : progress[item.key as EngramPage]))}
           </EngramGroup>
         </ul>
 
