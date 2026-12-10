@@ -68,7 +68,7 @@ Digestive system disorder	gallstones	PGS000705	183458	AUC	0.605	weak	European	ga
 Digestive system disorder	inflammatory bowel disease	PGS004151	1102205	AUC	0.694	moderate	European	inflammatory bowel disease	False
 Digestive system disorder	metabolic dysfunction-associated steatotic liver disease	PGS000872	5	AUC	0.71	moderate	European	metabolic dysfunction-associated steatotic liver disease	True
 Digestive system disorder	type 1 diabetes mellitus	PGS000024	85	AUC	0.96	strong	NR	type 1 diabetes mellitus	False
-Digestive system disorder	type 2 diabetes mellitus	PGS000014	6917436	AUC	0.869	strong	Not reported	type 2 diabetes mellitus	False
+Digestive system disorder	type 2 diabetes mellitus	PGS003103	945820	AUC	0.75	strong	European	type 2 diabetes mellitus	False
 Digestive system disorder	ulcerative colitis	PGS002066	566637	AUC	0.57	weak	European	ulcerative colitis	False
 Hematological measurement	basophil count	PGS005175	9437557	R2	0.043	moderate	European	basophil count	False
 Hematological measurement	basophil percentage of leukocytes	PGS005181	9493222	R2	0.03	moderate	European	basophil percentage of leukocytes	False

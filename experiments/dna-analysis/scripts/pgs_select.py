@@ -111,7 +111,7 @@ def cached(name, path):
 
 def licensed(score):
     text = (score.get("license") or "").lower()
-    return not any(k in text for k in ("non-commercial", "noncommercial", "by-nc", "no derivatives", "-nd"))
+    return not any(k in text for k in ("non-commercial", "noncommercial", "by-nc", "no derivatives", "-nd", "academic", "research use", "commercial purposes"))
 
 
 def cohorts(samples):
