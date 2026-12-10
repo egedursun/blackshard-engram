@@ -408,7 +408,7 @@ export const dna: Messages["dna"] = {
     neanderthalValue: (p: string, se: string) => `${p}% ± ${se}`,
     neanderthalNote: "Most people of European and Asian ancestry today carry 1.5 to 2.5%.",
     homozygosity: "Runs of homozygosity",
-    homozygosityValue: (mb: string, runs: number) => `${mb} Mb · ${runs} runs`,
+    homozygosityValue: (mb: string, runs: number) => `${mb} Mb · ${runs} run${runs === 1 ? "" : "s"}`,
     homozygosityNote: "A total under 50 Mb is typical of most people; several hundred Mb points to related parents.",
   },
   health: {

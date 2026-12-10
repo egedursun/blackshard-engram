@@ -324,3 +324,46 @@ pub fn analyzing(data: &UserData) -> Option<String> {
     let prefix = format!("{}:", data.profile_id);
     RUNNING.lock().ok()?.iter().find(|k| k.starts_with(&prefix) && k.len() > prefix.len()).map(|k| k[prefix.len()..].to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn user(tag: &str) -> (PathBuf, Arc<UserData>) {
+        let root = std::env::temp_dir().join(format!("bs-dna-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        (root, Arc::new(data))
+    }
+
+    fn analysed(data: &UserData, name: &str, body: &str, kind: &str, genotypes: i64) -> FileRow {
+        let source = data.dna_dir.join(name);
+        fs::write(&source, body).unwrap();
+        let row = add(data, &source, name).unwrap();
+        let result = serde_json::json!({ "source": { "kind": kind, "genotypes": genotypes }, "mtdna": { "haplogroup": name } });
+        save(&data.conn().unwrap(), &row.id, &result, 1.0).unwrap();
+        row
+    }
+
+    #[test]
+    fn files_are_unique_ranked_by_quality_and_deleted_with_their_results() {
+        let (root, data) = user("store");
+        let chip = analysed(&data, "chip.txt", "rs1\t1\t100\tAA\n", "chip", 600_000);
+        let small = analysed(&data, "small.txt", "rs2\t1\t200\tCC\n", "chip", 100_000);
+        let source = data.dna_dir.join("again.txt");
+        fs::write(&source, "rs1\t1\t100\tAA\n").unwrap();
+        assert!(add(&data, &source, "again.txt").is_err());
+        assert_eq!(best(&data.conn().unwrap(), "mtdna").unwrap().unwrap().0.id, chip.id);
+        let wgs = analysed(&data, "genome.vcf", "##fileformat=VCFv4.2\n", "wgs", 50_000);
+        assert_eq!(best(&data.conn().unwrap(), "mtdna").unwrap().unwrap().0.id, wgs.id);
+        reanalyze(&data.conn().unwrap(), &small.id).unwrap();
+        assert!(reanalyze(&data.conn().unwrap(), &small.id).is_err());
+        delete(&data, &wgs.id).unwrap();
+        assert!(!files_dir(&data).join(&wgs.id).exists());
+        let left: i64 = data.conn().unwrap().query_row("SELECT COUNT(*) FROM dna_results WHERE file_id = ?1", [&wgs.id], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0);
+        assert_eq!(best(&data.conn().unwrap(), "mtdna").unwrap().unwrap().0.id, chip.id);
+        let _ = fs::remove_dir_all(&root);
+    }
+}

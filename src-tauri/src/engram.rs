@@ -1018,6 +1018,14 @@ pub fn cancel() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn dna_work_and_upload_folders_stay_out_of_engrams() {
+        let any = std::path::Path::new("/nonexistent");
+        assert!(skip(std::path::Path::new("dna/work/abc/target.vcf"), any));
+        assert!(skip(std::path::Path::new("dna/incoming/abc"), any));
+        assert!(!skip(std::path::Path::new("dna/files/abc/genome.vcf"), any));
+    }
+
     use super::*;
 
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
