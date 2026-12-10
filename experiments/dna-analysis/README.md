@@ -42,6 +42,10 @@ Rejected: a first Person B whose Dante Labs file held only 190 variants (measure
 | ezancestry + Yleaf | via gnomancer, Python 3.11 side environment | Ancestry, Y on whole genomes | MIT; GPL-3.0 | about 0.9 GB (measured) |
 | Beagle | 5.5, `beagle.27Feb25.75f.jar` | Imputation of chips for polygenic scores | GPL-3.0 | 0.3 MB (measured) |
 | 1000 Genomes phase 3 v5a reference | b37 bref3, 22 files | Imputation reference | 1000 Genomes open data | 6.6 GB (measured) |
+| FLARE | 0.6.1 | Regional ancestry from phased haplotypes | Apache-2.0 | 0.5 MB (measured) |
+| AADR | v66.p1, Human Origins set | Regional ancestry reference, archaic genomes | CC0 | 4.0 GB genotypes; 357 MB as a phased reference (measured) |
+| YFull YTree and Yleaf positions | v14.06.00; Yleaf `new_positions_hg19.txt` | Y tree | CC BY 4.0; GPL-3.0 | 15 + 9.5 MB (measured) |
+| GWAS Catalog, GenCC, PharmGKB | 2026-12-08; current; 2025-07-05 | Notable variants, recessive genes, drug annotations | EMBL-EBI terms; CC0; CC BY-SA 4.0 with added terms | 756 MB unpacked; 28 MB; 12 MB (measured) |
 
 yhaplo (23andMe, non-commercial research licence) was deliberately not installed.
 
@@ -154,6 +158,65 @@ No public LivingDNA file exists on Open Humans; its format was checked with the 
 | MyHeritage VCF converted by a third-party tool (REF is `N`) | 584,894 | 80/112 | none | none | — (the experiment's reader reads 0 rows) | 10.6 s |
 | LivingDNA (fixture) | 8 | 0/112 | — | — | — | 7.4 s |
 
+### 4.8 Which polygenic scores (`scripts/pgs_select.py`, `results/pgs-traits-clean.tsv`)
+
+From the PGS Catalog (7,037 scores, 24,088 performance records), a score is kept when its licence allows reuse and at least one evaluation used cohorts disjoint from the score's development cohorts. One score per trait, after merging synonyms. Only metrics that describe the score itself count: incremental or partial R², R² from a model without biological covariates (principal components and genotyping batch do not count as biological), and AUC; percentages are divided by 100; odds ratios of unknown scale are not converted. Measured traits prefer R², diseases AUC. Measured:
+
+| Step | Traits |
+|---|---|
+| Independently evaluated | 290 |
+| After merging synonyms | 229 |
+| With a metric attributable to the score | 165: 49 strong, 55 moderate, 61 weak |
+
+Grades: strong AUC ≥ 0.75 or R² ≥ 0.10, moderate AUC ≥ 0.65 or R² ≥ 0.03, weak below. 30 AUCs come from models that list age, sex or similar covariates and are flagged; AUCs whose covariates are not reported may still be inflated (coronary artery disease 0.86 and type 2 diabetes 0.87 are above the 0.6 to 0.7 usually reported for a score alone, estimate). An earlier version graded 214 traits; it took full-model R², read "ΔR² (%) 0.62" as 0.62 and converted odds ratios of unknown scale, and is replaced.
+
+### 4.9 Notable single variants (`scripts/gwas_select.py`, `results/gwas-notable-variants.tsv`)
+
+GWAS Catalog release of 2026-12-08: 1,213,683 associations. Kept: single SNP, known risk allele, p < 5×10⁻⁸, a study with a replication sample (study level, not proof that this SNP replicated), an odds ratio with a 95% interval that contains the estimate, excludes 1 and spans at most a tenfold range, and an odds ratio of at least 1.5 (2 and above is strong). Betas are not used: their units vary by study and are mostly unstated; the median of the betas first labelled "per SD" was 6.6, which cannot be a per-SD effect. Measured: 804 associations, 263 traits, 646 variants, 345 strong and 459 moderate, 201 traits without a polygenic score.
+
+### 4.10 Carrier status (`scripts/carrier_select.py`, `results/carrier-genes.tsv`, `results/stage7-carrier.json`)
+
+GenCC (CC0) gives 3,431 genes with autosomal recessive or X-linked inheritance at moderate evidence or better; 630 of them also have a dominant condition. ClinVar holds 252,098 pathogenic or likely pathogenic records with at least one star in them (zero-star records, 7.6%, are dropped: 37% come only from OMIM, almost none has a frequency, and the only one found in the four genomes, TUBB8 in two unrelated people, looks false). Sites must be matched by position: chips name many sites with internal ids (`i5000…`). On the chips, measured:
+
+| Call | Confirmed by the same person's genome |
+|---|---|
+| One copy, autosome | 9 of 11 |
+| Two copies of a rare variant | 0 of 30 |
+| Male X | 0 of 4 |
+
+A carrier is one copy on an autosome or a female X; two copies and male X calls are reported with ClinVar as likely chip errors. The 23andMe v5 chip saw 4 of person A's 8 carrier findings.
+
+### 4.11 Drug response beyond PharmCAT (`scripts/pgx_select.py`, `results/stage8-pgx.json`)
+
+PharmGKB clinical annotations (2025-07-05, the newest the API serves; CC BY-SA 4.0 with added terms): levels 1A to 3 kept, 4,878 annotations, 1,075 genes, 852 drugs; level 4 (case reports, in vitro) dropped. PharmCAT already covers 309 of the 311 level 1A annotations; levels 1B to 2B add 33 outside its genes (NAT2, APOE, F5, MTHFR, ALDH2, HLA-C, HLA-DRB1 and others). PharmGKB genotypes are on the chips' strand at 99.9% of typed sites, and the chips agree with the genome at 711/711 (23andMe v5) and 662/675 (AncestryDNA) variant sites, measured. The derived table is not committed because of its share-alike terms.
+
+### 4.12 Finer ancestry (`scripts/ancestry_pops.py`, `ancestry_aadr.py`, `ancestry_regions.py`, `ancestry_flare.py`)
+
+Reference: the AADR v66 Human Origins set (CC0), 4,503 present-day people in 511 groups; its genotypes read here match 1000 Genomes frequencies at r = 0.97 to 0.99 (Yoruba, Han, French). Half of each group is the reference, the other half the test. Measured:
+
+| Method | Units | Top unit correct | Mean share given to the true unit |
+|---|---|---|---|
+| Supervised EM, 1000 Genomes Omni | 19 populations | 63 to 69% for CEU and GBR, 100% for distinct ones | — |
+| Supervised EM, AADR | 154 groups | 60% (Turkish 9%) | 0.09 |
+| Supervised EM, AADR | 21 regions | 83% on chip sites, 82% on all 452,448 sites | about 0.3 |
+| FLARE 0.6.1 on Beagle-phased AADR | 21 regions | 82.5% | 0.66 |
+
+Supervised EM finds the nearest region but spreads the shares across neighbours, and more sites do not help; FLARE keeps the accuracy and makes the shares usable (Russian 84% Eastern Europe, Georgian 82% Anatolia and Caucasus, Turkish 43% Anatolia and Caucasus with 17% Southern Europe and 8% Iran). Weak regions: Iran 32%, Central Asia 30%, East Africa 31%, Volga and Urals 59%; part of this comes from admixed groups (Uzbek, Kazakh, Tatar, Turkish) used as references, which FLARE's documentation advises against. Phasing 3,139 people took 57 min and FLARE on 1,545 test people 56 min with 7 parallel runs; the run time for one person was not measured.
+
+### 4.13 Y haplogroup on a larger tree (`scripts/y_yfull.py`, `results/stage11-y-yfull.json`)
+
+YFull YTree v14.06.00 (CC BY 4.0, 69,676 nodes) with Yleaf's position table (GPL-3.0, 243,469 sites). A node is called when its path has at least 90% derived alleles; among those the path score derived − 2 × ancestral decides, then depth. Against the Poznik calls of 1,183 men, measured: 1,181 consistent on the 60,555 panel sites (6.4 levels deeper on average) and 1,178 on the 23andMe v5 sites (2 levels deeper). The Poznik tree used in 4.3 has 223 distinct haplogroups.
+
+### 4.14 Neanderthal ancestry and runs of homozygosity (`scripts/neanderthal_f4.py`, `scripts/roh_check.py`)
+
+Neanderthal share by the f4 ratio f4(Altai, Chimp; X, Mbuti) / f4(Altai, Chimp; Vindija, Mbuti) on the AADR sites, measured on 128 people: Europeans and West Asians 1.7 to 1.9%, East Asians 1.9 to 2.1%, Papuans 2.8%, Africans about 0, with a per-person standard error near 0.4 points. On the 51,526 sites shared with a 23andMe v5 chip the error is about 1 point and the estimates fall (correlation with the full-site value 0.64), so a chip needs imputation first; not yet measured.
+
+Runs of homozygosity (gnomancer's scan, at least 3 Mb and 150 SNPs) on 84 people from 14 groups with known high homozygosity: totals on AncestryDNA sites correlate with all-site totals at r = 0.975 (93% of the length), on the 23andMe v5 overlap at 0.92 (67%). Person B's chip shows two runs, at about 40 SNPs per Mb, that the genome does not; person C's two runs, at about 330 SNPs per Mb, are in the genome too.
+
+### 4.15 Diet and sport
+
+The marker panel covers caffeine metabolism, lactase persistence, bitter taste, MTHFR, hemochromatosis, ALDH2, ADH1B, ACTN3 and celiac HLA tags. The PGS Catalog has scores for lean mass, grip strength, coffee intake, ferritin, vitamin B12 and heart rate, but none evaluated in independent cohorts, so none is kept.
+
 ## 5. Problems found
 
 1. Downloads at run time: the `snps` chip-cluster table (Zenodo, 14.6 MB), the ezancestry models and AISNP files (written to `~/.ezancestry`), an Ensembl REST lift-over for build-36 files, and ClinVar GRCh38 (200 MB) on the first whole genome. Each must come from the project mirror at a fixed version.
@@ -167,8 +230,23 @@ No public LivingDNA file exists on Open Humans; its format was checked with the 
 8. ezancestry takes six minutes or more on MyHeritage files (measured); it is not used.
 9. FamilyTreeDNA and MyHeritage files carry no mtDNA, so no maternal haplogroup can come from them; FamilyTreeDNA carries no Y either.
 10. Open Humans download keys rotate between listings; only the page offset of each file can be cached.
+11. The AADR genotype file is transposed packed EIGENSTRAT (`TGENO`) with a 48-byte header, not one header record; reading it with a record-sized header gives genotypes uncorrelated with 1000 Genomes (r = 0.01, measured).
+12. gnomancer's chip ClinVar scan matches by position and reports genotypes from chip probes that the raw file lists under internal ids; most of its false chip findings are rare homozygous calls (4.10).
 
-## 6. Reproduce
+## 6. Rules for the integration
+
+Decided with the project owner on 2026-12-10:
+
+- One upload area for every format in 4.7 and whole-genome VCF on GRCh37 or GRCh38; several files per person may be kept, and every answer uses the best source and says which one.
+- The raw file goes into the engram; the analysis runs once in the background at low priority, the results are stored structured, and a new data-package version triggers a new analysis. No network at run time: every program comes from its official pinned URL, every data file from the project mirror at a fixed commit with SHA-256.
+- A download panel on the DNA page fetches the whole package before the first upload; the PharmGKB licence is shown there.
+- Sections and methods: marker panel (gnomancer data), ClinVar, carrier status (4.10), drug response (PharmCAT plus PharmGKB 1A to 3), notable variants (4.9), polygenic scores (4.8, imputed on chips, 5 bands: very low < 20, low 20 to 40, average 40 to 60, high 60 to 80, very high > 80, the same for chips and genomes; no percentile reaches the agent), continental ancestry (EM, 5 super-populations), regional ancestry (FLARE, 21 regions, with the weak regions noted), mtDNA (Haplogrep 3), Y (4.13), Neanderthal share (4.14, genomes and imputed chips), runs of homozygosity (4.14, sparse stretches excluded).
+- ClinVar is a pinned snapshot in the mirror, renewed with app releases; a new snapshot re-analyses the DNA and the agent sees reclassified findings.
+- The clone may discuss health with anyone. Sensitive traits are included when a usable score exists.
+- Six read-only, paginated tools, the same in chat, MCP and the OpenAI-compatible API, each switchable in Tools: `dna_overview`, `dna_traits`, `dna_health_risks`, `dna_clinvar`, `dna_drug_response`, `dna_lookup`.
+- The DNA page is the last item of the Engram submenu. The brain region comes last, after everything else.
+
+## 7. Reproduce
 
 ```bash
 python3 scripts/fetch_data.py
@@ -182,6 +260,29 @@ data/venv/bin/python scripts/pgs_chip.py
 scripts/fetch_panel.sh
 data/venv/bin/python scripts/impute_pgs.py
 data/venv/bin/python scripts/formats_check.py
+data/venv/bin/python scripts/pgs_select.py
+data/venv/bin/python scripts/gwas_select.py
+data/venv/bin/python scripts/carrier_select.py
+data/venv/bin/python scripts/pgx_select.py
+data/venv/bin/python scripts/ancestry_pops.py
+data/venv/bin/python scripts/ancestry_aadr.py
+data/venv/bin/python scripts/ancestry_regions.py chip
+data/venv/bin/python scripts/ancestry_flare.py
+data/venv/bin/python scripts/y_yfull.py
+data/venv/bin/python scripts/neanderthal_f4.py
+data/venv/bin/python scripts/roh_check.py
 ```
+
+Sections 4.8 to 4.15 read files that `fetch_data.py` does not fetch; download them into the folders named:
+
+| Folder under `data/` | Files | Source |
+|---|---|---|
+| `pgs-catalog/` | written by `pgs_select.py` | PGS Catalog REST API |
+| `gwas/` | `gwas-catalog-associations_ontology-annotated-full.zip` | ftp.ebi.ac.uk/pub/databases/gwas/releases/latest |
+| `carrier/` | `gencc.tsv`, `submission_summary.txt.gz` | search.thegencc.org/download, ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited |
+| `pgx/ca/` | `clinicalAnnotations.zip`, unpacked | api.clinpgx.org/v1/download/file/data/clinicalAnnotations.zip |
+| `aadr/` | `v66.p1_HO.aadr.patch.PUB.{geno,ind,snp}`, `v66.p1_HO.aadr.PUB.anno` | Harvard Dataverse doi:10.7910/DVN/FFIDCW |
+| `tools/flare/` | `flare.jar` 0.6.1, SHA-256 `1d8a37e57a4f6f81331806a016e4e691efa93fc2a8a4db097c4cd67e1c0fb31d` | faculty.washington.edu/browning/flare.jar |
+| `ytree/` | `current_tree.json` (v14.06.00), `new_positions_hg19.txt` | github.com/YFullTeam/YTree, github.com/genid/Yleaf `yleaf/data/hg19` |
 
 `fetch_data.py` downloads 4.7 GB (measured); interrupted downloads resume. Open Humans has no working filter in its public-data API, so the first run lists all public files once (about 15 minutes) and caches the download links in `data/openhumans/listing.json`; the 1000 Genomes chip file comes from the project's AWS mirror, about seven times faster than the EBI server. `setup_tools.sh` installs the tools of section 2 under `data/` (macOS arm64 Java; yhaplo is skipped).
