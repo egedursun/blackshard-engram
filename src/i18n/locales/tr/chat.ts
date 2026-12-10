@@ -926,6 +926,19 @@ export const chat = {
           search_audio: { title: "Kayıtta an bul", note: "İngilizce bir betimlemeye uyan sesleri kaydın içinde bulur." },
         },
       },
+      dna: {
+        name: "DNA",
+        description: "İncelenmiş DNA dosyalarından kökeni, soy hatlarını, özellikleri, sağlık risklerini, taşıyıcılığı ve ilaç yanıtını okur; tek bir varyantı sorgular. Her yanıt en iyi kaynağı kullanır, DNA'n bilgisayarından çıkmaz.",
+        notReady: "Bu araçlar DNA sayfasında bir dosya incelendiğinde açılır.",
+        tools: {
+          dna_overview: { title: "DNA özeti", note: "Köken payları, anne ve baba soy hatları, Neandertal payı, homozigot bölgeler ve kaynak dosya." },
+          dna_traits: { title: "DNA özellikleri", note: "Ölçülen özelliklerin poligenik skorları ve tek varyantlı işaretler; kategoriye, banda ve güce göre süzer." },
+          dna_health_risks: { title: "DNA sağlık riskleri", note: "Hastalık skorları ve büyük etkili varyantlar; sayfa sayfa." },
+          dna_clinvar: { title: "ClinVar bulguları", note: "Patojenik varyantlar ve taşıyıcılık; gene göre süzer." },
+          dna_drug_response: { title: "İlaç yanıtı", note: "İlaç genleri, kılavuz önerileri ve PharmGKB notları; ilaca, gene ve kanıt düzeyine göre süzer." },
+          dna_lookup: { title: "Varyant sorgusu", note: "Bir rsID ya da konumdaki genotipini okur." },
+        },
+      },
       drawings: {
         name: "Çizimler",
         description: "Dijital klonunun daha önce çizdiklerini, hangi sohbette olursa olsun, gösterdikleri şeye göre bulur ve onlara yeniden bakar. Yeni çizim yapmak Üretim sekmesinden açılır.",

@@ -928,6 +928,19 @@ export const chat: Messages["chat"] = {
           search_audio: { title: "Find a moment in a recording", note: "Finds the sounds in a recording that match an English description." },
         },
       },
+      dna: {
+        name: "DNA",
+        description: "Reads ancestry, lineages, traits, health risks, carrier status and drug response from your analysed DNA files, and looks up a single variant. Each answer uses the best source; your DNA never leaves your computer.",
+        notReady: "These tools turn on once a file has been analysed on the DNA page.",
+        tools: {
+          dna_overview: { title: "DNA overview", note: "Ancestry shares, maternal and paternal lineages, Neanderthal share, runs of homozygosity and the source file." },
+          dna_traits: { title: "DNA traits", note: "Polygenic scores for measured traits and single-variant markers; filters by category, band and strength." },
+          dna_health_risks: { title: "DNA health risks", note: "Disease scores and large-effect variants, page by page." },
+          dna_clinvar: { title: "ClinVar findings", note: "Pathogenic variants and carrier status; filters by gene." },
+          dna_drug_response: { title: "Drug response", note: "Medicine genes, guideline advice and PharmGKB annotations; filters by drug, gene and evidence level." },
+          dna_lookup: { title: "Variant lookup", note: "Reads your genotype at an rsID or position." },
+        },
+      },
       drawings: {
         name: "Drawings",
         description: "Finds what your digital clone drew before, in any conversation, by what it shows, and looks at it again. Making new drawings is turned on in the Generation tab.",

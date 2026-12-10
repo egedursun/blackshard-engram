@@ -729,6 +729,14 @@ const builtinTools = {
   audio: [
     { name: "listen_audio", exposed: "listen_audio", title: "Ses dinleme", description: "Listens to an audio or video file on this computer all the way through.", enabled: true, destructive: false },
   ],
+  dna: [
+    { name: "dna_overview", exposed: "dna_overview", title: "DNA özeti", description: "Ancestry, lineages, Neanderthal share and runs of homozygosity.", enabled: true, destructive: false },
+    { name: "dna_traits", exposed: "dna_traits", title: "DNA özellikleri", description: "Polygenic scores for measured traits and single-variant markers.", enabled: true, destructive: false },
+    { name: "dna_health_risks", exposed: "dna_health_risks", title: "DNA sağlık riskleri", description: "Disease scores and large-effect variants.", enabled: true, destructive: false },
+    { name: "dna_clinvar", exposed: "dna_clinvar", title: "ClinVar bulguları", description: "Pathogenic variants and carrier status.", enabled: true, destructive: false },
+    { name: "dna_drug_response", exposed: "dna_drug_response", title: "İlaç yanıtı", description: "Medicine genes, guideline advice and PharmGKB annotations.", enabled: true, destructive: false },
+    { name: "dna_lookup", exposed: "dna_lookup", title: "Varyant sorgusu", description: "Your genotype at an rsID or position.", enabled: true, destructive: false },
+  ],
   perception: [
     { name: "describe_video", exposed: "describe_video", title: "Videoyu betimle", description: "Describes what a video shows, second by second.", enabled: true, destructive: false },
     { name: "describe_audio", exposed: "describe_audio", title: "Sesleri betimle", description: "Describes what can be heard in a recording, window by window.", enabled: true, destructive: false },
@@ -831,6 +839,7 @@ let toolServers: ToolServer[] = [
   { id: "documents", name: "Belgeler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.documents, signedIn: false },
   { id: "audio", name: "Ses ve video", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.audio, signedIn: false },
   { id: "perception", name: "Görüntü ve ses algısı", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: perceptionEnabled ? "ready" : "error", error: perceptionEnabled ? null : "Bu araçları kullanmak için sohbet ayarlarının Medya sekmesinden görüntü ve ses algısını kur.", tools: builtinTools.perception, signedIn: false },
+  { id: "dna", name: "DNA", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.dna, signedIn: false },
   { id: "drawings", name: "Çizimler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.drawings, signedIn: false },
   { id: "songs", name: "Şarkılar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.songs, signedIn: false },
   { id: "artifacts", name: "Yapıtlar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.artifacts, signedIn: false },
