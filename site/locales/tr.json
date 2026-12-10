@@ -126,6 +126,10 @@
         "title": "Bedenin",
         "body": "Boyun, duruşun, yapın; fotoğraflarından canlanan, klonunun kendi bedeni."
       },
+      "dna": {
+        "title": "Genlerin",
+        "body": "Atalarından sana uzanan iz: kökenin, soyun, yatkınlıkların; klonun kendi genlerini bilir."
+      },
       "thinking": {
         "title": "Düşünme biçimin",
         "body": "Cevapladığın sorulardan ortaya çıkan değerlerin, kararların ve dünyaya bakışın."
@@ -423,9 +427,13 @@
         "q": "Klonum videolarımı ve kayıtlarımı anlayabilir mi?",
         "a": "Evet, dilersen. Klonun videolarını izler, kayıtlarını dinler: neyin göründüğünü, hangi seslerin ve müziğin duyulduğunu öğrenir; bir anı tarif ettiğinde onu bulur. Söylenen sözleri zaten anlar; bu ona görüntüyü ve sesin kendisini de ekler. Bunların hepsi kendi bilgisayarında olur ve engramınla birlikte taşınır."
       },
+      "dna": {
+        "q": "Klonum DNA'mı tanıyabilir mi?",
+        "a": "Evet, dilersen. Bir DNA testinden aldığın ham dosyayı eklediğinde klonun kökenini, anne ve baba soyunu, yatkınlıklarını, taşıyıcılığını ve ilaçlara nasıl yanıt verebileceğini öğrenir; sorulduğunda bunları kendi genleri olarak anlatır. İnceleme tamamen kendi bilgisayarında yapılır ve DNA'n engramınla birlikte taşınır. Sağlıkla ilgili sonuçlar teşhis değildir; önemli görünen bir bulguyu bir hekimle konuşmalısın."
+      },
       "engram": {
         "q": "Engram nedir?",
-        "a": "Bütün bilincinin şifrelenmiş tek bir dosyadaki hâli: cevapların, anıların, yaşantıların, yazıların, fotoğrafların, videoların ve ses kayıtların, hayatındaki insanlar ve onların seni anlattığı anekdotlar, sesin, yüzün ve bedenin. Yalnızca senin şifrenle açılır; onu başka bir bilgisayara taşıyabilir ya da dilediğin kişiye bırakabilirsin."
+        "a": "Bütün bilincinin şifrelenmiş tek bir dosyadaki hâli: cevapların, anıların, yaşantıların, yazıların, fotoğrafların, videoların ve ses kayıtların, hayatındaki insanlar ve onların seni anlattığı anekdotlar, sesin, yüzün, bedenin ve genlerin. Yalnızca senin şifrenle açılır; onu başka bir bilgisayara taşıyabilir ya da dilediğin kişiye bırakabilirsin."
       },
       "family": {
         "q": "Aramızdan ayrıldığımda ailem engramıma nasıl ulaşacak?",

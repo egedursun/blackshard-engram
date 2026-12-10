@@ -1207,9 +1207,15 @@ button {
 }
 
 .grid5 {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 16px;
+}
+
+.grid5 > * {
+  flex: 0 0 calc((100% - 48px) / 4);
+  min-width: 0;
 }
 
 .grid3 {
@@ -2397,8 +2403,8 @@ button {
 }
 
 @media (max-width: 1200px) {
-  .grid5 {
-    grid-template-columns: repeat(2, 1fr);
+  .grid5 > * {
+    flex-basis: calc((100% - 16px) / 2);
   }
 }
 
@@ -2550,9 +2556,12 @@ button {
   }
 
   .grid4,
-  .grid5,
   .checks {
     grid-template-columns: 1fr;
+  }
+
+  .grid5 > * {
+    flex-basis: 100%;
   }
 
   .steps {

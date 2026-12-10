@@ -126,6 +126,10 @@
         "title": "Your body",
         "body": "Your height, your posture, your build; a body brought to life from your photos, your clone's own."
       },
+      "dna": {
+        "title": "Your genes",
+        "body": "The trace your ancestors left in you: your origins, your lineage, your predispositions; your clone knows its own genes."
+      },
       "thinking": {
         "title": "The way you think",
         "body": "Your values, your choices, your view of the world, drawn from the questions you answer."
@@ -423,9 +427,13 @@
         "q": "Can my clone understand my videos and recordings?",
         "a": "Yes, if you wish. Your clone watches your videos and listens to your recordings: it learns what can be seen and which sounds and music can be heard, and finds a moment when you describe it. It already understands the words that are spoken; this adds the picture and the sound itself. All of it happens on your own computer and travels with your engram."
       },
+      "dna": {
+        "q": "Can my clone know my DNA?",
+        "a": "Yes, if you want it to. When you add the raw file from a DNA test, your clone learns your origins, your maternal and paternal lineages, your predispositions, what you carry and how you may respond to medicines, and speaks of them as its own genes when asked. The analysis happens entirely on your own computer, and your DNA travels with your engram. The health results are not a diagnosis; anything that seems to matter should be discussed with a doctor."
+      },
       "engram": {
         "q": "What is an engram?",
-        "a": "Your whole consciousness in a single encrypted file: answers, memories, experiences, writings, photos, videos and recordings, the people in your life and the anecdotes they tell about you, your voice, your face and your body. It opens only with your password, and you can carry it to another computer or leave it to whomever you choose."
+        "a": "Your whole consciousness in a single encrypted file: answers, memories, experiences, writings, photos, videos and recordings, the people in your life and the anecdotes they tell about you, your voice, your face, your body and your genes. It opens only with your password, and you can carry it to another computer or leave it to whomever you choose."
       },
       "family": {
         "q": "How will my family reach my engram when I'm gone?",
