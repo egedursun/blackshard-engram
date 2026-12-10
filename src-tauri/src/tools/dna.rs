@@ -48,7 +48,7 @@ fn filter_properties() -> Value {
 
 pub fn tools() -> Vec<Tool> {
     vec![
-        Tool::new(OVERVIEW, "Summarises the person's DNA analysis: the files and which one each answer comes from, sex read from the DNA, continental and regional ancestry, maternal (mtDNA) and paternal (Y) haplogroups, Neanderthal share, runs of homozygosity, counts of ClinVar findings and carrier states, the polygenic scores with the clearest signal, and drug-response genes with a non-typical result. Start here, then use the other dna_ tools for details.", schema(json!({ "type": "object", "properties": {} })))
+        Tool::new(OVERVIEW, "Summarises the person's DNA analysis: the files and which one each answer comes from, sex read from the DNA, continental and regional ancestry, maternal (mtDNA) and paternal (Y) haplogroups, Neanderthal share, runs of homozygosity, counts of ClinVar findings and carrier states, the polygenic scores with the clearest signal, and drug-response genes with a non-typical result. The runs of homozygosity are listed 25 per call; pass next_offset for the rest. Start here, then use the other dna_ tools for the complete lists.", schema(json!({ "type": "object", "properties": { "offset": offset_property() } })))
             .with_title(crate::t!("core.dna.tools.overview"))
             .with_annotations(read_only()),
         Tool::new(TRAITS, "Lists the person's traits from DNA: polygenic score bands for measured traits (height, cholesterol, blood counts, biomarkers, behaviour) and single-marker traits (eye colour, lactose, caffeine, taste, ancestry-informative markers). Each score gives its band, strength and how it was evaluated. 25 entries per call; pass next_offset for the rest, and filter by category, text, band or strength.", schema(json!({ "type": "object", "properties": filter_properties() })))
@@ -201,7 +201,7 @@ fn traits(conn: &Connection, args: &Value, health: bool) -> Result<Value, String
     Ok(out)
 }
 
-fn overview(data: &UserData) -> Result<Value, String> {
+fn overview(data: &UserData, args: &Value) -> Result<Value, String> {
     let conn = data.conn().map_err(|e| e.to_string())?;
     let files = store::list(&conn).map_err(|e| e.to_string())?;
     if files.is_empty() {
@@ -216,14 +216,14 @@ fn overview(data: &UserData) -> Result<Value, String> {
         }
     }
     if let Some((file, value)) = best(&conn, "homozygosity")? {
-        let longest = value.get("runs").and_then(Value::as_array).and_then(|r| r.first()).cloned();
-        map.insert("runs_of_homozygosity".into(), json!({ "total_mb": value.get("total_mb"), "runs": value.get("runs").and_then(Value::as_array).map(Vec::len), "longer_than_5mb": value.get("longer_than_5mb"), "longest": longest, "source": source(&file), "how_to_read": "Long stretches where both copies match come from parents who share ancestors. A total under 50 Mb is typical of most people; several hundred Mb points to closely related parents. In a whole genome a few short runs can sit in segmental duplications where calls are filtered." }));
+        let runs = page(value.get("runs").and_then(Value::as_array).cloned().unwrap_or_default(), args);
+        map.insert("runs_of_homozygosity".into(), json!({ "total_mb": value.get("total_mb"), "longer_than_5mb": value.get("longer_than_5mb"), "runs": runs, "source": source(&file), "how_to_read": "Long stretches where both copies match come from parents who share ancestors. A total under 50 Mb is typical of most people; several hundred Mb points to closely related parents. In a whole genome a few short runs can sit in segmental duplications where calls are filtered." }));
     }
     if let Some((file, value)) = best(&conn, "clinvar")? {
         let all = value.as_array().cloned().unwrap_or_default();
         let carriers = all.iter().filter(|f| f.get("carrier").and_then(Value::as_bool) == Some(true)).count();
         let cautions = all.iter().filter(|f| f.get("chip_caution").and_then(Value::as_bool) == Some(true)).count();
-        map.insert("clinvar".into(), json!({ "findings": all.len(), "carrier_states": carriers, "likely_chip_errors": cautions, "source": source(&file) }));
+        map.insert("clinvar".into(), json!({ "findings": all.len(), "carrier_states": carriers, "likely_chip_errors": cautions, "complete_list": "dna_clinvar", "source": source(&file) }));
     }
     if let Some((file, value)) = best(&conn, "polygenic_scores")? {
         let scores = value.as_array().cloned().unwrap_or_default();
@@ -232,7 +232,7 @@ fn overview(data: &UserData) -> Result<Value, String> {
             .filter(|s| matches!(s.get("band").and_then(Value::as_str), Some("very_high" | "very_low")) && matches!(s.get("strength").and_then(Value::as_str), Some("strong" | "moderate")))
             .map(|s| json!({ "trait": s.get("trait"), "category": s.get("category"), "band": s.get("band"), "strength": s.get("strength") }))
             .collect();
-        map.insert("polygenic_scores".into(), json!({ "scores": scores.len(), "clearest_signals": clear, "compared_with": scores.first().and_then(|s| s.get("compared_with")), "source": source(&file), "how_to_read": BANDS }));
+        map.insert("polygenic_scores".into(), json!({ "scores": scores.len(), "clearest_signals": clear, "complete_list": "dna_traits and dna_health_risks, filterable by band and strength", "compared_with": scores.first().and_then(|s| s.get("compared_with")), "source": source(&file), "how_to_read": BANDS }));
     }
     if let Some((file, value)) = best(&conn, "drug_response")? {
         let notable: Vec<Value> = value
@@ -246,7 +246,7 @@ fn overview(data: &UserData) -> Result<Value, String> {
             })
             .cloned()
             .collect();
-        map.insert("drug_response".into(), json!({ "genes_with_a_non_typical_result": notable, "source": source(&file) }));
+        map.insert("drug_response".into(), json!({ "genes_with_a_non_typical_result": notable, "complete_list": "dna_drug_response", "source": source(&file) }));
     }
     Ok(out)
 }
@@ -300,12 +300,26 @@ fn drugs(conn: &Connection, args: &Value) -> Result<Value, String> {
             items.push(item);
         }
     }
+    if level.is_none() {
+        if let Some((_, markers)) = best(conn, "markers")? {
+            for m in markers.as_array().into_iter().flatten() {
+                let get = |k: &str| m.get(k).and_then(Value::as_str).unwrap_or("");
+                if get("category") == "pgx" && !m.get("genotype").is_none_or(Value::is_null) && gene.is_none_or(|x| get("gene").eq_ignore_ascii_case(x)) && drug.is_none_or(|d| [get("label"), get("interpretation"), get("note")].iter().any(|v| v.to_lowercase().contains(&d.to_lowercase()))) {
+                    let mut item = m.clone();
+                    if let Some(map) = item.as_object_mut() {
+                        map.insert("type".into(), json!("marker"));
+                    }
+                    items.push(item);
+                }
+            }
+        }
+    }
     let mut out = page(items, args);
     if let Some(map) = out.as_object_mut() {
         map.insert("genes".into(), json!(genes));
         map.insert("source".into(), source(&file));
         map.insert("positions_read".into(), json!({ "read": value.get("positions_read"), "of": value.get("positions_total") }));
-        map.insert("how_to_read".into(), json!("genes are PharmCAT's calls; on a chip many positions are not measured and PharmCAT assumes the reference there, so a diplotype can list several possibilities. guideline entries come from CPIC, DPWG or FDA labels for the person's calls. pharmgkb_annotation entries match the person's genotype; level 1A is guideline-backed, 3 rests on a single study."));
+        map.insert("how_to_read".into(), json!("genes are PharmCAT's calls; on a chip many positions are not measured and PharmCAT assumes the reference there, so a diplotype can list several possibilities. guideline entries come from CPIC, DPWG or FDA labels for the person's calls. pharmgkb_annotation entries match the person's genotype; level 1A is guideline-backed, 3 rests on a single study. marker entries are single variants in medicine genes read directly from the file, with their usual reading."));
     }
     Ok(out)
 }
@@ -430,7 +444,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
     let args = args.clone();
     let result = tokio::task::spawn_blocking(move || -> Result<Value, String> {
         match name.as_str() {
-            OVERVIEW => overview(&data),
+            OVERVIEW => overview(&data, &args),
             LOOKUP => lookup(&data, &args),
             other => {
                 let conn = data.conn().map_err(|e| e.to_string())?;

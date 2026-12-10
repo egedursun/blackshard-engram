@@ -63,4 +63,4 @@ def estimate(pack, targets, work, parallel):
         return None
     share = total / total.sum()
     order = sorted(range(len(share)), key=lambda i: -share[i])
-    return {"shares": {names[i].replace("_", " "): round(float(share[i]), 3) for i in order if share[i] >= 0.01}, "less_reliable": sorted(n.replace("_", " ") for n in WEAK), "markers": int(total.sum() // 2)}
+    return {"shares": {names[i].replace("_", " "): round(float(share[i]), 3) for i in order if round(float(share[i]), 3) > 0}, "less_reliable": sorted(n.replace("_", " ") for n in WEAK), "markers": int(total.sum() // 2)}

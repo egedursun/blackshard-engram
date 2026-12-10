@@ -228,7 +228,7 @@ pub fn section(conn: &Connection, id: &str, name: &str) -> AppResult<Value> {
 }
 
 pub fn ranked(conn: &Connection) -> AppResult<Vec<FileRow>> {
-    let mut done: Vec<FileRow> = list(conn)?.into_iter().filter(|f| f.status == "done").collect();
+    let mut done: Vec<FileRow> = list(conn)?.into_iter().filter(|f| f.analyzed_at.is_some()).collect();
     done.sort_by_key(|f| (f.kind.as_deref() != Some("wgs"), -f.genotypes.unwrap_or(0), -f.analyzed_at.unwrap_or(0)));
     Ok(done)
 }
@@ -350,15 +350,16 @@ mod tests {
     fn files_are_unique_ranked_by_quality_and_deleted_with_their_results() {
         let (root, data) = user("store");
         let chip = analysed(&data, "chip.txt", "rs1\t1\t100\tAA\n", "chip", 600_000);
-        let small = analysed(&data, "small.txt", "rs2\t1\t200\tCC\n", "chip", 100_000);
+        let _small = analysed(&data, "small.txt", "rs2\t1\t200\tCC\n", "chip", 100_000);
         let source = data.dna_dir.join("again.txt");
         fs::write(&source, "rs1\t1\t100\tAA\n").unwrap();
         assert!(add(&data, &source, "again.txt").is_err());
         assert_eq!(best(&data.conn().unwrap(), "mtdna").unwrap().unwrap().0.id, chip.id);
         let wgs = analysed(&data, "genome.vcf", "##fileformat=VCFv4.2\n", "wgs", 50_000);
         assert_eq!(best(&data.conn().unwrap(), "mtdna").unwrap().unwrap().0.id, wgs.id);
-        reanalyze(&data.conn().unwrap(), &small.id).unwrap();
-        assert!(reanalyze(&data.conn().unwrap(), &small.id).is_err());
+        reanalyze(&data.conn().unwrap(), &wgs.id).unwrap();
+        assert!(reanalyze(&data.conn().unwrap(), &wgs.id).is_err());
+        assert_eq!(best(&data.conn().unwrap(), "mtdna").unwrap().unwrap().0.id, wgs.id);
         delete(&data, &wgs.id).unwrap();
         assert!(!files_dir(&data).join(&wgs.id).exists());
         let left: i64 = data.conn().unwrap().query_row("SELECT COUNT(*) FROM dna_results WHERE file_id = ?1", [&wgs.id], |r| r.get(0)).unwrap();

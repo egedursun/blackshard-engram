@@ -22,7 +22,7 @@ import ychrom
 from liftover import Chain
 
 AUTOSOMES = [str(c) for c in range(1, 23)]
-VERSION = 1
+VERSION = 2
 
 
 def pharmcat_keep(pack):

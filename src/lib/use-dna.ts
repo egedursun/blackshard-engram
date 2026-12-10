@@ -16,7 +16,7 @@ export interface DnaState {
 }
 
 function bestFile(files: DnaFile[]): string | null {
-  const done = files.filter((f) => f.status === "done");
+  const done = files.filter((f) => f.analyzedAt !== null);
   done.sort((a, b) => Number(a.kind !== "wgs") - Number(b.kind !== "wgs") || (b.genotypes ?? 0) - (a.genotypes ?? 0) || (b.analyzedAt ?? 0) - (a.analyzedAt ?? 0));
   return done[0]?.id ?? null;
 }

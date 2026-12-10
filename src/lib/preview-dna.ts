@@ -124,9 +124,9 @@ export async function dnaPreview(cmd: string, args: Record<string, unknown> | un
     }
     case "dna_section": {
       const section = String(args?.section);
-      const done = files.filter((f) => f.status === "done").sort((a, b) => Number(a.kind !== "wgs") - Number(b.kind !== "wgs") || (b.genotypes ?? 0) - (a.genotypes ?? 0));
+      const done = files.filter((f) => f.analyzedAt !== null).sort((a, b) => Number(a.kind !== "wgs") - Number(b.kind !== "wgs") || (b.genotypes ?? 0) - (a.genotypes ?? 0));
       const source = (args?.fileId ? files.find((f) => f.id === args.fileId) : done[0]) ?? null;
-      if (!source || source.status !== "done") return { section, source: null, value: null };
+      if (!source || source.analyzedAt === null) return { section, source: null, value: null };
       const value = (await results())[section] ?? null;
       return { section, source: value === null ? null : source, value };
     }

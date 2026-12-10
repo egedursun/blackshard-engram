@@ -50,7 +50,7 @@ function Results({ revision }: { revision: number }) {
 
 export function DnaCard({ dna, onOpen }: { dna: DnaState; onOpen: () => void }) {
   const d = t.overview.dna;
-  const done = dna.files.filter((f) => f.status === "done").length;
+  const done = dna.files.filter((f) => f.analyzedAt !== null).length;
   const description = dna.best ? d.ready(done) : dna.analyzing ? d.analysing : dna.files.length > 0 ? d.waiting : dna.status?.ready ? d.engineReady : d.noEngine;
   return (
     <Section title={d.title} description={description} actions={<SectionLink label={t.common.open} onClick={onOpen} />}>

@@ -19,7 +19,7 @@ use assets::{Asset, ASSETS, COMMIT};
 pub const INSTALL_EVENT: &str = "dna://install-progress";
 pub const ANALYSIS_EVENT: &str = "dna://analysis";
 const RUNTIME_BYTES: u64 = 400 * 1024 * 1024;
-const ENGINE_VERSION: u32 = 1;
+const ENGINE_VERSION: u32 = 2;
 const PYTHON: &str = "3.12";
 const HAPLOGREP_TREE: &str = "phylotree-rcrs@17.3";
 
