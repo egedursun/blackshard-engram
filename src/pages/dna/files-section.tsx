@@ -1,7 +1,7 @@
 import { useState, type DragEvent, type ReactNode } from "react";
-import { Check, Dna, FileUp, Loader2, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import { Check, Dna, FileUp, HardDrive, Loader2, RefreshCw, Trash2, Upload, X } from "lucide-react";
 
-import { api, toBackendError, type DnaAnalysisEvent, type DnaFile } from "@/lib/api";
+import { api, toBackendError, type DnaAnalysisEvent, type DnaFile, type DnaStatus } from "@/lib/api";
 import { formatBytes, formatDateTime, formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -60,11 +60,13 @@ interface Props {
   progress: Record<string, DnaAnalysisEvent>;
   started: Record<string, number>;
   ready: boolean;
+  status?: DnaStatus | null;
+  onStatus?: (status: DnaStatus) => void;
   bare?: boolean;
   onChanged: () => void;
 }
 
-export function FilesSection({ files, best, progress, started, ready, bare, onChanged }: Props) {
+export function FilesSection({ files, best, progress, started, ready, status, onStatus, bare, onChanged }: Props) {
   const F = t.dna.files;
   const [consent, setConsent] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -73,6 +75,8 @@ export function FilesSection({ files, best, progress, started, ready, bare, onCh
   const [confirm, setConfirm] = useState<DnaFile | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const blocked = !consent || sending !== null || picking;
 
   async function addFiles(list: FileList | File[]) {
@@ -102,6 +106,21 @@ export function FilesSection({ files, best, progress, started, ready, bare, onCh
       setErrors([toBackendError(err).message]);
     } finally {
       setPicking(false);
+    }
+  }
+
+  async function removeData() {
+    setConfirmRemove(false);
+    setRemoving(true);
+    setErrors([]);
+    try {
+      const next = await api.dnaRemove();
+      onStatus?.(next);
+      onChanged();
+    } catch (err) {
+      setErrors([toBackendError(err).message]);
+    } finally {
+      setRemoving(false);
     }
   }
 
@@ -273,7 +292,30 @@ export function FilesSection({ files, best, progress, started, ready, bare, onCh
           </div>
         )}
 
+        {status?.dataReady && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-card/40 px-4 py-3 ring-1 ring-inset ring-border/60">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background/60 text-muted-foreground ring-1 ring-inset ring-border/70">
+              <HardDrive className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-medium text-foreground">{F.data.title}</p>
+              <p className="text-[12px] text-muted-foreground">{F.data.body(formatBytes(status.expectedBytes))}</p>
+            </div>
+            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" disabled={removing || files.some((f) => f.status === "running")} onClick={() => setConfirmRemove(true)}>
+              {removing ? <Loader2 className="animate-spin" /> : <Trash2 />} {F.data.remove}
+            </Button>
+          </div>
+        )}
       </div>
+      <ConfirmDeleteDialog
+        open={confirmRemove}
+        title={F.data.confirmTitle}
+        body={F.data.confirmBody(formatBytes(status?.expectedBytes ?? 0))}
+        cancelLabel={t.dna.confirm.cancel}
+        confirmLabel={F.data.remove}
+        onCancel={() => setConfirmRemove(false)}
+        onConfirm={() => void removeData()}
+      />
       <ConfirmDeleteDialog
         open={confirm !== null}
         title={t.dna.confirm.title}

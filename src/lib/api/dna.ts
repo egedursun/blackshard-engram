@@ -209,6 +209,7 @@ export interface DrugResponse {
 export const dnaApi = {
   dnaStatus: () => call<DnaStatus>("dna_status"),
   dnaInstall: () => call<DnaStatus>("dna_install"),
+  dnaRemove: () => call<DnaStatus>("dna_remove"),
   onDnaInstallProgress: (handler: (p: DnaInstallProgress) => void) => subscribe<DnaInstallProgress>("dna://install-progress", handler),
   onDnaAnalysis: (handler: (e: DnaAnalysisEvent) => void) => subscribe<DnaAnalysisEvent>("dna://analysis", handler),
   dnaFiles: () => call<DnaFiles>("dna_files"),

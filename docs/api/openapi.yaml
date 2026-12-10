@@ -2675,6 +2675,26 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/dna_remove":
+    post:
+      tags:
+        - DNA
+      operationId: dna_remove
+      summary: Dna remove
+      x-client-method: api.dnaRemove
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DnaStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/dna_section":
     post:
       tags:
@@ -10956,6 +10976,14 @@ components:
             - string
             - "null"
         progress:
+          type:
+            - number
+            - "null"
+        part:
+          type:
+            - number
+            - "null"
+        parts:
           type:
             - number
             - "null"

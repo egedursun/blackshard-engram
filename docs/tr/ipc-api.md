@@ -62,7 +62,7 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | `body://install-progress` | `BodyInstallProgress` | Beden motoru indiriliyor ya da kuruluyor. |
 | `body://progress` | `BodyJobProgress` | Bir beden klonu işi ilerledi. |
 | `dna://install-progress` | `DnaInstallProgress` | DNA veri paketi iniyor, açılıyor ya da Python ortamı kuruluyor. |
-| `dna://analysis` | `DnaAnalysisEvent` | Bir DNA dosyasının incelemesi başladı, bir aşamaya geçti, bitti ya da başarısız oldu. |
+| `dna://analysis` | `DnaAnalysisEvent` | Bir DNA dosyasının incelemesi başladı, bir aşamaya geçti, bitti ya da başarısız oldu; genotipler tamamlanırken ya da haplotipler ayrılırken `part` ve `parts` kromozomu verir. |
 | `image://install-progress` | `ImageInstallProgress` | Çizim modeli iniyor ya da çizim motoru kuruluyor. |
 | `image://progress` | `DrawProgress` | Bir çizim yapılıyor: motorun yüklenmesi, çizimin adımları ve kaydedilmesi. |
 | `generation://changed` | `GenerationStatus` | Görsel ya da müzik üretimi açıldı, kapandı, kuruldu ya da kaldırıldı. |

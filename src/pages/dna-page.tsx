@@ -53,7 +53,7 @@ export function DnaPage({ profileId, dna }: { profileId: string; dna: DnaState }
       {topic === "variants" && <VariantsTopic results={results} />}
       {topic === "traits" && <TraitsTopic results={results} />}
       {topic === "drugs" && <DrugsTopic results={results} />}
-      {topic === "files" && <FilesSection files={files} best={best} progress={progress} started={dna.started} ready={ready} bare onChanged={dna.refresh} />}
+      {topic === "files" && <FilesSection files={files} best={best} progress={progress} started={dna.started} ready={ready} status={status} onStatus={() => dna.refresh()} bare onChanged={dna.refresh} />}
     </SplitPage>
   );
 }

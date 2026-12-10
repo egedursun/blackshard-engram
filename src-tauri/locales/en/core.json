@@ -1073,6 +1073,7 @@
     },
     "pick_title": "Choose DNA files",
     "unreadable_source": "“{name}” could not be read.",
-    "upload_lost": "The upload was interrupted; add the file again."
+    "upload_lost": "The upload was interrupted; add the file again.",
+    "remove_busy": "A DNA file is being analysed; remove the data once it is done."
   }
 }

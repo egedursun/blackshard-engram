@@ -55,6 +55,15 @@ pub fn engine() -> Engine {
     Engine::new(&SPEC)
 }
 
+pub fn remove(engine: &Engine, models_dir: &Path) -> AppResult<()> {
+    engine.shutdown();
+    let base = layout(models_dir).base;
+    if base.exists() {
+        fs::remove_dir_all(&base)?;
+    }
+    Ok(())
+}
+
 pub fn pack_version() -> String {
     format!("{COMMIT}-{ENGINE_VERSION}")
 }

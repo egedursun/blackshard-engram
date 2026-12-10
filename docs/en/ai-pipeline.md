@@ -69,7 +69,7 @@ The DNA page takes any number of raw DNA files: consumer chip files from 23andMe
 5. **Polygenic scores.** 164 PGS Catalog scores are computed on the imputed or whole-genome genotypes and placed in five bands against the 1000 Genomes people of the nearest continental ancestry. Each score carries a strength (strong, moderate or weak) taken from independent evaluations in the PGS Catalog; scores without a usable evaluation are left out.
 6. **Drug response.** PharmCAT reads the medicine genes and the CPIC, DPWG and FDA advice for them; PharmGKB clinical annotations of levels 1A to 3 that match the person's genotypes are added.
 
-The results are stored by section. When several files are analysed, each section is read from the best file: a whole genome before a chip, then the file with more genotypes. A new data pack version queues every file for analysis again. The six DNA tools (`dna_overview`, `dna_traits`, `dna_health_risks`, `dna_clinvar`, `dna_drug_response`, `dna_lookup`) read these results page by page and are the same in chat, MCP and the OpenAI-compatible API.
+The results are stored by section. When several files are analysed, each section is read from the best file: a whole genome before a chip, then the file with more genotypes. A new data pack version queues every file for analysis again. The data pack can be removed from the Files topic of the DNA page; the results and each file's genotype index stay, so the page and the tools keep working, and the data downloads again when a new file is analysed. The six DNA tools (`dna_overview`, `dna_traits`, `dna_health_risks`, `dna_clinvar`, `dna_drug_response`, `dna_lookup`) read these results page by page and are the same in chat, MCP and the OpenAI-compatible API.
 
 ## People and anecdotes
 

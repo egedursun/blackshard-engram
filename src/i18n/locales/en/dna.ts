@@ -45,6 +45,13 @@ export const dna: Messages["dna"] = {
     statuses: { pending: "Queued", running: "Analysing", done: "Analysed", failed: "Could not be analysed" },
     kinds: { chip: "Chip", wgs: "Whole genome" },
     sexes: { male: "Male", female: "Female" },
+    data: {
+      title: "DNA data",
+      body: (size: string) => `The reference data downloaded for the analysis (${size}); shared by every user.`,
+      remove: "Remove the data",
+      confirmTitle: "Remove the DNA data?",
+      confirmBody: (size: string) => `The reference data (${size}) and the DNA engine are deleted from this computer. Your files and results stay, and your clone keeps reading them. The data downloads again to analyse a new file.`,
+    },
     guide: {
       readsTitle: "Read",
       notTitle: "Not read",
@@ -164,6 +171,10 @@ export const dna: Messages["dna"] = {
     drugs: (n: number) => `Different response in ${n} gene${n === 1 ? "" : "s"}`,
     drugsNone: "Standard response",
     attentionHint: "Findings that need attention",
+  },
+  overviewCard: {
+    drugs: "medicine genes responding differently",
+    line: (carrier: number, raised: number) => `${carrier} carried · above-average predisposition for ${raised}`,
   },
   strip: {
     best: (name: string) => `Best source: ${name}`,

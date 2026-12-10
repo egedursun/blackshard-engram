@@ -46,6 +46,13 @@ export const dna = {
     statuses: { pending: "Sırada", running: "İnceleniyor", done: "İncelendi", failed: "İncelenemedi" },
     kinds: { chip: "Çip", wgs: "Tam genom" },
     sexes: { male: "Erkek", female: "Kadın" },
+    data: {
+      title: "DNA verileri",
+      body: (size: string) => `İnceleme için indirilen başvuru verileri (${size}); bütün kullanıcılar ortak kullanır.`,
+      remove: "Verileri kaldır",
+      confirmTitle: "DNA verileri kaldırılsın mı?",
+      confirmBody: (size: string) => `Başvuru verileri (${size}) ve DNA motoru bu bilgisayardan silinir. Dosyaların ve sonuçların kalır; klonun onları okumaya devam eder. Yeni bir dosya incelemek için veriler yeniden iner.`,
+    },
     guide: {
       readsTitle: "Okunur",
       notTitle: "Okunmaz",
@@ -165,6 +172,10 @@ export const dna = {
     drugs: (n: number) => `${n} gende farklı yanıt`,
     drugsNone: "Standart yanıt",
     attentionHint: "Dikkat isteyen bulgu sayısı",
+  },
+  overviewCard: {
+    drugs: "farklı yanıt veren ilaç geni",
+    line: (carrier: number, raised: number) => `${carrier} taşıyıcılık · ${raised} hastalıkta ortalamanın üstünde yatkınlık`,
   },
   strip: {
     best: (name: string) => `En iyi kaynak: ${name}`,

@@ -316,6 +316,10 @@ pub fn kick(app: AppHandle, data: Arc<UserData>) {
     });
 }
 
+pub fn any_running() -> bool {
+    RUNNING.lock().map(|r| !r.is_empty()).unwrap_or(false)
+}
+
 pub fn analyzing(data: &UserData) -> Option<String> {
     let prefix = format!("{}:", data.profile_id);
     RUNNING.lock().ok()?.iter().find(|k| k.starts_with(&prefix) && k.len() > prefix.len()).map(|k| k[prefix.len()..].to_string())

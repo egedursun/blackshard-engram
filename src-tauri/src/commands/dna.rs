@@ -44,6 +44,18 @@ pub async fn dna_install(app: AppHandle, state: State<'_, AppState>) -> AppResul
 }
 
 #[tauri::command]
+pub async fn dna_remove(app: AppHandle, state: State<'_, AppState>) -> AppResult<dna::DnaStatus> {
+    let inner = state.clone_inner();
+    let _busy = Busy::acquire(&inner.dna_installing, super::common::already_downloading)?;
+    if store::any_running() {
+        return Err(AppError::Validation(crate::t!("core.dna.remove_busy")));
+    }
+    let inner_c = state.clone_inner();
+    blocking(move || dna::remove(&inner_c.dna_engine, &inner_c.models_dir)).await?;
+    Ok(dna::status(&app, &inner.models_dir, false))
+}
+
+#[tauri::command]
 pub async fn dna_files(state: State<'_, AppState>) -> AppResult<DnaFiles> {
     let data = state.active_data()?;
     blocking(move || {

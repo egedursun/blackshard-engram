@@ -86,6 +86,9 @@ export async function dnaPreview(cmd: string, args: Record<string, unknown> | un
       for (const f of files.filter((x) => x.status === "pending")) analyse(f, emit);
       return status();
     }
+    case "dna_remove":
+      downloaded = 0;
+      return status();
     case "download_stop":
       if (args?.kind !== "dna") return NOT_DNA;
       stopRequested = true;

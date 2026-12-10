@@ -109,6 +109,7 @@ pub fn run() {
             commands::body::body_status,
             commands::dna::dna_status,
             commands::dna::dna_install,
+            commands::dna::dna_remove,
             commands::dna::dna_files,
             commands::dna::dna_pick,
             commands::dna::dna_add,

@@ -1073,6 +1073,7 @@
     },
     "pick_title": "DNA dosyalarını seç",
     "unreadable_source": "“{name}” okunamadı.",
-    "upload_lost": "Yükleme yarıda kaldı; dosyayı yeniden ekle."
+    "upload_lost": "Yükleme yarıda kaldı; dosyayı yeniden ekle.",
+    "remove_busy": "Bir DNA dosyası inceleniyor; veriyi inceleme bitince kaldırabilirsin."
   }
 }
