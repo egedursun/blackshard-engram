@@ -1,8 +1,8 @@
-import type { ContinentalAncestry, Haplogroup, Homozygosity, Neanderthal, RegionalAncestry } from "@/lib/api";
 import { formatDecimal } from "@/lib/format";
 import { t } from "@/i18n";
 import { Text } from "@/components/ui/typography";
-import { Empty, Panel, ShareBars, SourceLine, useSection } from "./shared";
+import { Empty, Panel, ShareBars, SourceLine } from "./shared";
+import type { Results } from "./use-results";
 
 function Fact({ label, value, note, trail }: { label: string; value: string | null; note?: string; trail?: string[] }) {
   return (
@@ -30,13 +30,8 @@ function trailOf(lineage: string[] | undefined): string[] {
   return steps.length > 6 ? [steps[0], "…", ...steps.slice(-4)] : steps;
 }
 
-export function OverviewTab({ revision }: { revision: number }) {
-  const continental = useSection<ContinentalAncestry>("continental_ancestry", revision);
-  const regional = useSection<RegionalAncestry>("regional_ancestry", revision);
-  const mtdna = useSection<Haplogroup>("mtdna", revision);
-  const y = useSection<Haplogroup>("y", revision);
-  const neanderthal = useSection<Neanderthal>("neanderthal", revision);
-  const roh = useSection<Homozygosity>("homozygosity", revision);
+export function OverviewTab({ results }: { results: Results }) {
+  const { continental, regional, mtdna, y, neanderthal, homozygosity: roh } = results;
 
   return (
     <div className="space-y-10">

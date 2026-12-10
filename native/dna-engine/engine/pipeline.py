@@ -44,8 +44,8 @@ def analyze(request, progress):
     parallel = max(1, int(request.get("parallel", threads)))
     timing = {}
 
-    def step(name, share):
-        progress(name, share)
+    def step(name, share, part=None, parts=None):
+        progress(name, share, part, parts)
 
     step("read", 0.01)
     t = time.time()
@@ -85,7 +85,7 @@ def analyze(request, progress):
     frequencies = {}
     t = time.time()
     for i, chrom in enumerate(AUTOSOMES):
-        step("impute" if g.kind == "chip" else "phase", 0.15 + 0.6 * i / len(AUTOSOMES))
+        step("impute" if g.kind == "chip" else "phase", 0.15 + 0.6 * i / len(AUTOSOMES), i + 1, len(AUTOSOMES))
         positions, alleles = impute.panel_sites(pack, chrom)
         flare_sites = regions.sites(pack, chrom)
         if g.kind == "chip":

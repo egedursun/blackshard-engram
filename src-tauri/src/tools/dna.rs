@@ -310,10 +310,16 @@ fn drugs(conn: &Connection, args: &Value) -> Result<Value, String> {
     Ok(out)
 }
 
-fn parse_variant(raw: &str) -> Option<(Option<String>, Option<(String, i64)>)> {
+#[derive(Debug, PartialEq)]
+enum Variant {
+    Rsid(String),
+    Position(String, i64),
+}
+
+fn parse_variant(raw: &str) -> Option<Variant> {
     let v = raw.trim().to_lowercase();
     if let Some(n) = v.strip_prefix("rs") {
-        return n.chars().all(|c| c.is_ascii_digit()).then(|| (Some(v.clone()), None));
+        return (!n.is_empty() && n.chars().all(|c| c.is_ascii_digit())).then(|| Variant::Rsid(v.clone()));
     }
     let v = v.strip_prefix("chr").unwrap_or(&v).to_string();
     let (c, p) = v.split_once(':')?;
@@ -325,19 +331,30 @@ fn parse_variant(raw: &str) -> Option<(Option<String>, Option<(String, i64)>)> {
         _ => return None,
     };
     let pos = p.replace(',', "").parse::<i64>().ok().filter(|p| *p > 0)?;
-    Some((None, Some((chrom, pos))))
+    Some(Variant::Position(chrom, pos))
 }
 
-fn genotype_in(path: &std::path::Path, rsid: Option<&str>, at: Option<&(String, i64)>) -> Option<Value> {
-    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
-    let position: Option<(String, i64)> = match (rsid, at) {
-        (_, Some(p)) => Some(p.clone()),
-        (Some(r), None) => db.query_row("SELECT chrom, pos FROM rsids WHERE rsid = ?1", [r], |row| Ok((row.get(0)?, row.get(1)?))).optional().ok()?,
-        _ => None,
-    };
-    let (chrom, pos) = position?;
+fn open_index(path: &std::path::Path) -> Option<Connection> {
+    Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()
+}
+
+fn position_of(db: &Connection, rsid: &str) -> Option<(String, i64)> {
+    db.query_row("SELECT chrom, pos FROM rsids WHERE rsid = ?1", [rsid], |row| Ok((row.get(0)?, row.get(1)?))).optional().ok()?
+}
+
+fn rsid_at(db: &Connection, chrom: &str, pos: i64) -> Option<String> {
+    db.query_row("SELECT rsid FROM rsids WHERE chrom = ?1 AND pos = ?2", params![chrom, pos], |row| row.get(0)).optional().ok()?
+}
+
+fn genotype_in(path: &std::path::Path, chrom: &str, pos: i64) -> Option<Value> {
+    let db = open_index(path)?;
     let meta = |key: &str| db.query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get::<_, String>(0)).ok();
     let genotype: Option<String> = db.query_row("SELECT genotype FROM genotypes WHERE chrom = ?1 AND pos = ?2", params![chrom, pos], |r| r.get(0)).optional().ok()?;
+    let genotype = genotype.map(|g| {
+        let mut alleles: Vec<char> = g.chars().collect();
+        alleles.sort_unstable();
+        alleles.into_iter().collect::<String>()
+    });
     if let Some(g) = genotype {
         return Some(json!({ "chrom": chrom, "pos": pos, "genotype": g, "basis": "called" }));
     }
@@ -377,22 +394,34 @@ fn mentions(conn: &Connection, file: &FileRow, rsid: Option<&str>, at: Option<&(
 
 fn lookup(data: &UserData, args: &Value) -> Result<Value, String> {
     let raw = text(args, "variant").ok_or_else(|| crate::t!("core.dna.tools.variant_required"))?;
-    let (rsid, at) = parse_variant(raw).ok_or_else(|| crate::t!("core.dna.tools.variant_invalid"))?;
+    let variant = parse_variant(raw).ok_or_else(|| crate::t!("core.dna.tools.variant_invalid"))?;
     let conn = data.conn().map_err(|e| e.to_string())?;
     let files = store::ranked(&conn).map_err(|e| e.to_string())?;
     if files.is_empty() {
         return Err(crate::t!("core.dna.tools.no_results"));
     }
-    let mut searched = Vec::new();
+    let indexes: Vec<Option<Connection>> = files.iter().map(|f| open_index(&store::genotypes_path(data, &f.id))).collect();
+    let (rsid, position) = match variant {
+        Variant::Rsid(r) => {
+            let at = indexes.iter().flatten().find_map(|db| position_of(db, &r));
+            (Some(r), at)
+        }
+        Variant::Position(c, p) => {
+            let r = indexes.iter().flatten().find_map(|db| rsid_at(db, &c, p));
+            (r, Some((c, p)))
+        }
+    };
+    let searched: Vec<String> = files.iter().map(|f| f.name.clone()).collect();
+    let Some((chrom, pos)) = position else {
+        return Ok(json!({ "variant": raw, "result": null, "files_searched": searched, "note": "None of the files lists this rsID, so its position is unknown. Ask by GRCh37 position (chromosome:position) to search whole genomes." }));
+    };
     for file in &files {
-        searched.push(file.name.clone());
-        if let Some(found) = genotype_in(&store::genotypes_path(data, &file.id), rsid.as_deref(), at.as_ref()) {
-            let position = (found.get("chrom").and_then(Value::as_str).unwrap_or("").to_string(), found.get("pos").and_then(Value::as_i64).unwrap_or(0));
-            let notes = mentions(&conn, file, rsid.as_deref(), Some(&position));
-            return Ok(json!({ "variant": raw, "result": found, "source": source(file), "mentioned_in": notes, "coordinates": "GRCh37" }));
+        if let Some(found) = genotype_in(&store::genotypes_path(data, &file.id), &chrom, pos) {
+            let notes = mentions(&conn, file, rsid.as_deref(), Some(&(chrom.clone(), pos)));
+            return Ok(json!({ "variant": raw, "rsid": rsid, "result": found, "source": source(file), "mentioned_in": notes, "coordinates": "GRCh37" }));
         }
     }
-    Ok(json!({ "variant": raw, "result": null, "files_searched": searched, "note": "None of the files measured this site. A chip holds only its own sites; whole genomes without rsIDs in the file are searched by GRCh37 position." }))
+    Ok(json!({ "variant": raw, "rsid": rsid, "result": null, "files_searched": searched, "note": "None of the files measured this site. A chip holds only its own sites." }))
 }
 
 pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
@@ -429,9 +458,9 @@ mod tests {
 
     #[test]
     fn variants_are_read_as_rsids_or_grch37_positions() {
-        assert_eq!(parse_variant("rs429358"), Some((Some("rs429358".into()), None)));
-        assert_eq!(parse_variant("chr19:45,411,941"), Some((None, Some(("19".into(), 45411941)))));
-        assert_eq!(parse_variant("X:100"), Some((None, Some(("X".into(), 100)))));
+        assert_eq!(parse_variant("rs429358"), Some(Variant::Rsid("rs429358".into())));
+        assert_eq!(parse_variant("chr19:45,411,941"), Some(Variant::Position("19".into(), 45411941)));
+        assert_eq!(parse_variant("X:100"), Some(Variant::Position("X".into(), 100)));
         assert_eq!(parse_variant("23:1"), None);
         assert_eq!(parse_variant("rs12a"), None);
     }

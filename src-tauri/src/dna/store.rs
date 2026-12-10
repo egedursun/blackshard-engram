@@ -44,6 +44,8 @@ pub struct AnalysisEvent {
     pub status: String,
     pub stage: Option<String>,
     pub progress: Option<f64>,
+    pub part: Option<u32>,
+    pub parts: Option<u32>,
     pub error: Option<String>,
 }
 
@@ -275,7 +277,7 @@ pub fn kick(app: AppHandle, data: Arc<UserData>) {
             if let Ok(conn) = data.conn() {
                 let _ = conn.execute("UPDATE dna_files SET status = 'running' WHERE id = ?1", [&file.id]);
             }
-            emit(&app, AnalysisEvent { file_id: file.id.clone(), status: "running".into(), stage: Some("start".into()), progress: Some(0.0), error: None });
+            emit(&app, AnalysisEvent { file_id: file.id.clone(), status: "running".into(), stage: Some("start".into()), progress: Some(0.0), part: None, parts: None, error: None });
             let work = work_dir(&data, &file.id);
             let output = work.with_extension("json");
             let path = file_path(&data, &file);
@@ -283,8 +285,8 @@ pub fn kick(app: AppHandle, data: Arc<UserData>) {
             let app_c = app.clone();
             let genotypes = genotypes_path(&data, &file.id);
             let job = super::Job { file: &path, work: &work, output: &output, genotypes: &genotypes };
-            let outcome = super::analyze(&app, &state.dna_engine, &models_dir, &job, |stage, progress| {
-                emit(&app_c, AnalysisEvent { file_id: id.clone(), status: "running".into(), stage: Some(stage.into()), progress: Some(progress), error: None });
+            let outcome = super::analyze(&app, &state.dna_engine, &models_dir, &job, |p| {
+                emit(&app_c, AnalysisEvent { file_id: id.clone(), status: "running".into(), stage: Some(p.stage.into()), progress: Some(p.value), part: p.part, parts: p.parts, error: None });
             })
             .and_then(|reply| {
                 let text = fs::read_to_string(&output)?;
@@ -295,13 +297,13 @@ pub fn kick(app: AppHandle, data: Arc<UserData>) {
             let _ = fs::remove_file(&output);
             let _ = fs::remove_dir_all(&work);
             match outcome {
-                Ok(()) => emit(&app, AnalysisEvent { file_id: file.id.clone(), status: "done".into(), stage: None, progress: Some(1.0), error: None }),
+                Ok(()) => emit(&app, AnalysisEvent { file_id: file.id.clone(), status: "done".into(), stage: None, progress: Some(1.0), part: None, parts: None, error: None }),
                 Err(e) => {
                     let message = e.to_string();
                     if let Ok(conn) = data.conn() {
                         let _ = conn.execute("UPDATE dna_files SET status = 'failed', error = ?2, analyzed_at = ?3 WHERE id = ?1", params![file.id, message, crate::commands::common::now_ms()]);
                     }
-                    emit(&app, AnalysisEvent { file_id: file.id.clone(), status: "failed".into(), stage: None, progress: None, error: Some(message) });
+                    emit(&app, AnalysisEvent { file_id: file.id.clone(), status: "failed".into(), stage: None, progress: None, part: None, parts: None, error: Some(message) });
                 }
             }
             if let Ok(mut running) = RUNNING.lock() {

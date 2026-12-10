@@ -4,10 +4,7 @@ import { api, toBackendError, type Band, type DnaFile, type DnaSectionName, type
 import { formatDecimal } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { locale, t } from "@/i18n";
-import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/typography";
-
-export const PAGE = 20;
 
 export interface Loaded<T> {
   value: T | null;
@@ -30,26 +27,6 @@ export function useSection<T>(section: DnaSectionName, revision: number): Loaded
     };
   }, [section, revision]);
   return state;
-}
-
-export function usePaged<T>(items: T[], resetKey: unknown = null) {
-  const [count, setCount] = useState(PAGE);
-  useEffect(() => setCount(PAGE), [resetKey]);
-  const rest = Math.max(0, items.length - count);
-  return {
-    visible: items.slice(0, count),
-    more: rest > 0 ? <MoreButton count={Math.min(PAGE, rest)} onClick={() => setCount((c) => c + PAGE)} /> : null,
-  };
-}
-
-function MoreButton({ count, onClick }: { count: number; onClick: () => void }) {
-  return (
-    <div className="flex justify-center pt-3">
-      <Button variant="ghost" size="sm" onClick={onClick}>
-        {t.dna.more(count)}
-      </Button>
-    </div>
-  );
 }
 
 export function capitalize(text: string): string {

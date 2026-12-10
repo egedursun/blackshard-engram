@@ -8,6 +8,7 @@ export interface DnaState {
   install: DnaInstall;
   files: DnaFile[];
   progress: Record<string, DnaAnalysisEvent>;
+  started: Record<string, number>;
   analyzing: boolean;
   best: string | null;
   revision: number;
@@ -26,6 +27,7 @@ export function useDna(track: <T>(request: Promise<T>) => Promise<T | undefined>
   const [files, setFiles] = useState<DnaFile[]>([]);
   const [progress, setProgress] = useState<Record<string, DnaAnalysisEvent>>({});
   const [revision, setRevision] = useState(0);
+  const [started, setStarted] = useState<Record<string, number>>({});
   const trackRef = useRef(track);
   trackRef.current = track;
 
@@ -42,9 +44,15 @@ export function useDna(track: <T>(request: Promise<T>) => Promise<T | undefined>
     refresh();
     const off = api.onDnaAnalysis((event) => {
       setProgress((prev) => ({ ...prev, [event.fileId]: event }));
+      if (event.status === "running") setStarted((prev) => (event.fileId in prev ? prev : { ...prev, [event.fileId]: Date.now() }));
       if (event.status !== "running") {
         refresh();
         setProgress((prev) => {
+          const next = { ...prev };
+          delete next[event.fileId];
+          return next;
+        });
+        setStarted((prev) => {
           const next = { ...prev };
           delete next[event.fileId];
           return next;
@@ -65,5 +73,5 @@ export function useDna(track: <T>(request: Promise<T>) => Promise<T | undefined>
   const analyzing = files.some((f) => f.status === "running") || Object.values(progress).some((p) => p.status === "running");
   const best = useMemo(() => bestFile(files), [files]);
 
-  return { status, install, files, progress, analyzing, best, revision, refresh };
+  return { status, install, files, progress, started, analyzing, best, revision, refresh };
 }

@@ -55,6 +55,8 @@ export interface DnaAnalysisEvent {
   status: DnaFileStatus;
   stage: string | null;
   progress: number | null;
+  part?: number | null;
+  parts?: number | null;
   error: string | null;
 }
 

@@ -1,11 +1,14 @@
-import { useRef, useState, type DragEvent } from "react";
-import { FileUp, Loader2, RefreshCw, Trash2, Upload } from "lucide-react";
+import { useState, type DragEvent } from "react";
+import { Dna, FileUp, Loader2, RefreshCw, Trash2, Upload } from "lucide-react";
 
 import { api, toBackendError, type DnaAnalysisEvent, type DnaFile } from "@/lib/api";
 import { formatBytes, formatDateTime, formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
+import { AnalysisSteps } from "./analysis-steps";
 import { ConfirmDeleteDialog } from "@/components/clone/confirm-delete-dialog";
+import { ConsentCheck } from "@/components/clone/consent-check";
+import { PhotoGuide } from "@/components/face-photo-checks";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,7 +17,7 @@ import { Text } from "@/components/ui/typography";
 
 const CHUNK = 8 * 1024 * 1024;
 
-export async function uploadFile(file: File, onProgress: (sent: number) => void): Promise<DnaFile> {
+async function uploadFile(file: File, onProgress: (sent: number) => void): Promise<DnaFile> {
   const token = await api.dnaUploadBegin();
   try {
     for (let offset = 0; offset < file.size; offset += CHUNK) {
@@ -29,10 +32,6 @@ export async function uploadFile(file: File, onProgress: (sent: number) => void)
   }
 }
 
-function stageText(stage: string | null): string {
-  return (stage && (t.dna.files.stages as Record<string, string>)[stage]) || t.dna.files.stageFallback;
-}
-
 function statusTone(status: DnaFile["status"]): "success" | "violet" | "outline" | "destructive" {
   return status === "done" ? "success" : status === "running" ? "violet" : status === "failed" ? "destructive" : "outline";
 }
@@ -41,17 +40,21 @@ interface Props {
   files: DnaFile[];
   best: string | null;
   progress: Record<string, DnaAnalysisEvent>;
+  started: Record<string, number>;
   ready: boolean;
   onChanged: () => void;
 }
 
-export function FilesSection({ files, best, progress, ready, onChanged }: Props) {
-  const input = useRef<HTMLInputElement>(null);
+export function FilesSection({ files, best, progress, started, ready, onChanged }: Props) {
+  const F = t.dna.files;
+  const [consent, setConsent] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [sending, setSending] = useState<{ name: string; sent: number; total: number } | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<DnaFile | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const blocked = !consent || sending !== null || picking;
 
   async function addFiles(list: FileList | File[]) {
     setErrors([]);
@@ -71,12 +74,15 @@ export function FilesSection({ files, best, progress, ready, onChanged }: Props)
 
   async function pick() {
     setErrors([]);
+    setPicking(true);
     try {
       const result = await api.dnaPick();
       setErrors(result.errors);
       if (result.added.length > 0) onChanged();
     } catch (err) {
       setErrors([toBackendError(err).message]);
+    } finally {
+      setPicking(false);
     }
   }
 
@@ -93,65 +99,54 @@ export function FilesSection({ files, best, progress, ready, onChanged }: Props)
     }
   }
 
-  function onDrop(e: DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    setDragging(false);
-    if (e.dataTransfer.files.length > 0 && !sending) void addFiles(e.dataTransfer.files);
-  }
+  const dropProps = {
+    onDragOver: (e: DragEvent<HTMLDivElement>) => {
+      if (!e.dataTransfer.types.includes("Files")) return;
+      e.preventDefault();
+      setDragging(true);
+    },
+    onDragLeave: () => setDragging(false),
+    onDrop: (e: DragEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      setDragging(false);
+      if (blocked) {
+        if (!consent) setErrors([F.consentFirst]);
+        return;
+      }
+      if (e.dataTransfer.files.length > 0) void addFiles(e.dataTransfer.files);
+    },
+  };
+
+  const sendingRow = sending && (
+    <div className="flex items-center gap-3.5 px-4 py-3.5">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-violet/12 text-brand-lavender ring-1 ring-inset ring-brand-violet/30">
+        <Loader2 className="size-[18px] animate-spin" />
+      </span>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <p className="truncate text-[14px] font-medium text-foreground">{sending.name}</p>
+        <div className="flex items-center gap-3">
+          <div className="h-1.5 w-56 overflow-hidden rounded-full bg-foreground/[0.08]">
+            <div className="h-full rounded-full bg-brand-violet transition-[width]" style={{ width: `${sending.total ? (sending.sent / sending.total) * 100 : 0}%` }} />
+          </div>
+          <Text variant="caption" className="tabular-nums">{F.copying(`${formatBytes(sending.sent)} / ${formatBytes(sending.total)}`)}</Text>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
-    <Section
-      title={t.dna.files.title}
-      description={t.dna.files.description}
-      actions={
-        <Button variant="outline" size="sm" onClick={() => void pick()} disabled={sending !== null}>
-          <FileUp /> {t.dna.files.add}
-        </Button>
-      }
-    >
-      <div className="space-y-4">
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => !sending && input.current?.click()}
-          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !sending && input.current?.click()}
-          onDragOver={(e) => {
-            if (e.dataTransfer.types.includes("Files")) {
-              e.preventDefault();
-              setDragging(true);
-            }
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-          className={cn(
-            "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-6 py-8 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand-violet/60",
-            dragging ? "border-brand-violet/70 bg-brand-violet/[0.08]" : "border-border/80 bg-background/30 hover:border-brand-violet/40 hover:bg-brand-violet/[0.04]",
-          )}
-        >
-          {sending ? (
-            <>
-              <Loader2 className="size-5 animate-spin text-brand-lavender" />
-              <Text variant="small" className="max-w-full truncate">{sending.name}</Text>
-              <div className="h-1.5 w-56 overflow-hidden rounded-full bg-foreground/[0.08]">
-                <div className="h-full rounded-full bg-brand-violet transition-[width]" style={{ width: `${sending.total ? (sending.sent / sending.total) * 100 : 0}%` }} />
-              </div>
-              <Text variant="caption" className="tabular-nums">{`${formatBytes(sending.sent)} / ${formatBytes(sending.total)}`}</Text>
-            </>
-          ) : (
-            <>
-              <Upload className={cn("size-5", dragging ? "text-brand-lavender" : "text-muted-foreground")} />
-              <Text variant="small">{dragging ? t.dna.files.dropActive : t.dna.files.dropHint}</Text>
-            </>
-          )}
-          <input
-            ref={input}
-            type="file"
-            multiple
-            hidden
-            onChange={(e) => {
-              if (e.target.files && e.target.files.length > 0) void addFiles(e.target.files);
-              e.target.value = "";
-            }}
+    <Section title={F.title} description={F.description}>
+      <div className="space-y-6">
+        <div className="space-y-3 rounded-2xl bg-brand-violet/[0.05] p-5 ring-1 ring-inset ring-brand-violet/25">
+          <Text variant="label">{F.guide.title}</Text>
+          <PhotoGuide
+            items={[
+              { ok: true, text: F.guide.vendors },
+              { ok: true, text: F.guide.genome },
+              { ok: true, text: F.guide.many },
+              { ok: false, text: F.guide.reports },
+              { ok: false, text: F.guide.others },
+            ]}
           />
         </div>
 
@@ -161,53 +156,92 @@ export function FilesSection({ files, best, progress, ready, onChanged }: Props)
           </Alert>
         )}
 
-        {files.length === 0 ? (
-          <Text variant="small">{t.dna.files.empty}</Text>
+        {files.length === 0 && !sending ? (
+          <div
+            {...dropProps}
+            className={cn(
+              "flex flex-wrap items-center gap-4 rounded-2xl border border-dashed px-5 py-5 transition-colors",
+              dragging ? "border-brand-violet/70 bg-brand-violet/[0.08]" : "border-border/80 bg-background/20",
+            )}
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-background/60 text-brand-lavender ring-1 ring-inset ring-border/70">
+              <Dna className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14.5px] font-medium text-foreground">{dragging ? F.dropActive : F.emptyTitle}</p>
+              <Text variant="small">{ready ? F.emptyBody : F.emptyWaiting}</Text>
+            </div>
+          </div>
         ) : (
-          <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl ring-1 ring-inset ring-border/70">
-            {files.map((file) => {
-              const live = progress[file.id];
-              const running = file.status === "running" || live?.status === "running";
-              const share = live?.progress ?? null;
-              const details = [file.kind ? t.dna.files.kinds[file.kind] : null, file.vendor, file.sex ? t.dna.files.sexes[file.sex] : null, file.genotypes ? t.dna.files.genotypes(formatInteger(file.genotypes)) : null, formatBytes(file.bytes)].filter(Boolean);
-              return (
-                <li key={file.id} className="flex items-center gap-4 bg-background/30 px-4 py-3.5">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="min-w-0 truncate text-[14px] font-medium text-foreground">{file.name}</span>
-                      <Badge variant={statusTone(running ? "running" : file.status)}>{t.dna.files.statuses[running ? "running" : file.status]}</Badge>
-                      {best === file.id && <Badge variant="cyan">{t.dna.files.best}</Badge>}
-                    </div>
-                    <Text variant="caption" className="truncate tabular-nums">{details.join(" · ")}</Text>
-                    {running && (
-                      <div className="flex items-center gap-3 pt-1">
-                        <div className="h-1.5 w-48 overflow-hidden rounded-full bg-foreground/[0.08]">
-                          <div className="h-full rounded-full bg-brand-violet transition-[width] duration-500" style={{ width: `${Math.round((share ?? 0) * 100)}%` }} />
-                        </div>
-                        <Text variant="caption">{stageText(live?.stage ?? null)}</Text>
+          <div {...dropProps} className={cn("overflow-hidden rounded-xl border bg-background/30 transition-colors", dragging ? "border-brand-violet/70 bg-brand-violet/[0.06]" : "border-border/70")}>
+            <div className="border-b border-border/70 px-4 py-2.5">
+              <Text variant="caption" className="tabular-nums">{dragging ? F.dropActive : F.count(files.length)}</Text>
+            </div>
+            <ul className="divide-y divide-border/50">
+              {sending && <li>{sendingRow}</li>}
+              {files.map((file) => {
+                const live = progress[file.id];
+                const running = file.status === "running" || live?.status === "running";
+                const status = running ? "running" : file.status;
+                const details = [file.kind ? F.kinds[file.kind] : null, file.vendor, file.sex ? F.sexes[file.sex] : null, file.genotypes ? F.genotypes(formatInteger(file.genotypes)) : null, formatBytes(file.bytes)].filter(Boolean);
+                return (
+                  <li key={file.id} className="flex items-start gap-3.5 px-4 py-3.5">
+                    <span
+                      className={cn(
+                        "grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset",
+                        status === "done" ? "bg-brand-violet/12 text-brand-lavender ring-brand-violet/30" : status === "failed" ? "bg-destructive/10 text-destructive ring-destructive/30" : "bg-muted/60 text-muted-foreground ring-border/70",
+                      )}
+                    >
+                      {running ? <Loader2 className="size-[18px] animate-spin" /> : <Dna className="size-[18px]" />}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="min-w-0 truncate text-[14px] font-medium text-foreground">{file.name}</span>
+                        <Badge variant={statusTone(status)}>{F.statuses[status]}</Badge>
+                        {best === file.id && <Badge variant="cyan">{F.best}</Badge>}
                       </div>
-                    )}
-                    {file.status === "pending" && !ready && <Text variant="caption">{t.dna.files.waitingData}</Text>}
-                    {file.status === "failed" && file.error && <Text variant="caption" className="text-destructive">{file.error}</Text>}
-                    {file.status === "done" && file.analyzedAt && (
-                      <Text variant="caption" className="tabular-nums">{[formatDateTime(file.analyzedAt), file.seconds ? t.dna.files.analysedIn(Math.round(file.seconds)) : null].filter(Boolean).join(" · ")}</Text>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    {(file.status === "done" || file.status === "failed") && (
-                      <Button variant="ghost" size="sm" disabled={busy === file.id} onClick={() => void act(file.id, () => api.dnaReanalyze(file.id))}>
-                        <RefreshCw /> {t.dna.files.reanalyze}
+                      <Text variant="caption" className="truncate tabular-nums">{details.join(" · ")}</Text>
+                      {running && (
+                        <div className="pt-1.5">
+                          <AnalysisSteps event={live} startedAt={started[file.id] ?? null} />
+                        </div>
+                      )}
+                      {file.status === "pending" && !running && <Text variant="caption">{ready ? F.queued : F.waitingData}</Text>}
+                      {file.status === "failed" && file.error && <Text variant="caption" className="text-destructive">{file.error}</Text>}
+                      {file.status === "done" && file.analyzedAt && (
+                        <Text variant="caption" className="tabular-nums">{[formatDateTime(file.analyzedAt), file.seconds ? F.analysedIn(Math.round(file.seconds)) : null].filter(Boolean).join(" · ")}</Text>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {(file.status === "done" || file.status === "failed") && !running && (
+                        <Button variant="outline" size="sm" disabled={busy === file.id} onClick={() => void act(file.id, () => api.dnaReanalyze(file.id))}>
+                          <RefreshCw /> {F.reanalyze}
+                        </Button>
+                      )}
+                      <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" disabled={running || busy === file.id} onClick={() => setConfirm(file)}>
+                        <Trash2 /> {F.delete}
                       </Button>
-                    )}
-                    <Button variant="ghost" size="sm" className="hover:text-destructive" disabled={running || busy === file.id} onClick={() => setConfirm(file)}>
-                      <Trash2 /> {t.dna.files.delete}
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex items-center gap-2 border-t border-border/70 px-4 py-2.5 text-[12px] text-muted-foreground">
+              <Upload className="size-3.5" /> {F.dropHint}
+            </div>
+          </div>
         )}
+
+        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border/70 bg-background/30 px-4 py-3.5">
+          <div className="min-w-0 flex-1">
+            <ConsentCheck checked={consent} onChange={setConsent}>
+              {F.consent}
+            </ConsentCheck>
+          </div>
+          <Button onClick={() => void pick()} disabled={blocked} className="shrink-0">
+            {picking ? <Loader2 className="animate-spin" /> : <FileUp />} {files.length === 0 ? F.choose : F.add}
+          </Button>
+        </div>
       </div>
       <ConfirmDeleteDialog
         open={confirm !== null}

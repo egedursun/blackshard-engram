@@ -330,7 +330,7 @@ pub struct Job<'a> {
 
 pub fn analyze<F>(app: &AppHandle, engine: &Engine, models_dir: &Path, job: &Job<'_>, on_progress: F) -> AppResult<Value>
 where
-    F: FnMut(&str, f64),
+    F: FnMut(&crate::pyengine::Progress<'_>),
 {
     let engine_dir = engine_dir(app).ok_or_else(|| AppError::Model(crate::t!("core.dna.engine_missing")))?;
     let java = java(app).ok_or_else(|| AppError::Model(crate::t!("core.dna.java_missing")))?;
@@ -348,7 +348,7 @@ where
         "memory_gb": memory_gb(),
     });
     let log = l.base.join("engine.log");
-    engine.run_queued(&l, &engine_dir, &log, request, on_progress)
+    engine.run_queued_steps(&l, &engine_dir, &log, request, on_progress)
 }
 
 fn engine_error(kind: &str, reply: &Value) -> AppError {

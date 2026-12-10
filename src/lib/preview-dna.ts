@@ -28,7 +28,17 @@ function status(): DnaStatus {
   return { ready, dataReady: ready, runtimeReady: ready, javaReady: true, installing, engineAvailable: true, downloadedBytes: downloaded, expectedBytes: DNA_BYTES, requiredBytes: ready ? 0 : DNA_BYTES - downloaded + 2_147_483_648, freeBytes: 182_000_000_000, pack: "preview" };
 }
 
-const STAGES = ["start", "read", "markers", "clinvar", "lineages", "ancestry", "impute", "regions", "drugs"];
+const STEPS: { stage: string; part?: number }[] = [
+  { stage: "start" },
+  { stage: "read" },
+  { stage: "markers" },
+  { stage: "clinvar" },
+  { stage: "lineages" },
+  { stage: "ancestry" },
+  ...Array.from({ length: 22 }, (_, i) => ({ stage: "impute", part: i + 1 })),
+  { stage: "regions" },
+  { stage: "drugs" },
+];
 
 function analyse(file: DnaFile, emit: (event: string, payload: unknown) => void) {
   if (downloaded < DNA_BYTES) return;
@@ -36,14 +46,15 @@ function analyse(file: DnaFile, emit: (event: string, payload: unknown) => void)
   files = files.map((f) => (f.id === file.id ? { ...f, status: "running" } : f));
   const tick = () => {
     if (!files.some((f) => f.id === file.id)) return;
-    if (step >= STAGES.length) {
+    if (step >= STEPS.length) {
       files = files.map((f) => (f.id === file.id ? { ...f, status: "done", kind: "chip", vendor: "MyHeritage", build: 37, sex: "female", genotypes: 609_116, seconds: 268, analyzedAt: Date.now() } : f));
-      emit("dna://analysis", { fileId: file.id, status: "done", stage: null, progress: 1, error: null });
+      emit("dna://analysis", { fileId: file.id, status: "done", stage: null, progress: 1, part: null, parts: null, error: null });
       return;
     }
-    emit("dna://analysis", { fileId: file.id, status: "running", stage: STAGES[step], progress: step / STAGES.length, error: null });
+    const s = STEPS[step];
+    emit("dna://analysis", { fileId: file.id, status: "running", stage: s.stage, progress: step / STEPS.length, part: s.part ?? null, parts: s.part ? 22 : null, error: null });
     step += 1;
-    setTimeout(tick, 900);
+    setTimeout(tick, 700);
   };
   tick();
 }

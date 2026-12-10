@@ -35,8 +35,11 @@ def main():
                 emit({"event": "pong", "id": request_id})
                 continue
 
-            def progress(stage, value, _id=request_id):
-                emit({"event": "progress", "id": _id, "stage": stage, "progress": round(float(value), 4)})
+            def progress(stage, value, part=None, parts=None, _id=request_id):
+                event = {"event": "progress", "id": _id, "stage": stage, "progress": round(float(value), 4)}
+                if part is not None and parts:
+                    event["part"], event["parts"] = int(part), int(parts)
+                emit(event)
 
             if op == "analyze":
                 import pipeline

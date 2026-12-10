@@ -89,6 +89,13 @@ impl Layout {
     }
 }
 
+pub struct Progress<'a> {
+    pub stage: &'a str,
+    pub value: f64,
+    pub part: Option<u32>,
+    pub parts: Option<u32>,
+}
+
 pub fn uv_path(texts: &Texts) -> AppResult<PathBuf> {
     let exe = std::env::current_exe()?;
     let dir = exe.parent().ok_or_else(|| AppError::Internal(crate::i18n::t(texts.app_dir_missing)))?;
@@ -385,17 +392,24 @@ impl Engine {
         Ok(io)
     }
 
-    pub fn run<F>(&self, l: &Layout, engine: &Path, log: &Path, request: Value, on_progress: F) -> AppResult<Value>
+    pub fn run<F>(&self, l: &Layout, engine: &Path, log: &Path, request: Value, mut on_progress: F) -> AppResult<Value>
     where
         F: FnMut(&str, f64),
     {
         let slot = self.shared.io.try_lock().map_err(|_| AppError::Validation(self.text(self.spec.texts.busy)))?;
-        self.run_in(slot, l, engine, log, request, on_progress)
+        self.run_in(slot, l, engine, log, request, |p| on_progress(p.stage, p.value))
     }
 
-    pub fn run_queued<F>(&self, l: &Layout, engine: &Path, log: &Path, request: Value, on_progress: F) -> AppResult<Value>
+    pub fn run_queued<F>(&self, l: &Layout, engine: &Path, log: &Path, request: Value, mut on_progress: F) -> AppResult<Value>
     where
         F: FnMut(&str, f64),
+    {
+        self.run_queued_steps(l, engine, log, request, |p| on_progress(p.stage, p.value))
+    }
+
+    pub fn run_queued_steps<F>(&self, l: &Layout, engine: &Path, log: &Path, request: Value, on_progress: F) -> AppResult<Value>
+    where
+        F: FnMut(&Progress<'_>),
     {
         self.shared.waiting.fetch_add(1, Ordering::SeqCst);
         let slot = self.shared.io.lock().unwrap_or_else(|e| e.into_inner());
@@ -413,7 +427,7 @@ impl Engine {
 
     fn run_in<F>(&self, mut slot: MutexGuard<'_, Option<Io>>, l: &Layout, engine: &Path, log: &Path, mut request: Value, mut on_progress: F) -> AppResult<Value>
     where
-        F: FnMut(&str, f64),
+        F: FnMut(&Progress<'_>),
     {
         let texts = &self.spec.texts;
         if self.shared.cancelled.load(Ordering::SeqCst) {
@@ -421,7 +435,7 @@ impl Engine {
         }
         if slot.is_none() || !self.alive() {
             *slot = None;
-            on_progress("start", 0.01);
+            on_progress(&Progress { stage: "start", value: 0.01, part: None, parts: None });
             *slot = Some(self.spawn(l, engine, log)?);
         }
         let id = uuid::Uuid::new_v4().simple().to_string();
@@ -439,9 +453,13 @@ impl Engine {
             }
             match v.get("event").and_then(Value::as_str) {
                 Some("progress") => {
-                    let stage = v.get("stage").and_then(Value::as_str).unwrap_or("");
-                    let value = v.get("progress").and_then(Value::as_f64).unwrap_or(0.0);
-                    on_progress(stage, value);
+                    let count = |key: &str| v.get(key).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok());
+                    on_progress(&Progress {
+                        stage: v.get("stage").and_then(Value::as_str).unwrap_or(""),
+                        value: v.get("progress").and_then(Value::as_f64).unwrap_or(0.0),
+                        part: count("part"),
+                        parts: count("parts"),
+                    });
                     false
                 }
                 Some("done" | "error") => true,
