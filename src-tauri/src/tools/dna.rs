@@ -290,16 +290,6 @@ fn drugs(conn: &Connection, args: &Value) -> Result<Value, String> {
             }
         }
     }
-    for a in value.get("annotations").and_then(Value::as_array).into_iter().flatten() {
-        let get = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("");
-        if drug.is_none_or(|d| get("drugs").to_lowercase().contains(&d.to_lowercase())) && gene.is_none_or(|x| get("gene").to_lowercase().split(';').any(|g| g == x.to_lowercase())) && level.is_none_or(|l| get("level") == l) {
-            let mut item = a.clone();
-            if let Some(map) = item.as_object_mut() {
-                map.insert("type".into(), json!("pharmgkb_annotation"));
-            }
-            items.push(item);
-        }
-    }
     if level.is_none() {
         if let Some((_, markers)) = best(conn, "markers")? {
             for m in markers.as_array().into_iter().flatten() {
@@ -312,6 +302,16 @@ fn drugs(conn: &Connection, args: &Value) -> Result<Value, String> {
                     items.push(item);
                 }
             }
+        }
+    }
+    for a in value.get("annotations").and_then(Value::as_array).into_iter().flatten() {
+        let get = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("");
+        if drug.is_none_or(|d| get("drugs").to_lowercase().contains(&d.to_lowercase())) && gene.is_none_or(|x| get("gene").to_lowercase().split(';').any(|g| g == x.to_lowercase())) && level.is_none_or(|l| get("level") == l) {
+            let mut item = a.clone();
+            if let Some(map) = item.as_object_mut() {
+                map.insert("type".into(), json!("pharmgkb_annotation"));
+            }
+            items.push(item);
         }
     }
     let mut out = page(items, args);
