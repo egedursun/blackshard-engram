@@ -161,6 +161,12 @@ def metric(perf):
     return "unspecified", None
 
 
+def strength(kind, value):
+    if kind == "R2":
+        return "strong" if value >= 0.10 else "moderate" if value >= 0.03 else "weak"
+    return "strong" if value >= 0.75 else "moderate" if value >= 0.65 else "weak"
+
+
 def main():
     scores = {s["id"]: s for s in cached("scores", "score/all")}
     perfs = cached("performance", "performance/all")
@@ -175,6 +181,8 @@ def main():
         if not ev or not dev or not ev.isdisjoint(dev):
             continue
         kind, value = metric(perf)
+        if kind == "unspecified":
+            continue
         trait = trait_of(score)
         key = MERGE.get(trait, trait)
         rank = ({"AUC": 3, "R2": 2, "AUC~": 1}.get(kind, 0), value if value is not None else -1)
@@ -184,9 +192,9 @@ def main():
     rows = sorted(best.values(), key=lambda r: (r["category"], r["trait"].lower()))
     with open(OUT, "w", newline="") as f:
         w = csv.writer(f, delimiter="\t")
-        w.writerow(["category", "trait", "pgs_id", "variants", "metric", "value", "eval_ancestry", "source_trait"])
+        w.writerow(["category", "trait", "pgs_id", "variants", "metric", "value", "strength", "eval_ancestry", "source_trait"])
         for r in rows:
-            w.writerow([r["category"], r["trait"], r["pgs"], r["variants"], r["metric"], "" if r["value"] is None else round(r["value"], 3), r["ancestry"], r["source_trait"]])
+            w.writerow([r["category"], r["trait"], r["pgs"], r["variants"], r["metric"], round(r["value"], 3), strength(r["metric"], r["value"]), r["ancestry"], r["source_trait"]])
     print(len(rows))
 
 
