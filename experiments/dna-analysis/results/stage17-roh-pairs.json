@@ -1,0 +1,93 @@
+{
+ "common_sites": 1409194,
+ "A": {
+  "genome": {
+   "runs": 0,
+   "total_mb": 0.0,
+   "segments": []
+  },
+  "chips": {
+   "23andMe v5": {
+    "raw_chip": {
+     "runs": 0,
+     "total_mb": 0.0,
+     "overlap_with_genome_mb": 0.0
+    },
+    "imputed_common_sites": {
+     "runs": 0,
+     "total_mb": 0.0,
+     "overlap_with_genome_mb": 0.0
+    }
+   },
+   "AncestryDNA": {
+    "raw_chip": {
+     "runs": 0,
+     "total_mb": 0.0,
+     "overlap_with_genome_mb": 0.0
+    },
+    "imputed_common_sites": {
+     "runs": 0,
+     "total_mb": 0.0,
+     "overlap_with_genome_mb": 0.0
+    }
+   }
+  }
+ },
+ "B": {
+  "genome": {
+   "runs": 0,
+   "total_mb": 0.0,
+   "segments": []
+  },
+  "chips": {
+   "23andMe v5": {
+    "raw_chip": {
+     "runs": 0,
+     "total_mb": 0.0,
+     "overlap_with_genome_mb": 0.0
+    },
+    "imputed_common_sites": {
+     "runs": 0,
+     "total_mb": 0.0,
+     "overlap_with_genome_mb": 0.0
+    }
+   }
+  }
+ },
+ "C": {
+  "genome": {
+   "runs": 2,
+   "total_mb": 6.3,
+   "segments": [
+    [
+     "1",
+     211804676,
+     215136657,
+     3.33,
+     1590
+    ],
+    [
+     "10",
+     97236927,
+     100241926,
+     3.0,
+     1591
+    ]
+   ]
+  },
+  "chips": {
+   "23andMe v3": {
+    "raw_chip": {
+     "runs": 2,
+     "total_mb": 6.3,
+     "overlap_with_genome_mb": 6.3
+    },
+    "imputed_common_sites": {
+     "runs": 1,
+     "total_mb": 3.3,
+     "overlap_with_genome_mb": 3.3
+    }
+   }
+  }
+ }
+}

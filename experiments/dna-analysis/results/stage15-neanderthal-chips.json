@@ -1,0 +1,42 @@
+{
+ "archaic_sites": 99633,
+ "genome_A": {
+  "percent": 1.69,
+  "se": 0.44,
+  "sites": 95634
+ },
+ "chip_A_23andMe_v5": {
+  "percent": 0.13,
+  "se": 1.07,
+  "sites": 9141,
+  "dosage_correlation_with_genome": 0.997
+ },
+ "chip_A_AncestryDNA": {
+  "percent": 0.47,
+  "se": 0.73,
+  "sites": 23476,
+  "dosage_correlation_with_genome": 0.997
+ },
+ "imputed_A_23andMe_v5": {
+  "percent": 1.75,
+  "se": 0.44,
+  "sites": 95174,
+  "dosage_correlation_with_genome": 0.985
+ },
+ "imputed_A_AncestryDNA": {
+  "percent": 1.59,
+  "se": 0.44,
+  "sites": 95174,
+  "dosage_correlation_with_genome": 0.995
+ },
+ "imputed_B_23andMe_v5": {
+  "percent": 2.24,
+  "se": 0.41,
+  "sites": 95174
+ },
+ "imputed_C_23andMe_v3": {
+  "percent": 1.46,
+  "se": 0.41,
+  "sites": 95174
+ }
+}

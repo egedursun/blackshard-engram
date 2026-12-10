@@ -16,7 +16,7 @@ PENALTY = 2
 
 
 class Tree:
-    def __init__(self):
+    def __init__(self, positions=POSITIONS):
         self.parent, self.depth, self.alias = {}, {}, defaultdict(list)
         root = json.load(open(TREE))
         stack = [(root, None, 0)]
@@ -30,7 +30,7 @@ class Tree:
             for child in node.get("children", []):
                 stack.append((child, nid, depth + 1))
         self.sites = defaultdict(list)
-        for line in open(POSITIONS):
+        for line in open(positions):
             q = line.rstrip("\n").split("\t")
             if len(q) >= 7 and q[3].isdigit() and q[2] in self.parent and len(q[5]) == 1 and len(q[6]) == 1:
                 self.sites[q[2]].append((int(q[3]), q[5], q[6]))

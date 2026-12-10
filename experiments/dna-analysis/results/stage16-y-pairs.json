@@ -1,0 +1,35 @@
+{
+ "A": {
+  "genome_call": "R-L20",
+  "genome_depth": 38,
+  "genome_sites": 182836,
+  "reference_block_sites": 182823,
+  "variants_only_assumed_reference": false,
+  "chips": {
+   "openhumans/person-a/chip-23andme-v5.txt": {
+    "call": "R-L20",
+    "depth": 38,
+    "relation_to_genome": "same or deeper"
+   },
+   "openhumans/person-a/chip-ancestrydna.txt": {
+    "call": "R-L20",
+    "depth": 38,
+    "relation_to_genome": "same or deeper"
+   }
+  }
+ },
+ "B": {
+  "genome_call": "R-CTS7275",
+  "genome_depth": 41,
+  "genome_sites": 183114,
+  "reference_block_sites": 0,
+  "variants_only_assumed_reference": true,
+  "chips": {
+   "openhumans/person-b/chip-23andme-2018.txt": {
+    "call": null,
+    "depth": null,
+    "relation_to_genome": "no call"
+   }
+  }
+ }
+}
