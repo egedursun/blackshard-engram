@@ -237,7 +237,7 @@ The marker panel covers caffeine metabolism, lactase persistence, bitter taste, 
 
 Decided with the project owner on 2026-12-10:
 
-- One upload area for every format in 4.7 and whole-genome VCF on GRCh37 or GRCh38; several files per person may be kept, and every answer uses the best source and says which one.
+- One upload area for every format in 4.7 and whole-genome VCF on GRCh37 or GRCh38; several files per person may be kept, and every answer uses the best source and says which one. Each file can be deleted on its own, together with everything derived from it; the best source is then chosen again from the rest. A deleted file can be uploaded again, and any file can be analysed again on request.
 - The raw file goes into the engram; the analysis runs once in the background at low priority, the results are stored structured, and a new data-package version triggers a new analysis. No network at run time: every program comes from its official pinned URL, every data file from the project mirror at a fixed commit with SHA-256.
 - A download panel on the DNA page fetches the whole package before the first upload; the PharmGKB licence is shown there.
 - Sections and methods: marker panel (gnomancer data), ClinVar, carrier status (4.10), drug response (PharmCAT plus PharmGKB 1A to 3), notable variants (4.9), polygenic scores (4.8, imputed on chips, 5 bands: very low < 20, low 20 to 40, average 40 to 60, high 60 to 80, very high > 80, the same for chips and genomes; no percentile reaches the agent), continental ancestry (EM, 5 super-populations), regional ancestry (FLARE, 21 regions, with the weak regions noted), mtDNA (Haplogrep 3), Y (4.13), Neanderthal share (4.14, genomes and imputed chips), runs of homozygosity (4.14, sparse stretches excluded).
