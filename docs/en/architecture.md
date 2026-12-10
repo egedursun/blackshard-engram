@@ -48,6 +48,7 @@ flowchart LR
 | `audio8-worker` | On first speech generation; unloaded after idle time | Voice cloning and speech synthesis (llama.cpp based). |
 | Face engine (Python, via uv) | On face clone creation or facial animation | LAM 3D head reconstruction and LAM Audio2Expression. CPU only. |
 | Body engine (Python, via uv) | On body clone creation; stopped after idle time | SAM 3D Body reconstruction from eight photos, texture projection and LaMa inpainting, and the rigged glTF export. Apple Silicon GPU through Metal; CPU elsewhere. |
+| DNA engine (Python, via uv) | When a DNA file is queued for analysis; stopped after idle time | Reads raw DNA files, fills in missing genotypes with Beagle, estimates ancestry with FLARE, reads lineages, ClinVar, polygenic scores and drug response (PharmCAT). Runs at low priority, one file at a time. CPU only. |
 | `llama-server` | While photos are being described | Runs Qwen3-VL to caption photos for search. |
 | Bifrost gateway | When an API-key or local model connection is used | One OpenAI-compatible endpoint in front of OpenRouter, OpenAI, Anthropic, Gemini, Ollama, vLLM, SGLang and other servers. |
 | Claude Code or Codex CLI | During a chat turn with a subscription provider | Runs the turn with the user's own subscription. |
@@ -97,6 +98,7 @@ src-tauri/src/
 ├── voice.rs, tts_engine.rs              Voice model, voice sample and the audio8 worker
 ├── face.rs             Face engine installation and the face worker
 ├── body.rs             Body engine installation, the eight body photos and the body worker
+├── dna/                The DNA data pack, the analysis queue, the stored results and the genotype index
 ├── pyengine.rs         The shared runner for the face and body engines' Python sidecars
 ├── external.rs         Notices when another process, such as a seed, writes the user's database
 ├── experience/         Conversation import, transcription, speaker separation, people

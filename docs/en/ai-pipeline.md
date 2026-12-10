@@ -12,6 +12,7 @@ This document explains how BlackShard turns recordings, texts and photos into a 
 | Voice clone | Audio8-TTS-Realistic-Air | `audio8-worker` | Metal on Apple Silicon, CPU elsewhere |
 | Face clone | LAM-20K and LAM Audio2Expression | Face engine (Python) | CPU only |
 | Body clone | SAM 3D Body (DINOv3 backbone, MHR body model) and LaMa | Body engine (Python) | Metal on Apple Silicon, CPU elsewhere |
+| DNA analysis | Beagle 5.5, FLARE 0.6.1, PharmCAT 3.4.0, Haplogrep 3 and the app's own scoring | DNA engine (Python with Java tools) | CPU |
 | Photo captions | Qwen3-VL-2B-Instruct (Q4_K_M) | `llama-server` | GPU when available, CPU otherwise |
 | Photo search | SigLIP 2 base (ONNX) | The core process | CPU |
 | Drawings | Z-Image-Turbo (4-bit bitsandbytes) | Image engine (Python) | MPS on Apple Silicon; CUDA with an NVIDIA card on Windows and Linux, CPU otherwise |
@@ -56,6 +57,19 @@ The body engine builds a 3D body from eight photos taken from eight sides, 45° 
 3. **Rig.** The body is placed in a neutral A-pose, scaled to the height the user entered, and written as one glTF file with its 127-joint skeleton, skin weights (at most four joints per vertex, as in MHR itself) and the texture.
 
 The photos and the model stay in the user's folder; the weight the user enters is stored for information only. Everything runs locally in a Python environment that the app installs with `uv`.
+
+## DNA analysis
+
+The DNA page takes any number of raw DNA files: consumer chip files from 23andMe, AncestryDNA, MyHeritage, FamilyTreeDNA and LivingDNA, and whole-genome or exome VCFs on GRCh37 or GRCh38. Each file is copied into the user's folder, hashed (the same file can't be added twice) and analysed once, in the background, by the DNA engine:
+
+1. **Read.** The file is read into GRCh37 positions (VCFs on GRCh38 are converted with Ensembl chains); the sex is read from the X chromosome. In a gVCF, calls that failed the file's own filters and blocks that failed count as unknown, not as reference. Every genotype goes into a small SQLite index for single-variant lookups.
+2. **Markers and ClinVar.** A curated marker panel is read, and the file is scanned against ClinVar for pathogenic and likely pathogenic variants with at least one review star. One copy in a gene that GenCC lists as recessive makes the person a carrier; rare homozygous calls on chips are flagged as likely chip errors.
+3. **Lineages.** Haplogrep 3 reads the maternal lineage; for men, the paternal lineage is read on the YFull tree. The Neanderthal share is an f4 ratio against the archaic genomes of the AADR, with a block jackknife error. Runs of homozygosity of at least 3 Mb and 150 sites are listed; a gap of more than 1 Mb between sites ends a run.
+4. **Ancestry.** Continental shares come from a supervised estimate against the five 1000 Genomes super-populations. Chip files are imputed chromosome by chromosome with Beagle against the 1000 Genomes panel; FLARE then assigns each stretch of each chromosome to one of 20 world regions, with model parameters estimated once when the data pack was built.
+5. **Polygenic scores.** 164 PGS Catalog scores are computed on the imputed or whole-genome genotypes and placed in five bands against the 1000 Genomes people of the nearest continental ancestry. Each score carries a strength (strong, moderate or weak) taken from independent evaluations in the PGS Catalog; scores without a usable evaluation are left out.
+6. **Drug response.** PharmCAT reads the medicine genes and the CPIC, DPWG and FDA advice for them; PharmGKB clinical annotations of levels 1A to 3 that match the person's genotypes are added.
+
+The results are stored by section. When several files are analysed, each section is read from the best file: a whole genome before a chip, then the file with more genotypes. A new data pack version queues every file for analysis again. The six DNA tools (`dna_overview`, `dna_traits`, `dna_health_risks`, `dna_clinvar`, `dna_drug_response`, `dna_lookup`) read these results page by page and are the same in chat, MCP and the OpenAI-compatible API.
 
 ## People and anecdotes
 

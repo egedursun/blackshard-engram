@@ -32,6 +32,8 @@ tags:
     description: Face engine installation, face clone creation and facial animation tracks.
   - name: Body clone
     description: Body engine installation, the eight body photos and body clone creation.
+  - name: DNA
+    description: DNA data pack installation, adding raw DNA files (by path, through the system picker or in chunks), the analysis queue, deleting and re-analysing files, and reading result sections from the best analysed file.
   - name: Generation
     description: "Local generation models turned on in the chat settings: image generation status, download and install, turning it on or off, and removing the model."
   - name: Video and sound perception
@@ -570,6 +572,7 @@ paths:
                     - face
                     - vision
                     - body
+                    - dna
                     - image
                     - music
                     - perception
@@ -2519,6 +2522,333 @@ paths:
             "application/json":
               schema:
                 type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_add":
+    post:
+      tags:
+        - DNA
+      operationId: dna_add
+      summary: Dna add
+      x-client-method: api.dnaAdd
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                paths:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - paths
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DnaAdded"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_delete":
+    post:
+      tags:
+        - DNA
+      operationId: dna_delete
+      summary: Dna delete
+      x-client-method: api.dnaDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_files":
+    post:
+      tags:
+        - DNA
+      operationId: dna_files
+      summary: Dna files
+      x-client-method: api.dnaFiles
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DnaFiles"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_install":
+    post:
+      tags:
+        - DNA
+      operationId: dna_install
+      summary: Dna install
+      x-client-method: api.dnaInstall
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DnaStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_pick":
+    post:
+      tags:
+        - DNA
+      operationId: dna_pick
+      summary: Dna pick
+      x-client-method: api.dnaPick
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DnaAdded"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_reanalyze":
+    post:
+      tags:
+        - DNA
+      operationId: dna_reanalyze
+      summary: Dna reanalyze
+      x-client-method: api.dnaReanalyze
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_section":
+    post:
+      tags:
+        - DNA
+      operationId: dna_section
+      summary: Dna section
+      x-client-method: api.dnaSection
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                section:
+                  type: string
+                  enum:
+                    - source
+                    - markers
+                    - clinvar
+                    - notable_variants
+                    - mtdna
+                    - y
+                    - homozygosity
+                    - continental_ancestry
+                    - regional_ancestry
+                    - neanderthal
+                    - polygenic_scores
+                    - drug_response
+                fileId:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - section
+                - fileId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DnaSection"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_status":
+    post:
+      tags:
+        - DNA
+      operationId: dna_status
+      summary: Dna status
+      x-client-method: api.dnaStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DnaStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_upload_abort":
+    post:
+      tags:
+        - DNA
+      operationId: dna_upload_abort
+      summary: Dna upload abort
+      x-client-method: api.dnaUploadAbort
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+              required:
+                - token
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_upload_begin":
+    post:
+      tags:
+        - DNA
+      operationId: dna_upload_begin
+      summary: Dna upload begin
+      x-client-method: api.dnaUploadBegin
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_upload_chunk":
+    post:
+      tags:
+        - DNA
+      operationId: dna_upload_chunk
+      summary: Dna upload chunk
+      x-client-method: api.dnaUploadChunk
+      description: "The request body is raw bytes. Recordings are 16 kHz mono PCM as little-endian 32-bit floats; files and images are sent as-is."
+      parameters:
+        - name: x-token
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/octet-stream":
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/dna_upload_finish":
+    post:
+      tags:
+        - DNA
+      operationId: dna_upload_finish
+      summary: Dna upload finish
+      x-client-method: api.dnaUploadFinish
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                name:
+                  type: string
+              required:
+                - token
+                - name
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DnaFile"
         default:
           description: The command failed.
           content:
@@ -8328,6 +8658,36 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "dna://analysis":
+    post:
+      tags:
+        - DNA
+      operationId: event_dna_analysis
+      summary: Dna analysis
+      x-client-method: api.onDnaAnalysis
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/DnaAnalysisEvent"
+      responses:
+        "200":
+          description: Events need no response.
+  "dna://install-progress":
+    post:
+      tags:
+        - DNA
+      operationId: event_dna_install_progress
+      summary: Dna install progress
+      x-client-method: api.onDnaInstallProgress
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/DnaInstallProgress"
+      responses:
+        "200":
+          description: Events need no response.
   "drawing://changed":
     post:
       tags:
@@ -8867,8 +9227,8 @@ components:
             - "null"
           enum:
             - pending
-            - ready
             - failed
+            - ready
         durationMs:
           type:
             - number
@@ -9351,8 +9711,8 @@ components:
             - "null"
           enum:
             - pending
-            - ready
             - failed
+            - ready
         speaker:
           type:
             - string
@@ -10565,6 +10925,230 @@ components:
         - title
         - body
         - notes
+    DnaAdded:
+      type: object
+      properties:
+        added:
+          type: array
+          items:
+            $ref: "#/components/schemas/DnaFile"
+        errors:
+          type: array
+          items:
+            type: string
+      required:
+        - added
+        - errors
+    DnaAnalysisEvent:
+      type: object
+      properties:
+        fileId:
+          type: string
+        status:
+          type: string
+          enum:
+            - done
+            - pending
+            - running
+            - failed
+        stage:
+          type:
+            - string
+            - "null"
+        progress:
+          type:
+            - number
+            - "null"
+        error:
+          type:
+            - string
+            - "null"
+      required:
+        - fileId
+        - status
+        - stage
+        - progress
+        - error
+    DnaFile:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        bytes:
+          type: number
+        sha256:
+          type: string
+        status:
+          type: string
+          enum:
+            - done
+            - pending
+            - running
+            - failed
+        kind:
+          type:
+            - string
+            - "null"
+          enum:
+            - chip
+            - wgs
+        vendor:
+          type:
+            - string
+            - "null"
+        build:
+          type:
+            - number
+            - "null"
+        sex:
+          type:
+            - string
+            - "null"
+          enum:
+            - male
+            - female
+        genotypes:
+          type:
+            - number
+            - "null"
+        error:
+          type:
+            - string
+            - "null"
+        pack:
+          type:
+            - string
+            - "null"
+        seconds:
+          type:
+            - number
+            - "null"
+        createdAt:
+          type: number
+        analyzedAt:
+          type:
+            - number
+            - "null"
+      required:
+        - id
+        - name
+        - bytes
+        - sha256
+        - status
+        - kind
+        - vendor
+        - build
+        - sex
+        - genotypes
+        - error
+        - pack
+        - seconds
+        - createdAt
+        - analyzedAt
+    DnaFiles:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/DnaFile"
+        analyzing:
+          type:
+            - string
+            - "null"
+      required:
+        - files
+        - analyzing
+    DnaInstallProgress:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum:
+            - download
+            - runtime
+            - done
+            - unpack
+        downloadedBytes:
+          type: number
+        totalBytes:
+          type: number
+      required:
+        - stage
+        - downloadedBytes
+        - totalBytes
+    DnaSection:
+      type: object
+      properties:
+        section:
+          type: string
+          enum:
+            - source
+            - markers
+            - clinvar
+            - notable_variants
+            - mtdna
+            - y
+            - homozygosity
+            - continental_ancestry
+            - regional_ancestry
+            - neanderthal
+            - polygenic_scores
+            - drug_response
+        source:
+          oneOf:
+            - $ref: "#/components/schemas/DnaFile"
+            - type: "null"
+        value:
+          type:
+            - object
+            - "null"
+          properties: {}
+      required:
+        - section
+        - source
+        - value
+    DnaStatus:
+      type: object
+      properties:
+        ready:
+          type: boolean
+        dataReady:
+          type: boolean
+        runtimeReady:
+          type: boolean
+        javaReady:
+          type: boolean
+        installing:
+          type: boolean
+        engineAvailable:
+          type: boolean
+        downloadedBytes:
+          type: number
+        expectedBytes:
+          type: number
+        requiredBytes:
+          type: number
+        freeBytes:
+          type:
+            - number
+            - "null"
+        pack:
+          type: string
+      required:
+        - ready
+        - dataReady
+        - runtimeReady
+        - javaReady
+        - installing
+        - engineAvailable
+        - downloadedBytes
+        - expectedBytes
+        - requiredBytes
+        - freeBytes
+        - pack
     DownloadProgress:
       type: object
       properties:
@@ -10713,6 +11297,8 @@ components:
           type: boolean
         body:
           type: boolean
+        dna:
+          type: number
         bytes:
           type: number
         files:
@@ -10834,8 +11420,8 @@ components:
         status:
           type: string
           enum:
-            - ready
             - failed
+            - ready
             - queued
             - processing
         stage:
@@ -11450,8 +12036,8 @@ components:
         phase:
           type: string
           enum:
-            - ready
             - failed
+            - ready
             - "off"
             - indexing
             - waiting
@@ -11961,8 +12547,8 @@ components:
         phase:
           type: string
           enum:
-            - ready
             - failed
+            - ready
             - idle
             - unsupported
             - installing
@@ -12354,8 +12940,8 @@ components:
         phase:
           type: string
           enum:
-            - ready
             - failed
+            - ready
             - idle
             - unsupported
             - installing

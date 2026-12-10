@@ -49,6 +49,34 @@ These files are not part of the BlackShard source code or installers. When the u
 | Python 3.12 and the music engine's Python packages (PyTorch, torchaudio, transformers, diffusers, soundfile and others) | Running the music engine | Installed by uv from PyPI and download.pytorch.org, pinned in `src-tauri/resources/music-engine/requirements.txt` | Each package's own license (mostly BSD, MIT and Apache-2.0; libsndfile with its MP3 encoder is LGPL-2.1) |
 | Python 3.12 and the perception engine's Python packages (PyTorch, torchaudio, torchvision, transformers, PyAV, librosa, peft and others) | Running the perception engine | Installed by uv from PyPI and download.pytorch.org, pinned in `src-tauri/resources/perception-engine/requirements.txt`, or `requirements-cuda.txt` with an NVIDIA card | Each package under its own license (mostly BSD, MIT and Apache-2.0; PyAV bundles FFmpeg under the LGPL) |
 
+## DNA data and tools downloaded on first use
+
+When the user downloads the DNA data on the DNA page, the app downloads these files from [egedursun/blackshard-models](https://huggingface.co/egedursun/blackshard-models) at a pinned commit and checks each one's SHA-256 checksum. The mirror keeps unchanged copies, or tables derived from them, with each source's license or terms next to them. The app's own DNA engine (`native/dna-engine`, Apache-2.0) runs them on the user's computer; no DNA leaves it.
+
+| Component | Used for | Source | License |
+|---|---|---|---|
+| Beagle 5.5 (`beagle.27Feb25.75f.jar`) and its bref3 tool | Filling in the genotypes a chip file lacks; phasing whole genomes | [faculty.washington.edu/browning/beagle](https://faculty.washington.edu/browning/beagle/beagle.html) | GPL-3.0; run as a separate program |
+| FLARE 0.6.1 | Regional ancestry from phased haplotypes | [browning-lab/flare](https://github.com/browning-lab/flare) | Apache-2.0 |
+| PharmCAT 3.4.0 | Reading the allele pairs of medicine genes and the CPIC, DPWG and FDA advice for them | [PharmGKB/PharmCAT](https://github.com/PharmGKB/PharmCAT) | MPL-2.0 |
+| Haplogrep 3.3.2 with PhyloTree 17.3 (rCRS) | Maternal lineage | [genepi/haplogrep3](https://github.com/genepi/haplogrep3) | MIT |
+| 1000 Genomes phase 3 v5a reference panel (b37, bref3) and genetic maps | Imputation and phasing; the reference distributions of the polygenic scores | [bochet.gcc.biostat.washington.edu/beagle](https://bochet.gcc.biostat.washington.edu/beagle/1000_Genomes_phase3_v5a/), from the [1000 Genomes Project](https://www.internationalgenome.org) | 1000 Genomes data reuse policy (open, no restrictions) |
+| Allen Ancient DNA Resource v66.p1, Human Origins set | Regional ancestry reference panel; archaic genomes for the Neanderthal share | [Harvard Dataverse doi:10.7910/DVN/FFIDCW](https://doi.org/10.7910/DVN/FFIDCW) | CC0 |
+| ClinVar (2026-12-08, GRCh37) | Pathogenic variants and carrier status | [NCBI ClinVar](https://www.ncbi.nlm.nih.gov/clinvar/) | Public domain (NCBI) |
+| PGS Catalog scores (164 traits) | Polygenic scores | [PGS Catalog](https://www.pgscatalog.org); each score's own publication | EMBL-EBI terms of use; scores restricted to academic or non-commercial use are left out |
+| GWAS Catalog associations (2026-12-08) | Large-effect variants | [EBI GWAS Catalog](https://www.ebi.ac.uk/gwas/) | EMBL-EBI terms of use |
+| GenCC gene–disease validity | Which genes are recessive, for carrier status | [thegencc.org](https://thegencc.org) | CC0 |
+| PharmGKB clinical annotations (2025-07-05) | Drug-response annotations | [ClinPGx / PharmGKB](https://www.clinpgx.org) | **CC BY-SA 4.0** with PharmGKB's added terms; the license text is downloaded with them |
+| YFull YTree v14.06.00 | Paternal lineage tree | [YFullTeam/YTree](https://github.com/YFullTeam/YTree) | CC BY 4.0 |
+| Yleaf hg19 positions | Positions of the Y markers | [genid/Yleaf](https://github.com/genid/Yleaf) | GPL-3.0 |
+| Ensembl assembly chains (GRCh38 to GRCh37, NCBI36 to GRCh37) and the GRCh37 chrY sequence | Converting positions between genome builds | [Ensembl](https://www.ensembl.org) | No restrictions (Ensembl) |
+| Marker panel and its population frequencies | Single-variant traits | [gnomancer](https://github.com/gnomancer) tables | MIT |
+| `snps` 2.12.1 and its chip cluster table | Reading consumer chip files | [apriha/snps](https://github.com/apriha/snps) | BSD-3-Clause |
+| Python 3.12 and the DNA engine's packages (numpy, pandas, snps and their dependencies) | Running the DNA engine | Installed by uv from PyPI, pinned in `src-tauri/resources/dna-engine/requirements.txt` | Each package under its own license (numpy, pandas, snps: BSD-3-Clause) |
+
+The DNA engine runs Beagle, FLARE, PharmCAT and Haplogrep with the Java runtime that the memory index installs.
+
+> **PharmGKB.** The drug-response annotations are distributed under CC BY-SA 4.0 with PharmGKB's additional terms, shown to the user before the download; the app uses them for the user's personal, non-commercial information.
+
 ## Bundled with the app
 
 | Component | Source | License |

@@ -12,6 +12,7 @@ Bu belge, BlackShard'ın kayıtları, metinleri ve fotoğrafları nasıl dijital
 | Ses klonu | Audio8-TTS-Realistic-Air | `audio8-worker` | Apple Silicon'da Metal, diğerlerinde CPU |
 | Yüz klonu | LAM-20K ve LAM Audio2Expression | Yüz motoru (Python) | Yalnızca CPU |
 | Beden klonu | SAM 3D Body (DINOv3 omurgası, MHR beden modeli) ve LaMa | Beden motoru (Python) | Apple Silicon'da Metal, diğerlerinde CPU |
+| DNA incelemesi | Beagle 5.5, FLARE 0.6.1, PharmCAT 3.4.0, Haplogrep 3 ve uygulamanın kendi puanlaması | DNA motoru (Python ve Java araçları) | CPU |
 | Fotoğraf açıklamaları | Qwen3-VL-2B-Instruct (Q4_K_M) | `llama-server` | Varsa GPU, yoksa CPU |
 | Fotoğraf araması | SigLIP 2 base (ONNX) | Çekirdek süreç | CPU |
 | Çizimler | Z-Image-Turbo (4 bit bitsandbytes) | Çizim motoru (Python) | Apple Silicon'da MPS; Windows ve Linux'ta NVIDIA kart varsa CUDA, yoksa CPU |
@@ -56,6 +57,19 @@ Beden motoru, 45° arayla sekiz yönden çekilmiş sekiz fotoğraftan 3B bir bed
 3. **İskelet.** Beden nötr bir A-pozuna konur, kullanıcının girdiği boya ölçeklenir ve 127 eklemli iskeleti, deri ağırlıkları (MHR'nin kendisinde olduğu gibi köşe başına en fazla dört eklem) ve dokusuyla tek bir glTF dosyasına yazılır.
 
 Fotoğraflar ve model kullanıcının klasöründe kalır; kullanıcının girdiği kilo yalnızca bilgi olarak saklanır. Her şey, uygulamanın `uv` ile kurduğu bir Python ortamında yerel olarak çalışır.
+
+## DNA incelemesi
+
+DNA sayfası istenen sayıda ham DNA dosyası alır: 23andMe, AncestryDNA, MyHeritage, FamilyTreeDNA ve LivingDNA çip dosyaları ile GRCh37 ya da GRCh38 üzerindeki tam genom ve ekzom VCF'leri. Her dosya kullanıcının klasörüne kopyalanır, özeti alınır (aynı dosya iki kez eklenemez) ve DNA motoru tarafından arka planda bir kez incelenir:
+
+1. **Okuma.** Dosya GRCh37 konumlarına okunur (GRCh38 VCF'ler Ensembl zincirleriyle dönüştürülür); cinsiyet X kromozomundan okunur. Bir gVCF'te dosyanın kendi süzgecinden geçemeyen çağrılar ve bloklar referans değil, bilinmiyor sayılır. Her genotip tek varyant sorguları için küçük bir SQLite dizinine yazılır.
+2. **İşaretler ve ClinVar.** Seçilmiş bir işaret paneli okunur ve dosya, en az bir yıldızlı patojenik ve muhtemel patojenik varyantlar için ClinVar'a karşı taranır. GenCC'nin çekinik saydığı bir gende tek kopya, kişiyi taşıyıcı yapar; çiplerdeki nadir homozigot çağrılar büyük olasılıkla çip hatası diye işaretlenir.
+3. **Soy hatları.** Anne soyunu Haplogrep 3 okur; erkeklerde baba soyu YFull ağacında okunur. Neandertal payı, AADR'deki arkaik genomlara karşı bir f4 oranıdır ve hatası blok jackknife ile hesaplanır. En az 3 Mb ve 150 konum süren homozigot bölgeler listelenir; konumlar arasında 1 Mb'tan uzun bir boşluk bölgeyi bitirir.
+4. **Köken.** Kıta payları, 1000 Genomes'un beş üst nüfusuna karşı denetimli bir tahminle bulunur. Çip dosyaları kromozom kromozom Beagle ile 1000 Genomes paneline karşı tamamlanır; ardından FLARE her kromozomun her parçasını dünyanın 20 bölgesinden birine atar. Model parametreleri veri paketi hazırlanırken bir kez hesaplanmıştır.
+5. **Poligenik skorlar.** 164 PGS Catalog skoru, tamamlanmış ya da tam genom genotipleri üzerinde hesaplanır ve en yakın kıta kökenindeki 1000 Genomes insanlarına göre beş banda yerleştirilir. Her skorun gücü (güçlü, orta ya da zayıf) PGS Catalog'daki bağımsız değerlendirmelerden gelir; kullanılabilir bir değerlendirmesi olmayan skorlar dışarıda kalır.
+6. **İlaç yanıtı.** PharmCAT ilaç genlerini ve bunlar için CPIC, DPWG ve FDA önerilerini okur; kişinin genotiplerine uyan 1A ile 3 arası düzeylerdeki PharmGKB klinik notları eklenir.
+
+Sonuçlar bölüm bölüm saklanır. Birden fazla dosya incelendiğinde her bölüm en iyi dosyadan okunur: tam genom çipten önce, sonra daha çok genotipi olan dosya. Yeni bir veri paketi sürümü bütün dosyaları yeniden incelemeye sıraya koyar. Altı DNA aracı (`dna_overview`, `dna_traits`, `dna_health_risks`, `dna_clinvar`, `dna_drug_response`, `dna_lookup`) bu sonuçları sayfa sayfa okur ve sohbette, MCP'de ve OpenAI uyumlu API'de aynıdır.
 
 ## Kişiler ve anekdotlar
 

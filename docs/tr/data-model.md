@@ -23,6 +23,7 @@ com.blackshard.desktop/
 │       ├── voice/             Ses örneği ve üretilen klipler (voice/samples)
 │       ├── face/              Yüz klonu paketi ve yüz animasyon izleri (face/expressions)
 │       ├── body/              Beden klonu: sekiz orijinal fotoğraf (body/photos) ve iskeletli model (body/model)
+│       ├── dna/               DNA dosyaları: her dosya genotip diziniyle birlikte (dna/files/<id>) ve bir dosya incelenirken çalışma klasörü (dna/work)
 │       ├── profile/           Profil fotoğrafı (profile/photo.jpg)
 │       ├── chat/              Klona gönderilen bütün dosyalar ve belgelerle görsellerin özgünleri dahil ajan hafızası dosyaları (chat/memory), gerçek dosya olarak her yapıt (chat/artifacts), PNG olarak her çizim (chat/drawings), MP3 olarak her şarkı (chat/songs), insanların gönderdiği kayıtların Lighthouse arama öznitelikleri (chat/memory-features), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
@@ -31,6 +32,7 @@ com.blackshard.desktop/
 │   ├── audio8/                Ses klonu modeli
 │   ├── face/                  Yüz motoru modelleri ve Python ortamı
 │   ├── body/                  Beden motoru modelleri ve Python ortamı
+│   ├── dna/                   DNA veri paketi (başvuru panelleri, genetik haritalar, Haplogrep, tablolar) ve DNA motorunun Python ortamı
 │   ├── speech/                Konuşma algılama ve konuşmacı tanıma
 │   ├── vision/                Fotoğraf açıklama ve görüntü gömme modelleri
 │   ├── perception/            Görüntü ve ses algısı modelleri ve algı motorunun Python ortamı
@@ -94,6 +96,8 @@ Kullanıcının kendi konuşmacısı bir kelimeyle değil, `is_self = 1` ile sak
 | `voice_samples` | Üretilen klipler: `text`, `file_name`, `duration_ms`. |
 | `face_clone` | Yüz klonu: `source_kind` (kamera, yükleme ya da profil fotoğrafı), `generation_ms`. |
 | `body_clone` | Beden klonu: `height_cm`, isteğe bağlı `weight_kg` (yalnızca bilgi), dokunun fotoğraflardan gelen oranı (`coverage`) ve `generation_ms`. |
+| `dna_files` | Ham DNA dosyaları: `name`, `bytes`, `sha256` (tekil), `status` (`pending`, `running`, `done`, `failed`), dosyanın ne olduğu (`kind`: `chip` ya da `wgs`, `vendor`, `build`, `sex`, `genotypes`), başarısız bir incelemenin `error` metni, incelendiği veri paketi sürümü (`pack`) ve süresi (`seconds`). |
+| `dna_results` | Her dosyanın inceleme sonuçları, `section` bazında (`source`, `markers`, `clinvar`, `notable_variants`, `mtdna`, `y`, `homozygosity`, `continental_ancestry`, `regional_ancestry`, `neanderthal`, `polygenic_scores`, `drug_response`), JSON olarak. |
 
 ### Sohbet
 

@@ -23,6 +23,7 @@ com.blackshard.desktop/
 │       ├── voice/             Voice sample and generated clips (voice/samples)
 │       ├── face/              Face clone package and facial animation tracks (face/expressions)
 │       ├── body/              Body clone: the eight original photos (body/photos) and the rigged model (body/model)
+│       ├── dna/               DNA files: each file with its genotype index (dna/files/<id>), and the analysis work folder while a file is analysed (dna/work)
 │       ├── profile/           Profile photo (profile/photo.jpg)
 │       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), every drawing as a PNG (chat/drawings), every song as an MP3 (chat/songs), the Lighthouse search features of recordings people sent (chat/memory-features), attachments not sent yet (chat/staging) and the subscription providers' working folders
 │       └── bifrost/           The API gateway's configuration for this user
@@ -31,6 +32,7 @@ com.blackshard.desktop/
 │   ├── audio8/                Voice clone model
 │   ├── face/                  Face engine models and Python environment
 │   ├── body/                  Body engine models and Python environment
+│   ├── dna/                   DNA data pack (reference panels, genetic maps, Haplogrep, tables) and the DNA engine's Python environment
 │   ├── speech/                Speech detection and speaker recognition
 │   ├── vision/                Photo captioning and image embedding models
 │   ├── perception/            Video and sound perception models and the perception engine's Python environment
@@ -94,6 +96,8 @@ The user's own speaker is stored with `is_self = 1`, never as a word. Labels suc
 | `voice_samples` | Generated clips: `text`, `file_name`, `duration_ms`. |
 | `face_clone` | The face clone: `source_kind` (camera, upload or profile photo), `generation_ms`. |
 | `body_clone` | The body clone: `height_cm`, the optional `weight_kg` (information only), the share of the texture that came from the photos (`coverage`) and `generation_ms`. |
+| `dna_files` | Raw DNA files: `name`, `bytes`, `sha256` (unique), `status` (`pending`, `running`, `done`, `failed`), what the file is (`kind`: `chip` or `wgs`, `vendor`, `build`, `sex`, `genotypes`), the `error` of a failed analysis, the data `pack` version it was analysed with and how long it took (`seconds`). |
+| `dna_results` | The analysis results of each file by `section` (`source`, `markers`, `clinvar`, `notable_variants`, `mtdna`, `y`, `homozygosity`, `continental_ancestry`, `regional_ancestry`, `neanderthal`, `polygenic_scores`, `drug_response`), as JSON. |
 
 ### Chat
 

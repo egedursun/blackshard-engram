@@ -48,6 +48,7 @@ flowchart LR
 | `audio8-worker` | İlk seslendirmede; boşta kalınca kapanır | Ses klonlama ve konuşma sentezi (llama.cpp tabanlı). |
 | Yüz motoru (Python, uv ile) | Yüz klonu oluşturulurken veya yüz animasyonu üretilirken | LAM ile 3B kafa oluşturma ve LAM Audio2Expression. Yalnızca CPU. |
 | Beden motoru (Python, uv ile) | Beden klonu oluşturulurken; boşta kalınca durur | Sekiz fotoğraftan SAM 3D Body ile beden oluşturma, doku yansıtma ve LaMa ile tamamlama, iskeletli glTF çıktısı. Apple Silicon'da Metal ile GPU, diğerlerinde CPU. |
+| DNA motoru (Python, uv ile) | Bir DNA dosyası incelenmek üzere sıraya girince; boşta kalınca durur | Ham DNA dosyalarını okur, eksik genotipleri Beagle ile tamamlar, kökeni FLARE ile hesaplar; soy hatlarını, ClinVar'ı, poligenik skorları ve ilaç yanıtını (PharmCAT) okur. Düşük öncelikle, her seferinde bir dosya çalışır. Yalnızca CPU. |
 | `llama-server` | Fotoğraflar açıklanırken | Fotoğrafları arama için açıklayan Qwen3-VL modelini çalıştırır. |
 | Bifrost ağ geçidi | API anahtarı veya yerel model bağlantısı kullanıldığında | OpenRouter, OpenAI, Anthropic, Gemini, Ollama, vLLM, SGLang ve diğer sunucuların önünde tek bir OpenAI uyumlu uç nokta. |
 | Claude Code veya Codex CLI | Abonelik sağlayıcısıyla yapılan bir sohbet turu sırasında | Turu kullanıcının kendi aboneliğiyle çalıştırır. |
@@ -97,6 +98,7 @@ src-tauri/src/
 ├── voice.rs, tts_engine.rs              Ses modeli, ses örneği ve audio8 işçisi
 ├── face.rs             Yüz motoru kurulumu ve yüz işçisi
 ├── body.rs             Beden motoru kurulumu, sekiz beden fotoğrafı ve beden işçisi
+├── dna/                DNA veri paketi, inceleme kuyruğu, saklanan sonuçlar ve genotip dizini
 ├── pyengine.rs         Yüz ve beden motorlarının Python yan süreçlerini çalıştıran ortak kod
 ├── external.rs         Kullanıcının veritabanına başka bir sürecin, örneğin bir seed'in yazdığını fark eder
 ├── experience/         Konuşma içe aktarma, metne dönüştürme, konuşmacı ayrımı, kişiler

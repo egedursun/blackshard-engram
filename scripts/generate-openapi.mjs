@@ -6,7 +6,7 @@ import ts from "typescript";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API_DIR = join(ROOT, "src/lib/api");
 const OUT = join(ROOT, "docs/api/openapi.yaml");
-const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "generation", "perception", "people", "chat", "artifacts", "archive", "automation", "tools", "serve", "experiences", "search", "engram", "engrave"];
+const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "dna", "generation", "perception", "people", "chat", "artifacts", "archive", "automation", "tools", "serve", "experiences", "search", "engram", "engrave"];
 const TAGS = {
   profiles: ["Users", "Users, sign-in, passwords and language."],
   "profile-photo": ["Profile photo", "The user's profile photo and the square crop used as the avatar."],
@@ -16,6 +16,7 @@ const TAGS = {
   voice: ["Voice clone", "Voice model download, voice sample and speech generation."],
   face: ["Face clone", "Face engine installation, face clone creation and facial animation tracks."],
   body: ["Body clone", "Body engine installation, the eight body photos and body clone creation."],
+  dna: ["DNA", "DNA data pack installation, adding raw DNA files (by path, through the system picker or in chunks), the analysis queue, deleting and re-analysing files, and reading result sections from the best analysed file."],
   generation: ["Generation", "Local generation models turned on in the chat settings: image generation status, download and install, turning it on or off, and removing the model."],
   perception: ["Video and sound perception", "Local perception models turned on in the Media tab of the chat settings: status, download and install, turning it on or off, removing the models and retrying the files that failed. Indexing progress is part of the memory index status."],
   media: ["Video and audio", "Video and audio attachments of answers, memories, anecdotes, writings and experiences, and standalone video and audio memories. They are kept as they are; while video and sound perception is on, what they show and sound like is captioned and indexed."],
