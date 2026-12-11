@@ -10231,6 +10231,8 @@ components:
           type: boolean
         body:
           type: boolean
+        dna:
+          type: boolean
         lastExport:
           type:
             - number
@@ -10248,6 +10250,7 @@ components:
         - voice
         - face
         - body
+        - dna
         - lastExport
     ChatAttachment:
       type: object

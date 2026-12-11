@@ -249,7 +249,11 @@ fn running_key(data: &UserData, id: &str) -> String {
 }
 
 fn emit(app: &AppHandle, event: AnalysisEvent) {
+    let done = event.status == "done";
     let _ = app.emit(super::ANALYSIS_EVENT, event);
+    if done {
+        let _ = app.emit("brain://changed", ());
+    }
 }
 
 pub fn kick(app: AppHandle, data: Arc<UserData>) {

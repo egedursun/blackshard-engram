@@ -115,6 +115,13 @@ export function computeFill(stats: BrainStats | null, activity: string): BrainFi
       hint = stats?.body || preparing ? null : copy.hint.body;
       step = copy.step.body;
       action = copy.action.body;
+    } else if (region.key === "dna") {
+      fraction = stats?.dna ? 1 : 0;
+      preparing = !stats?.dna && active.has("dna");
+      detail = stats?.dna ? copy.ready : preparing ? copy.analysing : copy.notAnalysed;
+      hint = stats?.dna || preparing ? null : copy.hint.dna;
+      step = copy.step.dna;
+      action = copy.action.dna;
     }
     for (const c of region.cats) {
       units[c] = Math.round(fraction * region.units);

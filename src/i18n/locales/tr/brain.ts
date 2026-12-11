@@ -22,6 +22,7 @@ export const brain = {
     voice: { name: "Ses klonu", short: "Ses" },
     face: { name: "Yüz klonu", short: "Yüz" },
     body: { name: "Beden klonu", short: "Beden" },
+    dna: { name: "DNA", short: "DNA" },
     photos: { name: "Fotoğraflar", short: "Fotoğraflar" },
     videos: { name: "Videolar", short: "Videolar" },
     audio: { name: "Sesler", short: "Sesler" },
@@ -49,6 +50,8 @@ export const brain = {
     ready: "Hazır",
     preparing: "Hazırlanıyor",
     notCreated: "Oluşturulmadı",
+    analysing: "İnceleniyor",
+    notAnalysed: "İncelenmedi",
     hint: {
       questions: "Bu bölümün sorularını cevapla",
       experiences: "Gündelik konuşmalarının kayıtlarını içe aktar",
@@ -61,6 +64,7 @@ export const brain = {
       voice: "Kendi sesinden bir ses örneği seç",
       face: "Tek bir fotoğraftan yüz klonunu oluştur",
       body: "Sekiz yönden fotoğrafla beden klonunu oluştur",
+      dna: "Ham DNA dosyanı ekle ve incelet",
     },
     step: {
       questions: (region: string) => `${region} sorularını cevapla`,
@@ -74,6 +78,7 @@ export const brain = {
       voice: "Ses klonunu oluştur",
       face: "Yüz klonunu oluştur",
       body: "Beden klonunu oluştur",
+      dna: "DNA dosyanı ekle",
     },
     action: {
       questions: "Sorulara git",
@@ -87,6 +92,7 @@ export const brain = {
       voice: "Ses klonuna git",
       face: "Yüz klonuna git",
       body: "Beden klonuna git",
+      dna: "DNA sayfasına git",
     },
   },
   filled: (pct: ReactNode, rest: string): ReactNode[] => [pct, ` dolu · ${rest}`],
@@ -95,7 +101,7 @@ export const brain = {
     busy: "Kart hazırlanıyor",
     saved: "Kart kaydedildi",
     failed: "Kart hazırlanamadı",
-    fileName: "beyin-karti.png",
+    fileName: (name: string, y: string, m: string, d: string) => `${name} – Beyin kartı – ${d}.${m}.${y}.png`,
     card: {
       document: "Dijital ikiz kimliği",
       number: (code: string) => `No. ${code}`,

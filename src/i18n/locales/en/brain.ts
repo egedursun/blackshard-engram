@@ -24,6 +24,7 @@ export const brain: Messages["brain"] = {
     voice: { name: "Voice clone", short: "Voice" },
     face: { name: "Face clone", short: "Face" },
     body: { name: "Body clone", short: "Body" },
+    dna: { name: "DNA", short: "DNA" },
     photos: { name: "Photos", short: "Photos" },
     videos: { name: "Videos", short: "Videos" },
     audio: { name: "Audio", short: "Audio" },
@@ -51,6 +52,8 @@ export const brain: Messages["brain"] = {
     ready: "Ready",
     preparing: "Preparing",
     notCreated: "Not created yet",
+    analysing: "Analysing",
+    notAnalysed: "Not analysed",
     hint: {
       questions: "Answer the questions in this part",
       experiences: "Import recordings of your everyday conversations",
@@ -63,6 +66,7 @@ export const brain: Messages["brain"] = {
       voice: "Choose a sample of your own voice",
       face: "Create your face clone from a single photo",
       body: "Create your body clone from photos taken from eight sides",
+      dna: "Add your raw DNA file and have it analysed",
     },
     step: {
       questions: (region: string) => `Answer ${region} questions`,
@@ -76,6 +80,7 @@ export const brain: Messages["brain"] = {
       voice: "Create your voice clone",
       face: "Create your face clone",
       body: "Create your body clone",
+      dna: "Add your DNA file",
     },
     action: {
       questions: "Go to Questions",
@@ -89,6 +94,7 @@ export const brain: Messages["brain"] = {
       voice: "Go to Voice",
       face: "Go to Face",
       body: "Go to Body",
+      dna: "Go to DNA",
     },
   },
   filled: (pct: ReactNode, rest: string): ReactNode[] => [pct, ` full · ${rest}`],
@@ -97,7 +103,7 @@ export const brain: Messages["brain"] = {
     busy: "Preparing the card",
     saved: "Card saved",
     failed: "The card could not be prepared",
-    fileName: "brain-card.png",
+    fileName: (name: string, y: string, m: string, d: string) => `${name} – Brain card – ${y}-${m}-${d}.png`,
     card: {
       document: "Digital twin identity",
       number: (code: string) => `No. ${code}`,

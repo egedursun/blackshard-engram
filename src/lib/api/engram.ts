@@ -14,6 +14,7 @@ export interface BrainStats {
   voice: boolean;
   face: boolean;
   body: boolean;
+  dna: boolean;
   lastExport: number | null;
 }
 

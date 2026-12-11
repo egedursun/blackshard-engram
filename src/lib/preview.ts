@@ -1089,6 +1089,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         voice: voiceClone !== null,
         face: faceClone !== null,
         body: bodyClone !== null,
+        dna: true,
         lastExport: Date.now() - 3 * 86_400_000,
       };
     }

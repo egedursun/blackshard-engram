@@ -1,8 +1,9 @@
 import * as THREE from "three";
 
 import { createOrb } from "./orb.js";
+import { BRAIN_META } from "./catalog";
 
-const NCAT = 21;
+const NCAT = BRAIN_META.ncat;
 const NU = NCAT + 2;
 const EMIT = 0.045;
 const BIRTH = 0.55;

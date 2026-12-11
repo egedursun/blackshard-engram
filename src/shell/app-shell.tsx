@@ -31,6 +31,7 @@ import { useModelDownload } from "@/lib/use-model-download";
 import { useVisionDownload } from "@/lib/use-vision-download";
 import { useBodyInstall } from "@/lib/use-body-install";
 import { useDna } from "@/lib/use-dna";
+import { setBrainActivity } from "@/brain/live";
 import { useVoiceModelDownload } from "@/lib/use-voice-model";
 import { useFaceInstall } from "@/lib/use-face-install";
 import { ShardMark } from "@/components/icons";
@@ -168,6 +169,10 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
 
   const trackDna = useCallback(<T,>(request: Promise<T>) => track("dna", request), [track]);
   const dna = useDna(trackDna);
+  useEffect(() => {
+    setBrainActivity("dna", dna.analyzing);
+    return () => setBrainActivity("dna", false);
+  }, [dna.analyzing]);
 
   const [busy, setBusy] = useState(false);
   const jobs = useCloneJobs();
@@ -423,7 +428,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
       if (next) openQuestion(next.id);
       return;
     }
-    const pages: Record<string, PageKey> = { experiences: "experiences", memories: "memories", people: "people", writings: "writings", photos: "gallery", videos: "gallery", audio: "gallery", voice: "voice", face: "face", body: "body" };
+    const pages: Record<string, PageKey> = { experiences: "experiences", memories: "memories", people: "people", writings: "writings", photos: "gallery", videos: "gallery", audio: "gallery", voice: "voice", face: "face", body: "body", dna: "dna" };
     if (region === "photos" || region === "videos" || region === "audio") openGalleryTab(profile.id, region);
     go(pages[region]);
   }

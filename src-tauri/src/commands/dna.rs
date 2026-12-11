@@ -174,7 +174,7 @@ pub async fn dna_upload_abort(state: State<'_, AppState>, token: String) -> AppR
 #[tauri::command]
 pub async fn dna_delete(state: State<'_, AppState>, id: String) -> AppResult<()> {
     let data = state.active_data()?;
-    blocking(move || store::delete(&data, &id)).await
+    blocking(move || store::delete(&data, &id)).await.inspect(|_| state.search.brain_changed())
 }
 
 #[tauri::command]

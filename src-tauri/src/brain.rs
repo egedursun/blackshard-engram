@@ -19,6 +19,7 @@ pub struct BrainStats {
     pub voice: bool,
     pub face: bool,
     pub body: bool,
+    pub dna: bool,
     pub last_export: Option<i64>,
 }
 
@@ -47,6 +48,7 @@ pub fn stats(conn: &rusqlite::Connection) -> AppResult<BrainStats> {
         voice: one("SELECT COUNT(*) FROM voice_clone")? > 0,
         face: one("SELECT COUNT(*) FROM face_clone")? > 0,
         body: one("SELECT COUNT(*) FROM body_clone")? > 0,
+        dna: one("SELECT COUNT(*) FROM dna_files WHERE analyzed_at IS NOT NULL")? > 0,
         last_export: crate::db::get_setting(conn, "engram.last_export")?.and_then(|v| v.parse().ok()),
     })
 }

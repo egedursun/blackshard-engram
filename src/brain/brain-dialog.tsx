@@ -65,7 +65,10 @@ function ShareButton() {
       const picture = photo ? await fetch(profilePhotoUrl(photo)).then((r) => r.blob()).then((b) => createImageBitmap(b)).catch(() => null) : null;
       const card = await renderShareCard(fill, stats, { id: profile.id, name: profile.displayName, since: profile.createdAt, photo: picture, crop: photo?.crop ?? null });
       picture?.close();
-      const saved = await api.saveBrainCard(await blobBytes(card), S.fileName);
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const name = S.fileName(profile.displayName.replace(/[\\/:*?"<>|]/g, "-").trim() || t.brain.title, String(now.getFullYear()), pad(now.getMonth() + 1), pad(now.getDate()));
+      const saved = await api.saveBrainCard(await blobBytes(card), name);
       setState(saved ? "saved" : "idle");
     } catch {
       setState("failed");
