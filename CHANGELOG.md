@@ -6,7 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-11
+
 ### Added
+
+- DNA: a new DNA page in the Engram group, under Body, analyses a raw DNA file from a consumer test (23andMe, AncestryDNA, MyHeritage and others) or a whole genome (VCF) once, on your computer, after a one-time data download (about 8.4 GB plus about 400 MB of Python components) that can be paused, resumed and removed again. The analysis runs chromosome by chromosome, with Beagle imputation, FLARE regional ancestry, Haplogrep, the YFull tree, PharmCAT and polygenic scores from the PGS Catalog, and you can watch every step. Its results are grouped into topics: a summary, continental and regional ancestry, maternal and paternal lineages with the Neanderthal share and runs of homozygosity, ClinVar findings worth discussing with a doctor and carrier status, disease predispositions compared with people of your nearest ancestry, large-effect variants, traits, and drug response with the CPIC, DPWG and FDA advice that applies to you. Every result says what it means in plain words. With several files each result comes from the best one, and a file keeps its previous results while it is analysed again. The Overview has a DNA card, the Models card lists the data pack, DNA files travel with the engram, and the in-app guide, intro and FAQ cover it; see [DNA analysis](docs/en/ai-pipeline.md#dna-analysis).
+- Six DNA tools (`dna_overview`, `dna_traits`, `dna_health_risks`, `dna_clinvar`, `dna_drug_response` and `dna_lookup`) let your clone read the same results, page by page, in the app, for helpers, over MCP and through the OpenAI-compatible API. They appear once a file has been analysed and can be turned off as a group in Chat settings → Tools.
+- The brain has a DNA region in the brainstem, taken from the Emotions region, which keeps the limbic structures. It fills once a DNA file has been analysed, pulses while one is analysed and opens the DNA page.
+- The full-screen brain has a **Share card** button. It makes an identity card of your digital twin with your photo or initials, name, start date, clones, how full each region of the mind is, the brain from six sides and the main counts, and saves it as a PNG named after you and the day.
 
 - Video and sound perception: turn it on in Chat settings → Media (the former Read aloud tab, which keeps that setting) and your clone learns what your videos show and what your recordings sound like. In the background, without holding up other work, a perception model writes in English what each video shows every 16 seconds and what each recording sounds like (sounds, music, instruments, voices; the words stay with speech recognition), for your own videos and recordings and for the ones people send your clone, kept apart. Your clone searches these captions (`bs-media` in the engram through the memory tools, the others through `memory_search`), and four new tools look closer at any file: `describe_video` second by second, `describe_audio` window by window, and `search_video` and `search_audio` to find the moments that match an English description. Progress shows in that tab and on the Overview, the captions and search features travel with the engram, and everything runs on your computer with YoloMT-450M, MiDashengLM-0.6B and Lighthouse (CLIP with CG-DETR, CLAP with QD-DETR); the download dialog shows the space and memory it needs. Measurements are in `experiments/media-perception/README.md`.
 - Your clone can go through what it has page by page: every tool that lists or searches (memories, documents, images people sent, photos, people, drawings, songs, writings, messages it sent, helpers, trigger runs, web search) takes an offset and says where the next page starts, so nothing is out of its reach. New list tools: `list_photos` for the gallery in the order photos were taken, `image_list` for the images people sent, `drawing_list` and `song_list`.
@@ -74,6 +81,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Each chat in the chat list has one menu button for naming who writes, renaming and deleting, instead of three buttons over its title.
 - Long lists load page by page and never hide anything: the chat list (with search done on every chat, not only the ones shown), the artifacts panel (one list for writings, drawings, songs and files), the run history of a trigger, the people the clone wrote to on its own, the model picker and the results in a tool's details, which can now all be shown.
 - Your clone decides by its own character when a drawing says more than words, also when it writes first.
 - The computer and screen tools in Chat settings → Tools are shorter: the permission mode, the lasting permissions, the apps your clone may use without asking and the blocked apps each fold into one line that shows the chosen mode or how many entries there are, and opens when you need it. Full access stays highlighted while folded.
@@ -183,7 +191,8 @@ The first public release.
 - Pausable, resumable model downloads with checksum verification and a free disk space check.
 - Installers for macOS (Apple Silicon), Windows (x64) and Linux (x64).
 
-[Unreleased]: https://github.com/egedursun/blackshard-engram/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/egedursun/blackshard-engram/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/egedursun/blackshard-engram/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/egedursun/blackshard-engram/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/egedursun/blackshard-engram/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/egedursun/blackshard-engram/releases/tag/v0.1.0

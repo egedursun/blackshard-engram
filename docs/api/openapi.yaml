@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: BlackShard IPC API
-  version: "0.3.0"
+  version: "0.4.0"
   summary: Commands and events between the BlackShard interface and its Rust core.
   description: |-
     BlackShard has no network API. Its React interface talks to the Rust core through Tauri IPC: every command below is invoked with `invoke("<command>", args)` from `@tauri-apps/api/core`, which Tauri carries as a POST request to `ipc://localhost/<command>` with a JSON body (or raw bytes for uploads). Argument names are camelCase. Results are JSON; failures reject with an `AppError`. Events are pushed from the core with Tauri's event system and are listed under `webhooks`.
