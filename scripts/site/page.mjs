@@ -601,7 +601,10 @@ export function renderPage(d, languages) {
     <meta property="og:image" content="${SITE_URL}/assets/og-${d.meta.code}.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${esc(d.meta.title)}" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${esc(d.meta.title)}" />
+    <meta name="twitter:description" content="${esc(d.meta.description)}" />
     <meta name="twitter:image" content="${SITE_URL}/assets/og-${d.meta.code}.jpg" />
     <link rel="preload" as="image" href="../art/hero.svg" />
     <link rel="stylesheet" href="../assets/site.css" />
@@ -663,9 +666,25 @@ export function renderRoot(languages, fallback) {
     <meta name="description" content="${esc(main.description)}" />
     <meta name="theme-color" content="#07070b" />
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+    <link rel="apple-touch-icon" href="./assets/icon-180.png" />
     <link rel="canonical" href="${SITE_URL}/${fallback}/" />
     ${alternates}
     <link rel="alternate" hreflang="x-default" href="${SITE_URL}/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BlackShard" />
+    <meta property="og:title" content="${esc(main.title)}" />
+    <meta property="og:description" content="${esc(main.description)}" />
+    <meta property="og:url" content="${SITE_URL}/" />
+    <meta property="og:locale" content="${main.locale}" />
+    ${languages.filter((l) => l.code !== main.code).map((l) => `<meta property="og:locale:alternate" content="${l.locale}" />`).join("\n    ")}
+    <meta property="og:image" content="${SITE_URL}/assets/og-${main.code}.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${esc(main.title)}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${esc(main.title)}" />
+    <meta name="twitter:description" content="${esc(main.description)}" />
+    <meta name="twitter:image" content="${SITE_URL}/assets/og-${main.code}.jpg" />
     <style>html,body{margin:0;min-height:100%;background:#07070b;color:#a9a8be;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}body{display:grid;place-items:center;min-height:100vh}a{color:#c4b5fd}main{max-width:36rem;padding:2rem 1rem}h2{font-size:1.1rem;color:#e7e6f2}</style>
     <script>
       (function () {
