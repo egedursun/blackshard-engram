@@ -76,7 +76,8 @@ async fn after_sign_in(app: &AppHandle, shared: &AppState) {
     crate::tools::listen::kick(app);
 }
 
-pub const SIGNED_IN_EVENT: &str = "account://signed-in";
+#[cfg(debug_assertions)]
+const SIGNED_IN_EVENT: &str = "account://signed-in";
 
 #[cfg(debug_assertions)]
 pub fn dev_sign_in(app: AppHandle) {
