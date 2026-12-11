@@ -88,7 +88,7 @@ if ! command -v nasm >/dev/null 2>&1; then
 fi
 
 (cd "$BUILD" && ./configure "${ARGS[@]}" > "$WORK/configure-$TRIPLE.log" 2>&1) || { tail -40 "$WORK/configure-$TRIPLE.log" >&2; exit 1; }
-make -C "$BUILD" -j"$JOBS" ffmpeg ffprobe > "$WORK/make-$TRIPLE.log" 2>&1 || { tail -40 "$WORK/make-$TRIPLE.log" >&2; exit 1; }
+make -C "$BUILD" -j"$JOBS" "ffmpeg$EXT" "ffprobe$EXT" > "$WORK/make-$TRIPLE.log" 2>&1 || { tail -40 "$WORK/make-$TRIPLE.log" >&2; exit 1; }
 
 mkdir -p "$WORK/$TRIPLE" "$OUT"
 cp "$BUILD/ffmpeg$EXT" "$WORK/$TRIPLE/ffmpeg$EXT"
