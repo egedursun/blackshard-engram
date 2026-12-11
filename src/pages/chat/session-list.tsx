@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { Cable, Hand, Loader2, Pencil, Trash2, UserRound } from "lucide-react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { Cable, Ellipsis, Hand, Loader2, Pencil, Trash2, UserRound, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { ChatSession } from "@/lib/api";
@@ -7,8 +8,24 @@ import { formatRelative } from "@/lib/format";
 import { sessionTitle } from "@/lib/use-connections";
 import { cn } from "@/lib/utils";
 import { Text } from "@/components/ui/typography";
-import { IconButton } from "./controls";
+import { Tip } from "@/components/ui/tip";
+import { useFloatingContainer } from "@/components/ui/floating-layer";
 import { groupSessions } from "./helpers";
+
+function MenuItem({ icon: Icon, label, danger, onSelect }: { icon: LucideIcon; label: string; danger?: boolean; onSelect: () => void }) {
+  return (
+    <Menu.Item
+      onSelect={onSelect}
+      className={cn(
+        "flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] outline-none select-none transition-colors",
+        danger ? "text-destructive data-[highlighted]:bg-destructive/10" : "text-foreground/90 data-[highlighted]:bg-accent data-[highlighted]:text-foreground",
+      )}
+    >
+      <Icon className={cn("size-3.5 shrink-0", danger ? "text-destructive" : "text-muted-foreground")} />
+      <span className="min-w-0 truncate">{label}</span>
+    </Menu.Item>
+  );
+}
 
 const SessionItem = memo(function SessionItem({
   session,
@@ -36,6 +53,8 @@ const SessionItem = memo(function SessionItem({
   const P = t.chat.page;
   const S = P.speaker;
   const speakerNote = session.speaker ? (session.speakerSource === "agent" ? S.byAgent(session.speaker) : S.byUser(session.speaker)) : null;
+  const container = useFloatingContainer();
+  const chose = useRef(false);
 
   const start = (which: "title" | "speaker") => {
     editing.current = true;
@@ -91,10 +110,10 @@ const SessionItem = memo(function SessionItem({
           <button
             type="button"
             onClick={() => onSelect(session.id)}
-            className="block w-full cursor-pointer rounded-xl px-3 py-2.5 pr-[5.75rem] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full cursor-pointer rounded-xl px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-current={active ? "true" : undefined}
           >
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-1.5 pr-7">
               {session.proactive && (
                 <span
                   role="img"
@@ -119,16 +138,37 @@ const SessionItem = memo(function SessionItem({
               )}
             </span>
           </button>
-          <div className={cn("absolute top-2 right-2 flex gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100", active && "opacity-100")}>
-            <IconButton label={speakerNote ?? S.button} onClick={() => start("speaker")}>
-              <UserRound className="size-3.5" />
-            </IconButton>
-            <IconButton label={P.rename} onClick={() => start("title")}>
-              <Pencil className="size-3.5" />
-            </IconButton>
-            <IconButton label={t.common.delete} onClick={() => onDelete(session)}>
-              <Trash2 className="size-3.5" />
-            </IconButton>
+          <div className="absolute top-1.5 right-1.5">
+            <Menu.Root modal={false}>
+              <Tip content={P.options}>
+                <Menu.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label={P.options}
+                    className="grid size-7 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-foreground/[0.07] data-[state=open]:text-foreground"
+                  >
+                    <Ellipsis className="size-4" />
+                  </button>
+                </Menu.Trigger>
+              </Tip>
+              <Menu.Portal container={container}>
+                <Menu.Content
+                  align="end"
+                  sideOffset={4}
+                  collisionPadding={12}
+                  onCloseAutoFocus={(e) => {
+                    if (chose.current) e.preventDefault();
+                    chose.current = false;
+                  }}
+                  className="z-[150] min-w-[12rem] max-w-[18rem] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none"
+                >
+                  <MenuItem icon={UserRound} label={speakerNote ?? S.button} onSelect={() => { chose.current = true; start("speaker"); }} />
+                  <MenuItem icon={Pencil} label={P.rename} onSelect={() => { chose.current = true; start("title"); }} />
+                  <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
+                  <MenuItem icon={Trash2} label={t.common.delete} danger onSelect={() => { chose.current = true; onDelete(session); }} />
+                </Menu.Content>
+              </Menu.Portal>
+            </Menu.Root>
           </div>
         </>
       )}

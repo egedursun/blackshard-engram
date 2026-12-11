@@ -13,6 +13,7 @@ export const chat: Messages["chat"] = {
     noMessagesYet: "No messages yet",
     loading: "Loading chat",
     rename: "Rename",
+    options: "Chat options",
     chatName: "Chat name",
     groups: {
       today: "Today",

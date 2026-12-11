@@ -11,6 +11,7 @@ export const chat = {
     noMessagesYet: "Henüz mesaj yok",
     loading: "Sohbet yükleniyor",
     rename: "Yeniden adlandır",
+    options: "Sohbet seçenekleri",
     chatName: "Sohbet adı",
     groups: {
       today: "Bugün",
