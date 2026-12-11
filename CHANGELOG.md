@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
+### Changed
+
+- The voice clone speaks with VoxCPM2 instead of Audio8-TTS-Realistic-Air. Set up the voice engine once on the Voice page (about 5 GB plus about 1 GB of Python components, which can be paused, resumed and cancelled); it runs on the GPU of Apple Silicon Macs and of NVIDIA cards with its CUDA build, otherwise on the processor. Your voice sample and the clips you made stay, and your clone speaks with the new engine as soon as it is set up. The old voice model is removed from the disk the first time the app starts, which frees about 3.5 GB.
+
 ## [0.4.0] - 2026-12-11
 
 ### Added
@@ -191,7 +197,8 @@ The first public release.
 - Pausable, resumable model downloads with checksum verification and a free disk space check.
 - Installers for macOS (Apple Silicon), Windows (x64) and Linux (x64).
 
-[Unreleased]: https://github.com/egedursun/blackshard-engram/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/egedursun/blackshard-engram/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/egedursun/blackshard-engram/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/egedursun/blackshard-engram/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/egedursun/blackshard-engram/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/egedursun/blackshard-engram/compare/v0.1.0...v0.2.0
