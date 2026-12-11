@@ -396,7 +396,7 @@ function memento(d) {
       ${sectionHead(s.kicker, s.title, s.body, "memento-title")}
       <figure class="memento-art reveal">
         <span class="memento-glow" aria-hidden="true"></span>
-        <span class="memento-frame"><img src="../assets/memento.jpg" alt="${esc(s.art)}" width="1670" height="941" loading="lazy" decoding="async" /></span>
+        <span class="memento-frame"><img src="../assets/memento.jpg" alt="${esc(s.art)}" width="1670" height="939" loading="lazy" decoding="async" /></span>
         <figcaption class="fine">${esc(s.caption)}</figcaption>
       </figure>
       <div class="memento">
