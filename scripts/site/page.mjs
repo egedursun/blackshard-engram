@@ -59,7 +59,7 @@ const icon = (name, cls = "i") =>
 const HUES = ["violet", "cyan", "pink"];
 const CHAPTERS = ["lost", "mirror", "prism", "engram", "generations", "collective"];
 const KEEPS = ["voice", "face", "body", "dna", "thinking", "feeling", "memories", "experiences", "people", "writings", "sights"];
-const TABS = ["overview", "chat", "questions", "memories", "experiences", "writings", "gallery", "voice", "brain"];
+const TABS = ["overview", "chat", "questions", "memories", "experiences", "writings", "people", "gallery", "voice", "face", "body", "dna", "brain"];
 const STEPS = ["tell", "shape", "speak", "liveOn"];
 const PRINCIPLES = ["local", "yours", "lasting"];
 const FREE_POINTS = ["account", "subscription", "tier", "ads"];
@@ -267,7 +267,7 @@ function showcase(d) {
             <div class="screen-stage">
               ${TABS.map(
                 (k, i) => `<figure role="tabpanel" id="panel-${k}" aria-labelledby="tab-${k}" class="panel${i === 0 ? " on" : ""}"${i === 0 ? "" : " hidden"}>
-                  <img src="../screens/${k}.jpg" alt="${esc(s.tabs[k].title)}" width="1680" height="1050" ${i === 0 ? "" : 'loading="lazy"'} />
+                  <img src="../screens/${k}.jpg" alt="${esc(s.tabs[k].title)}" width="1680" height="1054" ${i === 0 ? "" : 'loading="lazy"'} />
                 </figure>`,
               ).join("")}
             </div>

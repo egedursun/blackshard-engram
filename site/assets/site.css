@@ -1382,7 +1382,7 @@ button {
 
 .screen-stage {
   position: relative;
-  aspect-ratio: 1680 / 1050;
+  aspect-ratio: 1680 / 1054;
   border-radius: 0 0 21px 21px;
   overflow: hidden;
   background: #07070b;

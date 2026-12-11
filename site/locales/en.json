@@ -164,7 +164,7 @@
     "kicker": "Inside BlackShard",
     "title": "A quiet place to tell your life",
     "body": "Every page is made for one thing: helping you leave behind who you truly are.",
-    "demo": "Shown with John Doe, a fictional demo persona.",
+    "demo": "Shown with Deniz Leyla Aksu, a fictional demo persona.",
     "tabs": {
       "overview": {
         "label": "Overview",
@@ -196,6 +196,11 @@
         "title": "The traces of your pen",
         "body": "Letters, messages, poems, notes. Everything you have written becomes part of who your clone is."
       },
+      "people": {
+        "label": "People",
+        "title": "The people in your life",
+        "body": "Introduce the people you love and add the stories they tell about you. Your clone knows who you mean, and sees you through their eyes too."
+      },
       "gallery": {
         "label": "Gallery",
         "title": "What your eyes have seen",
@@ -205,6 +210,21 @@
         "label": "Voice",
         "title": "Your voice, kept forever",
         "body": "A few seconds of your speech are enough for your clone to speak in your own voice."
+      },
+      "face": {
+        "label": "Face",
+        "title": "Your face, with your voice",
+        "body": "A single photo becomes a 3D clone of your face that moves its lips and expression as it speaks in your voice."
+      },
+      "body": {
+        "label": "Body",
+        "title": "Your stance, your height, your build",
+        "body": "Photos taken from a few sides become a 3D clone of your body, so your clone knows how you stand and how you look."
+      },
+      "dna": {
+        "label": "DNA",
+        "title": "What your genes tell",
+        "body": "Your raw DNA file is analysed only on your computer. Your ancestry, your lineages and your leanings in health and medicine come back in plain words."
       },
       "brain": {
         "label": "Brain",

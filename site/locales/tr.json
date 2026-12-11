@@ -164,7 +164,7 @@
     "kicker": "BlackShard'ın içinden",
     "title": "Hayatını anlatabileceğin sakin bir yer",
     "body": "Her sayfanın tek bir amacı var: gerçekte kim olduğunu geride bırakabilmen.",
-    "demo": "Görüntülerdeki kişi, kurgusal demo personası John Doe'dur.",
+    "demo": "Görüntülerdeki kişi, kurgusal demo personası Deniz Leyla Aksu'dur.",
     "tabs": {
       "overview": {
         "label": "Genel bakış",
@@ -196,6 +196,11 @@
         "title": "Kaleminin izleri",
         "body": "Mektuplar, mesajlar, şiirler, notlar. Yazdığın her şey klonunun kişiliğine işlenir."
       },
+      "people": {
+        "label": "Kişiler",
+        "title": "Hayatındaki insanlar",
+        "body": "Sevdiklerini tanıt, senin hakkında anlattıklarını ekle. Klonun kimden söz ettiğini bilir ve seni başkalarının gözünden de tanır."
+      },
       "gallery": {
         "label": "Galeri",
         "title": "Gözlerinin gördükleri",
@@ -205,6 +210,21 @@
         "label": "Ses",
         "title": "Sesin sonsuza dek yaşasın",
         "body": "Klonunun senin sesinle konuşması için birkaç saniyelik bir kayıt yeterli."
+      },
+      "face": {
+        "label": "Yüz",
+        "title": "Yüzün, sesinle birlikte",
+        "body": "Tek bir fotoğraftan yüzünün üç boyutlu bir klonu oluşur; sesinle konuşurken dudakların ve yüzün onunla birlikte hareket eder."
+      },
+      "body": {
+        "label": "Beden",
+        "title": "Duruşun, boyun, yapın",
+        "body": "Birkaç yönden çekilmiş fotoğraflardan bedeninin üç boyutlu bir klonu oluşur; klonun nasıl durduğunu ve nasıl göründüğünü bilir."
+      },
+      "dna": {
+        "label": "DNA",
+        "title": "Genlerinin anlattıkları",
+        "body": "Ham DNA dosyan yalnızca bilgisayarında incelenir. Kökenin, soy hatların, sağlığına ve ilaçlara dair eğilimlerin anlaşılır bir dille önüne gelir."
       },
       "brain": {
         "label": "Beyin",

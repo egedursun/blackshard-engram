@@ -27,7 +27,7 @@ You answer questions, record memories, import the conversations of your everyday
   <img src="docs/screenshots/overview.jpg" alt="The BlackShard overview page for a fictional sample user" width="100%" />
 </p>
 
-> The screenshots in this README show a fictional sample user. The photos in them are public-domain images from Wikimedia Commons ([credits](docs/screenshots/CREDITS.md)).
+> The screenshots in this README show a fictional sample user. The photos in the gallery are public-domain images from Wikimedia Commons ([credits](docs/screenshots/CREDITS.md)).
 
 ## Contents
 
@@ -72,8 +72,8 @@ BlackShard is free and open source under the [Apache License 2.0](LICENSE). Ther
     </td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/screenshots/questions.jpg" alt="Questions page with the question map and a spoken answer" /></td>
-    <td valign="top"><img src="docs/screenshots/memories.jpg" alt="Memories page with a Thanksgiving memory" /></td>
+    <td valign="top"><img src="docs/screenshots/questions.jpg" alt="Questions page with the question map and a written answer" /></td>
+    <td valign="top"><img src="docs/screenshots/memories.jpg" alt="Memories page with a dated memory and its text" /></td>
   </tr>
   <tr>
     <td valign="top">
@@ -86,8 +86,22 @@ BlackShard is free and open source under the [Apache License 2.0](LICENSE). Ther
     </td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/screenshots/experiences.jpg" alt="Experiences page with a campfire conversation between three speakers" /></td>
-    <td valign="top"><img src="docs/screenshots/writings.jpg" alt="Writings page with a poem" /></td>
+    <td valign="top"><img src="docs/screenshots/experiences.jpg" alt="Experiences page with a transcribed conversation between several speakers" /></td>
+    <td valign="top"><img src="docs/screenshots/writings.jpg" alt="Writings page with a story and its categories" /></td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>People and anecdotes</h3>
+      <p>The people in your life, imported from your contacts or added by hand, and the stories they tell about you. Your clone can look people up and tell which Ahmet you mean.</p>
+    </td>
+    <td valign="top">
+      <h3>Gallery</h3>
+      <p>Every photo, video and recording in one place: standalone photo memories plus everything attached to answers, memories, experiences and writings. Your clone can look at them and search them by meaning.</p>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/screenshots/people.jpg" alt="People page with a list of people and one person's card" /></td>
+    <td valign="top"><img src="docs/screenshots/gallery.jpg" alt="Gallery page with photo memories" /></td>
   </tr>
   <tr>
     <td valign="top">
@@ -95,13 +109,13 @@ BlackShard is free and open source under the [Apache License 2.0](LICENSE). Ther
       <p>Your clone searches its memory and looks through your photos before it answers, then replies in your words, and if you like, reads the answer aloud in your voice.</p>
     </td>
     <td valign="top">
-      <h3>Gallery</h3>
-      <p>Every photo in one place: photo memories plus the photos attached to answers, memories, experiences and writings. Your clone can look at them and search them by meaning.</p>
+      <h3>Tasks</h3>
+      <p>Your clone keeps track of what it promised over time, starts work by itself on a schedule or when something changes, and, if you allow it, reaches out on its own when it has something to say.</p>
     </td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/screenshots/chat.jpg" alt="Chat page where the digital clone explains a family recipe" /></td>
-    <td valign="top"><img src="docs/screenshots/gallery.jpg" alt="Gallery page with photo memories" /></td>
+    <td valign="top"><img src="docs/screenshots/chat.jpg" alt="Chat page with the digital clone and suggested questions" /></td>
+    <td valign="top"><img src="docs/screenshots/automation.jpg" alt="Tasks page with open tasks, triggers and reaching out" /></td>
   </tr>
   <tr>
     <td valign="top">
@@ -109,21 +123,46 @@ BlackShard is free and open source under the [Apache License 2.0](LICENSE). Ther
       <p>Create a clone of your voice from a 10 to 25 second sample, either picked from your recordings or read from a script, and hear anything you type spoken in it.</p>
     </td>
     <td valign="top">
-      <h3>The brain</h3>
-      <p>A living 3D brain that fills up region by region as you add to it, and shows whether your clone is idle, listening or speaking. Open it to see exactly what each region still needs.</p>
+      <h3>Face clone</h3>
+      <p>A 3D face from a single photo, with lip and facial motion driven by your voice clone. It runs entirely on the CPU; no GPU is needed.</p>
     </td>
   </tr>
   <tr>
     <td valign="top"><img src="docs/screenshots/voice.jpg" alt="Voice clone page with a voice sample and generated clips" /></td>
+    <td valign="top"><img src="docs/screenshots/face.jpg" alt="Face clone page with the guided camera" /></td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>Body clone</h3>
+      <p>A rigged, textured 3D body from photos taken from eight sides, scaled to your height. It uses the GPU on Apple Silicon and runs on the CPU elsewhere.</p>
+    </td>
+    <td valign="top">
+      <h3>DNA</h3>
+      <p>Add a raw DNA file from a consumer test or a whole genome. It is analysed once on your computer: ancestry, maternal and paternal lineages, findings worth discussing with a doctor, carrier status, disease predispositions, traits and how your genes may affect medicines, each explained in plain words.</p>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/screenshots/body.jpg" alt="Body clone page with a 3D body and the eight photos it was made from" /></td>
+    <td valign="top"><img src="docs/screenshots/dna.jpg" alt="DNA page with the summary of an analysed file" /></td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>The brain</h3>
+      <p>A living 3D brain that fills up region by region as you add to it, and shows whether your clone is idle, listening or speaking. Open it to see exactly what each region still needs.</p>
+    </td>
+    <td valign="top">
+      <h3>Archive</h3>
+      <p>One page for everything people sent your clone and everything it made, with search, filters and sorting. Deleting a chat doesn't delete its files.</p>
+    </td>
+  </tr>
+  <tr>
     <td valign="top"><img src="docs/screenshots/brain.jpg" alt="Full-screen brain view with the region list" /></td>
+    <td valign="top"><img src="docs/screenshots/archive.jpg" alt="Archive page with drawings the clone made" /></td>
   </tr>
 </table>
 
 **Also included**
 
-- **Face clone.** A 3D face from a single photo, with lip and facial motion driven by your voice clone. It runs entirely on the CPU; no GPU is needed.
-- **Body clone.** A rigged, textured 3D body from photos taken from eight sides, scaled to your height. It uses the GPU on Apple Silicon and runs on the CPU elsewhere.
-- **People and anecdotes.** The people in your life, imported from your contacts or added by hand, and the stories they tell about you. Your clone can look people up and tell which Ahmet you mean.
 - **Engram.** Your whole consciousness in one encrypted file, for backup or for moving to another computer.
 - **Memory index.** A local search index over everything you add, so your clone remembers by searching instead of guessing.
 - **Several users on one computer**, each with their own password, database and folder.
@@ -236,6 +275,7 @@ Models and runtimes are downloaded only when you turn the related feature on, an
 | Voice clone (Audio8-TTS-Realistic-Air) | 3.8 GB |
 | Face clone (LAM, LAM Audio2Expression and Python components) | 3.9 GB plus about 1 GB |
 | Body clone (SAM 3D Body, LaMa and Python components) | 2.8 GB plus about 1 GB |
+| DNA analysis (reference panels, ClinVar, PGS Catalog scores, PharmCAT and Python components) | 8.4 GB plus about 400 MB |
 | API and local model connections (Bifrost gateway) | about 170 MB |
 
 ## Quick start
@@ -344,6 +384,15 @@ Install the face engine, then take a photo with the guided camera (it checks lig
 <summary><b>Body</b></summary>
 
 Install the body engine, then add a photo taken from each of eight sides: start from the front and turn 45° to your left before each photo; the silhouette in each slot shows how to stand. Enter your height, and your weight if you like, and create the body. You get a rigged, textured 3D body: drag to turn it, scroll to zoom. Your clone can look at its own body from any of those sides.
+</details>
+
+<details>
+<summary><b>DNA</b></summary>
+
+- Download the DNA data once (about 8.4 GB, plus about 400 MB of Python components), then add a raw DNA file: a consumer test such as 23andMe, AncestryDNA or MyHeritage, or a whole genome as VCF. Agree that the file is your own or that you have its owner's consent before you add it.
+- Each file is analysed once, on your computer, chromosome by chromosome, and you can watch every step. When there are several files, each result comes from the best one: a whole genome before a chip, then the file with more genotypes.
+- The results are grouped into topics: a summary, continental and regional ancestry, maternal and paternal lineages with your Neanderthal share, ClinVar findings worth discussing with a doctor and carrier status, disease predispositions compared with people of your nearest ancestry, large-effect variants, traits, and drug response with the guideline advice that applies to you. Each result says what it means in plain words.
+- Your clone can read the same results through six DNA tools, and the brain's DNA region fills once a file is analysed. Nothing here is a diagnosis; never change a treatment from it without your doctor.
 </details>
 
 <details>
