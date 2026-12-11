@@ -105,18 +105,6 @@ jobs:
           }
           "VCPKG_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Cache the voice engine build
-        uses: actions/cache@v4
-        with:
-          path: .build/audio8
-          key: audio8-${{ matrix.target }}-${{ hashFiles('scripts/build-audio8-runtime.sh', 'native/audio8-worker/**') }}
-
-      - name: Build the voice engine (audio8-worker)
-        shell: bash
-        env:
-          AUDIO8_TARGET: ${{ matrix.target }}
-        run: bash scripts/build-audio8-runtime.sh
-
       - name: Cache the FFmpeg build
         uses: actions/cache@v4
         with:
@@ -161,6 +149,10 @@ jobs:
       - name: Prepare the music engine
         shell: bash
         run: bash scripts/build-music-engine.sh
+
+      - name: Prepare the voice engine
+        shell: bash
+        run: bash scripts/build-voice-engine.sh
 
       - name: Prepare the perception engine
         shell: bash
@@ -221,7 +213,6 @@ jobs:
               DIR="$OUT/$NAME"
               mkdir -p "$DIR/licenses"
               cp "$RELEASE/blackshard.exe" "$DIR/BlackShard.exe"
-              cp "src-tauri/binaries/audio8-worker-$TRIPLE.exe" "$DIR/audio8-worker.exe"
               cp "src-tauri/binaries/uv-$TRIPLE.exe" "$DIR/uv.exe"
               cp "src-tauri/binaries/ffmpeg-$TRIPLE.exe" "$DIR/ffmpeg.exe"
               cp "src-tauri/binaries/ffprobe-$TRIPLE.exe" "$DIR/ffprobe.exe"
@@ -229,6 +220,7 @@ jobs:
               cp -R src-tauri/resources/body-engine "$DIR/body-engine"
               cp -R src-tauri/resources/image-engine "$DIR/image-engine"
               cp -R src-tauri/resources/music-engine "$DIR/music-engine"
+              cp -R src-tauri/resources/voice-engine "$DIR/voice-engine"
               cp -R src-tauri/resources/perception-engine "$DIR/perception-engine"
               cp -R src-tauri/resources/dna-engine "$DIR/dna-engine"
               cp -R src-tauri/resources/search "$DIR/search"
@@ -241,7 +233,6 @@ jobs:
               DIR="$OUT/$NAME"
               mkdir -p "$DIR/bin" "$DIR/lib/BlackShard/licenses"
               cp "$RELEASE/blackshard" "$DIR/bin/blackshard"
-              cp "src-tauri/binaries/audio8-worker-$TRIPLE" "$DIR/bin/audio8-worker"
               cp "src-tauri/binaries/uv-$TRIPLE" "$DIR/bin/uv"
               cp "src-tauri/binaries/ffmpeg-$TRIPLE" "$DIR/bin/ffmpeg"
               cp "src-tauri/binaries/ffprobe-$TRIPLE" "$DIR/bin/ffprobe"
@@ -250,6 +241,7 @@ jobs:
               cp -R src-tauri/resources/body-engine "$DIR/lib/BlackShard/body-engine"
               cp -R src-tauri/resources/image-engine "$DIR/lib/BlackShard/image-engine"
               cp -R src-tauri/resources/music-engine "$DIR/lib/BlackShard/music-engine"
+              cp -R src-tauri/resources/voice-engine "$DIR/lib/BlackShard/voice-engine"
               cp -R src-tauri/resources/perception-engine "$DIR/lib/BlackShard/perception-engine"
               cp -R src-tauri/resources/dna-engine "$DIR/lib/BlackShard/dna-engine"
               cp -R src-tauri/resources/search "$DIR/lib/BlackShard/search"

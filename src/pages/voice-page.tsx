@@ -5,7 +5,7 @@ import { api, toBackendError, type AnswerDto, type MemoryDto, type VoiceClone, t
 import { acknowledgeSample, useCloneJobs } from "@/lib/clone-jobs";
 import { t } from "@/i18n";
 import { useScrollMemory } from "@/lib/use-scroll-memory";
-import type { VoiceModelDownload } from "@/lib/use-voice-model";
+import type { VoiceModelInstall } from "@/lib/use-voice-model";
 import { Page } from "@/components/layout/page";
 import { ConfirmDeleteDialog } from "@/components/clone/confirm-delete-dialog";
 import { useExclusivePlayback } from "@/components/clone/exclusive-audio";
@@ -28,7 +28,7 @@ interface Props {
   memories: MemoryDto[];
   sttReady: boolean;
   modelStatus: VoiceModelStatus | null;
-  modelDownload: VoiceModelDownload;
+  modelInstall: VoiceModelInstall;
   clone: VoiceClone | null;
   samples: VoiceSample[];
   onCloneChange: (clone: VoiceClone | null) => void;
@@ -42,7 +42,7 @@ export function VoicePage({
   memories,
   sttReady,
   modelStatus,
-  modelDownload,
+  modelInstall,
   clone,
   samples,
   onCloneChange,
@@ -64,7 +64,7 @@ export function VoicePage({
   const [openSampleId, setOpenSampleId] = useState<string | null>(null);
 
   const ready = modelStatus?.ready === true;
-  const runtimeMissing = modelStatus !== null && !modelStatus.runtimeAvailable;
+  const runtimeMissing = modelStatus !== null && !modelStatus.engineAvailable;
   const canSynthesize = ready && clone !== null && !runtimeMissing;
   const busy = editorBusy || deleting;
   const finishedSampleId = useCloneJobs().finishedSampleId;
@@ -132,12 +132,7 @@ export function VoicePage({
           ]}
         />
 
-        {runtimeMissing && (
-          <Alert tone="destructive" title={t.voice.model.runtimeMissingTitle}>
-            {t.voice.model.runtimeMissing}
-          </Alert>
-        )}
-        {modelStatus && !ready && <ModelCard status={modelStatus} download={modelDownload} />}
+        {modelStatus && !ready && <ModelCard status={modelStatus} install={modelInstall} />}
         {error && (
           <Alert tone="destructive" onDismiss={() => setError(null)}>
             <span className="whitespace-pre-line">{error}</span>

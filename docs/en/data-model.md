@@ -29,7 +29,7 @@ com.blackshard.desktop/
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition
-│   ├── audio8/                Voice clone model
+│   ├── voice/                 Voice engine model (VoxCPM2) and Python environment
 │   ├── face/                  Face engine models and Python environment
 │   ├── body/                  Body engine models and Python environment
 │   ├── dna/                   DNA data pack (reference panels, genetic maps, Haplogrep, tables) and the DNA engine's Python environment

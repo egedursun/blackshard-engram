@@ -4,21 +4,26 @@ export const voice = {
   eta: (m: number, s: number) => (m === 0 ? `${s} sn` : s === 0 ? `${m} dk` : `${m} dk ${s} sn`),
   steps: {
     label: "Ses klonu adımları",
-    download: "Modeli indir",
+    download: "Ses motorunu kur",
     sample: "Ses örneği oluştur",
     speak: "Metin seslendir",
   },
   model: {
-    title: "Ses klonlama modelini indir",
+    title: "Ses motorunu kur",
     body: (size: string) =>
-      `Audio8-TTS-Realistic-Air (${size}) bir kez indirilir ve bilgisayarında çalışır; diskinde en az bu kadar boş yer olmalı. Ses örneğin ve ürettiğin sesler hiçbir yere gönderilmez.`,
-    downloading: "İndiriliyor",
+      `VoxCPM2 ses modeli (${size}) ile yaklaşık 1 GB Python bileşeni bir kez indirilir; diskinde bunlar için yeterli boş yer olmalı. Her şey bilgisayarında çalışır; ses örneğin ve ürettiğin sesler hiçbir yere gönderilmez.`,
     connecting: "Bağlanıyor…",
     speed: (value: string) => `${value}/sn`,
-    resume: "İndirmeye devam et",
-    download: "Modeli indir",
-    runtimeMissingTitle: "Ses motoru bulunamadı",
+    elapsed: (time: string) => `${time} geçti`,
+    resume: "Kuruluma devam et",
+    download: "Ses motorunu kur",
     runtimeMissing: "Bu kurulumda ses klonlama motoru eksik. Uygulamayı yeniden kurmayı dene.",
+    stages: {
+      download: "Model indiriliyor",
+      runtime: "Python bileşenleri kuruluyor (yaklaşık 1 GB, birkaç dakika sürebilir)",
+      done: "Kurulum tamamlandı",
+    },
+    stageFallback: "Kuruluyor",
   },
   consent: "Bu ses bana ait ve klonlanmasına izin veriyorum. Başkasının sesini izni olmadan klonlamayacağım.",
   player: {
@@ -97,7 +102,7 @@ export const voice = {
     description:
       "Bir metin yaz ya da yapıştır; klonlanmış sesinle seslendirilsin. Uzun metinler cümle sınırlarından bölümlere ayrılıp tek bir ses dosyasında birleştirilir.",
     placeholder: "Seslendirilecek metni yaz",
-    placeholderNoModel: "Önce ses modelini indir",
+    placeholderNoModel: "Önce ses motorunu kur",
     placeholderNoSample: "Önce bir ses örneği oluştur",
     generatingPart: (part: number, total: number) => `Seslendiriliyor · bölüm ${part} / ${total}`,
     generating: "Seslendiriliyor",

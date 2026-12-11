@@ -13,7 +13,7 @@ const TAGS = {
   entries: ["Answers and memories", "Recordings, transcription and text for interview answers and dated memories."],
   photos: ["Photos", "Photos attached to entries and standalone photo memories."],
   writings: ["Writings", "Letters, messages, posts, notes and other written texts, including file import."],
-  voice: ["Voice clone", "Voice model download, voice sample and speech generation."],
+  voice: ["Voice clone", "Voice engine setup, voice sample and speech generation."],
   face: ["Face clone", "Face engine installation, face clone creation and facial animation tracks."],
   body: ["Body clone", "Body engine installation, the eight body photos and body clone creation."],
   dna: ["DNA", "DNA data pack installation, adding raw DNA files (by path, through the system picker or in chunks), the analysis queue, deleting and re-analysing files, and reading result sections from the best analysed file."],

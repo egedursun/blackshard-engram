@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: BlackShard IPC API
-  version: "0.4.0"
+  version: "0.5.0"
   summary: Commands and events between the BlackShard interface and its Rust core.
   description: |-
     BlackShard has no network API. Its React interface talks to the Rust core through Tauri IPC: every command below is invoked with `invoke("<command>", args)` from `@tauri-apps/api/core`, which Tauri carries as a POST request to `ipc://localhost/<command>` with a JSON body (or raw bytes for uploads). Argument names are camelCase. Results are JSON; failures reject with an `AppError`. Events are pushed from the core with Tauri's event system and are listed under `webhooks`.
@@ -27,7 +27,7 @@ tags:
   - name: Writings
     description: Letters, messages, posts, notes and other written texts, including file import.
   - name: Voice clone
-    description: Voice model download, voice sample and speech generation.
+    description: Voice engine setup, voice sample and speech generation.
   - name: Face clone
     description: Face engine installation, face clone creation and facial animation tracks.
   - name: Body clone
@@ -1969,26 +1969,6 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
-  "/download_voice_model":
-    post:
-      tags:
-        - Voice clone
-      operationId: download_voice_model
-      summary: Download voice model
-      x-client-method: api.downloadVoiceModel
-      responses:
-        "200":
-          description: Success.
-          content:
-            "application/json":
-              schema:
-                $ref: "#/components/schemas/VoiceModelStatus"
-        default:
-          description: The command failed.
-          content:
-            "application/json":
-              schema:
-                $ref: "#/components/schemas/AppError"
   "/get_voice_clone":
     post:
       tags:
@@ -2005,6 +1985,26 @@ paths:
                 oneOf:
                   - $ref: "#/components/schemas/VoiceClone"
                   - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/install_voice_model":
+    post:
+      tags:
+        - Voice clone
+      operationId: install_voice_model
+      summary: Install voice model
+      x-client-method: api.installVoiceModel
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/VoiceModelStatus"
         default:
           description: The command failed.
           content:
@@ -9134,18 +9134,18 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
-  "voice-model://download-progress":
+  "voice://install-progress":
     post:
       tags:
         - Voice clone
-      operationId: event_voice_model_download_progress
-      summary: Voice model progress
-      x-client-method: api.onVoiceModelProgress
+      operationId: event_voice_install_progress
+      summary: Voice install progress
+      x-client-method: api.onVoiceInstallProgress
       requestBody:
         content:
           "application/json":
             schema:
-              $ref: "#/components/schemas/DownloadProgress"
+              $ref: "#/components/schemas/VoiceInstallProgress"
       responses:
         "200":
           description: Events need no response.
@@ -11683,9 +11683,9 @@ components:
           type: string
           enum:
             - download
-            - extract
             - runtime
             - done
+            - extract
         downloadedBytes:
           type: number
         totalBytes:
@@ -13820,33 +13820,59 @@ components:
         - sourceDurationMs
         - createdAt
         - path
+    VoiceInstallProgress:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum:
+            - download
+            - runtime
+            - done
+        downloadedBytes:
+          type: number
+        totalBytes:
+          type: number
+      required:
+        - stage
+        - downloadedBytes
+        - totalBytes
     VoiceModelStatus:
       type: object
       properties:
         ready:
           type: boolean
+        modelsReady:
+          type: boolean
+        runtimeReady:
+          type: boolean
+        installing:
+          type: boolean
+        engineAvailable:
+          type: boolean
         downloadedBytes:
           type: number
         expectedBytes:
           type: number
-        downloading:
-          type: boolean
-        runtimeAvailable:
-          type: boolean
         requiredBytes:
           type: number
         freeBytes:
           type:
             - number
             - "null"
+        accelerator:
+          type: string
       required:
         - ready
+        - modelsReady
+        - runtimeReady
+        - installing
+        - engineAvailable
         - downloadedBytes
         - expectedBytes
-        - downloading
-        - runtimeAvailable
         - requiredBytes
         - freeBytes
+        - accelerator
     VoiceSample:
       type: object
       properties:

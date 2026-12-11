@@ -1,14 +1,22 @@
 import { call, pcmBytes, subscribe, upload } from "./core";
-import type { DownloadProgress } from "./entries";
 
 export interface VoiceModelStatus {
   ready: boolean;
+  modelsReady: boolean;
+  runtimeReady: boolean;
+  installing: boolean;
+  engineAvailable: boolean;
   downloadedBytes: number;
   expectedBytes: number;
-  downloading: boolean;
-  runtimeAvailable: boolean;
   requiredBytes: number;
   freeBytes: number | null;
+  accelerator: string;
+}
+
+export interface VoiceInstallProgress {
+  stage: "download" | "runtime" | "done";
+  downloadedBytes: number;
+  totalBytes: number;
 }
 
 export interface VoiceClone {
@@ -39,8 +47,8 @@ export interface SynthesisSegment {
 
 export const voiceApi = {
   voiceModelStatus: () => call<VoiceModelStatus>("voice_model_status"),
-  downloadVoiceModel: () => call<VoiceModelStatus>("download_voice_model"),
-  onVoiceModelProgress: (handler: (p: DownloadProgress) => void) => subscribe<DownloadProgress>("voice-model://download-progress", handler),
+  installVoiceModel: () => call<VoiceModelStatus>("install_voice_model"),
+  onVoiceInstallProgress: (handler: (p: VoiceInstallProgress) => void) => subscribe<VoiceInstallProgress>("voice://install-progress", handler),
   onVoiceSynthesisProgress: (handler: (p: SynthesisSegment) => void) => subscribe<SynthesisSegment>("voice://synthesis-progress", handler),
   getVoiceClone: () => call<VoiceClone | null>("get_voice_clone"),
   saveVoiceCloneRecording: (samples: Float32Array, referenceText: string) =>

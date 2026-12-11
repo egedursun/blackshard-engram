@@ -17,7 +17,7 @@ flowchart LR
     subgraph Helpers["Yardımcı süreçler"]
         OS["OpenSearch düğümü<br/>(hafıza dizini)"]
         MCP["OpenSearch MCP köprüsü"]
-        A8["audio8-worker<br/>(ses klonu)"]
+        Voice["Ses motoru<br/>(Python, VoxCPM2)"]
         Face["Yüz motoru<br/>(Python, LAM)"]
         Cap["llama-server<br/>(fotoğraf açıklamaları)"]
         GW["Bifrost ağ geçidi<br/>(API sağlayıcıları)"]
@@ -31,7 +31,7 @@ flowchart LR
     State --> Files
     State --> OS
     State --> MCP
-    State --> A8
+    State --> Voice
     State --> Face
     State --> Cap
     State --> GW
@@ -45,7 +45,7 @@ flowchart LR
 | BlackShard (Tauri) | Açılışta | Web görünümü ve Rust çekirdeği. Çekirdek ayrıca isteğe bağlı [OpenAI uyumlu API ve MCP](http-api.md) sunucusunu barındırır; bu sunucu, kullanıcı giriş yapmışken ve onu açtıysa `127.0.0.1:7731` adresinde dinler. Aynı çalıştırılabilir dosya `blackshard mcp` olarak başlatıldığında, yalnızca yerel komut başlatabilen MCP istemcileri için bu sunucuya stdio köprüsü olur. |
 | OpenSearch düğümü ve Java çalışma ortamı | Girişten sonra, hafıza dizini kuruluysa | Kullanıcının eklediği her şeyde tam metin ve vektör araması. Tek düğüm, TLS ve üretilmiş bir şifreyle tüm kullanıcılara hizmet verir; her kullanıcının kendi dizinleri vardır ve çekirdek, dijital klonun yalnızca giriş yapmış kullanıcının dizinlerinde arama yapmasına izin verir. |
 | OpenSearch MCP köprüsü (Python, uv ile) | Bir sohbet turu hafızaya ihtiyaç duyduğunda | Sohbet modeline salt okunur arama araçları sunar. |
-| `audio8-worker` | İlk seslendirmede; boşta kalınca kapanır | Ses klonlama ve konuşma sentezi (llama.cpp tabanlı). |
+| Ses motoru (Python, uv ile) | İlk seslendirmede; boşta kalınca kapanır | VoxCPM2 ile ses klonlama ve konuşma sentezi. Apple Silicon'da ve NVIDIA kartla GPU, diğerlerinde CPU. |
 | Yüz motoru (Python, uv ile) | Yüz klonu oluşturulurken veya yüz animasyonu üretilirken | LAM ile 3B kafa oluşturma ve LAM Audio2Expression. Yalnızca CPU. |
 | Beden motoru (Python, uv ile) | Beden klonu oluşturulurken; boşta kalınca durur | Sekiz fotoğraftan SAM 3D Body ile beden oluşturma, doku yansıtma ve LaMa ile tamamlama, iskeletli glTF çıktısı. Apple Silicon'da Metal ile GPU, diğerlerinde CPU. |
 | DNA motoru (Python, uv ile) | Bir DNA dosyası incelenmek üzere sıraya girince; boşta kalınca durur | Ham DNA dosyalarını okur, eksik genotipleri Beagle ile tamamlar, kökeni FLARE ile hesaplar; soy hatlarını, ClinVar'ı, poligenik skorları ve ilaç yanıtını (PharmCAT) okur. Düşük öncelikle, her seferinde bir dosya çalışır. Yalnızca CPU. |
@@ -95,7 +95,7 @@ src-tauri/src/
 ├── photo.rs            Fotoğraf saklama ve doğrulama
 ├── media.rs            Video ve ses ekleri: denetleme, kopyalama ve silme
 ├── audio.rs, transcribe.rs, model.rs    Ses yardımcıları, Whisper ve modelinin indirilmesi
-├── voice.rs, tts_engine.rs              Ses modeli, ses örneği ve audio8 işçisi
+├── voice.rs, tts_engine.rs              Ses motoru kurulumu, ses örneği ve konuşma sentezi
 ├── face.rs             Yüz motoru kurulumu ve yüz işçisi
 ├── body.rs             Beden motoru kurulumu, sekiz beden fotoğrafı ve beden işçisi
 ├── dna/                DNA veri paketi, inceleme kuyruğu, saklanan sonuçlar ve genotip dizini

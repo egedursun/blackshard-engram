@@ -8,21 +8,26 @@ export const voice: Messages["voice"] = {
   eta: (m: number, s: number) => (m === 0 ? `${s}s` : s === 0 ? `${m} min` : `${m} min ${s}s`),
   steps: {
     label: "Voice clone steps",
-    download: "Download the model",
+    download: "Set up the voice engine",
     sample: "Create a voice sample",
     speak: "Turn text into speech",
   },
   model: {
-    title: "Download the voice cloning model",
+    title: "Set up the voice engine",
     body: (size: string) =>
-      `Audio8-TTS-Realistic-Air (${size}) is downloaded once and runs on your computer; make sure you have at least that much free disk space. Your voice sample and the audio you generate are never sent anywhere.`,
-    downloading: "Downloading",
+      `The VoxCPM2 voice model (${size}) and about 1 GB of Python components are downloaded once; make sure you have enough free disk space for them. Everything runs on your computer; your voice sample and the audio you generate are never sent anywhere.`,
     connecting: "Connecting…",
     speed: (value: string) => `${value}/s`,
-    resume: "Resume download",
-    download: "Download model",
-    runtimeMissingTitle: "Voice engine not found",
+    elapsed: (time: string) => `${time} elapsed`,
+    resume: "Resume setup",
+    download: "Set up the voice engine",
     runtimeMissing: "The voice cloning engine is missing from this installation. Try reinstalling the app.",
+    stages: {
+      download: "Downloading the model",
+      runtime: "Installing Python components (about 1 GB, this can take a few minutes)",
+      done: "Setup complete",
+    },
+    stageFallback: "Setting up",
   },
   consent: "This is my own voice and I consent to it being cloned. I won't clone anyone else's voice without their permission.",
   player: {
@@ -101,7 +106,7 @@ export const voice: Messages["voice"] = {
     description:
       "Type or paste some text and hear it in your cloned voice. Long texts are split into parts at sentence boundaries and joined into a single audio file.",
     placeholder: "Type the text you want spoken",
-    placeholderNoModel: "Download the voice model first",
+    placeholderNoModel: "Set up the voice engine first",
     placeholderNoSample: "Create a voice sample first",
     generatingPart: (part: number, total: number) => `Generating speech · part ${part} of ${total}`,
     generating: "Generating speech",

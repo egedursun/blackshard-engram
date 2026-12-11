@@ -51,7 +51,7 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | Olay | Yük | Ne zaman |
 |---|---|---|
 | `model://download-progress` | `DownloadProgress` | Konuşma tanıma ve konuşmacı modelleri iniyor. |
-| `voice-model://download-progress` | `DownloadProgress` | Ses modeli iniyor. |
+| `voice://install-progress` | `VoiceInstallProgress` | Ses motoru kuruluyor: önce model indirilir, sonra Python bileşenleri kurulur. |
 | `face://install-progress` | `FaceInstallProgress` | Yüz motoru iniyor ya da kuruluyor. |
 | `transcription://progress` | `TranscriptionProgress` | Bir cevap metne dönüştürülüyor. |
 | `memory://progress` | `{ memoryId, percent }` | Bir anı metne dönüştürülüyor. |

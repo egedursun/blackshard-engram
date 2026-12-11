@@ -9,7 +9,7 @@ Bu belge, BlackShard'ın kayıtları, metinleri ve fotoğrafları nasıl dijital
 | Konuşma tanıma | whisper.cpp üzerinden Whisper large-v3-turbo (q5_0) | Çekirdek süreç | Apple Silicon'da Metal; diğerlerinde CPU, isteğe bağlı Vulkan ya da CUDA derlemeleri |
 | Konuşma algılama | Silero VAD (ONNX) | Çekirdek süreç | CPU |
 | Konuşmacı tanıma | 3D-Speaker CAM++ (ONNX) | Çekirdek süreç | CPU |
-| Ses klonu | Audio8-TTS-Realistic-Air | `audio8-worker` | Apple Silicon'da Metal, diğerlerinde CPU |
+| Ses klonu | VoxCPM2 | Ses motoru (Python) | Apple Silicon'da ve NVIDIA kartlı bilgisayarlarda (CUDA derlemesi) GPU, diğerlerinde CPU |
 | Yüz klonu | LAM-20K ve LAM Audio2Expression | Yüz motoru (Python) | Yalnızca CPU |
 | Beden klonu | SAM 3D Body (DINOv3 omurgası, MHR beden modeli) ve LaMa | Beden motoru (Python) | Apple Silicon'da Metal, diğerlerinde CPU |
 | DNA incelemesi | Beagle 5.5, FLARE 0.6.1, PharmCAT 3.4.0, Haplogrep 3 ve uygulamanın kendi puanlaması | DNA motoru (Python ve Java araçları) | CPU |
@@ -42,7 +42,7 @@ Metin dökümleri (düz metin, Markdown, SRT, WebVTT ve JSON dışa aktarımlar�
 
 ## Ses klonu
 
-Ses örneği, kullanıcının konuşmasından 10 ila 25 saniye ve onun dökümüdür. Örnek daha uzun bir kayıttan geliyorsa en iyi pencere seçilir ve metnin sesle birebir örtüşmesi için yeniden metne dönüştürülür. `audio8-worker` sesi bu örnekten, ek eğitim olmadan (zero-shot) klonlar. Uzun metinler cümle sınırlarından bölünür ve bölüm bölüm üretilir; biten her bölüm `voice://synthesis-progress` ile duyurulur, böylece geri kalanı bitmeden dinlemeye başlanabilir. Kullanıcı sayfadan ayrılsa da üretim arka planda sürer.
+Ses örneği, kullanıcının konuşmasından 10 ila 25 saniye ve onun dökümüdür. Örnek daha uzun bir kayıttan geliyorsa en iyi pencere seçilir ve metnin sesle birebir örtüşmesi için yeniden metne dönüştürülür. Ses motoru VoxCPM2'yi uygulamanın `uv` ile kurduğu bir Python ortamında çalıştırır ve sesi bu örnekten ve dökümünden, ek eğitim olmadan (zero-shot) klonlar. Uzun metinler cümle sınırlarından bölünür ve bölüm bölüm üretilir; biten her bölüm `voice://synthesis-progress` ile duyurulur, böylece geri kalanı bitmeden dinlemeye başlanabilir. Kullanıcı sayfadan ayrılsa da üretim arka planda sürer.
 
 ## Yüz klonu
 

@@ -1,13 +1,18 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::error::{AppError, AppResult};
+pub use crate::pyengine::Layout;
+use crate::pyengine::{run_uv, Spec, Texts};
 
-pub const PROGRESS_EVENT: &str = "voice-model://download-progress";
+pub const INSTALL_EVENT: &str = "voice://install-progress";
 pub const SYNTHESIS_PROGRESS_EVENT: &str = "voice://synthesis-progress";
 pub const MIN_REFERENCE_MS: i64 = 3_000;
 pub const MAX_REFERENCE_MS: i64 = 30_000;
@@ -15,111 +20,291 @@ pub const MAX_REFERENCE_TEXT_CHARS: usize = 2_000;
 pub const MAX_TEXT_CHARS: usize = 5_000;
 pub const MAX_CLIP_MS: i64 = 25_000;
 pub const ANALYSIS_MS: i64 = 45_000;
-const BASE_URL: &str = "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/audio8";
+const CPU_RUNTIME_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const CUDA_RUNTIME_BYTES: u64 = 7 * 1024 * 1024 * 1024;
+
+pub static SPEC: Spec = Spec {
+    root_env: "BS_VOICE_ROOT",
+    threads_env: "BS_VOICE_THREADS",
+    ready_timeout: Duration::from_secs(180),
+    job_timeout: Duration::from_secs(420),
+    idle_shutdown: Duration::from_secs(600),
+    private_torch_home: true,
+    threads: crate::pyengine::worker_threads,
+    low_priority: false,
+    texts: Texts {
+        app_dir_missing: "core.tts.app_dir_missing",
+        installer_missing: "core.tts.installer_missing",
+        installer_start_failed: "core.tts.installer_start_failed",
+        components_failed: "core.tts.components_failed",
+        cancelled: "core.tts.cancelled",
+        stopped: "core.tts.stopped",
+        start_failed: "core.tts.start_failed",
+        start_failed_detail: "core.tts.start_failed_detail",
+        stdin_failed: "core.tts.stdin_failed",
+        stdout_failed: "core.tts.stdout_failed",
+        busy: "core.tts.busy",
+        request_failed: "core.tts.request_failed",
+    },
+    error: engine_error,
+};
 
 struct Asset {
+    url: &'static str,
+    name: &'static str,
     path: &'static str,
     bytes: u64,
     sha256: &'static str,
 }
 
+macro_rules! mirror {
+    ($path:literal) => {
+        concat!("https://huggingface.co/egedursun/blackshard-models/resolve/33a8522ad0d420e19bc40cdd36cbfcdeb14876c0/", $path)
+    };
+}
+
 const ASSETS: &[Asset] = &[
-    Asset { path: "audio8-runtime.json", bytes: 1_238, sha256: "75b9c2cd50a87f5ef9e21c6f61811abb5c24c8cd18a7d28a57bec21362b0c58f" },
-    Asset { path: "LICENSE", bytes: 11_357, sha256: "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4" },
-    Asset { path: "NOTICE", bytes: 95, sha256: "819129644b28fb066221d782dd27a6fe1d35f33f46718d4e61570614fb38854e" },
-    Asset { path: "models/fast-f32.gguf", bytes: 267_949_824, sha256: "e1361c78976cde261655cadc576debf07a13461903f2f629d4f9b01ab340ae97" },
-    Asset { path: "models/codebook_embeddings.f32", bytes: 146_800_640, sha256: "004322f2d5593c5ce800bb6a7128a4def9053be556922abec9f001d80bd083d0" },
-    Asset { path: "models/audio8-realistic-codec-f32.gguf", bytes: 1_351_723_040, sha256: "166a3beebc4f911dbee331fffcde4e8ff61948be5774ba14ff35ab594787fef3" },
-    Asset { path: "models/slow-f32.gguf", bytes: 1_996_471_552, sha256: "5aaa784993a35e126ce18934fe4d61f981e9c644c86b8b817660d6ac0ce711eb" },
+    Asset {
+        url: mirror!("voxcpm2/LICENSE"),
+        name: "voxcpm2-LICENSE",
+        path: "voxcpm2/LICENSE",
+        bytes: 11_298,
+        sha256: "4f10acc209addacfad28293315c74c4cd648f771ee1263a748f1781d1e0265e4",
+    },
+    Asset {
+        url: mirror!("voxcpm2/config.json"),
+        name: "voxcpm2-config-json",
+        path: "voxcpm2/config.json",
+        bytes: 4_336,
+        sha256: "405f0dcd92f7feba6011ed4eac5c8d4f74cba9712f07fd5cfa3063bbdd95402c",
+    },
+    Asset {
+        url: mirror!("voxcpm2/tokenizer.json"),
+        name: "voxcpm2-tokenizer-json",
+        path: "voxcpm2/tokenizer.json",
+        bytes: 3_676_772,
+        sha256: "f8984687e4a92a3503d521396d454b7d68e9fdaab2a0288eb3536c7c1aa4bc20",
+    },
+    Asset {
+        url: mirror!("voxcpm2/tokenizer_config.json"),
+        name: "voxcpm2-tokenizer_config-json",
+        path: "voxcpm2/tokenizer_config.json",
+        bytes: 5_059,
+        sha256: "e78a3ebb48a0b9437efd1823b6b726c823da89e49dd8bcc90c02419d9baa772b",
+    },
+    Asset {
+        url: mirror!("voxcpm2/special_tokens_map.json"),
+        name: "voxcpm2-special_tokens_map-json",
+        path: "voxcpm2/special_tokens_map.json",
+        bytes: 1_632,
+        sha256: "068594063e37662c02b21acf42ebb334ef6a74fb810e68a2368f88f08351de76",
+    },
+    Asset {
+        url: mirror!("voxcpm2/audiovae.pth"),
+        name: "voxcpm2-audiovae-pth",
+        path: "voxcpm2/audiovae.pth",
+        bytes: 376_951_122,
+        sha256: "94b5d51e107e0507d4acc976cfdadb64edd6fd06d1f751dadbf2fd1594274bf1",
+    },
+    Asset {
+        url: mirror!("voxcpm2/model.safetensors"),
+        name: "voxcpm2-model-safetensors",
+        path: "voxcpm2/model.safetensors",
+        bytes: 4_580_080_592,
+        sha256: "f7f964cfa9da23653baec6e6f7750719977ad944ed9f95fe52fe3a620506891d",
+    },
 ];
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceModelStatus {
     pub ready: bool,
+    pub models_ready: bool,
+    pub runtime_ready: bool,
+    pub installing: bool,
+    pub engine_available: bool,
     pub downloaded_bytes: u64,
     pub expected_bytes: u64,
-    pub downloading: bool,
-    pub runtime_available: bool,
     pub required_bytes: u64,
     pub free_bytes: Option<u64>,
+    pub accelerator: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct DownloadProgress {
-    downloaded_bytes: u64,
-    total_bytes: u64,
+pub struct InstallProgress {
+    pub stage: String,
+    pub downloaded_bytes: u64,
+    pub total_bytes: u64,
 }
 
-pub fn model_dir(models_dir: &Path) -> PathBuf {
-    models_dir.join("audio8")
+pub type Engine = crate::pyengine::Engine;
+
+pub fn engine() -> Engine {
+    Engine::new(&SPEC)
+}
+
+pub fn layout(models_dir: &Path) -> Layout {
+    Layout::new(models_dir, "voice")
+}
+
+fn model_path(l: &Layout, asset: &Asset) -> PathBuf {
+    l.root.join("models").join(asset.path)
+}
+
+fn asset_done(l: &Layout, asset: &Asset) -> bool {
+    fs::metadata(model_path(l, asset)).map(|m| m.is_file() && m.len() == asset.bytes).unwrap_or(false)
 }
 
 fn expected_bytes() -> u64 {
     ASSETS.iter().map(|a| a.bytes).sum()
 }
 
-fn complete(dir: &Path, asset: &Asset) -> bool {
-    fs::metadata(dir.join(asset.path)).map(|m| m.len() == asset.bytes).unwrap_or(false)
+pub fn engine_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    let dir = app.path().resource_dir().ok()?.join("voice-engine");
+    (dir.join("engine").join("worker.py").is_file() && dir.join("voxcpm").join("model").join("voxcpm2.py").is_file()).then_some(dir)
 }
 
-fn partial_name(asset: &Asset) -> String {
-    asset.path.replace('/', "-")
+fn requirements(engine: &Path, cuda: bool) -> PathBuf {
+    engine.join(if cuda { "requirements-cuda.txt" } else { "requirements.txt" })
 }
 
-fn downloaded_bytes(dir: &Path) -> u64 {
-    let downloads = dir.join("downloads");
+fn requirements_hash(engine: &Path, cuda: bool) -> String {
+    let text = fs::read(requirements(engine, cuda)).unwrap_or_default();
+    hex::encode(Sha256::digest(&text))
+}
+
+fn runtime_marker(l: &Layout) -> PathBuf {
+    l.base.join(".runtime.done")
+}
+
+fn cuda_marked(l: &Layout) -> bool {
+    fs::read_to_string(l.base.join(".runtime.kind")).map(|k| k.trim() == "cuda").unwrap_or(false)
+}
+
+fn runtime_ready(l: &Layout, engine: Option<&Path>, cuda: bool) -> bool {
+    let Some(engine) = engine else { return false };
+    l.python().is_file() && fs::read_to_string(runtime_marker(l)).map(|v| v.trim() == requirements_hash(engine, cuda)).unwrap_or(false)
+}
+
+fn downloaded_bytes(l: &Layout) -> u64 {
     ASSETS
         .iter()
-        .map(|a| if complete(dir, a) { a.bytes } else { crate::fetch::partial_len(&downloads, &partial_name(a)).min(a.bytes) })
+        .map(|a| if asset_done(l, a) { a.bytes } else { crate::fetch::partial_len(&l.downloads, a.name).min(a.bytes) })
         .sum()
 }
 
-pub fn status(models_dir: &Path) -> VoiceModelStatus {
-    let dir = model_dir(models_dir);
-    let downloaded = downloaded_bytes(&dir);
-    VoiceModelStatus {
-        ready: ASSETS.iter().all(|a| complete(&dir, a)),
-        downloaded_bytes: downloaded,
-        expected_bytes: expected_bytes(),
-        downloading: false,
-        runtime_available: crate::tts_engine::runtime_path().is_ok(),
-        required_bytes: expected_bytes().saturating_sub(downloaded),
-        free_bytes: crate::fetch::free_space(models_dir),
-    }
+fn required_bytes(l: &Layout, runtime_ready: bool, cuda: bool) -> u64 {
+    let pending: u64 = ASSETS.iter().filter(|a| !asset_done(l, a)).map(|a| a.bytes - crate::fetch::partial_len(&l.downloads, a.name).min(a.bytes)).sum();
+    pending + if runtime_ready { 0 } else if cuda { CUDA_RUNTIME_BYTES } else { CPU_RUNTIME_BYTES }
+}
+
+pub fn remove_retired(models_dir: &Path) {
+    let _ = fs::remove_dir_all(models_dir.join("audio8"));
+    let _ = fs::remove_file(models_dir.join("audio8-worker.log"));
 }
 
 pub fn discard_partial(models_dir: &Path) {
-    let _ = fs::remove_dir_all(model_dir(models_dir).join("downloads"));
+    let _ = fs::remove_dir_all(layout(models_dir).downloads);
 }
 
-pub async fn download(app: AppHandle, models_dir: PathBuf, transfer: &crate::fetch::Transfer) -> AppResult<()> {
-    let dir = model_dir(&models_dir);
-    fs::create_dir_all(dir.join("models"))?;
-    crate::fetch::ensure_space(&models_dir, expected_bytes().saturating_sub(downloaded_bytes(&dir)))?;
-    let client = crate::fetch::client()?;
+pub fn ready<R: Runtime>(app: &AppHandle<R>, models_dir: &Path) -> bool {
+    let l = layout(models_dir);
+    let engine = engine_dir(app);
+    ASSETS.iter().all(|a| asset_done(&l, a)) && runtime_ready(&l, engine.as_deref(), cuda_marked(&l))
+}
+
+pub fn status<R: Runtime>(app: &AppHandle<R>, models_dir: &Path, installing: bool) -> VoiceModelStatus {
+    let l = layout(models_dir);
+    let engine = engine_dir(app);
+    let models_ready = ASSETS.iter().all(|a| asset_done(&l, a));
+    let installed_kind = cuda_marked(&l);
+    let runtime_ready = runtime_ready(&l, engine.as_deref(), installed_kind);
+    let accelerator = if runtime_ready { if cfg!(target_os = "macos") { "mps" } else if installed_kind { "cuda" } else { "cpu" } } else { crate::imagegen::accelerator() };
+    VoiceModelStatus {
+        ready: models_ready && runtime_ready && engine.is_some(),
+        models_ready,
+        runtime_ready,
+        installing,
+        engine_available: engine.is_some() && crate::pyengine::uv_path(&SPEC.texts).is_ok(),
+        downloaded_bytes: downloaded_bytes(&l),
+        expected_bytes: expected_bytes(),
+        required_bytes: required_bytes(&l, runtime_ready, accelerator == "cuda"),
+        free_bytes: crate::fetch::free_space(models_dir),
+        accelerator: accelerator.into(),
+    }
+}
+
+fn emit_install<R: Runtime>(app: &AppHandle<R>, stage: &str, done: u64, total: u64) {
+    let _ = app.emit(INSTALL_EVENT, InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total });
+}
+
+pub async fn install<R: Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfer: std::sync::Arc<crate::fetch::Transfer>) -> AppResult<()> {
+    let engine = engine_dir(&app).ok_or_else(|| AppError::Model(crate::t!("core.tts.engine_missing")))?;
+    let uv = crate::pyengine::uv_path(&SPEC.texts)?;
+    let l = layout(&models_dir);
+    let cuda = crate::imagegen::accelerator() == "cuda";
+    fs::create_dir_all(&l.base)?;
+    fs::create_dir_all(l.root.join("models"))?;
+    let runtime_done = runtime_ready(&l, Some(&engine), cuda) && cuda_marked(&l) == cuda;
+    crate::fetch::ensure_space(&models_dir, required_bytes(&l, runtime_done, cuda))?;
     let total = expected_bytes();
-    let mut done: u64 = ASSETS.iter().filter(|a| complete(&dir, a)).map(|a| a.bytes).sum();
-    let _ = app.emit(PROGRESS_EVENT, DownloadProgress { downloaded_bytes: done, total_bytes: total });
-    let downloads = dir.join("downloads");
+    let client = crate::fetch::client()?;
+    let mut done: u64 = ASSETS.iter().filter(|a| asset_done(&l, a)).map(|a| a.bytes).sum();
+    emit_install(&app, "download", done, total);
     for asset in ASSETS {
-        if complete(&dir, asset) {
+        if asset_done(&l, asset) {
             continue;
         }
-        let report = |received: u64| {
-            let _ = app.emit(PROGRESS_EVENT, DownloadProgress { downloaded_bytes: done + received.min(asset.bytes), total_bytes: total });
-        };
-        let name = partial_name(asset);
-        let downloaded = crate::fetch::download_controlled(&client, &format!("{BASE_URL}/{}", asset.path), asset.bytes, asset.sha256, &downloads, &name, &report, Some(transfer)).await.map_err(|e| match e {
-            AppError::Validation(_) => AppError::Model(crate::t!("core.voice.download_unverified")),
-            other => other,
-        })?;
-        fs::rename(&downloaded, dir.join(asset.path))?;
+        let report = |received: u64| emit_install(&app, "download", done + received.min(asset.bytes), total);
+        let downloaded = crate::fetch::download_controlled(&client, asset.url, asset.bytes, asset.sha256, &l.downloads, asset.name, &report, Some(&transfer))
+            .await
+            .map_err(|e| match e {
+                AppError::Validation(_) => AppError::Model(crate::t!("core.voice.download_unverified")),
+                other => other,
+            })?;
+        let target = model_path(&l, asset);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let _ = fs::remove_file(&target);
+        fs::rename(&downloaded, &target).or_else(|_| fs::copy(&downloaded, &target).map(|_| ()).and_then(|_| fs::remove_file(&downloaded)))?;
         done += asset.bytes;
     }
-    let _ = fs::remove_dir_all(&downloads);
+    if !runtime_done {
+        emit_install(&app, "runtime", total, total);
+        let env = l.env.to_string_lossy().into_owned();
+        let list = requirements(&engine, cuda).to_string_lossy().into_owned();
+        let python = l.python().to_string_lossy().into_owned();
+        let layout_c = layout(&models_dir);
+        let transfer_c = std::sync::Arc::clone(&transfer);
+        tauri::async_runtime::spawn_blocking(move || -> AppResult<()> {
+            let _ = fs::remove_dir_all(&layout_c.env);
+            run_uv(&uv, &layout_c, &["venv", "--python", "3.12", "--seed", "--quiet", &env], &transfer_c, &SPEC.texts)?;
+            run_uv(&uv, &layout_c, &["pip", "install", "--quiet", "--python", &python, "--index-strategy", "unsafe-best-match", "-r", &list], &transfer_c, &SPEC.texts)
+        })
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))??;
+        fs::write(runtime_marker(&l), requirements_hash(&engine, cuda))?;
+        fs::write(l.base.join(".runtime.kind"), if cuda { "cuda" } else { "cpu" })?;
+        let _ = fs::remove_dir_all(&l.cache);
+    }
+    let _ = fs::remove_dir_all(&l.downloads);
+    emit_install(&app, "done", total, total);
     Ok(())
+}
+
+fn engine_error(kind: &str, reply: &Value) -> AppError {
+    match kind {
+        "reference" => AppError::Validation(crate::t!("core.tts.reference_unreadable")),
+        "memory" => AppError::Model(crate::t!("core.tts.memory")),
+        "bad_request" => AppError::Validation(crate::t!("core.tts.empty_text")),
+        _ => {
+            let unknown = crate::t!("core.tts.unknown_error");
+            let message = reply.get("message").and_then(Value::as_str).unwrap_or("");
+            AppError::Model(crate::t!("core.tts.engine_error", detail = message.lines().next().filter(|l| !l.is_empty()).unwrap_or(&unknown)))
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -357,4 +542,26 @@ pub fn split_text(text: &str, max: usize) -> Vec<String> {
         }
     }
     chunks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_voice_file_comes_from_the_pinned_mirror_with_a_unique_name() {
+        for asset in ASSETS {
+            assert!(asset.url.contains("/egedursun/blackshard-models/resolve/33a8522ad0d420e19bc40cdd36cbfcdeb14876c0/voxcpm2/"), "{}", asset.name);
+            assert!(asset.url.ends_with(asset.path) && asset.sha256.len() == 64 && asset.bytes > 0, "{}", asset.name);
+        }
+        let names: std::collections::HashSet<_> = ASSETS.iter().map(|a| a.name).collect();
+        assert_eq!(names.len(), ASSETS.len(), "partial downloads would collide");
+    }
+
+    #[test]
+    fn voice_engine_messages_exist_in_every_language() {
+        for key in SPEC.texts.keys() {
+            assert_ne!(crate::i18n::t(key), key, "{key}");
+        }
+    }
 }

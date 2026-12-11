@@ -7,7 +7,7 @@ This guide covers working on BlackShard: setting up, running, the browser previe
 ```bash
 git clone https://github.com/egedursun/blackshard-engram.git
 cd blackshard-engram
-bash scripts/build-audio8-runtime.sh
+bash scripts/build-voice-engine.sh
 bash scripts/build-face-engine.sh
 bash scripts/build-ffmpeg.sh
 bash scripts/build-body-engine.sh
@@ -26,7 +26,7 @@ npm run dev
 | `npm run typecheck` | Type-check the interface. |
 | `npm run docs:api` | Regenerate `docs/api/openapi.yaml` from the typed client. |
 
-The sidecar scripts download pinned sources, build them and place the results in `src-tauri/binaries/`, `src-tauri/resources/face-engine/`, `src-tauri/resources/body-engine/` and `src-tauri/resources/dna-engine/`, all ignored by Git. Set `AUDIO8_TARGET` or `FACE_TARGET` to build for another Rust target triple.
+The sidecar scripts download pinned sources, build them and place the results in `src-tauri/binaries/`, `src-tauri/resources/face-engine/`, `src-tauri/resources/body-engine/`, `src-tauri/resources/voice-engine/` and `src-tauri/resources/dna-engine/`, all ignored by Git. Set `FACE_TARGET` to build for another Rust target triple.
 
 ## Browser preview
 

@@ -272,7 +272,7 @@ Models and runtimes are downloaded only when you turn the related feature on, an
 | Memory index (OpenSearch and a Java runtime) | about 300 MB |
 | Experiences (speech detection and speaker recognition) | about 30 MB |
 | Photo understanding (Qwen3-VL 2B, SigLIP 2, llama.cpp) | about 2.5 GB |
-| Voice clone (Audio8-TTS-Realistic-Air) | 3.8 GB |
+| Voice clone (VoxCPM2 and Python components) | 5 GB plus about 1 GB |
 | Face clone (LAM, LAM Audio2Expression and Python components) | 3.9 GB plus about 1 GB |
 | Body clone (SAM 3D Body, LaMa and Python components) | 2.8 GB plus about 1 GB |
 | DNA analysis (reference panels, ClinVar, PGS Catalog scores, PharmCAT and Python components) | 8.4 GB plus about 400 MB |
@@ -284,7 +284,7 @@ Models and runtimes are downloaded only when you turn the related feature on, an
 2. **Download speech recognition.** On the Overview page, download the speech recognition model once (574 MB). From then on, everything you say is transcribed on your computer.
 3. **Answer a few questions.** Go to **Questions**, pick any question, press record and talk, then transcribe. Each answer fills a region of the brain.
 4. **Add your life.** Record a memory for a day that matters, import a conversation in **Experiences**, import your contacts and add an anecdote someone tells about you in **People**, add a letter or a poem in **Writings**, and attach photos.
-5. **Create your voice clone.** In **Voice**, download the voice model and choose a clean recording of yourself, or read the script aloud.
+5. **Create your voice clone.** In **Voice**, set up the voice engine and choose a clean recording of yourself, or read the script aloud.
    Your face and body clones come next, in **Face** and **Body**.
 6. **Connect a chat model.** In **Chat**, open the settings and connect your Claude or ChatGPT subscription, an API key, or a local model.
 7. **Talk to your clone.** Ask it about your life. Turn on **Read replies aloud** to hear it in your voice.
@@ -371,7 +371,7 @@ Your photos, videos and recordings in one place, under **Photos**, **Videos** an
 <details>
 <summary><b>Voice</b></summary>
 
-Download the model, then create your voice sample from one of your recordings (the best 10 to 25 seconds are chosen and re-transcribed automatically) or by reading the script aloud. Type any text to hear it in your voice; long texts are split at sentence boundaries and you can listen while the rest is generated.
+Set up the voice engine, then create your voice sample from one of your recordings (the best 10 to 25 seconds are chosen and re-transcribed automatically) or by reading the script aloud. Type any text to hear it in your voice; long texts are split at sentence boundaries and you can listen while the rest is generated.
 </details>
 
 <details>
@@ -488,7 +488,7 @@ sudo apt install build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev 
 git clone https://github.com/egedursun/blackshard-engram.git
 cd blackshard-engram
 
-bash scripts/build-audio8-runtime.sh   # builds the voice engine sidecar (audio8-worker)
+bash scripts/build-voice-engine.sh      # prepares the voice engine sources
 bash scripts/build-face-engine.sh      # prepares the face engine sources and the uv sidecar
 bash scripts/build-ffmpeg.sh           # builds the ffmpeg and ffprobe sidecars
 bash scripts/build-body-engine.sh      # prepares the body engine sources
@@ -505,7 +505,7 @@ npm run tauri build -- --features vulkan   # AMD, Intel and NVIDIA (needs the Vu
 npm run tauri build -- --features cuda     # NVIDIA (needs the CUDA Toolkit)
 ```
 
-On Apple Silicon, speech recognition and the voice clone use Metal automatically.
+On Apple Silicon, speech recognition uses Metal and the voice clone uses the GPU automatically. On computers with an NVIDIA graphics card, the voice clone installs its CUDA build.
 
 ### Checks
 
@@ -554,7 +554,7 @@ blackshard/
 │   ├── locales/            Backend messages per language
 │   └── prompts/            The digital clone's system prompt per language
 ├── docs/                   Documentation (en, tr), the OpenAPI specification and screenshots
-├── native/                 Sources for the voice engine and face engine sidecars
+├── native/                 Sources for the Python engines (voice, face, body, image, music, perception, DNA)
 ├── scripts/                Build scripts for the sidecars
 ├── examples/personas/      Fictional test personas for development
 ```
@@ -637,7 +637,7 @@ BlackShard is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOT
 
 ## Acknowledgments
 
-BlackShard stands on the shoulders of these projects and their authors: [Tauri](https://tauri.app), [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and OpenAI [Whisper](https://github.com/openai/whisper), [llama.cpp](https://github.com/ggml-org/llama.cpp), [Audio8-TTS](https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air), [LAM](https://github.com/aigc3d/LAM) and [LAM Audio2Expression](https://github.com/aigc3d/LAM_Audio2Expression), [Silero VAD](https://github.com/snakers4/silero-vad), [3D-Speaker](https://github.com/modelscope/3D-Speaker), [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL), [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-256), [OpenSearch](https://opensearch.org), [ONNX Runtime](https://onnxruntime.ai), [Bifrost](https://github.com/maximhq/bifrost), [uv](https://github.com/astral-sh/uv), [React](https://react.dev), [three.js](https://threejs.org) and [Radix UI](https://www.radix-ui.com).
+BlackShard stands on the shoulders of these projects and their authors: [Tauri](https://tauri.app), [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and OpenAI [Whisper](https://github.com/openai/whisper), [llama.cpp](https://github.com/ggml-org/llama.cpp), [VoxCPM](https://github.com/OpenBMB/VoxCPM), [LAM](https://github.com/aigc3d/LAM) and [LAM Audio2Expression](https://github.com/aigc3d/LAM_Audio2Expression), [Silero VAD](https://github.com/snakers4/silero-vad), [3D-Speaker](https://github.com/modelscope/3D-Speaker), [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL), [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-256), [OpenSearch](https://opensearch.org), [ONNX Runtime](https://onnxruntime.ai), [Bifrost](https://github.com/maximhq/bifrost), [uv](https://github.com/astral-sh/uv), [React](https://react.dev), [three.js](https://threejs.org) and [Radix UI](https://www.radix-ui.com).
 
 <div align="center">
 <br />

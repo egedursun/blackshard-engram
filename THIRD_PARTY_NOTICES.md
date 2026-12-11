@@ -11,7 +11,7 @@ These files are not part of the BlackShard source code or installers. When the u
 | Whisper large-v3-turbo (ggml, q5_0) | Speech recognition | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) | MIT |
 | Silero VAD | Finding speech in recordings | [onnx-community/silero-vad](https://huggingface.co/onnx-community/silero-vad) | MIT |
 | 3D-Speaker CAM++ (ONNX) | Telling speakers apart in experiences | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models), from [3D-Speaker](https://github.com/modelscope/3D-Speaker) | Apache-2.0 |
-| Audio8-TTS-Realistic-Air | Voice clone | [Edge0/Audio8-TTS-Realistic-Air](https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air) | Apache-2.0 |
+| VoxCPM2 | Voice clone | [openbmb/VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) | Apache-2.0; the license text is downloaded with the model |
 | LAM-20K and LAM assets | Face clone (3D head from one photo) | [3DAIGC/LAM-20K](https://huggingface.co/3DAIGC/LAM-20K), [3DAIGC/LAM-assets](https://huggingface.co/3DAIGC/LAM-assets) | **CC BY-NC 4.0** (model weights) |
 | LAM Audio2Expression | Face clone (lip and facial motion from audio) | [3DAIGC/LAM_audio2exp](https://huggingface.co/3DAIGC/LAM_audio2exp) | Apache-2.0 |
 | SAM 3D Body (DINOv3 ViT-H+ variant) | Body clone (3D body from photos) | [facebook/sam-3d-body-dinov3](https://huggingface.co/facebook/sam-3d-body-dinov3) | SAM License (weights); the license text is downloaded with them |
@@ -47,6 +47,7 @@ These files are not part of the BlackShard source code or installers. When the u
 | Python 3.10 and the face engine's Python packages (PyTorch and others) | Running the face engine | Installed by uv from PyPI and download.pytorch.org, pinned in `src-tauri/resources/face-engine/requirements.txt` | Each package under its own license (PyTorch: BSD-3-Clause) |
 | Python 3.12 and the image engine's Python packages (PyTorch, diffusers, transformers, bitsandbytes and others) | Running the image engine | Installed by uv from PyPI and download.pytorch.org, pinned in `src-tauri/resources/image-engine/requirements.txt`, or `requirements-cuda.txt` on computers with an NVIDIA graphics card | Each package under its own license (PyTorch: BSD-3-Clause; diffusers and transformers: Apache-2.0; bitsandbytes: MIT; the NVIDIA CUDA libraries installed with the CUDA build: NVIDIA's own license terms) |
 | Python 3.12 and the music engine's Python packages (PyTorch, torchaudio, transformers, diffusers, soundfile and others) | Running the music engine | Installed by uv from PyPI and download.pytorch.org, pinned in `src-tauri/resources/music-engine/requirements.txt` | Each package's own license (mostly BSD, MIT and Apache-2.0; libsndfile with its MP3 encoder is LGPL-2.1) |
+| Python 3.12 and the voice engine's Python packages (PyTorch, transformers, librosa and others) | Running the voice engine | Installed by uv from PyPI and download.pytorch.org, pinned in `src-tauri/resources/voice-engine/requirements.txt`, or `requirements-cuda.txt` on computers with an NVIDIA graphics card | Each package under its own license (mostly BSD, MIT and Apache-2.0; PyTorch: BSD-3-Clause; librosa: ISC) |
 | Python 3.12 and the perception engine's Python packages (PyTorch, torchaudio, torchvision, transformers, PyAV, librosa, peft and others) | Running the perception engine | Installed by uv from PyPI and download.pytorch.org, pinned in `src-tauri/resources/perception-engine/requirements.txt`, or `requirements-cuda.txt` with an NVIDIA card | Each package under its own license (mostly BSD, MIT and Apache-2.0; PyAV bundles FFmpeg under the LGPL) |
 
 ## DNA data and tools downloaded on first use
@@ -81,7 +82,6 @@ The DNA engine runs Beagle, FLARE, PharmCAT and Haplogrep with the Java runtime 
 
 | Component | Source | License |
 |---|---|---|
-| `audio8-worker`, built from Audio8_TTS and llama.cpp at pinned commits by `scripts/build-audio8-runtime.sh` | [Edge0-AI/Audio8_TTS](https://github.com/Edge0-AI/Audio8_TTS), [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | Apache-2.0 and MIT |
 | `uv` | [astral-sh/uv](https://github.com/astral-sh/uv) | Apache-2.0 or MIT |
 | `ffmpeg` and `ffprobe`, built from the FFmpeg 9.1 release by `scripts/build-ffmpeg.sh`, with no GPL or non-free components; the script lists the exact configuration | [FFmpeg](https://ffmpeg.org), source: [ffmpeg-9.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz) | LGPL-2.1-or-later |
 | Face engine sources from LAM and LAM Audio2Expression (`src-tauri/resources/face-engine`) | [aigc3d/LAM](https://github.com/aigc3d/LAM), [aigc3d/LAM_Audio2Expression](https://github.com/aigc3d/LAM_Audio2Expression) | Apache-2.0 (code); license files are kept next to the sources |
@@ -89,6 +89,7 @@ The DNA engine runs Beagle, FLARE, PharmCAT and Haplogrep with the Java runtime 
 | Body engine sources from SAM 3D Body (`src-tauri/resources/body-engine/sam3d`), prepared at a pinned commit by `scripts/build-body-engine.sh` | [facebookresearch/sam-3d-body](https://github.com/facebookresearch/sam-3d-body) | SAM License; the license file is kept next to the sources |
 | DINOv3 backbone code (`src-tauri/resources/body-engine/dinov3`), at a pinned commit | [facebookresearch/dinov3](https://github.com/facebookresearch/dinov3) | DINOv3 License; the license file is kept next to the sources |
 | Music engine sources from ACE-Step 1.5 (`src-tauri/resources/music-engine/ace-step`), at a pinned commit by `scripts/build-music-engine.sh` | [ace-step/ACE-Step-1.5](https://github.com/ace-step/ACE-Step-1.5) | MIT; the license file is kept next to the sources |
+| Voice engine sources from VoxCPM (`src-tauri/resources/voice-engine/voxcpm`), the VoxCPM2 model and its modules at a pinned commit by `scripts/build-voice-engine.sh` | [OpenBMB/VoxCPM](https://github.com/OpenBMB/VoxCPM) | Apache-2.0; the license file is kept next to the sources |
 | Perception engine sources (`src-tauri/resources/perception-engine/vendor`), at pinned commits by `scripts/build-perception-engine.sh`: the YoloMT model code, Lighthouse, OpenAI CLIP and Microsoft CLAP | [NessimBenA/YoloMT](https://github.com/NessimBenA/YoloMT), [line/lighthouse](https://github.com/line/lighthouse), [openai/CLIP](https://github.com/openai/CLIP), [microsoft/CLAP](https://github.com/microsoft/CLAP) | Apache-2.0 (YoloMT, Lighthouse) and MIT (CLIP, CLAP); the license files are kept in `vendor/licenses` |
 
 ## Libraries

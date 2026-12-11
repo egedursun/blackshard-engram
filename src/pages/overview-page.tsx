@@ -11,7 +11,7 @@ import { archiveOpenKey } from "@/pages/archive/archive-view";
 import { useSearchStatus } from "@/lib/use-search-status";
 import type { ModelDownload } from "@/lib/use-model-download";
 import type { VisionDownload } from "@/lib/use-vision-download";
-import type { VoiceModelDownload } from "@/lib/use-voice-model";
+import type { VoiceModelInstall } from "@/lib/use-voice-model";
 import type { FaceInstall } from "@/lib/use-face-install";
 import type { BodyInstall } from "@/lib/use-body-install";
 import type { DnaState } from "@/lib/use-dna";
@@ -73,7 +73,7 @@ interface Props {
   model: ModelStatus | null;
   vision: VisionStatus | null;
   visionDownload: VisionDownload;
-  voiceDownload: VoiceModelDownload;
+  voiceInstall: VoiceModelInstall;
   faceInstall: FaceInstall;
   onOpenQuestion: (id: string) => void;
   onOpenMemory: (id: string) => void;
@@ -110,7 +110,7 @@ export function OverviewPage({
   model,
   vision,
   visionDownload,
-  voiceDownload,
+  voiceInstall,
   faceInstall,
   onOpenQuestion,
   onOpenMemory,
@@ -234,7 +234,7 @@ export function OverviewPage({
         vision={vision}
         visionTask={visionDownload}
         voice={voiceModel}
-        voiceTask={voiceDownload}
+        voiceTask={voiceInstall}
         face={faceStatus}
         faceTask={faceInstall}
         body={bodyStatus}

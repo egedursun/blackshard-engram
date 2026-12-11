@@ -9,7 +9,7 @@ This document explains how BlackShard turns recordings, texts and photos into a 
 | Speech recognition | Whisper large-v3-turbo (q5_0) through whisper.cpp | The core process | Metal on Apple Silicon; CPU elsewhere, optional Vulkan or CUDA builds |
 | Speech detection | Silero VAD (ONNX) | The core process | CPU |
 | Speaker recognition | 3D-Speaker CAM++ (ONNX) | The core process | CPU |
-| Voice clone | Audio8-TTS-Realistic-Air | `audio8-worker` | Metal on Apple Silicon, CPU elsewhere |
+| Voice clone | VoxCPM2 | Voice engine (Python) | GPU on Apple Silicon and with an NVIDIA card (CUDA build), CPU elsewhere |
 | Face clone | LAM-20K and LAM Audio2Expression | Face engine (Python) | CPU only |
 | Body clone | SAM 3D Body (DINOv3 backbone, MHR body model) and LaMa | Body engine (Python) | Metal on Apple Silicon, CPU elsewhere |
 | DNA analysis | Beagle 5.5, FLARE 0.6.1, PharmCAT 3.4.0, Haplogrep 3 and the app's own scoring | DNA engine (Python with Java tools) | CPU |
@@ -42,7 +42,7 @@ Text transcripts (plain text, Markdown, SRT, WebVTT and JSON exports) skip the a
 
 ## Voice clone
 
-The voice sample is 10 to 25 seconds of the user's speech with its transcript. When it comes from a longer recording, the best window is chosen and re-transcribed so the text matches the audio exactly. `audio8-worker` clones the voice zero-shot from that sample. Long texts are split at sentence boundaries and generated part by part; each finished part is announced with `voice://synthesis-progress` so playback can start before the rest is done. Generation keeps running in the background if the user leaves the page.
+The voice sample is 10 to 25 seconds of the user's speech with its transcript. When it comes from a longer recording, the best window is chosen and re-transcribed so the text matches the audio exactly. The voice engine runs VoxCPM2 in a Python environment that the app installs with `uv`, and clones the voice zero-shot from that sample and its transcript. Long texts are split at sentence boundaries and generated part by part; each finished part is announced with `voice://synthesis-progress` so playback can start before the rest is done. Generation keeps running in the background if the user leaves the page.
 
 ## Face clone
 

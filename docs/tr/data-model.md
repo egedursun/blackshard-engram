@@ -29,7 +29,7 @@ com.blackshard.desktop/
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
 ├── models/                    İndirilen modeller ve çalışma ortamları; tüm kullanıcılar için ortak
 │   ├── ggml-large-v3-turbo-q5_0.bin   Konuşma tanıma
-│   ├── audio8/                Ses klonu modeli
+│   ├── voice/                 Ses motoru modeli (VoxCPM2) ve Python ortamı
 │   ├── face/                  Yüz motoru modelleri ve Python ortamı
 │   ├── body/                  Beden motoru modelleri ve Python ortamı
 │   ├── dna/                   DNA veri paketi (başvuru panelleri, genetik haritalar, Haplogrep, tablolar) ve DNA motorunun Python ortamı

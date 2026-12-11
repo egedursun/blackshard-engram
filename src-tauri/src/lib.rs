@@ -201,7 +201,7 @@ pub fn run() {
             commands::writings::import_formats,
             commands::writings::extract_file,
             commands::voice::voice_model_status,
-            commands::voice::download_voice_model,
+            commands::voice::install_voice_model,
             commands::voice::get_voice_clone,
             commands::voice::save_voice_clone_recording,
             commands::voice::create_voice_clone_from_entry,

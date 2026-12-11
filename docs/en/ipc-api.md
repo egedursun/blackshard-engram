@@ -51,7 +51,7 @@ Messages are translated into the active language on the Rust side. The client tu
 | Event | Payload | When |
 |---|---|---|
 | `model://download-progress` | `DownloadProgress` | The speech recognition and speaker models are downloading. |
-| `voice-model://download-progress` | `DownloadProgress` | The voice model is downloading. |
+| `voice://install-progress` | `VoiceInstallProgress` | The voice engine is being set up: model download, then Python components. |
 | `face://install-progress` | `FaceInstallProgress` | The face engine is downloading or installing. |
 | `transcription://progress` | `TranscriptionProgress` | An answer is being transcribed. |
 | `memory://progress` | `{ memoryId, percent }` | A memory is being transcribed. |

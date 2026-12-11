@@ -17,7 +17,7 @@ flowchart LR
     subgraph Helpers["Helper processes"]
         OS["OpenSearch node<br/>(memory index)"]
         MCP["OpenSearch MCP bridge"]
-        A8["audio8-worker<br/>(voice clone)"]
+        Voice["Voice engine<br/>(Python, VoxCPM2)"]
         Face["Face engine<br/>(Python, LAM)"]
         Cap["llama-server<br/>(photo captions)"]
         GW["Bifrost gateway<br/>(API providers)"]
@@ -31,7 +31,7 @@ flowchart LR
     State --> Files
     State --> OS
     State --> MCP
-    State --> A8
+    State --> Voice
     State --> Face
     State --> Cap
     State --> GW
@@ -45,7 +45,7 @@ flowchart LR
 | BlackShard (Tauri) | At launch | The webview and the Rust core. The core also hosts the optional [OpenAI-compatible API and MCP](http-api.md) server, which listens on `127.0.0.1:7731` while the user is signed in and has turned it on. Started as `blackshard mcp`, the same executable acts as a stdio bridge to that server for MCP clients that only start local commands. |
 | OpenSearch node and Java runtime | After sign-in, once the memory index is installed | Full-text and vector search over everything the user has added. One node serves all users over TLS with a generated password; each user has their own indices, and the core only lets the digital clone search the signed-in user's. |
 | OpenSearch MCP bridge (Python, via uv) | When a chat turn needs memory | Exposes read-only search tools to the chat model. |
-| `audio8-worker` | On first speech generation; unloaded after idle time | Voice cloning and speech synthesis (llama.cpp based). |
+| Voice engine (Python, via uv) | On first speech generation; stopped after idle time | VoxCPM2 voice cloning and speech synthesis. GPU on Apple Silicon and with an NVIDIA card; CPU elsewhere. |
 | Face engine (Python, via uv) | On face clone creation or facial animation | LAM 3D head reconstruction and LAM Audio2Expression. CPU only. |
 | Body engine (Python, via uv) | On body clone creation; stopped after idle time | SAM 3D Body reconstruction from eight photos, texture projection and LaMa inpainting, and the rigged glTF export. Apple Silicon GPU through Metal; CPU elsewhere. |
 | DNA engine (Python, via uv) | When a DNA file is queued for analysis; stopped after idle time | Reads raw DNA files, fills in missing genotypes with Beagle, estimates ancestry with FLARE, reads lineages, ClinVar, polygenic scores and drug response (PharmCAT). Runs at low priority, one file at a time. CPU only. |
@@ -95,7 +95,7 @@ src-tauri/src/
 ├── photo.rs            Photo storage and validation
 ├── media.rs            Video and audio attachments: checking, copying and removing them
 ├── audio.rs, transcribe.rs, model.rs    Audio helpers, Whisper and its model download
-├── voice.rs, tts_engine.rs              Voice model, voice sample and the audio8 worker
+├── voice.rs, tts_engine.rs              Voice engine installation, voice sample and speech synthesis
 ├── face.rs             Face engine installation and the face worker
 ├── body.rs             Body engine installation, the eight body photos and the body worker
 ├── dna/                The DNA data pack, the analysis queue, the stored results and the genotype index

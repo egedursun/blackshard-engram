@@ -90,11 +90,11 @@ export const overview: Messages["overview"] = {
   voice: {
     title: "Voice clone",
     ready: "Your clone is ready. You can hear anything you write in your own voice.",
-    noModel: "The voice cloning model isn't downloaded yet.",
+    noModel: "The voice cloning engine isn't set up yet.",
     noSample: "The model is ready; your clone needs a voice sample.",
     lastClip: (n: number) => `Latest clip · ${plural(n, { one: "# clip", other: "# clips" })} in total`,
     emptyReady: "No clips yet. Type some text and generate speech.",
-    emptyModel: "Download the model and record a voice sample to create your clone.",
+    emptyModel: "Set up the voice engine and record a voice sample to create your clone.",
     emptySample: "Create your clone by reading a passage aloud or picking one of your recordings.",
   },
   face: {
@@ -156,7 +156,7 @@ export const overview: Messages["overview"] = {
     rows: {
       speech: { name: "Speech recognition", models: "Whisper · Silero VAD · CAM++" },
       vision: { name: "Photo analysis", models: "Qwen3-VL · SigLIP 2" },
-      voice: { name: "Voice clone", models: "Audio8" },
+      voice: { name: "Voice clone", models: "VoxCPM2" },
       face: { name: "Face clone", models: "LAM" },
       body: { name: "Body clone", models: "SAM 3D Body · LaMa" },
       dna: { name: "DNA analysis", models: "Beagle · FLARE · PharmCAT · Haplogrep" },

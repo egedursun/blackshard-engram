@@ -124,19 +124,22 @@ fn duration_ms(samples: usize, rate: u32) -> i64 {
 }
 
 pub(super) fn synthesize(app: &AppHandle, inner: &Inner, tenant: &UserData, text: &str, output: &Path, no_clone: impl FnOnce() -> String) -> AppResult<i64> {
-    if !voice::status(&inner.models_dir).ready {
+    if !voice::ready(app, &inner.models_dir) {
         return Err(AppError::Model(crate::t!("core.commands.voice.download_model_first")));
     }
+    let engine = voice::engine_dir(app).ok_or_else(|| AppError::Model(crate::t!("core.tts.engine_missing")))?;
     let clone = active_clone(tenant)?.ok_or_else(|| AppError::Validation(no_clone()))?;
+    let layout = voice::layout(&inner.models_dir);
     let result = inner.voice_engine.synthesize(
         &tts_engine::LongRequest {
-            model_dir: &voice::model_dir(&inner.models_dir),
+            layout: &layout,
+            engine: &engine,
             reference: &reference_path(tenant),
             reference_text: &clone.reference_text,
             text,
             output,
             work_dir: &tenant.voice_dir.join("jobs"),
-            log_path: &inner.models_dir.join("audio8-worker.log"),
+            log_path: &layout.base.join("engine.log"),
         },
         |segment| {
             let _ = app.emit(
@@ -154,23 +157,18 @@ pub(super) fn wav_duration_ms(path: &Path) -> AppResult<i64> {
 }
 
 #[tauri::command]
-pub async fn voice_model_status(state: State<'_, AppState>) -> AppResult<voice::VoiceModelStatus> {
-    Ok({
-    voice::VoiceModelStatus {
-        downloading: state.voice_downloading.load(Ordering::SeqCst),
-        ..voice::status(&state.models_dir)
-    }
-})
+pub async fn voice_model_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<voice::VoiceModelStatus> {
+    Ok(voice::status(&app, &state.models_dir, state.voice_installing.load(Ordering::SeqCst)))
 }
 
 #[tauri::command]
-pub async fn download_voice_model(app: AppHandle, state: State<'_, AppState>) -> AppResult<voice::VoiceModelStatus> {
+pub async fn install_voice_model(app: AppHandle, state: State<'_, AppState>) -> AppResult<voice::VoiceModelStatus> {
     let inner = state.clone_inner();
-    let _busy = Busy::acquire(&inner.voice_downloading, already_downloading)?;
+    let _busy = Busy::acquire(&inner.voice_installing, already_downloading)?;
     inner.voice_transfer.begin();
-    let result = voice::download(app, inner.models_dir.clone(), &inner.voice_transfer).await;
+    let result = voice::install(app.clone(), inner.models_dir.clone(), std::sync::Arc::clone(&inner.voice_transfer)).await;
     super::speech::finish_transfer(result, &inner.voice_transfer, || voice::discard_partial(&inner.models_dir))?;
-    Ok(voice::status(&inner.models_dir))
+    Ok(voice::status(&app, &inner.models_dir, false))
 }
 
 #[tauri::command]

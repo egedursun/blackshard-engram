@@ -127,7 +127,7 @@ export function ModelsCard({
   const rows = [
     rowOf("speech", "experiences", <Captions className="size-[18px]" />, speech && { ready: speech.complete, supported: true, downloadedBytes: speech.downloadedBytes, expectedBytes: speech.expectedBytes }, speechTask),
     rowOf("vision", "gallery", <ScanEye className="size-[18px]" />, vision && { ready: vision.ready, supported: vision.supported, downloadedBytes: vision.downloadedBytes, expectedBytes: vision.expectedBytes, paused: vision.paused }, visionTask),
-    rowOf("voice", "voice", <AudioLines className="size-[18px]" />, voice && { ready: voice.ready, supported: voice.runtimeAvailable, downloadedBytes: voice.downloadedBytes, expectedBytes: voice.expectedBytes }, voiceTask),
+    rowOf("voice", "voice", <AudioLines className="size-[18px]" />, voice && { ready: voice.ready, supported: voice.engineAvailable, downloadedBytes: voice.downloadedBytes, expectedBytes: voice.expectedBytes }, voiceTask),
     rowOf("face", "face", <ScanFace className="size-[18px]" />, face && { ready: face.ready, supported: face.engineAvailable, downloadedBytes: face.downloadedBytes, expectedBytes: face.expectedBytes }, faceTask),
     rowOf("body", "body", <PersonStanding className="size-[18px]" />, body && { ready: body.ready, supported: body.engineAvailable && body.supported, downloadedBytes: body.downloadedBytes, expectedBytes: body.expectedBytes }, bodyTask),
     rowOf("dna", "dna", <Dna className="size-[18px]" />, dna && { ready: dna.ready, supported: dna.engineAvailable, downloadedBytes: dna.downloadedBytes, expectedBytes: dna.expectedBytes }, dnaTask),

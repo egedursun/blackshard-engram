@@ -87,11 +87,11 @@ export const overview = {
   voice: {
     title: "Ses klonu",
     ready: "Klonun hazır. Yazdığın metinleri kendi sesinle dinleyebilirsin.",
-    noModel: "Ses klonlama modeli henüz indirilmedi.",
+    noModel: "Ses klonlama motoru henüz kurulmadı.",
     noSample: "Model hazır; klon için bir ses örneği gerekiyor.",
     lastClip: (n: number) => `Son deneme · toplam ${num(n)} deneme`,
     emptyReady: "Henüz deneme yok. Bir metin yazıp seslendir.",
-    emptyModel: "Modeli indirip bir ses örneği kaydederek klonunu oluştur.",
+    emptyModel: "Ses motorunu kurup bir ses örneği kaydederek klonunu oluştur.",
     emptySample: "Bir metni okuyarak ya da mevcut bir kaydını seçerek klonunu oluştur.",
   },
   face: {
@@ -153,7 +153,7 @@ export const overview = {
     rows: {
       speech: { name: "Ses tanıma", models: "Whisper · Silero VAD · CAM++" },
       vision: { name: "Fotoğraf analizi", models: "Qwen3-VL · SigLIP 2" },
-      voice: { name: "Ses klonu", models: "Audio8" },
+      voice: { name: "Ses klonu", models: "VoxCPM2" },
       face: { name: "Yüz klonu", models: "LAM" },
       body: { name: "Beden klonu", models: "SAM 3D Body · LaMa" },
       dna: { name: "DNA analizi", models: "Beagle · FLARE · PharmCAT · Haplogrep" },

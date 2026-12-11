@@ -15,7 +15,7 @@ const LOCAL_MODELS = [
   ["Whisper large-v3-turbo", "whisper"],
   ["Silero VAD", "vad"],
   ["3D-Speaker CAM++", "speaker"],
-  ["Audio8 TTS", "tts"],
+  ["VoxCPM2", "tts"],
   ["LAM", "lam"],
   ["SAM 3D Body", "sam3d"],
   ["LaMa", "lama"],

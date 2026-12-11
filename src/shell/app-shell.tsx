@@ -32,7 +32,7 @@ import { useVisionDownload } from "@/lib/use-vision-download";
 import { useBodyInstall } from "@/lib/use-body-install";
 import { useDna } from "@/lib/use-dna";
 import { setBrainActivity } from "@/brain/live";
-import { useVoiceModelDownload } from "@/lib/use-voice-model";
+import { useVoiceModelInstall } from "@/lib/use-voice-model";
 import { useFaceInstall } from "@/lib/use-face-install";
 import { ShardMark } from "@/components/icons";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -137,7 +137,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   const [peopleFocus, setPeopleFocus] = useState<{ tab: PeopleTab; id?: string; teller?: string } | undefined>(undefined);
   const [writings, setWritings] = useState<WritingDto[]>([]);
   const [voiceModel, setVoiceModel] = useState<VoiceModelStatus | null>(null);
-  const voiceDownload = useVoiceModelDownload(voiceModel, setVoiceModel);
+  const voiceInstall = useVoiceModelInstall(voiceModel, setVoiceModel);
   const [voiceClone, setVoiceClone] = useState<VoiceClone | null>(null);
   const [voiceSamples, setVoiceSamples] = useState<VoiceSample[]>([]);
   const [faceStatus, setFaceStatus] = useState<FaceStatus | null>(null);
@@ -637,7 +637,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             model={model}
             vision={vision}
             visionDownload={visionDownload}
-            voiceDownload={voiceDownload}
+            voiceInstall={voiceInstall}
             faceInstall={faceInstall}
             onOpenQuestion={openQuestion}
             onOpenMemory={openMemory}
@@ -752,7 +752,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             memories={memories}
             sttReady={model?.ready ?? false}
             modelStatus={voiceModel}
-            modelDownload={voiceDownload}
+            modelInstall={voiceInstall}
             clone={voiceClone}
             samples={voiceSamples}
             onCloneChange={setVoiceClone}

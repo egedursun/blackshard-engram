@@ -26,7 +26,7 @@ pub struct Inner {
     pub unlock_gate: Mutex<()>,
     pub pending: Mutex<Option<String>>,
     pub downloading: AtomicBool,
-    pub voice_downloading: AtomicBool,
+    pub voice_installing: AtomicBool,
     pub voice_engine: crate::tts_engine::Engine,
     pub face_engine: crate::face::Engine,
     pub face_installing: AtomicBool,
@@ -369,6 +369,8 @@ impl AppState {
         let models_dir = data_dir.join("models");
         std::fs::create_dir_all(&users_root)?;
         std::fs::create_dir_all(&models_dir)?;
+        let retired = models_dir.clone();
+        std::thread::spawn(move || crate::voice::remove_retired(&retired));
         let registry = profiles::open(&data_dir.join("profiles.db"))?;
         let state = Self {
             inner: Arc::new(Inner {
@@ -382,8 +384,8 @@ impl AppState {
                 unlock_gate: Mutex::new(()),
                 pending: Mutex::new(None),
                 downloading: AtomicBool::new(false),
-                voice_downloading: AtomicBool::new(false),
-                voice_engine: crate::tts_engine::Engine::default(),
+                voice_installing: AtomicBool::new(false),
+                voice_engine: crate::tts_engine::Engine::new(),
                 face_engine: crate::face::engine(),
                 face_installing: AtomicBool::new(false),
                 body_engine: crate::body::engine(),

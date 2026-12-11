@@ -105,7 +105,6 @@
       }
     },
     "externalBin": [
-      "binaries/audio8-worker",
       "binaries/uv",
       "binaries/ffmpeg",
       "binaries/ffprobe"
@@ -115,6 +114,7 @@
       "resources/body-engine/": "body-engine/",
       "resources/image-engine/": "image-engine/",
       "resources/music-engine/": "music-engine/",
+      "resources/voice-engine/": "voice-engine/",
       "resources/perception-engine/": "perception-engine/",
       "resources/dna-engine/": "dna-engine/",
       "resources/search/": "search/",

@@ -298,6 +298,7 @@ const mockTransfers: Record<string, { running: boolean; stop: boolean; discard: 
   perception: { running: false, stop: false, discard: false, done: new URLSearchParams(window.location.search).get("media") ? 5_493_336_729 : 0 },
 };
 
+const VOICE_BYTES = 4_960_730_811;
 const IMAGE_BYTES = 6_785_095_943;
 let imageEnabled = false;
 const MUSIC_BYTES = 10_079_045_123;
@@ -1780,12 +1781,12 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "voice_model_status": {
       const tr = mockTransfers.voice;
       const space = new URLSearchParams(window.location.search).get("space") === "low" ? 900_000_000 : 182_000_000_000;
-      if (new URLSearchParams(window.location.search).get("voicemodel") === "missing" && tr.done < 3762957746)
-        return { ready: false, downloadedBytes: tr.done, expectedBytes: 3762957746, downloading: tr.running, runtimeAvailable: true, requiredBytes: 3762957746 - tr.done, freeBytes: space };
-      return { ready: true, downloadedBytes: 3762957746, expectedBytes: 3762957746, downloading: false, runtimeAvailable: true, requiredBytes: 0, freeBytes: space };
+      if (new URLSearchParams(window.location.search).get("voicemodel") === "missing" && tr.done < VOICE_BYTES)
+        return { ready: false, modelsReady: false, runtimeReady: false, installing: tr.running, engineAvailable: true, downloadedBytes: tr.done, expectedBytes: VOICE_BYTES, requiredBytes: VOICE_BYTES - tr.done + 2_147_483_648, freeBytes: space, accelerator: "mps" };
+      return { ready: true, modelsReady: true, runtimeReady: true, installing: false, engineAvailable: true, downloadedBytes: VOICE_BYTES, expectedBytes: VOICE_BYTES, requiredBytes: 0, freeBytes: space, accelerator: "mps" };
     }
-    case "download_voice_model":
-      await mockTransfer("voice", 3762957746);
+    case "install_voice_model":
+      await mockTransfer("voice", VOICE_BYTES);
       return previewInvoke("voice_model_status");
     case "download_stop": {
       const tr = mockTransfers[String(args?.kind)];
