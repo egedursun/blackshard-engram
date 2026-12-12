@@ -70,7 +70,7 @@ export const automation: Messages["automation"] = {
     enabled: "Active",
     url: "Web address",
     none: "None",
-    hint: "Conversations that start by themselves at a time, on a schedule or when something happens. They run while BlackShard is open and you're signed in; a run missed while it was closed happens once when it opens.",
+    hint: "Conversations that start by themselves at a time, on a schedule or when something happens. They run while BlackShard is running and the profile isn't locked, in the background too; a run missed while the profile was locked or BlackShard was closed happens once when the profile opens.",
     empty: "No triggers yet. Set one up, or ask your digital clone for something like “every morning at 9…”.",
     add: "New trigger",
     addShort: "New",

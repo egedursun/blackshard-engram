@@ -252,7 +252,7 @@ Hatalar OpenAI biçimindedir:
 | 404 | `file_not_found` | Çizim, şarkı ya da parça yok, imza tutmuyor ya da anahtarın kişisi onu göremiyor. |
 | 409 | `subscription_provider` | Sohbet modeli bir abonelik; bir API ya da yerel model seç. |
 | 502 | `model_error` | Model başarısız oldu ya da hata döndürdü. Akışta hata, `[DONE]` öncesindeki son olay olarak gönderilir. |
-| 503 | `unavailable` | Sahibi oturumu kapatmış, hafıza dizini hazır değil ya da model bağlantısı hazır değil. |
+| 503 | `unavailable` | Profil kilitleniyor, hafıza dizini hazır değil ya da model bağlantısı hazır değil. |
 
 Mesajlar uygulamanın o anki dilinde yazılır.
 
@@ -267,7 +267,7 @@ Mesajlar uygulamanın o anki dilinde yazılır.
 - Sunucu varsayılan olarak yalnızca `127.0.0.1` adresinde dinler; yani ona yalnızca bu bilgisayardaki programlar ulaşabilir.
 - Anahtarlar 192 bitlik rastgele değerlerdir. Kullanıcının veritabanında yalnızca SHA-256 parmak izleri saklanır ve sabit sürede karşılaştırılır. Anahtarların süresi dolabilir ve bir istek sınırı olabilir.
 - MCP sunucusu başka sitelerden gelen tarayıcı isteklerini reddeder ve yerel ağ erişimi kapalıyken yalnızca yerel ana makine adlarını kabul eder.
-- Sunucu yalnızca giriş yapmış kullanıcının ikizini sunar ve o kullanıcı oturumu kapattığında durur.
+- Her sunucu yalnızca kendi profilinin ikizini sunar ve o profil kilitlendiğinde ya da BlackShard'dan çıkıldığında durur.
 - İstekler BlackShard'ın ayarlarını, girişlerini ya da sohbetlerini değiştiremez; yalnızca cevap üretir. İstisnalar, ikizin kendi anılarını kaydettiği, yeniden yazdığı ve unuttuğu ajan hafızası ile bir MCP istemcisinin yazıp düzenleyebildiği yapıtlardır; bunu önlemek için Sohbet ayarları → Araçlar bölümünden **Ajan hafızası**nı ya da **Yapıtlar**ı kapat. Açtığın araçları (örneğin kendi MCP sunucularını) ikiz bir istek sırasında da, tıpkı uygulamadaki sohbette olduğu gibi kullanabilir. Bunu önlemek için `tool_choice: "none"` gönder ya da aracı uygulamada kapat.
 - Yerel ağ erişimi açıkken ağdaki, anahtarı olan herkes ikizinle konuşabilir. Bunu yalnızca güvendiğin ağlarda aç ve artık kullanmadığın anahtarları iptal et.
 

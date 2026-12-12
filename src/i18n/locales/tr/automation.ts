@@ -68,7 +68,7 @@ export const automation = {
     enabled: "Etkin",
     url: "Web adresi",
     none: "Yok",
-    hint: "Belli bir saatte, bir düzende ya da bir olay olduğunda kendiliğinden başlayan konuşmalar. BlackShard açık ve oturumun açıkken çalışırlar; kapalıyken kaçan bir çalışma açılınca bir kez yapılır.",
+    hint: "Belli bir saatte, bir düzende ya da bir olay olduğunda kendiliğinden başlayan konuşmalar. BlackShard çalışırken ve profil kilitli değilken, arka planda da çalışırlar; profil kilitliyken ya da BlackShard kapalıyken kaçan bir çalışma profil açılınca bir kez yapılır.",
     empty: "Henüz tetikleyici yok. Yeni bir tane kur ya da dijital ikizinden “her sabah 9'da…” gibi bir şey iste.",
     add: "Yeni tetikleyici",
     addShort: "Yeni",

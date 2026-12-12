@@ -90,7 +90,7 @@ export const account = {
   },
   notifications: {
     title: "Bildirimler",
-    description: "Dijital ikizinin hangi durumlarda sistem bildirimi göndereceğini seç. Bildirimler, BlackShard açıkken ve oturumun açıkken gelir; macOS'ta Sistem Ayarları → Bildirimler'den de izin verilmiş olmalı.",
+    description: "Dijital ikizinin hangi durumlarda sistem bildirimi göndereceğini seç. Bildirimler, BlackShard çalışırken ve bu profil ekrandayken gelir; profil arka plandayken gösterilmez, profil ekranında sayı olarak birikir; macOS'ta Sistem Ayarları → Bildirimler'den de izin verilmiş olmalı.",
     kinds: {
       waiting: { title: "Senden onay ya da cevap beklediğinde", note: "Bir komut, dosya ya da uygulama için izin istediğinde ya da sana seçenekli bir soru sorduğunda." },
       triggers: { title: "Bir tetikleyici çalıştığında", note: "Kurduğun bir tetikleyici cevap verdiğinde, hata aldığında ya da o sırada meşgul olduğu için atlandığında." },

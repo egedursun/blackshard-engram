@@ -252,7 +252,7 @@ Errors use the OpenAI format:
 | 404 | `file_not_found` | The drawing, song or piece doesn't exist, the signature doesn't match, or the key's person may not see it. |
 | 409 | `subscription_provider` | The chat model is a subscription; choose an API or local model. |
 | 502 | `model_error` | The model failed or returned an error. In a stream, the error is sent as a final event before `[DONE]`. |
-| 503 | `unavailable` | The owner is signed out, the memory index is not ready, or the model connection is not ready. |
+| 503 | `unavailable` | The profile is being locked, the memory index is not ready, or the model connection is not ready. |
 
 Messages are written in the app's current language.
 
@@ -267,7 +267,7 @@ Messages are written in the app's current language.
 - By default the server listens only on `127.0.0.1`, so only programs on this computer can reach it.
 - Keys are 192-bit random values. Only their SHA-256 fingerprints are stored, in the user's database, and they are compared in constant time. Keys can expire and carry a request limit.
 - The MCP server refuses browser requests from other sites, and accepts only local host names unless local network access is on.
-- The server serves only the signed-in user's clone and stops when that user signs out.
+- Each server serves only its own profile's clone and stops when that profile is locked or BlackShard quits.
 - Requests cannot change BlackShard's settings, entries or chats; they only produce answers. The exceptions are the agent memory, where the clone saves, rewrites and forgets its own memories, and artifacts, which an MCP client can write and edit; turn **Agent memory** or **Artifacts** off under Chat settings → Tools to prevent that. Tools you have turned on, such as your own MCP servers, can be used by the clone during a request, exactly as in the app's chat. Send `tool_choice: "none"` or turn a tool off in the app to prevent that.
 - With local network access on, anyone on the network who has a key can talk to your clone. Turn it on only on networks you trust, and revoke keys you no longer use.
 

@@ -10,7 +10,7 @@ flowchart LR
     end
     subgraph Core["Rust çekirdeği (src-tauri)"]
         Commands["Tauri komutları<br/>src/commands"]
-        State["AppState<br/>kullanıcılar, etkin profil, motorlar"]
+        State["AppState<br/>kullanıcılar, açık profiller, motorlar"]
         DB[("SQLite<br/>profiles.db ve blackshard.db")]
         Files[("Kayıtlar, fotoğraflar,<br/>ses ve yüz dosyaları")]
     end
@@ -82,7 +82,7 @@ src/
 ```
 src-tauri/src/
 ├── lib.rs              Uygulama kurulumu, eklentiler ve komut kaydı
-├── state.rs            AppState: kullanıcılar, etkin profil, motorlar ve arka plan işçileri
+├── state.rs            AppState: kullanıcılar, açık profiller, ekrandaki profil, motorlar ve arka plan işçileri
 ├── commands/           Özelliğe göre gruplanmış Tauri komutları ve ortak yardımcılar
 ├── profiles.rs         Kullanıcı kaydı (profiles.db)
 ├── vault.rs            Şifreden türetilen anahtarlar ve şifreli gizli bilgiler
@@ -116,10 +116,10 @@ src-tauri/src/
 
 ### Yaşam döngüsü
 
-1. **Açılış.** `AppState::open`, `profiles.db` dosyasını açar, yarım kalmış engram klasörlerini temizler ve arka plan iş parçacıklarını başlatır (arama servisi, yaşantı işçisi, Whisper'ı boşta kaldırma ve giriş yapmış kullanıcının veritabanını 1,5 saniyede bir `PRAGMA data_version` ile denetleyen, başka bir süreç yazdığında arayüze `data://external` ile verilerini yeniden yüklemesini söyleyen bir gözcü).
-2. **Giriş.** Kullanıcının şifresi kasasını açar. `UserData` kullanıcının klasörünü ve veritabanını açar, geçişler çalışır, sahipsiz dosyalar temizlenir, etkin dil profilden alınır ve arama servisi dizini eşitleyebilmesi için yeni kullanıcıdan haberdar edilir.
+1. **Açılış.** `AppState::open`, `profiles.db` dosyasını açar, yarım kalmış engram klasörlerini temizler ve arka plan iş parçacıklarını başlatır (arama servisi, yaşantı işçisi, Whisper'ı boşta kaldırma ve açık her profilin veritabanını 1,5 saniyede bir `PRAGMA data_version` ile denetleyen, başka bir süreç yazdığında o profilin hafıza dizinini uyandıran ve profil ekrandaysa arayüze `data://external` ile verilerini yeniden yüklemesini söyleyen bir gözcü).
+2. **Giriş.** Kullanıcının şifresi kasasını açar. Profil kilitliyse bir runtime açılır: `UserData` kullanıcının klasörünü ve veritabanını açar, geçişler çalışır, sahipsiz dosyalar temizlenir, profilin kendi dili, araç merkezi, OpenSearch kimliği ve yerel sunucusu kurulur. Profil zaten arka planda açıksa aynı runtime ekrana gelir; bu da şifre ister.
 3. **Çalışma.** Komutlar engelleyici işleri asenkron çalışma zamanında değil, Tauri'nin engelleyici iş havuzunda yürütür. Uzun işler ilerlemelerini olaylarla bildirir.
-4. **Çıkış veya kullanıcı değiştirme.** Süren sohbet turları, girişler, araç sunucuları ve yaşantı işçisi durdurulur, etkin kullanıcı temizlenir.
+4. **Profil değiştirme, kilitleme ve çıkış.** Profil değiştirmek yalnızca ekrandaki profili değiştirir; önceki profilin runtime'ı arka planda çalışmaya devam eder. Kilitlemek o profilin sohbet turlarını, sunucusunu, tetikleyicilerini, yaşantı, Engram ve DNA işlerini durdurur, runtime'ı kapatır ve kasa anahtarını bellekten siler. Uygulamadan çıkmak bütün profilleri kilitler; pencereyi kapatmak çıkmak değildir.
 
 ### Olaylar
 

@@ -10,7 +10,7 @@ flowchart LR
     end
     subgraph Core["Rust core (src-tauri)"]
         Commands["Tauri commands<br/>src/commands"]
-        State["AppState<br/>users, active profile, engines"]
+        State["AppState<br/>users, open profiles, engines"]
         DB[("SQLite<br/>profiles.db and blackshard.db")]
         Files[("Recordings, photos,<br/>voice and face files")]
     end
@@ -82,7 +82,7 @@ src/
 ```
 src-tauri/src/
 ├── lib.rs              Builder, plugin setup and the command registry
-├── state.rs            AppState: users, the active profile, engines and background workers
+├── state.rs            AppState: users, open profiles, the profile on screen, engines and background workers
 ├── commands/           Tauri commands grouped by feature, plus shared helpers
 ├── profiles.rs         The users registry (profiles.db)
 ├── vault.rs            Password-derived keys and encrypted secrets
@@ -116,10 +116,10 @@ src-tauri/src/
 
 ### Lifecycle
 
-1. **Launch.** `AppState::open` opens `profiles.db`, sweeps temporary engram folders and starts background threads (search service, experience worker, Whisper idle reaper, and a watcher that checks the signed-in user's database every 1.5 seconds with `PRAGMA data_version` and, when another process has written to it, tells the interface to reload its data with `data://external`).
-2. **Sign-in.** The user's password unlocks their vault. `UserData` opens the user's folder and database, migrations run, orphaned files are swept, the active language is set from the profile, and the search service is told about the new user so it can sync their index.
+1. **Launch.** `AppState::open` opens `profiles.db`, sweeps temporary engram folders and starts background threads (search service, experience worker, Whisper idle reaper, and a watcher that checks every open profile's database every 1.5 seconds with `PRAGMA data_version` and, when another process has written to it, wakes that profile's memory index and, if the profile is on screen, tells the interface to reload its data with `data://external`).
+2. **Sign-in.** The user's password unlocks their vault. If the profile is locked, a runtime opens: `UserData` opens the user's folder and database, migrations run, orphaned files are swept, and the profile gets its own language, tool hub, OpenSearch identity and local server. If the profile is already open in the background, the same runtime comes on screen; that also needs the password.
 3. **Work.** Commands run blocking work on Tauri's blocking pool, never on the async runtime. Long jobs report progress through events.
-4. **Sign-out or user switch.** Running chat turns, logins, tool servers and the experience worker are stopped, and the active user is cleared.
+4. **Switching, locking and quitting.** Switching profile only changes the profile on screen; the previous profile's runtime keeps running in the background. Locking stops that profile's chat turns, server, triggers and experience, Engram and DNA work, closes its runtime and wipes its vault key from memory. Quitting locks every profile; closing the window is not quitting.
 
 ### Events
 
