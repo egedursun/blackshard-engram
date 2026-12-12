@@ -399,7 +399,7 @@ async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, start: 
     let caller = Caller::Agent(helper.session.clone(), lane.clone());
     let prepared = async {
         let settings = crate::chat::load_settings(&data)?;
-        let persona = crate::commands::common::persona(&state)?;
+        let persona = crate::commands::common::persona_of(&state, &data.profile_id)?;
         let backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await?;
         let viewer = caller.viewer(&*data.conn()?)?;
         let prompt_text = crate::chat::render_prompt(&data, &persona, &settings, &viewer)?;
@@ -515,11 +515,11 @@ async fn deliver(app: AppHandle, data: Arc<UserData>, session: String, run_id: S
     let text = crate::t!("ai.agent.helpers_done", reports = body);
     let origin = json!({ "kind": "helpers", "runId": run_id, "titles": titles });
     if crate::alerts::unfocused(&app) {
-        let name = crate::commands::common::persona(&state).map(|p| p.name).unwrap_or_default();
+        let name = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
         crate::alerts::send(&app, crate::alerts::Kind::Helpers, &name, &crate::t!("core.subagents.finished", count = views.len()));
     }
     for _ in 0..20 {
-        match crate::commands::chat::send(&app, &state, session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
+        match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
             Ok(_) => return,
             Err(_) => tokio::time::sleep(Duration::from_secs(2)).await,
         }

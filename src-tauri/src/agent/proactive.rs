@@ -1,4 +1,3 @@
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use chrono::{Duration as Span, Local, Months, TimeZone, Timelike};
@@ -19,7 +18,14 @@ const LANE: &str = crate::agent::conversation::REACH_LANE;
 const PEOPLE: usize = 3;
 const PEOPLE_DAYS: i64 = 7;
 
-static RUNNING: AtomicBool = AtomicBool::new(false);
+fn running() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
+    static RUNNING: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
+    RUNNING.get_or_init(Default::default)
+}
+
+fn is_running(profile: &str) -> bool {
+    crate::state::lock(running()).contains(profile)
+}
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -140,7 +146,7 @@ pub fn store(data: &UserData, stored: &Stored) -> AppResult<()> {
 }
 
 pub fn view(data: &UserData) -> AppResult<View> {
-    Ok(View { stored: load(data)?, running: RUNNING.load(Ordering::SeqCst) })
+    Ok(View { stored: load(data)?, running: is_running(&data.profile_id) })
 }
 
 pub fn conversations(data: &UserData, offset: usize, limit: usize) -> AppResult<ReachPage> {
@@ -222,7 +228,7 @@ pub fn tick(app: &AppHandle, data: &Arc<UserData>, now: i64) {
         }
         Some(at) => at <= now,
     };
-    if !due || RUNNING.load(Ordering::SeqCst) {
+    if !due || is_running(&data.profile_id) {
         return;
     }
     stored.next_at = Some(next_slot(&stored.settings, after(&stored.settings, now)));
@@ -280,7 +286,7 @@ pub async fn reach(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     if let Ok(Some(updated)) = store::get_session(&*data.conn()?, &session) {
         let _ = app.emit(crate::chat::SESSION_EVENT, updated);
     }
-    let name = crate::commands::common::persona(&state).map(|p| p.name).unwrap_or_default();
+    let name = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
     let preview: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect();
     crate::alerts::send(app, crate::alerts::Kind::Proactive, &name, &preview);
     crate::agent::summary::after_turn(app, data, &session);
@@ -372,19 +378,19 @@ fn earlier(conn: &rusqlite::Connection, session: &str) -> String {
     }
 }
 
-struct Released;
+struct Released(String);
 
 impl Drop for Released {
     fn drop(&mut self) {
-        RUNNING.store(false, Ordering::SeqCst);
+        crate::state::lock(running()).remove(&self.0);
     }
 }
 
 pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
-    if RUNNING.swap(true, Ordering::SeqCst) {
+    if !crate::state::lock(running()).insert(data.profile_id.clone()) {
         return;
     }
-    let _released = Released;
+    let _released = Released(data.profile_id.clone());
     let _ = app.emit(CHANGED_EVENT, ());
     let now = crate::commands::now_ms();
     let mut reasons = Vec::new();
@@ -465,7 +471,7 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     }
     let recent = earlier(&*data.conn()?, &session);
     let settings = crate::chat::load_settings(data)?;
-    let persona = crate::commands::common::persona(&state)?;
+    let persona = crate::commands::common::persona_of(&state, &data.profile_id)?;
     let caller = Caller::Agent(session.clone(), LANE.into());
     let backend = crate::commands::chat::backend_for(&state, data, &settings, caller.clone()).await?;
     let viewer = caller.viewer(&*data.conn()?)?;

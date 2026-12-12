@@ -562,12 +562,14 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
     }
 }
 
+type FolderWatchers = HashMap<String, (PathBuf, notify::RecommendedWatcher)>;
+
 #[derive(Default)]
 pub struct Runner {
     pub watches: super::watch::Watches,
     started: AtomicBool,
     wake: tokio::sync::Notify,
-    watchers: Mutex<HashMap<String, (PathBuf, notify::RecommendedWatcher)>>,
+    watchers: Mutex<HashMap<String, FolderWatchers>>,
     pending: Mutex<HashMap<String, Vec<String>>>,
 }
 
@@ -576,10 +578,10 @@ impl Runner {
         self.wake.notify_one();
     }
 
-    pub fn reset(&self) {
-        self.watches.reset();
-        crate::state::lock(&self.watchers).clear();
-        crate::state::lock(&self.pending).clear();
+    pub fn reset(&self, profile: &str) {
+        self.watches.reset(profile);
+        crate::state::lock(&self.watchers).remove(profile);
+        crate::state::lock(&self.pending).retain(|key, _| !key.starts_with(&format!("{profile}/")));
     }
 
     pub fn start(&self, app: AppHandle) {
@@ -589,8 +591,8 @@ impl Runner {
         tauri::async_runtime::spawn(async move {
             loop {
                 if let Some(state) = app.try_state::<AppState>() {
-                    if let Ok(data) = state.active_data() {
-                        tick(&app, &state, &data).await;
+                    for runtime in state.open_runtimes() {
+                        crate::i18n::scope(runtime.lang(), tick(&app, &state, &runtime.data)).await;
                     }
                     let runner = &state.triggers;
                     tokio::select! {
@@ -613,7 +615,8 @@ impl Runner {
             .into_iter()
             .filter_map(|t| t.spec.get("folder").and_then(Value::as_str).map(|p| (t.id, PathBuf::from(p))))
             .collect();
-        let mut watchers = crate::state::lock(&self.watchers);
+        let mut all = crate::state::lock(&self.watchers);
+        let watchers = all.entry(data.profile_id.clone()).or_default();
         watchers.retain(|id, (path, _)| wanted.get(id) == Some(path));
         for (id, path) in wanted {
             if watchers.contains_key(&id) {
@@ -621,6 +624,8 @@ impl Runner {
             }
             let app = app.clone();
             let trigger = id.clone();
+            let profile = data.profile_id.clone();
+            let lang = crate::i18n::current();
             let roots = [path.clone(), crate::tools::computer::real_path(&path)];
             let handler = move |event: notify::Result<notify::Event>| {
                 let Ok(event) = event else { return };
@@ -642,9 +647,10 @@ impl Runner {
                     return;
                 }
                 let Some(state) = app.try_state::<AppState>() else { return };
+                let key = format!("{profile}/{trigger}");
                 let first = {
                     let mut pending = crate::state::lock(&state.triggers.pending);
-                    let list = pending.entry(trigger.clone()).or_default();
+                    let list = pending.entry(key.clone()).or_default();
                     let first = list.is_empty();
                     for p in paths {
                         if !list.contains(&p) {
@@ -656,14 +662,15 @@ impl Runner {
                 if first {
                     let app = app.clone();
                     let trigger = trigger.clone();
-                    tauri::async_runtime::spawn(async move {
+                    let profile = profile.clone();
+                    tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
                         tokio::time::sleep(SETTLE).await;
                         let Some(state) = app.try_state::<AppState>() else { return };
-                        let changed = crate::state::lock(&state.triggers.pending).remove(&trigger).unwrap_or_default();
-                        let Ok(data) = state.active_data() else { return };
+                        let changed = crate::state::lock(&state.triggers.pending).remove(&key).unwrap_or_default();
+                        let Some(runtime) = state.runtime(&profile) else { return };
                         let event = crate::t!("ai.triggers.folder_event", paths = changed.join("\n"));
-                        fire_when_free(&app, &data, &trigger, event, "folder").await;
-                    });
+                        fire_when_free(&app, &runtime.data, &trigger, event, "folder").await;
+                    }));
                 }
             };
             if let Ok(mut watcher) = notify::recommended_watcher(handler) {
@@ -753,7 +760,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
         let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "running", error: None, session: Some(&session), due_at }, now);
     }
     let _ = app.emit(CHANGED_EVENT, ());
-    let sent = crate::commands::chat::send(app, state, session, trigger.prompt.clone(), Vec::new(), None, Some(origin)).await;
+    let sent = crate::commands::chat::send_as(app, state, Arc::clone(data), session, trigger.prompt.clone(), Vec::new(), None, Some(origin)).await;
     if let Err(e) = sent {
         if let Ok(conn) = data.conn() {
             let _ = mark(&conn, &trigger.id, "error", Some(&e.to_string()));
@@ -781,21 +788,26 @@ pub async fn fire_when_free(app: &AppHandle, data: &Arc<UserData>, id: &str, eve
 
 pub async fn fire_webhook(app: &AppHandle, token: &str, body: String) -> AppResult<bool> {
     let Some(state) = app.try_state::<AppState>() else { return Ok(false) };
-    let data = state.active_data()?;
-    let Some(trigger) = by_token(&*data.conn()?, token)? else { return Ok(false) };
+    let found = state.open_runtimes().into_iter().find_map(|runtime| {
+        let trigger = runtime.data.conn().ok().and_then(|c| by_token(&c, token).ok().flatten())?;
+        Some((runtime, trigger))
+    });
+    let Some((runtime, trigger)) = found else { return Ok(false) };
+    let data = Arc::clone(&runtime.data);
+    let lang = runtime.lang();
     if !trigger.enabled {
         return Ok(false);
     }
-    let event = if body.trim().is_empty() {
+    let event = crate::i18n::within(lang, || if body.trim().is_empty() {
         crate::t!("ai.triggers.webhook_empty")
     } else {
         crate::t!("ai.triggers.webhook_event", body = crate::tools::pages::first_page(&body, crate::tools::pages::PAGE_TOKENS, &crate::tools::pages::dir(&data)))
-    };
+    });
     let app = app.clone();
-    tauri::async_runtime::spawn(async move {
+    tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
         let Some(state) = app.try_state::<AppState>() else { return };
         fire(&app, &state, &data, &trigger.id, Some(event), "webhook", None).await;
-    });
+    }));
     Ok(true)
 }
 

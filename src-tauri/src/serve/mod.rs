@@ -437,7 +437,7 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
     if settings.provider != Provider::Api {
         return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
     }
-    let persona = crate::commands::common::persona(&state).map_err(|e| unavailable(e.to_string()))?;
+    let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(|e| unavailable(e.to_string()))?;
     let (speaker, mut keep) = match parsed.user.clone() {
         Some(user) => (crate::agent::SpeakerCell::new(Some(user), true), None),
         None => {

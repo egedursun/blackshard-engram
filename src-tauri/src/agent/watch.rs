@@ -49,20 +49,25 @@ fn event_text(lines: &[String], pages: &std::path::Path) -> String {
     crate::t!("ai.triggers.watch_event", lines = body)
 }
 
+type ProfileWatches = HashMap<String, (Value, CancellationToken)>;
+
 #[derive(Default)]
 pub struct Watches {
-    running: Mutex<HashMap<String, (Value, CancellationToken)>>,
+    running: Mutex<HashMap<String, ProfileWatches>>,
 }
 
 impl Watches {
-    pub fn reset(&self) {
-        for (_, (_, token)) in crate::state::lock(&self.running).drain() {
-            token.cancel();
+    pub fn reset(&self, profile: &str) {
+        if let Some(watches) = crate::state::lock(&self.running).remove(profile) {
+            for (_, (_, token)) in watches {
+                token.cancel();
+            }
         }
     }
 
     pub fn sync(&self, app: &AppHandle, data: &Arc<UserData>, wanted: HashMap<String, Value>) {
-        let mut running = crate::state::lock(&self.running);
+        let mut all = crate::state::lock(&self.running);
+        let running = all.entry(data.profile_id.clone()).or_default();
         running.retain(|id, (spec, token)| {
             let keep = wanted.get(id) == Some(spec);
             if !keep {
@@ -76,15 +81,17 @@ impl Watches {
             }
             let token = CancellationToken::new();
             running.insert(id.clone(), (spec.clone(), token.clone()));
-            let (app, data) = (app.clone(), Arc::clone(data));
-            tauri::async_runtime::spawn(async move {
+            let (app, data, lang) = (app.clone(), Arc::clone(data), crate::i18n::current());
+            tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
                 run(app, data, id, spec, token).await;
-            });
+            }));
         }
     }
 
-    fn finished(&self, id: &str) {
-        crate::state::lock(&self.running).remove(id);
+    fn finished(&self, profile: &str, id: &str) {
+        if let Some(watches) = crate::state::lock(&self.running).get_mut(profile) {
+            watches.remove(id);
+        }
     }
 }
 
@@ -127,7 +134,7 @@ async fn run(app: AppHandle, data: Arc<UserData>, id: String, spec: Value, token
     };
     flusher.abort();
     if let Some(state) = app.try_state::<AppState>() {
-        state.triggers.watches.finished(&id);
+        state.triggers.watches.finished(&data.profile_id, &id);
     }
     let Some(note) = ended else { return };
     let rest = crate::state::lock(&pending).take();

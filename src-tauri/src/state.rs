@@ -138,6 +138,12 @@ impl Inner {
         read(&self.runtimes).get(profile_id).map(Arc::clone)
     }
 
+    pub fn open_runtimes(&self) -> Vec<Arc<Runtime>> {
+        let mut open: Vec<Arc<Runtime>> = read(&self.runtimes).values().map(Arc::clone).collect();
+        open.sort_by(|a, b| a.data.profile_id.cmp(&b.data.profile_id));
+        open
+    }
+
     pub fn tools_for(&self, profile_id: &str) -> AppResult<crate::tools::Hub> {
         self.runtime(profile_id).map(|r| r.tools.clone()).ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))
     }
@@ -335,6 +341,7 @@ impl Inner {
         if let Some(runtime) = write(&self.runtimes).remove(profile_id) {
             runtime.tools.reset();
         }
+        self.triggers.reset(profile_id);
         self.search.close_profile(profile_id);
     }
 
@@ -355,7 +362,6 @@ impl Inner {
         self.chat.stop_all();
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
-        self.triggers.reset();
         self.experiences.stop();
         *lock(&self.media_pick) = None;
         *lock(&self.vcard_import) = None;

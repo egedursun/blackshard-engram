@@ -332,6 +332,12 @@ pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: S
 }
 
 pub(crate) async fn send(app: &AppHandle, state: &AppState, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>) -> AppResult<ChatSendResult> {
+    let tenant = state.active_data()?;
+    send_as(app, state, tenant, session_id, text, attachments, artifact, origin).await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn send_as(app: &AppHandle, state: &AppState, tenant: Arc<UserData>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>) -> AppResult<ChatSendResult> {
     let app = app.clone();
     valid_session(&session_id)?;
     let text = text.trim().to_string();
@@ -342,8 +348,7 @@ pub(crate) async fn send(app: &AppHandle, state: &AppState, session_id: String, 
         return Err(AppError::Validation(crate::t!("core.commands.chat.too_many_attachments")));
     }
     let guard = state.chat.begin(&session_id)?;
-    let tenant = state.active_data()?;
-    let persona = persona(state)?;
+    let persona = crate::commands::common::persona_of(state, &tenant.profile_id)?;
     let settings = load_settings(&tenant).await?;
     let backend = backend_for(state, &tenant, &settings, crate::agent::Caller::Chat(session_id.clone())).await?;
     let provider = backend.provider();

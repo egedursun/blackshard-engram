@@ -390,7 +390,7 @@ struct Helper {
 }
 
 async fn helper(state: &AppState, data: &Arc<UserData>, session: &str) -> Option<(Helper, String)> {
-    let persona = crate::commands::common::persona(state).ok()?;
+    let persona = crate::commands::common::persona_of(state, &data.profile_id).ok()?;
     let settings = crate::chat::load_settings(data).ok()?;
     let backend = crate::commands::chat::helper_backend(state, data, &settings).await.ok()?;
     let conn = data.conn().ok()?;

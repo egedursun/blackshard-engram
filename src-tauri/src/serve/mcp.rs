@@ -301,7 +301,7 @@ impl PersonaServer {
         if data.profile_id != self.owner {
             return Err(internal(crate::t!("core.serve.mcp_signed_out")));
         }
-        let persona = crate::commands::common::persona(&state).map_err(internal)?;
+        let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(internal)?;
         let settings = crate::chat::load_settings(&data).map_err(internal)?;
         let mode = {
             let conn = data.conn().map_err(internal)?;
