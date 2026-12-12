@@ -100,6 +100,7 @@ pub fn run() {
             commands::account::delete_profile,
             commands::account::active_profile,
             commands::account::profile_runtimes,
+            commands::account::lock_profile,
             commands::account::update_birth_date,
             commands::account::update_gender,
             commands::speech::model_status,
@@ -389,6 +390,7 @@ pub fn run() {
                     state.image_engine.shutdown();
                     state.music_engine.shutdown();
                     state.perception_engine.shutdown();
+                    state.lock_all();
                     state.engrave.stop_all();
                     state.serve.stop();
                     state.chat.stop_all();

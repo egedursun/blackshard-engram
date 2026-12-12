@@ -283,9 +283,7 @@ impl Inner {
                 .ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))?
         };
         if profile.password_change_required {
-            if self.active_profile_id()?.is_some() {
-                self.sign_out()?;
-            }
+            self.sign_out()?;
             *lock(&self.pending) = Some(profile_id.to_string());
             return Ok(profile);
         }
@@ -296,10 +294,8 @@ impl Inner {
             crate::i18n::set(crate::i18n::parse_or_default(&profile.language));
             return Ok(profile);
         }
-        let _gate = self.try_transcribe_lock(|| crate::t!("core.state.busy_switch"))?;
-
-        if let Some(previous) = slot.take() {
-            self.close_runtime(&previous.profile_id);
+        if slot.take().is_some() {
+            self.leave_screen();
         }
         let runtime = match self.runtime(profile_id) {
             Some(open) => open,
@@ -371,22 +367,47 @@ impl Inner {
 
     pub fn sign_out(&self) -> AppResult<()> {
         *lock(&self.pending) = None;
-        let _gate = self.try_transcribe_lock(|| crate::t!("core.state.busy_sign_out"))?;
         let mut slot = write(&self.active);
-        if let Some(previous) = slot.take() {
-            self.close_runtime(&previous.profile_id);
+        if slot.take().is_some() {
+            self.leave_screen();
         }
         self.search.set_active(None);
         Ok(())
     }
 
-    fn release_profile_work(&self, profile_id: &str) {
-        self.serve.stop_profile(profile_id);
-        self.chat.stop_profile(profile_id);
+    pub fn lock_profile(&self) -> AppResult<()> {
+        *lock(&self.pending) = None;
+        let _gate = self.try_transcribe_lock(|| crate::t!("core.state.busy_lock"))?;
+        let mut slot = write(&self.active);
+        let Some(current) = slot.take() else { return Ok(()) };
+        self.leave_screen();
+        self.close_runtime(&current.profile_id);
+        self.search.set_active(None);
+        Ok(())
+    }
+
+    pub fn lock_all(&self) {
+        *lock(&self.pending) = None;
+        let mut slot = write(&self.active);
+        if slot.take().is_some() {
+            self.leave_screen();
+        }
+        for runtime in self.open_runtimes() {
+            self.close_runtime(&runtime.data.profile_id);
+        }
+        self.search.set_active(None);
+    }
+
+    fn leave_screen(&self) {
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
         *lock(&self.media_pick) = None;
         *lock(&self.vcard_import) = None;
+    }
+
+    fn release_profile_work(&self, profile_id: &str) {
+        self.serve.stop_profile(profile_id);
+        self.chat.stop_profile(profile_id);
         let chat = Arc::clone(&self.chat);
         let profile = profile_id.to_string();
         tauri::async_runtime::spawn(async move { chat.gateway.stop_profile(&profile).await });
@@ -602,7 +623,7 @@ mod tests {
         for i in 0..5 {
             assert!(state.delete_profile(&ali.id, "hatali-sifre", 40 + i).is_err());
         }
-        let locked = state.delete_profile(&ali.id, "gizli-sifre-1", 50).unwrap_err().to_string();
+        let locked = crate::i18n::within(crate::i18n::Lang::Tr, || state.delete_profile(&ali.id, "gizli-sifre-1", 50).unwrap_err().to_string());
         assert!(locked.contains("Çok fazla hatalı deneme"), "{locked}");
         state.delete_profile(&ali.id, "gizli-sifre-1", 50 + 31_000).unwrap();
         assert!(state.active_profile_id().unwrap().is_none());
@@ -611,34 +632,43 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_runtime_leaves_no_copy_of_the_profile_or_its_key_in_memory() {
+    fn profiles_keep_running_in_the_background_until_they_are_locked_and_then_leave_no_key_in_memory() {
         let dir = std::env::temp_dir().join(format!("blackshard-runtime-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let state = AppState::open(dir.clone()).unwrap();
         let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
-        let ayse = state.create_profile("Ayşe", "1995-05-05", crate::profiles::Gender::Female, "ayşenin-şifresi", crate::i18n::Lang::En, 2).unwrap();
+        let ayse = state.create_profile("Ayşe", "1995-05-05", crate::profiles::Gender::Female, "ayşenin-şifresi", crate::i18n::Lang::Tr, 2).unwrap();
 
         state.sign_in(&ali.id, "gizli-sifre-1", 10).unwrap();
         let runtime = state.runtime(&ali.id).expect("signing in opens the profile's runtime");
         assert_eq!((runtime.data.profile_id.as_str(), runtime.lang()), (ali.id.as_str(), crate::i18n::Lang::Tr));
-        state.set_profile_language(crate::i18n::Lang::En).unwrap();
-        assert_eq!(runtime.lang(), crate::i18n::Lang::En, "the runtime follows the profile's language");
+        runtime.set_lang(crate::i18n::Lang::En);
+        assert_eq!(runtime.lang(), crate::i18n::Lang::En, "the runtime keeps the profile's own language");
+        runtime.set_lang(crate::i18n::Lang::Tr);
         let ali_data = Arc::downgrade(&runtime.data);
         drop(runtime);
 
+        assert!(state.sign_in(&ayse.id, "yanlis-sifre", 15).is_err(), "switching to another profile needs its password");
         state.sign_in(&ayse.id, "ayşenin-şifresi", 20).unwrap();
-        assert!(state.runtime(&ali.id).is_none() && ali_data.upgrade().is_none(), "switching still closes the previous profile until its work runs on its own");
-        assert!(state.runtime(&ayse.id).is_some());
-        let ayse_data = Arc::downgrade(&state.runtime(&ayse.id).unwrap().data);
-
+        assert!(state.runtime(&ali.id).is_some() && ali_data.upgrade().is_some(), "switching leaves the previous profile running");
+        assert_eq!(state.active_profile_id().unwrap().as_deref(), Some(ayse.id.as_str()));
         state.note_unseen(&ali.id);
         state.note_unseen(&ali.id);
         assert_eq!((state.unseen(&ali.id), state.unseen(&ayse.id)), (2, 0), "notifications of a profile that is not on screen are counted for it");
+
         state.sign_out().unwrap();
-        assert!(state.runtime(&ayse.id).is_none() && ayse_data.upgrade().is_none(), "nothing keeps the profile's data, and so its key, after it closes");
+        assert!(state.runtime(&ayse.id).is_some() && state.active_profile_id().unwrap().is_none(), "leaving the screen keeps the profile running");
+        assert!(state.sign_in(&ali.id, "yanlis-sifre", 25).is_err(), "a profile running in the background still needs its password on screen");
         state.sign_in(&ali.id, "gizli-sifre-1", 30).unwrap();
+        assert!(ali_data.upgrade().is_some(), "coming back uses the same runtime");
         assert_eq!(state.unseen(&ali.id), 0, "entering the profile clears its count");
-        state.sign_out().unwrap();
+
+        state.lock_profile().unwrap();
+        assert!(state.runtime(&ali.id).is_none() && ali_data.upgrade().is_none(), "locking leaves no copy of the profile's data, and so of its key");
+        assert!(state.runtime(&ayse.id).is_some() && state.active_profile_id().unwrap().is_none(), "and touches no other profile");
+        let ayse_data = Arc::downgrade(&state.runtime(&ayse.id).unwrap().data);
+        state.lock_all();
+        assert!(state.open_runtimes().is_empty() && ayse_data.upgrade().is_none(), "quitting locks every profile");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

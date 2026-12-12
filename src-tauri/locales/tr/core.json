@@ -515,10 +515,9 @@
     "credentials_missing": "Kullanıcının şifre bilgisi eksik.",
     "same_password": "Yeni şifre mevcut şifreden farklı olmalı.",
     "temp_password": "Bu şifre geçici şifredir; kendine ait başka bir şifre seç.",
-    "busy_switch": "Metne dönüştürme sürerken kullanıcı değiştirilemez; bitmesini bekle.",
-    "busy_sign_out": "Metne dönüştürme sürerken oturum kapatılamaz; bitmesini bekle.",
     "busy_delete": "Metne dönüştürme sürerken kullanıcı silinemez; bitmesini bekle.",
-    "model_missing": "Ses tanıma modeli henüz indirilmedi. Genel sayfasından indirebilirsin."
+    "model_missing": "Ses tanıma modeli henüz indirilmedi. Genel sayfasından indirebilirsin.",
+    "busy_lock": "Metne dönüştürme sürerken profil kilitlenemez; bitmesini bekle."
   },
   "tools": {
     "web_search_pending": "İnternet araması, hafıza altyapısı kurulup güncellendiğinde hazır olur. Sayfa okuma şimdiden çalışıyor.",

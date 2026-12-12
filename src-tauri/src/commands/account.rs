@@ -131,6 +131,12 @@ pub async fn sign_out(state: State<'_, AppState>) -> AppResult<()> {
 }
 
 #[tauri::command]
+pub async fn lock_profile(state: State<'_, AppState>) -> AppResult<()> {
+    let state = state.inner().clone();
+    blocking(move || state.lock_profile()).await
+}
+
+#[tauri::command]
 pub async fn delete_profile(state: State<'_, AppState>, profile_id: String, password: String) -> AppResult<()> {
     let password = Zeroizing::new(password);
     validate_profile_id(&profile_id)?;

@@ -515,10 +515,9 @@
     "credentials_missing": "This user's password data is missing.",
     "same_password": "Your new password must be different from your current one.",
     "temp_password": "This is a temporary password. Choose a password of your own.",
-    "busy_switch": "You can't switch users while a transcription is running. Wait for it to finish.",
-    "busy_sign_out": "You can't sign out while a transcription is running. Wait for it to finish.",
     "busy_delete": "You can't delete a user while a transcription is running. Wait for it to finish.",
-    "model_missing": "The speech recognition model hasn't been downloaded yet. You can download it from the Overview page."
+    "model_missing": "The speech recognition model hasn't been downloaded yet. You can download it from the Overview page.",
+    "busy_lock": "You can't lock the profile while a transcription is running. Wait for it to finish."
   },
   "tools": {
     "web_search_pending": "Web search becomes available once the memory engine is installed and up to date. Reading pages already works.",
