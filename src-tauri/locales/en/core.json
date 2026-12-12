@@ -1090,6 +1090,7 @@
     "closed_no_tray": "You closed the window, but open profiles keep running. To open it again, start BlackShard again; to quit completely, use the Quit button on the Account page.",
     "quit_title": "Quit BlackShard?",
     "quit_body": "Open profiles: {count}. Quitting locks all of them; their local servers, triggers and background work stop. Opening each one again needs its password.",
-    "quit_action": "Lock and quit"
+    "quit_action": "Lock and quit",
+    "quit_app": "Quit BlackShard"
   }
 }

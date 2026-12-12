@@ -8,6 +8,8 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use crate::state::AppState;
 
 const ID: &str = "main";
+#[cfg(target_os = "macos")]
+const APP_QUIT: &str = "app-quit";
 const CLOSE_NOTE: &str = ".close-note-shown";
 
 static TRAY: AtomicBool = AtomicBool::new(false);
@@ -43,11 +45,38 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) {
         builder.build(app)
     });
     TRAY.store(built.is_ok(), Ordering::SeqCst);
+    #[cfg(target_os = "macos")]
+    let _ = install_app_menu(app);
+}
+
+#[cfg(target_os = "macos")]
+fn install_app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    use tauri::menu::MenuItemKind;
+    let menu = Menu::default(app)?;
+    if let Some(MenuItemKind::Submenu(first)) = menu.items()?.into_iter().next() {
+        if let Some(last @ MenuItemKind::Predefined(_)) = first.items()?.pop() {
+            first.remove(&last)?;
+        }
+        first.append(&MenuItem::with_id(app, APP_QUIT, crate::t!("core.tray.quit_app"), true, Some("CmdOrCtrl+Q"))?)?;
+    }
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| {
+        if event.id().as_ref() == APP_QUIT {
+            request_quit(app);
+        }
+    });
+    Ok(())
 }
 
 pub fn relabel<R: Runtime>(app: &AppHandle<R>) {
     if let (Some(tray), Ok(menu)) = (app.tray_by_id(ID), menu(app)) {
         let _ = tray.set_menu(Some(menu));
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(tauri::menu::MenuItemKind::Submenu(first)) = app.menu().and_then(|m| m.items().ok()).and_then(|items| items.into_iter().next()) {
+        if let Some(tauri::menu::MenuItemKind::MenuItem(quit)) = first.get(APP_QUIT) {
+            let _ = quit.set_text(crate::t!("core.tray.quit_app"));
+        }
     }
 }
 

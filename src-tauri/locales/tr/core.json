@@ -1090,6 +1090,7 @@
     "closed_no_tray": "Pencereyi kapattın ama açık profiller çalışmaya devam ediyor. Tekrar açmak için BlackShard'ı yeniden başlat; tamamen kapatmak için Hesap sayfasındaki Çık düğmesini kullan.",
     "quit_title": "BlackShard kapatılsın mı?",
     "quit_body": "Açık profil sayısı: {count}. Çıkınca hepsi kilitlenir; yerel sunucuları, tetikleyicileri ve arka plan işleri durur. Tekrar açmak için her profilin şifresi gerekir.",
-    "quit_action": "Kilitle ve çık"
+    "quit_action": "Kilitle ve çık",
+    "quit_app": "BlackShard'dan Çık"
   }
 }
