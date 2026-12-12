@@ -153,7 +153,15 @@ impl Inner {
     }
 
     pub fn note_unseen(&self, profile_id: &str) {
-        *lock(&self.unseen).entry(profile_id.to_string()).or_default() += 1;
+        let count = {
+            let mut unseen = lock(&self.unseen);
+            let count = unseen.entry(profile_id.to_string()).or_default();
+            *count += 1;
+            *count
+        };
+        if cfg!(debug_assertions) {
+            eprintln!("unseen notifications of {profile_id}: {count}");
+        }
         if let Some(app) = self.search.app() {
             use tauri::Emitter;
             let _ = app.emit(PROFILES_EVENT, ());

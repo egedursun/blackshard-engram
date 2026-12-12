@@ -105,14 +105,54 @@ pub fn dev_sign_in(app: AppHandle) {
             worker.sign_in(&profile.id, &password, now_ms())
         })
         .await;
-        match signed {
-            Ok(profile) => {
-                after_sign_in(&app, &state).await;
-                let _ = app.emit(SIGNED_IN_EVENT, profile);
+        let profile = match signed {
+            Ok(profile) => profile,
+            Err(e) => {
+                eprintln!("dev sign-in failed: {e}");
+                return;
             }
-            Err(e) => eprintln!("dev sign-in failed: {e}"),
-        }
+        };
+        after_sign_in(&app, &state).await;
+        let shown = match value.get("also") {
+            Some(also) => dev_sign_in_also(&app, &state, also).await.unwrap_or_else(|e| {
+                eprintln!("dev sign-in of the second profile failed: {e}");
+                profile
+            }),
+            None => profile,
+        };
+        let _ = app.emit(SIGNED_IN_EVENT, shown);
     });
+}
+
+#[cfg(debug_assertions)]
+async fn dev_sign_in_also(app: &AppHandle, state: &AppState, also: &serde_json::Value) -> AppResult<Profile> {
+    let field = |k: &str| also.get(k).and_then(serde_json::Value::as_str).map(str::to_string);
+    let flag = |k: &str| also.get(k).and_then(serde_json::Value::as_bool).unwrap_or(false);
+    let (Some(name), Some(password)) = (field("profile"), field("password")) else { return Err(AppError::Validation(crate::t!("core.profile.select_user"))) };
+    let password = Zeroizing::new(password);
+    let worker = state.clone();
+    let create = flag("create");
+    let profile = blocking(move || {
+        let found = worker.list_profiles()?.into_iter().find(|p| p.display_name.eq_ignore_ascii_case(&name));
+        let profile = match found {
+            Some(profile) => profile,
+            None if create => worker.create_profile(&name, "1990-01-01", profiles::Gender::Other, &password, i18n::Lang::Tr, now_ms())?,
+            None => return Err(AppError::Validation(crate::t!("core.profile.select_user"))),
+        };
+        worker.sign_in(&profile.id, &password, now_ms())
+    })
+    .await?;
+    if flag("serve") {
+        let data = state.active_data()?;
+        let saved = crate::serve::store::config_saved(&*data.conn()?)?;
+        if !saved {
+            let config = crate::serve::Config { enabled: true, ..state.serve.config_for(state, &data)? };
+            crate::serve::store::save_config(&*data.conn()?, config)?;
+        }
+    }
+    after_sign_in(app, state).await;
+    eprintln!("dev sign-in: {} on screen, {} open", profile.id, state.open_runtimes().len());
+    Ok(profile)
 }
 
 #[tauri::command]
