@@ -138,6 +138,19 @@ pub async fn delete_profile(state: State<'_, AppState>, profile_id: String, pass
     blocking(move || state.delete_profile(&profile_id, &password, now_ms())).await
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileRuntime {
+    pub id: String,
+    pub open: bool,
+    pub unseen: u32,
+}
+
+#[tauri::command]
+pub async fn profile_runtimes(state: State<'_, AppState>) -> AppResult<Vec<ProfileRuntime>> {
+    Ok(state.list_profiles()?.into_iter().map(|p| ProfileRuntime { open: state.runtime(&p.id).is_some(), unseen: state.unseen(&p.id), id: p.id }).collect())
+}
+
 #[tauri::command]
 pub async fn active_profile(state: State<'_, AppState>) -> AppResult<Option<Profile>> {
     match state.active_profile_id()? {

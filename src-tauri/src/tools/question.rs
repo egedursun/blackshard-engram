@@ -83,6 +83,7 @@ impl Answer {
 #[derive(Default)]
 pub struct Questions {
     pending: Mutex<HashMap<String, (Question, oneshot::Sender<Answer>)>>,
+    owner: Mutex<String>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -90,13 +91,21 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Questions {
+    pub fn set_owner(&self, profile: &str) {
+        *lock(&self.owner) = profile.to_string();
+    }
+
     pub async fn ask<R: Runtime>(&self, app: &AppHandle<R>, question: Question, cancel: CancellationToken) -> Option<Answer> {
         let (tx, rx) = oneshot::channel();
         let id = question.id.clone();
         lock(&self.pending).insert(id.clone(), (question.clone(), tx));
-        let _ = app.emit(EVENT, &question);
-        if crate::alerts::unfocused(app) {
-            crate::alerts::send(app, crate::alerts::Kind::Waiting, "BlackShard", &crate::t!("core.questions.waiting"));
+        let owner = lock(&self.owner).clone();
+        let on_screen = owner.is_empty() || crate::alerts::shown(app, &owner);
+        if on_screen {
+            let _ = app.emit(EVENT, &question);
+        }
+        if !on_screen || crate::alerts::unfocused(app) {
+            crate::alerts::send(app, &owner, crate::alerts::Kind::Waiting, "BlackShard", &crate::t!("core.questions.waiting"));
         }
         let answer = tokio::select! {
             a = rx => a.ok(),

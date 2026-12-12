@@ -99,6 +99,7 @@ pub fn run() {
             commands::account::sign_out,
             commands::account::delete_profile,
             commands::account::active_profile,
+            commands::account::profile_runtimes,
             commands::account::update_birth_date,
             commands::account::update_gender,
             commands::speech::model_status,

@@ -63,6 +63,7 @@ pub struct Asking<'a> {
 #[derive(Default)]
 pub struct Approvals {
     pending: Mutex<HashMap<String, (Request, oneshot::Sender<Choice>)>>,
+    owner: Mutex<String>,
     grants: Mutex<HashSet<(String, Scope, String)>>,
 }
 
@@ -71,6 +72,10 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Approvals {
+    pub fn set_owner(&self, profile: &str) {
+        *lock(&self.owner) = profile.to_string();
+    }
+
     #[cfg(test)]
     pub fn granted(&self, session: &str, scope: Scope) -> bool {
         self.granted_for(session, scope, "")
@@ -91,9 +96,13 @@ impl Approvals {
         let request = Request { id: crate::chat::store::new_id(), session_id: session.to_string(), scope, tool: tool.to_string(), detail: detail.to_string(), cwd, agent, suggestion, created_at: crate::commands::now_ms(), status: "pending" };
         let id = request.id.clone();
         lock(&self.pending).insert(id.clone(), (request.clone(), tx));
-        let _ = app.emit(EVENT, &request);
-        if remote || crate::alerts::unfocused(app) {
-            crate::alerts::send(app, crate::alerts::Kind::Waiting, "BlackShard", &crate::t!("core.approvals.waiting"));
+        let owner = lock(&self.owner).clone();
+        let on_screen = owner.is_empty() || crate::alerts::shown(app, &owner);
+        if on_screen {
+            let _ = app.emit(EVENT, &request);
+        }
+        if remote || !on_screen || crate::alerts::unfocused(app) {
+            crate::alerts::send(app, &owner, crate::alerts::Kind::Waiting, "BlackShard", &crate::t!("core.approvals.waiting"));
         }
         let cancel = cancel.unwrap_or_default();
         let choice = tokio::select! {

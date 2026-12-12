@@ -201,6 +201,8 @@ impl Hub {
         if let Ok(mut slot) = hub.0.data.write() {
             *slot = Some(Arc::clone(data));
         }
+        hub.0.approvals.set_owner(&data.profile_id);
+        hub.0.questions.set_owner(&data.profile_id);
         hub
     }
 

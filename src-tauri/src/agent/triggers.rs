@@ -742,7 +742,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
             let _ = mark(&conn, &trigger.id, "skipped", Some(&busy));
             let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "skipped", error: Some(&busy), session: Some(&session), due_at }, now);
         }
-        notify(app, &trigger.name, &crate::t!("core.triggers.skipped_note", detail = busy));
+        notify(app, data, &trigger.name, &crate::t!("core.triggers.skipped_note", detail = busy));
         let _ = app.emit(CHANGED_EVENT, ());
         return;
     }
@@ -766,7 +766,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
             let _ = mark(&conn, &trigger.id, "error", Some(&e.to_string()));
             let _ = finish_run(&conn, &trigger.id, "error", Some(&e.to_string()), crate::commands::now_ms());
         }
-        notify(app, &trigger.name, &crate::t!("core.triggers.failed", detail = e));
+        notify(app, data, &trigger.name, &crate::t!("core.triggers.failed", detail = e));
         let _ = app.emit(CHANGED_EVENT, ());
     }
 }
@@ -808,8 +808,8 @@ pub async fn fire_webhook(app: &AppHandle, profile: &str, token: &str, body: Str
     Ok(true)
 }
 
-fn notify(app: &AppHandle, title: &str, body: &str) {
-    crate::alerts::send(app, crate::alerts::Kind::Triggers, title, body);
+fn notify(app: &AppHandle, data: &UserData, title: &str, body: &str) {
+    crate::alerts::send(app, &data.profile_id, crate::alerts::Kind::Triggers, title, body);
 }
 
 pub fn after_turn(app: &AppHandle, data: &UserData, session: &str, status: &str, reply: &str) {
@@ -835,7 +835,7 @@ pub fn after_turn(app: &AppHandle, data: &UserData, session: &str, status: &str,
     drop(conn);
     let preview: String = reply.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect();
     if outcome == "error" || !preview.is_empty() {
-        notify(app, &trigger.name, if outcome == "done" { &preview } else { error.as_deref().unwrap_or("") });
+        notify(app, data, &trigger.name, if outcome == "done" { &preview } else { error.as_deref().unwrap_or("") });
     }
     let _ = app.emit(CHANGED_EVENT, ());
 }

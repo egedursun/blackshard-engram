@@ -288,7 +288,7 @@ pub async fn reach(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     }
     let name = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
     let preview: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect();
-    crate::alerts::send(app, crate::alerts::Kind::Proactive, &name, &preview);
+    crate::alerts::send(app, &data.profile_id, crate::alerts::Kind::Proactive, &name, &preview);
     crate::agent::summary::after_turn(app, data, &session);
     Ok(title)
 }
@@ -553,7 +553,7 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
         let _ = app.emit(crate::chat::SESSION_EVENT, updated);
     }
     let preview: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect();
-    crate::alerts::send(app, crate::alerts::Kind::Proactive, &persona.name, &preview);
+    crate::alerts::send(app, &data.profile_id, crate::alerts::Kind::Proactive, &persona.name, &preview);
     crate::agent::summary::after_turn(app, data, &session);
     Ok(Some(text))
 }

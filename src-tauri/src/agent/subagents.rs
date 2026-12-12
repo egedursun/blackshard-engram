@@ -516,7 +516,7 @@ async fn deliver(app: AppHandle, data: Arc<UserData>, session: String, run_id: S
     let origin = json!({ "kind": "helpers", "runId": run_id, "titles": titles });
     if crate::alerts::unfocused(&app) {
         let name = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
-        crate::alerts::send(&app, crate::alerts::Kind::Helpers, &name, &crate::t!("core.subagents.finished", count = views.len()));
+        crate::alerts::send(&app, &data.profile_id, crate::alerts::Kind::Helpers, &name, &crate::t!("core.subagents.finished", count = views.len()));
     }
     for _ in 0..20 {
         match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {

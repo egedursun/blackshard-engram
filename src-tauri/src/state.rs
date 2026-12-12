@@ -42,6 +42,7 @@ pub struct Inner {
     pub models_dir: PathBuf,
     pub active: RwLock<Option<Arc<UserData>>>,
     runtimes: RwLock<HashMap<String, Arc<Runtime>>>,
+    unseen: Mutex<HashMap<String, u32>>,
     pub whisper: Mutex<Option<Arc<WhisperContext>>>,
     pub whisper_used: Mutex<std::time::Instant>,
     pub transcribe_gate: Mutex<()>,
@@ -93,6 +94,8 @@ impl Deref for AppState {
         &self.inner
     }
 }
+
+pub const PROFILES_EVENT: &str = "profiles://changed";
 
 pub fn lang_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>, profile_id: &str) -> crate::i18n::Lang {
     use tauri::Manager;
@@ -147,6 +150,18 @@ impl Inner {
         let mut open: Vec<Arc<Runtime>> = read(&self.runtimes).values().map(Arc::clone).collect();
         open.sort_by(|a, b| a.data.profile_id.cmp(&b.data.profile_id));
         open
+    }
+
+    pub fn note_unseen(&self, profile_id: &str) {
+        *lock(&self.unseen).entry(profile_id.to_string()).or_default() += 1;
+        if let Some(app) = self.search.app() {
+            use tauri::Emitter;
+            let _ = app.emit(PROFILES_EVENT, ());
+        }
+    }
+
+    pub fn unseen(&self, profile_id: &str) -> u32 {
+        lock(&self.unseen).get(profile_id).copied().unwrap_or(0)
     }
 
     pub fn tools_for(&self, profile_id: &str) -> AppResult<crate::tools::Hub> {
@@ -291,6 +306,7 @@ impl Inner {
             None => self.open_runtime(&profile, vault, now_ms)?,
         };
         crate::i18n::set(runtime.lang());
+        lock(&self.unseen).remove(profile_id);
         *slot = Some(Arc::clone(&runtime.data));
         if let Some(app) = self.search.app() {
             crate::dna::store::kick(app, Arc::clone(&runtime.data));
@@ -458,6 +474,7 @@ impl AppState {
                 models_dir,
                 active: RwLock::new(None),
                 runtimes: RwLock::new(HashMap::new()),
+                unseen: Mutex::new(HashMap::new()),
                 whisper: Mutex::new(None),
                 whisper_used: Mutex::new(std::time::Instant::now()),
                 transcribe_gate: Mutex::new(()),
@@ -614,8 +631,14 @@ mod tests {
         assert!(state.runtime(&ayse.id).is_some());
         let ayse_data = Arc::downgrade(&state.runtime(&ayse.id).unwrap().data);
 
+        state.note_unseen(&ali.id);
+        state.note_unseen(&ali.id);
+        assert_eq!((state.unseen(&ali.id), state.unseen(&ayse.id)), (2, 0), "notifications of a profile that is not on screen are counted for it");
         state.sign_out().unwrap();
         assert!(state.runtime(&ayse.id).is_none() && ayse_data.upgrade().is_none(), "nothing keeps the profile's data, and so its key, after it closes");
+        state.sign_in(&ali.id, "gizli-sifre-1", 30).unwrap();
+        assert_eq!(state.unseen(&ali.id), 0, "entering the profile clears its count");
+        state.sign_out().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 

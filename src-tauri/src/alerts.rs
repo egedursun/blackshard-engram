@@ -52,9 +52,19 @@ pub fn save(data: &UserData, settings: &Settings) -> AppResult<Settings> {
     Ok(settings.clone())
 }
 
-pub fn send<R: Runtime>(app: &AppHandle<R>, kind: Kind, title: &str, body: &str) {
-    let allowed = app.try_state::<AppState>().and_then(|s| s.active_data().ok()).and_then(|d| load(&d).ok()).unwrap_or_default().allows(kind);
+pub fn shown<R: Runtime>(app: &AppHandle<R>, profile: &str) -> bool {
+    app.try_state::<AppState>().and_then(|s| s.active_profile_id().ok().flatten()).as_deref() == Some(profile)
+}
+
+pub fn send<R: Runtime>(app: &AppHandle<R>, profile: &str, kind: Kind, title: &str, body: &str) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let Some(runtime) = state.runtime(profile) else { return };
+    let allowed = load(&runtime.data).unwrap_or_default().allows(kind);
     if !allowed || body.trim().is_empty() {
+        return;
+    }
+    if !shown(app, profile) {
+        state.note_unseen(profile);
         return;
     }
     use tauri_plugin_notification::NotificationExt;
