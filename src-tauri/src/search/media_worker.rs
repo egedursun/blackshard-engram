@@ -16,7 +16,7 @@ impl Service {
         let Some(app) = self.0.app.get().cloned() else { return };
         let runner = Runner::of(&app);
         if !crate::perception::switched_on(data) || !runner.ready() {
-            self.update_media(|m| {
+            self.update_media(&data.profile_id, |m| {
                 m.phase = MediaPhase::Off;
                 m.stage = None;
                 m.done = 0;
@@ -34,13 +34,13 @@ impl Service {
         .await;
         if let Ok(Err(e)) = outcome {
             if !crate::perception::switched_on(&data) || !check.ready() {
-                self.update_media(|m| {
+                self.update_media(&data.profile_id, |m| {
                     m.phase = MediaPhase::Off;
                     m.stage = None;
                     m.error = None;
                 });
             } else if !matches!(e, AppError::Cancelled(_)) {
-                self.update_media(|m| {
+                self.update_media(&data.profile_id, |m| {
                     m.phase = MediaPhase::Failed;
                     m.error = Some(e.to_string());
                 });
@@ -54,17 +54,17 @@ impl Service {
 
     fn media_run(&self, app: &tauri::AppHandle, runner: &Runner, data: &Arc<UserData>) -> crate::error::AppResult<()> {
         let profile = data.profile_id.clone();
-        let keep_going = || !self.stopping() && self.active_profile().as_deref() == Some(profile.as_str()) && crate::perception::switched_on(data);
+        let keep_going = || !self.stopping() && self.is_open(&profile) && crate::perception::switched_on(data);
         let state = app.state::<AppState>();
         let wait_turn = || loop {
             if !keep_going() {
                 return false;
             }
             if !runner.engine.waiting() && !state.music_engine.busy() && !state.image_engine.busy() {
-                self.update_media(|m| m.phase = MediaPhase::Indexing);
+                self.update_media(&data.profile_id, |m| m.phase = MediaPhase::Indexing);
                 return true;
             }
-            self.update_media(|m| m.phase = MediaPhase::Waiting);
+            self.update_media(&data.profile_id, |m| m.phase = MediaPhase::Waiting);
             std::thread::sleep(Duration::from_millis(500));
         };
         let gate = Gate { keep_going: &keep_going, wait_turn: &wait_turn };
@@ -78,7 +78,7 @@ impl Service {
         let work = worker::pending(data, &*data.conn()?)?;
         if work.is_empty() {
             let stats = stats();
-            self.update_media(|m| {
+            self.update_media(&data.profile_id, |m| {
                 m.phase = MediaPhase::Ready;
                 m.stage = None;
                 m.done = 0;
@@ -91,7 +91,7 @@ impl Service {
         let mut probes: HashMap<String, Probe> = HashMap::new();
         for (stage, items) in work {
             let total = items.len();
-            self.update_media(|m| {
+            self.update_media(&data.profile_id, |m| {
                 m.phase = MediaPhase::Indexing;
                 m.stage = Some(stage.as_str().into());
                 m.done = 0;
@@ -122,7 +122,7 @@ impl Service {
                         }
                     },
                 };
-                let mut progress = |value: f64| self.update_media(|m| m.current = value.clamp(0.0, 1.0));
+                let mut progress = |value: f64| self.update_media(&data.profile_id, |m| m.current = value.clamp(0.0, 1.0));
                 match worker::process(runner, data, item, stage, &probe, &gate, &mut progress) {
                     Ok(()) => {}
                     Err(AppError::Cancelled(_)) => {
@@ -139,7 +139,7 @@ impl Service {
                     }
                 }
                 let stats = stats();
-                self.update_media(|m| {
+                self.update_media(&data.profile_id, |m| {
                     m.done = done + 1;
                     m.current = 0.0;
                     m.stats = stats;
@@ -149,7 +149,7 @@ impl Service {
             self.0.notify.notify_one();
         }
         let stats = stats();
-        self.update_media(|m| {
+        self.update_media(&data.profile_id, |m| {
             m.phase = MediaPhase::Ready;
             m.stage = None;
             m.done = 0;

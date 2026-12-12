@@ -16,7 +16,6 @@ use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
 use super::photos::{self, SemanticQuery};
-use super::Service;
 use crate::db;
 
 pub const PHOTO_TOOLS: [&str; 5] = ["search_photos", "list_photos", "view_photos", "see_own_face", "see_own_body"];
@@ -120,21 +119,6 @@ pub trait PhotoBackend: Send + Sync + 'static {
     fn client(&self) -> Option<super::indexer::Client>;
     fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<crate::vision::Embedder>, String>> + Send + '_>>;
     fn bridge(&self) -> Option<Arc<super::bridge::Bridge>>;
-}
-
-impl PhotoBackend for Service {
-    fn active_data(&self) -> Option<Arc<crate::user_data::UserData>> {
-        Service::active_data(self)
-    }
-    fn client(&self) -> Option<super::indexer::Client> {
-        Service::client(self)
-    }
-    fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<crate::vision::Embedder>, String>> + Send + '_>> {
-        Box::pin(Service::ready_embedder(self))
-    }
-    fn bridge(&self) -> Option<Arc<super::bridge::Bridge>> {
-        Service::bridge(self)
-    }
 }
 
 struct Switches {
@@ -799,6 +783,20 @@ impl PhotoTools {
         Some(format!("{index} is not part of this person's memory. Search {} for text records, {} for photos and {} for what their videos and recordings show and sound like.", super::schema::text_alias(&data.profile_id), photos::alias(&data.profile_id), crate::perception::index::alias(crate::perception::store::Scope::Engram, &data.profile_id)))
     }
 
+    fn own_indices(&self, name: &str, arguments: serde_json::Value) -> serde_json::Value {
+        let (Some(data), "ListIndexTool") = (self.service.active_data(), name) else { return arguments };
+        let mut arguments = match arguments {
+            serde_json::Value::Object(map) => map,
+            _ => serde_json::Map::new(),
+        };
+        if arguments.get("index").and_then(serde_json::Value::as_str).is_none_or(|i| i.trim().is_empty()) {
+            let people = self.people_on();
+            let own: Vec<String> = super::scopes::index_patterns(&data.profile_id).into_iter().filter(|p| people || !p.starts_with("bs-people-")).collect();
+            arguments.insert("index".into(), json!(own.join(",")));
+        }
+        serde_json::Value::Object(arguments)
+    }
+
     pub fn bridged(&self) -> bool {
         self.service.bridge().is_some_and(|b| !b.tools().is_empty())
     }
@@ -929,6 +927,7 @@ impl PhotoTools {
                 if let Some(message) = self.out_of_scope(name, &arguments) {
                     return CallToolResult::error(vec![Content::text(message)]);
                 }
+                let arguments = self.own_indices(name, arguments);
                 let params: CallToolRequestParams = match serde_json::from_value(json!({ "name": name, "arguments": arguments })) {
                     Ok(p) => p,
                     Err(e) => return CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),

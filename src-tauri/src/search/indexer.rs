@@ -237,6 +237,24 @@ impl Client {
         Ok(value)
     }
 
+    pub async fn security_put(&self, path: &str, body: Value) -> AppResult<()> {
+        self.ok(reqwest::Method::PUT, &format!("/_plugins/_security/api/{path}"), Some(body)).await.map(|_| ())
+    }
+
+    pub async fn security_delete(&self, path: &str) -> AppResult<()> {
+        let (status, value) = self.send(reqwest::Method::DELETE, &format!("/_plugins/_security/api/{path}"), None).await?;
+        if status == 404 || (200..300).contains(&status) {
+            return Ok(());
+        }
+        let reason = value.pointer("/message").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| crate::t!("core.search.unknown_error"));
+        Err(AppError::Model(crate::t!("core.search.request_failed", status = status, reason = reason)))
+    }
+
+    pub async fn security_names(&self, kind: &str) -> AppResult<Vec<String>> {
+        let value = self.ok(reqwest::Method::GET, &format!("/_plugins/_security/api/{kind}"), None).await?;
+        Ok(value.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default())
+    }
+
     pub async fn indices(&self, pattern: &str) -> AppResult<Vec<(String, String)>> {
         let (status, value) = self.send(reqwest::Method::GET, &format!("/_cat/indices/{pattern}?format=json&h=index,status&expand_wildcards=all"), None).await?;
         if status == 404 {

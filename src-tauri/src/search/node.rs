@@ -17,7 +17,6 @@ const STOP_GRACE: Duration = Duration::from_secs(10);
 
 pub struct Node {
     opensearch: Managed,
-    bridge: std::sync::Arc<super::bridge::Bridge>,
     pub http_port: u16,
     pub credentials: super::secure::Credentials,
 }
@@ -27,12 +26,8 @@ impl Node {
         format!("http://127.0.0.1:{}", self.http_port)
     }
 
-    pub fn bridge(&self) -> std::sync::Arc<super::bridge::Bridge> {
-        std::sync::Arc::clone(&self.bridge)
-    }
-
     pub fn alive(&mut self) -> bool {
-        self.opensearch.alive() && self.bridge.alive()
+        self.opensearch.alive()
     }
 
     #[cfg(test)]
@@ -40,15 +35,8 @@ impl Node {
         self.opensearch.id()
     }
 
-    #[cfg(test)]
-    pub fn mcp_pid(&self) -> u32 {
-        self.bridge.pid().unwrap_or(0)
-    }
-
     pub fn stop(self) {
-        let Node { opensearch, bridge, .. } = self;
-        drop(bridge);
-        opensearch.stop(STOP_GRACE);
+        self.opensearch.stop(STOP_GRACE);
     }
 }
 
@@ -242,8 +230,26 @@ async fn start_opensearch(paths: &Paths) -> AppResult<(Managed, u16, super::secu
 
 pub async fn start(paths: &Paths) -> AppResult<Node> {
     let (opensearch, http_port, credentials) = start_opensearch(paths).await?;
-    let pid_file = paths.state.join("mcp.pid");
+    for pid_file in bridge_pid_files(paths) {
+        reap_blocking(pid_file, paths.engine.clone()).await;
+    }
+    Ok(Node { opensearch, http_port, credentials })
+}
+
+fn bridge_pid_files(paths: &Paths) -> Vec<PathBuf> {
+    std::fs::read_dir(&paths.state)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n == "mcp.pid" || (n.starts_with("mcp-") && n.ends_with(".pid"))))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub async fn start_bridge(paths: &Paths, http_port: u16, profile_id: &str, credentials: &super::secure::Credentials) -> AppResult<super::bridge::Bridge> {
+    let pid_file = paths.state.join(format!("mcp-{profile_id}.pid"));
     reap_blocking(pid_file.clone(), paths.engine.clone()).await;
-    let bridge = super::bridge::Bridge::start(&mcp_executable(paths), &paths.state, http_port, &credentials, &paths.logs.join("mcp.log"), pid_file).await?;
-    Ok(Node { opensearch, bridge: std::sync::Arc::new(bridge), http_port, credentials })
+    super::bridge::Bridge::start(&mcp_executable(paths), &paths.state, http_port, credentials, &paths.logs.join(format!("mcp-{profile_id}.log")), pid_file).await
 }

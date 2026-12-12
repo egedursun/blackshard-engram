@@ -51,7 +51,7 @@ impl Service {
 
     fn publish_vision_idle(&self) {
         let Some(layout) = self.0.vision.get().cloned() else { return };
-        self.update_photos(|p| {
+        self.update_shared_photos(|p| {
             if p.phase == PhotoPhase::Installing {
                 p.phase = PhotoPhase::Idle;
             }
@@ -71,7 +71,7 @@ impl Service {
         }
         self.0.vision_installing.store(true, Ordering::SeqCst);
         let _installing = Flag(&self.0.vision_installing);
-        self.update_photos(|p| {
+        self.update_shared_photos(|p| {
             p.phase = PhotoPhase::Installing;
             p.total_bytes = crate::vision::total_bytes();
             p.downloaded_bytes = crate::vision::downloaded_bytes(&layout);
@@ -89,7 +89,7 @@ impl Service {
             }
             *at = Instant::now();
             drop(at);
-            self.update_photos(|p| {
+            self.update_shared_photos(|p| {
                 p.downloaded_bytes = done;
                 p.total_bytes = total;
             });
@@ -97,7 +97,7 @@ impl Service {
         let result = crate::vision::install(&layout, &report, Some(&self.0.vision_transfer)).await;
         match &result {
             Ok(()) => {
-                self.update_photos(|p| {
+                self.update_shared_photos(|p| {
                     if p.phase == PhotoPhase::Installing {
                         p.phase = PhotoPhase::Idle;
                     }
@@ -115,7 +115,7 @@ impl Service {
             }
             Err(e) => {
                 let message = e.to_string();
-                self.update_photos(|p| {
+                self.update_shared_photos(|p| {
                     p.phase = PhotoPhase::Failed;
                     p.error = Some(message);
                 });

@@ -128,7 +128,7 @@ pub(crate) async fn helper_backend(state: &AppState, tenant: &Arc<UserData>, set
 }
 
 async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: Option<crate::agent::Caller>) -> AppResult<Backend> {
-    let memory = || state.search.mcp_url().ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")));
+    let memory = || state.search.mcp_url_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")));
     if caller.is_some() {
         state.tools.prepare(tenant).await;
     }
@@ -145,7 +145,7 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
             Ok(Backend::Codex { exe, mcp_url, tools_url: extra_tools_url(state, tenant, caller.as_ref()).await?, model, effort })
         }
         Provider::Api => {
-            let tools = state.search.memory_tools().ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")))?;
+            let tools = state.search.memory_tools_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")))?;
             let (endpoint, info) = api_choice(state, tenant, settings).await?;
             if let Some(m) = info.as_ref().filter(|m| !m.tools) {
                 return Err(AppError::Validation(crate::t!("core.commands.chat.model_no_tools", model = m.name)));

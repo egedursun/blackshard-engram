@@ -10,8 +10,10 @@ mod photo_worker;
 mod vision_setup;
 pub mod photos;
 pub mod schema;
+pub mod scopes;
 pub mod secure;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -146,7 +148,8 @@ struct Shared {
     status: Mutex<SearchStatus>,
     node: Mutex<Option<node::Node>>,
     active: Mutex<Option<Arc<UserData>>>,
-    isolated_for: Mutex<Option<Option<String>>>,
+    scopes: Mutex<BTreeMap<String, Arc<scopes::Scope>>>,
+    isolated_for: Mutex<Option<Vec<String>>>,
     notify: Notify,
     retry_now: Notify,
     photo_notify: Notify,
@@ -155,7 +158,6 @@ struct Shared {
     shutting_down: AtomicBool,
     vision: OnceLock<crate::vision::Layout>,
     embedder: Mutex<Option<Arc<crate::vision::Embedder>>>,
-    photo_mcp: Mutex<Option<photo_mcp::Running>>,
     photo_backoff: Mutex<Option<(Instant, u32)>>,
     agent_sync: tokio::sync::Mutex<()>,
     vision_lock: tokio::sync::Mutex<()>,
@@ -281,23 +283,8 @@ impl Service {
         self.0.node.lock().ok()?.as_ref().map(|n| n.base_url())
     }
 
-    pub fn memory_tools(&self) -> Option<photo_mcp::PhotoTools> {
-        if self.status().phase != Phase::Ready {
-            return None;
-        }
-        let backend: Arc<dyn photo_mcp::PhotoBackend> = Arc::new(self.clone());
-        Some(photo_mcp::PhotoTools::new(backend))
-    }
-
-    pub fn mcp_url(&self) -> Option<String> {
-        if self.status().phase != Phase::Ready {
-            return None;
-        }
-        self.0.photo_mcp.lock().ok()?.as_ref().map(|r| r.url())
-    }
-
-    pub fn bridge(&self) -> Option<Arc<bridge::Bridge>> {
-        self.0.node.lock().ok()?.as_ref().map(|n| n.bridge())
+    fn http_port(&self) -> Option<u16> {
+        self.0.node.lock().ok()?.as_ref().map(|n| n.http_port)
     }
 
     pub fn active_data(&self) -> Option<Arc<UserData>> {
@@ -372,7 +359,15 @@ impl Service {
             return Err(AppError::Validation(crate::t!("core.agent.search_starting")));
         }
         let data = self.active_data().ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
+        self.sync_agent_for(&data).await
+    }
+
+    pub async fn sync_agent_for(&self, data: &Arc<UserData>) -> AppResult<()> {
+        if self.status().phase != Phase::Ready {
+            return Err(AppError::Validation(crate::t!("core.agent.search_starting")));
+        }
         let client = self.client().ok_or_else(|| AppError::Validation(crate::t!("core.agent.search_starting")))?;
+        let data = Arc::clone(data);
         let _guard = self.0.agent_sync.lock().await;
         crate::agent::index::sync(&client, &data).await?;
         crate::perception::index::sync(&client, &data, crate::perception::store::Scope::Agent).await
@@ -385,6 +380,10 @@ impl Service {
     }
 
     pub fn profiles_changed(&self) {
+        self.invalidate_isolation();
+    }
+
+    fn invalidate_isolation(&self) {
         if let Ok(mut iso) = self.0.isolated_for.lock() {
             *iso = None;
         }
@@ -393,8 +392,8 @@ impl Service {
 
     pub fn shutdown(&self) {
         self.0.shutting_down.store(true, Ordering::SeqCst);
-        if let Some(server) = self.0.photo_mcp.lock().ok().and_then(|mut m| m.take()) {
-            server.stop();
+        for scope in self.scopes() {
+            scope.close();
         }
         let node = self.0.node.lock().ok().and_then(|mut n| n.take());
         if let Some(node) = node {
@@ -414,12 +413,20 @@ impl Service {
         }
     }
 
-    fn update_photos(&self, f: impl FnOnce(&mut PhotoProgress)) {
+    fn update_photos(&self, profile: &str, f: impl FnOnce(&mut PhotoProgress)) {
+        if self.active_profile().as_deref() == Some(profile) {
+            self.update(|s| f(&mut s.photos));
+        }
+    }
+
+    fn update_shared_photos(&self, f: impl FnOnce(&mut PhotoProgress)) {
         self.update(|s| f(&mut s.photos));
     }
 
-    fn update_media(&self, f: impl FnOnce(&mut MediaProgress)) {
-        self.update(|s| f(&mut s.media));
+    fn update_media(&self, profile: &str, f: impl FnOnce(&mut MediaProgress)) {
+        if self.active_profile().as_deref() == Some(profile) {
+            self.update(|s| f(&mut s.media));
+        }
     }
 
     pub fn media_changed(&self) {
@@ -476,19 +483,14 @@ impl Service {
         if let Ok(mut iso) = self.0.isolated_for.lock() {
             *iso = None;
         }
-        let photo_server_missing = self.0.photo_mcp.lock().map(|m| m.is_none()).unwrap_or(false);
-        if photo_server_missing {
-            let backend: Arc<dyn photo_mcp::PhotoBackend> = Arc::new(self.clone());
-            match photo_mcp::serve(backend).await {
-                Ok(running) => {
-                    if let Ok(mut slot) = self.0.photo_mcp.lock() {
-                        *slot = Some(running);
-                    }
-                }
-                Err(e) => {
-                    self.stop_node().await;
-                    return Err(AppError::Model(crate::t!("core.search.photo_server_failed", detail = e)));
-                }
+        for scope in self.scopes() {
+            scope.close_bridge();
+        }
+        if let Some(client) = self.client() {
+            let open: Vec<String> = self.scopes().iter().map(|s| s.profile_id().to_string()).collect();
+            if let Err(e) = scopes::revoke_others(&client, &open).await {
+                self.stop_node().await;
+                return Err(e);
             }
         }
         let rebuilt = self.paths().and_then(|p| secure::rebuilt_at(&p));
@@ -576,76 +578,99 @@ impl Service {
                 embedder.release_idle(IDLE_MODEL_RELEASE);
             }
             let Some(client) = self.client() else { return };
-            let active = self.active_data();
-            if let Err(e) = self.isolate(&client, active.as_ref().map(|d| d.profile_id.clone())).await {
+            let open = self.scopes();
+            if let Err(e) = self.isolate(&client, open.iter().map(|s| s.profile_id().to_string()).collect()).await {
                 if !self.alive() {
                     return;
                 }
                 self.update(|s| s.error = Some(e.to_string()));
                 continue;
             }
-            let Some(data) = active else { continue };
+            for scope in open {
+                if self.stopping() || !self.alive() {
+                    return;
+                }
+                if scope.closed() {
+                    continue;
+                }
+                let lang = scope.lang();
+                crate::i18n::scope(lang, self.sync_scope(&client, &scope)).await;
+            }
+        }
+    }
+
+    async fn sync_scope(&self, client: &indexer::Client, scope: &Arc<scopes::Scope>) {
+        let data = Arc::clone(&scope.data);
+        let profile = data.profile_id.clone();
+        let shown = || self.active_profile().as_deref() == Some(profile.as_str());
+        if let Err(e) = self.provision(scope).await {
+            if shown() {
+                self.update(|s| s.error = Some(e.to_string()));
+            }
+        }
+        if shown() {
             self.update(|s| {
                 s.syncing = true;
                 s.sync_done = 0;
                 s.sync_total = 0;
             });
-            let profile = data.profile_id.clone();
-            let last = Mutex::new(Instant::now() - Duration::from_secs(1));
-            let reporter = |done: usize, total: usize| {
-                let Ok(mut at) = last.lock() else { return };
-                if done != total && done != 0 && at.elapsed() < Duration::from_millis(150) {
-                    return;
-                }
-                *at = Instant::now();
-                drop(at);
-                self.update(|s| {
-                    s.sync_done = done;
-                    s.sync_total = total;
-                });
-            };
-            let outcome = indexer::sync(&client, &data, &reporter).await;
-            let agent_outcome = {
-                let _guard = self.0.agent_sync.lock().await;
-                let outcome = crate::agent::index::sync(&client, &data).await;
-                let media = crate::perception::index::sync(&client, &data, crate::perception::store::Scope::Agent).await;
-                outcome.and_then(|n| media.map(|_| n))
-            };
-            let people_outcome = people_index::sync(&client, &data).await;
-            let media_outcome = crate::perception::index::sync(&client, &data, crate::perception::store::Scope::Engram).await;
-            if let (Err(e), true) = (&media_outcome, self.active_profile().as_deref() == Some(profile.as_str())) {
-                self.update(|s| s.media.error = Some(e.to_string()));
+        }
+        let last = Mutex::new(Instant::now() - Duration::from_secs(1));
+        let reporter = |done: usize, total: usize| {
+            if !shown() {
+                return;
             }
-            let still_active = self.active_profile().as_deref() == Some(profile.as_str());
-            if let (Err(e), true) = (&agent_outcome, still_active) {
-                self.update(|s| s.error = Some(e.to_string()));
+            let Ok(mut at) = last.lock() else { return };
+            if done != total && done != 0 && at.elapsed() < Duration::from_millis(150) {
+                return;
             }
-            match outcome {
-                Ok(o) => {
-                    let agent_error = agent_outcome.as_ref().err().or(people_outcome.as_ref().err()).map(|e| e.to_string());
-                    if still_active && o.failed == 0 {
-                        if let Some(paths) = self.paths() {
-                            secure::rebuilt_done(&paths);
-                        }
+            *at = Instant::now();
+            drop(at);
+            self.update(|s| {
+                s.sync_done = done;
+                s.sync_total = total;
+            });
+        };
+        let outcome = indexer::sync(client, &data, &reporter).await;
+        let agent_outcome = {
+            let _guard = self.0.agent_sync.lock().await;
+            let outcome = crate::agent::index::sync(client, &data).await;
+            let media = crate::perception::index::sync(client, &data, crate::perception::store::Scope::Agent).await;
+            outcome.and_then(|n| media.map(|_| n))
+        };
+        let people_outcome = people_index::sync(client, &data).await;
+        let media_outcome = crate::perception::index::sync(client, &data, crate::perception::store::Scope::Engram).await;
+        let still_active = shown();
+        if let (Err(e), true) = (&media_outcome, still_active) {
+            self.update(|s| s.media.error = Some(e.to_string()));
+        }
+        if let (Err(e), true) = (&agent_outcome, still_active) {
+            self.update(|s| s.error = Some(e.to_string()));
+        }
+        match outcome {
+            Ok(o) => {
+                let agent_error = agent_outcome.as_ref().err().or(people_outcome.as_ref().err()).map(|e| e.to_string());
+                if still_active && o.failed == 0 {
+                    if let Some(paths) = self.paths() {
+                        secure::rebuilt_done(&paths);
                     }
+                }
+                if still_active {
                     self.update(|s| {
-                        if still_active && o.failed == 0 {
+                        if o.failed == 0 {
                             s.rebuilt_at = None;
                         }
                         s.syncing = false;
-                        if still_active {
-                            s.stats = Some(o.stats);
-                            s.last_sync_at = Some(now_ms());
-                            s.failed_records = o.failed;
-                            s.error = agent_error;
-                        }
+                        s.stats = Some(o.stats);
+                        s.last_sync_at = Some(now_ms());
+                        s.failed_records = o.failed;
+                        s.error = agent_error;
                     });
-                    self.0.photo_notify.notify_one();
                 }
-                Err(e) => {
-                    if !self.alive() {
-                        return;
-                    }
+                self.0.photo_notify.notify_one();
+            }
+            Err(e) => {
+                if self.alive() && still_active {
                     self.update(|s| {
                         s.syncing = false;
                         s.error = Some(e.to_string());
@@ -655,20 +680,20 @@ impl Service {
         }
     }
 
-    async fn isolate(&self, client: &indexer::Client, active: Option<String>) -> AppResult<()> {
-        if self.0.isolated_for.lock().map(|i| i.as_ref() == Some(&active)).unwrap_or(false) {
+    async fn isolate(&self, client: &indexer::Client, open: Vec<String>) -> AppResult<()> {
+        if self.0.isolated_for.lock().map(|i| i.as_ref() == Some(&open)).unwrap_or(false) {
             return Ok(());
         }
         let known: Option<Vec<String>> = self.0.profiles.get().and_then(|f| f());
         for (index, status) in client.indices("bs-*").await? {
             let Some(owner) = schema::profile_of_index(&index) else { continue };
             if let Some(known) = &known {
-                if !known.iter().any(|k| k == owner) && active.as_deref() != Some(owner) {
+                if !known.iter().any(|k| k == owner) && !open.iter().any(|o| o == owner) {
                     client.delete_index(&index).await?;
                     continue;
                 }
             }
-            let mine = active.as_deref() == Some(owner);
+            let mine = open.iter().any(|o| o == owner);
             match (mine, status.as_str()) {
                 (true, "close") => client.open_index(&index).await?,
                 (false, "open") => client.close_index(&index).await?,
@@ -676,7 +701,7 @@ impl Service {
             }
         }
         if let Ok(mut iso) = self.0.isolated_for.lock() {
-            *iso = Some(active);
+            *iso = Some(open);
         }
         Ok(())
     }

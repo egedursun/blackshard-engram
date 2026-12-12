@@ -13,8 +13,8 @@ impl Service {
         self.0.node.lock().ok()?.as_ref().map(|n| n.opensearch_pid())
     }
 
-    fn mcp_pid(&self) -> Option<u32> {
-        self.0.node.lock().ok()?.as_ref().map(|n| n.mcp_pid())
+    fn mcp_pid(&self, profile: &str) -> Option<u32> {
+        self.scope(profile)?.bridge()?.pid()
     }
 }
 
@@ -103,6 +103,7 @@ fn live_service_lifecycle() {
         svc.start_detached(paths.clone(), crate::vision::Layout { root: vision_root.into() }, lister);
         wait_for("hazır", 180, || svc.status().phase == Phase::Ready).await;
 
+        svc.open_profile(Arc::clone(&data_a), crate::i18n::current());
         svc.set_active(Some(Arc::clone(&data_a)));
         wait_for("metin senkronu", 120, || svc.status().stats.map(|s| s.answers == 1 && s.memories == 1 && s.experiences == 1).unwrap_or(false)).await;
         wait_for("fotoğraf analizi", 300, || {
@@ -111,7 +112,8 @@ fn live_service_lifecycle() {
         })
         .await;
 
-        let os_mcp = svc.mcp_url().unwrap();
+        wait_for("hafıza araçları", 120, || svc.mcp_url_for(a).is_some()).await;
+        let os_mcp = svc.mcp_url_for(a).unwrap();
         let photo_mcp = os_mcp.clone();
         let text = probe(py, script, &os_mcp, "SearchIndexTool", serde_json::json!({ "index": schema::text_alias(a), "query_dsl": { "query": { "multi_match": { "query": "dükkan", "fields": ["content^3", "content.exact^2", "content.prefix"] } } } }));
         assert!(text["content"][0]["text"].as_str().unwrap_or("").contains(&format!("memory:{}", "c".repeat(32))), "{text}");
@@ -243,7 +245,7 @@ fn live_service_lifecycle() {
             let gateway = crate::chat::api::Gateway::default();
             let endpoint = gateway.ensure(&data_a, &models_root).await.unwrap();
             let catalog = gateway.models(&data_a, &models_root, false).await.unwrap();
-            let tools = std::sync::Arc::new(crate::tools::Toolbox::memory_only(svc.memory_tools().unwrap()));
+            let tools = std::sync::Arc::new(crate::tools::Toolbox::memory_only(svc.memory_tools_for(a).unwrap()));
             for model in models.split(',').map(str::trim).filter(|m| !m.is_empty()) {
                 assert!(!model.contains("anthropic"), "Anthropic modelleri kullanılmamalı");
                 let info = catalog.iter().find(|m| m.id == model).cloned();
@@ -322,15 +324,35 @@ fn live_service_lifecycle() {
         svc.poke();
         wait_for("değişiklik senkronu", 60, || svc.status().stats.map(|s| s.memories == 2).unwrap_or(false)).await;
 
+        svc.open_profile(Arc::clone(&data_b), crate::i18n::current());
         svc.set_active(Some(Arc::clone(&data_b)));
-        wait_for("profil değişimi", 120, || svc.status().stats.map(|s| s.answers == 1 && s.memories == 0).unwrap_or(false)).await;
+        wait_for("ikinci profil", 120, || svc.status().stats.map(|s| s.answers == 1 && s.memories == 0).unwrap_or(false)).await;
+        wait_for("ikinci profilin araçları", 120, || svc.mcp_url_for(b).is_some()).await;
         let client = svc.client().unwrap();
         let indices: HashMap<String, String> = client.indices("bs-*").await.unwrap().into_iter().collect();
-        assert_eq!(indices.get(&schema::text_index(a, crate::i18n::current())).map(String::as_str), Some("close"), "{indices:?}");
-        assert_eq!(indices.get(&photos::index(a, crate::i18n::current())).map(String::as_str), Some("close"), "{indices:?}");
+        assert_eq!(indices.get(&schema::text_index(a, crate::i18n::current())).map(String::as_str), Some("open"), "both open profiles keep their indices open: {indices:?}");
         assert_eq!(indices.get(&schema::text_index(b, crate::i18n::current())).map(String::as_str), Some("open"), "{indices:?}");
-        let leaked = probe(py, script, &svc.mcp_url().unwrap(), "SearchIndexTool", serde_json::json!({ "index": schema::text_alias(a), "query_dsl": { "query": { "match_all": {} } } }));
-        assert!(!leaked["content"][0]["text"].as_str().unwrap_or("").contains("dükkân"), "kapalı profil verisi okunabiliyor: {leaked}");
+        let b_mcp = svc.mcp_url_for(b).unwrap();
+        let refused = probe(py, script, &b_mcp, "SearchIndexTool", serde_json::json!({ "index": schema::text_alias(a), "query_dsl": { "query": { "match_all": {} } } }));
+        assert!(!refused["content"][0]["text"].as_str().unwrap_or("").contains("dükkân"), "one open profile reads the other's memory: {refused}");
+        let listed = probe(py, script, &b_mcp, "ListIndexTool", serde_json::json!({}));
+        let listed = listed["content"][0]["text"].as_str().unwrap_or("").to_string();
+        assert!(listed.contains(b) && !listed.contains(a), "the index list shows only the profile's own memory: {listed}");
+        let bridge = svc.scope(b).unwrap().bridge().unwrap();
+        let params: rmcp::model::CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": "SearchIndexTool", "arguments": { "index": schema::text_alias(a), "query_dsl": { "query": { "match_all": {} } } } })).unwrap();
+        let direct = tool_text(&bridge.call(params).await.unwrap());
+        assert!(!direct.contains("dükkân") && direct.to_lowercase().contains("security_exception"), "OpenSearch itself refuses another profile's index: {direct}");
+        let own_agent: rmcp::model::CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": "SearchIndexTool", "arguments": { "index": format!("bs-agentmem-{b}"), "query_dsl": { "query": { "match_all": {} } } } })).unwrap();
+        assert!(tool_text(&bridge.call(own_agent).await.unwrap()).to_lowercase().contains("security_exception"), "the clone's own agent memory stays outside these tools");
+
+        svc.close_profile(a);
+        wait_for("kilitlenen profilin indeksleri", 60, || {
+            let indices = tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(client.indices("bs-*"))).unwrap_or_default();
+            indices.iter().any(|(i, st)| *i == schema::text_index(a, crate::i18n::current()) && st == "close")
+        })
+        .await;
+        let users = client.security_names("internalusers").await.unwrap();
+        assert!(!users.contains(&scopes::user(a)) && users.contains(&scopes::user(b)), "a locked profile's identity is removed: {users:?}");
 
         let old_pid = svc.opensearch_pid().unwrap();
         crate::procs::reap(old_pid, std::path::Path::new(engine));
@@ -338,13 +360,89 @@ fn live_service_lifecycle() {
         svc.poke();
         wait_for("yeniden başlatma sonrası senkron", 120, || svc.status().stats.is_some() && !svc.status().syncing).await;
 
-        let pids = [svc.opensearch_pid().unwrap(), svc.mcp_pid().unwrap()];
+        wait_for("yeniden başlatma sonrası araçlar", 120, || svc.mcp_pid(b).is_some()).await;
+        let pids = [svc.opensearch_pid().unwrap(), svc.mcp_pid(b).unwrap()];
         let started = Instant::now();
         svc.shutdown();
         assert!(started.elapsed() < Duration::from_secs(8), "kapanış uzun sürdü: {:?}", started.elapsed());
         for pid in pids {
             assert!(!alive(pid), "kapanıştan sonra süreç yaşıyor: {pid}");
         }
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+#[ignore]
+fn live_open_profiles_cannot_read_each_other() {
+    let vars = ["BS_ENGINE_DIR", "BS_RESOURCES"];
+    let Some(env): Option<Vec<String>> = vars.iter().map(|v| std::env::var(v).ok()).collect() else { return };
+    let root = std::env::temp_dir().join(format!("bs-isolation-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let state = root.join("search");
+    let paths = Paths { engine: env[0].clone().into(), resources: env[1].clone().into(), data: state.join("data"), logs: state.join("logs"), tmp: state.join("tmp"), state };
+    let users = root.join("users");
+    let a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let b = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    let data_a = Arc::new(UserData::open(&users, a, crate::vault::Vault::for_tests(a)).unwrap());
+    let data_b = Arc::new(UserData::open(&users, b, crate::vault::Vault::for_tests(b)).unwrap());
+    db::set_manual_text(&data_a.conn().unwrap(), "C01-001", "Babamın dükkânında büyüdüm.", 5, 1).unwrap();
+    db::set_manual_text(&data_b.conn().unwrap(), "C01-001", "Deniz kenarında büyüdüm.", 5, 1).unwrap();
+    let ids = vec![a.to_string(), b.to_string()];
+    let lister: ProfileLister = Arc::new(move || Some(ids.clone()));
+    let lang = crate::i18n::current();
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let svc = Service::default();
+        svc.start_detached(paths.clone(), crate::vision::Layout { root: root.join("vision") }, lister);
+        wait_for("hazır", 240, || svc.status().phase == Phase::Ready).await;
+        svc.open_profile(Arc::clone(&data_a), lang);
+        svc.open_profile(Arc::clone(&data_b), lang);
+        svc.set_active(Some(Arc::clone(&data_b)));
+        svc.poke();
+        wait_for("iki profilin araçları", 240, || svc.scope(a).and_then(|s| s.bridge()).is_some() && svc.scope(b).and_then(|s| s.bridge()).is_some()).await;
+        wait_for("senkron", 120, || svc.status().stats.map(|s| s.answers == 1).unwrap_or(false)).await;
+        let client = svc.client().unwrap();
+        let indices: HashMap<String, String> = client.indices("bs-*").await.unwrap().into_iter().collect();
+        assert_eq!(indices.get(&schema::text_index(a, lang)).map(String::as_str), Some("open"), "{indices:?}");
+        assert_eq!(indices.get(&schema::text_index(b, lang)).map(String::as_str), Some("open"), "{indices:?}");
+
+        let call = |bridge: Arc<bridge::Bridge>, tool: &'static str, args: Value| async move {
+            let params: rmcp::model::CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": tool, "arguments": args })).unwrap();
+            tool_text(&bridge.call(params).await.unwrap())
+        };
+        let match_all = |index: String| serde_json::json!({ "index": index, "query_dsl": { "query": { "match_all": {} } } });
+        let bridge_a = svc.scope(a).unwrap().bridge().unwrap();
+        let bridge_b = svc.scope(b).unwrap().bridge().unwrap();
+        assert!(call(Arc::clone(&bridge_a), "SearchIndexTool", match_all(schema::text_alias(a))).await.contains("dükkân"), "a profile reads its own memory");
+        let stolen = call(Arc::clone(&bridge_b), "SearchIndexTool", match_all(schema::text_alias(a))).await;
+        assert!(!stolen.contains("dükkân") && stolen.to_lowercase().contains("security_exception"), "OpenSearch refuses another open profile's index: {stolen}");
+        let wide = call(Arc::clone(&bridge_b), "SearchIndexTool", match_all("bs-*".into())).await;
+        assert!(!wide.contains("dükkân"), "a wildcard reaches nothing outside the profile: {wide}");
+        let own_agent = call(Arc::clone(&bridge_b), "SearchIndexTool", match_all(format!("bs-agentmem-{b}"))).await;
+        assert!(own_agent.to_lowercase().contains("security_exception"), "the clone's agent memory stays outside these tools: {own_agent}");
+
+        let tools_b = svc.memory_tools_for(b).unwrap();
+        let refused = tool_text(&tools_b.invoke("SearchIndexTool", match_all(schema::text_alias(a))).await);
+        assert!(!refused.contains("dükkân") && refused.contains("not part of this person's memory"), "{refused}");
+        let listed = tool_text(&tools_b.invoke("ListIndexTool", serde_json::json!({})).await);
+        assert!(listed.contains(b) && !listed.contains(a), "the index list shows only the profile's own memory: {listed}");
+
+        svc.close_profile(a);
+        assert!(svc.memory_tools_for(a).is_none() && svc.mcp_url_for(a).is_none(), "a locked profile has no memory tools");
+        svc.poke();
+        let mut closed = false;
+        for _ in 0..240 {
+            let indices: HashMap<String, String> = client.indices("bs-*").await.unwrap().into_iter().collect();
+            let users = client.security_names("internalusers").await.unwrap();
+            if indices.get(&schema::text_index(a, lang)).map(String::as_str) == Some("close") && !users.contains(&scopes::user(a)) && users.contains(&scopes::user(b)) {
+                closed = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        assert!(closed, "a locked profile's indices close and its identity is removed");
+        svc.shutdown();
     });
     let _ = std::fs::remove_dir_all(&root);
 }

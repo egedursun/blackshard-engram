@@ -25,38 +25,47 @@ impl Service {
             if self.status().phase != Phase::Ready {
                 continue;
             }
-            let Some(data) = self.active_data() else { continue };
             let Some(client) = self.client() else { continue };
-            let isolated = self.0.isolated_for.lock().map(|i| i.as_ref().map(|a| a.as_deref() == Some(data.profile_id.as_str())).unwrap_or(false)).unwrap_or(false);
-            if !isolated {
-                continue;
+            for scope in self.scopes() {
+                if self.stopping() {
+                    return;
+                }
+                let data = Arc::clone(&scope.data);
+                let isolated = self.0.isolated_for.lock().map(|i| i.as_ref().is_some_and(|open| open.iter().any(|o| *o == data.profile_id))).unwrap_or(false);
+                if scope.closed() || !isolated {
+                    continue;
+                }
+                crate::i18n::scope(scope.lang(), self.photo_round(&client, &data)).await;
             }
-            if !self.photo_blocked() {
-                match self.photo_stage(&client, &data).await {
-                    Ok(()) => {
-                        if let Ok(mut b) = self.0.photo_backoff.lock() {
-                            *b = None;
-                        }
-                    }
-                    Err(e) => {
-                        if self.stopping() || !self.same_profile(&data.profile_id) {
-                            continue;
-                        }
-                        let attempt = self.0.photo_backoff.lock().ok().and_then(|b| b.map(|(_, a)| a)).unwrap_or(0) + 1;
-                        let wait = backoff(attempt);
-                        if let Ok(mut b) = self.0.photo_backoff.lock() {
-                            *b = Some((Instant::now() + wait, attempt));
-                        }
-                        self.update_photos(|p| {
-                            p.phase = PhotoPhase::Failed;
-                            p.error = Some(e.to_string());
-                        });
+        }
+    }
+
+    async fn photo_round(&self, client: &indexer::Client, data: &Arc<UserData>) {
+        if !self.photo_blocked() {
+            match self.photo_stage(client, data).await {
+                Ok(()) => {
+                    if let Ok(mut b) = self.0.photo_backoff.lock() {
+                        *b = None;
                     }
                 }
+                Err(e) => {
+                    if self.stopping() || !self.same_profile(&data.profile_id) {
+                        return;
+                    }
+                    let attempt = self.0.photo_backoff.lock().ok().and_then(|b| b.map(|(_, a)| a)).unwrap_or(0) + 1;
+                    let wait = backoff(attempt);
+                    if let Ok(mut b) = self.0.photo_backoff.lock() {
+                        *b = Some((Instant::now() + wait, attempt));
+                    }
+                    self.update_photos(&data.profile_id, |p| {
+                        p.phase = PhotoPhase::Failed;
+                        p.error = Some(e.to_string());
+                    });
+                }
             }
-            if !self.stopping() && self.same_profile(&data.profile_id) {
-                self.media_stage(&data).await;
-            }
+        }
+        if !self.stopping() && self.same_profile(&data.profile_id) {
+            self.media_stage(data).await;
         }
     }
 
@@ -68,7 +77,7 @@ impl Service {
     }
 
     fn same_profile(&self, profile: &str) -> bool {
-        !self.stopping() && self.active_profile().as_deref() == Some(profile) && self.alive()
+        !self.stopping() && self.is_open(profile) && self.alive()
     }
 
     async fn photo_stage(&self, client: &indexer::Client, data: &Arc<UserData>) -> AppResult<()> {
@@ -88,13 +97,13 @@ impl Service {
         if work.embed.is_empty() && work.caption.is_empty() {
             let stats = self.sync_images(client, data).await?;
             if keep_going() {
-                self.update_photos(ready(stats));
+                self.update_photos(&data.profile_id, ready(stats));
             }
             return Ok(());
         }
         if !crate::vision::supported() {
             let stats = self.sync_images(client, data).await?;
-            self.update_photos(|p| {
+            self.update_photos(&data.profile_id, |p| {
                 p.phase = PhotoPhase::Unsupported;
                 p.stats = Some(stats);
             });
@@ -103,7 +112,7 @@ impl Service {
         if !crate::vision::installed(&layout) {
             if self.vision_paused() {
                 let stats = self.sync_images(client, data).await?;
-                self.update_photos(|p| {
+                self.update_photos(&data.profile_id, |p| {
                     p.phase = PhotoPhase::Idle;
                     p.stats = Some(stats);
                 });
@@ -120,23 +129,23 @@ impl Service {
         let embedder = self.ready_embedder().await.map_err(AppError::Model)?;
         if !work.embed.is_empty() {
             let total = work.embed.len();
-            self.update_photos(|p| {
+            self.update_photos(&data.profile_id, |p| {
                 p.phase = PhotoPhase::Embedding;
                 p.done = 0;
                 p.total = total;
                 p.error = None;
             });
-            let tick = |done: usize| self.update_photos(|p| p.done = done);
+            let tick = |done: usize| self.update_photos(&data.profile_id, |p| p.done = done);
             photos::embed_all(data, &embedder, &work.embed, &keep_going, &tick).await?;
             if !keep_going() {
                 return Ok(());
             }
             let stats = self.sync_images(client, data).await?;
-            self.update_photos(|p| p.stats = Some(stats));
+            self.update_photos(&data.profile_id, |p| p.stats = Some(stats));
         }
         if !work.caption.is_empty() {
             let total = work.caption.len();
-            self.update_photos(|p| {
+            self.update_photos(&data.profile_id, |p| {
                 p.phase = PhotoPhase::Captioning;
                 p.done = 0;
                 p.total = total;
@@ -151,7 +160,7 @@ impl Service {
                     break;
                 }
                 let base = finished;
-                let tick = |done: usize| self.update_photos(|p| p.done = base + done);
+                let tick = |done: usize| self.update_photos(&data.profile_id, |p| p.done = base + done);
                 if let Err(e) = photos::caption_all(data, &mut captioner, batch, &keep_going, &tick).await {
                     outcome = Err(e);
                     break;
@@ -159,7 +168,7 @@ impl Service {
                 finished += batch.len();
                 if keep_going() {
                     match self.sync_images(client, data).await {
-                        Ok(stats) => self.update_photos(|p| p.stats = Some(stats)),
+                        Ok(stats) => self.update_photos(&data.profile_id, |p| p.stats = Some(stats)),
                         Err(e) => {
                             outcome = Err(e);
                             break;
@@ -175,7 +184,7 @@ impl Service {
         }
         let stats = self.sync_images(client, data).await?;
         if keep_going() {
-            self.update_photos(ready(stats));
+            self.update_photos(&data.profile_id, ready(stats));
         }
         Ok(())
     }

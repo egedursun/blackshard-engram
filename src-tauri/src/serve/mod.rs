@@ -457,7 +457,7 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
     };
     let options = parsed.options;
     let tools = if options.tools_off {
-        let memory = state.search.memory_tools().ok_or_else(|| unavailable(crate::t!("core.commands.chat.memory_not_ready")))?;
+        let memory = state.search.memory_tools_for(&data.profile_id).ok_or_else(|| unavailable(crate::t!("core.commands.chat.memory_not_ready")))?;
         Arc::new(crate::tools::Toolbox::memory_only(memory))
     } else {
         tools

@@ -41,8 +41,38 @@ pub const DEFAULT: Lang = Lang::Tr;
 
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 
+thread_local! {
+    static WITHIN: std::cell::Cell<Option<Lang>> = const { std::cell::Cell::new(None) };
+}
+
+tokio::task_local! {
+    static SCOPED: Lang;
+}
+
 pub fn current() -> Lang {
+    if let Ok(lang) = SCOPED.try_with(|lang| *lang) {
+        return lang;
+    }
+    WITHIN.with(std::cell::Cell::get).unwrap_or_else(interface)
+}
+
+pub fn interface() -> Lang {
     Lang::ALL.get(CURRENT.load(Ordering::Relaxed) as usize).copied().unwrap_or(DEFAULT)
+}
+
+pub async fn scope<F: std::future::Future>(lang: Lang, work: F) -> F::Output {
+    SCOPED.scope(lang, work).await
+}
+
+pub fn within<R>(lang: Lang, work: impl FnOnce() -> R) -> R {
+    struct Restore(Option<Lang>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            WITHIN.with(|cell| cell.set(self.0));
+        }
+    }
+    let _restore = Restore(WITHIN.with(|cell| cell.replace(Some(lang))));
+    work()
 }
 
 pub fn set(lang: Lang) {
@@ -188,6 +218,19 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn a_profile_language_overrides_the_interface_language_only_where_it_is_set() {
+        set(Lang::Tr);
+        assert_eq!(current(), Lang::Tr);
+        assert_eq!(within(Lang::En, || within(Lang::Tr, current)), Lang::Tr);
+        assert_eq!(within(Lang::En, current), Lang::En);
+        assert_eq!(current(), Lang::Tr, "the interface language comes back after the work");
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let seen = runtime.block_on(scope(Lang::En, async { (current(), within(Lang::Tr, current)) }));
+        assert_eq!(seen, (Lang::En, Lang::En), "a task's language wins over the thread's");
+        assert_eq!(interface(), Lang::Tr);
     }
 
     #[test]

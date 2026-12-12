@@ -1,7 +1,8 @@
 
+use std::collections::HashMap;
 use std::ops::Deref;
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use rusqlite::Connection;
@@ -15,11 +16,31 @@ use crate::user_data::UserData;
 const WHISPER_IDLE: std::time::Duration = std::time::Duration::from_secs(300);
 const WHISPER_CHECK: std::time::Duration = std::time::Duration::from_secs(30);
 
+pub struct Runtime {
+    pub data: Arc<UserData>,
+    lang: AtomicU8,
+}
+
+impl Runtime {
+    fn new(data: Arc<UserData>, lang: crate::i18n::Lang) -> Self {
+        Self { data, lang: AtomicU8::new(lang.index() as u8) }
+    }
+
+    pub fn lang(&self) -> crate::i18n::Lang {
+        crate::i18n::Lang::ALL.get(self.lang.load(Ordering::Relaxed) as usize).copied().unwrap_or(crate::i18n::DEFAULT)
+    }
+
+    fn set_lang(&self, lang: crate::i18n::Lang) {
+        self.lang.store(lang.index() as u8, Ordering::Relaxed);
+    }
+}
+
 pub struct Inner {
     pub registry: Mutex<Connection>,
     pub users_root: PathBuf,
     pub models_dir: PathBuf,
     pub active: RwLock<Option<Arc<UserData>>>,
+    runtimes: RwLock<HashMap<String, Arc<Runtime>>>,
     pub whisper: Mutex<Option<Arc<WhisperContext>>>,
     pub whisper_used: Mutex<std::time::Instant>,
     pub transcribe_gate: Mutex<()>,
@@ -112,6 +133,10 @@ impl Inner {
         Ok(read(&self.active).as_ref().map(|u| u.profile_id.clone()))
     }
 
+    pub fn runtime(&self, profile_id: &str) -> Option<Arc<Runtime>> {
+        read(&self.runtimes).get(profile_id).map(Arc::clone)
+    }
+
     pub fn list_profiles(&self) -> AppResult<Vec<Profile>> {
         let conn = self.registry_conn()?;
         profiles::list(&conn)
@@ -196,6 +221,10 @@ impl Inner {
         let previous = profiles::get(&conn, &profile_id)?.map(|p| p.language);
         profiles::set_language(&conn, &profile_id, language)?;
         crate::i18n::set(language);
+        if let Some(runtime) = self.runtime(&profile_id) {
+            runtime.set_lang(language);
+        }
+        self.search.set_profile_lang(&profile_id, language);
         if previous.as_deref() != Some(language.code()) {
             self.search.poke();
         }
@@ -225,15 +254,35 @@ impl Inner {
             return Ok(profile);
         }
         *lock(&self.pending) = None;
-        crate::i18n::set(crate::i18n::parse_or_default(&profile.language));
 
         let mut slot = write(&self.active);
         if slot.as_ref().is_some_and(|current| current.profile_id == profile_id) {
+            crate::i18n::set(crate::i18n::parse_or_default(&profile.language));
             return Ok(profile);
         }
         let _gate = self.try_transcribe_lock(|| crate::t!("core.state.busy_switch"))?;
 
-        self.release_profile_work();
+        if let Some(previous) = slot.take() {
+            self.close_runtime(&previous.profile_id);
+        }
+        let runtime = match self.runtime(profile_id) {
+            Some(open) => open,
+            None => self.open_runtime(&profile, vault, now_ms)?,
+        };
+        crate::i18n::set(runtime.lang());
+        *slot = Some(Arc::clone(&runtime.data));
+        if let Some(app) = self.search.app() {
+            crate::dna::store::kick(app, Arc::clone(&runtime.data));
+        }
+        self.search.set_active(Some(Arc::clone(&runtime.data)));
+        Ok(Profile {
+            last_signed_in_at: Some(now_ms),
+            ..profile
+        })
+    }
+
+    fn open_runtime(&self, profile: &Profile, vault: crate::vault::Vault, now_ms: i64) -> AppResult<Arc<Runtime>> {
+        let profile_id = profile.id.as_str();
         let data = UserData::open(&self.users_root, profile_id, vault)?;
         data.sweep_orphan_photos()?;
         data.sweep_orphan_recordings()?;
@@ -262,24 +311,26 @@ impl Inner {
         if let Ok(conn) = data.conn() {
             let _ = crate::dna::store::requeue_stale(&conn);
         }
-        let data = Arc::new(data);
-        *slot = Some(Arc::clone(&data));
-        if let Some(app) = self.search.app() {
-            crate::dna::store::kick(app, Arc::clone(&data));
-        }
-        self.search.set_active(Some(data));
-        Ok(Profile {
-            last_signed_in_at: Some(now_ms),
-            ..profile
-        })
+        let lang = crate::i18n::parse_or_default(&profile.language);
+        let runtime = Arc::new(Runtime::new(Arc::new(data), lang));
+        write(&self.runtimes).insert(profile_id.to_string(), Arc::clone(&runtime));
+        self.search.open_profile(Arc::clone(&runtime.data), lang);
+        Ok(runtime)
+    }
+
+    fn close_runtime(&self, profile_id: &str) {
+        self.release_profile_work();
+        self.search.close_profile(profile_id);
+        write(&self.runtimes).remove(profile_id);
     }
 
     pub fn sign_out(&self) -> AppResult<()> {
         *lock(&self.pending) = None;
         let _gate = self.try_transcribe_lock(|| crate::t!("core.state.busy_sign_out"))?;
         let mut slot = write(&self.active);
-        self.release_profile_work();
-        *slot = None;
+        if let Some(previous) = slot.take() {
+            self.close_runtime(&previous.profile_id);
+        }
         self.search.set_active(None);
         Ok(())
     }
@@ -324,9 +375,11 @@ impl Inner {
         }
         let mut slot = write(&self.active);
         if slot.as_ref().map(|u| u.profile_id.as_str()) == Some(profile_id) {
-            self.release_profile_work();
             *slot = None;
             self.search.set_active(None);
+        }
+        if self.runtime(profile_id).is_some() {
+            self.close_runtime(profile_id);
         }
         drop(slot);
         let mut removed = UserData::remove_all(&self.users_root, profile_id);
@@ -378,6 +431,7 @@ impl AppState {
                 users_root,
                 models_dir,
                 active: RwLock::new(None),
+                runtimes: RwLock::new(HashMap::new()),
                 whisper: Mutex::new(None),
                 whisper_used: Mutex::new(std::time::Instant::now()),
                 transcribe_gate: Mutex::new(()),
@@ -510,6 +564,32 @@ mod tests {
         state.delete_profile(&ali.id, "gizli-sifre-1", 50 + 31_000).unwrap();
         assert!(state.active_profile_id().unwrap().is_none());
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_closed_runtime_leaves_no_copy_of_the_profile_or_its_key_in_memory() {
+        let dir = std::env::temp_dir().join(format!("blackshard-runtime-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let state = AppState::open(dir.clone()).unwrap();
+        let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let ayse = state.create_profile("Ayşe", "1995-05-05", crate::profiles::Gender::Female, "ayşenin-şifresi", crate::i18n::Lang::En, 2).unwrap();
+
+        state.sign_in(&ali.id, "gizli-sifre-1", 10).unwrap();
+        let runtime = state.runtime(&ali.id).expect("signing in opens the profile's runtime");
+        assert_eq!((runtime.data.profile_id.as_str(), runtime.lang()), (ali.id.as_str(), crate::i18n::Lang::Tr));
+        state.set_profile_language(crate::i18n::Lang::En).unwrap();
+        assert_eq!(runtime.lang(), crate::i18n::Lang::En, "the runtime follows the profile's language");
+        let ali_data = Arc::downgrade(&runtime.data);
+        drop(runtime);
+
+        state.sign_in(&ayse.id, "ayşenin-şifresi", 20).unwrap();
+        assert!(state.runtime(&ali.id).is_none() && ali_data.upgrade().is_none(), "switching still closes the previous profile until its work runs on its own");
+        assert!(state.runtime(&ayse.id).is_some());
+        let ayse_data = Arc::downgrade(&state.runtime(&ayse.id).unwrap().data);
+
+        state.sign_out().unwrap();
+        assert!(state.runtime(&ayse.id).is_none() && ayse_data.upgrade().is_none(), "nothing keeps the profile's data, and so its key, after it closes");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

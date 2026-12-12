@@ -103,7 +103,7 @@ impl PersonaServer {
                 continue;
             }
             let Ok(scope) = self.scope() else { continue };
-            let memory = self.app.state::<AppState>().search.memory_tools();
+            let memory = self.app.state::<AppState>().search.memory_tools_for(&self.owner);
             let now = Self::signature(&self.tools_for(&scope, memory));
             let changed = {
                 let mut listed = crate::state::lock(&self.listed);
@@ -318,7 +318,7 @@ impl PersonaServer {
     async fn memory(&self) -> Option<PhotoTools> {
         let deadline = Instant::now() + MEMORY_WAIT;
         loop {
-            let tools = self.app.state::<AppState>().search.memory_tools();
+            let tools = self.app.state::<AppState>().search.memory_tools_for(&self.owner);
             if let Some(tools) = &tools {
                 if tools.bridged() {
                     return Some(tools.clone());

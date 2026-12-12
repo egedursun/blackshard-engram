@@ -38,7 +38,7 @@ fn write_private(path: &Path, contents: &[u8]) -> AppResult<()> {
     Ok(())
 }
 
-fn generate_password() -> String {
+pub(super) fn generate_password() -> String {
     format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple())
 }
 
