@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArchiveRestore, ArrowRight, Brain, ChevronRight, Infinity as InfinityIcon, KeyRound, Loader2, Mic, Plus, Trash2, UserRound } from "lucide-react";
+import { ArchiveRestore, ArrowRight, Brain, ChevronRight, Infinity as InfinityIcon, KeyRound, Loader2, Lock, Mic, Plus, Trash2, UserRound } from "lucide-react";
 
 import { api, toBackendError, type Profile } from "@/lib/api";
 import { language, locale, setDeviceLanguage, t } from "@/i18n";
@@ -23,11 +23,37 @@ import { DateField } from "@/components/ui/date-field";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { Segmented } from "@/components/ui/segmented";
-import { GENDERS, type Gender } from "@/lib/api/profiles";
+import { GENDERS, type Gender, type ProfileRuntime } from "@/lib/api/profiles";
 
-function Avatar({ profile }: { profile: Profile }) {
+function Avatar({ profile, unseen }: { profile: Profile; unseen: number }) {
   const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
-  return <ShardAvatar seed={profile.id} initial={initial} />;
+  return (
+    <span className="relative shrink-0">
+      <ShardAvatar seed={profile.id} initial={initial} />
+      {unseen > 0 && (
+        <span
+          aria-label={t.profiles.users.unseen(unseen)}
+          title={t.profiles.users.unseen(unseen)}
+          className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-pink px-1 text-[10.5px] leading-none font-semibold text-white tabular-nums ring-2 ring-background shadow-[0_0_14px_-2px_rgba(244,114,182,.9)]"
+        >
+          {unseen > 9 ? "9+" : unseen}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function RuntimeState({ open }: { open: boolean }) {
+  return open ? (
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-cyan/10 px-2 py-0.5 text-[11px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25">
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-cyan shadow-[0_0_6px_rgba(34,211,238,.9)]" />
+      {t.profiles.users.running}
+    </span>
+  ) : (
+    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground/80">
+      <Lock className="size-3" /> {t.profiles.users.locked}
+    </span>
+  );
 }
 
 interface Props {
@@ -47,6 +73,29 @@ export function ProfilesScreen({ onSignedIn }: Props) {
   const [toDelete, setToDelete] = useState<Profile | null>(null);
   const [engramPath, setEngramPath] = useState<string | null>(null);
   const [showAbout, setShowAbout] = useState(false);
+  const [runtimes, setRuntimes] = useState<Record<string, ProfileRuntime>>({});
+
+  useEffect(() => {
+    let alive = true;
+    const refresh = () =>
+      void api
+        .profileRuntimes()
+        .then((list) => alive && setRuntimes(Object.fromEntries(list.map((r) => [r.id, r]))))
+        .catch(() => undefined);
+    refresh();
+    let off: (() => void) | undefined;
+    api
+      .onProfilesChanged(refresh)
+      .then((fn) => {
+        if (alive) off = fn;
+        else fn();
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      off?.();
+    };
+  }, [profiles]);
 
   async function pickEngram() {
     setError(null);
@@ -159,9 +208,12 @@ export function ProfilesScreen({ onSignedIn }: Props) {
                     disabled={busy !== null}
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 px-5 py-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
                   >
-                    <Avatar profile={p} />
+                    <Avatar profile={p} unseen={runtimes[p.id]?.unseen ?? 0} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium text-foreground">{p.displayName}</span>
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span className="truncate text-[15px] font-medium text-foreground">{p.displayName}</span>
+                        {runtimes[p.id] && <RuntimeState open={runtimes[p.id].open} />}
+                      </span>
                       <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
                         {[
                           p.birthDate ? t.profiles.users.born(formatMemoryDate(p.birthDate)) : null,

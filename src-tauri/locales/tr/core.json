@@ -1079,5 +1079,17 @@
     "unreadable_source": "“{name}” okunamadı.",
     "upload_lost": "Yükleme yarıda kaldı; dosyayı yeniden ekle.",
     "remove_busy": "Bir DNA dosyası inceleniyor; veriyi inceleme bitince kaldırabilirsin."
+  },
+  "tray": {
+    "open": "BlackShard'ı aç",
+    "quit": "Çık",
+    "cancel": "Vazgeç",
+    "closed_title": "BlackShard arka planda çalışıyor",
+    "closed_macos": "Pencereyi kapattın ama açık profiller çalışmaya devam ediyor. Tekrar açmak için Dock'taki ya da menü çubuğundaki BlackShard simgesini kullan; tamamen kapatmak için menü çubuğundaki simgeden Çık'ı seç.",
+    "closed_tray": "Pencereyi kapattın ama açık profiller çalışmaya devam ediyor. Tekrar açmak için sistem tepsisindeki BlackShard simgesini kullan; tamamen kapatmak için oradan Çık'ı seç.",
+    "closed_no_tray": "Pencereyi kapattın ama açık profiller çalışmaya devam ediyor. Tekrar açmak için BlackShard'ı yeniden başlat; tamamen kapatmak için Hesap sayfasındaki Çık düğmesini kullan.",
+    "quit_title": "BlackShard kapatılsın mı?",
+    "quit_body": "Açık profil sayısı: {count}. Çıkınca hepsi kilitlenir; yerel sunucuları, tetikleyicileri ve arka plan işleri durur. Tekrar açmak için her profilin şifresi gerekir.",
+    "quit_action": "Kilitle ve çık"
   }
 }

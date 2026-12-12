@@ -1,0 +1,124 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+
+use crate::state::AppState;
+
+const ID: &str = "main";
+const CLOSE_NOTE: &str = ".close-note-shown";
+
+static TRAY: AtomicBool = AtomicBool::new(false);
+static QUITTING: AtomicBool = AtomicBool::new(false);
+
+fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+    let open = MenuItem::with_id(app, "open", crate::t!("core.tray.open"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", crate::t!("core.tray.quit"), true, None::<&str>)?;
+    Menu::with_items(app, &[&open, &quit])
+}
+
+pub fn install<R: Runtime>(app: &AppHandle<R>) {
+    let built = menu(app).and_then(|menu| {
+        let mut builder = TrayIconBuilder::with_id(ID)
+            .tooltip("BlackShard")
+            .menu(&menu)
+            .show_menu_on_left_click(cfg!(target_os = "macos"))
+            .on_menu_event(|app, event| match event.id().as_ref() {
+                "open" => show(app),
+                "quit" => request_quit(app),
+                _ => {}
+            })
+            .on_tray_icon_event(|tray, event| {
+                if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                    if !cfg!(target_os = "macos") {
+                        show(tray.app_handle());
+                    }
+                }
+            });
+        if let Some(icon) = app.default_window_icon() {
+            builder = builder.icon(icon.clone());
+        }
+        builder.build(app)
+    });
+    TRAY.store(built.is_ok(), Ordering::SeqCst);
+}
+
+pub fn relabel<R: Runtime>(app: &AppHandle<R>) {
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id(ID), menu(app)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
+
+pub fn show<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
+    if let WindowEvent::CloseRequested { api, .. } = event {
+        if QUITTING.load(Ordering::SeqCst) {
+            return;
+        }
+        api.prevent_close();
+        let _ = window.hide();
+        note_once(window.app_handle());
+    }
+}
+
+fn note_once<R: Runtime>(app: &AppHandle<R>) {
+    let Ok(dir) = app.path().app_data_dir() else { return };
+    let marker = dir.join(CLOSE_NOTE);
+    if marker.exists() || std::fs::write(&marker, b"").is_err() {
+        return;
+    }
+    let body = if cfg!(target_os = "macos") {
+        crate::t!("core.tray.closed_macos")
+    } else if TRAY.load(Ordering::SeqCst) {
+        crate::t!("core.tray.closed_tray")
+    } else {
+        crate::t!("core.tray.closed_no_tray")
+    };
+    app.dialog().message(body).title(crate::t!("core.tray.closed_title")).kind(MessageDialogKind::Info).show(|_| {});
+}
+
+pub fn request_quit<R: Runtime>(app: &AppHandle<R>) {
+    let open = app.try_state::<AppState>().map(|s| s.open_runtimes().len()).unwrap_or(0);
+    if open == 0 {
+        quit(app);
+        return;
+    }
+    let handle = app.clone();
+    app.dialog()
+        .message(crate::t!("core.tray.quit_body", count = open))
+        .title(crate::t!("core.tray.quit_title"))
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(crate::t!("core.tray.quit_action"), crate::t!("core.tray.cancel")))
+        .show(move |confirmed| {
+            if confirmed {
+                quit(&handle);
+            }
+        });
+}
+
+fn quit<R: Runtime>(app: &AppHandle<R>) {
+    QUITTING.store(true, Ordering::SeqCst);
+    app.exit(0);
+}
+
+pub fn on_exit_requested<R: Runtime>(app: &AppHandle<R>, api: &tauri::ExitRequestApi) {
+    if QUITTING.load(Ordering::SeqCst) {
+        return;
+    }
+    api.prevent_exit();
+    request_quit(app);
+}
+
+#[tauri::command]
+pub async fn quit_app(app: AppHandle) {
+    request_quit(&app);
+}

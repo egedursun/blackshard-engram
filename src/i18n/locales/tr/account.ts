@@ -69,8 +69,24 @@ export const account = {
   },
   session: {
     title: "Oturum",
-    description: "Çıkış yapınca veriler cihazda kalır. Kullanıcıyı tekrar seçerek kaldığın yerden devam edersin.",
-    signOut: "Oturumu kapat",
+    description: "Başka bir profile geçebilir ya da bu profili kilitleyebilirsin. Veriler her durumda bu bilgisayarda kalır.",
+    switchProfile: "Profil değiştir",
+    switchNote: "Bu profil arka planda çalışmaya devam eder.",
+    lock: "Kilitle",
+    lockNote: "Bu profilin bütün işleri durur; tekrar açmak için şifre gerekir.",
+    quit: "Çık",
+    quitNote: "Açık bütün profiller kilitlenir ve BlackShard kapanır. Pencereyi kapatmak ise profilleri arka planda çalışır bırakır.",
+    lockConfirm: {
+      title: "Bu profil kilitlensin mi?",
+      body: "Kilitlediğinde profil, şifresiyle yeniden açılana kadar tamamen kapanır.",
+      items: [
+        "Yerel sunucusu durur; API, MCP ve webhook istekleri cevapsız kalır.",
+        "Tetikleyicileri, zamanlanmış işleri ve dijital ikizinin kendiliğinden yazması durur.",
+        "Süren sohbetleri, yardımcıları, Engram ve DNA işleri durdurulur; yarım kalan işler profil yeniden açılınca kaldığı yerden sürer.",
+        "Şifreleme anahtarı bellekten silinir.",
+      ],
+      action: "Kilitle",
+    },
   },
   notifications: {
     title: "Bildirimler",

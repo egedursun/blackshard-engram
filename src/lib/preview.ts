@@ -45,6 +45,8 @@ function checkPassword(id: string, password: unknown) {
   throw { code: "validation", message: left > 0 ? `Şifre yanlış. Geçici kilitlenmeden önce ${left} deneme hakkın kaldı.` : "Çok fazla hatalı deneme yapıldı. 30 saniye sonra yeniden dene." };
 }
 let active: Profile | null = null;
+const opened = new Set<string>();
+let autoSignedIn = false;
 
 const answers: Record<string, AnswerDto> = {};
 const statuses: AnswerDto["status"][] = ["recorded", "transcribed", "edited"];
@@ -946,7 +948,11 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "list_profiles":
       return profiles;
     case "active_profile":
-      if (!active && previewParams().user) active = { ...profiles[0], language: previewParams().lang ?? profiles[0].language };
+      if (!active && !autoSignedIn && previewParams().user) {
+        active = { ...profiles[0], language: previewParams().lang ?? profiles[0].language };
+        opened.add(active.id);
+      }
+      autoSignedIn = true;
       return active;
     case "create_profile": {
       const p: Profile = {
@@ -989,6 +995,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       await new Promise((r) => setTimeout(r, 450));
       checkPassword(p.id, args?.password);
       active = { ...p, lastSignedInAt: Date.now() };
+      opened.add(p.id);
       return active;
     }
     case "change_password": {
@@ -1001,8 +1008,17 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return active;
     }
     case "sign_out":
+      if (active) opened.add(active.id);
       active = null;
       return undefined;
+    case "quit_app":
+      return undefined;
+    case "lock_profile":
+      if (active) opened.delete(active.id);
+      active = null;
+      return undefined;
+    case "profile_runtimes":
+      return profiles.map((p) => ({ id: p.id, open: opened.has(p.id), unseen: opened.has(p.id) ? 3 : 0 }));
     case "delete_profile":
       await new Promise((r) => setTimeout(r, 450));
       checkPassword(String(args?.profileId), args?.password);

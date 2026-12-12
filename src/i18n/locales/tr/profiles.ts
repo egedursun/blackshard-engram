@@ -15,6 +15,9 @@ export const profiles = {
     created: (date: string) => `Oluşturuldu ${date}`,
     passwordRenew: "Şifre yenilenmeli",
     deleteUser: (name: string) => `${name} kullanıcısını sil`,
+    running: "Arka planda açık",
+    locked: "Kilitli",
+    unseen: (n: number) => `${n} yeni bildirim`,
   },
   importCard: {
     title: "Başka bir bilgisayardan mı geliyorsun?",

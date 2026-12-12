@@ -1079,5 +1079,17 @@
     "unreadable_source": "“{name}” could not be read.",
     "upload_lost": "The upload was interrupted; add the file again.",
     "remove_busy": "A DNA file is being analysed; remove the data once it is done."
+  },
+  "tray": {
+    "open": "Open BlackShard",
+    "quit": "Quit",
+    "cancel": "Cancel",
+    "closed_title": "BlackShard is running in the background",
+    "closed_macos": "You closed the window, but open profiles keep running. To open it again, use the BlackShard icon in the Dock or the menu bar; to quit completely, choose Quit from the menu bar icon.",
+    "closed_tray": "You closed the window, but open profiles keep running. To open it again, use the BlackShard icon in the system tray; to quit completely, choose Quit there.",
+    "closed_no_tray": "You closed the window, but open profiles keep running. To open it again, start BlackShard again; to quit completely, use the Quit button on the Account page.",
+    "quit_title": "Quit BlackShard?",
+    "quit_body": "Open profiles: {count}. Quitting locks all of them; their local servers, triggers and background work stop. Opening each one again needs its password.",
+    "quit_action": "Lock and quit"
   }
 }

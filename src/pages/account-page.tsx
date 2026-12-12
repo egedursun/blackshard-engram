@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, KeyRound, Loader2, LogOut, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, KeyRound, Loader2, Lock, Pencil, Power, Trash2 } from "lucide-react";
 import { EngramSection } from "@/components/profile/engram";
 import { CleanupSection, MemorySection, useDataStats } from "@/components/profile/data-panel";
 import { NotificationsSection } from "@/components/profile/notifications-section";
@@ -23,6 +23,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { GENDERS, type Gender } from "@/lib/api/profiles";
 import { useAction } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 interface Props {
   profile: Profile;
@@ -145,6 +146,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmLock, setConfirmLock] = useState(false);
   const [savingLanguage, setSavingLanguage] = useState(false);
   const genderSave = useAction();
   const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
@@ -175,11 +177,11 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
     }
   }
 
-  async function signOut() {
+  async function leave(lock: boolean) {
     setBusy(true);
     setError(null);
     try {
-      await api.signOut();
+      await (lock ? api.lockProfile() : api.signOut());
       onSignedOut();
     } catch (err) {
       setError(toBackendError(err).message);
@@ -308,9 +310,26 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
         <NotificationsSection />
 
         <Section title={t.account.session.title} description={t.account.session.description}>
-          <Button variant="outline" onClick={() => void signOut()} disabled={busy}>
-            {busy ? <Loader2 className="animate-spin" /> : <LogOut />} {t.account.session.signOut}
-          </Button>
+          <div className="divide-y divide-border/50">
+            <div className="flex items-center justify-between gap-6 pb-3">
+              <Text variant="small">{t.account.session.switchNote}</Text>
+              <Button variant="outline" onClick={() => void leave(false)} disabled={busy} className="shrink-0">
+                {busy ? <Loader2 className="animate-spin" /> : <ArrowLeftRight />} {t.account.session.switchProfile}
+              </Button>
+            </div>
+            <div className="flex items-center justify-between gap-6 py-3">
+              <Text variant="small">{t.account.session.lockNote}</Text>
+              <Button variant="outline" onClick={() => setConfirmLock(true)} disabled={busy} className="shrink-0">
+                <Lock /> {t.account.session.lock}
+              </Button>
+            </div>
+            <div className="flex items-center justify-between gap-6 pt-3">
+              <Text variant="small">{t.account.session.quitNote}</Text>
+              <Button variant="outline" onClick={() => void api.quitApp().catch((err) => setError(toBackendError(err).message))} disabled={busy} className="shrink-0">
+                <Power /> {t.account.session.quit}
+              </Button>
+            </div>
+          </div>
         </Section>
 
         <Section
@@ -323,6 +342,34 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
           </Button>
         </Section>
       </Page>
+
+      <AlertDialog open={confirmLock} onOpenChange={setConfirmLock}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.account.session.lockConfirm.title}</AlertDialogTitle>
+            <AlertDialogDescription>{t.account.session.lockConfirm.body}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="space-y-2 text-[13px] leading-5 text-muted-foreground">
+            {t.account.session.lockConfirm.items.map((item) => (
+              <li key={item} className="flex gap-2.5">
+                <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-brand-lavender" />
+                {item}
+              </li>
+            ))}
+          </ul>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmLock(false);
+                void leave(true);
+              }}
+            >
+              <Lock /> {t.account.session.lockConfirm.action}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <DeleteProfileDialog profile={confirmDelete ? profile : null} onClose={() => setConfirmDelete(false)} onDeleted={() => onSignedOut()} />
     </>

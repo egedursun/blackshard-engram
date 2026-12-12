@@ -11,6 +11,12 @@ export interface Profile {
   gender: Gender;
 }
 
+export interface ProfileRuntime {
+  id: string;
+  open: boolean;
+  unseen: number;
+}
+
 export type Gender = "male" | "female" | "other";
 export const GENDERS: Gender[] = ["male", "female", "other"];
 
@@ -24,6 +30,10 @@ export const profileApi = {
   signIn: (profileId: string, password: string) => call<Profile>("sign_in", { profileId, password }),
   changePassword: (current: string, next: string) => call<Profile>("change_password", { current, next }),
   signOut: () => call<void>("sign_out"),
+  lockProfile: () => call<void>("lock_profile"),
+  quitApp: () => call<void>("quit_app"),
+  profileRuntimes: () => call<ProfileRuntime[]>("profile_runtimes"),
+  onProfilesChanged: (handler: () => void) => subscribe<null>("profiles://changed", () => handler()),
   deleteProfile: (profileId: string, password: string) => call<void>("delete_profile", { profileId, password }),
   activeProfile: () => call<Profile | null>("active_profile"),
   onSignedIn: (handler: (profile: Profile) => void) => subscribe<Profile>("account://signed-in", handler),

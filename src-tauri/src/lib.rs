@@ -44,6 +44,7 @@ mod alerts;
 mod lenient;
 #[cfg(test)]
 mod persona_seed;
+mod tray;
 pub mod i18n;
 
 pub const VERSION: &str = env!("BLACKSHARD_VERSION");
@@ -64,6 +65,7 @@ pub fn run() {
     legacy::migrate();
     tools::remote::crypto();
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -84,12 +86,15 @@ pub fn run() {
             state.summaries.start(app.handle().clone());
             state.triggers.start(app.handle().clone());
             app.manage(state);
+            tray::install(app.handle());
             external::watch(app.handle().clone());
             #[cfg(debug_assertions)]
             commands::account::dev_sign_in(app.handle().clone());
             Ok(())
         })
+        .on_window_event(tray::on_window_event)
         .invoke_handler(tauri::generate_handler![
+            tray::quit_app,
             commands::account::list_profiles,
             commands::account::create_profile,
             commands::account::set_ui_language,
@@ -381,6 +386,13 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("BlackShard failed to start")
         .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = event {
+                tray::show(app);
+            }
+            if let tauri::RunEvent::ExitRequested { api, .. } = &event {
+                tray::on_exit_requested(app, api);
+            }
             if let tauri::RunEvent::Exit = event {
                 if let Some(state) = app.try_state::<AppState>() {
                     state.voice_engine.shutdown();

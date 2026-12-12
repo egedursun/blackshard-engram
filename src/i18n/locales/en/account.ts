@@ -71,8 +71,24 @@ export const account: Messages["account"] = {
   },
   session: {
     title: "Session",
-    description: "When you sign out, your data stays on this device. Select the user again to pick up where you left off.",
-    signOut: "Sign out",
+    description: "You can switch to another profile or lock this one. Your data stays on this computer either way.",
+    switchProfile: "Switch profile",
+    switchNote: "This profile keeps running in the background.",
+    lock: "Lock",
+    lockNote: "Everything this profile is doing stops; opening it again needs its password.",
+    quit: "Quit",
+    quitNote: "Every open profile is locked and BlackShard closes. Closing the window instead leaves profiles running in the background.",
+    lockConfirm: {
+      title: "Lock this profile?",
+      body: "Once locked, the profile stays fully closed until it is opened again with its password.",
+      items: [
+        "Its local server stops; API, MCP and webhook requests go unanswered.",
+        "Its triggers, scheduled jobs and your twin writing on its own stop.",
+        "Running chats, helpers, Engram and DNA work are stopped; unfinished work picks up where it left off when the profile opens again.",
+        "Its encryption key is wiped from memory.",
+      ],
+      action: "Lock",
+    },
   },
   notifications: {
     title: "Notifications",

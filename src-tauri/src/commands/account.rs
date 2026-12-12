@@ -40,18 +40,21 @@ pub async fn update_gender(state: State<'_, AppState>, gender: String) -> AppRes
 }
 
 #[tauri::command]
-pub async fn set_ui_language(state: State<'_, AppState>, language: String) -> AppResult<()> {
+pub async fn set_ui_language(app: AppHandle, state: State<'_, AppState>, language: String) -> AppResult<()> {
     if state.active_profile_id()?.is_none() {
         i18n::set(i18n::parse_or_default(&language));
+        crate::tray::relabel(&app);
     }
     Ok(())
 }
 
 #[tauri::command]
-pub async fn set_profile_language(state: State<'_, AppState>, language: String) -> AppResult<Profile> {
+pub async fn set_profile_language(app: AppHandle, state: State<'_, AppState>, language: String) -> AppResult<Profile> {
     let language = i18n::Lang::parse(&language).ok_or_else(|| AppError::Validation(crate::t!("core.profile.unknown_language")))?;
     let state = state.inner().clone();
-    blocking(move || state.set_profile_language(language)).await
+    let profile = blocking(move || state.set_profile_language(language)).await?;
+    crate::tray::relabel(&app);
+    Ok(profile)
 }
 
 #[tauri::command]
@@ -66,6 +69,7 @@ pub async fn sign_in(app: AppHandle, state: State<'_, AppState>, profile_id: Str
 }
 
 async fn after_sign_in(app: &AppHandle, shared: &AppState) {
+    crate::tray::relabel(app);
     let _ = shared.serve.sync(shared).await;
     if let Ok(data) = shared.active_data() {
         crate::engrave::resume_pending(app, shared, data);

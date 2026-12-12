@@ -18,6 +18,9 @@ export const profiles: Messages["profiles"] = {
     created: (date: string) => `Created ${date}`,
     passwordRenew: "Password reset needed",
     deleteUser: (name: string) => `Delete ${name}`,
+    running: "Open in the background",
+    locked: "Locked",
+    unseen: (n: number) => `${n} new notification${n === 1 ? "" : "s"}`,
   },
   importCard: {
     title: "Coming from another computer?",
