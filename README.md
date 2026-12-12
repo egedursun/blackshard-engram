@@ -273,7 +273,7 @@ Models and runtimes are downloaded only when you turn the related feature on, an
 | Experiences (speech detection and speaker recognition) | about 30 MB |
 | Photo understanding (Qwen3-VL 2B, SigLIP 2, llama.cpp) | about 2.5 GB |
 | Voice clone (VoxCPM2 and Python components) | 5 GB plus about 1 GB |
-| Face clone (LAM, LAM Audio2Expression and Python components) | 3.9 GB plus about 1 GB |
+| Face clone (LAM, the talking face and Python components) | 4.4 GB plus about 2 GB |
 | Body clone (SAM 3D Body, LaMa and Python components) | 2.8 GB plus about 1 GB |
 | DNA analysis (reference panels, ClinVar, PGS Catalog scores, PharmCAT and Python components) | 8.4 GB plus about 400 MB |
 | API and local model connections (Bifrost gateway) | about 170 MB |
@@ -489,6 +489,7 @@ git clone https://github.com/egedursun/blackshard-engram.git
 cd blackshard-engram
 
 bash scripts/build-voice-engine.sh      # prepares the voice engine sources
+bash scripts/build-talk-engine.sh       # prepares the talking-face engine sources
 bash scripts/build-face-engine.sh      # prepares the face engine sources and the uv sidecar
 bash scripts/build-ffmpeg.sh           # builds the ffmpeg and ffprobe sidecars
 bash scripts/build-body-engine.sh      # prepares the body engine sources
@@ -637,7 +638,7 @@ BlackShard is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOT
 
 ## Acknowledgments
 
-BlackShard stands on the shoulders of these projects and their authors: [Tauri](https://tauri.app), [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and OpenAI [Whisper](https://github.com/openai/whisper), [llama.cpp](https://github.com/ggml-org/llama.cpp), [VoxCPM](https://github.com/OpenBMB/VoxCPM), [LAM](https://github.com/aigc3d/LAM) and [LAM Audio2Expression](https://github.com/aigc3d/LAM_Audio2Expression), [Silero VAD](https://github.com/snakers4/silero-vad), [3D-Speaker](https://github.com/modelscope/3D-Speaker), [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL), [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-256), [OpenSearch](https://opensearch.org), [ONNX Runtime](https://onnxruntime.ai), [Bifrost](https://github.com/maximhq/bifrost), [uv](https://github.com/astral-sh/uv), [React](https://react.dev), [three.js](https://threejs.org) and [Radix UI](https://www.radix-ui.com).
+BlackShard stands on the shoulders of these projects and their authors: [Tauri](https://tauri.app), [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and OpenAI [Whisper](https://github.com/openai/whisper), [llama.cpp](https://github.com/ggml-org/llama.cpp), [VoxCPM](https://github.com/OpenBMB/VoxCPM), [LAM](https://github.com/aigc3d/LAM) and [LAM Audio2Expression](https://github.com/aigc3d/LAM_Audio2Expression), [Ditto](https://github.com/antgroup/ditto-talkinghead) and [ampixa-talkinghead](https://github.com/Ampixa/talkinghead), [mmBERT](https://huggingface.co/jhu-clsp/mmBERT-base), [MediaPipe](https://github.com/google-ai-edge/mediapipe), [Silero VAD](https://github.com/snakers4/silero-vad), [3D-Speaker](https://github.com/modelscope/3D-Speaker), [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL), [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-256), [OpenSearch](https://opensearch.org), [ONNX Runtime](https://onnxruntime.ai), [Bifrost](https://github.com/maximhq/bifrost), [uv](https://github.com/astral-sh/uv), [React](https://react.dev), [three.js](https://threejs.org) and [Radix UI](https://www.radix-ui.com).
 
 <div align="center">
 <br />

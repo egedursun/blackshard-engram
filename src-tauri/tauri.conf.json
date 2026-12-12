@@ -115,6 +115,7 @@
       "resources/image-engine/": "image-engine/",
       "resources/music-engine/": "music-engine/",
       "resources/voice-engine/": "voice-engine/",
+      "resources/talk-engine/": "talk-engine/",
       "resources/perception-engine/": "perception-engine/",
       "resources/dna-engine/": "dna-engine/",
       "resources/search/": "search/",

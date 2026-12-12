@@ -378,7 +378,7 @@ const previewModels: ApiModel[] = [
   { id: "openrouter/mistralai/mistral-large-3", name: "Mistral Large 3", provider: "openrouter", contextLength: 256000, vision: false, tools: false, efforts: [], defaultEffort: null },
 ];
 const serveReady = new URLSearchParams(window.location.search).get("serve") === "ok";
-let chatSettings: ChatSettings = { provider: serveReady ? "api" : "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: serveReady ? "openrouter/x-ai/grok-4.7" : "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, summaryEvery: 5 };
+let chatSettings: ChatSettings = { provider: serveReady ? "api" : "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: serveReady ? "openrouter/x-ai/grok-4.7" : "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, talkingFace: null, summaryEvery: 5 };
 const chatNow = Date.now();
 const ENGRAVE_TOTAL = 45;
 const engraveDemo = new URLSearchParams(window.location.search).get("engrave");
@@ -1619,8 +1619,11 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "chat_speak":
       await new Promise((r) => setTimeout(r, 6000));
       return { path: "", durationMs: 4000 };
-    case "chat_face_track":
-      return "";
+    case "chat_talk":
+      await new Promise((r) => setTimeout(r, 6000));
+      return { parts: [], audioPath: "" };
+    case "cancel_chat_talk":
+      return undefined;
     case "engrave_status":
       return engraveStatus();
     case "engrave_start":
@@ -1676,12 +1679,12 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     }
     case "face_status": {
       const tr = mockTransfers.face;
-      if (new URLSearchParams(window.location.search).get("face") === "missing" && tr.done < 3854593940)
-        return { ready: false, modelsReady: false, runtimeReady: false, installing: tr.running, engineAvailable: true, downloadedBytes: tr.done, expectedBytes: 3854593940, requiredBytes: 3854593940 - tr.done + 6_442_450_944, freeBytes: 182_000_000_000 };
-      return { ready: true, modelsReady: true, runtimeReady: true, installing: false, engineAvailable: true, downloadedBytes: 3854593940, expectedBytes: 3854593940, requiredBytes: 0, freeBytes: 182_000_000_000 };
+      if (new URLSearchParams(window.location.search).get("face") === "missing" && tr.done < 4386270640)
+        return { ready: false, modelsReady: false, runtimeReady: false, installing: tr.running, engineAvailable: true, downloadedBytes: tr.done, expectedBytes: 4386270640, requiredBytes: 4386270640 - tr.done + 8_015_314_944, freeBytes: 182_000_000_000 };
+      return { ready: true, modelsReady: true, runtimeReady: true, installing: false, engineAvailable: true, downloadedBytes: 4386270640, expectedBytes: 4386270640, requiredBytes: 0, freeBytes: 182_000_000_000 };
     }
     case "face_install":
-      await mockTransfer("face", 3854593940);
+      await mockTransfer("face", 4386270640);
       return previewInvoke("face_status");
     case "get_face_clone":
       return faceClone;
@@ -1692,10 +1695,10 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "delete_face_clone":
       faceClone = null;
       return undefined;
-    case "face_expressions":
-      return "";
     case "cancel_face":
       return undefined;
+    case "talk_status":
+      return { ready: true, msPerFrame: 49.7, backend: "coreml", recommended: true };
     case "body_status": {
       const tr = mockTransfers.body;
       if (bodyParams().get("body") === "missing" && tr.done < BODY_BYTES)

@@ -46,7 +46,8 @@ flowchart LR
 | OpenSearch düğümü ve Java çalışma ortamı | Girişten sonra, hafıza dizini kuruluysa | Kullanıcının eklediği her şeyde tam metin ve vektör araması. Tek düğüm, TLS ve üretilmiş bir şifreyle tüm kullanıcılara hizmet verir; her kullanıcının kendi dizinleri vardır ve çekirdek, dijital klonun yalnızca giriş yapmış kullanıcının dizinlerinde arama yapmasına izin verir. |
 | OpenSearch MCP köprüsü (Python, uv ile) | Bir sohbet turu hafızaya ihtiyaç duyduğunda | Sohbet modeline salt okunur arama araçları sunar. |
 | Ses motoru (Python, uv ile) | İlk seslendirmede; boşta kalınca kapanır | VoxCPM2 ile ses klonlama ve konuşma sentezi. Apple Silicon'da ve NVIDIA kartla GPU, diğerlerinde CPU. |
-| Yüz motoru (Python, uv ile) | Yüz klonu oluşturulurken veya yüz animasyonu üretilirken | LAM ile 3B kafa oluşturma ve LAM Audio2Expression. Yalnızca CPU. |
+| Yüz motoru (Python, uv ile) | Yüz klonu oluşturulurken | LAM ile 3B kafa oluşturma. Yalnızca CPU. |
+| Konuşan yüz motoru (Python, uv ile) | Profil fotoğrafı konuşmayla canlandırılırken; boşta kalınca durur | ampixa-talkinghead (Ditto) video üretimi ve cümle başına duygu sınıflandırıcı. Apple Silicon'da Core ML; diğerlerinde CUDA (Linux, NVIDIA), DirectML (Windows) ya da CPU üzerinden ONNX Runtime. |
 | Beden motoru (Python, uv ile) | Beden klonu oluşturulurken; boşta kalınca durur | Sekiz fotoğraftan SAM 3D Body ile beden oluşturma, doku yansıtma ve LaMa ile tamamlama, iskeletli glTF çıktısı. Apple Silicon'da Metal ile GPU, diğerlerinde CPU. |
 | DNA motoru (Python, uv ile) | Bir DNA dosyası incelenmek üzere sıraya girince; boşta kalınca durur | Ham DNA dosyalarını okur, eksik genotipleri Beagle ile tamamlar, kökeni FLARE ile hesaplar; soy hatlarını, ClinVar'ı, poligenik skorları ve ilaç yanıtını (PharmCAT) okur. Düşük öncelikle, her seferinde bir dosya çalışır. Yalnızca CPU. |
 | `llama-server` | Fotoğraflar açıklanırken | Fotoğrafları arama için açıklayan Qwen3-VL modelini çalıştırır. |
@@ -97,6 +98,7 @@ src-tauri/src/
 ├── audio.rs, transcribe.rs, model.rs    Ses yardımcıları, Whisper ve modelinin indirilmesi
 ├── voice.rs, tts_engine.rs              Ses motoru kurulumu, ses örneği ve konuşma sentezi
 ├── face.rs             Yüz motoru kurulumu ve yüz işçisi
+├── talk.rs             Konuşan yüz motoru kurulumu, hız testi ve konuşan yüz işçisi
 ├── body.rs             Beden motoru kurulumu, sekiz beden fotoğrafı ve beden işçisi
 ├── dna/                DNA veri paketi, inceleme kuyruğu, saklanan sonuçlar ve genotip dizini
 ├── pyengine.rs         Yüz ve beden motorlarının Python yan süreçlerini çalıştıran ortak kod

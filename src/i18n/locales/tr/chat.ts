@@ -67,8 +67,8 @@ export const chat = {
       pickApiModel: "Önce sohbet ayarlarından bir API modeli seç",
       memoryPreparing: "Hafıza hazırlanıyor; birazdan yazabilirsin",
     },
-    faceTrackFailed: "Yüz ifadeleri okunamadı.",
-    faceFallback: (detail: string) => `Yüz hareketleri hazırlanamadı; yanıt yalnızca sesle oynatılıyor. ${detail}`,
+    videoUnsupported: "Bu sistem videoyu oynatamıyor.",
+    faceFallback: (detail: string) => `Konuşan yüz hazırlanamadı; yanıt yalnızca sesle oynatılıyor. ${detail}`,
     deleteTitle: "Sohbet silinsin mi?",
     deleteBody: (title: string) => `“${title}” sohbeti; ekleri, seslendirmeleri ve sohbet özetiyle birlikte kalıcı olarak silinir. Dijital ikizinin bu sohbette kendi kaydettiği anılar ve yazdığı yapıtlar kalır. Bu işlem geri alınamaz.`,
     speaker: {
@@ -361,7 +361,13 @@ export const chat = {
     },
     voice: {
       autoSpeak: "Yanıtları otomatik seslendir",
-      autoSpeakHint: "Her yanıt bittiğinde kendiliğinden okunur; ses klonun varsa senin sesinle, yüz klonun varsa dudakları da kıpırdayarak. Kapalıyken her yanıtın altındaki tuşla dinleyebilirsin.",
+      autoSpeakHint: "Her yanıt bittiğinde kendiliğinden okunur; ses klonun varsa senin sesinle. Kapalıyken her yanıtın altındaki tuşla dinleyebilirsin.",
+      talkingFace: "Konuşan yüz",
+      talkingFaceHint: "Yanıt okunurken profil fotoğrafın sesle birlikte konuşur; yüz, her cümlenin duygusunu taşır. Profil fotoğrafı ve yüz klonu paketi gerekir.",
+      talkingFaceFast: "Bu bilgisayarda yapılan kısa hız testine göre varsayılan olarak açık.",
+      talkingFaceSlow: "Bu bilgisayarda yapılan kısa hız testine göre varsayılan olarak kapalı; açarsan her cümle için bir süre beklersin.",
+      talkingFaceMeasuring: "Bu bilgisayarın hızı ölçülüyor…",
+      talkingFaceMissing: "Önce Yüz sayfasından yüz klonu paketini kur.",
     },
     server: {
       title: "API ve MCP",

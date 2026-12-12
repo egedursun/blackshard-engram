@@ -81,7 +81,7 @@ export const about = {
     },
     facets: {
       voice: { title: "Sesin", body: "Tınından konuşma hızına; ses klonu seni senin sesinle konuşturur." },
-      face: { title: "Yüzün", body: "Tek bir fotoğraftan canlanan, mimikleriyle konuşan 3B yüz." },
+      face: { title: "Yüzün", body: "Tek bir fotoğraftan doğan 3B yüz; sohbette ise profil fotoğrafın sesinle birlikte konuşur." },
       body: { title: "Bedenin", body: "Sekiz yönden çekilmiş fotoğraflardan iskeletli, dokulu 3B beden; boyun, duruşun, yapın." },
       dna: { title: "Genlerin", body: "Atalarından gelen iz: kökenin, soy hatların, özelliklerin, sağlığın ve ilaçlara yanıtın; ham DNA dosyandan." },
       thinking: { title: "Düşünme biçimin", body: "Değerlerin, kararların, dünyaya bakışın; 1.968 sorunun cevaplarında." },
@@ -217,8 +217,8 @@ export const about = {
       },
       face: {
         title: "Yüz klonu",
-        body: "Tek bir fotoğraftan canlanan, mimikleriyle konuşan 3B yüz.",
-        steps: ["Yüz motorunu kur", "Kamerayla çek ya da bir fotoğraf yükle", "Ses klonunla birlikte konuştur"],
+        body: "Tek bir fotoğraftan doğan 3B yüz; sohbette ise profil fotoğrafın sesinle birlikte konuşur.",
+        steps: ["Yüz motorunu kur", "Kamerayla çek ya da bir fotoğraf yükle", "Sohbet ayarlarından konuşan yüzü aç"],
         tip: "Işık yüzüne önden gelsin; gözlük ve şapka olmasın.",
       },
       body: {
@@ -338,6 +338,7 @@ export const about = {
       { category: "engram", q: "Obsidian Collective nedir?", a: "İnsanlığın ortak hafızası olacak bir bulut. Dileyenler engramlarını medeniyetin kalıcı arşivine katabilecek. Katılım tamamen isteğe bağlı olacak ve engramın sen istemedikçe bilgisayarından çıkmayacak. Şu an hazırlanıyor; yakında.", tags: "obsidian collective ortak hafiza bulut arsiv yakinda" },
       { category: "voiceFace", q: "Ses klonu nasıl oluşturulur?", a: "Ses sayfasında ses motorunu kur, ardından kayıtlarından 10–25 saniyelik temiz bir örnek seç ya da verilen metni okuyarak kaydet. Sessiz bir odada, doğal tonunla yapılan kayıt en iyi sonucu verir. Sonra herhangi bir metni kendi sesinle seslendirebilirsin.", tags: "ses klonu tts seslendirme ornek kayit" },
       { category: "voiceFace", q: "Yüz klonu için nasıl bir fotoğraf gerekir?", a: "Kameraya tam karşıdan bakan, ışığı yüzüne önden alan, gözlük ve şapka olmayan, nötr ifadeli bir fotoğraf. Fotoğrafın kalitesi klonun kalitesini doğrudan belirler; kamerayla çekerken uygulama ışık ve netliği anlık kontrol eder.", tags: "yuz klonu fotograf 3b avatar kamera" },
+      { category: "voiceFace", q: "Sohbette yüzüm nasıl konuşur?", a: "Yüz klonu paketini kurduğunda profil fotoğrafını konuşturan model de iner. Sohbet ayarlarının Medya sekmesinde konuşan yüzü açarsan, yanıtlar okunurken profil fotoğrafın sesinle birlikte konuşur; yüz, her cümlenin duygusunu taşır. Kurulumun sonunda kısa bir hız testi yapılır: bilgisayarın yeterince hızlıysa konuşan yüz kendiliğinden açık başlar, değilse kapalı başlar ama istediğinde açabilirsin.", tags: "konusan yuz profil fotografi dudak animasyon sesli okuma duygu" },
       { category: "voiceFace", q: "Beden klonu nasıl oluşturulur?", a: "Beden sayfasında beden motorunu bir kez kur. Sonra sekiz yönden çekilmiş fotoğrafını ekle: ilkini önden çektir, sonra her fotoğraftan önce kendi soluna 45° dön; her yuvadaki siluet nasıl durman gerektiğini gösterir. Boyunu gir, istersen kilonu da ekle ve bedeni oluştur. Klonun kendi bedenine istediği yönden bakabilir; boyunu, duruşunu ve yapısını bilir.", tags: "beden klonu 3b vucut sekiz fotograf a pozu boy kilo" },
       { category: "voiceFace", q: "Beden klonu için fotoğraflar nasıl olmalı?", a: "Her fotoğrafta aynı A-pozunda dur: ayaklar omuz genişliğinde, kollar yanlarda hafifçe açık. Baştan ayağa tüm bedenin kadrajda olsun, kamera göğüs hizasında ve aynı uzaklıkta dursun. Bedenini belli eden giysiler ve eşit bir ışık seç; bol giysi, palto ya da etek bedenin şeklini gizler. Kadrajda başka biri olmasın.", tags: "beden fotograf poz giysi isik kadraj" },
       { category: "dna", q: "Ham DNA dosyamdan neler çıkıyor?", a: "Kıta ve bölge kökenin (dünyanın 20 bölgesiyle karşılaştırılarak), anne soyun (mtDNA) ve erkeksen baba soyun (Y), Neandertal payın, homozigot bölgelerin, ClinVar'ın patojenik saydığı varyantlar ve taşıyıcılığın, büyük etkili tek varyantlar, 164 hastalık ve özellik için poligenik skorlar, tek varyantlı özellik işaretleri ve ilaç genlerin ile bunlara verilen kılavuz önerileri. Hepsi DNA sayfasında görünür; klonun da sorulduğunda okuyabilir.", tags: "dna genetik koken soy haplogrup saglik ilac tasiyici" },
@@ -384,7 +385,9 @@ export const about = {
         vad: "Kayıtlarda konuşulan anları bulur",
         speaker: "Yaşantılarda kimin konuştuğunu tanır",
         tts: "Ses klonunla seslendirir",
-        lam: "Tek fotoğraftan 3B yüz ve mimikler",
+        lam: "Tek fotoğraftan 3B yüz",
+        ditto: "Profil fotoğrafını konuşurken canlandırır",
+        emotion: "Her cümlenin duygusunu yüze taşır",
         beagle: "Çip dosyalarındaki eksik genotipleri tamamlar",
         flare: "Kromozom parçalarının hangi bölgeden geldiğini bulur",
         pharmcat: "İlaç genlerindeki alel çiftlerini okur",

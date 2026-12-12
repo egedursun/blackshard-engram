@@ -21,16 +21,17 @@ com.blackshard.desktop/
 │       ├── media/             Video and audio attachments, copied as they are under random file names
 │       ├── media-features/    Lighthouse search features of the videos and recordings in media/ (safetensors)
 │       ├── voice/             Voice sample and generated clips (voice/samples)
-│       ├── face/              Face clone package and facial animation tracks (face/expressions)
+│       ├── face/              Face clone package
 │       ├── body/              Body clone: the eight original photos (body/photos) and the rigged model (body/model)
 │       ├── dna/               DNA files: each file with its genotype index (dna/files/<id>), and the analysis work folder while a file is analysed (dna/work)
-│       ├── profile/           Profile photo (profile/photo.jpg)
+│       ├── profile/           Profile photo (profile/photo.jpg) and the cropped face the talking face animates (profile/talk)
 │       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), every drawing as a PNG (chat/drawings), every song as an MP3 (chat/songs), the Lighthouse search features of recordings people sent (chat/memory-features), attachments not sent yet (chat/staging) and the subscription providers' working folders
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition
 │   ├── voice/                 Voice engine model (VoxCPM2) and Python environment
 │   ├── face/                  Face engine models and Python environment
+│   ├── talk/                  Talking-face models (ampixa-talkinghead, the emotion classifier), Python environment and speed test result
 │   ├── body/                  Body engine models and Python environment
 │   ├── dna/                   DNA data pack (reference panels, genetic maps, Haplogrep, tables) and the DNA engine's Python environment
 │   ├── speech/                Speech detection and speaker recognition

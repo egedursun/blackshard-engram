@@ -84,7 +84,7 @@ export const about: Messages["about"] = {
     },
     facets: {
       voice: { title: "Your voice", body: "From your timbre to the pace of your speech; your voice clone speaks as you, in your own voice." },
-      face: { title: "Your face", body: "A 3D face, brought to life from a single photo, that speaks with expression." },
+      face: { title: "Your face", body: "A 3D face born from a single photo; in chat, your profile photo speaks along with your voice." },
       body: { title: "Your body", body: "A rigged, textured 3D body from photos taken from eight sides; your height, your posture, your build." },
       dna: { title: "Your genes", body: "The trace your ancestors left: your origins, lineages, traits, health and response to medicines, from your raw DNA file." },
       thinking: { title: "The way you think", body: "Your values, your choices, your view of the world, drawn from your answers to 1,968 questions." },
@@ -220,8 +220,8 @@ export const about: Messages["about"] = {
       },
       face: {
         title: "Face clone",
-        body: "A 3D face, brought to life from a single photo, that speaks with expression.",
-        steps: ["Install the face engine", "Take a photo with your camera or upload one", "Make it speak together with your voice clone"],
+        body: "A 3D face born from a single photo; in chat, your profile photo speaks along with your voice.",
+        steps: ["Install the face engine", "Take a photo with your camera or upload one", "Turn on the talking face in chat settings"],
         tip: "Let the light fall on your face from the front, with no glasses or hat.",
       },
       body: {
@@ -341,6 +341,7 @@ export const about: Messages["about"] = {
       { category: "engram", q: "What is Obsidian Collective?", a: "A cloud that will become humanity's shared memory. Those who wish will be able to add their engrams to civilization's permanent archive. Taking part will be entirely optional, and your engram will never leave your computer unless you want it to. It is in the works; coming soon.", tags: "obsidian collective shared memory cloud archive coming soon" },
       { category: "voiceFace", q: "How do I create a voice clone?", a: "Set up the voice engine on the Voice page, then choose a clean 10–25 second sample from your recordings, or record one by reading the provided text aloud. A recording made in a quiet room, in your natural tone, gives the best result. After that, you can have any text read aloud in your own voice.", tags: "voice clone tts text to speech sample recording" },
       { category: "voiceFace", q: "What kind of photo does the face clone need?", a: "A photo with a neutral expression, looking straight into the camera, with light falling on your face from the front and no glasses or hat. The quality of the photo directly determines the quality of the clone; when you take one with the camera, the app checks lighting and sharpness in real time.", tags: "face clone photo picture 3d avatar camera" },
+      { category: "voiceFace", q: "How does my face speak in chat?", a: "When you install the face clone package, the model that animates your profile photo comes with it. Turn on the talking face in the Media tab of the chat settings, and while replies are read aloud your profile photo speaks along with your voice, carrying the feeling of each sentence. A short speed test runs at the end of the installation: if your computer is fast enough, the talking face starts on; otherwise it starts off, and you can turn it on whenever you like.", tags: "talking face profile photo lip animation read aloud emotion" },
       { category: "voiceFace", q: "How do I create a body clone?", a: "Install the body engine once on the Body page. Then add photos taken from eight sides: start from the front, then turn 45° to your left before each photo; the silhouette in each slot shows how to stand. Enter your height, and your weight if you like, and create the body. Your clone can look at its own body from any of those sides and knows its height, posture and build.", tags: "body clone 3d eight photos a-pose height weight" },
       { category: "voiceFace", q: "What should the photos for the body clone look like?", a: "Stand in the same A-pose in every photo: feet shoulder-width apart, arms slightly away from your sides. Keep your whole body in frame, from head to feet, with the camera at chest height and the same distance away. Wear clothes that show your shape and choose even light; loose clothes, coats and skirts hide it. Make sure no one else is in the frame.", tags: "body photos pose clothes light framing" },
       { category: "dna", q: "What comes out of my raw DNA file?", a: "Your continental and regional ancestry (compared with 20 regions of the world), your maternal lineage (mtDNA) and, if you are male, your paternal lineage (Y), your Neanderthal share, runs of homozygosity, the variants ClinVar counts as pathogenic and your carrier status, large-effect single variants, polygenic scores for 164 diseases and traits, single-variant trait markers, and your medicine genes with the guideline advice for them. All of it appears on the DNA page, and your clone can read it when asked.", tags: "dna genetic ancestry lineage haplogroup health medicine carrier" },
@@ -387,7 +388,9 @@ export const about: Messages["about"] = {
         vad: "Finds the moments of speech in recordings",
         speaker: "Recognizes who is speaking in your experiences",
         tts: "Reads text aloud in your cloned voice",
-        lam: "A 3D face and expressions from a single photo",
+        lam: "A 3D face from a single photo",
+        ditto: "Brings your profile photo to life as it speaks",
+        emotion: "Reads the feeling of each sentence for the face",
         beagle: "Fills in the genotypes a chip file lacks",
         flare: "Finds which region each stretch of your chromosomes comes from",
         pharmcat: "Reads the allele pairs of medicine genes",

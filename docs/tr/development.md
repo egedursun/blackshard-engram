@@ -8,6 +8,7 @@ Bu kılavuz BlackShard üzerinde çalışmayı anlatır: kurulum, çalıştırma
 git clone https://github.com/egedursun/blackshard-engram.git
 cd blackshard-engram
 bash scripts/build-voice-engine.sh
+bash scripts/build-talk-engine.sh
 bash scripts/build-face-engine.sh
 bash scripts/build-ffmpeg.sh
 bash scripts/build-body-engine.sh
@@ -26,7 +27,7 @@ npm run dev
 | `npm run typecheck` | Arayüzün tip denetimini yapar. |
 | `npm run docs:api` | `docs/api/openapi.yaml` dosyasını tipli istemciden yeniden üretir. |
 
-Yardımcı süreç betikleri sabitlenmiş kaynakları indirir, derler ve sonuçları Git'in yok saydığı `src-tauri/binaries/` ve `src-tauri/resources/face-engine/`, `src-tauri/resources/body-engine/`, `src-tauri/resources/voice-engine/` ve `src-tauri/resources/dna-engine/` klasörlerine koyar. Başka bir Rust hedef üçlüsü için derlemek üzere `FACE_TARGET` değişkenini ayarlayın.
+Yardımcı süreç betikleri sabitlenmiş kaynakları indirir, derler ve sonuçları Git'in yok saydığı `src-tauri/binaries/` ve `src-tauri/resources/face-engine/`, `src-tauri/resources/body-engine/`, `src-tauri/resources/voice-engine/`, `src-tauri/resources/talk-engine/` ve `src-tauri/resources/dna-engine/` klasörlerine koyar. Başka bir Rust hedef üçlüsü için derlemek üzere `FACE_TARGET` değişkenini ayarlayın.
 
 ## Tarayıcı önizlemesi
 

@@ -123,7 +123,7 @@ fn duration_ms(samples: usize, rate: u32) -> i64 {
     (samples as i64 * 1000) / rate.max(1) as i64
 }
 
-pub(super) fn synthesize(app: &AppHandle, inner: &Inner, tenant: &UserData, text: &str, output: &Path, no_clone: impl FnOnce() -> String) -> AppResult<i64> {
+pub(super) fn synthesize(app: &AppHandle, inner: &Inner, tenant: &UserData, text: &str, output: &Path, no_clone: impl FnOnce() -> String, mut on_part: impl FnMut(&tts_engine::Segment)) -> AppResult<i64> {
     if !voice::ready(app, &inner.models_dir) {
         return Err(AppError::Model(crate::t!("core.commands.voice.download_model_first")));
     }
@@ -142,6 +142,7 @@ pub(super) fn synthesize(app: &AppHandle, inner: &Inner, tenant: &UserData, text
             log_path: &layout.base.join("engine.log"),
         },
         |segment| {
+            on_part(&segment);
             let _ = app.emit(
                 voice::SYNTHESIS_PROGRESS_EVENT,
                 SynthesisSegmentEvent { index: segment.index, total: segment.total, path: path_string(&segment.path), duration_ms: segment.duration_ms },
@@ -306,7 +307,7 @@ pub async fn synthesize_voice(app: AppHandle, state: State<'_, AppState>, text: 
         let id = new_id();
         let file_name = format!("{id}.wav");
         let output = samples_dir(&tenant).join(&file_name);
-        let duration_ms = synthesize(&app, &inner, &tenant, &text, &output, || crate::t!("core.commands.voice.create_sample_first"))?;
+        let duration_ms = synthesize(&app, &inner, &tenant, &text, &output, || crate::t!("core.commands.voice.create_sample_first"), |_| {})?;
         let row = voice::SampleRow { id, text, file_name, duration_ms, created_at: now_ms() };
         let inserted = {
             let conn = tenant.conn()?;
@@ -337,7 +338,6 @@ pub async fn delete_voice_sample(state: State<'_, AppState>, id: String) -> AppR
             voice::delete_sample(&conn, &id)?
         };
         remove_files_in(&samples_dir(&tenant), previous);
-        let _ = fs::remove_file(tenant.face_dir.join("expressions").join(format!("{id}.json")));
         Ok(())
     })
     .await

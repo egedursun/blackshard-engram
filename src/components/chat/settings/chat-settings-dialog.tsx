@@ -20,7 +20,7 @@ import { ServerTab } from "./server-tab";
 
 const CONTEXT_MIN = 200_000;
 const CONTEXT_MAX = 1_000_000;
-const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, summaryEvery: 5 };
+const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, talkingFace: null, summaryEvery: 5 };
 
 export type SettingsTab = "connection" | "model" | "tools" | "generation" | "research" | "media" | "server";
 
@@ -222,7 +222,7 @@ export function ChatSettingsDialog({
                 </section>
               )}
 
-              {tab === "media" && <MediaTab autoSpeak={draft.autoSpeak} onAutoSpeak={(autoSpeak) => patch({ autoSpeak })} />}
+              {tab === "media" && <MediaTab autoSpeak={draft.autoSpeak} onAutoSpeak={(autoSpeak) => patch({ autoSpeak })} talkingFace={draft.talkingFace} onTalkingFace={(talkingFace) => patch({ talkingFace })} />}
 
               {error && <ErrorNote className="mt-5">{error}</ErrorNote>}
             </div>

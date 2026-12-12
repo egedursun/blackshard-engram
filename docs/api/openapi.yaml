@@ -2274,37 +2274,6 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
-  "/face_expressions":
-    post:
-      tags:
-        - Face clone
-      operationId: face_expressions
-      summary: Face expressions
-      x-client-method: api.faceExpressions
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              type: object
-              properties:
-                sampleId:
-                  type: string
-              required:
-                - sampleId
-      responses:
-        "200":
-          description: Success.
-          content:
-            "application/json":
-              schema:
-                type: string
-        default:
-          description: The command failed.
-          content:
-            "application/json":
-              schema:
-                $ref: "#/components/schemas/AppError"
   "/face_install":
     post:
       tags:
@@ -2361,6 +2330,26 @@ paths:
                 oneOf:
                   - $ref: "#/components/schemas/FaceClone"
                   - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/talk_status":
+    post:
+      tags:
+        - Face clone
+      operationId: talk_status
+      summary: Talk status
+      x-client-method: api.talkStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TalkStatus"
         default:
           description: The command failed.
           content:
@@ -4094,6 +4083,22 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/cancel_chat_talk":
+    post:
+      tags:
+        - Chat
+      operationId: cancel_chat_talk
+      summary: Cancel chat talk
+      x-client-method: api.cancelChatTalk
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/chat_attach":
     post:
       tags:
@@ -4231,37 +4236,6 @@ paths:
                 oneOf:
                   - $ref: "#/components/schemas/ChatSession"
                   - type: "null"
-        default:
-          description: The command failed.
-          content:
-            "application/json":
-              schema:
-                $ref: "#/components/schemas/AppError"
-  "/chat_face_track":
-    post:
-      tags:
-        - Chat
-      operationId: chat_face_track
-      summary: Chat face track
-      x-client-method: api.chatFaceTrack
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              type: object
-              properties:
-                messageId:
-                  type: string
-              required:
-                - messageId
-      responses:
-        "200":
-          description: Success.
-          content:
-            "application/json":
-              schema:
-                type: string
         default:
           description: The command failed.
           content:
@@ -4761,6 +4735,37 @@ paths:
       responses:
         "200":
           description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_talk":
+    post:
+      tags:
+        - Chat
+      operationId: chat_talk
+      summary: Chat talk
+      x-client-method: api.chatTalk
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                messageId:
+                  type: string
+              required:
+                - messageId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ChatTalk"
         default:
           description: The command failed.
           content:
@@ -8687,6 +8692,21 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "chat://talk-part":
+    post:
+      tags:
+        - Chat
+      operationId: event_chat_talk_part
+      summary: Chat talk part
+      x-client-method: api.onChatTalkPart
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/TalkPart"
+      responses:
+        "200":
+          description: Events need no response.
   "computer://frame":
     post:
       tags:
@@ -10683,6 +10703,10 @@ components:
           type: number
         autoSpeak:
           type: boolean
+        talkingFace:
+          type:
+            - boolean
+            - "null"
         summaryEvery:
           type: number
       required:
@@ -10696,7 +10720,22 @@ components:
         - queryCount
         - retrievalSize
         - autoSpeak
+        - talkingFace
         - summaryEvery
+    ChatTalk:
+      type: object
+      properties:
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/TalkPart"
+        audioPath:
+          type:
+            - string
+            - "null"
+      required:
+        - parts
+        - audioPath
     ChatTextBlock:
       type: object
       properties:
@@ -13391,6 +13430,50 @@ components:
         - total
         - path
         - durationMs
+    TalkPart:
+      type: object
+      properties:
+        messageId:
+          type: string
+        index:
+          type: number
+        total:
+          type: number
+        path:
+          type: string
+        durationMs:
+          type: number
+        emotion:
+          type: string
+      required:
+        - messageId
+        - index
+        - total
+        - path
+        - durationMs
+        - emotion
+    TalkStatus:
+      type: object
+      properties:
+        ready:
+          type: boolean
+        msPerFrame:
+          type:
+            - number
+            - "null"
+        backend:
+          type:
+            - string
+            - "null"
+        recommended:
+          type:
+            - boolean
+            - "null"
+      required:
+        - ready
+        - msPerFrame
+        - backend
+        - recommended
     TaskNote:
       type: object
       properties:

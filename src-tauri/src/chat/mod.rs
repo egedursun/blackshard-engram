@@ -32,6 +32,7 @@ use crate::user_data::UserData;
 
 pub const MESSAGE_EVENT: &str = "chat://message";
 pub const SESSION_EVENT: &str = "chat://session";
+pub const TALK_PART_EVENT: &str = "chat://talk-part";
 pub const SESSIONS_EVENT: &str = "chat://sessions";
 pub const SUMMARY_ROLE: &str = "summary";
 
@@ -52,6 +53,7 @@ pub struct ChatSettings {
     pub query_count: u32,
     pub retrieval_size: u32,
     pub auto_speak: bool,
+    pub talking_face: Option<bool>,
     pub summary_every: u32,
 }
 
@@ -68,6 +70,7 @@ impl Default for ChatSettings {
             query_count: 5,
             retrieval_size: 10,
             auto_speak: false,
+            talking_face: None,
             summary_every: 5,
         }
     }

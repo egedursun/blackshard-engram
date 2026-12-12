@@ -69,8 +69,8 @@ export const chat: Messages["chat"] = {
       pickApiModel: "Choose an API model in chat settings first",
       memoryPreparing: "Memory is getting ready; you can type in a moment",
     },
-    faceTrackFailed: "Couldn't read the facial expressions.",
-    faceFallback: (detail: string) => `Couldn't prepare the face animation, so the reply is playing as audio only. ${detail}`,
+    videoUnsupported: "This system can't play the video.",
+    faceFallback: (detail: string) => `Couldn't prepare the talking face, so the reply is playing as audio only. ${detail}`,
     deleteTitle: "Delete this chat?",
     deleteBody: (title: string) => `“${title}” will be permanently deleted along with its attachments, audio and conversation summary. Memories your digital clone saved itself in this chat and the artifacts it wrote stay. This can't be undone.`,
     speaker: {
@@ -363,7 +363,13 @@ export const chat: Messages["chat"] = {
     },
     voice: {
       autoSpeak: "Read replies aloud automatically",
-      autoSpeakHint: "Each reply is read out as soon as it finishes, in your voice if you have a voice clone, with moving lips if you have a face clone. When this is off, you can still listen with the button under any reply.",
+      autoSpeakHint: "Each reply is read out as soon as it finishes, in your voice if you have a voice clone. When this is off, you can still listen with the button under any reply.",
+      talkingFace: "Talking face",
+      talkingFaceHint: "While a reply is read aloud, your profile photo speaks along with the voice, and the face carries the feeling of each sentence. It needs a profile photo and the face clone package.",
+      talkingFaceFast: "On by default, based on a short speed test on this computer.",
+      talkingFaceSlow: "Off by default, based on a short speed test on this computer; if you turn it on, each sentence takes a while to prepare.",
+      talkingFaceMeasuring: "Measuring this computer's speed…",
+      talkingFaceMissing: "Install the face clone package on the Face page first.",
     },
     server: {
       title: "API & MCP",

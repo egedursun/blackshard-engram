@@ -99,7 +99,7 @@ export const overview: Messages["overview"] = {
   },
   face: {
     title: "Face clone",
-    ready: "Your 3D face is ready. You can make it speak with your voice clone.",
+    ready: "Your 3D face is ready. In chat, your profile photo speaks while replies are read aloud.",
     engineReady: "The face engine is ready. Create your clone from a single photo.",
     noEngine: "The face engine isn't set up yet.",
     alt: "Photo of your face clone",
@@ -157,7 +157,7 @@ export const overview: Messages["overview"] = {
       speech: { name: "Speech recognition", models: "Whisper · Silero VAD · CAM++" },
       vision: { name: "Photo analysis", models: "Qwen3-VL · SigLIP 2" },
       voice: { name: "Voice clone", models: "VoxCPM2" },
-      face: { name: "Face clone", models: "LAM" },
+      face: { name: "Face clone", models: "LAM · Ditto" },
       body: { name: "Body clone", models: "SAM 3D Body · LaMa" },
       dna: { name: "DNA analysis", models: "Beagle · FLARE · PharmCAT · Haplogrep" },
       image: { name: "Image generation", models: "Z-Image-Turbo" },

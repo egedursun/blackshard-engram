@@ -96,8 +96,7 @@
       "engine_missing": "Yüz motoru bu kurulumda bulunamadı.",
       "install_first": "Önce yüz motorunu kur.",
       "photo_unreadable": "Fotoğraf okunamadı. JPEG, PNG ya da WebP bir fotoğraf seç.",
-      "photo_too_small": "Fotoğraf çok küçük; en az {min}×{min} piksel olmalı.",
-      "sample_not_found": "Deneme bulunamadı."
+      "photo_too_small": "Fotoğraf çok küçük; en az {min}×{min} piksel olmalı."
     },
     "body": {
       "invalid_slot": "Geçersiz fotoğraf yeri.",
@@ -134,7 +133,6 @@
       "speak_only_done": "Yalnızca tamamlanmış yanıtlar seslendirilebilir.",
       "speak_no_text": "Seslendirilecek metin yok.",
       "speak_no_clone": "Önce bir ses klonu oluştur.",
-      "face_speak_first": "Önce yanıtı seslendir.",
       "model_no_tools": "{model} araç kullanmayı desteklemiyor; dijital ikizin hafızasında arama yapabilmesi için araç destekleyen bir model seç.",
       "default_file_name": "dosya",
       "attachments_title": "Ekler: {names}",
@@ -162,7 +160,6 @@
     "cancelled": "İşlem iptal edildi.",
     "no_face": "Fotoğrafta yüz bulunamadı. Yüzün tam karşıdan, iyi ışıkta ve kadrajın ortasında olduğu bir fotoğraf kullan.",
     "fit_failed": "Yüz hatları çıkarılamadı. Yüzün net göründüğü, gözlerin açık olduğu bir fotoğrafla yeniden dene.",
-    "empty_audio": "Ses dosyası boş.",
     "engine_error": "Yüz motoru hata verdi: {detail}",
     "unknown_error": "bilinmeyen hata",
     "stopped": "Yüz motoru beklenmedik şekilde durdu.",
@@ -172,6 +169,29 @@
     "start_failed": "Yüz motoru başlatılamadı.",
     "busy": "Yüz motoru şu an başka bir işle meşgul; bitmesini bekle.",
     "request_failed": "Yüz motoruna istek gönderilemedi."
+  },
+  "talk": {
+    "app_dir_missing": "Uygulama klasörü bulunamadı.",
+    "installer_missing": "Konuşan yüz motoru kurucusu bu kurulumda bulunamadı. Uygulamayı yeniden kurmayı dene.",
+    "download_unverified": "İndirilen konuşan yüz modeli dosyası doğrulanamadı. Yeniden dene.",
+    "installer_start_failed": "Konuşan yüz motoru kurucusu başlatılamadı: {error}",
+    "components_failed": "Konuşan yüz motoru bileşenleri kurulamadı. İnternet bağlantını kontrol edip yeniden dene.\n{tail}",
+    "engine_missing": "Konuşan yüz motoru bu kurulumda bulunamadı.",
+    "cancelled": "İşlem iptal edildi.",
+    "not_installed": "Konuşan yüz henüz kurulu değil. Önce yüz modeli paketini kur.",
+    "no_face": "Profil fotoğrafında yüz bulunamadı. Yüzün kameraya döndüğü, iyi ışıklı bir fotoğraf kullan.",
+    "photo_unreadable": "Profil fotoğrafı okunamadı.",
+    "audio_unreadable": "Konuşan yüz için konuşma sesi okunamadı.",
+    "memory": "Yüzü canlandırmak için şu an yeterli bellek yok.",
+    "engine_error": "Konuşan yüz motoru hata verdi: {detail}",
+    "unknown_error": "bilinmeyen hata",
+    "stopped": "Konuşan yüz motoru beklenmedik şekilde durdu.",
+    "start_failed_detail": "Konuşan yüz motoru başlatılamadı: {error}",
+    "stdin_failed": "Konuşan yüz motoru girişi açılamadı.",
+    "stdout_failed": "Konuşan yüz motoru çıkışı açılamadı.",
+    "start_failed": "Konuşan yüz motoru başlatılamadı.",
+    "busy": "Konuşan yüz motoru şu an başka bir işle meşgul; bitmesini bekle.",
+    "request_failed": "Konuşan yüz motoruna istek gönderilemedi."
   },
   "body": {
     "app_dir_missing": "Uygulama klasörü bulunamadı.",

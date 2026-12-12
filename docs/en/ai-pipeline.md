@@ -10,7 +10,8 @@ This document explains how BlackShard turns recordings, texts and photos into a 
 | Speech detection | Silero VAD (ONNX) | The core process | CPU |
 | Speaker recognition | 3D-Speaker CAM++ (ONNX) | The core process | CPU |
 | Voice clone | VoxCPM2 | Voice engine (Python) | GPU on Apple Silicon and with an NVIDIA card (CUDA build), CPU elsewhere |
-| Face clone | LAM-20K and LAM Audio2Expression | Face engine (Python) | CPU only |
+| Face clone | LAM-20K | Face engine (Python) | CPU only |
+| Talking face | ampixa-talkinghead (Ditto) and multilingual-basic-emotions-base | Talking-face engine (Python) | Core ML on Apple Silicon; ONNX Runtime with CUDA on NVIDIA under Linux, DirectML on Windows, CPU elsewhere |
 | Body clone | SAM 3D Body (DINOv3 backbone, MHR body model) and LaMa | Body engine (Python) | Metal on Apple Silicon, CPU elsewhere |
 | DNA analysis | Beagle 5.5, FLARE 0.6.1, PharmCAT 3.4.0, Haplogrep 3 and the app's own scoring | DNA engine (Python with Java tools) | CPU |
 | Photo captions | Qwen3-VL-2B-Instruct (Q4_K_M) | `llama-server` | GPU when available, CPU otherwise |
@@ -46,7 +47,11 @@ The voice sample is 10 to 25 seconds of the user's speech with its transcript. W
 
 ## Face clone
 
-The face engine reconstructs a 3D Gaussian head from one photo with LAM, and turns speech audio into facial motion with LAM Audio2Expression. Both run on the CPU in a Python environment that the app installs with `uv`. Creating a clone takes about a minute. The interface renders the head with WebGL and drives it with the expression track while the voice clone speaks.
+The face engine reconstructs a 3D Gaussian head from one photo with LAM. It runs on the CPU in a Python environment that the app installs with `uv`. Creating a clone takes about a minute. The interface renders the head with WebGL.
+
+The talking-face engine is installed with the face clone package. It animates the profile photo with ampixa-talkinghead, a distilled version of Ditto: from one photo and a sentence of speech it renders a video in which the lips, eyes and head move with the voice. Before each sentence, a small multilingual text classifier reads the sentence and picks one of seven emotions (anger, disgust, fear, joy, neutral, sadness, surprise), which the face carries while it speaks. The voice itself is not given an emotion.
+
+In chat, the voice engine speaks a reply part by part (sentences grouped up to 240 characters). Each finished part is copied next to the chat audio and handed to the talking-face engine, which renders it from the cropped profile photo while the next part is still being spoken; each video carries its own audio, so the interface plays the parts one after another. At the end of the installation a two-second speed test times the render networks on this computer; the talking face is on by default when a frame takes 100 ms or less, and the user can change it in the chat settings.
 
 ## Body clone
 

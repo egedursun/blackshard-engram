@@ -96,7 +96,7 @@ export const overview = {
   },
   face: {
     title: "Yüz klonu",
-    ready: "3B yüzün hazır. Ses klonunla konuşturabilirsin.",
+    ready: "3B yüzün hazır. Sohbette yanıtlar okunurken profil fotoğrafın konuşur.",
     engineReady: "Yüz motoru hazır; tek bir fotoğraftan klonunu oluştur.",
     noEngine: "Yüz motoru henüz kurulmadı.",
     alt: "Yüz klonunun fotoğrafı",
@@ -154,7 +154,7 @@ export const overview = {
       speech: { name: "Ses tanıma", models: "Whisper · Silero VAD · CAM++" },
       vision: { name: "Fotoğraf analizi", models: "Qwen3-VL · SigLIP 2" },
       voice: { name: "Ses klonu", models: "VoxCPM2" },
-      face: { name: "Yüz klonu", models: "LAM" },
+      face: { name: "Yüz klonu", models: "LAM · Ditto" },
       body: { name: "Beden klonu", models: "SAM 3D Body · LaMa" },
       dna: { name: "DNA analizi", models: "Beagle · FLARE · PharmCAT · Haplogrep" },
       image: { name: "Görsel üretimi", models: "Z-Image-Turbo" },

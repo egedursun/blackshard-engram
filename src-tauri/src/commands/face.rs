@@ -1,20 +1,19 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use serde::Serialize;
 use tauri::{ipc::Request, AppHandle, Emitter, State};
 
-use super::common::{blocking, header, now_ms, path_string, raw_body, validate_id, Busy};
-use super::voice::sample_path;
+use super::common::{blocking, header, now_ms, path_string, raw_body, Busy};
 use crate::error::{AppError, AppResult};
 use crate::face;
 use crate::state::{AppState, Inner};
 use crate::user_data::UserData;
 
 const MAX_SOURCE_BYTES: usize = 40 * 1024 * 1024;
-const MIN_SOURCE_EDGE: u32 = 256;
+const MIN_SOURCE_EDGE: u32 = crate::profile_photo::MIN_EDGE;
 const MAX_SOURCE_EDGE: u32 = 1600;
 
 #[derive(Serialize)]
@@ -35,10 +34,6 @@ fn face_preview(tenant: &UserData) -> PathBuf {
     tenant.face_dir.join("preview.png")
 }
 
-fn expressions_dir(tenant: &UserData) -> PathBuf {
-    tenant.face_dir.join("expressions")
-}
-
 fn face_dto(row: face::CloneRow, tenant: &UserData) -> FaceCloneDto {
     let preview = face_preview(tenant);
     FaceCloneDto {
@@ -50,7 +45,7 @@ fn face_dto(row: face::CloneRow, tenant: &UserData) -> FaceCloneDto {
     }
 }
 
-pub(super) fn ready_engine(app: &AppHandle, inner: &Inner) -> AppResult<PathBuf> {
+fn ready_engine(app: &AppHandle, inner: &Inner) -> AppResult<PathBuf> {
     let engine_dir = face::engine_dir(app).ok_or_else(|| AppError::Model(crate::t!("core.commands.face.engine_missing")))?;
     if !face::status(app, &inner.models_dir, false).ready {
         return Err(AppError::Model(crate::t!("core.commands.face.install_first")));
@@ -60,26 +55,6 @@ pub(super) fn ready_engine(app: &AppHandle, inner: &Inner) -> AppResult<PathBuf>
 
 fn emit_progress(app: &AppHandle, job: &str, stage: &str, progress: f64) {
     let _ = app.emit(face::PROGRESS_EVENT, face::JobProgress { job: job.into(), stage: stage.into(), progress });
-}
-
-pub(super) fn expressions_track(app: &AppHandle, inner: &Inner, engine_dir: &Path, audio: &Path, output: &Path) -> AppResult<String> {
-    if output.is_file() {
-        return Ok(path_string(output));
-    }
-    let layout = face::layout(&inner.models_dir);
-    face::sync_sources(engine_dir, &layout)?;
-    let staging = output.with_extension("tmp.json");
-    let request = serde_json::json!({"op": "expressions", "audio": audio.to_string_lossy(), "output": staging.to_string_lossy()});
-    inner.face_engine.arm();
-    if let Err(err) = inner
-        .face_engine
-        .run(&layout, engine_dir, &inner.models_dir.join("face-engine.log"), request, |stage, value| emit_progress(app, "expressions", stage, value))
-        .and_then(|_| Ok(fs::rename(&staging, output)?))
-    {
-        let _ = fs::remove_file(&staging);
-        return Err(err);
-    }
-    Ok(path_string(output))
 }
 
 #[tauri::command]
@@ -94,7 +69,7 @@ pub async fn face_install(app: AppHandle, state: State<'_, AppState>) -> AppResu
     let inner = state.clone_inner();
     let _busy = Busy::acquire(&inner.face_installing, super::common::already_downloading)?;
     inner.face_transfer.begin();
-    let result = face::install(app.clone(), inner.models_dir.clone(), std::sync::Arc::clone(&inner.face_transfer)).await;
+    let result = face::install(app.clone(), inner.models_dir.clone(), std::sync::Arc::clone(&inner.face_transfer), inner.talk_engine.clone()).await;
     super::speech::finish_transfer(result, &inner.face_transfer, || face::discard_partial(&inner.models_dir))?;
     Ok(face::status(&app, &inner.models_dir, false))
 }
@@ -174,11 +149,7 @@ pub async fn create_face_clone(app: AppHandle, state: State<'_, AppState>, reque
         if preview_next.is_file() {
             fs::rename(&preview_next, face_preview(&tenant))?;
         }
-        if let Ok(entries) = fs::read_dir(expressions_dir(&tenant)) {
-            for entry in entries.flatten() {
-                let _ = fs::remove_file(entry.path());
-            }
-        }
+        let _ = fs::remove_dir_all(tenant.face_dir.join("expressions"));
         let row = face::CloneRow { source_kind: source_kind.to_string(), generation_ms: started.elapsed().as_millis() as i64, created_at: now_ms() };
         {
             let conn = tenant.conn()?;
@@ -199,7 +170,7 @@ pub async fn delete_face_clone(state: State<'_, AppState>) -> AppResult<()> {
             face::clear_clone(&conn)?;
         }
         let _ = fs::remove_dir_all(&tenant.face_dir);
-        fs::create_dir_all(expressions_dir(&tenant))?;
+        fs::create_dir_all(&tenant.face_dir)?;
         Ok(())
     })
     .await
@@ -207,31 +178,21 @@ pub async fn delete_face_clone(state: State<'_, AppState>) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub async fn face_expressions(app: AppHandle, state: State<'_, AppState>, sample_id: String) -> AppResult<String> {
-    let tenant = state.active_data()?;
-    validate_id(&sample_id, || crate::t!("core.commands.voice.invalid_sample_id"))?;
-    let inner = state.clone_inner();
-    let engine_dir = ready_engine(&app, &inner)?;
-    blocking(move || {
-        let output = expressions_dir(&tenant).join(format!("{sample_id}.json"));
-        if output.is_file() {
-            return Ok(path_string(&output));
-        }
-        let audio = {
-            let row = {
-                let conn = tenant.conn()?;
-                crate::voice::get_sample(&conn, &sample_id)?
-            };
-            let row = row.ok_or_else(|| AppError::Validation(crate::t!("core.commands.face.sample_not_found")))?;
-            sample_path(&tenant, &row.file_name)?
-        };
-        expressions_track(&app, &inner, &engine_dir, &audio, &output)
-    })
-    .await
-}
-
-#[tauri::command]
 pub async fn cancel_face(state: State<'_, AppState>) -> AppResult<()> {
     state.face_engine.cancel();
     Ok(())
+}
+
+#[tauri::command]
+pub async fn talk_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<crate::talk::TalkStatus> {
+    let inner = state.clone_inner();
+    blocking(move || {
+        let status = crate::talk::status(&app, &inner.models_dir);
+        if status.ready && status.ms_per_frame.is_none() {
+            crate::talk::benchmark(&app, &inner.talk_engine, &inner.models_dir)?;
+            return Ok(crate::talk::status(&app, &inner.models_dir));
+        }
+        Ok(status)
+    })
+    .await
 }

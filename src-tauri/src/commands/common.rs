@@ -122,6 +122,7 @@ pub fn file_in(dir: &Path, name: &str) -> AppResult<PathBuf> {
 pub fn remove_files_in(dir: &Path, names: impl IntoIterator<Item = String>) {
     for name in names {
         if let Ok(path) = file_in(dir, &name) {
+            let _ = fs::remove_dir_all(path.with_extension("talk"));
             let _ = fs::remove_file(path);
         }
     }

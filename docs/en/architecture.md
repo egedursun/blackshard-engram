@@ -46,7 +46,8 @@ flowchart LR
 | OpenSearch node and Java runtime | After sign-in, once the memory index is installed | Full-text and vector search over everything the user has added. One node serves all users over TLS with a generated password; each user has their own indices, and the core only lets the digital clone search the signed-in user's. |
 | OpenSearch MCP bridge (Python, via uv) | When a chat turn needs memory | Exposes read-only search tools to the chat model. |
 | Voice engine (Python, via uv) | On first speech generation; stopped after idle time | VoxCPM2 voice cloning and speech synthesis. GPU on Apple Silicon and with an NVIDIA card; CPU elsewhere. |
-| Face engine (Python, via uv) | On face clone creation or facial animation | LAM 3D head reconstruction and LAM Audio2Expression. CPU only. |
+| Face engine (Python, via uv) | On face clone creation | LAM 3D head reconstruction. CPU only. |
+| Talking-face engine (Python, via uv) | When the profile photo is animated with speech; stopped after idle time | ampixa-talkinghead (Ditto) video rendering and the per-sentence emotion classifier. Core ML on Apple Silicon; ONNX Runtime with CUDA (Linux, NVIDIA), DirectML (Windows) or the CPU elsewhere. |
 | Body engine (Python, via uv) | On body clone creation; stopped after idle time | SAM 3D Body reconstruction from eight photos, texture projection and LaMa inpainting, and the rigged glTF export. Apple Silicon GPU through Metal; CPU elsewhere. |
 | DNA engine (Python, via uv) | When a DNA file is queued for analysis; stopped after idle time | Reads raw DNA files, fills in missing genotypes with Beagle, estimates ancestry with FLARE, reads lineages, ClinVar, polygenic scores and drug response (PharmCAT). Runs at low priority, one file at a time. CPU only. |
 | `llama-server` | While photos are being described | Runs Qwen3-VL to caption photos for search. |
@@ -97,6 +98,7 @@ src-tauri/src/
 ├── audio.rs, transcribe.rs, model.rs    Audio helpers, Whisper and its model download
 ├── voice.rs, tts_engine.rs              Voice engine installation, voice sample and speech synthesis
 ├── face.rs             Face engine installation and the face worker
+├── talk.rs             Talking-face engine installation, speed test and the talking-face worker
 ├── body.rs             Body engine installation, the eight body photos and the body worker
 ├── dna/                The DNA data pack, the analysis queue, the stored results and the genotype index
 ├── pyengine.rs         The shared runner for the face and body engines' Python sidecars

@@ -3,6 +3,20 @@ import { blobBytes, call, subscribe, upload } from "./core";
 
 export type ChatProvider = "claude" | "codex" | "api";
 
+export interface TalkPart {
+  messageId: string;
+  index: number;
+  total: number;
+  path: string;
+  durationMs: number;
+  emotion: string;
+}
+
+export interface ChatTalk {
+  parts: TalkPart[];
+  audioPath: string | null;
+}
+
 export interface ChatSettings {
   provider: ChatProvider;
   model: string;
@@ -14,6 +28,7 @@ export interface ChatSettings {
   queryCount: number;
   retrievalSize: number;
   autoSpeak: boolean;
+  talkingFace: boolean | null;
   summaryEvery: number;
 }
 
@@ -260,7 +275,9 @@ export const chatApi = {
   chatRewind: (messageId: string, mode: RewindMode) => call<Rewound>("chat_rewind", { messageId, mode }),
   chatStop: (sessionId: string) => call<void>("chat_stop", { sessionId }),
   chatSpeak: (messageId: string) => call<{ path: string; durationMs: number }>("chat_speak", { messageId }),
-  chatFaceTrack: (messageId: string) => call<string>("chat_face_track", { messageId }),
+  chatTalk: (messageId: string) => call<ChatTalk>("chat_talk", { messageId }),
+  cancelChatTalk: () => call<void>("cancel_chat_talk"),
+  onChatTalkPart: (handler: (p: TalkPart) => void) => subscribe<TalkPart>("chat://talk-part", handler),
   chatOverview: () => call<ChatOverview>("chat_overview"),
   onChatSession: (handler: (s: ChatSession) => void) => subscribe<ChatSession>("chat://session", handler),
   onChatSessions: (handler: () => void) => subscribe<null>("chat://sessions", () => handler()),

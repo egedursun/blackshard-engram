@@ -33,6 +33,13 @@ export interface FaceClone {
   previewPath: string | null;
 }
 
+export interface TalkStatus {
+  ready: boolean;
+  msPerFrame: number | null;
+  backend: string | null;
+  recommended: boolean | null;
+}
+
 export const faceApi = {
   faceStatus: () => call<FaceStatus>("face_status"),
   faceInstall: () => call<FaceStatus>("face_install"),
@@ -42,6 +49,6 @@ export const faceApi = {
   createFaceClone: (bytes: Uint8Array, source: "camera" | "upload" | "profile") =>
     upload<FaceClone>("create_face_clone", () => bytes, { headers: { "x-source": source }, preview: { source } }),
   deleteFaceClone: () => call<void>("delete_face_clone"),
-  faceExpressions: (sampleId: string) => call<string>("face_expressions", { sampleId }),
   cancelFace: () => call<void>("cancel_face"),
+  talkStatus: () => call<TalkStatus>("talk_status"),
 };

@@ -580,7 +580,6 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             name={profile.displayName}
             photos={photos}
             voiceClone={voiceClone}
-            faceClone={faceClone}
             faceStatus={faceStatus}
             onOpenTasks={() => go("automation")}
           />
@@ -760,12 +759,8 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             status={faceStatus}
             install={faceInstall}
             clone={faceClone}
-            voiceClone={voiceClone}
-            voiceSamples={voiceSamples}
             onCloneChange={setFaceClone}
-            onVoiceSamplesChange={setVoiceSamples}
             onBusyChange={setBusy}
-            onOpenVoice={() => go("voice")}
             onOpenAccount={() => go("account")}
           />
         )}

@@ -58,7 +58,8 @@ Messages are translated into the active language on the Rust side. The client tu
 | `experience://progress` | `ExperienceProgress` | A conversation is being processed. |
 | `experience://changed` | experience id | A conversation was added, changed or finished. |
 | `voice://synthesis-progress` | `SynthesisSegment` | A part of a long text has been spoken. |
-| `face://progress` | `FaceJobProgress` | A face clone or animation job advanced. |
+| `face://progress` | `FaceJobProgress` | A face clone job advanced. |
+| `chat://talk-part` | `TalkPart` | One part of a reply has been rendered as a talking-face video. |
 | `body://install-progress` | `BodyInstallProgress` | The body engine is downloading or installing. |
 | `body://progress` | `BodyJobProgress` | A body clone job advanced. |
 | `dna://install-progress` | `DnaInstallProgress` | The DNA data pack is downloading, unpacking, or its Python environment is installing. |

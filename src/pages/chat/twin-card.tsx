@@ -1,10 +1,8 @@
-import { useState, type MutableRefObject } from "react";
-
 import { t } from "@/i18n";
-import type { FaceClone } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { FaceAvatar, type AvatarDriver } from "@/components/face-avatar";
-import { ProfileAvatar } from "@/components/profile-avatar";
+import { profilePhotoUrl, useProfilePhoto } from "@/lib/profile-photo";
+import { CroppedPhoto } from "@/components/profile-avatar";
+import { ShardAvatar } from "@/components/icons";
 
 export type TwinTone = "muted" | "busy" | "live" | "ready";
 
@@ -19,8 +17,8 @@ export function TwinCard({
   profileId,
   name,
   initial,
-  faceClone,
-  driver,
+  attachVideo,
+  talking,
   speaking,
   state,
   progress,
@@ -30,39 +28,32 @@ export function TwinCard({
   profileId: string;
   name: string;
   initial: string;
-  faceClone: FaceClone | null;
-  driver: MutableRefObject<AvatarDriver>;
+  attachVideo: (video: HTMLVideoElement | null) => void;
+  talking: boolean;
   speaking: boolean;
   state: { label: string; tone: TwinTone };
   progress: number | null;
   sessionCount: number;
   hasVoice: boolean;
 }) {
-  const [faceState, setFaceState] = useState<"loading" | "ready" | "error">("loading");
+  const { photo } = useProfilePhoto(profileId);
   const P = t.chat.page;
   return (
     <div className="flex gap-4 rounded-2xl bg-card/40 p-3 ring-1 ring-inset ring-border/70">
       <div
         className={cn(
-          "relative aspect-[7/9] w-[112px] shrink-0 overflow-hidden rounded-xl bg-background/60 ring-1 transition-shadow duration-500",
+          "relative aspect-square w-[112px] shrink-0 self-start overflow-hidden rounded-xl bg-background/60 ring-1 transition-shadow duration-500",
           speaking ? "neon-speaking ring-brand-pink/80" : "ring-inset ring-white/10",
         )}
       >
-        {(!faceClone || faceState === "error") && (
+        {photo ? (
+          <CroppedPhoto src={profilePhotoUrl(photo)} crop={photo.crop} className="absolute inset-0 size-full rounded-none shadow-none ring-0" />
+        ) : (
           <div className="absolute inset-0 grid place-items-center">
-            <ProfileAvatar seed={profileId} initial={initial} className="size-16" />
+            <ShardAvatar seed={profileId} initial={initial} className="size-16" />
           </div>
         )}
-        {faceClone && (
-          <FaceAvatar
-            packagePath={faceClone.packagePath}
-            version={faceClone.createdAt}
-            driver={driver}
-            compact
-            onStateChange={setFaceState}
-            className={cn("absolute inset-0 rounded-xl ring-0", faceState === "error" && "pointer-events-none opacity-0")}
-          />
-        )}
+        {photo && <video ref={attachVideo} playsInline preload="auto" className={cn("absolute inset-0 size-full object-cover transition-opacity duration-200", talking ? "opacity-100" : "opacity-0")} />}
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-1">
         <p className="text-[11.5px] font-medium text-muted-foreground">{P.twin.label}</p>

@@ -21,16 +21,17 @@ com.blackshard.desktop/
 │       ├── media/             Olduğu gibi kopyalanıp rastgele adlarla saklanan video ve ses ekleri
 │       ├── media-features/    media/ içindeki videoların ve kayıtların Lighthouse arama öznitelikleri (safetensors)
 │       ├── voice/             Ses örneği ve üretilen klipler (voice/samples)
-│       ├── face/              Yüz klonu paketi ve yüz animasyon izleri (face/expressions)
+│       ├── face/              Yüz klonu paketi
 │       ├── body/              Beden klonu: sekiz orijinal fotoğraf (body/photos) ve iskeletli model (body/model)
 │       ├── dna/               DNA dosyaları: her dosya genotip diziniyle birlikte (dna/files/<id>) ve bir dosya incelenirken çalışma klasörü (dna/work)
-│       ├── profile/           Profil fotoğrafı (profile/photo.jpg)
+│       ├── profile/           Profil fotoğrafı (profile/photo.jpg) ve konuşan yüzün canlandırdığı kırpılmış yüz (profile/talk)
 │       ├── chat/              Klona gönderilen bütün dosyalar ve belgelerle görsellerin özgünleri dahil ajan hafızası dosyaları (chat/memory), gerçek dosya olarak her yapıt (chat/artifacts), PNG olarak her çizim (chat/drawings), MP3 olarak her şarkı (chat/songs), insanların gönderdiği kayıtların Lighthouse arama öznitelikleri (chat/memory-features), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
 ├── models/                    İndirilen modeller ve çalışma ortamları; tüm kullanıcılar için ortak
 │   ├── ggml-large-v3-turbo-q5_0.bin   Konuşma tanıma
 │   ├── voice/                 Ses motoru modeli (VoxCPM2) ve Python ortamı
 │   ├── face/                  Yüz motoru modelleri ve Python ortamı
+│   ├── talk/                  Konuşan yüz modelleri (ampixa-talkinghead, duygu sınıflandırıcı), Python ortamı ve hız testi sonucu
 │   ├── body/                  Beden motoru modelleri ve Python ortamı
 │   ├── dna/                   DNA veri paketi (başvuru panelleri, genetik haritalar, Haplogrep, tablolar) ve DNA motorunun Python ortamı
 │   ├── speech/                Konuşma algılama ve konuşmacı tanıma

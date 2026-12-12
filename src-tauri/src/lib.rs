@@ -19,6 +19,7 @@ mod extract;
 mod voice;
 mod tts_engine;
 mod face;
+mod talk;
 mod body;
 mod dna;
 mod imagegen;
@@ -223,8 +224,8 @@ pub fn run() {
             commands::face::get_face_clone,
             commands::face::create_face_clone,
             commands::face::delete_face_clone,
-            commands::face::face_expressions,
             commands::face::cancel_face,
+            commands::face::talk_status,
             commands::profile_photo::get_profile_photo,
             commands::profile_photo::save_profile_photo,
             commands::profile_photo::set_profile_photo_crop,
@@ -319,7 +320,8 @@ pub fn run() {
             commands::chat::chat_retry,
             commands::chat::chat_stop,
             commands::chat::chat_speak,
-            commands::chat::chat_face_track,
+            commands::chat::chat_talk,
+            commands::chat::cancel_chat_talk,
             commands::chat::chat_overview,
             commands::engrave::engrave_status,
             commands::engrave::engrave_start,
@@ -397,6 +399,7 @@ pub fn run() {
                 if let Some(state) = app.try_state::<AppState>() {
                     state.voice_engine.shutdown();
                     state.face_engine.shutdown();
+                    state.talk_engine.shutdown();
                     state.body_engine.shutdown();
                     state.dna_engine.shutdown();
                     state.image_engine.shutdown();

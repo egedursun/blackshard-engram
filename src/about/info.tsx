@@ -17,6 +17,8 @@ const LOCAL_MODELS = [
   ["3D-Speaker CAM++", "speaker"],
   ["VoxCPM2", "tts"],
   ["LAM", "lam"],
+  ["Ditto", "ditto"],
+  ["mmBERT Emotions", "emotion"],
   ["SAM 3D Body", "sam3d"],
   ["LaMa", "lama"],
   ["Beagle 5.5", "beagle"],

@@ -47,7 +47,6 @@ class Engine:
         self.tracker = None
         self.lam = None
         self.lam_cfg = None
-        self.a2e = None
 
     def _tracker(self):
         if self.tracker is None:
@@ -162,65 +161,6 @@ class Engine:
         progress("done", 1.0)
         return {"output": output_zip}
 
-    def _a2e(self):
-        if self.a2e is None:
-            sys.path.insert(0, A2E_DIR)
-            prev = os.getcwd()
-            os.chdir(A2E_DIR)
-            try:
-                from engines.defaults import default_config_parser
-                from models.builder import build_model
-
-                cfg = default_config_parser("configs/lam_audio2exp_config_streaming.py", None)
-                model = build_model(cfg.model)
-                checkpoint = self.torch.load("pretrained_models/lam_audio2exp_streaming.tar", map_location="cpu", weights_only=False)
-                state = {k[7:] if k.startswith("module.") else k: v for k, v in checkpoint["state_dict"].items()}
-                model.load_state_dict(state, strict=True)
-                model.eval()
-                self.a2e = (model, cfg)
-            finally:
-                os.chdir(prev)
-        return self.a2e
-
-    def expressions(self, request, progress):
-        import librosa
-        import numpy as np
-        import torch.nn.functional as F
-
-        model, cfg = self._a2e()
-        from models.utils import (
-            ARKitBlendShape,
-            apply_random_eye_blinks,
-            apply_savitzky_golay_smoothing,
-            export_blendshape_animation,
-            symmetrize_blendshapes,
-        )
-
-        progress("analyze", 0.1)
-        speech, sr = librosa.load(request["audio"], sr=16000)
-        if speech.size == 0:
-            raise FaceError("empty_audio", "audio is empty")
-        window = 16000 * 20
-        outputs = []
-        for start in range(0, speech.shape[0], window):
-            chunk = speech[start:start + window]
-            with self.torch.no_grad():
-                pred = model({
-                    "id_idx": F.one_hot(self.torch.tensor(cfg.id_idx), cfg.model.backbone.num_identity_classes)[None, ...],
-                    "input_audio_array": self.torch.FloatTensor(chunk)[None, ...],
-                })["pred_exp"].squeeze(0).cpu().numpy()
-            outputs.append(pred)
-            progress("analyze", min(0.9, 0.1 + 0.8 * (start + window) / speech.shape[0]))
-        exp = np.concatenate(outputs, axis=0)
-        frames = math.ceil(speech.shape[0] / sr * 30)
-        exp = exp[:frames]
-        exp, _ = apply_savitzky_golay_smoothing(exp, window_length=5)
-        exp = symmetrize_blendshapes(exp)
-        exp = apply_random_eye_blinks(exp)
-        export_blendshape_animation(exp, request["output"], ARKitBlendShape, fps=30.0)
-        progress("done", 1.0)
-        return {"output": request["output"], "frames": int(exp.shape[0])}
-
 
 class _Ticker:
     def __init__(self, progress, stage, start, end, seconds):
@@ -307,8 +247,6 @@ def main():
 
             if op == "create_avatar":
                 result = engine.create_avatar(request, progress)
-            elif op == "expressions":
-                result = engine.expressions(request, progress)
             else:
                 raise FaceError("bad_request", f"unknown op {op}")
             emit({"event": "done", "id": request_id, **result})

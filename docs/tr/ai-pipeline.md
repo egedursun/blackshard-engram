@@ -10,7 +10,8 @@ Bu belge, BlackShard'ın kayıtları, metinleri ve fotoğrafları nasıl dijital
 | Konuşma algılama | Silero VAD (ONNX) | Çekirdek süreç | CPU |
 | Konuşmacı tanıma | 3D-Speaker CAM++ (ONNX) | Çekirdek süreç | CPU |
 | Ses klonu | VoxCPM2 | Ses motoru (Python) | Apple Silicon'da ve NVIDIA kartlı bilgisayarlarda (CUDA derlemesi) GPU, diğerlerinde CPU |
-| Yüz klonu | LAM-20K ve LAM Audio2Expression | Yüz motoru (Python) | Yalnızca CPU |
+| Yüz klonu | LAM-20K | Yüz motoru (Python) | Yalnızca CPU |
+| Konuşan yüz | ampixa-talkinghead (Ditto) ve multilingual-basic-emotions-base | Konuşan yüz motoru (Python) | Apple Silicon'da Core ML; Linux'ta NVIDIA ile CUDA, Windows'ta DirectML üzerinden ONNX Runtime; diğerlerinde CPU |
 | Beden klonu | SAM 3D Body (DINOv3 omurgası, MHR beden modeli) ve LaMa | Beden motoru (Python) | Apple Silicon'da Metal, diğerlerinde CPU |
 | DNA incelemesi | Beagle 5.5, FLARE 0.6.1, PharmCAT 3.4.0, Haplogrep 3 ve uygulamanın kendi puanlaması | DNA motoru (Python ve Java araçları) | CPU |
 | Fotoğraf açıklamaları | Qwen3-VL-2B-Instruct (Q4_K_M) | `llama-server` | Varsa GPU, yoksa CPU |
@@ -46,7 +47,11 @@ Ses örneği, kullanıcının konuşmasından 10 ila 25 saniye ve onun dökümü
 
 ## Yüz klonu
 
-Yüz motoru, LAM ile tek bir fotoğraftan 3B bir Gauss kafası oluşturur ve LAM Audio2Expression ile konuşma sesini yüz hareketlerine dönüştürür. İkisi de uygulamanın `uv` ile kurduğu bir Python ortamında, CPU'da çalışır. Bir klon oluşturmak yaklaşık bir dakika sürer. Arayüz kafayı WebGL ile çizer ve ses klonu konuşurken ifade iziyle hareket ettirir.
+Yüz motoru, LAM ile tek bir fotoğraftan 3B bir Gauss kafası oluşturur. Uygulamanın `uv` ile kurduğu bir Python ortamında, CPU'da çalışır. Bir klon oluşturmak yaklaşık bir dakika sürer. Arayüz kafayı WebGL ile çizer.
+
+Konuşan yüz motoru, yüz klonu paketiyle birlikte kurulur. Profil fotoğrafını, Ditto'nun damıtılmış bir sürümü olan ampixa-talkinghead ile canlandırır: tek bir fotoğraftan ve bir cümlelik konuşmadan, dudakların, gözlerin ve başın sesle birlikte hareket ettiği bir video üretir. Her cümleden önce küçük, çok dilli bir metin sınıflandırıcı cümleyi okur ve yedi duygudan birini (öfke, iğrenme, korku, mutluluk, nötr, üzüntü, şaşkınlık) seçer; yüz konuşurken bu duyguyu taşır. Sese duygu verilmez.
+
+Sohbette ses motoru yanıtı parça parça seslendirir (240 karaktere kadar gruplanmış cümleler). Biten her parça sohbet sesinin yanına kopyalanır ve konuşan yüz motoruna verilir; motor, sonraki parça seslendirilirken bu parçayı kırpılmış profil fotoğrafından videoya çevirir. Her video kendi sesini taşır, bu yüzden arayüz parçaları art arda oynatır. Kurulumun sonunda iki saniyelik bir hız testi bu bilgisayarda render ağlarını ölçer; bir kare 100 ms ya da daha kısa sürüyorsa konuşan yüz varsayılan olarak açık başlar, kullanıcı bunu sohbet ayarlarından değiştirebilir.
 
 ## Beden klonu
 

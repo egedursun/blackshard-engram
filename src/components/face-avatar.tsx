@@ -8,19 +8,8 @@ import { formatPercent } from "@/lib/format";
 import { t } from "@/i18n";
 import { Text } from "@/components/ui/typography";
 
-export interface ExpressionTrack {
-  names: string[];
-  frames: { weights: number[] }[];
-}
-
-export interface AvatarDriver {
-  track: ExpressionTrack | null;
-  audio: HTMLAudioElement | null;
-}
-
 type Renderer = { dispose: () => void };
 
-const FPS = 30;
 const FACE_TARGET_Y = 1.655;
 const CAMERA_Y = 1.675;
 const CAMERA_DISTANCE = 0.6;
@@ -81,17 +70,11 @@ function frameFace(renderer: Renderer, alive: () => boolean = () => true, tries 
 export function FaceAvatar({
   packagePath,
   version,
-  driver,
   className,
-  compact,
-  onStateChange,
 }: {
   packagePath: string;
   version: number;
-  driver?: React.MutableRefObject<AvatarDriver>;
   className?: string;
-  compact?: boolean;
-  onStateChange?: (state: "loading" | "ready" | "error") => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -100,12 +83,6 @@ export function FaceAvatar({
   const [contextLost, setContextLost] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const rendererRef = useRef<Renderer | null>(null);
-  const onStateRef = useRef(onStateChange);
-  onStateRef.current = onStateChange;
-
-  useEffect(() => {
-    onStateRef.current?.(state);
-  }, [state]);
   const resetView = () => {
     if (rendererRef.current) frameFace(rendererRef.current);
   };
@@ -174,18 +151,7 @@ export function FaceAvatar({
         const url = `${convertFileSrc(packagePath)}?v=${version}`;
         const created = (await lib.GaussianSplatRenderer.getInstance(container, url, {
           getChatState: () => "Idle",
-          getExpressionData: () => {
-            const current = driver?.current;
-            if (!current?.track || !current.audio || current.audio.paused) return {};
-            const index = Math.min(current.track.frames.length - 1, Math.floor(current.audio.currentTime * FPS));
-            const frame = current.track.frames[index];
-            if (!frame) return {};
-            const out: Record<string, number> = {};
-            current.track.names.forEach((name, i) => {
-              out[name] = frame.weights[i] ?? 0;
-            });
-            return out;
-          },
+          getExpressionData: () => ({}),
           backgroundColor: "0x0e0c1f",
           alpha: 0,
           loadProgress: (p: number) => !cancelled && setProgress(p),
@@ -226,13 +192,13 @@ export function FaceAvatar({
       renderer?.dispose();
       container.querySelectorAll("canvas").forEach((c) => c.remove());
     };
-  }, [packagePath, version, driver, attempt]);
+  }, [packagePath, version, attempt]);
 
   return (
     <div
       className={cn(
         "relative overflow-hidden rounded-2xl",
-        compact && state === "error" ? "bg-transparent" : "bg-[radial-gradient(120%_90%_at_50%_10%,color-mix(in_oklab,var(--brand-violet)_18%,transparent),transparent_70%)] bg-card/40 ring-1 ring-inset ring-border/70",
+        "bg-[radial-gradient(120%_90%_at_50%_10%,color-mix(in_oklab,var(--brand-violet)_18%,transparent),transparent_70%)] bg-card/40 ring-1 ring-inset ring-border/70",
         className,
       )}
     >
@@ -241,7 +207,7 @@ export function FaceAvatar({
         onDoubleClick={resetView}
         className={cn("absolute inset-0 [&_canvas]:!h-full [&_canvas]:!w-full", state === "ready" && "cursor-grab active:cursor-grabbing")}
       />
-      {state === "ready" && !compact && (
+      {state === "ready" && (
         <>
           <button
             type="button"
@@ -269,21 +235,14 @@ export function FaceAvatar({
       {settling && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <div className="flex flex-col items-center gap-3">
-            <Loader2 className={cn("animate-spin text-brand-cyan", compact ? "size-5" : "size-6")} />
-            {!compact && (
-              <Text variant="caption" className="tabular-nums">
-                {t.face.avatar.loading} · {formatPercent(progress * 100)}
-              </Text>
-            )}
+            <Loader2 className="size-6 animate-spin text-brand-cyan" />
+            <Text variant="caption" className="tabular-nums">
+              {t.face.avatar.loading} · {formatPercent(progress * 100)}
+            </Text>
           </div>
         </div>
       )}
-      {state !== "ready" && compact && state === "loading" && (
-        <div className="absolute inset-0 grid place-items-center">
-          <Loader2 className="size-5 animate-spin text-brand-cyan" />
-        </div>
-      )}
-      {state !== "ready" && !compact && (
+      {state !== "ready" && (
         <div className="absolute inset-0 grid place-items-center">
           {state === "loading" ? (
             <div className="flex flex-col items-center gap-3">

@@ -58,7 +58,8 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | `experience://progress` | `ExperienceProgress` | Bir konuşma işleniyor. |
 | `experience://changed` | yaşantı kimliği | Bir konuşma eklendi, değişti ya da işlenmesi bitti. |
 | `voice://synthesis-progress` | `SynthesisSegment` | Uzun bir metnin bir bölümü seslendirildi. |
-| `face://progress` | `FaceJobProgress` | Bir yüz klonu ya da animasyon işi ilerledi. |
+| `face://progress` | `FaceJobProgress` | Bir yüz klonu işi ilerledi. |
+| `chat://talk-part` | `TalkPart` | Bir yanıtın bir parçası konuşan yüz videosu olarak hazırlandı. |
 | `body://install-progress` | `BodyInstallProgress` | Beden motoru indiriliyor ya da kuruluyor. |
 | `body://progress` | `BodyJobProgress` | Bir beden klonu işi ilerledi. |
 | `dna://install-progress` | `DnaInstallProgress` | DNA veri paketi iniyor, açılıyor ya da Python ortamı kuruluyor. |

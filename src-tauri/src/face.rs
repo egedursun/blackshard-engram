@@ -14,7 +14,7 @@ use crate::pyengine::{copy_tree, extract_tar, run_uv, Spec, Texts};
 
 pub const INSTALL_EVENT: &str = "face://install-progress";
 pub const PROGRESS_EVENT: &str = "face://progress";
-const ENGINE_VERSION: &str = "2";
+const ENGINE_VERSION: &str = "3";
 pub static SPEC: Spec = Spec {
     root_env: "BS_FACE_ROOT",
     threads_env: "BS_FACE_THREADS",
@@ -135,15 +135,6 @@ const ASSETS: &[Asset] = &[
             ("pretrained_models/human_model_files/flame_vhap/tex_mean_painted.png", 487_031),
             ("pretrained_models/human_model_files/flame_vhap/head_template_mesh.obj", 583_480),
             ("pretrained_models/human_model_files/flame_vhap/uv_masks.npz", 376_790),
-        ] },
-    },
-    Asset {
-        url: "https://huggingface.co/egedursun/blackshard-models/resolve/09b1f276df13707ae9258ada17314c126f4ba742/lam/audio2exp/LAM_audio2exp_streaming.tar",
-        name: "LAM_audio2exp_streaming.tar",
-        bytes: 373_377_643,
-        sha256: "0877f419b1b7b6856479b743b71625ad478f97434404e91288f9f0d6d516b97a",
-        placement: Placement::Extract { into: "a2e", files: &[
-            ("pretrained_models/lam_audio2exp_streaming.tar", 408_538_564),
         ] },
     },
     Asset {
@@ -289,23 +280,26 @@ fn required_bytes(l: &Layout, runtime_ready: bool) -> u64 {
 
 pub fn discard_partial(models_dir: &Path) {
     let _ = fs::remove_dir_all(layout(models_dir).downloads);
+    crate::talk::discard_partial(models_dir);
 }
 
 pub fn status(app: &AppHandle, models_dir: &Path, installing: bool) -> FaceStatus {
     let l = layout(models_dir);
     let engine = engine_dir(app);
-    let downloaded = downloaded_bytes(&l);
-    let models_ready = ASSETS.iter().all(|a| asset_done(&l, a));
-    let runtime_ready = runtime_ready(&l, engine.as_deref());
+    let talk = crate::talk::parts(app, models_dir);
+    let models_ready = ASSETS.iter().all(|a| asset_done(&l, a)) && talk.models_ready;
+    let face_runtime = runtime_ready(&l, engine.as_deref());
+    let runtime_ready = face_runtime && talk.runtime_ready;
+    let engines = engine.is_some() && talk.engine_available;
     FaceStatus {
-        ready: models_ready && runtime_ready && engine.is_some(),
+        ready: models_ready && runtime_ready && engines,
         models_ready,
         runtime_ready,
         installing,
-        engine_available: engine.is_some() && uv_path().is_ok(),
-        downloaded_bytes: downloaded,
-        expected_bytes: expected_bytes(),
-        required_bytes: required_bytes(&l, runtime_ready),
+        engine_available: engines && uv_path().is_ok(),
+        downloaded_bytes: downloaded_bytes(&l) + talk.downloaded_bytes,
+        expected_bytes: expected_bytes() + talk.expected_bytes,
+        required_bytes: required_bytes(&l, face_runtime) + talk.required_bytes,
         free_bytes: crate::fetch::free_space(models_dir),
     }
 }
@@ -322,34 +316,37 @@ const SOURCE_DIRS: [&str; 8] = ["lam", "vhap", "external", "configs", "tools", "
 pub fn sync_sources(engine: &Path, l: &Layout) -> AppResult<()> {
     let stamp = format!("{ENGINE_VERSION}:{}", requirements_hash(engine));
     let current = fs::read_to_string(marker(&l.base, "sources")).unwrap_or_default();
-    let present = l.root.join("lam").join("lam").is_dir() && l.root.join("a2e").join("models").is_dir();
+    let present = l.root.join("lam").join("lam").is_dir();
     if current.trim() == stamp && present {
         return Ok(());
     }
-    for part in ["lam", "a2e"] {
-        for sub in SOURCE_DIRS {
-            let src = engine.join(part).join(sub);
-            if src.is_dir() {
-                let dst = l.root.join(part).join(sub);
-                let _ = fs::remove_dir_all(&dst);
-                copy_tree(&src, &dst)?;
-            }
+    for sub in SOURCE_DIRS {
+        let _ = fs::remove_dir_all(l.root.join("a2e").join(sub));
+        let src = engine.join("lam").join(sub);
+        if src.is_dir() {
+            let dst = l.root.join("lam").join(sub);
+            let _ = fs::remove_dir_all(&dst);
+            copy_tree(&src, &dst)?;
         }
     }
+    let _ = fs::remove_dir_all(l.root.join("a2e").join("pretrained_models"));
+    let _ = fs::remove_file(marker(&l.base, "LAM_audio2exp_streaming.tar"));
     fs::write(marker(&l.base, "sources"), stamp)?;
     Ok(())
 }
 
-pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: std::sync::Arc<crate::fetch::Transfer>) -> AppResult<()> {
+pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: std::sync::Arc<crate::fetch::Transfer>, talk_engine: crate::talk::Engine) -> AppResult<()> {
     let engine = engine_dir(&app).ok_or_else(|| AppError::Model(crate::t!("core.face.engine_missing")))?;
     let uv = uv_path()?;
     let l = layout(&models_dir);
     fs::create_dir_all(&l.base)?;
     fs::create_dir_all(&l.root)?;
-    crate::fetch::ensure_space(&models_dir, required_bytes(&l, runtime_ready(&l, Some(&engine))))?;
-    let total = expected_bytes();
+    let talk = crate::talk::parts(&app, &models_dir);
+    crate::fetch::ensure_space(&models_dir, required_bytes(&l, runtime_ready(&l, Some(&engine))) + talk.required_bytes)?;
+    let face_total = expected_bytes();
+    let total = face_total + talk.expected_bytes;
     let client = crate::fetch::client()?;
-    let mut done: u64 = ASSETS.iter().filter(|a| asset_done(&l, a)).map(|a| a.bytes).sum();
+    let mut done: u64 = ASSETS.iter().filter(|a| asset_done(&l, a)).map(|a| a.bytes).sum::<u64>() + talk.downloaded_bytes;
     emit_install(&app, "download", done, total, None);
     for asset in ASSETS {
         if asset_done(&l, asset) {
@@ -387,9 +384,10 @@ pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: std::sync::A
         .map_err(|e| AppError::Internal(e.to_string()))??;
         done += asset.bytes;
     }
+    crate::talk::download(&models_dir, &transfer, |received, _| emit_install(&app, "download", face_total + received, total, None)).await?;
     sync_sources(&engine, &l)?;
+    emit_install(&app, "runtime", total, total, None);
     if !runtime_ready(&l, Some(&engine)) {
-        emit_install(&app, "runtime", total, total, None);
         let env = l.env.to_string_lossy().into_owned();
         let requirements = engine.join("requirements.txt").to_string_lossy().into_owned();
         let python = l.python().to_string_lossy().into_owned();
@@ -413,6 +411,11 @@ pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: std::sync::A
         let _ = fs::remove_dir_all(&l.cache);
     }
     let _ = fs::remove_dir_all(&l.downloads);
+    crate::talk::runtime(&app, &models_dir, transfer).await?;
+    emit_install(&app, "benchmark", total, total, None);
+    let bench_app = app.clone();
+    let bench_models = models_dir.clone();
+    let _ = tauri::async_runtime::spawn_blocking(move || crate::talk::benchmark(&bench_app, &talk_engine, &bench_models)).await;
     emit_install(&app, "done", total, total, None);
     Ok(())
 }
@@ -421,7 +424,6 @@ pub fn friendly_error(kind: &str, message: &str) -> AppError {
     match kind {
         "no_face" => AppError::Validation(crate::t!("core.face.no_face")),
         "fit_failed" => AppError::Validation(crate::t!("core.face.fit_failed")),
-        "empty_audio" => AppError::Validation(crate::t!("core.face.empty_audio")),
         _ => {
             let unknown = crate::t!("core.face.unknown_error");
             AppError::Model(crate::t!("core.face.engine_error", detail = message.lines().next().unwrap_or(&unknown)))

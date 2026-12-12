@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, Settings2, Volume2, VolumeOff, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
-import { api, type ChatMessage, type ChatSession, type FaceClone, type FaceStatus, type Photo, type RewindMode, type RewindPreview, type ShellJob, type VoiceClone } from "@/lib/api";
+import { api, type ChatMessage, type ChatSession, type FaceStatus, type Photo, type RewindMode, type RewindPreview, type ShellJob, type VoiceClone } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { PROVIDER_LABEL, sessionTitle, shortModelName, useChatConnections } from "@/lib/use-connections";
 import { useTools } from "@/lib/use-tools";
@@ -43,6 +43,7 @@ import { TwinCard, type TwinTone } from "./chat/twin-card";
 import { useChat } from "./chat/use-chat";
 import { useChatSettings } from "./chat/use-chat-settings";
 import { useSpeech } from "./chat/use-speech";
+import { useTalkStatus } from "@/lib/use-talk-status";
 import { useStickToBottom } from "./chat/use-stick-to-bottom";
 import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
 import { takeSettingsRequest } from "@/lib/settings-request";
@@ -54,7 +55,6 @@ export function ChatPage({
   name,
   photos,
   voiceClone,
-  faceClone,
   faceStatus,
   onOpenTasks,
 }: {
@@ -62,7 +62,6 @@ export function ChatPage({
   name: string;
   photos: Photo[];
   voiceClone: VoiceClone | null;
-  faceClone: FaceClone | null;
   faceStatus: FaceStatus | null;
   onOpenTasks: () => void;
 }) {
@@ -84,8 +83,9 @@ export function ChatPage({
   pin.current = scroll.pin;
   const { settings, setSettings, settingsRef, codexNames, update } = useChatSettings({ codexConnected: connections.codex.connected, onError: chat.fail });
   const engrave = useEngrave({ onError: chat.fail });
-  const faceReady = Boolean(faceClone && faceStatus?.ready);
-  const voice = useSpeech({ faceReady, onAudio: chat.setAudioFile });
+  const talk = useTalkStatus(faceStatus?.ready === true);
+  const talkReady = Boolean(talk?.ready && (settings?.talkingFace ?? talk.recommended ?? false));
+  const voice = useSpeech({ talkReady, onAudio: chat.setAudioFile });
   const { speech, speak, stop: stopSpeech } = voice;
 
   autoSpeak.current = (m) => {
@@ -224,8 +224,8 @@ export function ChatPage({
         profileId={profileId}
         name={name}
         initial={initial}
-        faceClone={faceClone}
-        driver={voice.driver}
+        attachVideo={voice.attachVideo}
+        talking={voice.talking}
         speaking={speech?.phase === "play"}
         state={twinState}
         progress={preparing ? voice.progress : null}

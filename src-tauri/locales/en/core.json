@@ -96,8 +96,7 @@
       "engine_missing": "The face engine isn't included in this installation.",
       "install_first": "Install the face engine first.",
       "photo_unreadable": "The photo couldn't be read. Choose a JPEG, PNG or WebP photo.",
-      "photo_too_small": "This photo is too small. It needs to be at least {min}×{min} pixels.",
-      "sample_not_found": "Voice sample not found."
+      "photo_too_small": "This photo is too small. It needs to be at least {min}×{min} pixels."
     },
     "body": {
       "invalid_slot": "Invalid photo slot.",
@@ -134,7 +133,6 @@
       "speak_only_done": "Only finished replies can be read aloud.",
       "speak_no_text": "There's no text to read aloud.",
       "speak_no_clone": "Create a voice clone first.",
-      "face_speak_first": "Have the reply read aloud first.",
       "model_no_tools": "{model} doesn't support tool use. Choose a model that does, so your digital clone can search its memory.",
       "default_file_name": "file",
       "attachments_title": "Attachments: {names}",
@@ -162,7 +160,6 @@
     "cancelled": "Cancelled.",
     "no_face": "No face was found in the photo. Use a well-lit photo where you face the camera directly, centered in the frame.",
     "fit_failed": "Couldn't capture your facial features. Try again with a sharp photo where your face is clearly visible and your eyes are open.",
-    "empty_audio": "The audio file is empty.",
     "engine_error": "The face engine reported an error: {detail}",
     "unknown_error": "unknown error",
     "stopped": "The face engine stopped unexpectedly.",
@@ -172,6 +169,29 @@
     "start_failed": "Couldn't start the face engine.",
     "busy": "The face engine is busy with another task. Wait for it to finish.",
     "request_failed": "Couldn't send the request to the face engine."
+  },
+  "talk": {
+    "app_dir_missing": "Couldn't find the app folder.",
+    "installer_missing": "The talking-face engine installer is missing from this installation. Try reinstalling the app.",
+    "download_unverified": "The downloaded talking-face model file couldn't be verified. Please try again.",
+    "installer_start_failed": "Couldn't start the talking-face engine installer: {error}",
+    "components_failed": "Couldn't install the talking-face engine components. Check your internet connection and try again.\n{tail}",
+    "engine_missing": "The talking-face engine is missing from this installation.",
+    "cancelled": "Cancelled.",
+    "not_installed": "The talking face isn't installed yet. Install the face model package first.",
+    "no_face": "No face was found in the profile photo. Use a well-lit photo where you face the camera.",
+    "photo_unreadable": "Couldn't read the profile photo.",
+    "audio_unreadable": "Couldn't read the speech audio for the talking face.",
+    "memory": "There isn't enough memory to animate the face right now.",
+    "engine_error": "The talking-face engine reported an error: {detail}",
+    "unknown_error": "unknown error",
+    "stopped": "The talking-face engine stopped unexpectedly.",
+    "start_failed_detail": "Couldn't start the talking-face engine: {error}",
+    "stdin_failed": "Couldn't open the talking-face engine's input.",
+    "stdout_failed": "Couldn't open the talking-face engine's output.",
+    "start_failed": "Couldn't start the talking-face engine.",
+    "busy": "The talking-face engine is busy with another task. Wait for it to finish.",
+    "request_failed": "Couldn't send the request to the talking-face engine."
   },
   "body": {
     "app_dir_missing": "The app folder could not be found.",

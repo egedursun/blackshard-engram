@@ -5,8 +5,6 @@ export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=fals
 
 LAM_REPO="https://github.com/aigc3d/LAM.git"
 LAM_COMMIT="339573649dd93df4cba8093a964e85a80d1b61f3"
-A2E_REPO="https://github.com/aigc3d/LAM_Audio2Expression.git"
-A2E_COMMIT="02a703c3ea7d8e360eb43098eca85ee98a083529"
 UV_VERSION="${UV_VERSION:-0.13.6}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -39,8 +37,7 @@ fetch() {
 }
 
 fetch "$LAM_REPO" "$LAM_COMMIT" "$WORK/lam"
-fetch "$A2E_REPO" "$A2E_COMMIT" "$WORK/a2e"
-"$PYTHON" -I "$ROOT/native/face-engine/prepare.py" "$WORK/lam" "$WORK/a2e" "$ROOT/src-tauri/resources/face-engine"
+"$PYTHON" -I "$ROOT/native/face-engine/prepare.py" "$WORK/lam" "$ROOT/src-tauri/resources/face-engine"
 
 EXT=""
 case "$TRIPLE" in

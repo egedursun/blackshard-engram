@@ -1,0 +1,80 @@
+absl-py==2.5.1
+anyio==4.16.0
+attrs==26.1.0
+audioop-lts==0.2.2 ; python_full_version >= '3.13'
+audioread==3.1.0
+cattrs==26.2.1 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+click==8.5.1
+cloudpickle==3.1.3
+colorama==0.4.6 ; sys_platform == 'win32'
+coloredlogs==15.0.1 ; sys_platform == 'darwin'
+contourpy==1.3.3
+coremltools==9.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+cycler==0.12.1
+decorator==5.3.2
+einops==0.8.2
+filelock==4.5.1
+flatbuffers==26.12.11
+fonttools==4.69.1
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.2 ; platform_machine == 'AMD64' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'arm64' or platform_machine == 'x86_64'
+httpcore==1.0.9
+httpx==0.29.0
+huggingface-hub==1.33.0
+humanfriendly==10.1 ; sys_platform == 'darwin'
+idna==3.22
+imageio==2.37.0
+imageio-ffmpeg==0.6.0
+jax==0.5.3
+jaxlib==0.5.3
+joblib==1.6.0
+kiwisolver==1.5.1
+lazy-loader==0.6
+librosa==0.11.0
+llvmlite==0.50.0
+matplotlib==3.11.2
+mediapipe==0.10.21
+ml-dtypes==0.4.1
+mpmath==1.3.0 ; sys_platform == 'darwin' or sys_platform == 'linux' or sys_platform == 'win32'
+msgpack==1.2.4
+narwhals==2.31.0
+numba==0.68.1
+numpy==1.26.4
+onnxruntime==1.23.2 ; sys_platform == 'darwin'
+onnxruntime==1.24.4 ; sys_platform == 'linux'
+onnxruntime-directml==1.24.4 ; sys_platform == 'win32'
+opencv-contrib-python==4.11.0.86
+opencv-python==4.11.0.86
+opt-einsum==3.4.0
+packaging==26.4
+pillow==13.0.0
+platformdirs==4.14.10
+pooch==1.9.0
+protobuf==4.25.9
+pyaml==26.7.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+pycparser==3.12 ; implementation_name != 'PyPy'
+pyparsing==3.3.3
+python-dateutil==4.0.0
+pyyaml==6.0.4
+requests==2.34.2
+scikit-learn==1.9.1 ; python_full_version < '3.12'
+scikit-learn==1.10.0 ; python_full_version >= '3.12'
+scipy==1.15.3
+sentencepiece==0.2.3
+sounddevice==0.5.6
+soundfile==0.14.0
+soxr==1.2.0
+standard-aifc==3.13.0 ; python_full_version >= '3.13'
+standard-chunk==3.13.0 ; python_full_version >= '3.13'
+standard-sunau==3.13.0 ; python_full_version >= '3.13'
+sympy==1.14.0 ; sys_platform == 'darwin' or sys_platform == 'linux' or sys_platform == 'win32'
+threadpoolctl==3.8.0
+tokenizers==0.22.1
+tqdm==4.70.1
+typing-extensions==4.16.0
+tzdata==2026.6
+urllib3==2.8.0

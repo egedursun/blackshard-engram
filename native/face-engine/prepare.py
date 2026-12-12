@@ -4,8 +4,7 @@ import shutil
 import sys
 
 lam_src = pathlib.Path(sys.argv[1])
-a2e_src = pathlib.Path(sys.argv[2])
-out = pathlib.Path(sys.argv[3])
+out = pathlib.Path(sys.argv[2])
 engine_src = pathlib.Path(__file__).resolve().parent
 
 shutil.rmtree(out, ignore_errors=True)
@@ -24,14 +23,6 @@ for name in ["__init__.py", "flame_tracking_single_image.py"]:
     shutil.copy(lam_src / "tools" / name, lam / "tools" / name)
 for name in ["LICENSE", "LICENSE_WEIGHT"]:
     shutil.copy(lam_src / name, lam / name)
-
-a2e = out / "a2e"
-for part in ["models", "configs", "utils"]:
-    shutil.copytree(a2e_src / part, a2e / part, ignore=ignore)
-(a2e / "engines").mkdir()
-for name in ["__init__.py", "defaults.py"]:
-    shutil.copy(a2e_src / "engines" / name, a2e / "engines" / name)
-shutil.copy(a2e_src / "LICENSE", a2e / "LICENSE")
 
 
 def edit(path, old, new, count=1):
