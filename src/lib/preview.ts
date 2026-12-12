@@ -951,6 +951,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       if (!active && !autoSignedIn && previewParams().user) {
         active = { ...profiles[0], language: previewParams().lang ?? profiles[0].language };
         opened.add(active.id);
+        if (profiles[1]) opened.add(profiles[1].id);
       }
       autoSignedIn = true;
       return active;
@@ -1018,7 +1019,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       active = null;
       return undefined;
     case "profile_runtimes":
-      return profiles.map((p) => ({ id: p.id, open: opened.has(p.id), unseen: opened.has(p.id) ? 3 : 0 }));
+      return profiles.map((p) => ({ id: p.id, open: opened.has(p.id), unseen: opened.has(p.id) && p.id !== active?.id ? 3 : 0 }));
     case "delete_profile":
       await new Promise((r) => setTimeout(r, 450));
       checkPassword(String(args?.profileId), args?.password);

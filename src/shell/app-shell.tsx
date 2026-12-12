@@ -35,11 +35,11 @@ import { setBrainActivity } from "@/brain/live";
 import { useVoiceModelInstall } from "@/lib/use-voice-model";
 import { useFaceInstall } from "@/lib/use-face-install";
 import { ShardMark } from "@/components/icons";
-import { ProfileAvatar } from "@/components/profile-avatar";
 import { MemoryIndexIndicator } from "@/components/memory-index-indicator";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AccountPage } from "@/pages/account-page";
+import { AccountMenu } from "@/components/profile/account-menu";
+import { Alert } from "@/components/ui/alert";
 import { experienceLabel, resumeExperiences } from "@/lib/experiences";
 import { PAGE_CONTAINER } from "@/components/layout/page";
 import { ALL_QUESTIONS } from "@/lib/questions";
@@ -108,7 +108,7 @@ const ENGRAM_NAV: NavItem[] = [
 interface Props {
   profile: Profile;
   onProfileChange: (profile: Profile) => void;
-  onSignedOut: () => void;
+  onSignedOut: (next?: string) => void;
 }
 
 export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
@@ -118,6 +118,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   useEffect(() => {
     if (PAGE_KEYS.includes(requestedPage as PageKey)) setPage(requestedPage as PageKey);
   }, []);
+  const [menuError, setMenuError] = useState<string | null>(null);
   const [memoryFocus, setMemoryFocus] = useState<string | undefined>(undefined);
   const [writingFocus, setWritingFocus] = useState<string | undefined>(undefined);
   const [experienceFocus, setExperienceFocus] = useState<string | undefined>(undefined);
@@ -475,7 +476,6 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     if ("dna" in partial) dna.refresh();
   };
 
-  const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
 
   const renderNav = (item: NavItem, progress?: number) => {
     const active = page === item.key;
@@ -549,20 +549,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
 
         <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />
 
-        <button
-          type="button"
-          onClick={() => go("account")}
-          disabled={busy && page !== "account"}
-          aria-label={t.shell.account}
-          title={t.shell.account}
-          aria-current={page === "account" ? "page" : undefined}
-          className={cn(
-            "mt-1 shrink-0 cursor-pointer rounded-xl p-1 outline-none ring-offset-2 ring-offset-card transition-shadow focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
-            page === "account" ? "ring-2 ring-brand-violet/70" : "hover:ring-1 hover:ring-border",
-          )}
-        >
-          <ProfileAvatar seed={profile.id} initial={initial} className="size-10" />
-        </button>
+        <AccountMenu profile={profile} current={page === "account"} disabled={busy} onOpenAccount={() => go("account")} onLeave={onSignedOut} onError={setMenuError} />
       </nav>
 
       <main className="relative z-10 flex min-w-0 flex-1 flex-col">
@@ -571,6 +558,13 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             <BrainWidget />
           </div>
         </div>
+        {menuError && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-40">
+            <div className={cn(PAGE_CONTAINER, "pt-3")}>
+              <Alert tone="destructive" onDismiss={() => setMenuError(null)} className="pointer-events-auto">{menuError}</Alert>
+            </div>
+          </div>
+        )}
         {partialError && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
             <div className={cn(PAGE_CONTAINER, "pt-3")}>

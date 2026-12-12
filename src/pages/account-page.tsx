@@ -23,7 +23,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { GENDERS, type Gender } from "@/lib/api/profiles";
 import { useAction } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { LockProfileDialog } from "@/components/profile/lock-profile-dialog";
 
 interface Props {
   profile: Profile;
@@ -343,33 +343,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
         </Section>
       </Page>
 
-      <AlertDialog open={confirmLock} onOpenChange={setConfirmLock}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t.account.session.lockConfirm.title}</AlertDialogTitle>
-            <AlertDialogDescription>{t.account.session.lockConfirm.body}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <ul className="space-y-2 text-[13px] leading-5 text-muted-foreground">
-            {t.account.session.lockConfirm.items.map((item) => (
-              <li key={item} className="flex gap-2.5">
-                <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-brand-lavender" />
-                {item}
-              </li>
-            ))}
-          </ul>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setConfirmLock(false);
-                void leave(true);
-              }}
-            >
-              <Lock /> {t.account.session.lockConfirm.action}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <LockProfileDialog open={confirmLock} onOpenChange={setConfirmLock} onConfirm={() => void leave(true)} />
 
       <DeleteProfileDialog profile={confirmDelete ? profile : null} onClose={() => setConfirmDelete(false)} onDeleted={() => onSignedOut()} />
     </>

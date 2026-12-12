@@ -1,0 +1,156 @@
+import { useEffect, useState } from "react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { ArrowLeftRight, Lock, Power, UserRound, type LucideIcon } from "lucide-react";
+
+import { api, toBackendError, type Profile } from "@/lib/api";
+import type { ProfileRuntime } from "@/lib/api/profiles";
+import { locale, t } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { ShardAvatar } from "@/components/icons";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import { LockProfileDialog } from "@/components/profile/lock-profile-dialog";
+
+function initialOf(name: string) {
+  return name.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
+}
+
+function Badge({ count, className }: { count: number; className?: string }) {
+  return (
+    <span className={cn("grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-pink px-1 text-[10px] leading-none font-semibold text-white tabular-nums", className)}>
+      {count > 9 ? "9+" : count}
+    </span>
+  );
+}
+
+function Item({ icon: Icon, label, onSelect, disabled }: { icon: LucideIcon; label: string; onSelect: () => void; disabled?: boolean }) {
+  return (
+    <Menu.Item
+      onSelect={onSelect}
+      disabled={disabled}
+      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground/90 outline-none select-none transition-colors data-[disabled]:cursor-default data-[disabled]:opacity-40 data-[highlighted]:bg-accent data-[highlighted]:text-foreground"
+    >
+      <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 truncate">{label}</span>
+    </Menu.Item>
+  );
+}
+
+interface Props {
+  profile: Profile;
+  current: boolean;
+  disabled: boolean;
+  onOpenAccount: () => void;
+  onLeave: (next?: string) => void;
+  onError: (message: string) => void;
+}
+
+export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave, onError }: Props) {
+  const M = t.shell.accountMenu;
+  const [others, setOthers] = useState<{ profile: Profile; runtime: ProfileRuntime }[]>([]);
+  const [confirmLock, setConfirmLock] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const refresh = () =>
+      void Promise.all([api.listProfiles(), api.profileRuntimes()])
+        .then(([profiles, runtimes]) => {
+          if (!alive) return;
+          const open = new Map(runtimes.filter((r) => r.open && r.id !== profile.id).map((r) => [r.id, r]));
+          setOthers(profiles.filter((p) => open.has(p.id)).map((p) => ({ profile: p, runtime: open.get(p.id)! })));
+        })
+        .catch(() => undefined);
+    refresh();
+    let off: (() => void) | undefined;
+    api
+      .onProfilesChanged(refresh)
+      .then((fn) => {
+        if (alive) off = fn;
+        else fn();
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      off?.();
+    };
+  }, [profile.id]);
+
+  const unseen = others.reduce((sum, o) => sum + o.runtime.unseen, 0);
+
+  async function leave(lock: boolean, next?: string) {
+    setBusy(true);
+    try {
+      await (lock ? api.lockProfile() : api.signOut());
+      onLeave(next);
+    } catch (err) {
+      onError(toBackendError(err).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Menu.Root modal={false}>
+        <Menu.Trigger asChild>
+          <button
+            type="button"
+            disabled={disabled || busy}
+            aria-label={M.label}
+            title={M.label}
+            className={cn(
+              "relative mt-1 shrink-0 cursor-pointer rounded-xl p-1 outline-none ring-offset-2 ring-offset-card transition-shadow focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+              current ? "ring-2 ring-brand-violet/70" : "hover:ring-1 hover:ring-border data-[state=open]:ring-1 data-[state=open]:ring-border",
+            )}
+          >
+            <ProfileAvatar seed={profile.id} initial={initialOf(profile.displayName)} className="size-10" />
+            {unseen > 0 && (
+              <span aria-label={t.profiles.users.unseen(unseen)} className="absolute top-0 right-0 size-3 rounded-full bg-brand-pink ring-2 ring-card shadow-[0_0_10px_rgba(244,114,182,.9)]" />
+            )}
+          </button>
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Content
+            side="right"
+            align="end"
+            sideOffset={10}
+            collisionPadding={12}
+            className="z-[150] w-64 rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none"
+          >
+            <div className="flex items-center gap-3 px-2.5 pt-2 pb-2.5">
+              <ProfileAvatar seed={profile.id} initial={initialOf(profile.displayName)} className="size-9 rounded-xl text-[14px]" />
+              <div className="min-w-0">
+                <p className="truncate text-[13.5px] font-medium text-foreground">{profile.displayName}</p>
+                <p className="truncate text-[12px] text-muted-foreground">{M.onScreen}</p>
+              </div>
+            </div>
+            <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
+            <Item icon={UserRound} label={M.account} onSelect={onOpenAccount} />
+            {others.length > 0 && (
+              <>
+                <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
+                <Menu.Label className="px-2.5 pt-1.5 pb-1 text-[11.5px] font-medium text-muted-foreground">{M.openProfiles}</Menu.Label>
+                {others.map(({ profile: other, runtime }) => (
+                  <Menu.Item
+                    key={other.id}
+                    onSelect={() => void leave(false, other.id)}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] text-foreground/90 outline-none select-none transition-colors data-[highlighted]:bg-accent data-[highlighted]:text-foreground"
+                  >
+                    <ShardAvatar seed={other.id} initial={initialOf(other.displayName)} className="size-6 rounded-md text-[10.5px]" />
+                    <span className="min-w-0 flex-1 truncate">{other.displayName}</span>
+                    {runtime.unseen > 0 && <Badge count={runtime.unseen} />}
+                  </Menu.Item>
+                ))}
+              </>
+            )}
+            <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
+            <Item icon={ArrowLeftRight} label={M.switchProfile} onSelect={() => void leave(false)} />
+            <Item icon={Lock} label={M.lock} onSelect={() => setConfirmLock(true)} />
+            <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
+            <Item icon={Power} label={M.quit} onSelect={() => void api.quitApp().catch((err) => onError(toBackendError(err).message))} />
+          </Menu.Content>
+        </Menu.Portal>
+      </Menu.Root>
+      <LockProfileDialog open={confirmLock} onOpenChange={setConfirmLock} onConfirm={() => void leave(true)} />
+    </>
+  );
+}

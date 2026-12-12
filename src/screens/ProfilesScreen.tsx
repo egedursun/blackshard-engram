@@ -58,9 +58,11 @@ function RuntimeState({ open }: { open: boolean }) {
 
 interface Props {
   onSignedIn: (profile: Profile) => void;
+  signInTo?: string | null;
+  onTargetUsed?: () => void;
 }
 
-export function ProfilesScreen({ onSignedIn }: Props) {
+export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Props) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [name, setName] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -110,7 +112,12 @@ export function ProfilesScreen({ onSignedIn }: Props) {
   useEffect(() => {
     api
       .listProfiles()
-      .then(setProfiles)
+      .then((list) => {
+        setProfiles(list);
+        const target = signInTo ? list.find((p) => p.id === signInTo) : undefined;
+        if (target) setToSignIn(target);
+        onTargetUsed?.();
+      })
       .catch((err) => {
         setProfiles([]);
         setError(toBackendError(err).message);

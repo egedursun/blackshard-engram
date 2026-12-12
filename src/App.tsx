@@ -41,6 +41,7 @@ function LanguageSync() {
 }
 
 let lastProfile: Profile | null = null;
+let signInTo: string | null = null;
 
 function Screens() {
   const [ready, setReady] = useState(lastProfile !== null);
@@ -99,12 +100,23 @@ function Screens() {
   if (!ready) return <Splash error={loadError} onRetry={() => setAttempt((n) => n + 1)} />;
 
   if (!profile) {
-    return <ProfilesScreen onSignedIn={setProfile} />;
+    return (
+      <ProfilesScreen
+        onSignedIn={setProfile}
+        signInTo={signInTo}
+        onTargetUsed={() => {
+          signInTo = null;
+        }}
+      />
+    );
   }
 
   return (
     <Suspense fallback={<Splash />}>
-      <AppShell key={profile.id} profile={profile} onProfileChange={setProfile} onSignedOut={() => setProfile(null)} />
+      <AppShell key={profile.id} profile={profile} onProfileChange={setProfile} onSignedOut={(next) => {
+        signInTo = next ?? null;
+        setProfile(null);
+      }} />
     </Suspense>
   );
 }
