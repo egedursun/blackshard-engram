@@ -116,7 +116,7 @@ pub async fn agent_memory_remove(app: AppHandle, state: State<'_, AppState>, id:
 }
 
 fn clear_chats(state: &AppState, tenant: &crate::user_data::UserData) -> AppResult<()> {
-    state.chat.stop_all();
+    state.chat.stop_profile(&tenant.profile_id);
     let conn = tenant.conn()?;
     let sessions: Vec<String> = store::list_sessions(&conn)?.into_iter().map(|s| s.id).collect();
     let engines = store::all_engine_sessions(&conn)?;
@@ -128,7 +128,7 @@ fn clear_chats(state: &AppState, tenant: &crate::user_data::UserData) -> AppResu
     }
     drop(conn);
     let dir = chat::chat_dir(tenant);
-    tauri::async_runtime::spawn(chat::engine::forget(engines, chat::transcript_dirs(tenant)));
+    tauri::async_runtime::spawn(chat::engine::forget(engines, chat::transcript_dirs(tenant), chat::engine::Home::of(tenant)));
     chat::clear_staging(tenant, None);
     let _ = std::fs::remove_dir_all(dir.join("audio"));
     let mut stored = agent::proactive::load(tenant)?;

@@ -266,7 +266,7 @@ async fn run_once(shared: &Shared<'_>, workdir: &std::path::Path, tag: &str, tex
     let outcome = crate::chat::run_backend(shared.backend, &rc, None, TurnInput { text, images: Vec::new(), history: None }, Vec::new(), &mut |event| answer.apply(event)).await;
     let _ = std::fs::remove_file(&prompt_path);
     if let Some(session) = outcome.session.clone() {
-        tauri::async_runtime::spawn(crate::chat::engine::forget(vec![(shared.backend.provider().as_str().to_string(), session)], vec![workdir.to_path_buf()]));
+        tauri::async_runtime::spawn(crate::chat::engine::forget(vec![(shared.backend.provider().as_str().to_string(), session)], vec![workdir.to_path_buf()], crate::chat::engine::Home::of(&shared.launch.data)));
     }
     (outcome, answer.text())
 }

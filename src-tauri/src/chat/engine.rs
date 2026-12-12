@@ -198,9 +198,64 @@ pub async fn shell_lookup(base: &str) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
-pub async fn capture(label: &str, exe: &Path, args: &[&str], timeout: Duration) -> AppResult<(bool, String, String)> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Home {
+    claude: PathBuf,
+    codex: PathBuf,
+    managed: bool,
+}
+
+impl Home {
+    pub fn of(data: &crate::user_data::UserData) -> Self {
+        Self::at(data.engines_dir())
+    }
+
+    pub fn at(dir: PathBuf) -> Self {
+        Self { claude: dir.join("claude"), codex: dir.join("codex"), managed: true }
+    }
+
+    #[cfg(test)]
+    pub fn system() -> Self {
+        let home = self::home().unwrap_or_default();
+        Self { claude: home.join(".claude"), codex: home.join(".codex"), managed: false }
+    }
+
+    pub fn claude(&self) -> PathBuf {
+        self.claude.clone()
+    }
+
+    pub fn codex(&self) -> PathBuf {
+        self.codex.clone()
+    }
+
+    fn prepare(&self) {
+        if !self.managed {
+            return;
+        }
+        let _ = std::fs::create_dir_all(self.claude());
+        let codex = self.codex();
+        if std::fs::create_dir_all(&codex).is_err() {
+            return;
+        }
+        let config = codex.join("config.toml");
+        let current = std::fs::read_to_string(&config).unwrap_or_default();
+        if !current.lines().any(|l| l.trim_start().starts_with("cli_auth_credentials_store")) {
+            let _ = std::fs::write(&config, format!("cli_auth_credentials_store = \"file\"\n{current}"));
+        }
+    }
+
+    pub fn apply(&self, command: &mut Command) {
+        self.prepare();
+        command.env("CLAUDE_CONFIG_DIR", self.claude()).env("CODEX_HOME", self.codex());
+    }
+}
+
+pub async fn capture(label: &str, exe: &Path, args: &[&str], home: Option<&Home>, timeout: Duration) -> AppResult<(bool, String, String)> {
     let mut command = Command::new(exe);
     command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    if let Some(home) = home {
+        home.apply(&mut command);
+    }
     hide(&mut command);
     let output = tokio::time::timeout(timeout, command.output())
         .await
@@ -287,10 +342,11 @@ pub struct Login {
 }
 
 impl Login {
-    pub async fn start(&self, label: &str, exe: &Path, args: &[&str]) -> AppResult<Option<String>> {
+    pub async fn start(&self, label: &str, exe: &Path, args: &[&str], home: &Home) -> AppResult<Option<String>> {
         self.cancel();
         let mut command = Command::new(exe);
         command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+        home.apply(&mut command);
         hide(&mut command);
         let mut child = command.spawn().map_err(|e| AppError::Model(crate::t!("core.chat.login_failed", name = label, detail = e)))?;
         if let Ok(mut u) = self.url.lock() {
@@ -344,15 +400,19 @@ fn sanitized(path: &Path) -> String {
     path.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect()
 }
 
-pub fn claude_transcripts(workdir: &Path) -> Option<PathBuf> {
-    Some(home()?.join(".claude").join("projects").join(sanitized(workdir)))
+pub fn claude_transcripts(home: &Home, workdir: &Path) -> PathBuf {
+    home.claude().join("projects").join(sanitized(workdir))
+}
+
+pub fn legacy_claude_transcripts(workdir: &Path) -> Option<PathBuf> {
+    Some(self::home()?.join(".claude").join("projects").join(sanitized(workdir)))
 }
 
 fn safe_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 80 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-pub async fn forget(sessions: Vec<(String, String)>, workdirs: Vec<PathBuf>) {
+pub async fn forget(sessions: Vec<(String, String)>, workdirs: Vec<PathBuf>, home: Home) {
     let mut codex_ids = Vec::new();
     for (provider, id) in sessions {
         if !safe_id(&id) {
@@ -360,7 +420,7 @@ pub async fn forget(sessions: Vec<(String, String)>, workdirs: Vec<PathBuf>) {
         }
         match provider.as_str() {
             "claude" => {
-                for dir in workdirs.iter().filter_map(|w| claude_transcripts(w)) {
+                for dir in workdirs.iter().map(|w| claude_transcripts(&home, w)).chain(workdirs.iter().filter_map(|w| legacy_claude_transcripts(w))) {
                     let _ = std::fs::remove_file(dir.join(format!("{id}.jsonl")));
                     let _ = std::fs::remove_dir_all(dir.join(&id));
                 }
@@ -374,10 +434,15 @@ pub async fn forget(sessions: Vec<(String, String)>, workdirs: Vec<PathBuf>) {
     }
     let Some(exe) = super::codex::locate().await else { return };
     for id in codex_ids {
-        let mut command = Command::new(&exe);
-        command.args(["delete", "--force", &id]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
-        hide(&mut command);
-        let _ = tokio::time::timeout(Duration::from_secs(20), command.status()).await;
+        for own in [true, false] {
+            let mut command = Command::new(&exe);
+            command.args(["delete", "--force", &id]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
+            if own {
+                home.apply(&mut command);
+            }
+            hide(&mut command);
+            let _ = tokio::time::timeout(Duration::from_secs(20), command.status()).await;
+        }
     }
 }
 
@@ -396,4 +461,25 @@ pub fn render_history(turns: &[(String, String)]) -> Option<String> {
     }
     out.push_str(&crate::t!("ai.chat.history.close"));
     Some(out)
+}
+
+#[cfg(test)]
+mod home_tests {
+    use super::Home;
+
+    #[test]
+    fn each_profile_signs_in_to_claude_and_codex_in_its_own_folder_and_codex_keeps_the_sign_in_in_a_file() {
+        let root = std::env::temp_dir().join(format!("bs-engine-home-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let home = Home::at(root.join("engines"));
+        assert_eq!((home.claude(), home.codex()), (root.join("engines/claude"), root.join("engines/codex")));
+        std::fs::create_dir_all(home.codex()).unwrap();
+        std::fs::write(home.codex().join("config.toml"), "model = \"gpt\"\n").unwrap();
+        home.prepare();
+        home.prepare();
+        let config = std::fs::read_to_string(home.codex().join("config.toml")).unwrap();
+        assert_eq!(config, "cli_auth_credentials_store = \"file\"\nmodel = \"gpt\"\n", "the key goes first, once, and the person's settings stay");
+        assert!(home.claude().is_dir());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

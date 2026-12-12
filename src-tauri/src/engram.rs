@@ -392,7 +392,7 @@ fn skip(rel: &Path, path: &Path) -> bool {
     if second.is_none() && SKIP_ROOT.contains(&first.as_str()) {
         return true;
     }
-    if first == "bifrost" {
+    if first == "bifrost" || first == "engines" {
         return true;
     }
     if first == "dna" && matches!(second.as_deref(), Some("work" | "incoming")) {
@@ -1021,6 +1021,7 @@ mod tests {
     #[test]
     fn dna_work_and_upload_folders_stay_out_of_engrams() {
         let any = std::path::Path::new("/nonexistent");
+        assert!(skip(std::path::Path::new("engines/codex/auth.json"), any), "Claude and Codex sign-ins never leave the computer");
         assert!(skip(std::path::Path::new("dna/work/abc/target.vcf"), any));
         assert!(skip(std::path::Path::new("dna/incoming/abc"), any));
         assert!(!skip(std::path::Path::new("dna/files/abc/genome.vcf"), any));

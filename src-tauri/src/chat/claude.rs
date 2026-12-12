@@ -93,16 +93,20 @@ pub async fn locate() -> Option<PathBuf> {
 }
 
 async fn capture(exe: &Path, args: &[&str], timeout: Duration) -> AppResult<(bool, String, String)> {
-    super::engine::capture(LABEL, exe, args, timeout).await
+    super::engine::capture(LABEL, exe, args, None, timeout).await
 }
 
-pub async fn status() -> ClaudeStatus {
+async fn capture_in(exe: &Path, args: &[&str], home: &super::engine::Home, timeout: Duration) -> AppResult<(bool, String, String)> {
+    super::engine::capture(LABEL, exe, args, Some(home), timeout).await
+}
+
+pub async fn status(home: &super::engine::Home) -> ClaudeStatus {
     let Some(exe) = locate().await else { return ClaudeStatus::default() };
     let mut status = ClaudeStatus { installed: true, path: Some(exe.to_string_lossy().into_owned()), ..Default::default() };
     if let Ok((_, out, _)) = capture(&exe, &["--version"], Duration::from_secs(15)).await {
         status.version = out.split_whitespace().next().map(str::to_string);
     }
-    match capture(&exe, &["auth", "status"], Duration::from_secs(15)).await {
+    match capture_in(&exe, &["auth", "status"], home, Duration::from_secs(15)).await {
         Ok((_, out, _)) => {
             let parsed: Value = serde_json::from_str(out.trim()).unwrap_or(Value::Null);
             status.logged_in = parsed.get("loggedIn").and_then(Value::as_bool).unwrap_or(false);
@@ -124,8 +128,8 @@ pub async fn install(log: &Path) -> AppResult<()> {
 
 pub const LOGIN_ARGS: &[&str] = &["auth", "login", "--claudeai"];
 
-pub async fn logout(exe: &Path) -> AppResult<()> {
-    let (ok, _, err) = capture(exe, &["auth", "logout"], Duration::from_secs(20)).await?;
+pub async fn logout(exe: &Path, home: &super::engine::Home) -> AppResult<()> {
+    let (ok, _, err) = capture_in(exe, &["auth", "logout"], home, Duration::from_secs(20)).await?;
     if !ok {
         return Err(AppError::Model(crate::t!("core.chat.claude.logout_failed", detail = err.trim())));
     }
@@ -137,8 +141,9 @@ pub fn title_prompt() -> String {
 }
 
 
-pub async fn quick_complete(exe: &Path, cwd: &Path, model: &str, system: &str, input: &str, timeout: Duration) -> Option<String> {
+pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, system: &str, input: &str, timeout: Duration) -> Option<String> {
     let mut command = Command::new(exe);
+    home.apply(&mut command);
     command
         .args(["-p", "--output-format", "json", "--model", model, "--effort", "low", "--max-turns", "1"])
         .args(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"])
@@ -167,9 +172,9 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, model: &str, system: &str, i
     parsed.get("result").and_then(Value::as_str).map(str::to_string)
 }
 
-pub async fn quick_title(exe: &Path, cwd: &Path, model: &str, first_message: &str) -> Option<String> {
+pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, first_message: &str) -> Option<String> {
     let excerpt: String = first_message.chars().take(2000).collect();
-    let raw = quick_complete(exe, cwd, model, &title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
+    let raw = quick_complete(exe, cwd, home, model, &title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
     clean_title(&raw)
 }
 
@@ -193,6 +198,7 @@ pub fn clean_title(raw: &str) -> Option<String> {
 pub struct TurnSpec {
     pub exe: PathBuf,
     pub cwd: PathBuf,
+    pub home: super::engine::Home,
     pub system_prompt: PathBuf,
     pub mcp_url: String,
     pub tools_url: Option<String>,
@@ -259,6 +265,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let mcp = json!({ "mcpServers": servers }).to_string();
     let allowed = allowed.join(",");
     let mut command = Command::new(&spec.exe);
+    spec.home.apply(&mut command);
     command
         .args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"])
         .args(["--model", &spec.model, "--effort", &spec.effort])

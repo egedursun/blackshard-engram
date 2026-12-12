@@ -66,7 +66,6 @@ pub struct ApiModel {
 }
 
 struct Running {
-    profile: String,
     signature: String,
     port: u16,
     vk: Zeroizing<String>,
@@ -82,7 +81,7 @@ pub struct Endpoint {
 
 #[derive(Default)]
 pub struct Gateway {
-    running: tokio::sync::Mutex<Option<Running>>,
+    running: tokio::sync::Mutex<std::collections::HashMap<String, Running>>,
     status: Mutex<GatewayStatus>,
     install_lock: tokio::sync::Mutex<()>,
     start_lock: tokio::sync::Mutex<()>,
@@ -184,12 +183,25 @@ impl Gateway {
         Ok(target)
     }
 
+    #[cfg(test)]
     pub async fn stop(&self) {
-        let old = self.running.lock().await.take();
-        if let Some(r) = old {
+        let old: Vec<Running> = self.running.lock().await.drain().map(|(_, r)| r).collect();
+        for r in old {
             let _ = tauri::async_runtime::spawn_blocking(move || r.process.stop(Duration::from_secs(3))).await;
         }
         self.set_status(|s| s.running = false);
+    }
+
+    pub async fn stop_profile(&self, profile: &str) {
+        let (old, left) = {
+            let mut running = self.running.lock().await;
+            let old = running.remove(profile);
+            (old, !running.is_empty())
+        };
+        if let Some(r) = old {
+            let _ = tauri::async_runtime::spawn_blocking(move || r.process.stop(Duration::from_secs(3))).await;
+        }
+        self.set_status(|s| s.running = left);
     }
 
     pub async fn ensure(&self, data: &UserData, models_root: &Path) -> AppResult<Endpoint> {
@@ -214,13 +226,13 @@ impl Gateway {
         let signature = hex::encode(hasher.finalize());
         {
             let mut guard = self.running.lock().await;
-            if let Some(r) = guard.as_mut() {
-                if r.profile == data.profile_id && r.signature == signature && r.process.alive() {
+            if let Some(r) = guard.get_mut(&data.profile_id) {
+                if r.signature == signature && r.process.alive() {
                     return Ok(Endpoint { base: format!("http://127.0.0.1:{}", r.port), vk: r.vk.clone() });
                 }
             }
         }
-        self.stop().await;
+        self.stop_profile(&data.profile_id).await;
         let exe = self.install(models_root).await?;
         let dir = data.recordings_dir.parent().map(|p| p.join("bifrost")).unwrap_or_else(|| PathBuf::from("bifrost"));
         std::fs::create_dir_all(&dir)?;
@@ -314,7 +326,7 @@ impl Gateway {
             s.error = None;
         });
         let endpoint = Endpoint { base, vk: vk.clone() };
-        *self.running.lock().await = Some(Running { profile: data.profile_id.clone(), signature, port, vk, process, models: None });
+        self.running.lock().await.insert(data.profile_id.clone(), Running { signature, port, vk, process, models: None });
         Ok(endpoint)
     }
 
@@ -322,7 +334,7 @@ impl Gateway {
         let endpoint = self.ensure(data, models_root).await?;
         {
             let guard = self.running.lock().await;
-            if let Some((at, list)) = guard.as_ref().and_then(|r| r.models.as_ref()) {
+            if let Some((at, list)) = guard.get(&data.profile_id).and_then(|r| r.models.as_ref()) {
                 if !refresh && at.elapsed() < Duration::from_secs(600) {
                     return Ok(list.clone());
                 }
@@ -336,7 +348,7 @@ impl Gateway {
             return Err(AppError::Model(crate::t!("core.chat.api.models_failed", detail = error_message(&body).unwrap_or_else(|| status.to_string()))));
         }
         let list: Vec<ApiModel> = body.get("data").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(parse_model).collect();
-        if let Some(r) = self.running.lock().await.as_mut() {
+        if let Some(r) = self.running.lock().await.get_mut(&data.profile_id) {
             r.models = Some((Instant::now(), list.clone()));
         }
         Ok(list)

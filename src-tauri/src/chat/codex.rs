@@ -54,16 +54,20 @@ pub async fn locate() -> Option<PathBuf> {
 }
 
 async fn capture(exe: &Path, args: &[&str], timeout: Duration) -> AppResult<(bool, String, String)> {
-    super::engine::capture(LABEL, exe, args, timeout).await
+    super::engine::capture(LABEL, exe, args, None, timeout).await
 }
 
-pub async fn status() -> CodexStatus {
+async fn capture_in(exe: &Path, args: &[&str], home: &super::engine::Home, timeout: Duration) -> AppResult<(bool, String, String)> {
+    super::engine::capture(LABEL, exe, args, Some(home), timeout).await
+}
+
+pub async fn status(home: &super::engine::Home) -> CodexStatus {
     let Some(exe) = locate().await else { return CodexStatus::default() };
     let mut status = CodexStatus { installed: true, path: Some(exe.to_string_lossy().into_owned()), ..Default::default() };
     if let Ok((_, out, _)) = capture(&exe, &["--version"], Duration::from_secs(15)).await {
         status.version = out.split_whitespace().next_back().map(str::to_string);
     }
-    match capture(&exe, &["login", "status"], Duration::from_secs(15)).await {
+    match capture_in(&exe, &["login", "status"], home, Duration::from_secs(15)).await {
         Ok((ok, out, err)) => {
             let text = format!("{out}\n{err}");
             let lower = text.to_lowercase();
@@ -85,16 +89,16 @@ pub async fn install(log: &Path) -> AppResult<()> {
     Ok(())
 }
 
-pub async fn logout(exe: &Path) -> AppResult<()> {
-    let (ok, _, err) = capture(exe, &["logout"], Duration::from_secs(20)).await?;
+pub async fn logout(exe: &Path, home: &super::engine::Home) -> AppResult<()> {
+    let (ok, _, err) = capture_in(exe, &["logout"], home, Duration::from_secs(20)).await?;
     if !ok {
         return Err(AppError::Model(crate::t!("core.chat.codex.logout_failed", detail = err.trim())));
     }
     Ok(())
 }
 
-pub async fn models(exe: &Path) -> AppResult<Vec<CodexModel>> {
-    let (ok, out, err) = capture(exe, &["debug", "models"], Duration::from_secs(30)).await?;
+pub async fn models(exe: &Path, home: &super::engine::Home) -> AppResult<Vec<CodexModel>> {
+    let (ok, out, err) = capture_in(exe, &["debug", "models"], home, Duration::from_secs(30)).await?;
     if !ok {
         return Err(AppError::Model(crate::t!("core.chat.codex.models_failed", detail = err.trim())));
     }
@@ -177,6 +181,7 @@ fn base_args(command: &mut Command, model: &str, effort: &str, instructions: Opt
 pub struct TurnSpec {
     pub exe: PathBuf,
     pub cwd: PathBuf,
+    pub home: super::engine::Home,
     pub system_prompt: PathBuf,
     pub mcp_url: String,
     pub tools_url: Option<String>,
@@ -229,6 +234,7 @@ fn parse_arguments(raw: &Value) -> Value {
 
 pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: impl FnMut(TurnEvent)) -> TurnOutcome {
     let mut command = Command::new(&spec.exe);
+    spec.home.apply(&mut command);
     if let Some(path) = crate::tools::computer::bundled_path() {
         command.env("PATH", path);
     }
@@ -381,8 +387,9 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     outcome
 }
 
-pub async fn quick_complete(exe: &Path, cwd: &Path, model: &str, prompt_file: &Path, input: &str, timeout: Duration) -> Option<String> {
+pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, input: &str, timeout: Duration) -> Option<String> {
     let mut command = Command::new(exe);
+    home.apply(&mut command);
     base_args(&mut command, model, "low", Some(prompt_file), &[]);
     command.args(["--ephemeral", "-"]).current_dir(cwd).env_remove("OPENAI_API_KEY").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     hide(&mut command);
@@ -400,8 +407,8 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, model: &str, prompt_file: &P
         .next_back()
 }
 
-pub async fn quick_title(exe: &Path, cwd: &Path, model: &str, prompt_file: &Path, first_message: &str) -> Option<String> {
+pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, first_message: &str) -> Option<String> {
     let excerpt: String = first_message.chars().take(2000).collect();
-    let message = quick_complete(exe, cwd, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
+    let message = quick_complete(exe, cwd, home, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
     super::claude::clean_title(&message)
 }

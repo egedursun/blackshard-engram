@@ -1214,7 +1214,7 @@ mod tests {
         if std::env::var("BS_LIVE_CLAUDE").is_ok() {
             let exe = crate::chat::claude::locate().await.expect("claude");
             for (label, input, prefix, needles) in [("claude belge", doc_input(), "doc_", vec!["6.15", "6:15", "230"]), ("claude web", web_input(), "web_", vec!["1.560", "1560", "1.074", "1074"])] {
-                let spec = crate::chat::claude::TurnSpec { exe: exe.clone(), cwd: root.clone(), system_prompt: prompt_path.clone(), mcp_url: "http://127.0.0.1:9/mcp".into(), tools_url: Some(url.clone()), model: "claude-haiku-5-5".into(), effort: "low".into(), context_tokens: 200_000, max_turns: 12, parent: None, input, reminder: crate::chat::turn_reminder() };
+                let spec = crate::chat::claude::TurnSpec { home: crate::chat::engine::Home::system(), exe: exe.clone(), cwd: root.clone(), system_prompt: prompt_path.clone(), mcp_url: "http://127.0.0.1:9/mcp".into(), tools_url: Some(url.clone()), model: "claude-haiku-5-5".into(), effort: "low".into(), context_tokens: 200_000, max_turns: 12, parent: None, input, reminder: crate::chat::turn_reminder() };
                 let mut events = Vec::new();
                 let outcome = crate::chat::claude::run_turn(spec, CancellationToken::new(), |e| events.push(e)).await;
                 let (tools, text) = report(label, &events, &outcome);
@@ -1224,7 +1224,7 @@ mod tests {
         if let Ok(model) = std::env::var("BS_CODEX_MODEL") {
             let exe = crate::chat::codex::locate().await.expect("codex");
             for (label, input, prefix, needles) in [("codex belge", doc_input(), "doc_", vec!["6.15", "6:15", "230"]), ("codex web", web_input(), "web_", vec!["1.560", "1560", "1.074", "1074"])] {
-                let spec = crate::chat::codex::TurnSpec { exe: exe.clone(), cwd: root.clone(), system_prompt: prompt_path.clone(), mcp_url: "http://127.0.0.1:9/mcp".into(), tools_url: Some(url.clone()), model: model.clone(), effort: "low".into(), max_turns: 12, parent: None, input, reminder: crate::chat::turn_reminder() };
+                let spec = crate::chat::codex::TurnSpec { home: crate::chat::engine::Home::system(), exe: exe.clone(), cwd: root.clone(), system_prompt: prompt_path.clone(), mcp_url: "http://127.0.0.1:9/mcp".into(), tools_url: Some(url.clone()), model: model.clone(), effort: "low".into(), max_turns: 12, parent: None, input, reminder: crate::chat::turn_reminder() };
                 let mut events = Vec::new();
                 let outcome = crate::chat::codex::run_turn(spec, CancellationToken::new(), |e| events.push(e)).await;
                 let (tools, text) = report(label, &events, &outcome);

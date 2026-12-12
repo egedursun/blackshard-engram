@@ -128,7 +128,7 @@ pub fn save_settings(data: &UserData, settings: ChatSettings) -> AppResult<ChatS
 
 #[derive(Default)]
 pub struct Chat {
-    running: Mutex<HashMap<String, (u64, CancellationToken)>>,
+    running: Mutex<HashMap<String, (u64, CancellationToken, String)>>,
     live: Mutex<HashMap<String, Value>>,
     next_turn: AtomicU64,
     pub claude_login: engine::Login,
@@ -136,7 +136,7 @@ pub struct Chat {
     pub claude_installing: AtomicBool,
     pub codex_installing: AtomicBool,
     pub gateway: api::Gateway,
-    codex_models: tokio::sync::Mutex<Option<(Instant, Vec<codex::CodexModel>)>>,
+    codex_models: tokio::sync::Mutex<Option<(engine::Home, Instant, Vec<codex::CodexModel>)>>,
 }
 
 pub struct TurnGuard {
@@ -149,7 +149,7 @@ pub struct TurnGuard {
 impl Drop for TurnGuard {
     fn drop(&mut self) {
         if let Ok(mut running) = self.chat.running.lock() {
-            if running.get(&self.session).map(|(id, _)| *id == self.id).unwrap_or(false) {
+            if running.get(&self.session).map(|(id, _, _)| *id == self.id).unwrap_or(false) {
                 running.remove(&self.session);
             }
         }
@@ -157,33 +157,33 @@ impl Drop for TurnGuard {
 }
 
 impl Chat {
-    pub fn begin(self: &Arc<Self>, session: &str) -> AppResult<TurnGuard> {
+    pub fn begin(self: &Arc<Self>, session: &str, profile: &str) -> AppResult<TurnGuard> {
         let mut running = self.running.lock().map_err(|_| AppError::Internal(crate::t!("core.chat.state_unreadable")))?;
         if running.contains_key(session) {
             return Err(AppError::Validation(crate::t!("core.chat.busy")));
         }
         let id = self.next_turn.fetch_add(1, Ordering::SeqCst);
         let token = CancellationToken::new();
-        running.insert(session.to_string(), (id, token.clone()));
+        running.insert(session.to_string(), (id, token.clone(), profile.to_string()));
         Ok(TurnGuard { chat: Arc::clone(self), session: session.to_string(), id, token })
     }
 
-    pub async fn codex_catalog(&self, exe: &Path) -> Vec<codex::CodexModel> {
+    pub async fn codex_catalog(&self, exe: &Path, home: &engine::Home) -> Vec<codex::CodexModel> {
         let mut slot = self.codex_models.lock().await;
-        if let Some((at, list)) = slot.as_ref() {
-            if at.elapsed() < Duration::from_secs(600) && !list.is_empty() {
+        if let Some((owner, at, list)) = slot.as_ref() {
+            if owner == home && at.elapsed() < Duration::from_secs(600) && !list.is_empty() {
                 return list.clone();
             }
         }
-        let list = codex::models(exe).await.unwrap_or_default();
+        let list = codex::models(exe, home).await.unwrap_or_default();
         if !list.is_empty() {
-            *slot = Some((Instant::now(), list.clone()));
+            *slot = Some((home.clone(), Instant::now(), list.clone()));
         }
         list
     }
 
-    pub fn running_sessions(&self) -> Vec<String> {
-        self.running.lock().map(|r| r.keys().cloned().collect()).unwrap_or_default()
+    pub fn running_sessions(&self, profile: &str) -> Vec<String> {
+        self.running.lock().map(|r| r.iter().filter(|(_, (_, _, owner))| owner == profile).map(|(session, _)| session.clone()).collect()).unwrap_or_default()
     }
 
     pub fn set_live(&self, message: &str, content: &Value) {
@@ -207,19 +207,29 @@ impl Chat {
     }
 
     pub fn token(&self, session: &str) -> Option<CancellationToken> {
-        self.running.lock().ok()?.get(session).map(|(_, token)| token.clone())
+        self.running.lock().ok()?.get(session).map(|(_, token, _)| token.clone())
     }
 
     pub fn stop(&self, session: &str) {
-        if let Some((_, token)) = self.running.lock().ok().and_then(|r| r.get(session).cloned()) {
+        if let Some((_, token, _)) = self.running.lock().ok().and_then(|r| r.get(session).cloned()) {
             token.cancel();
         }
     }
 
     pub fn stop_all(&self) {
         if let Ok(r) = self.running.lock() {
-            for (_, token) in r.values() {
+            for (_, token, _) in r.values() {
                 token.cancel();
+            }
+        }
+    }
+
+    pub fn stop_profile(&self, profile: &str) {
+        if let Ok(r) = self.running.lock() {
+            for (_, token, owner) in r.values() {
+                if owner == profile {
+                    token.cancel();
+                }
             }
         }
     }
@@ -484,8 +494,8 @@ impl Live {
 }
 
 pub enum Backend {
-    Claude { exe: PathBuf, mcp_url: String, tools_url: Option<String> },
-    Codex { exe: PathBuf, mcp_url: String, tools_url: Option<String>, model: String, effort: String },
+    Claude { exe: PathBuf, mcp_url: String, tools_url: Option<String>, home: engine::Home },
+    Codex { exe: PathBuf, mcp_url: String, tools_url: Option<String>, model: String, effort: String, home: engine::Home },
     Api { endpoint: api::Endpoint, model: String, info: Option<api::ApiModel>, tools: Arc<crate::tools::Toolbox> },
 }
 
@@ -566,12 +576,13 @@ pub(crate) struct RunContext<'a> {
 
 pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<String>, input: TurnInput, history: Vec<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
     match backend {
-        Backend::Claude { exe, mcp_url, tools_url } => {
+        Backend::Claude { exe, mcp_url, tools_url, home } => {
             if let Err(e) = std::fs::write(rc.prompt_path, rc.prompt) {
                 return TurnOutcome { error: Some(e.to_string()), ..Default::default() };
             }
             let spec = claude::TurnSpec {
                 exe: exe.clone(),
+                home: home.clone(),
                 cwd: rc.workdir.to_path_buf(),
                 system_prompt: rc.prompt_path.to_path_buf(),
                 mcp_url: mcp_url.clone(),
@@ -586,12 +597,13 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
             };
             claude::run_turn(spec, rc.token.clone(), on_event).await
         }
-        Backend::Codex { exe, mcp_url, tools_url, model, effort } => {
+        Backend::Codex { exe, mcp_url, tools_url, model, effort, home } => {
             if let Err(e) = std::fs::write(rc.prompt_path, rc.prompt) {
                 return TurnOutcome { error: Some(e.to_string()), ..Default::default() };
             }
             let spec = codex::TurnSpec {
                 exe: exe.clone(),
+                home: home.clone(),
                 cwd: rc.workdir.to_path_buf(),
                 system_prompt: rc.prompt_path.to_path_buf(),
                 mcp_url: mcp_url.clone(),
@@ -723,7 +735,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         }
         ctx.guard.chat.end_live(&message.id);
         if !forgotten.is_empty() {
-            tauri::async_runtime::spawn(engine::forget(forgotten, workspace));
+            tauri::async_runtime::spawn(engine::forget(forgotten, workspace, engine::Home::of(&ctx.data)));
         }
         drop(ctx.guard);
         emit(&ctx.app, &message);
@@ -755,13 +767,13 @@ pub fn spawn_title(app: AppHandle, data: Arc<UserData>, backend: TitleBackend, s
         let workdir = chat_dir(&data).join("workspace");
         let _ = std::fs::create_dir_all(&workdir);
         let title = match backend {
-            TitleBackend::Claude { exe, model } => claude::quick_title(&exe, &workdir, &model, &text).await,
+            TitleBackend::Claude { exe, model } => claude::quick_title(&exe, &workdir, &engine::Home::of(&data), &model, &text).await,
             TitleBackend::Codex { exe, model } => {
                 let prompt = workdir.join(format!("title-{session}.md"));
                 if std::fs::write(&prompt, claude::title_prompt()).is_err() {
                     return;
                 }
-                let title = codex::quick_title(&exe, &workdir, &model, &prompt, &text).await;
+                let title = codex::quick_title(&exe, &workdir, &engine::Home::of(&data), &model, &prompt, &text).await;
                 let _ = std::fs::remove_file(&prompt);
                 title
             }
@@ -785,11 +797,11 @@ pub async fn complete(data: &UserData, backend: &TitleBackend, system: &str, inp
     let workdir = chat_dir(data).join("workspace");
     let _ = std::fs::create_dir_all(&workdir);
     match backend {
-        TitleBackend::Claude { exe, model } => claude::quick_complete(exe, &workdir, model, system, input, timeout).await,
+        TitleBackend::Claude { exe, model } => claude::quick_complete(exe, &workdir, &engine::Home::of(data), model, system, input, timeout).await,
         TitleBackend::Codex { exe, model } => {
             let prompt = workdir.join(format!("helper-{}.md", store::new_id()));
             std::fs::write(&prompt, system).ok()?;
-            let text = codex::quick_complete(exe, &workdir, model, &prompt, input, timeout).await;
+            let text = codex::quick_complete(exe, &workdir, &engine::Home::of(data), model, &prompt, input, timeout).await;
             let _ = std::fs::remove_file(&prompt);
             text
         }
@@ -837,8 +849,12 @@ mod tests {
     #[test]
     fn a_running_reply_can_be_read_back_until_it_is_stored() {
         let chat = Arc::new(Chat::default());
-        let guard = chat.begin("s1").unwrap();
-        assert_eq!(chat.running_sessions(), vec!["s1".to_string()]);
+        let guard = chat.begin("s1", "a").unwrap();
+        let other = chat.begin("s2", "b").unwrap();
+        assert_eq!(chat.running_sessions("a"), vec!["s1".to_string()]);
+        chat.stop_profile("b");
+        assert!(other.token.is_cancelled() && !guard.token.is_cancelled(), "locking one profile stops only its own turns");
+        drop(other);
         assert!(chat.live("m1").is_none());
         chat.set_live("m1", &json!({ "blocks": [{ "type": "text", "text": "Yarım" }] }));
         chat.set_live("m1", &json!({ "blocks": [{ "type": "text", "text": "Yarım kalan cevap" }] }));
@@ -846,7 +862,7 @@ mod tests {
         chat.end_live("m1");
         assert!(chat.live("m1").is_none());
         drop(guard);
-        assert!(chat.running_sessions().is_empty());
+        assert!(chat.running_sessions("a").is_empty() && chat.running_sessions("b").is_empty());
     }
 
     #[test]

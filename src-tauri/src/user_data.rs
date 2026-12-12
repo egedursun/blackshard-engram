@@ -36,6 +36,10 @@ pub struct UserData {
 }
 
 impl UserData {
+    pub fn engines_dir(&self) -> PathBuf {
+        self.profile_dir.parent().map(|root| root.join("engines")).unwrap_or_else(|| self.profile_dir.join("engines"))
+    }
+
     pub fn open(users_root: &Path, profile_id: &str, vault: crate::vault::Vault) -> AppResult<Self> {
         if !profiles::is_valid_id(profile_id) {
             return Err(AppError::Internal(crate::t!("core.user_data.invalid_profile_id")));

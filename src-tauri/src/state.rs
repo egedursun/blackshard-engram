@@ -342,7 +342,7 @@ impl Inner {
     }
 
     fn close_runtime(&self, profile_id: &str) {
-        self.release_profile_work();
+        self.release_profile_work(profile_id);
         if let Some(runtime) = write(&self.runtimes).remove(profile_id) {
             runtime.tools.reset();
         }
@@ -364,15 +364,16 @@ impl Inner {
         Ok(())
     }
 
-    fn release_profile_work(&self) {
+    fn release_profile_work(&self, profile_id: &str) {
         self.serve.stop();
-        self.chat.stop_all();
+        self.chat.stop_profile(profile_id);
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
         *lock(&self.media_pick) = None;
         *lock(&self.vcard_import) = None;
         let chat = Arc::clone(&self.chat);
-        tauri::async_runtime::spawn(async move { chat.gateway.stop().await });
+        let profile = profile_id.to_string();
+        tauri::async_runtime::spawn(async move { chat.gateway.stop_profile(&profile).await });
     }
 
     pub fn delete_profile(&self, profile_id: &str, password: &str, now_ms: i64) -> AppResult<()> {
@@ -384,14 +385,14 @@ impl Inner {
             .and_then(|c| crate::chat::store::all_engine_sessions(&c).ok())
             .unwrap_or_default();
         let workdir = user_root.join("chat").join("workspace");
-        if let Some(dir) = crate::chat::engine::claude_transcripts(&workdir) {
+        if let Some(dir) = crate::chat::engine::legacy_claude_transcripts(&workdir) {
             let _ = std::fs::remove_dir_all(dir);
         }
         let shared = rusqlite::Connection::open_with_flags(user_root.join("blackshard.db"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
             .ok()
             .and_then(|c| crate::db::get_setting(&c, "computer").ok().flatten())
             .map(|raw| crate::tools::computer::parse(Some(&raw)).workspace());
-        tauri::async_runtime::spawn(crate::chat::engine::forget(engines, [Some(workdir), shared].into_iter().flatten().collect()));
+        tauri::async_runtime::spawn(crate::chat::engine::forget(engines, [Some(workdir), shared].into_iter().flatten().collect(), crate::chat::engine::Home::at(user_root.join("engines"))));
         {
             let mut pending = lock(&self.pending);
             if pending.as_deref() == Some(profile_id) {

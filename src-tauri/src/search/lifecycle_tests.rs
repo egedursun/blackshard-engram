@@ -162,7 +162,7 @@ fn live_service_lifecycle() {
             std::fs::create_dir_all(&work).unwrap();
             let prompt_path = root.join("system.md");
             std::fs::write(&prompt_path, &prompt).unwrap();
-            let ask = |question: &str, parent: Option<String>| crate::chat::claude::TurnSpec {
+            let ask = |question: &str, parent: Option<String>| crate::chat::claude::TurnSpec { home: crate::chat::engine::Home::system(),
                 exe: exe.clone(),
                 cwd: work.clone(),
                 system_prompt: prompt_path.clone(),
@@ -296,7 +296,7 @@ fn live_service_lifecycle() {
             for (i, q) in questions.iter().enumerate() {
                 let started = std::time::Instant::now();
                 let mut events = Vec::new();
-                let spec = crate::chat::codex::TurnSpec {
+                let spec = crate::chat::codex::TurnSpec { home: crate::chat::engine::Home::system(),
                     exe: exe.clone(),
                     cwd: work.clone(),
                     system_prompt: prompt_path.clone(),
