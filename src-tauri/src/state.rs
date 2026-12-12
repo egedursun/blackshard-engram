@@ -18,12 +18,13 @@ const WHISPER_CHECK: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub struct Runtime {
     pub data: Arc<UserData>,
+    pub tools: crate::tools::Hub,
     lang: AtomicU8,
 }
 
 impl Runtime {
-    fn new(data: Arc<UserData>, lang: crate::i18n::Lang) -> Self {
-        Self { data, lang: AtomicU8::new(lang.index() as u8) }
+    fn new(data: Arc<UserData>, lang: crate::i18n::Lang, tools: crate::tools::Hub) -> Self {
+        Self { data, tools, lang: AtomicU8::new(lang.index() as u8) }
     }
 
     pub fn lang(&self) -> crate::i18n::Lang {
@@ -135,6 +136,15 @@ impl Inner {
 
     pub fn runtime(&self, profile_id: &str) -> Option<Arc<Runtime>> {
         read(&self.runtimes).get(profile_id).map(Arc::clone)
+    }
+
+    pub fn tools_for(&self, profile_id: &str) -> AppResult<crate::tools::Hub> {
+        self.runtime(profile_id).map(|r| r.tools.clone()).ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))
+    }
+
+    pub fn active_tools(&self) -> AppResult<crate::tools::Hub> {
+        let profile = self.active_profile_id()?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
+        self.tools_for(&profile)
     }
 
     pub fn list_profiles(&self) -> AppResult<Vec<Profile>> {
@@ -312,7 +322,9 @@ impl Inner {
             let _ = crate::dna::store::requeue_stale(&conn);
         }
         let lang = crate::i18n::parse_or_default(&profile.language);
-        let runtime = Arc::new(Runtime::new(Arc::new(data), lang));
+        let data = Arc::new(data);
+        let tools = self.tools.fork(&data);
+        let runtime = Arc::new(Runtime::new(data, lang, tools));
         write(&self.runtimes).insert(profile_id.to_string(), Arc::clone(&runtime));
         self.search.open_profile(Arc::clone(&runtime.data), lang);
         Ok(runtime)
@@ -320,8 +332,10 @@ impl Inner {
 
     fn close_runtime(&self, profile_id: &str) {
         self.release_profile_work();
+        if let Some(runtime) = write(&self.runtimes).remove(profile_id) {
+            runtime.tools.reset();
+        }
         self.search.close_profile(profile_id);
-        write(&self.runtimes).remove(profile_id);
     }
 
     pub fn sign_out(&self) -> AppResult<()> {
@@ -341,7 +355,6 @@ impl Inner {
         self.chat.stop_all();
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
-        self.tools.reset();
         self.triggers.reset();
         self.experiences.stop();
         *lock(&self.media_pick) = None;

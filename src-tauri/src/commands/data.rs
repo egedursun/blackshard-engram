@@ -120,8 +120,9 @@ fn clear_chats(state: &AppState, tenant: &crate::user_data::UserData) -> AppResu
     let conn = tenant.conn()?;
     let sessions: Vec<String> = store::list_sessions(&conn)?.into_iter().map(|s| s.id).collect();
     let engines = store::all_engine_sessions(&conn)?;
+    let hub = state.tools_for(&tenant.profile_id)?;
     for session in &sessions {
-        state.tools.end_session(session);
+        hub.end_session(session);
         agent::delete_for_session(&conn, session)?;
         store::delete_session(&conn, session)?;
     }

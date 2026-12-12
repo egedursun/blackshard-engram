@@ -292,7 +292,7 @@ impl PersonaServer {
     }
 
     fn data_tools(&self, data: &Arc<UserData>) -> Vec<Tool> {
-        self.app.state::<AppState>().tools.data_catalog(data)
+        self.app.state::<AppState>().tools_for(&data.profile_id).map(|hub| hub.data_catalog(data)).unwrap_or_default()
     }
 
     fn scope(&self) -> Result<Scope, ErrorData> {
@@ -424,7 +424,7 @@ impl ServerHandler for PersonaServer {
         }
         if self.data_tools(&s.data).iter().any(|t| t.name == name) {
             let arguments = Value::Object(request.arguments.unwrap_or_default());
-            let hub = self.app.state::<AppState>().tools.clone();
+            let hub = self.app.state::<AppState>().tools_for(&s.data.profile_id).map_err(internal)?;
             let key = Self::client_key(&context);
             let known = match &key {
                 Some(id) => store::key_speaker(&*s.data.conn().map_err(internal)?, id).map_err(internal)?,

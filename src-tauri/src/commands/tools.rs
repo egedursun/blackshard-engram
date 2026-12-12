@@ -10,7 +10,7 @@ use crate::user_data::UserData;
 
 async fn change_and_list(state: &AppState, change: impl FnOnce(&Hub, &Arc<UserData>) -> AppResult<()> + Send + 'static) -> AppResult<Vec<ServerView>> {
     let tenant = state.active_data()?;
-    let hub = state.tools.clone();
+    let hub = state.active_tools()?;
     blocking(move || {
         change(&hub, &tenant)?;
         hub.views(&tenant)
@@ -26,14 +26,14 @@ pub async fn tools_list(state: State<'_, AppState>) -> AppResult<Vec<ServerView>
 #[tauri::command]
 pub async fn tools_save(state: State<'_, AppState>, input: ServerInput) -> AppResult<ServerView> {
     let tenant = state.active_data()?;
-    let hub = state.tools.clone();
+    let hub = state.active_tools()?;
     blocking(move || hub.save(&tenant, &input, now_ms())).await
 }
 
 #[tauri::command]
 pub async fn tools_test(state: State<'_, AppState>, input: ServerInput) -> AppResult<TestResult> {
     let tenant = state.active_data()?;
-    state.tools.test(&tenant, &input).await
+    state.tools_for(&tenant.profile_id)?.test(&tenant, &input).await
 }
 
 #[tauri::command]
@@ -60,14 +60,14 @@ pub async fn tools_reconnect(state: State<'_, AppState>, id: String) -> AppResul
 pub async fn tools_login(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<String> {
     use tauri_plugin_opener::OpenerExt;
     let tenant = state.active_data()?;
-    let url = state.tools.login(&tenant, &id).await?;
+    let url = state.tools_for(&tenant.profile_id)?.login(&tenant, &id).await?;
     let _ = app.opener().open_url(url.clone(), None::<&str>);
     Ok(url)
 }
 
 #[tauri::command]
 pub async fn tools_login_cancel(state: State<'_, AppState>, id: String) -> AppResult<Vec<ServerView>> {
-    state.tools.cancel(&id);
+    state.active_tools()?.cancel(&id);
     change_and_list(&state, |_, _| Ok(())).await
 }
 
@@ -79,7 +79,7 @@ pub async fn tools_logout(state: State<'_, AppState>, id: String) -> AppResult<V
 #[tauri::command]
 pub async fn tools_approvals(state: State<'_, AppState>) -> AppResult<Vec<crate::tools::approval::Request>> {
     Ok({
-    state.tools.approvals().pending()
+    state.active_tools()?.approvals().pending()
 })
 }
 
@@ -88,7 +88,7 @@ pub async fn tools_approval_decide(state: State<'_, AppState>, id: String, choic
     use crate::tools::approval::{Choice, Scope};
     use crate::tools::computer::rules;
     if choice == Choice::Always {
-        let request = state.tools.approvals().pending().into_iter().find(|r| r.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.approvals.gone")))?;
+        let request = state.active_tools()?.approvals().pending().into_iter().find(|r| r.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.approvals.gone")))?;
         let kind = match request.scope {
             Scope::Shell => rules::Kind::Shell,
             Scope::Read => rules::Kind::Read,
@@ -100,7 +100,7 @@ pub async fn tools_approval_decide(state: State<'_, AppState>, id: String, choic
         let data = state.active_data()?;
         blocking(move || rules::add(&data, kind, &pattern, now_ms()).map(|_| ())).await?;
     }
-    Ok(state.tools.approvals().decide(&id, choice))
+    Ok(state.active_tools()?.approvals().decide(&id, choice))
 }
 
 #[derive(serde::Serialize)]
@@ -194,35 +194,35 @@ pub async fn helper_message(app: tauri::AppHandle, state: State<'_, AppState>, r
 #[tauri::command]
 pub async fn shell_jobs(state: State<'_, AppState>, session_id: String) -> AppResult<Vec<crate::tools::computer::jobs::JobView>> {
     Ok({
-    state.tools.jobs().list(&session_id)
+    state.active_tools()?.jobs().list(&session_id)
 })
 }
 
 #[tauri::command]
 pub async fn shell_job_output(state: State<'_, AppState>, id: String, since: Option<u64>) -> AppResult<Option<JobOutput>> {
     Ok({
-    state.tools.jobs().read(&id, since.unwrap_or(0)).map(|(output, offset, more, job)| JobOutput { job, output, offset, more })
+    state.active_tools()?.jobs().read(&id, since.unwrap_or(0)).map(|(output, offset, more, job)| JobOutput { job, output, offset, more })
 })
 }
 
 #[tauri::command]
 pub async fn shell_job_stop(state: State<'_, AppState>, id: String) -> AppResult<bool> {
     Ok({
-    state.tools.jobs().stop(&id)
+    state.active_tools()?.jobs().stop(&id)
 })
 }
 
 #[tauri::command]
 pub async fn chat_questions(state: State<'_, AppState>) -> AppResult<Vec<crate::tools::question::Question>> {
     Ok({
-    state.tools.questions().pending()
+    state.active_tools()?.questions().pending()
 })
 }
 
 #[tauri::command]
 pub async fn chat_question_answer(state: State<'_, AppState>, id: String, answer: crate::tools::question::Answer) -> AppResult<bool> {
     Ok({
-    state.tools.questions().answer(&id, answer)
+    state.active_tools()?.questions().answer(&id, answer)
 })
 }
 

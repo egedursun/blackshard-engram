@@ -178,6 +178,7 @@ fn take_delivery(conn: &Connection, run_id: &str) -> AppResult<Vec<usize>> {
 }
 
 struct Live {
+    profile: String,
     title: String,
     session: String,
     run_id: String,
@@ -224,8 +225,8 @@ pub fn stop_session(session: &str) {
     }
 }
 
-pub fn stop_all() {
-    for helper in lock(live()).values() {
+pub fn stop_profile(profile: &str) {
+    for helper in lock(live()).values().filter(|l| l.profile == profile) {
         helper.stopped.cancel();
         lock(&helper.attempt).cancel();
     }
@@ -288,7 +289,7 @@ fn resume(app: &AppHandle, data: &Arc<UserData>, run_id: &str, index: usize, tex
         conn.execute("UPDATE agent_helper_runs SET status = 'running', delivered = 0, finished_at = NULL, tool = NULL WHERE run_id = ?1 AND idx = ?2", params![run_id, index as i64])?;
         row
     };
-    let helper = Arc::new(Live { title: view.title.clone(), session: view.session_id.clone(), run_id: run_id.to_string(), index, stopped: CancellationToken::new(), attempt: Mutex::new(CancellationToken::new()), steer: Mutex::new(Vec::new()) });
+    let helper = Arc::new(Live { profile: data.profile_id.clone(), title: view.title.clone(), session: view.session_id.clone(), run_id: run_id.to_string(), index, stopped: CancellationToken::new(), attempt: Mutex::new(CancellationToken::new()), steer: Mutex::new(Vec::new()) });
     let lane = lane_of(run_id, index);
     lock(live()).insert(lane.clone(), Arc::clone(&helper));
     let mut steps = Steps { blocks: crate::lenient::values(&blocks), count: view.steps, tool: None, last_text: view.report.clone().unwrap_or_default() };
@@ -468,7 +469,9 @@ async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, start: 
         input = TurnInput { text: joined, images: Vec::new(), history: if parent.is_none() && !api { crate::chat::engine::render_history(&history) } else { None } };
     };
     let _ = std::fs::remove_file(&prompt_path);
-    state.tools.end_lane(&helper.session, &lane);
+    if let Ok(hub) = state.tools_for(&data.profile_id) {
+        hub.end_lane(&helper.session, &lane);
+    }
     let Some(outcome) = outcome.filter(|_| !helper.stopped.is_cancelled()) else {
         return finish(&steps, false, crate::t!("core.subagents.stopped"), "stopped");
     };
@@ -541,7 +544,7 @@ fn start(app: &AppHandle, data: &Arc<UserData>, session: &str, tasks: Vec<(Strin
     }
     let mut handles = Vec::new();
     for (index, (title, prompt)) in tasks.into_iter().enumerate() {
-        let helper = Arc::new(Live { title, session: session.to_string(), run_id: run_id.clone(), index, stopped: CancellationToken::new(), attempt: Mutex::new(CancellationToken::new()), steer: Mutex::new(Vec::new()) });
+        let helper = Arc::new(Live { profile: data.profile_id.clone(), title, session: session.to_string(), run_id: run_id.clone(), index, stopped: CancellationToken::new(), attempt: Mutex::new(CancellationToken::new()), steer: Mutex::new(Vec::new()) });
         let lane = lane_of(&run_id, index);
         lock(live()).insert(lane.clone(), Arc::clone(&helper));
         emit(app, data, &helper);

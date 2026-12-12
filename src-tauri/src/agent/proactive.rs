@@ -501,7 +501,9 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     };
     let outcome = crate::chat::run_backend(&backend, &rc, None, input, Vec::new(), &mut on_event).await;
     let _ = std::fs::remove_file(&prompt_path);
-    state.tools.end_lane(&session, LANE);
+    if let Ok(hub) = state.tools_for(&data.profile_id) {
+        hub.end_lane(&session, LANE);
+    }
     if !outcome.ok {
         drop_if_empty(app, data, &session);
         return Err(AppError::Internal(outcome.error.unwrap_or_else(|| crate::t!("core.proactive.failed"))));

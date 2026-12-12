@@ -83,7 +83,7 @@ pub(crate) async fn memory_backend(state: &AppState, tenant: &Arc<UserData>, set
 
 async fn extra_tools_url(state: &AppState, tenant: &Arc<UserData>, caller: Option<&crate::agent::Caller>) -> AppResult<Option<String>> {
     match caller {
-        Some(caller) => state.tools.endpoint_for(tenant, caller).await,
+        Some(caller) => state.tools_for(&tenant.profile_id)?.endpoint_for(tenant, caller).await,
         None => Ok(None),
     }
 }
@@ -130,7 +130,7 @@ pub(crate) async fn helper_backend(state: &AppState, tenant: &Arc<UserData>, set
 async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: Option<crate::agent::Caller>) -> AppResult<Backend> {
     let memory = || state.search.mcp_url_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")));
     if caller.is_some() {
-        state.tools.prepare(tenant).await;
+        state.tools_for(&tenant.profile_id)?.prepare(tenant).await;
     }
     match settings.provider {
         Provider::Claude => {
@@ -151,7 +151,7 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
                 return Err(AppError::Validation(crate::t!("core.commands.chat.model_no_tools", model = m.name)));
             }
             let tools = Arc::new(match caller {
-                Some(caller) => state.tools.toolbox(tools, tenant, caller),
+                Some(caller) => state.tools_for(&tenant.profile_id)?.toolbox(tools, tenant, caller),
                 None => crate::tools::Toolbox::memory_only(tools),
             });
             Ok(Backend::Api { endpoint, model: settings.api_model.clone(), info, tools })
@@ -277,7 +277,7 @@ pub(crate) fn remove_session(tenant: &UserData, session_id: &str) -> AppResult<(
 pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, session_id: String) -> AppResult<()> {
     valid_session(&session_id)?;
     state.chat.stop(&session_id);
-    state.tools.end_session(&session_id);
+    state.active_tools()?.end_session(&session_id);
     let tenant = state.active_data()?;
     blocking(move || remove_session(&tenant, &session_id)).await?;
     state.search.agent_changed();

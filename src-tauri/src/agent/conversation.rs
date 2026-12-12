@@ -240,7 +240,8 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
             let state = app.state::<AppState>();
             let cancel = state.chat.token(session).unwrap_or_default();
             let asked: Vec<String> = question.questions.iter().map(|q| q.question.clone()).collect();
-            match state.tools.questions().ask(app, question, cancel).await {
+            let Ok(hub) = state.tools_for(&ctx.data.profile_id) else { return fail("The profile is locked.") };
+            match hub.questions().ask(app, question, cancel).await {
                 Some(answer) => {
                     let answers: Vec<Value> = asked
                         .iter()

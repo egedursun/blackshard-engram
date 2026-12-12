@@ -187,6 +187,23 @@ impl Hub {
     }
 
 
+    pub fn fork(&self, data: &Arc<UserData>) -> Hub {
+        let hub = Hub::default();
+        if let Some(app) = self.0.app.get() {
+            let _ = hub.0.app.set(app.clone());
+        }
+        if let Some(search) = self.0.search.get() {
+            let _ = hub.0.search.set(search.clone());
+        }
+        if let Some(engine) = self.0.web.engine() {
+            hub.0.web.set_engine(engine);
+        }
+        if let Ok(mut slot) = hub.0.data.write() {
+            *slot = Some(Arc::clone(data));
+        }
+        hub
+    }
+
     fn changed(&self) {
         if let Some(app) = self.0.app.get() {
             let _ = app.emit(CHANGED_EVENT, ());
@@ -565,7 +582,9 @@ impl Hub {
         self.0.questions.clear();
         self.0.machine.shells.close_all();
         self.0.machine.jobs.close_all();
-        crate::agent::subagents::stop_all();
+        if let Some(data) = self.bound() {
+            crate::agent::subagents::stop_profile(&data.profile_id);
+        }
     }
 
     fn allowed_for(caller: &Caller, exposed: &Exposed) -> bool {
@@ -876,6 +895,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let profile = "0123456789abcdef0123456789abcdef";
         Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap())
+    }
+
+    #[test]
+    fn each_open_profile_has_its_own_tool_hub() {
+        let root = std::env::temp_dir().join(format!("bs-tools-hubs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (a, b) = ("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+        let data_a = Arc::new(UserData::open(&root, a, crate::vault::Vault::for_tests(a)).unwrap());
+        let data_b = Arc::new(UserData::open(&root, b, crate::vault::Vault::for_tests(b)).unwrap());
+        let template = Hub::default();
+        let (hub_a, hub_b) = (template.fork(&data_a), template.fork(&data_b));
+        assert_eq!(hub_a.bound().map(|d| d.profile_id.clone()).as_deref(), Some(a));
+        assert_eq!(hub_b.bound().map(|d| d.profile_id.clone()).as_deref(), Some(b));
+        hub_a.reset();
+        assert!(hub_a.bound().is_none(), "locking a profile clears its own hub");
+        assert_eq!(hub_b.bound().map(|d| d.profile_id.clone()).as_deref(), Some(b), "and leaves the other profile's hub alone");
+        assert!(template.bound().is_none(), "the app-wide hub never holds a profile");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     fn attach_doc(data: &UserData, session: &str, text: &str) -> String {

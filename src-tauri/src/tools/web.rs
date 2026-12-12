@@ -399,6 +399,10 @@ fn readable(url: &str, kind: &str, body: Vec<u8>) -> Result<(Option<String>, Str
 }
 
 impl Web {
+    pub fn engine(&self) -> Option<PathBuf> {
+        self.engine.get().cloned()
+    }
+
     pub fn set_engine(&self, engine: PathBuf) {
         let _ = self.engine.set(engine);
     }
