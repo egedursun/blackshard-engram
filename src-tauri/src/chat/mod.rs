@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tokio_util::sync::CancellationToken;
 
 pub use attachments::{adopt_legacy, adopt_media, attach, unmoved, Unmoved, MAX_MEDIA_BYTES, clear_staging, discard, input_for, prepare_turn, resolve_paths, Attachment, Focus};
@@ -530,8 +530,8 @@ fn now_ms() -> i64 {
     crate::commands::now_ms()
 }
 
-fn emit(app: &AppHandle, message: &store::Message) {
-    let _ = app.emit(MESSAGE_EVENT, message);
+fn emit(app: &AppHandle, profile: &str, message: &store::Message) {
+    crate::alerts::emit_shown(app, profile, MESSAGE_EVENT, message);
 }
 
 
@@ -660,6 +660,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let mut live = Live::default();
         let mut last_emit = Instant::now() - Duration::from_secs(1);
         let app = ctx.app.clone();
+        let profile = ctx.data.profile_id.clone();
         let chat = Arc::clone(&ctx.guard.chat);
         let mut on_event = |event: TurnEvent| {
             let structural = live.apply(event);
@@ -668,7 +669,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
                 live.refresh();
                 message.content = live.content();
                 chat.set_live(&message.id, &message.content);
-                emit(&app, &message);
+                emit(&app, &profile, &message);
             }
         };
         let parent = assistant.parent_session.clone();
@@ -738,7 +739,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
             tauri::async_runtime::spawn(engine::forget(forgotten, workspace, engine::Home::of(&ctx.data)));
         }
         drop(ctx.guard);
-        emit(&ctx.app, &message);
+        emit(&ctx.app, &ctx.data.profile_id, &message);
         if status != "error" {
             crate::agent::summary::after_turn(&ctx.app, &ctx.data, &session);
         }
@@ -785,7 +786,7 @@ pub fn spawn_title(app: AppHandle, data: Arc<UserData>, backend: TitleBackend, s
             return;
         }
         if let Ok(Some(updated)) = store::get_session(&conn, &session) {
-            let _ = app.emit(SESSION_EVENT, updated);
+            crate::alerts::emit_shown(&app, &data.profile_id, SESSION_EVENT, updated);
         }
     }));
 }

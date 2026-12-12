@@ -56,6 +56,13 @@ pub fn shown<R: Runtime>(app: &AppHandle<R>, profile: &str) -> bool {
     app.try_state::<AppState>().and_then(|s| s.active_profile_id().ok().flatten()).as_deref() == Some(profile)
 }
 
+pub fn emit_shown<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, profile: &str, event: &str, payload: S) {
+    if shown(app, profile) {
+        use tauri::Emitter;
+        let _ = app.emit(event, payload);
+    }
+}
+
 pub fn send<R: Runtime>(app: &AppHandle<R>, profile: &str, kind: Kind, title: &str, body: &str) {
     let Some(state) = app.try_state::<AppState>() else { return };
     let Some(runtime) = state.runtime(profile) else { return };

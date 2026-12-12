@@ -282,9 +282,9 @@ pub async fn reach(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     }
     let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": "proactive" } });
     let message = store::insert_message(&*data.conn()?, store::NewMessage { session_id: &session, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now: crate::commands::now_ms() })?;
-    let _ = app.emit(crate::chat::MESSAGE_EVENT, &message);
+    crate::alerts::emit_shown(app, &data.profile_id, crate::chat::MESSAGE_EVENT, &message);
     if let Ok(Some(updated)) = store::get_session(&*data.conn()?, &session) {
-        let _ = app.emit(crate::chat::SESSION_EVENT, updated);
+        crate::alerts::emit_shown(app, &data.profile_id, crate::chat::SESSION_EVENT, updated);
     }
     let name = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
     let preview: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect();
@@ -548,9 +548,9 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
         crate::agent::songs::attach(&conn, &sung, &message.id)?;
         message
     };
-    let _ = app.emit(crate::chat::MESSAGE_EVENT, &message);
+    crate::alerts::emit_shown(app, &data.profile_id, crate::chat::MESSAGE_EVENT, &message);
     if let Ok(Some(updated)) = store::get_session(&*data.conn()?, &session) {
-        let _ = app.emit(crate::chat::SESSION_EVENT, updated);
+        crate::alerts::emit_shown(app, &data.profile_id, crate::chat::SESSION_EVENT, updated);
     }
     let preview: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect();
     crate::alerts::send(app, &data.profile_id, crate::alerts::Kind::Proactive, &persona.name, &preview);

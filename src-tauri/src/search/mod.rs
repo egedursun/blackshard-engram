@@ -287,10 +287,6 @@ impl Service {
         self.0.node.lock().ok()?.as_ref().map(|n| n.http_port)
     }
 
-    pub fn active_data(&self) -> Option<Arc<UserData>> {
-        self.0.active.lock().ok()?.clone()
-    }
-
     pub fn client(&self) -> Option<indexer::Client> {
         let (base, creds) = {
             let node = self.0.node.lock().ok()?;
@@ -352,14 +348,6 @@ impl Service {
         self.0.notify.notify_one();
         self.0.photo_notify.notify_one();
         self.brain_changed();
-    }
-
-    pub async fn sync_agent(&self) -> AppResult<()> {
-        if self.status().phase != Phase::Ready {
-            return Err(AppError::Validation(crate::t!("core.agent.search_starting")));
-        }
-        let data = self.active_data().ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
-        self.sync_agent_for(&data).await
     }
 
     pub async fn sync_agent_for(&self, data: &Arc<UserData>) -> AppResult<()> {

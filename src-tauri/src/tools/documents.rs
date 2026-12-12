@@ -460,7 +460,7 @@ async fn search_documents(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallT
         None => None,
     };
     let Some(search) = ctx.search else { return fail("Document search is not available.") };
-    if let Err(e) = search.sync_agent().await {
+    if let Err(e) = search.sync_agent_for(ctx.data).await {
         return fail(e.to_string());
     }
     let Some(client) = search.client() else { return fail("Document search is starting; try again in a few seconds.") };

@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, ToolAnnotations};
 use serde_json::{json, Value};
-use tauri::Emitter;
 
 use super::artifacts::{self, Artifact, NewArtifact};
 use super::tools::{number, range, Ctx};
@@ -136,9 +135,9 @@ fn announce(ctx: &Ctx<'_>, artifact: &Artifact, created: bool) {
         search.agent_changed();
     }
     if let Some(app) = ctx.app {
-        let _ = app.emit(artifacts::CHANGED_EVENT, artifact.change());
+        crate::alerts::emit_shown(app, &ctx.data.profile_id, artifacts::CHANGED_EVENT, artifact.change());
         if created {
-            let _ = app.emit(super::CHANGED_EVENT, ());
+            crate::alerts::emit_shown(app, &ctx.data.profile_id, super::CHANGED_EVENT, ());
         }
     }
 }
@@ -258,7 +257,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                 }
                 Some(query) => {
                     let Some(search) = ctx.search else { return fail("Search is not available.") };
-                    if let Err(e) = search.sync_agent().await {
+                    if let Err(e) = search.sync_agent_for(ctx.data).await {
                         return fail(e.to_string());
                     }
                     let Some(client) = search.client() else { return fail("Search is starting; try again in a few seconds.") };

@@ -7,7 +7,6 @@ use image::{imageops::FilterType, DynamicImage, RgbaImage};
 use rmcp::model::{CallToolResult, ContentBlock as Content, Tool};
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::Emitter;
 
 use super::{annotations, fail, schema, Ctx, Mode, Settings};
 use crate::tools::approval::Scope;
@@ -457,7 +456,7 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
     let Some(shot) = shot else { return fail("Nothing was captured.") };
     let b64 = base64::engine::general_purpose::STANDARD;
     if let (Some(app), Some(session)) = (ctx.app, ctx.session()) {
-        let _ = app.emit(FRAME_EVENT, Frame { session_id: session.to_string(), action: action.clone(), image: format!("data:image/jpeg;base64,{}", b64.encode(&shot.thumb)) });
+        crate::alerts::emit_shown(app, &ctx.data.profile_id, FRAME_EVENT, Frame { session_id: session.to_string(), action: action.clone(), image: format!("data:image/jpeg;base64,{}", b64.encode(&shot.thumb)) });
     }
     let meta = json!({ "action": action, "screenshot": { "width": shot.size.0, "height": shot.size.1 }, "note": (action == "zoom").then_some("This is the zoomed area; coordinates still refer to the full screenshot.") });
     CallToolResult::success(vec![Content::text(meta.to_string()), Content::image(b64.encode(&shot.jpeg), "image/jpeg")])

@@ -78,9 +78,7 @@ pub async fn tools_logout(state: State<'_, AppState>, id: String) -> AppResult<V
 
 #[tauri::command]
 pub async fn tools_approvals(state: State<'_, AppState>) -> AppResult<Vec<crate::tools::approval::Request>> {
-    Ok({
-    state.active_tools()?.approvals().pending()
-})
+    Ok(state.active_tools()?.approvals().pending())
 }
 
 #[tauri::command]
@@ -193,37 +191,27 @@ pub async fn helper_message(app: tauri::AppHandle, state: State<'_, AppState>, r
 
 #[tauri::command]
 pub async fn shell_jobs(state: State<'_, AppState>, session_id: String) -> AppResult<Vec<crate::tools::computer::jobs::JobView>> {
-    Ok({
-    state.active_tools()?.jobs().list(&session_id)
-})
+    Ok(state.active_tools()?.jobs().list(&session_id))
 }
 
 #[tauri::command]
 pub async fn shell_job_output(state: State<'_, AppState>, id: String, since: Option<u64>) -> AppResult<Option<JobOutput>> {
-    Ok({
-    state.active_tools()?.jobs().read(&id, since.unwrap_or(0)).map(|(output, offset, more, job)| JobOutput { job, output, offset, more })
-})
+    Ok(state.active_tools()?.jobs().read(&id, since.unwrap_or(0)).map(|(output, offset, more, job)| JobOutput { job, output, offset, more }))
 }
 
 #[tauri::command]
 pub async fn shell_job_stop(state: State<'_, AppState>, id: String) -> AppResult<bool> {
-    Ok({
-    state.active_tools()?.jobs().stop(&id)
-})
+    Ok(state.active_tools()?.jobs().stop(&id))
 }
 
 #[tauri::command]
 pub async fn chat_questions(state: State<'_, AppState>) -> AppResult<Vec<crate::tools::question::Question>> {
-    Ok({
-    state.active_tools()?.questions().pending()
-})
+    Ok(state.active_tools()?.questions().pending())
 }
 
 #[tauri::command]
 pub async fn chat_question_answer(state: State<'_, AppState>, id: String, answer: crate::tools::question::Answer) -> AppResult<bool> {
-    Ok({
-    state.active_tools()?.questions().answer(&id, answer)
-})
+    Ok(state.active_tools()?.questions().answer(&id, answer))
 }
 
 #[derive(serde::Serialize)]

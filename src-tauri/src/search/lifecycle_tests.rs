@@ -492,7 +492,7 @@ fn live_agent_memory_end_to_end() {
         wait_for("hazır", 180, || svc.status().phase == Phase::Ready).await;
         svc.set_active(Some(Arc::clone(&data)));
         let started = Instant::now();
-        svc.sync_agent().await.unwrap();
+        svc.sync_agent_for(&data).await.unwrap();
         eprintln!("agent sync with a {}-character document took {:?}", body.chars().count(), started.elapsed());
         let as_ayse = crate::agent::Caller::Chat(ayse.clone());
         let as_open = crate::agent::Caller::Chat(open.clone());

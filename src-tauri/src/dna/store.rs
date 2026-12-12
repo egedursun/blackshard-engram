@@ -7,7 +7,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
@@ -248,11 +248,11 @@ fn running_key(data: &UserData, id: &str) -> String {
     format!("{}:{id}", data.profile_id)
 }
 
-fn emit(app: &AppHandle, event: AnalysisEvent) {
+fn emit(app: &AppHandle, profile: &str, event: AnalysisEvent) {
     let done = event.status == "done";
-    let _ = app.emit(super::ANALYSIS_EVENT, event);
+    crate::alerts::emit_shown(app, profile, super::ANALYSIS_EVENT, event);
     if done {
-        let _ = app.emit("brain://changed", ());
+        crate::alerts::emit_shown(app, profile, "brain://changed", ());
     }
 }
 
@@ -281,7 +281,7 @@ pub fn kick(app: AppHandle, data: Arc<UserData>) {
             if let Ok(conn) = data.conn() {
                 let _ = conn.execute("UPDATE dna_files SET status = 'running' WHERE id = ?1", [&file.id]);
             }
-            emit(&app, AnalysisEvent { file_id: file.id.clone(), status: "running".into(), stage: Some("start".into()), progress: Some(0.0), part: None, parts: None, error: None });
+            emit(&app, &data.profile_id, AnalysisEvent { file_id: file.id.clone(), status: "running".into(), stage: Some("start".into()), progress: Some(0.0), part: None, parts: None, error: None });
             let work = work_dir(&data, &file.id);
             let output = work.with_extension("json");
             let path = file_path(&data, &file);
@@ -295,7 +295,7 @@ pub fn kick(app: AppHandle, data: Arc<UserData>) {
                 if state.runtime(&profile).is_none() {
                     state.dna_engine.cancel();
                 }
-                emit(&app_c, AnalysisEvent { file_id: id.clone(), status: "running".into(), stage: Some(p.stage.into()), progress: Some(p.value), part: p.part, parts: p.parts, error: None });
+                emit(&app_c, &profile, AnalysisEvent { file_id: id.clone(), status: "running".into(), stage: Some(p.stage.into()), progress: Some(p.value), part: p.part, parts: p.parts, error: None });
             })
             .and_then(|reply| {
                 let text = fs::read_to_string(&output)?;
@@ -316,13 +316,13 @@ pub fn kick(app: AppHandle, data: Arc<UserData>) {
                 break;
             }
             match outcome {
-                Ok(()) => emit(&app, AnalysisEvent { file_id: file.id.clone(), status: "done".into(), stage: None, progress: Some(1.0), part: None, parts: None, error: None }),
+                Ok(()) => emit(&app, &data.profile_id, AnalysisEvent { file_id: file.id.clone(), status: "done".into(), stage: None, progress: Some(1.0), part: None, parts: None, error: None }),
                 Err(e) => {
                     let message = e.to_string();
                     if let Ok(conn) = data.conn() {
                         let _ = conn.execute("UPDATE dna_files SET status = 'failed', error = ?2, analyzed_at = ?3 WHERE id = ?1", params![file.id, message, crate::commands::common::now_ms()]);
                     }
-                    emit(&app, AnalysisEvent { file_id: file.id.clone(), status: "failed".into(), stage: None, progress: None, part: None, parts: None, error: Some(message) });
+                    emit(&app, &data.profile_id, AnalysisEvent { file_id: file.id.clone(), status: "failed".into(), stage: None, progress: None, part: None, parts: None, error: Some(message) });
                 }
             }
             if let Ok(mut running) = RUNNING.lock() {

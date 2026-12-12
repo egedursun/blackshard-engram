@@ -112,7 +112,9 @@ impl Questions {
             _ = cancel.cancelled() => None,
         };
         lock(&self.pending).remove(&id);
-        let _ = app.emit(EVENT, Question { status: if answer.is_some() { "answered" } else { "cancelled" }, ..question });
+        if owner.is_empty() || crate::alerts::shown(app, &owner) {
+            let _ = app.emit(EVENT, Question { status: if answer.is_some() { "answered" } else { "cancelled" }, ..question });
+        }
         answer
     }
 

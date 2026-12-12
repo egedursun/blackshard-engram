@@ -446,9 +446,9 @@ fn ok(value: Value) -> CallToolResult {
     CallToolResult::success(vec![Content::text(serde_json::to_string(&value).unwrap_or_default())])
 }
 
-fn webhook_url(app: Option<&AppHandle>, token: &str) -> Option<String> {
+fn webhook_url(app: Option<&AppHandle>, profile: &str, token: &str) -> Option<String> {
     let state = app?.try_state::<AppState>()?;
-    state.serve.webhook_base(&state).map(|base| format!("{base}/hooks/{token}"))
+    state.serve.webhook_base(profile).map(|base| format!("{base}/hooks/{token}"))
 }
 
 pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
@@ -482,7 +482,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
                 create(&conn, &new, now).map_err(|e| e.to_string()).map(|t| {
                     let mut out = json!({ "trigger": summary(&t) });
                     if t.kind == "webhook" {
-                        out["url"] = json!(webhook_url(ctx.app, &t.token));
+                        out["url"] = json!(webhook_url(ctx.app, &ctx.data.profile_id, &t.token));
                         out["hint"] = json!("Programs call it with POST; the body becomes the event. The address works while BlackShard's API server is on (Chat settings → API & MCP).");
                     }
                     out

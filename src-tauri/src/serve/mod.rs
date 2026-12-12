@@ -259,9 +259,8 @@ impl Server {
         Ok(())
     }
 
-    pub fn webhook_base(&self, state: &AppState) -> Option<String> {
-        let owner = state.active_profile_id().ok().flatten()?;
-        let config = lock(&self.running).get(&owner).map(|r| r.config)?;
+    pub fn webhook_base(&self, profile: &str) -> Option<String> {
+        let config = lock(&self.running).get(profile).map(|r| r.config)?;
         if config.lan {
             if let Some(ip) = lan_ip() {
                 return Some(format!("http://{ip}:{}", config.port));

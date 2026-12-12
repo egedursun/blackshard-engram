@@ -119,7 +119,9 @@ impl Approvals {
             Some(Choice::Deny) => Outcome::Denied,
             None => Outcome::Cancelled,
         };
-        let _ = app.emit(EVENT, Request { status: if outcome == Outcome::Allowed { "allowed" } else { "denied" }, ..request });
+        if owner.is_empty() || crate::alerts::shown(app, &owner) {
+            let _ = app.emit(EVENT, Request { status: if outcome == Outcome::Allowed { "allowed" } else { "denied" }, ..request });
+        }
         outcome
     }
 

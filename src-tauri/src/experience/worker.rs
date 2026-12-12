@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use rusqlite::params;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 use super::audio_in::{self, RATE};
 use super::speech::{self, cosine, normalize, Models};
@@ -68,21 +68,21 @@ impl Worker {
         }
     }
 
-    fn report(&self, app: &AppHandle, progress: Progress) {
-        let _ = app.emit(PROGRESS_EVENT, &progress);
+    fn report(&self, app: &AppHandle, profile: &str, progress: Progress) {
+        crate::alerts::emit_shown(app, profile, PROGRESS_EVENT, &progress);
         if let Ok(mut map) = self.progress.lock() {
             map.insert(progress.id.clone(), progress);
         }
     }
 
-    fn done(&self, app: &AppHandle, id: &str) {
+    fn done(&self, app: &AppHandle, profile: &str, id: &str) {
         if let Ok(mut map) = self.progress.lock() {
             map.remove(id);
         }
-        let _ = app.emit(CHANGED_EVENT, id);
+        crate::alerts::emit_shown(app, profile, CHANGED_EVENT, id);
     }
 
-    async fn ensure_models(&self, app: &AppHandle, models_dir: &Path, id: &str) -> AppResult<Arc<Models>> {
+    async fn ensure_models(&self, app: &AppHandle, profile: &str, models_dir: &Path, id: &str) -> AppResult<Arc<Models>> {
         if let Some(m) = self.models.lock().ok().and_then(|m| m.clone()) {
             return Ok(m);
         }
@@ -91,7 +91,7 @@ impl Worker {
             let client = crate::fetch::client()?;
             let total: u64 = crate::model::SPEECH_ASSETS.iter().map(|a| a.bytes).sum();
             let report = |done: u64| {
-                let _ = app.emit(PROGRESS_EVENT, &Progress { id: id.to_string(), stage: "models".into(), downloaded: done.min(total), total, ..Default::default() });
+                crate::alerts::emit_shown(app, profile, PROGRESS_EVENT, &Progress { id: id.to_string(), stage: "models".into(), downloaded: done.min(total), total, ..Default::default() });
             };
             crate::model::download_speech(&client, models_dir, &report, None).await?;
         }
@@ -132,7 +132,7 @@ impl Worker {
                         }
                     }
                 }
-                state.experiences.done(&app, &id);
+                state.experiences.done(&app, &data.profile_id, &id);
                 state.search.poke();
                 if !still_current && state.runtime(&data.profile_id).is_some() {
                     break;
@@ -182,8 +182,8 @@ async fn process(state: &AppState, app: &AppHandle, data: &Arc<UserData>, id: &s
         return Ok(());
     }
     let worker = &state.experiences;
-    worker.report(app, Progress { id: id.into(), stage: "models".into(), duration_ms: row.duration_ms, ..Default::default() });
-    let models = worker.ensure_models(app, &state.models_dir, id).await?;
+    worker.report(app, &data.profile_id, Progress { id: id.into(), stage: "models".into(), duration_ms: row.duration_ms, ..Default::default() });
+    let models = worker.ensure_models(app, &data.profile_id, &state.models_dir, id).await?;
     let whisper = state.whisper_context()?;
     let path = audio_dir(data).join(row.audio_file.clone().ok_or_else(|| AppError::Validation(crate::t!("core.experience.audio_missing")))?);
     let state2 = state.clone();
@@ -193,7 +193,7 @@ async fn process(state: &AppState, app: &AppHandle, data: &Arc<UserData>, id: &s
     let shared = Arc::clone(&models);
     tauri::async_runtime::spawn_blocking(move || {
         let worker = &state2.experiences;
-        let report = |p: Progress| worker.report(&app2, p);
+        let report = |p: Progress| worker.report(&app2, &data2.profile_id, p);
         transcribe(&state2, &report, &data2, &id2, &path, &shared, &whisper, generation)
     })
     .await
@@ -202,7 +202,7 @@ async fn process(state: &AppState, app: &AppHandle, data: &Arc<UserData>, id: &s
     let id2 = id.to_string();
     let app2 = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _ = app2.emit(PROGRESS_EVENT, &Progress { id: id2.clone(), stage: "speakers".into(), ..Default::default() });
+        crate::alerts::emit_shown(&app2, &data2.profile_id, PROGRESS_EVENT, &Progress { id: id2.clone(), stage: "speakers".into(), ..Default::default() });
         diarize(&data2, &models, &id2)
     })
     .await

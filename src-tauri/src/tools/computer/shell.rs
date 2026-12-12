@@ -302,7 +302,7 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
             let found = super::made::created(&root, &before);
             super::made::note(&data, app.as_ref(), &origin, &found, "shell");
         });
-        return match ctx.machine.jobs.start(ctx.app, &session, &command, command_for(&shape), shape.workspace.clone(), dir, Some(done)) {
+        return match ctx.machine.jobs.start(ctx.app, &ctx.data.profile_id, &session, &command, command_for(&shape), shape.workspace.clone(), dir, Some(done)) {
             Ok(job) => ok(json!({ "job_id": job.id, "status": job.status, "cwd": job.cwd, "sandboxed": sandbox, "note": "Running in the background. Read its output with shell_output (use wait to wait for it) and stop it with shell_stop." })),
             Err(e) => fail(e),
         };

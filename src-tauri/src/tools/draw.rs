@@ -3,7 +3,7 @@ use std::sync::Arc;
 use base64::Engine as _;
 use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, ToolAnnotations};
 use serde_json::{json, Value};
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 use crate::agent::drawings::{self, DrawingQuery};
 use crate::agent::tools::Ctx;
@@ -197,8 +197,8 @@ async fn draw(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
     if let Some(search) = ctx.search {
         search.agent_changed();
     }
-    let _ = app.emit(drawings::CHANGED_EVENT, json!({ "id": drawing.id, "sessionId": drawing.session_id, "messageId": drawing.message_id }));
-    let _ = app.emit(crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_shown(app, &ctx.data.profile_id, drawings::CHANGED_EVENT, json!({ "id": drawing.id, "sessionId": drawing.session_id, "messageId": drawing.message_id }));
+    crate::alerts::emit_shown(app, &ctx.data.profile_id, crate::agent::CHANGED_EVENT, ());
     let shown_as = match ctx.caller {
         Caller::Api(_) => "A link to the drawing is added under your reply automatically; do not write a link or an image tag yourself.".to_string(),
         Caller::Mcp(_) => format!("The drawing is the image in this result; it is also kept as the resource blackshard://drawing/{}.", drawing.id),

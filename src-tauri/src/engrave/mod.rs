@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::{Backend, ChatSettings, Persona, Provider, RunContext, TurnInput};
@@ -80,7 +80,7 @@ pub fn status(data: &UserData) -> AppResult<Status> {
 
 pub fn emit(app: &AppHandle, data: &UserData) {
     if let Ok(status) = status(data) {
-        let _ = app.emit(STATUS_EVENT, status);
+        crate::alerts::emit_shown(app, &data.profile_id, STATUS_EVENT, status);
     }
 }
 

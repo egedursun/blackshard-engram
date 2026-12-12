@@ -9,7 +9,7 @@ use process_wrap::tokio::{ChildWrapper, CommandWrap};
 use rmcp::model::{CallToolResult, Tool};
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tokio::io::AsyncWriteExt;
 
 use super::{annotations, fail, ok, schema, Ctx};
@@ -130,7 +130,7 @@ impl Jobs {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn start(&self, app: Option<&AppHandle>, session: &str, command: &str, mut cmd: tokio::process::Command, cwd: PathBuf, log_dir: PathBuf, done: Option<Done>) -> Result<JobView, String> {
+    pub fn start(&self, app: Option<&AppHandle>, profile: &str, session: &str, command: &str, mut cmd: tokio::process::Command, cwd: PathBuf, log_dir: PathBuf, done: Option<Done>) -> Result<JobView, String> {
         let running = lock(&self.all).values().filter(|j| {
             let v = lock(&j.view);
             v.session_id == session && v.status == "running"
@@ -164,8 +164,9 @@ impl Jobs {
         let job = Arc::new(Job { view: Mutex::new(view.clone()), log, pid, kill: tokio_util::sync::CancellationToken::new() });
         lock(&self.all).insert(id.clone(), Arc::clone(&job));
         let app = app.cloned();
+        let profile = profile.to_string();
         if let Some(app) = &app {
-            let _ = app.emit(EVENT, &view);
+            crate::alerts::emit_shown(app, &profile, EVENT, &view);
         }
         tokio::spawn(async move {
             let _ = stdin.write_all(script.as_bytes()).await;
@@ -193,7 +194,7 @@ impl Jobs {
                 view.clone()
             };
             if let Some(app) = &app {
-                let _ = app.emit(EVENT, &finished);
+                crate::alerts::emit_shown(app, &profile, EVENT, &finished);
             }
             if let Some(done) = done {
                 let started = finished.started_at;

@@ -57,7 +57,7 @@ fn valid(id: &str) -> AppResult<()> {
 }
 
 fn view(state: &AppState, trigger: triggers::Trigger) -> TriggerView {
-    let url = (trigger.kind == "webhook").then(|| state.serve.webhook_base(state).map(|base| format!("{base}/hooks/{}", trigger.token))).flatten();
+    let url = (trigger.kind == "webhook").then(|| state.active_profile_id().ok().flatten().and_then(|profile| state.serve.webhook_base(&profile)).map(|base| format!("{base}/hooks/{}", trigger.token))).flatten();
     TriggerView { trigger, url }
 }
 

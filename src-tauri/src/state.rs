@@ -439,6 +439,7 @@ impl Inner {
         let mut slot = write(&self.active);
         if slot.as_ref().map(|u| u.profile_id.as_str()) == Some(profile_id) {
             *slot = None;
+            self.leave_screen();
             self.search.set_active(None);
         }
         if self.runtime(profile_id).is_some() {

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, ToolAnnotations};
 use serde_json::{json, Value};
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 use crate::agent::songs;
 use crate::agent::tools::Ctx;
@@ -255,8 +255,8 @@ async fn compose(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
     if let Caller::Api(cell) | Caller::Mcp(cell) = ctx.caller {
         cell.note_made(&song.id);
     }
-    let _ = app.emit(songs::CHANGED_EVENT, json!({ "id": song.id, "sessionId": song.session_id, "messageId": song.message_id }));
-    let _ = app.emit(crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_shown(app, &ctx.data.profile_id, songs::CHANGED_EVENT, json!({ "id": song.id, "sessionId": song.session_id, "messageId": song.message_id }));
+    crate::alerts::emit_shown(app, &ctx.data.profile_id, crate::agent::CHANGED_EVENT, ());
     let shown_as = match ctx.caller {
         Caller::Api(_) => "A link to the song is added under your reply automatically; do not write a link yourself.".to_string(),
         Caller::Mcp(_) => format!("The song is kept as the resource blackshard://song/{}.", song.id),

@@ -6,7 +6,7 @@ use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, Too
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tokio_util::sync::CancellationToken;
 
 use super::Caller;
@@ -362,7 +362,7 @@ fn save(data: &UserData, helper: &Live, status: &str, steps: &Steps, report: Opt
 fn emit(app: &AppHandle, data: &UserData, helper: &Live) {
     let view = data.conn().ok().and_then(|c| c.query_row(&format!("SELECT {COLUMNS} FROM agent_helper_runs WHERE run_id = ?1 AND idx = ?2"), params![helper.run_id, helper.index as i64], map).ok());
     if let Some(view) = view {
-        let _ = app.emit(PROGRESS_EVENT, view);
+        crate::alerts::emit_shown(app, &data.profile_id, PROGRESS_EVENT, view);
     }
 }
 

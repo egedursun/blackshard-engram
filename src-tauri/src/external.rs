@@ -14,24 +14,27 @@ pub fn version(data: &UserData) -> Option<i64> {
 
 pub fn watch(app: AppHandle) {
     std::thread::spawn(move || {
-        let mut seen: Option<(String, i64)> = None;
+        let mut seen: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
         loop {
             std::thread::sleep(EVERY);
             let Some(state) = app.try_state::<AppState>() else { continue };
-            let Ok(data) = state.active_data() else {
-                seen = None;
-                continue;
-            };
-            let Some(now) = version(&data) else { continue };
-            if let Some((profile, before)) = &seen {
-                if *profile == data.profile_id && *before != now {
-                    state.search.poke();
+            let open = state.open_runtimes();
+            seen.retain(|profile, _| open.iter().any(|r| r.data.profile_id == *profile));
+            let on_screen = state.active_profile_id().ok().flatten();
+            for runtime in open {
+                let data = &runtime.data;
+                let Some(now) = version(data) else { continue };
+                let before = seen.insert(data.profile_id.clone(), now);
+                if before.is_none_or(|before| before == now) {
+                    continue;
+                }
+                state.search.poke();
+                if on_screen.as_deref() == Some(data.profile_id.as_str()) {
                     let _ = app.emit(EVENT, ());
                     let _ = app.emit("brain://changed", ());
                     let _ = app.emit("experience://changed", String::new());
                 }
             }
-            seen = Some((data.profile_id.clone(), now));
         }
     });
 }

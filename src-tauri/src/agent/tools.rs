@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, ToolAnnotations};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 use super::{index, Caller, Filter, Kind, Record, SpeakerChange, Viewer};
 use crate::user_data::UserData;
@@ -308,7 +308,7 @@ fn full(data: &UserData, record: &Record, local: bool) -> Value {
 
 async fn fresh_index(ctx: &Ctx<'_>) -> Result<crate::search::indexer::Client, String> {
     let search = ctx.search.ok_or_else(|| "Memory search is not available.".to_string())?;
-    search.sync_agent().await.map_err(|e| e.to_string())?;
+    search.sync_agent_for(ctx.data).await.map_err(|e| e.to_string())?;
     search.client().ok_or_else(|| "Memory search is starting; try again in a few seconds.".to_string())
 }
 
@@ -487,7 +487,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                         changed(ctx);
                         if let (Some(session), Some(app)) = (ctx.caller.session(), ctx.app) {
                             if let Ok(Some(updated)) = ctx.data.conn().and_then(|c| crate::chat::store::get_session(&c, session)) {
-                                let _ = app.emit(crate::chat::SESSION_EVENT, updated);
+                                crate::alerts::emit_shown(app, &ctx.data.profile_id, crate::chat::SESSION_EVENT, updated);
                             }
                         }
                     }
