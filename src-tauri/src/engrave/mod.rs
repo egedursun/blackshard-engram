@@ -4,6 +4,7 @@ pub mod ledger;
 pub mod schema;
 pub mod store;
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -86,7 +87,8 @@ pub fn emit(app: &AppHandle, data: &UserData) {
 #[derive(Default)]
 pub struct Engraver {
     generation: AtomicU64,
-    run: Mutex<Option<(u64, CancellationToken)>>,
+    latest: Mutex<HashMap<String, u64>>,
+    runs: Mutex<HashMap<String, (u64, CancellationToken)>>,
     commit: Mutex<()>,
 }
 
@@ -98,58 +100,71 @@ pub struct Launch {
 }
 
 impl Engraver {
-    pub fn running(&self) -> bool {
-        crate::state::lock(&self.run).is_some()
+    pub fn running(&self, profile: &str) -> bool {
+        crate::state::lock(&self.runs).contains_key(profile)
     }
 
-    fn current(&self, generation: u64) -> bool {
-        self.generation.load(Ordering::SeqCst) == generation
+    fn current(&self, profile: &str, generation: u64) -> bool {
+        crate::state::lock(&self.latest).get(profile) == Some(&generation)
     }
 
-    pub fn stop(&self) {
-        let _commit = crate::state::lock(&self.commit);
-        self.generation.fetch_add(1, Ordering::SeqCst);
-        if let Some((_, token)) = crate::state::lock(&self.run).take() {
+    fn halt(&self, profile: &str) {
+        let next = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        crate::state::lock(&self.latest).insert(profile.to_string(), next);
+        if let Some((_, token)) = crate::state::lock(&self.runs).remove(profile) {
             token.cancel();
+        }
+    }
+
+    pub fn stop(&self, profile: &str) {
+        let _commit = crate::state::lock(&self.commit);
+        self.halt(profile);
+    }
+
+    pub fn stop_all(&self) {
+        let _commit = crate::state::lock(&self.commit);
+        let profiles: Vec<String> = crate::state::lock(&self.runs).keys().cloned().collect();
+        for profile in profiles {
+            self.halt(&profile);
         }
     }
 
     pub fn cancel(&self, data: &UserData) -> AppResult<()> {
         let _commit = crate::state::lock(&self.commit);
-        self.generation.fetch_add(1, Ordering::SeqCst);
-        if let Some((_, token)) = crate::state::lock(&self.run).take() {
-            token.cancel();
-        }
+        self.halt(&data.profile_id);
         store::discard(&*data.conn()?)
     }
 
     pub fn spawn(&self, launch: Launch) {
-        let mut slot = crate::state::lock(&self.run);
-        if slot.is_some() {
+        let profile = launch.data.profile_id.clone();
+        let mut runs = crate::state::lock(&self.runs);
+        if runs.contains_key(&profile) {
             return;
         }
         let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        crate::state::lock(&self.latest).insert(profile.clone(), generation);
         let token = CancellationToken::new();
-        *slot = Some((generation, token.clone()));
-        drop(slot);
-        tauri::async_runtime::spawn(async move {
+        runs.insert(profile.clone(), (generation, token.clone()));
+        drop(runs);
+        let lang = crate::state::lang_of(&launch.app, &profile);
+        tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
             let engraver = &launch.state.engrave;
             run(&launch, generation, token).await;
             {
-                let mut slot = crate::state::lock(&engraver.run);
-                if slot.as_ref().map(|(g, _)| *g == generation).unwrap_or(false) {
-                    *slot = None;
+                let mut runs = crate::state::lock(&engraver.runs);
+                if runs.get(&profile).is_some_and(|(g, _)| *g == generation) {
+                    runs.remove(&profile);
                 }
             }
-            if engraver.current(generation) {
+            if engraver.current(&profile, generation) {
                 emit(&launch.app, &launch.data);
             }
-        });
+        }));
     }
 
     fn stage(&self, generation: u64, data: &UserData, section: &str, values: &card::Values) -> AppResult<bool> {
         let _commit = crate::state::lock(&self.commit);
-        if !self.current(generation) {
+        if !self.current(&data.profile_id, generation) {
             return Ok(false);
         }
         store::stage(&*data.conn()?, section, values)?;
@@ -158,7 +173,7 @@ impl Engraver {
 
     fn pause(&self, generation: u64, data: &UserData, error: String) {
         let _commit = crate::state::lock(&self.commit);
-        if !self.current(generation) {
+        if !self.current(&data.profile_id, generation) {
             return;
         }
         if let Ok(conn) = data.conn() {
@@ -172,7 +187,7 @@ impl Engraver {
 
     fn publish(&self, generation: u64, data: &UserData, provider: &str, model: &str) -> AppResult<bool> {
         let _commit = crate::state::lock(&self.commit);
-        if !self.current(generation) {
+        if !self.current(&data.profile_id, generation) {
             return Ok(false);
         }
         store::publish(&*data.conn()?, store::Publish { provider, model, now: crate::commands::now_ms() })?;
@@ -217,14 +232,14 @@ struct Shared<'a> {
     settings: &'a ChatSettings,
     system: &'a str,
     lang: Lang,
-    answers: &'a std::collections::HashMap<String, String>,
+    answers: &'a HashMap<String, String>,
     halt: AtomicBool,
     failure: Mutex<Option<String>>,
 }
 
 impl Shared<'_> {
     fn stopped(&self) -> bool {
-        self.token.is_cancelled() || self.halt.load(Ordering::SeqCst) || !self.launch.state.engrave.current(self.generation)
+        self.token.is_cancelled() || self.halt.load(Ordering::SeqCst) || !self.launch.state.engrave.current(&self.launch.data.profile_id, self.generation)
     }
 
     fn fail(&self, message: String) {
@@ -350,7 +365,7 @@ async fn run(launch: &Launch, generation: u64, token: CancellationToken) {
         Err(Some(message)) => return engraver.pause(generation, data, message),
         Err(None) => return,
     };
-    if !engraver.current(generation) {
+    if !engraver.current(&data.profile_id, generation) {
         return;
     }
     sweep_prompts(&crate::chat::chat_dir(data).join("workspace"));
@@ -369,7 +384,7 @@ async fn run(launch: &Launch, generation: u64, token: CancellationToken) {
     let shared = Shared { launch, generation, token: &token, backend: &backend, settings: &settings, system: &system, lang, answers: &answers, halt: AtomicBool::new(false), failure: Mutex::new(None) };
     let pending: Vec<&schema::Section> = schema::sections().iter().filter(|g| !staged.contains(&g.key)).collect();
     futures_util::stream::iter(pending).for_each_concurrent(concurrency(provider), |section| run_section(&shared, section)).await;
-    if token.is_cancelled() || !engraver.current(generation) {
+    if token.is_cancelled() || !engraver.current(&data.profile_id, generation) {
         return;
     }
     if let Some(message) = crate::state::lock(&shared.failure).take() {
@@ -402,13 +417,12 @@ pub fn reopen(data: &UserData) -> AppResult<()> {
     store::set_job(&conn, &job)
 }
 
-pub fn resume_pending(app: &AppHandle, state: &AppState) {
-    let Ok(data) = state.active_data() else { return };
+pub fn resume_pending(app: &AppHandle, state: &AppState, data: Arc<UserData>) {
     let running = data.conn().ok().and_then(|c| store::job(&c).ok().flatten()).map(|j| j.state == store::JobState::Running).unwrap_or(false);
-    if !running || state.engrave.running() {
+    if !running || state.engrave.running(&data.profile_id) {
         return;
     }
-    let Ok(persona) = crate::commands::persona(state) else { return };
+    let Ok(persona) = crate::commands::common::persona_of(state, &data.profile_id) else { return };
     state.engrave.spawn(Launch { app: app.clone(), state: state.clone(), data, persona });
 }
 

@@ -126,15 +126,24 @@ pub fn kick<R: Runtime>(app: &AppHandle<R>) {
 }
 
 fn has_pending<R: Runtime>(app: &AppHandle<R>) -> bool {
-    let Ok(data) = app.state::<AppState>().active_data() else { return false };
-    data.conn().ok().and_then(|c| crate::agent::pending_hearing(&c).ok().flatten()).is_some()
+    app.state::<AppState>().open_runtimes().iter().any(|runtime| runtime.data.conn().ok().and_then(|c| crate::agent::pending_hearing(&c).ok().flatten()).is_some())
 }
 
 async fn work_through<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let mut progressed = false;
+    for runtime in app.state::<AppState>().open_runtimes() {
+        progressed |= crate::i18n::scope(runtime.lang(), work_through_profile(app, &runtime.data)).await;
+    }
+    progressed
+}
+
+async fn work_through_profile<R: Runtime>(app: &AppHandle<R>, data: &Arc<crate::user_data::UserData>) -> bool {
     let mut tried = std::collections::HashSet::new();
     let mut progressed = false;
     loop {
-        let Ok(data) = app.state::<AppState>().active_data() else { return progressed };
+        if app.state::<AppState>().runtime(&data.profile_id).is_none() {
+            return progressed;
+        }
         let Some(record) = data.conn().ok().and_then(|c| crate::agent::pending_hearing(&c).ok().flatten()) else { return progressed };
         if !tried.insert(record.id.clone()) {
             return progressed;
@@ -144,7 +153,7 @@ async fn work_through<R: Runtime>(app: &AppHandle<R>) -> bool {
         let saved = if ensure_models(app, &state).await.is_err() {
             data.conn().map_err(|e| e.to_string()).and_then(|c| crate::agent::hearing_waits_for_models(&c, &record.id, now).map_err(|e| e.to_string()))
         } else {
-            let result = match crate::agent::file_path(&data, &record) {
+            let result = match crate::agent::file_path(data, &record) {
                 Some(path) if path.is_file() => hear_file(app, &path).await.ok(),
                 _ => None,
             };

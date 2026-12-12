@@ -44,7 +44,7 @@ pub async fn engrave_start(app: AppHandle, state: State<'_, AppState>) -> AppRes
 #[tauri::command]
 pub async fn engrave_resume(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
     let tenant = state.active_data()?;
-    if state.engrave.running() {
+    if state.engrave.running(&tenant.profile_id) {
         return Err(AppError::Validation(crate::t!("core.engrave.already_running")));
     }
     ensure_model(&state, &tenant).await?;

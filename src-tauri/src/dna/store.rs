@@ -269,7 +269,7 @@ pub fn kick(app: AppHandle, data: Arc<UserData>) {
         let state = app.state::<crate::state::AppState>();
         let models_dir = state.models_dir.clone();
         loop {
-            if !super::ready(&app, &models_dir) {
+            if !super::ready(&app, &models_dir) || state.runtime(&data.profile_id).is_none() {
                 break;
             }
             let next = data.conn().ok().and_then(|conn| next_pending(&conn).ok().flatten());
@@ -289,7 +289,12 @@ pub fn kick(app: AppHandle, data: Arc<UserData>) {
             let app_c = app.clone();
             let genotypes = genotypes_path(&data, &file.id);
             let job = super::Job { file: &path, work: &work, output: &output, genotypes: &genotypes };
+            let profile = data.profile_id.clone();
             let outcome = super::analyze(&app, &state.dna_engine, &models_dir, &job, |p| {
+                *crate::state::lock(working()) = Some(profile.clone());
+                if state.runtime(&profile).is_none() {
+                    state.dna_engine.cancel();
+                }
                 emit(&app_c, AnalysisEvent { file_id: id.clone(), status: "running".into(), stage: Some(p.stage.into()), progress: Some(p.value), part: p.part, parts: p.parts, error: None });
             })
             .and_then(|reply| {
@@ -298,8 +303,18 @@ pub fn kick(app: AppHandle, data: Arc<UserData>) {
                 let seconds = reply.get("seconds").and_then(Value::as_f64).unwrap_or(0.0);
                 save(&*data.conn()?, &file.id, &result, seconds)
             });
+            *crate::state::lock(working()) = None;
             let _ = fs::remove_file(&output);
             let _ = fs::remove_dir_all(&work);
+            if outcome.is_err() && state.runtime(&data.profile_id).is_none() {
+                if let Ok(conn) = data.conn() {
+                    let _ = conn.execute("UPDATE dna_files SET status = 'pending' WHERE id = ?1", [&file.id]);
+                }
+                if let Ok(mut running) = RUNNING.lock() {
+                    running.remove(&key);
+                }
+                break;
+            }
             match outcome {
                 Ok(()) => emit(&app, AnalysisEvent { file_id: file.id.clone(), status: "done".into(), stage: None, progress: Some(1.0), part: None, parts: None, error: None }),
                 Err(e) => {
@@ -318,6 +333,17 @@ pub fn kick(app: AppHandle, data: Arc<UserData>) {
             running.remove(&owner);
         }
     });
+}
+
+fn working() -> &'static Mutex<Option<String>> {
+    static WORKING: std::sync::OnceLock<Mutex<Option<String>>> = std::sync::OnceLock::new();
+    WORKING.get_or_init(Default::default)
+}
+
+pub fn stop(engine: &super::Engine, profile_id: &str) {
+    if crate::state::lock(working()).as_deref() == Some(profile_id) {
+        engine.cancel();
+    }
 }
 
 pub fn any_running() -> bool {

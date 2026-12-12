@@ -404,16 +404,26 @@ impl Engine {
     where
         F: FnMut(&str, f64),
     {
-        self.run_queued_steps(l, engine, log, request, |p| on_progress(p.stage, p.value))
+        self.queued(l, engine, log, request, false, |p| on_progress(p.stage, p.value))
     }
 
     pub fn run_queued_steps<F>(&self, l: &Layout, engine: &Path, log: &Path, request: Value, on_progress: F) -> AppResult<Value>
     where
         F: FnMut(&Progress<'_>),
     {
+        self.queued(l, engine, log, request, true, on_progress)
+    }
+
+    fn queued<F>(&self, l: &Layout, engine: &Path, log: &Path, request: Value, arm_when_served: bool, on_progress: F) -> AppResult<Value>
+    where
+        F: FnMut(&Progress<'_>),
+    {
         self.shared.waiting.fetch_add(1, Ordering::SeqCst);
         let slot = self.shared.io.lock().unwrap_or_else(|e| e.into_inner());
         self.shared.waiting.fetch_sub(1, Ordering::SeqCst);
+        if arm_when_served {
+            self.shared.cancelled.store(false, Ordering::SeqCst);
+        }
         self.run_in(slot, l, engine, log, request, on_progress)
     }
 

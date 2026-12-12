@@ -348,6 +348,8 @@ impl Inner {
         }
         self.triggers.reset(profile_id);
         self.experiences.stop(profile_id);
+        self.engrave.stop(profile_id);
+        crate::dna::store::stop(&self.dna_engine, profile_id);
         self.search.close_profile(profile_id);
     }
 
@@ -363,7 +365,6 @@ impl Inner {
     }
 
     fn release_profile_work(&self) {
-        self.engrave.stop();
         self.serve.stop();
         self.chat.stop_all();
         self.chat.claude_login.cancel();

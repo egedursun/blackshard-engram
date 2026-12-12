@@ -67,7 +67,9 @@ pub async fn sign_in(app: AppHandle, state: State<'_, AppState>, profile_id: Str
 
 async fn after_sign_in(app: &AppHandle, shared: &AppState) {
     let _ = shared.serve.sync(shared).await;
-    crate::engrave::resume_pending(app, shared);
+    if let Ok(data) = shared.active_data() {
+        crate::engrave::resume_pending(app, shared, data);
+    }
     if let Ok(data) = shared.active_data() {
         if let Ok(conn) = data.conn() {
             let _ = crate::agent::retry_failed_hearing(&conn);
@@ -116,7 +118,9 @@ pub async fn change_password(app: AppHandle, state: State<'_, AppState>, current
     let shared = state.clone();
     let profile = blocking(move || state.change_password(&current, &next, now_ms())).await?;
     let _ = shared.serve.sync(&shared).await;
-    crate::engrave::resume_pending(&app, &shared);
+    if let Ok(data) = shared.active_data() {
+        crate::engrave::resume_pending(&app, &shared, data);
+    }
     Ok(profile)
 }
 
