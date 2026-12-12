@@ -94,7 +94,6 @@ pub fn run() {
         })
         .on_window_event(tray::on_window_event)
         .invoke_handler(tauri::generate_handler![
-            tray::quit_app,
             commands::account::list_profiles,
             commands::account::create_profile,
             commands::account::set_ui_language,
@@ -106,6 +105,7 @@ pub fn run() {
             commands::account::active_profile,
             commands::account::profile_runtimes,
             commands::account::lock_profile,
+            commands::account::quit_app,
             commands::account::update_birth_date,
             commands::account::update_gender,
             commands::speech::model_status,

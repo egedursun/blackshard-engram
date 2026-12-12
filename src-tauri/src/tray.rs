@@ -117,8 +117,3 @@ pub fn on_exit_requested<R: Runtime>(app: &AppHandle<R>, api: &tauri::ExitReques
     api.prevent_exit();
     request_quit(app);
 }
-
-#[tauri::command]
-pub async fn quit_app(app: AppHandle) {
-    request_quit(&app);
-}

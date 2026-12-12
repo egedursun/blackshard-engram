@@ -12,7 +12,7 @@ BlackShard, dijital ikizini aynı adresi ve aynı anahtarları kullanan tek bir 
 3. **Anahtarlar** bölümünden bir anahtar oluştur ve kopyala. Anahtar yalnızca bir kez gösterilir.
 4. Sekmede gösterilen adresleri kullan: API için varsayılan olarak `http://127.0.0.1:7731/v1` ve `blackshard` model adı, MCP için `http://127.0.0.1:7731/mcp`. **Nasıl bağlanılır** bölümünde her istemci için hazır örnekler var.
 
-Sunucu, oturum açık olduğu sürece çalışır. Oturumu kapattığında, kullanıcı değiştirdiğinde ya da uygulamayı kapattığında durur; API açıkken bir sonraki girişinde yeniden başlar.
+Açık her profil, kendi ayarlarındaki bağlantı noktasında kendi sunucusunu çalıştırır; böylece aynı bilgisayardaki iki kişi ikizlerini aynı anda sunabilir. Başka bir profile geçtiğinde ya da pencereyi kapattığında sunucu çalışmaya devam eder; profili kilitlediğinde ya da BlackShard'dan çıktığında durur, API açıkken profil bir sonraki açılışında yeniden başlar. Bir profil, açık başka bir profilin sunucusunun kullandığı bağlantı noktasını kaydedemez; profil kilitliyken bağlantı noktasını başka bir program ya da profil aldıysa sunucusu başlamaz ve sekme hangi bağlantı noktasının dolu olduğunu söyler.
 
 ### İkizi hangi modeller sunabilir
 
@@ -22,7 +22,7 @@ OpenAI uyumlu API yalnızca sohbet modeli bir **API anahtarı** ya da **yerel mo
 
 | Ayar | Varsayılan | Açıklama |
 |---|---|---|
-| Bağlantı noktası | `7731` | 1024 ile 65535 arasında herhangi bir bağlantı noktası. |
+| Bağlantı noktası | `7731` | 1024 ile 65535 arasında herhangi bir bağlantı noktası. Ayarlarını hiç kaydetmemiş bir profile, açık başka hiçbir profilin kullanmadığı ilk bağlantı noktası önerilir (7731, 7732 ve sonrası). |
 | Yerel ağdan erişime izin ver | Kapalı | Açıkken sunucu, sekmede gösterilen ağ adresinden de dinler. Her istek yine bir anahtar ister. Yalnızca güvendiğin ağlarda kullan. |
 | OpenAI uyumlu API | Açık | `/v1/models`, `/v1/chat/completions`, `/v1/files/{id}.png` ve `/v1/files/{id}.{biçim}` uç noktalarını sunar. |
 | MCP sunucusu | Açık | `/mcp` uç noktasını sunar. |

@@ -216,6 +216,60 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/lock_profile":
+    post:
+      tags:
+        - Users
+      operationId: lock_profile
+      summary: Lock profile
+      x-client-method: api.lockProfile
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/profile_runtimes":
+    post:
+      tags:
+        - Users
+      operationId: profile_runtimes
+      summary: Profile runtimes
+      x-client-method: api.profileRuntimes
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProfileRuntime"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/quit_app":
+    post:
+      tags:
+        - Users
+      operationId: quit_app
+      summary: Quit app
+      x-client-method: api.quitApp
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/set_profile_language":
     post:
       tags:
@@ -8986,6 +9040,21 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "profiles://changed":
+    post:
+      tags:
+        - Users
+      operationId: event_profiles_changed
+      summary: Profiles changed
+      x-client-method: api.onProfilesChanged
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: "null"
+      responses:
+        "200":
+          description: Events need no response.
   "search://status":
     post:
       tags:
@@ -12850,6 +12919,19 @@ components:
         - quality
         - source
         - updatedAt
+    ProfileRuntime:
+      type: object
+      properties:
+        id:
+          type: string
+        open:
+          type: boolean
+        unseen:
+          type: number
+      required:
+        - id
+        - open
+        - unseen
     QuestionAnswer:
       type: object
       properties:

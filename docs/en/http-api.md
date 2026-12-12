@@ -12,7 +12,7 @@ BlackShard can open your digital clone to other apps in two ways, from one local
 3. Create a key under **Keys** and copy it. A key is shown only once.
 4. Use the addresses shown on the tab: by default `http://127.0.0.1:7731/v1` with the model name `blackshard` for the API, and `http://127.0.0.1:7731/mcp` for MCP. The **How to connect** section has ready-made examples for each client.
 
-The server runs while you are signed in. It stops when you sign out, switch users or close the app, and starts again the next time you sign in with the API turned on.
+Every open profile runs its own server on the port in its own settings, so two people on one computer can each serve their twin at the same time. The server keeps running while you switch to another profile or close the window, and stops when you lock the profile or quit BlackShard; with the API turned on it starts again the next time the profile is opened. A profile can't save a port that another open profile's server uses, and if another program or profile took its port while it was locked, its server doesn't start and the tab says which port is taken.
 
 ### Which models can serve the clone
 
@@ -22,7 +22,7 @@ The OpenAI-compatible API works only when the chat model is an **API key** or a 
 
 | Setting | Default | Notes |
 |---|---|---|
-| Port | `7731` | Any port from 1024 to 65535. |
+| Port | `7731` | Any port from 1024 to 65535. A profile that never saved its settings is offered the first port no other open profile uses (7731, 7732 and on). |
 | Allow access from your local network | Off | When on, the server also listens on your network address, which the tab shows. Every request still needs a key. Only use it on networks you trust. |
 | OpenAI-compatible API | On | Serves `/v1/models`, `/v1/chat/completions`, `/v1/files/{id}.png` and `/v1/files/{id}.{format}`. |
 | MCP server | On | Serves `/mcp`. |

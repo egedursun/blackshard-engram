@@ -141,6 +141,11 @@ pub async fn lock_profile(state: State<'_, AppState>) -> AppResult<()> {
 }
 
 #[tauri::command]
+pub async fn quit_app(app: AppHandle) {
+    crate::tray::request_quit(&app);
+}
+
+#[tauri::command]
 pub async fn delete_profile(state: State<'_, AppState>, profile_id: String, password: String) -> AppResult<()> {
     let password = Zeroizing::new(password);
     validate_profile_id(&profile_id)?;
