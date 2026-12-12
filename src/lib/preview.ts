@@ -1623,6 +1623,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       await new Promise((r) => setTimeout(r, 6000));
       return { parts: [], audioPath: "" };
     case "cancel_chat_talk":
+    case "chat_talk_warm":
       return undefined;
     case "engrave_status":
       return engraveStatus();

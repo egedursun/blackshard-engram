@@ -28,7 +28,7 @@ pub static SPEC: Spec = Spec {
     threads_env: "BS_VOICE_THREADS",
     ready_timeout: Duration::from_secs(180),
     job_timeout: Duration::from_secs(420),
-    idle_shutdown: Duration::from_secs(600),
+    idle_shutdown: crate::pyengine::ACTIVE_IDLE,
     private_torch_home: true,
     threads: crate::pyengine::worker_threads,
     low_priority: false,

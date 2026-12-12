@@ -152,7 +152,18 @@ impl Service {
                 p.error = None;
             });
             let logs = self.paths().map(|p| p.logs).unwrap_or_else(|| layout.root.join("logs"));
-            let mut captioner = crate::vision::Captioner::start(&layout, &logs).await?;
+            let mut slot = self.0.captioner.lock().await;
+            let mut kept = slot.take().map(|(captioner, _)| captioner);
+            let healthy = kept.as_mut().is_some_and(|c| c.alive());
+            let mut captioner = match kept {
+                Some(captioner) if healthy => captioner,
+                stale => {
+                    if let Some(dead) = stale {
+                        let _ = tauri::async_runtime::spawn_blocking(move || dead.stop()).await;
+                    }
+                    crate::vision::Captioner::start(&layout, &logs).await?
+                }
+            };
             let mut finished = 0usize;
             let mut outcome: AppResult<()> = Ok(());
             for batch in work.caption.chunks(CAPTION_BATCH) {
@@ -176,7 +187,12 @@ impl Service {
                     }
                 }
             }
-            let _ = tauri::async_runtime::spawn_blocking(move || captioner.stop()).await;
+            if outcome.is_ok() || captioner.alive() {
+                *slot = Some((captioner, Instant::now()));
+            } else {
+                let _ = tauri::async_runtime::spawn_blocking(move || captioner.stop()).await;
+            }
+            drop(slot);
             outcome?;
             if !keep_going() {
                 return Ok(());

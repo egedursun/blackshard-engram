@@ -40,7 +40,6 @@ pub struct Worker {
     running: AtomicBool,
     generation: AtomicU64,
     current: Mutex<Option<String>>,
-    models: Mutex<Option<Arc<Models>>>,
     progress: Mutex<HashMap<String, Progress>>,
 }
 
@@ -83,10 +82,6 @@ impl Worker {
     }
 
     async fn ensure_models(&self, app: &AppHandle, profile: &str, models_dir: &Path, id: &str) -> AppResult<Arc<Models>> {
-        if let Some(m) = self.models.lock().ok().and_then(|m| m.clone()) {
-            return Ok(m);
-        }
-        let dir = crate::model::speech_dir(models_dir);
         if !models_ready(models_dir) {
             let client = crate::fetch::client()?;
             let total: u64 = crate::model::SPEECH_ASSETS.iter().map(|a| a.bytes).sum();
@@ -95,13 +90,8 @@ impl Worker {
             };
             crate::model::download_speech(&client, models_dir, &report, None).await?;
         }
-        let vad = dir.join(crate::model::SPEECH_ASSETS[0].file);
-        let embedder = dir.join(crate::model::SPEECH_ASSETS[1].file);
-        let models = Arc::new(tauri::async_runtime::spawn_blocking(move || Models::load(&vad, &embedder)).await.map_err(|e| AppError::Internal(e.to_string()))??);
-        if let Ok(mut slot) = self.models.lock() {
-            *slot = Some(Arc::clone(&models));
-        }
-        Ok(models)
+        let dir = models_dir.to_path_buf();
+        tauri::async_runtime::spawn_blocking(move || Models::shared(&dir)).await.map_err(|e| AppError::Internal(e.to_string()))?
     }
 
     pub fn kick(state: AppState, app: AppHandle) {

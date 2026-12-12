@@ -12,6 +12,15 @@ export interface TalkPart {
   emotion: string;
 }
 
+export interface TalkStage {
+  messageId: string;
+  index: number;
+  total: number;
+  stage: "voice" | "face";
+  chars: number;
+  audioMs: number | null;
+}
+
 export interface ChatTalk {
   parts: TalkPart[];
   audioPath: string | null;
@@ -277,7 +286,9 @@ export const chatApi = {
   chatSpeak: (messageId: string) => call<{ path: string; durationMs: number }>("chat_speak", { messageId }),
   chatTalk: (messageId: string) => call<ChatTalk>("chat_talk", { messageId }),
   cancelChatTalk: () => call<void>("cancel_chat_talk"),
+  chatTalkWarm: () => call<void>("chat_talk_warm"),
   onChatTalkPart: (handler: (p: TalkPart) => void) => subscribe<TalkPart>("chat://talk-part", handler),
+  onChatTalkStage: (handler: (s: TalkStage) => void) => subscribe<TalkStage>("chat://talk-stage", handler),
   chatOverview: () => call<ChatOverview>("chat_overview"),
   onChatSession: (handler: (s: ChatSession) => void) => subscribe<ChatSession>("chat://session", handler),
   onChatSessions: (handler: () => void) => subscribe<null>("chat://sessions", () => handler()),

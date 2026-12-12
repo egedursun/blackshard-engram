@@ -28,6 +28,7 @@ export const chat: Messages["chat"] = {
       memoryPreparing: "Preparing memory",
       speaking: "Speaking",
       preparingFace: "Preparing face",
+      preparingNext: "Up next",
       preparingVoice: "Preparing voice",
       thinking: "Thinking",
       ready: "Ready",

@@ -26,6 +26,7 @@ export const chat = {
       memoryPreparing: "Hafıza hazırlanıyor",
       speaking: "Konuşuyor",
       preparingFace: "Yüz hazırlanıyor",
+      preparingNext: "Devamı geliyor",
       preparingVoice: "Ses hazırlanıyor",
       thinking: "Düşünüyor",
       ready: "Hazır",

@@ -44,6 +44,7 @@ import { useChat } from "./chat/use-chat";
 import { useChatSettings } from "./chat/use-chat-settings";
 import { useSpeech } from "./chat/use-speech";
 import { useTalkStatus } from "@/lib/use-talk-status";
+import { useProfilePhoto } from "@/lib/profile-photo";
 import { useStickToBottom } from "./chat/use-stick-to-bottom";
 import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
 import { takeSettingsRequest } from "@/lib/settings-request";
@@ -85,7 +86,18 @@ export function ChatPage({
   const engrave = useEngrave({ onError: chat.fail });
   const talk = useTalkStatus(faceStatus?.ready === true);
   const talkReady = Boolean(talk?.ready && (settings?.talkingFace ?? talk.recommended ?? false));
-  const voice = useSpeech({ talkReady, onAudio: chat.setAudioFile });
+  const profilePhoto = useProfilePhoto(profileId);
+  const resolveTalk = useCallback(async () => {
+    const status = talk ?? (await api.talkStatus().catch(() => null));
+    if (!status?.ready || !(settingsRef.current?.talkingFace ?? status.recommended ?? false)) return false;
+    const photo = profilePhoto.loaded ? profilePhoto.photo : await api.getProfilePhoto().catch(() => null);
+    return photo !== null;
+  }, [talk, settingsRef, profilePhoto.loaded, profilePhoto.photo]);
+  const voice = useSpeech({ resolveTalk, onAudio: chat.setAudioFile });
+  const hasVoice = voiceClone !== null;
+  useEffect(() => {
+    if (talkReady && hasVoice) void api.chatTalkWarm().catch(() => undefined);
+  }, [talkReady, hasVoice, profileId]);
   const { speech, speak, stop: stopSpeech } = voice;
 
   autoSpeak.current = (m) => {
@@ -100,7 +112,9 @@ export function ChatPage({
 
   useEffect(() => checkRecord(), [checkRecord]);
 
-  useEffect(() => stopSpeech(), [chat.activeId, stopSpeech]);
+  useEffect(() => {
+    void stopSpeech();
+  }, [chat.activeId, stopSpeech]);
 
   const { retry, rewind: rewindChat, fail } = chat;
   const [retryAsk, setRetryAsk] = useState<{ message: ChatMessage; files: string[] } | null>(null);
@@ -209,7 +223,7 @@ export function ChatPage({
       : speech?.phase === "play"
         ? { label: P.twin.speaking, tone: "live" }
         : speech
-          ? { label: `${speech.phase === "face" ? P.twin.preparingFace : P.twin.preparingVoice}${voice.progress !== null ? ` · ${t.chat.percent(voice.progress)}` : ""}`, tone: "busy" }
+          ? { label: `${speech.phase === "face" ? ((speech.part ?? 1) > 1 ? P.twin.preparingNext : P.twin.preparingFace) : P.twin.preparingVoice}${voice.progress !== null ? ` · ${t.chat.percent(voice.progress)}` : ""}`, tone: "busy" }
           : running
             ? { label: P.twin.thinking, tone: "busy" }
             : { label: P.twin.ready, tone: "ready" };
@@ -224,7 +238,9 @@ export function ChatPage({
         profileId={profileId}
         name={name}
         initial={initial}
-        attachVideo={voice.attachVideo}
+        attachFirst={voice.attachFirst}
+        attachSecond={voice.attachSecond}
+        slot={voice.slot}
         talking={voice.talking}
         speaking={speech?.phase === "play"}
         state={twinState}

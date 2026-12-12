@@ -17,6 +17,7 @@ pub const MIN_EDGE: u32 = 512;
 const MAX_EDGE: u32 = 2048;
 const MIN_CROP: f64 = 64.0;
 const JPEG_QUALITY: u8 = 92;
+const TALK_EDGE: u32 = 384;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -157,7 +158,7 @@ pub fn talk_dir(data: &UserData) -> PathBuf {
 pub fn talk_face(data: &UserData) -> AppResult<Option<(PathBuf, String)>> {
     let Some(meta) = get(data)? else { return Ok(None) };
     let crop = fit(meta.crop, meta.width, meta.height)?;
-    let stamp = format!("{}-{:.0}-{:.0}-{:.0}-{:.0}", meta.updated_at, crop.x * 1e6, crop.y * 1e6, crop.width * 1e6, crop.height * 1e6);
+    let stamp = format!("{}-{:.0}-{:.0}-{:.0}-{:.0}-{TALK_EDGE}", meta.updated_at, crop.x * 1e6, crop.y * 1e6, crop.width * 1e6, crop.height * 1e6);
     let dir = talk_dir(data);
     let face = dir.join(format!("face-{stamp}.jpg"));
     if face.is_file() {
@@ -172,7 +173,7 @@ pub fn talk_face(data: &UserData) -> AppResult<Option<(PathBuf, String)>> {
     let staging = dir.join("face.next.jpg");
     let mut file = BufWriter::new(File::create(&staging)?);
     JpegEncoder::new_with_quality(&mut file, JPEG_QUALITY)
-        .encode_image(&image.crop_imm(x, y, side, side).to_rgb8())
+        .encode_image(&image.crop_imm(x, y, side, side).resize(TALK_EDGE, TALK_EDGE, image::imageops::FilterType::Lanczos3).to_rgb8())
         .map_err(|_| AppError::Internal(crate::t!("core.profile_photo.save_failed")))?;
     file.into_inner().map_err(|e| AppError::Internal(e.to_string()))?.sync_all()?;
     fs::rename(&staging, &face)?;

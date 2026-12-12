@@ -42,7 +42,6 @@ _clips = {}
 def _clip_local(name, device="cpu", jit=False, download_root=None):
     key = (Paths.clip if name == "ViT-B/32" else name, str(device))
     if key not in _clips:
-        _clips.clear()
         model, preprocess = _clip_load(key[0], device=device, jit=False)
         _clips[key] = (model.float().eval(), preprocess)
     return _clips[key]
@@ -73,7 +72,6 @@ def _clap(device):
         wrapper = _LocalCLAP(model_fp=Paths.clap, version="2023", use_cuda=False)
         wrapper.clap.to(device)
         wrapper.clap.eval()
-        _shared.clear()
         _shared[device] = wrapper
     return wrapper
 

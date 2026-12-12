@@ -4,12 +4,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
 use crate::error::{AppError, AppResult};
 
+#[derive(Clone, Copy)]
 pub struct Texts {
     pub app_dir_missing: &'static str,
     pub installer_missing: &'static str,
@@ -44,6 +45,10 @@ impl Texts {
         ]
     }
 }
+
+pub const ACTIVE_IDLE: Duration = Duration::from_secs(30 * 60);
+pub const AFTER_JOB: Duration = Duration::ZERO;
+const AFTER_JOB_GRACE: Duration = Duration::from_secs(2);
 
 pub struct Spec {
     pub root_env: &'static str,
@@ -292,10 +297,6 @@ pub struct Engine {
     shared: Arc<Shared>,
 }
 
-fn now_secs() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
-}
-
 impl Engine {
     pub fn new(spec: &'static Spec) -> Self {
         Self { spec, shared: Arc::default() }
@@ -495,16 +496,22 @@ impl Engine {
     }
 
     fn touch(&self) {
-        let stamp = now_secs();
-        self.shared.activity.store(stamp, Ordering::SeqCst);
+        let stamp = self.shared.activity.fetch_add(1, Ordering::SeqCst) + 1;
         let engine = self.clone();
-        let idle = self.spec.idle_shutdown;
+        let idle = self.spec.idle_shutdown.max(AFTER_JOB_GRACE);
         std::thread::spawn(move || {
             std::thread::sleep(idle);
-            if engine.shared.activity.load(Ordering::SeqCst) == stamp {
-                if let Ok(mut io) = engine.shared.io.try_lock() {
-                    engine.stop(&mut io);
+            loop {
+                if engine.shared.activity.load(Ordering::SeqCst) != stamp || engine.waiting() {
+                    return;
                 }
+                if let Ok(mut io) = engine.shared.io.try_lock() {
+                    if engine.shared.activity.load(Ordering::SeqCst) == stamp {
+                        engine.stop(&mut io);
+                    }
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(200));
             }
         });
     }
@@ -539,5 +546,73 @@ impl Engine {
             Ok(mut io) => self.stop(&mut io),
             Err(_) => self.kill(),
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    fn spec(idle: Duration) -> &'static Spec {
+        Box::leak(Box::new(Spec {
+            root_env: "BS_TEST_ROOT",
+            threads_env: "BS_TEST_THREADS",
+            ready_timeout: Duration::from_secs(20),
+            job_timeout: Duration::from_secs(20),
+            idle_shutdown: idle,
+            private_torch_home: false,
+            threads: || 1,
+            low_priority: false,
+            texts: crate::talk::SPEC.texts,
+            error: |_, _| AppError::Internal("worker error".into()),
+        }))
+    }
+
+    fn stub(tag: &str) -> (Layout, PathBuf) {
+        let base = std::env::temp_dir().join(format!("bs-pyengine-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let layout = Layout::new(&base, "engine");
+        let engine = base.join("src");
+        fs::create_dir_all(engine.join("engine")).unwrap();
+        fs::create_dir_all(&layout.root).unwrap();
+        fs::create_dir_all(layout.python().parent().unwrap()).unwrap();
+        let real = Command::new("python3").args(["-c", "import os, sys; print(os.path.realpath(sys.executable))"]).output().expect("python3");
+        let python = String::from_utf8_lossy(&real.stdout).trim().to_string();
+        std::os::unix::fs::symlink(python, layout.python()).unwrap();
+        fs::write(
+            engine.join("engine").join("worker.py"),
+            "import json, sys\nprint(json.dumps({'event': 'ready'}), flush=True)\nfor line in sys.stdin:\n    r = json.loads(line)\n    if r.get('op') == 'shutdown':\n        break\n    print(json.dumps({'event': 'done', 'id': r.get('id', '')}), flush=True)\n",
+        )
+        .unwrap();
+        (layout, engine)
+    }
+
+    #[test]
+    fn a_one_off_engine_closes_right_after_its_job_and_an_active_one_stays() {
+        let (layout, src) = stub("idle");
+        let log = layout.base.join("log.txt");
+        let one_off = Engine::new(spec(AFTER_JOB));
+        let active = Engine::new(spec(Duration::from_secs(600)));
+        one_off.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
+        active.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
+        std::thread::sleep(AFTER_JOB_GRACE + Duration::from_millis(1500));
+        assert!(!one_off.alive(), "a clone engine shuts down once its job is done");
+        assert!(active.alive(), "an actively used engine keeps its model loaded");
+        active.shutdown();
+        let _ = fs::remove_dir_all(&layout.base);
+    }
+
+    #[test]
+    fn a_job_that_follows_quickly_keeps_a_one_off_engine_running() {
+        let (layout, src) = stub("queue");
+        let log = layout.base.join("log.txt");
+        let engine = Engine::new(spec(AFTER_JOB));
+        engine.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
+        let first = engine.lock_child().as_ref().map(|c| c.id());
+        std::thread::sleep(Duration::from_millis(500));
+        engine.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
+        assert_eq!(engine.lock_child().as_ref().map(|c| c.id()), first, "the next queued file reuses the running worker");
+        engine.shutdown();
+        let _ = fs::remove_dir_all(&layout.base);
     }
 }

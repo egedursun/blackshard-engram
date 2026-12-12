@@ -20,7 +20,7 @@ pub static SPEC: Spec = Spec {
     threads_env: "BS_FACE_THREADS",
     ready_timeout: Duration::from_secs(300),
     job_timeout: Duration::from_secs(1800),
-    idle_shutdown: Duration::from_secs(600),
+    idle_shutdown: crate::pyengine::AFTER_JOB,
     private_torch_home: false,
     threads: crate::pyengine::worker_threads,
     low_priority: false,

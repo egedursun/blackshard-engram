@@ -24,7 +24,7 @@ pub static SPEC: Spec = Spec {
     threads_env: "BS_IMAGE_THREADS",
     ready_timeout: Duration::from_secs(300),
     job_timeout: Duration::from_secs(3600),
-    idle_shutdown: Duration::from_secs(300),
+    idle_shutdown: crate::pyengine::ACTIVE_IDLE,
     private_torch_home: true,
     threads: crate::pyengine::worker_threads,
     low_priority: false,

@@ -101,12 +101,10 @@ impl Service {
             });
             for (done, item) in items.iter().enumerate() {
                 if self.photos_can_progress() && photos::pending(data).map(|(w, _)| !w.embed.is_empty() || !w.caption.is_empty()).unwrap_or(false) {
-                    runner.release();
                     self.0.photo_notify.notify_one();
                     return Err(AppError::Cancelled(String::new()));
                 }
                 if !wait_turn() {
-                    runner.release();
                     return Err(AppError::Cancelled(String::new()));
                 }
                 let probe = match probes.get(&item.id) {
@@ -126,7 +124,6 @@ impl Service {
                 match worker::process(runner, data, item, stage, &probe, &gate, &mut progress) {
                     Ok(()) => {}
                     Err(AppError::Cancelled(_)) => {
-                        runner.release();
                         return Err(AppError::Cancelled(String::new()));
                     }
                     Err(e) => {
@@ -145,7 +142,6 @@ impl Service {
                     m.stats = stats;
                 });
             }
-            runner.release();
             self.0.notify.notify_one();
         }
         let stats = stats();

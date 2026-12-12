@@ -20,7 +20,7 @@ pub static SPEC: Spec = Spec {
     threads_env: "BS_TALK_THREADS",
     ready_timeout: Duration::from_secs(180),
     job_timeout: Duration::from_secs(900),
-    idle_shutdown: Duration::from_secs(600),
+    idle_shutdown: crate::pyengine::ACTIVE_IDLE,
     private_torch_home: false,
     threads: crate::pyengine::worker_threads,
     low_priority: false,
@@ -503,12 +503,29 @@ async fn runtime_at(engine: PathBuf, uv: PathBuf, models_dir: PathBuf, transfer:
     Ok(())
 }
 
-pub fn speak<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Path, photo: &Path, audio: &Path, text: &str, output: &Path) -> AppResult<Spoken> {
+pub fn prepare<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Path, photo: &Path) -> AppResult<()> {
     let root = engine_dir(app).ok_or_else(|| AppError::Model(crate::t!("core.talk.engine_missing")))?;
-    speak_at(&root, engine, models_dir, photo, audio, text, output)
+    if !ready_at(&root, models_dir) {
+        return Ok(());
+    }
+    let l = layout(models_dir);
+    engine.run_queued_steps(&l, &root, &l.base.join("engine.log"), json!({ "op": "prepare", "photo": photo.to_string_lossy() }), |_| {})?;
+    Ok(())
 }
 
-fn speak_at(root: &Path, engine: &Engine, models_dir: &Path, photo: &Path, audio: &Path, text: &str, output: &Path) -> AppResult<Spoken> {
+pub struct Chain<'a> {
+    pub key: &'a str,
+    pub index: usize,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn speak<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Path, photo: &Path, audio: &Path, text: &str, output: &Path, chain: Option<Chain<'_>>) -> AppResult<Spoken> {
+    let root = engine_dir(app).ok_or_else(|| AppError::Model(crate::t!("core.talk.engine_missing")))?;
+    speak_at(&root, engine, models_dir, photo, audio, text, output, chain)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn speak_at(root: &Path, engine: &Engine, models_dir: &Path, photo: &Path, audio: &Path, text: &str, output: &Path, chain: Option<Chain<'_>>) -> AppResult<Spoken> {
     if !ready_at(root, models_dir) {
         return Err(AppError::Validation(crate::t!("core.talk.not_installed")));
     }
@@ -520,6 +537,8 @@ fn speak_at(root: &Path, engine: &Engine, models_dir: &Path, photo: &Path, audio
         "audio": audio.to_string_lossy(),
         "text": text,
         "output": output.to_string_lossy(),
+        "chain_key": chain.as_ref().map(|c| c.key),
+        "chain_index": chain.as_ref().map(|c| c.index),
     });
     let reply = engine.run_queued_steps(&l, root, &log, request, |_| {})?;
     if !output.is_file() {

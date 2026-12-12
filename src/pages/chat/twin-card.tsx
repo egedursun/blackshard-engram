@@ -17,7 +17,9 @@ export function TwinCard({
   profileId,
   name,
   initial,
-  attachVideo,
+  attachFirst,
+  attachSecond,
+  slot,
   talking,
   speaking,
   state,
@@ -28,7 +30,9 @@ export function TwinCard({
   profileId: string;
   name: string;
   initial: string;
-  attachVideo: (video: HTMLVideoElement | null) => void;
+  attachFirst: (video: HTMLVideoElement | null) => void;
+  attachSecond: (video: HTMLVideoElement | null) => void;
+  slot: 0 | 1;
   talking: boolean;
   speaking: boolean;
   state: { label: string; tone: TwinTone };
@@ -53,7 +57,16 @@ export function TwinCard({
             <ShardAvatar seed={profileId} initial={initial} className="size-16" />
           </div>
         )}
-        {photo && <video ref={attachVideo} playsInline preload="auto" className={cn("absolute inset-0 size-full object-cover transition-opacity duration-200", talking ? "opacity-100" : "opacity-0")} />}
+        {photo &&
+          [attachFirst, attachSecond].map((attach, index) => (
+            <video
+              key={index}
+              ref={attach}
+              playsInline
+              preload="auto"
+              className={cn("absolute inset-0 size-full object-cover", talking ? (slot === index ? "z-10 opacity-100" : "z-0 opacity-100") : "opacity-0 transition-opacity duration-300")}
+            />
+          ))}
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-1">
         <p className="text-[11.5px] font-medium text-muted-foreground">{P.twin.label}</p>

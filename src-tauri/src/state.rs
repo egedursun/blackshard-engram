@@ -13,7 +13,7 @@ use crate::model;
 use crate::profiles::{self, Profile};
 use crate::user_data::UserData;
 
-const WHISPER_IDLE: std::time::Duration = std::time::Duration::from_secs(300);
+const WHISPER_IDLE: std::time::Duration = crate::pyengine::ACTIVE_IDLE;
 const WHISPER_CHECK: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub struct Runtime {
@@ -54,6 +54,7 @@ pub struct Inner {
     pub face_engine: crate::face::Engine,
     pub talk_engine: crate::talk::Engine,
     pub talk_run: std::sync::atomic::AtomicU64,
+    pub talk_job: Mutex<()>,
     pub face_installing: AtomicBool,
     pub body_engine: crate::body::Engine,
     pub body_installing: AtomicBool,
@@ -518,6 +519,7 @@ impl AppState {
                 face_engine: crate::face::engine(),
                 talk_engine: crate::talk::engine(),
                 talk_run: std::sync::atomic::AtomicU64::new(0),
+                talk_job: Mutex::new(()),
                 face_installing: AtomicBool::new(false),
                 body_engine: crate::body::engine(),
                 body_installing: AtomicBool::new(false),

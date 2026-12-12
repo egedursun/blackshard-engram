@@ -298,9 +298,28 @@ impl Engine {
         result
     }
 
+    pub fn prepare(&self, layout: &Layout, engine: &Path, reference: &Path, reference_text: &str, log_path: &Path) -> AppResult<()> {
+        if self.lock.try_lock().is_err() {
+            return Ok(());
+        }
+        let message = json!({
+            "op": "prepare",
+            "reference_audio": reference.to_string_lossy(),
+            "reference_text": reference_text,
+        });
+        self.worker.run_queued_steps(layout, engine, log_path, message, |_| {})?;
+        Ok(())
+    }
+
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
         self.worker.cancel();
+    }
+
+    pub fn finish_current_part(&self) {
+        if self.lock.try_lock().is_err() {
+            self.cancelled.store(true, Ordering::SeqCst);
+        }
     }
 
     pub fn shutdown(&self) {

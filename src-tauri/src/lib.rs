@@ -322,6 +322,7 @@ pub fn run() {
             commands::chat::chat_speak,
             commands::chat::chat_talk,
             commands::chat::cancel_chat_talk,
+            commands::chat::chat_talk_warm,
             commands::chat::chat_overview,
             commands::engrave::engrave_status,
             commands::engrave::engrave_start,

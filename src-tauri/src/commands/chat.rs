@@ -565,6 +565,7 @@ pub async fn chat_speak(app: AppHandle, state: State<'_, AppState>, message_id: 
     let tenant = state.active_data()?;
     let inner = state.clone_inner();
     blocking(move || {
+        let _job = inner.talk_job.lock().unwrap_or_else(|e| e.into_inner());
         let message = finished_reply(&tenant, &message_id)?;
         let dir = audio_dir(&tenant, &message.session_id)?;
         fs::create_dir_all(&dir)?;
@@ -578,7 +579,13 @@ pub async fn chat_speak(app: AppHandle, state: State<'_, AppState>, message_id: 
             return Err(AppError::Validation(crate::t!("core.commands.chat.speak_no_text")));
         }
         let staging = dir.join(format!("{}.{}.part.wav", message.id, store::new_id()));
-        let duration_ms = match synthesize(&app, &inner, &tenant, &text, &staging, || crate::t!("core.commands.chat.speak_no_clone"), |_| {}) {
+        let parts_dir = talk_dir(&dir, &message.id).join("parts");
+        let _ = fs::remove_dir_all(&parts_dir);
+        fs::create_dir_all(&parts_dir)?;
+        let keep_part = |segment: &crate::tts_engine::Segment| {
+            let _ = fs::copy(&segment.path, parts_dir.join(format!("{:04}.wav", segment.index)));
+        };
+        let duration_ms = match synthesize(&app, &inner, &tenant, &text, &staging, || crate::t!("core.commands.chat.speak_no_clone"), keep_part) {
             Ok(duration) => duration,
             Err(err) => {
                 let _ = fs::remove_file(&staging);
@@ -602,6 +609,17 @@ pub struct TalkPart {
     pub path: String,
     pub duration_ms: i64,
     pub emotion: String,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct TalkStage {
+    pub message_id: String,
+    pub index: usize,
+    pub total: usize,
+    pub stage: &'static str,
+    pub chars: usize,
+    pub audio_ms: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -639,21 +657,28 @@ type TalkJob = (usize, usize, PathBuf, String);
 fn talk_pipeline<R, F>(videos: PathBuf, mut render: R, feed: F) -> AppResult<Vec<TalkPart>>
 where
     R: FnMut(&TalkJob, &std::path::Path) -> AppResult<TalkPart> + Send + 'static,
-    F: FnOnce(&std::sync::mpsc::Sender<TalkJob>) -> AppResult<()>,
+    F: FnOnce(&dyn Fn(TalkJob)) -> AppResult<()>,
 {
     let (tx, rx) = std::sync::mpsc::channel::<TalkJob>();
+    let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
     let worker = std::thread::spawn(move || -> AppResult<Vec<TalkPart>> {
         let mut parts = Vec::new();
         for job in rx {
             let file = format!("{:04}.mp4", job.0);
             let part = render(&job, &videos.join(&file))?;
             parts.push((file, part));
+            let _ = done_tx.send(());
         }
         let manifest = TalkManifest { parts: parts.iter().map(|(file, p)| (file.clone(), p.duration_ms, p.emotion.clone())).collect() };
         fs::write(videos.join("manifest.json"), serde_json::to_vec(&manifest).map_err(|e| AppError::Internal(e.to_string()))?)?;
         Ok(parts.into_iter().map(|(_, p)| p).collect())
     });
-    let fed = feed(&tx);
+    let send = |job: TalkJob| {
+        if tx.send(job).is_ok() {
+            let _ = done_rx.recv();
+        }
+    };
+    let fed = feed(&send);
     drop(tx);
     let rendered = worker.join().map_err(|_| AppError::Internal(crate::t!("core.talk.stopped")))?;
     fed?;
@@ -667,6 +692,10 @@ pub async fn chat_talk(app: AppHandle, state: State<'_, AppState>, message_id: S
     let inner = state.clone_inner();
     let run = inner.talk_run.load(std::sync::atomic::Ordering::SeqCst);
     blocking(move || {
+        let _job = inner.talk_job.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.talk_run.load(std::sync::atomic::Ordering::SeqCst) != run {
+            return Err(AppError::Cancelled(crate::t!("core.talk.cancelled")));
+        }
         let message = finished_reply(&tenant, &message_id)?;
         let (photo, stamp) = crate::profile_photo::talk_face(&tenant)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile_photo.missing")))?;
         let dir = audio_dir(&tenant, &message.session_id)?;
@@ -705,31 +734,40 @@ pub async fn chat_talk(app: AppHandle, state: State<'_, AppState>, message_id: S
                     return Err(AppError::Cancelled(crate::t!("core.talk.cancelled")));
                 }
                 let (index, total, wav, words) = job;
-                let spoken = crate::talk::speak(&app, &inner.talk_engine, &inner.models_dir, &photo, wav, words, output)?;
+                let stage = TalkStage { message_id: message_id.clone(), index: *index, total: *total, stage: "face", chars: words.chars().count(), audio_ms: wav_duration_ms(wav).ok() };
+                let _ = app.emit(chat::TALK_STAGE_EVENT, &stage);
+                let chain = crate::talk::Chain { key: &message_id, index: *index };
+                let spoken = crate::talk::speak(&app, &inner.talk_engine, &inner.models_dir, &photo, wav, words, output, Some(chain))?;
                 let part = TalkPart { message_id: message_id.clone(), index: *index, total: *total, path: path_string(output), duration_ms: spoken.duration_ms, emotion: spoken.emotion };
                 let _ = app.emit(chat::TALK_PART_EVENT, &part);
                 Ok(part)
             }
         };
-        let rendered = talk_pipeline(videos.clone(), render, |tx| {
+        let rendered = talk_pipeline(videos.clone(), render, |send| {
             if saved {
                 for (i, words) in chunks.iter().enumerate() {
-                    let _ = tx.send((i + 1, chunks.len(), part_wav(i + 1), words.clone()));
+                    send((i + 1, chunks.len(), part_wav(i + 1), words.clone()));
                 }
-                return Ok(());
-            }
-            if message.audio_file.is_some() && full.is_file() {
-                let _ = tx.send((1, 1, full.clone(), text.clone()));
                 return Ok(());
             }
             let _ = fs::remove_dir_all(&parts_dir);
             fs::create_dir_all(&parts_dir)?;
             let staging = dir.join(format!("{}.{}.part.wav", message.id, store::new_id()));
+            let voicing = |index: usize| {
+                if let Some(words) = chunks.get(index - 1) {
+                    let stage = TalkStage { message_id: message.id.clone(), index, total: chunks.len(), stage: "voice", chars: words.chars().count(), audio_ms: None };
+                    let _ = app.emit(chat::TALK_STAGE_EVENT, &stage);
+                }
+            };
+            voicing(1);
             let result = synthesize(&app, &inner, &tenant, &text, &staging, || crate::t!("core.commands.chat.speak_no_clone"), |segment| {
                 let target = part_wav(segment.index);
                 if fs::copy(&segment.path, &target).is_ok() {
                     let words = chunks.get(segment.index - 1).cloned().unwrap_or_default();
-                    let _ = tx.send((segment.index, segment.total, target, words));
+                    send((segment.index, segment.total, target, words));
+                }
+                if segment.index < segment.total {
+                    voicing(segment.index + 1);
                 }
             });
             if let Err(err) = result {
@@ -748,9 +786,30 @@ pub async fn chat_talk(app: AppHandle, state: State<'_, AppState>, message_id: S
 }
 
 #[tauri::command]
+pub async fn chat_talk_warm(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+    let tenant = state.active_data()?;
+    let inner = state.clone_inner();
+    blocking(move || {
+        let face = {
+            let app = app.clone();
+            let inner = Arc::clone(&inner);
+            let tenant = Arc::clone(&tenant);
+            std::thread::spawn(move || -> AppResult<()> {
+                let Some((photo, _)) = crate::profile_photo::talk_face(&tenant)? else { return Ok(()) };
+                crate::talk::prepare(&app, &inner.talk_engine, &inner.models_dir, &photo)
+            })
+        };
+        let voice = super::voice::warm(&app, &inner, &tenant);
+        let face = face.join().map_err(|_| AppError::Internal(crate::t!("core.talk.stopped")))?;
+        voice.and(face)
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn cancel_chat_talk(state: State<'_, AppState>) -> AppResult<()> {
     state.talk_run.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    state.talk_engine.cancel();
+    state.voice_engine.finish_current_part();
     Ok(())
 }
 
@@ -786,9 +845,9 @@ mod tests {
         let videos = std::env::temp_dir().join(format!("bs-talk-{}", std::process::id()));
         let _ = fs::remove_dir_all(&videos);
         fs::create_dir_all(&videos).unwrap();
-        let parts = talk_pipeline(videos.clone(), fake_part, |tx| {
+        let parts = talk_pipeline(videos.clone(), fake_part, |send| {
             for (i, emotion) in ["joy", "sadness", "surprise"].iter().enumerate() {
-                tx.send((i + 1, 3, PathBuf::new(), emotion.to_string())).unwrap();
+                send((i + 1, 3, PathBuf::new(), emotion.to_string()));
             }
             Ok(())
         })
@@ -808,9 +867,9 @@ mod tests {
         fs::create_dir_all(&videos).unwrap();
         let fed = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let counter = std::sync::Arc::clone(&fed);
-        let result = talk_pipeline(videos.clone(), |_: &TalkJob, _: &std::path::Path| Err(AppError::Validation("no face".into())), move |tx| {
+        let result = talk_pipeline(videos.clone(), |_: &TalkJob, _: &std::path::Path| Err(AppError::Validation("no face".into())), move |send| {
             for i in 1..=3 {
-                let _ = tx.send((i, 3, PathBuf::new(), String::new()));
+                send((i, 3, PathBuf::new(), String::new()));
                 counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             }
             Ok(())
@@ -818,6 +877,33 @@ mod tests {
         assert!(matches!(result, Err(AppError::Validation(_))));
         assert_eq!(fed.load(std::sync::atomic::Ordering::SeqCst), 3, "speech synthesis is not cut short by the face");
         assert!(!videos.join("manifest.json").exists());
+        let _ = fs::remove_dir_all(&videos);
+    }
+
+    #[test]
+    fn the_next_part_is_voiced_only_after_the_previous_face_is_rendered() {
+        let videos = std::env::temp_dir().join(format!("bs-talk-order-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&videos);
+        fs::create_dir_all(&videos).unwrap();
+        let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let rendered = std::sync::Arc::clone(&log);
+        talk_pipeline(
+            videos.clone(),
+            move |job: &TalkJob, output: &std::path::Path| {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                rendered.lock().unwrap().push(format!("face {}", job.0));
+                fake_part(job, output)
+            },
+            |send| {
+                for i in 1..=3 {
+                    log.lock().unwrap().push(format!("voice {i}"));
+                    send((i, 3, PathBuf::new(), String::new()));
+                }
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(*log.lock().unwrap(), ["voice 1", "face 1", "voice 2", "face 2", "voice 3", "face 3"]);
         let _ = fs::remove_dir_all(&videos);
     }
 }

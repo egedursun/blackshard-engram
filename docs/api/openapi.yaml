@@ -4772,6 +4772,22 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/chat_talk_warm":
+    post:
+      tags:
+        - Chat
+      operationId: chat_talk_warm
+      summary: Chat talk warm
+      x-client-method: api.chatTalkWarm
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/claude_install":
     post:
       tags:
@@ -8704,6 +8720,21 @@ webhooks:
           "application/json":
             schema:
               $ref: "#/components/schemas/TalkPart"
+      responses:
+        "200":
+          description: Events need no response.
+  "chat://talk-stage":
+    post:
+      tags:
+        - Chat
+      operationId: event_chat_talk_stage
+      summary: Chat talk stage
+      x-client-method: api.onChatTalkStage
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/TalkStage"
       responses:
         "200":
           description: Events need no response.
@@ -13452,6 +13483,33 @@ components:
         - path
         - durationMs
         - emotion
+    TalkStage:
+      type: object
+      properties:
+        messageId:
+          type: string
+        index:
+          type: number
+        total:
+          type: number
+        stage:
+          type: string
+          enum:
+            - voice
+            - face
+        chars:
+          type: number
+        audioMs:
+          type:
+            - number
+            - "null"
+      required:
+        - messageId
+        - index
+        - total
+        - stage
+        - chars
+        - audioMs
     TalkStatus:
       type: object
       properties:

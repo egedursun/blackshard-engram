@@ -33,6 +33,7 @@ use crate::user_data::UserData;
 pub const MESSAGE_EVENT: &str = "chat://message";
 pub const SESSION_EVENT: &str = "chat://session";
 pub const TALK_PART_EVENT: &str = "chat://talk-part";
+pub const TALK_STAGE_EVENT: &str = "chat://talk-stage";
 pub const SESSIONS_EVENT: &str = "chat://sessions";
 pub const SUMMARY_ROLE: &str = "summary";
 

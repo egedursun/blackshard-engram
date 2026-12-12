@@ -14,6 +14,7 @@ MODEL_DIR = os.path.join(ROOT, "models", "voxcpm2")
 CFG_VALUE = 2.0
 TIMESTEPS = 10
 MAX_TOKENS = 4096
+WARM_TEXT = "Merhaba."
 
 sys.path[:0] = [os.path.dirname(ENGINE_DIR)]
 
@@ -62,8 +63,7 @@ class Engine:
         self.torch = torch
         self.model = None
         self.device = None
-        self.prompt_key = None
-        self.prompt_cache = None
+        self.prompts = {}
 
     def load(self):
         if self.model is None:
@@ -79,23 +79,38 @@ class Engine:
             stamp = os.stat(reference).st_mtime_ns
         except OSError as error:
             raise VoiceError("reference", str(error))
+        for known in list(self.prompts):
+            try:
+                current = os.stat(known[0]).st_mtime_ns
+            except OSError:
+                current = None
+            if current != known[1]:
+                del self.prompts[known]
         key = (reference, stamp, reference_text)
-        if self.prompt_key != key:
+        if key not in self.prompts:
             try:
                 with self.torch.inference_mode():
-                    self.prompt_cache = model.build_prompt_cache(
+                    self.prompts[key] = model.build_prompt_cache(
                         prompt_text=reference_text,
                         prompt_wav_path=reference,
                         reference_wav_path=reference,
                     )
             except Exception as error:
-                self.prompt_key = None
-                self.prompt_cache = None
                 raise VoiceError("reference", str(error))
-            self.prompt_key = key
-        return self.prompt_cache
+        return self.prompts[key]
+
+    def prepare(self, request):
+        started = time.time()
+        warm = dict(request, text=WARM_TEXT, seed=0)
+        self.generate(warm)
+        return {"seconds": round(time.time() - started, 2)}
 
     def synthesize(self, request):
+        samples, rate, seconds = self.generate(request)
+        write_wav(request["output"], samples, rate)
+        return {"stop_reason": "eos", "seconds": seconds, "device": self.device, "sample_rate": rate}
+
+    def generate(self, request):
         from voxcpm.model.utils import next_and_close
 
         text = " ".join(str(request.get("text", "")).split())
@@ -121,8 +136,7 @@ class Engine:
             )
             wav, _, _ = next_and_close(result)
         samples = wav.squeeze(0).float().cpu().numpy()
-        write_wav(request["output"], samples, int(model.sample_rate))
-        return {"stop_reason": "eos", "seconds": round(time.time() - started, 2), "device": self.device, "sample_rate": int(model.sample_rate)}
+        return samples, int(model.sample_rate), round(time.time() - started, 2)
 
 
 def main():
@@ -149,6 +163,8 @@ def main():
                 continue
             if op == "synthesize":
                 result = engine.synthesize(request)
+            elif op == "prepare":
+                result = engine.prepare(request)
             else:
                 raise VoiceError("bad_request", f"unknown op {op}")
             emit({"event": "done", "id": request_id, **result})

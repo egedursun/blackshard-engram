@@ -152,6 +152,16 @@ pub(super) fn synthesize(app: &AppHandle, inner: &Inner, tenant: &UserData, text
     Ok(duration_ms(result.samples, result.sample_rate))
 }
 
+pub(super) fn warm(app: &AppHandle, inner: &Inner, tenant: &UserData) -> AppResult<()> {
+    if !voice::ready(app, &inner.models_dir) {
+        return Ok(());
+    }
+    let Some(engine) = voice::engine_dir(app) else { return Ok(()) };
+    let Some(clone) = active_clone(tenant)? else { return Ok(()) };
+    let layout = voice::layout(&inner.models_dir);
+    inner.voice_engine.prepare(&layout, &engine, &reference_path(tenant), &clone.reference_text, &layout.base.join("engine.log"))
+}
+
 pub(super) fn wav_duration_ms(path: &Path) -> AppResult<i64> {
     let (samples, rate) = audio::read_wav_any(path)?;
     Ok(duration_ms(samples.len(), rate))

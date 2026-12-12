@@ -161,6 +161,10 @@ impl Captioner {
     pub fn stop(self) {
         self.process.stop(Duration::from_secs(3));
     }
+
+    pub fn alive(&mut self) -> bool {
+        self.process.alive()
+    }
 }
 
 pub fn prepare(bytes: &[u8]) -> AppResult<Vec<u8>> {

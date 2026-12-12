@@ -28,7 +28,7 @@ pub static SPEC: Spec = Spec {
     threads_env: "BS_DNA_THREADS",
     ready_timeout: Duration::from_secs(120),
     job_timeout: Duration::from_secs(4 * 3600),
-    idle_shutdown: Duration::from_secs(120),
+    idle_shutdown: crate::pyengine::AFTER_JOB,
     private_torch_home: false,
     threads: crate::pyengine::background_threads,
     low_priority: true,

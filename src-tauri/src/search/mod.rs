@@ -138,7 +138,7 @@ pub struct PhotoProgress {
 
 pub type ProfileLister = Arc<dyn Fn() -> Option<Vec<String>> + Send + Sync>;
 
-const IDLE_MODEL_RELEASE: Duration = Duration::from_secs(600);
+const IDLE_MODEL_RELEASE: Duration = crate::pyengine::ACTIVE_IDLE;
 
 #[derive(Default)]
 struct Shared {
@@ -158,6 +158,7 @@ struct Shared {
     shutting_down: AtomicBool,
     vision: OnceLock<crate::vision::Layout>,
     embedder: Mutex<Option<Arc<crate::vision::Embedder>>>,
+    captioner: tokio::sync::Mutex<Option<(crate::vision::Captioner, Instant)>>,
     photo_backoff: Mutex<Option<(Instant, u32)>>,
     agent_sync: tokio::sync::Mutex<()>,
     vision_lock: tokio::sync::Mutex<()>,
@@ -378,8 +379,22 @@ impl Service {
         self.0.notify.notify_one();
     }
 
+    fn release_idle_captioner(&self) {
+        let Ok(mut slot) = self.0.captioner.try_lock() else { return };
+        if slot.as_ref().is_some_and(|(_, used)| used.elapsed() >= IDLE_MODEL_RELEASE) {
+            if let Some((captioner, _)) = slot.take() {
+                std::thread::spawn(move || captioner.stop());
+            }
+        }
+    }
+
     pub fn shutdown(&self) {
         self.0.shutting_down.store(true, Ordering::SeqCst);
+        if let Ok(mut slot) = self.0.captioner.try_lock() {
+            if let Some((captioner, _)) = slot.take() {
+                captioner.stop();
+            }
+        }
         for scope in self.scopes() {
             scope.close();
         }
@@ -562,6 +577,7 @@ impl Service {
             if self.stopping() || !self.alive() {
                 return;
             }
+            self.release_idle_captioner();
             if let Some(embedder) = self.embedder() {
                 embedder.release_idle(IDLE_MODEL_RELEASE);
             }

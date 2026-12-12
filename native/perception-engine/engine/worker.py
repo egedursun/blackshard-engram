@@ -25,7 +25,7 @@ sys.stdout = sys.stderr
 
 import media
 
-_state = {"key": None, "value": None, "device": None}
+_state = {"models": {}, "device": None}
 _audio = {}
 
 
@@ -59,7 +59,7 @@ def device():
 def release():
     import torch
 
-    _state["key"], _state["value"] = None, None
+    _state["models"].clear()
     if "lighthouse_local" in sys.modules:
         sys.modules["lighthouse_local"].release()
     gc.collect()
@@ -181,12 +181,10 @@ LOADERS = {
 
 
 def model(key, progress):
-    if _state["key"] != key:
-        release()
+    if key not in _state["models"]:
         progress("load", 0.0)
-        _state["value"] = LOADERS[key]()
-        _state["key"] = key
-    return _state["value"]
+        _state["models"][key] = LOADERS[key]()
+    return _state["models"][key]
 
 
 def need_path(request):

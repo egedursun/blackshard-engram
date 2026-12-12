@@ -349,9 +349,22 @@ pub struct Models {
 }
 
 
+static SHARED: Mutex<Option<std::sync::Arc<Models>>> = Mutex::new(None);
+
 impl Models {
     pub fn load(vad: &Path, embedder: &Path) -> AppResult<Self> {
         let env = crate::onnx::env()?;
         Ok(Self { vad: Vad::load(&env, vad)?, embedder: Embedder::load(&env, embedder)? })
+    }
+
+    pub fn shared(models_dir: &Path) -> AppResult<std::sync::Arc<Models>> {
+        let mut slot = SHARED.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(models) = slot.as_ref() {
+            return Ok(std::sync::Arc::clone(models));
+        }
+        let dir = crate::model::speech_dir(models_dir);
+        let models = std::sync::Arc::new(Self::load(&dir.join(crate::model::SPEECH_ASSETS[0].file), &dir.join(crate::model::SPEECH_ASSETS[1].file))?);
+        *slot = Some(std::sync::Arc::clone(&models));
+        Ok(models)
     }
 }
