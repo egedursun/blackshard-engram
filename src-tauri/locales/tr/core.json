@@ -745,7 +745,8 @@
     "too_many_files": "Bir mesajda en fazla {max} dosya ya da ses kaydı olabilir.",
     "file_failed": "Gönderilen dosya alınamadı: {error}",
     "file_not_found": "Dosya bulunamadı.",
-    "work_title": "{name} · bağlantı"
+    "work_title": "{name} · bağlantı",
+    "port_taken_by_profile": "{port} numaralı bağlantı noktasını {profile} profili kullanıyor. Farklı bir bağlantı noktası seç."
   },
   "engrave": {
     "model_unavailable": "Modele ulaşılamıyor. Bağlantını kontrol edip devam ettir.",

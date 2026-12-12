@@ -297,10 +297,7 @@ impl PersonaServer {
 
     fn scope(&self) -> Result<Scope, ErrorData> {
         let state = self.app.state::<AppState>();
-        let data = state.active_data().map_err(|_| internal(crate::t!("core.serve.mcp_signed_out")))?;
-        if data.profile_id != self.owner {
-            return Err(internal(crate::t!("core.serve.mcp_signed_out")));
-        }
+        let data = state.runtime(&self.owner).map(|r| Arc::clone(&r.data)).ok_or_else(|| internal(crate::t!("core.serve.mcp_signed_out")))?;
         let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(internal)?;
         let settings = crate::chat::load_settings(&data).map_err(internal)?;
         let mode = {

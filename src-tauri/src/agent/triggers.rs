@@ -786,13 +786,10 @@ pub async fn fire_when_free(app: &AppHandle, data: &Arc<UserData>, id: &str, eve
     fire(app, &state, data, id, Some(event), reason, None).await;
 }
 
-pub async fn fire_webhook(app: &AppHandle, token: &str, body: String) -> AppResult<bool> {
+pub async fn fire_webhook(app: &AppHandle, profile: &str, token: &str, body: String) -> AppResult<bool> {
     let Some(state) = app.try_state::<AppState>() else { return Ok(false) };
-    let found = state.open_runtimes().into_iter().find_map(|runtime| {
-        let trigger = runtime.data.conn().ok().and_then(|c| by_token(&c, token).ok().flatten())?;
-        Some((runtime, trigger))
-    });
-    let Some((runtime, trigger)) = found else { return Ok(false) };
+    let Some(runtime) = state.runtime(profile) else { return Ok(false) };
+    let Some(trigger) = by_token(&*runtime.data.conn()?, token)? else { return Ok(false) };
     let data = Arc::clone(&runtime.data);
     let lang = runtime.lang();
     if !trigger.enabled {

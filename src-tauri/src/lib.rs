@@ -389,6 +389,7 @@ pub fn run() {
                     state.music_engine.shutdown();
                     state.perception_engine.shutdown();
                     state.engrave.stop_all();
+                    state.serve.stop();
                     state.chat.stop_all();
                     state.chat.claude_login.cancel();
                     state.chat.codex_login.cancel();

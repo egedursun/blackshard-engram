@@ -4,6 +4,7 @@ pub mod openai;
 pub mod stdio;
 pub mod store;
 
+use std::collections::HashMap;
 use std::convert::Infallible;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
@@ -66,10 +67,11 @@ pub struct Status {
 }
 
 struct Running {
-    owner: String,
     config: Config,
     shutdown: Option<oneshot::Sender<()>>,
     cancel: CancellationToken,
+    stats: Arc<Stats>,
+    limiter: Arc<Limiter>,
 }
 
 #[derive(Default)]
@@ -81,10 +83,8 @@ struct Stats {
 
 #[derive(Default)]
 pub struct Server {
-    running: Mutex<Option<Running>>,
-    error: Mutex<Option<String>>,
-    stats: Arc<Stats>,
-    limiter: Arc<Limiter>,
+    running: Mutex<HashMap<String, Running>>,
+    errors: Mutex<HashMap<String, String>>,
     app: OnceLock<AppHandle>,
     gate: tokio::sync::Mutex<()>,
 }
@@ -126,56 +126,108 @@ impl Server {
     }
 
     pub fn stop(&self) {
-        if let Some(mut running) = lock(&self.running).take() {
+        let all: Vec<String> = lock(&self.running).keys().cloned().collect();
+        for profile in all {
+            self.stop_profile(&profile);
+        }
+    }
+
+    pub fn stop_profile(&self, profile: &str) {
+        if let Some(mut running) = lock(&self.running).remove(profile) {
             running.cancel.cancel();
             if let Some(tx) = running.shutdown.take() {
                 let _ = tx.send(());
             }
+            running.limiter.clear();
         }
-        self.stats.active.store(0, Ordering::SeqCst);
-        self.limiter.clear();
+        lock(&self.errors).remove(profile);
         self.notify();
     }
 
-    pub async fn sync(&self, state: &AppState) -> AppResult<()> {
-        let _gate = self.gate.lock().await;
-        let owner = state.active_profile_id()?;
-        let config = match &owner {
-            Some(_) => {
-                let data = state.active_data()?;
-                let conn = data.conn()?;
-                store::load_config(&conn)?
+    pub fn port_owner(&self, port: u16, except: &str) -> Option<String> {
+        lock(&self.running).iter().find(|(owner, r)| owner.as_str() != except && r.config.port == port).map(|(owner, _)| owner.clone())
+    }
+
+    pub fn config_for(&self, state: &AppState, data: &crate::user_data::UserData) -> AppResult<Config> {
+        let conn = data.conn()?;
+        let config = store::load_config(&conn)?;
+        if store::config_saved(&conn)? {
+            return Ok(config);
+        }
+        drop(conn);
+        let mut taken: Vec<u16> = lock(&self.running).iter().filter(|(owner, _)| owner.as_str() != data.profile_id).map(|(_, r)| r.config.port).collect();
+        for runtime in state.open_runtimes().into_iter().filter(|r| r.data.profile_id != data.profile_id) {
+            if let Ok(conn) = runtime.data.conn() {
+                if store::config_saved(&conn).unwrap_or(false) {
+                    if let Ok(other) = store::load_config(&conn) {
+                        taken.push(other.port);
+                    }
+                }
             }
-            None => Config::default(),
-        };
+        }
+        Ok(Config { port: store::first_free_port(&taken), ..config })
+    }
+
+    pub fn taken_message(&self, state: &AppState, port: u16, owner: &str) -> String {
+        let name = state.registry_conn().ok().and_then(|c| crate::profiles::get(&c, owner).ok().flatten()).map(|p| p.display_name).unwrap_or_default();
+        crate::t!("core.serve.port_taken_by_profile", port = port, profile = name)
+    }
+
+    pub async fn sync(&self, state: &AppState) -> AppResult<()> {
+        let open = state.open_runtimes();
+        let gone: Vec<String> = lock(&self.running).keys().filter(|owner| !open.iter().any(|r| r.data.profile_id == **owner)).cloned().collect();
+        for owner in gone {
+            self.stop_profile(&owner);
+        }
+        let mut outcome = Ok(());
+        for runtime in open {
+            let result = self.sync_profile(state, &runtime.data).await;
+            if outcome.is_ok() && state.active_profile_id().ok().flatten().as_deref() == Some(runtime.data.profile_id.as_str()) {
+                outcome = result;
+            }
+        }
+        outcome
+    }
+
+    pub async fn sync_profile(&self, state: &AppState, data: &Arc<crate::user_data::UserData>) -> AppResult<()> {
+        let _gate = self.gate.lock().await;
+        let owner = data.profile_id.clone();
+        let config = self.config_for(state, data)?;
         let binding = |c: Config| Config { mcp_mode: McpMode::Persona, ..c };
-        let current = lock(&self.running).as_ref().map(|r| (r.owner.clone(), binding(r.config)));
-        let wanted = owner.clone().filter(|_| config.enabled).map(|o| (o, binding(config)));
+        let current = lock(&self.running).get(&owner).map(|r| binding(r.config));
+        let wanted = config.enabled.then(|| binding(config));
         if current == wanted {
             return Ok(());
         }
-        self.stop();
-        *lock(&self.error) = None;
-        let Some((owner, config)) = wanted else { return Ok(()) };
+        self.stop_profile(&owner);
+        let Some(config) = wanted else { return Ok(()) };
+        if let Some(other) = self.port_owner(config.port, &owner) {
+            let message = self.taken_message(state, config.port, &other);
+            lock(&self.errors).insert(owner, message.clone());
+            self.notify();
+            return Err(AppError::Validation(message));
+        }
         let ip = if config.lan { IpAddr::V4(Ipv4Addr::UNSPECIFIED) } else { IpAddr::V4(Ipv4Addr::LOCALHOST) };
         let listener = match tokio::net::TcpListener::bind(SocketAddr::new(ip, config.port)).await {
             Ok(l) => l,
             Err(e) => {
                 let message = if e.kind() == std::io::ErrorKind::AddrInUse { crate::t!("core.serve.port_in_use", port = config.port) } else { crate::t!("core.serve.bind_failed", detail = e) };
-                *lock(&self.error) = Some(message.clone());
+                lock(&self.errors).insert(owner, message.clone());
                 self.notify();
                 return Err(AppError::Validation(message));
             }
         };
         let app = self.app.get().cloned().ok_or_else(|| AppError::Internal(crate::t!("core.serve.not_ready")))?;
         let cancel = CancellationToken::new();
+        let stats = Arc::new(Stats::default());
+        let limiter = Arc::new(Limiter::default());
         let ctx = Ctx {
             app: app.clone(),
             owner: owner.clone(),
-            stats: Arc::clone(&self.stats),
+            stats: Arc::clone(&stats),
             cancel: cancel.clone(),
             slots: Arc::new(Semaphore::new(MAX_CONCURRENT)),
-            limiter: Arc::clone(&self.limiter),
+            limiter: Arc::clone(&limiter),
             port: config.port,
         };
         let mut router: Router<Ctx> = Router::new().route("/hooks/{token}", post(hook));
@@ -183,7 +235,7 @@ impl Server {
             router = router.route("/v1/models", get(models)).route("/v1/chat/completions", post(completions)).route("/v1/files/{name}", get(files::file));
         }
         if config.mcp {
-            let persona = mcp::PersonaServer::new(app, owner.clone(), Arc::clone(&self.stats), cancel.child_token());
+            let persona = mcp::PersonaServer::new(app, owner.clone(), Arc::clone(&stats), cancel.child_token());
             let mut http = StreamableHttpServerConfig::default()
                 .with_legacy_session_mode(true)
                 .with_json_response(true)
@@ -202,27 +254,28 @@ impl Server {
                 let _ = rx.await;
             }).await;
         });
-        *lock(&self.running) = Some(Running { owner, config, shutdown: Some(tx), cancel });
-        self.stats.requests.store(0, Ordering::SeqCst);
-        self.stats.last_request_at.store(0, Ordering::SeqCst);
+        lock(&self.running).insert(owner, Running { config, shutdown: Some(tx), cancel, stats, limiter });
         self.notify();
         Ok(())
     }
 
-    pub fn webhook_base(&self, _state: &AppState) -> Option<String> {
-        if lock(&self.running).as_ref().is_some_and(|r| r.config.lan) {
+    pub fn webhook_base(&self, state: &AppState) -> Option<String> {
+        let owner = state.active_profile_id().ok().flatten()?;
+        let config = lock(&self.running).get(&owner).map(|r| r.config)?;
+        if config.lan {
             if let Some(ip) = lan_ip() {
-                return lock(&self.running).as_ref().map(|r| format!("http://{ip}:{}", r.config.port));
+                return Some(format!("http://{ip}:{}", config.port));
             }
         }
-        lock(&self.running).as_ref().map(|r| format!("http://127.0.0.1:{}", r.config.port))
+        Some(format!("http://127.0.0.1:{}", config.port))
     }
 
     pub fn status(&self, state: &AppState) -> AppResult<Status> {
+        let owner = state.active_profile_id()?.unwrap_or_default();
         let (config, keys, blocker) = match state.active_data() {
             Ok(data) => {
+                let config = self.config_for(state, &data)?;
                 let conn = data.conn()?;
-                let config = store::load_config(&conn)?;
                 let keys = store::list_keys(&conn)?;
                 drop(conn);
                 let settings = crate::chat::load_settings(&data)?;
@@ -237,14 +290,17 @@ impl Server {
             }
             Err(_) => (Config::default(), Vec::new(), Some(Blocker::SignedOut)),
         };
-        let running = lock(&self.running).as_ref().map(|r| r.config);
+        let (running, stats) = match lock(&self.running).get(&owner) {
+            Some(r) => (Some(r.config), Some(Arc::clone(&r.stats))),
+            None => (None, None),
+        };
         let lan = running.filter(|c| c.lan).and_then(|c| lan_ip().map(|ip| (ip, c.port)));
         let address = running.filter(|c| c.openai).map(|c| format!("http://127.0.0.1:{}/v1", c.port));
         let lan_address = running.filter(|c| c.openai).and(lan).map(|(ip, port)| format!("http://{ip}:{port}/v1"));
         let mcp_address = running.filter(|c| c.mcp).map(|c| format!("http://127.0.0.1:{}/mcp", c.port));
         let lan_mcp_address = running.filter(|c| c.mcp).and(lan).map(|(ip, port)| format!("http://{ip}:{port}/mcp"));
         let persona = crate::commands::common::persona(state).ok().map(|p| p.name);
-        let last = self.stats.last_request_at.load(Ordering::SeqCst);
+        let last = stats.as_ref().map(|s| s.last_request_at.load(Ordering::SeqCst)).unwrap_or(0);
         Ok(Status {
             config,
             running: running.is_some(),
@@ -256,9 +312,9 @@ impl Server {
             persona,
             model: openai::MODEL_ID,
             blocker,
-            error: lock(&self.error).clone(),
-            requests: self.stats.requests.load(Ordering::SeqCst),
-            active: self.stats.active.load(Ordering::SeqCst),
+            error: lock(&self.errors).get(&owner).cloned(),
+            requests: stats.as_ref().map(|s| s.requests.load(Ordering::SeqCst)).unwrap_or(0),
+            active: stats.as_ref().map(|s| s.active.load(Ordering::SeqCst)).unwrap_or(0),
             last_request_at: (last > 0).then_some(last),
             keys,
         })
@@ -331,10 +387,7 @@ async fn not_found() -> Response {
 
 async fn authorize(ctx: &Ctx, headers: &HeaderMap, cost: usize) -> Result<(Arc<crate::user_data::UserData>, String), RequestError> {
     let state = ctx.app.state::<AppState>();
-    let data = state.active_data().map_err(|_| unavailable(crate::t!("core.serve.signed_out")))?;
-    if data.profile_id != ctx.owner {
-        return Err(unavailable(crate::t!("core.serve.signed_out")));
-    }
+    let data = state.runtime(&ctx.owner).map(|r| Arc::clone(&r.data)).ok_or_else(|| unavailable(crate::t!("core.serve.signed_out")))?;
     let invalid = || RequestError::new(401, "invalid_request_error", "invalid_api_key", crate::t!("core.serve.invalid_key"));
     let secret = headers
         .get(header::AUTHORIZATION)
@@ -530,7 +583,7 @@ async fn hook(State(ctx): State<Ctx>, axum::extract::Path(token): axum::extract:
         return not_found().await;
     }
     let text = String::from_utf8_lossy(&body).into_owned();
-    match crate::agent::triggers::fire_webhook(&ctx.app, &token, text).await {
+    match crate::agent::triggers::fire_webhook(&ctx.app, &ctx.owner, &token, text).await {
         Ok(true) => json_response(StatusCode::ACCEPTED, &serde_json::json!({ "accepted": true })),
         Ok(false) => not_found().await,
         Err(e) => error_response(&unavailable(e.to_string())),

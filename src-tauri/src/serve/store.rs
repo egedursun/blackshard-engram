@@ -128,6 +128,14 @@ pub fn load_config(conn: &Connection) -> AppResult<Config> {
     Ok(crate::lenient::settings(raw.as_deref(), |c: &Config| c.validate().is_ok()))
 }
 
+pub fn config_saved(conn: &Connection) -> AppResult<bool> {
+    Ok(crate::db::get_setting(conn, CONFIG_KEY)?.is_some())
+}
+
+pub fn first_free_port(taken: &[u16]) -> u16 {
+    (DEFAULT_PORT..u16::MAX).find(|p| !taken.contains(p)).unwrap_or(DEFAULT_PORT)
+}
+
 pub fn save_config(conn: &Connection, config: Config) -> AppResult<Config> {
     let config = config.validate()?;
     crate::db::set_setting(conn, CONFIG_KEY, &serde_json::to_string(&config).map_err(|e| AppError::Internal(e.to_string()))?)?;
@@ -274,6 +282,13 @@ impl Limiter {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_new_profile_gets_the_first_port_no_other_profile_uses() {
+        assert_eq!(super::first_free_port(&[]), super::DEFAULT_PORT);
+        assert_eq!(super::first_free_port(&[7731, 7733]), 7732);
+        assert_eq!(super::first_free_port(&[7731, 7732]), 7733);
+    }
+
     use super::*;
 
     #[test]

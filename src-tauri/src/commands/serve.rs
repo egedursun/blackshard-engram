@@ -13,6 +13,9 @@ pub async fn serve_status(state: State<'_, AppState>) -> AppResult<Status> {
 #[tauri::command]
 pub async fn serve_configure(state: State<'_, AppState>, config: Config) -> AppResult<Status> {
     let data = state.active_data()?;
+    if let Some(other) = state.serve.port_owner(config.port, &data.profile_id).filter(|_| config.enabled) {
+        return Err(crate::error::AppError::Validation(state.serve.taken_message(&state, config.port, &other)));
+    }
     {
         let conn = data.conn()?;
         store::save_config(&conn, config)?;

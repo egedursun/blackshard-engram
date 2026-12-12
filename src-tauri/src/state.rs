@@ -365,7 +365,7 @@ impl Inner {
     }
 
     fn release_profile_work(&self, profile_id: &str) {
-        self.serve.stop();
+        self.serve.stop_profile(profile_id);
         self.chat.stop_profile(profile_id);
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();

@@ -163,10 +163,7 @@ pub async fn file(State(ctx): State<Ctx>, Path(name): Path<String>, Query(signed
     let data: Arc<UserData> = match signed.sig.as_deref() {
         Some(sig) => {
             let state = ctx.app.state::<AppState>();
-            let Ok(data) = state.active_data() else { return error_response(&not_found()) };
-            if data.profile_id != ctx.owner {
-                return error_response(&not_found());
-            }
+            let Some(data) = state.runtime(&ctx.owner).map(|r| Arc::clone(&r.data)) else { return error_response(&not_found()) };
             let Ok(key) = secret(&data) else { return error_response(&not_found()) };
             let expected = match &target {
                 Served::Drawing(_) => signature(&key, &id),

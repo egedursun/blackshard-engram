@@ -745,7 +745,8 @@
     "too_many_files": "A message can carry at most {max} files or recordings.",
     "file_failed": "The file sent couldn't be taken in: {error}",
     "file_not_found": "File not found.",
-    "work_title": "{name} · connection"
+    "work_title": "{name} · connection",
+    "port_taken_by_profile": "Port {port} is used by the {profile} profile. Choose a different port."
   },
   "engrave": {
     "model_unavailable": "The model can't be reached. Check your connection and resume.",
