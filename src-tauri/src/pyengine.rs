@@ -354,6 +354,7 @@ impl Engine {
             .env(self.spec.root_env, &l.root)
             .env(self.spec.threads_env, (self.spec.threads)().to_string())
             .env("PYTHONUNBUFFERED", "1")
+            .env("PYTHONPYCACHEPREFIX", l.base.join("pycache"))
             .env("TORCHDYNAMO_DISABLE", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .env("HF_HUB_OFFLINE", "1")
@@ -528,6 +529,7 @@ impl Engine {
         self.shared.cancelled.store(true, Ordering::SeqCst);
         if let Some(child) = self.lock_child().as_mut() {
             let _ = child.kill();
+            let _ = child.wait();
         }
     }
 
