@@ -124,7 +124,7 @@ BlackShard is free and open source under the [Apache License 2.0](LICENSE). Ther
     </td>
     <td valign="top">
       <h3>Face clone</h3>
-      <p>A 3D face from a single photo, with lip and facial motion driven by your voice clone. It runs entirely on the CPU; no GPU is needed.</p>
+      <p>A 3D face from a single photo, built on the CPU. In chat, your profile photo speaks in your voice while replies are read aloud, its lips, eyes and head moving with the words.</p>
     </td>
   </tr>
   <tr>
@@ -362,7 +362,7 @@ Your photos, videos and recordings in one place, under **Photos**, **Videos** an
 - Let your clone work on your computer: run commands, read, edit, move and delete files and, if you allow it, use the screen. It works freely in a sandboxed workspace folder and asks before anything else; rewinding a conversation undoes its file changes. It can also start helpers that work in parallel, follow their progress and send them new instructions, even after they finish.
 - Tasks and triggers: your clone keeps track of promises over time and can start work by itself on a schedule, from a web address, when files change in a folder, or when something it watches (a command's output or a WebSocket feed) has news. Schedules are picked with a simple builder that shows the next runs. Turn on writing first and it reaches out on its own when it has something to say.
 - Read, correct and forget what your clone remembers, or start over from your Engram, from your account.
-- Turn on read-aloud to hear replies in your voice clone.
+- Turn on read-aloud to hear replies in your voice clone. With the talking face on (Chat settings → Media), your profile photo speaks along, part by part.
 - Optional tools: internet search, web page reading and your own MCP servers. The **People** and **Photos and appearance** tool groups are on by default; turn either off, or single tools in it, in Chat settings → Tools and your clone can no longer reach that data on any route.
 - Open your clone to other apps and AI tools through an OpenAI-compatible API and an MCP server (Chat settings → API & MCP), with the same tools as the chat in the app.
 - Long results are never cut: a tool result longer than a page comes in pages that your clone reads in turn.
@@ -377,7 +377,7 @@ Set up the voice engine, then create your voice sample from one of your recordin
 <details>
 <summary><b>Face</b></summary>
 
-Install the face engine, then take a photo with the guided camera (it checks light, sharpness and framing live), upload one or use your profile photo. Your 3D face is ready in about a minute and can speak with your voice clone.
+Install the face engine, then take a photo with the guided camera (it checks light, sharpness and framing live), upload one or use your profile photo. Your 3D face is ready in about a minute. The same package installs the talking face: in chat, your profile photo speaks in your voice while replies are read aloud.
 </details>
 
 <details>
@@ -555,7 +555,7 @@ blackshard/
 │   ├── locales/            Backend messages per language
 │   └── prompts/            The digital clone's system prompt per language
 ├── docs/                   Documentation (en, tr), the OpenAPI specification and screenshots
-├── native/                 Sources for the Python engines (voice, face, body, image, music, perception, DNA)
+├── native/                 Sources for the Python engines (voice, face, talking face, body, image, music, perception, DNA)
 ├── scripts/                Build scripts for the sidecars
 ├── examples/personas/      Fictional test personas for development
 ```

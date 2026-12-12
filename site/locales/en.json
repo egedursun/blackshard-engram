@@ -214,7 +214,7 @@
       "face": {
         "label": "Face",
         "title": "Your face, with your voice",
-        "body": "A single photo becomes a 3D clone of your face that moves its lips and expression as it speaks in your voice."
+        "body": "A single photo becomes a 3D clone of your face. In chat, your profile photo speaks in your voice, its lips, eyes and head moving with your words."
       },
       "body": {
         "label": "Body",

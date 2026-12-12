@@ -220,7 +220,7 @@ sequenceDiagram
 - **Sağlayıcılar.** Claude ve ChatGPT abonelikleri resmi Claude Code ve Codex komut satırı istemcileriyle çalışır; API anahtarları ve yerel modeller Bifrost ağ geçidinden geçer ve araç döngüsünü çekirdek yürütür. Model, akıl yürütme düzeyi, bağlam boyutu ve tur sınırını kullanıcı seçer.
 - **Araçlar.** OpenSearch MCP köprüsü üzerinden hafıza araması (salt okunur, yalnızca kullanıcının kendi dizinleri), fotoğraf arama ve görüntüleme, ajan hafızası araçları, insanların klona gösterdiği belgeler ve görseller, web araması ve sayfa okuma, kullanıcının kendi MCP sunucuları. Klonun ilk aramada en fazla kaç paralel sorgu yapacağı (kaçının gerektiğine kendisi karar verir) ve kaç sonuç okuyacağı ayarlanabilir.
 - **Dil.** Klon kullanıcının dilinde konuşur; karşısındaki başka bir dilde yazarsa o dile geçer.
-- **Seslendirme.** Sesli okuma açıkken her cevap ses klonuyla seslendirilir ve yüz klonu dudak hareketleriyle eşlik edebilir.
+- **Seslendirme.** Sesli okuma açıkken her cevap ses klonuyla seslendirilir; konuşan yüz açıksa profil fotoğrafı da parça parça konuşarak eşlik eder.
 
 ## İlgili belgeler
 

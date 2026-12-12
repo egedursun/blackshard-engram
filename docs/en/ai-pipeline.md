@@ -220,7 +220,7 @@ sequenceDiagram
 - **Providers.** Claude and ChatGPT subscriptions run through the official Claude Code and Codex command-line clients; API keys and local models go through the Bifrost gateway, with the core running the tool loop. The user picks the model, reasoning effort, context size and turn limit.
 - **Tools.** Memory search through the OpenSearch MCP bridge (read-only, limited to the user's own indices), photo search and viewing, the agent memory tools, documents and images people showed the clone, web search and page reading, and the user's own MCP servers. The most parallel queries the clone makes on its first search (it decides how many the question needs) and how many results it reads are settings.
 - **Language.** The clone speaks the user's language and switches when the other person writes in another one.
-- **Speaking.** With read-aloud on, each answer is spoken with the voice clone, and the face clone can lip-sync it.
+- **Speaking.** With read-aloud on, each answer is spoken with the voice clone; with the talking face on, the profile photo speaks along, part by part.
 
 ## Related documents
 
