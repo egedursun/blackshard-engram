@@ -39,6 +39,7 @@ pub struct Progress {
 pub struct Worker {
     running: AtomicBool,
     generation: AtomicU64,
+    current: Mutex<Option<String>>,
     models: Mutex<Option<Arc<Models>>>,
     progress: Mutex<HashMap<String, Progress>>,
 }
@@ -60,10 +61,10 @@ impl Worker {
         self.progress.lock().map(|p| p.values().cloned().collect()).unwrap_or_default()
     }
 
-    pub fn stop(&self) {
-        self.generation.fetch_add(1, Ordering::SeqCst);
-        if let Ok(mut p) = self.progress.lock() {
-            p.clear();
+    pub fn stop(&self, profile: &str) {
+        let working_for_it = self.current.lock().map(|c| c.as_deref() == Some(profile)).unwrap_or(false);
+        if working_for_it {
+            self.generation.fetch_add(1, Ordering::SeqCst);
         }
     }
 
@@ -108,12 +109,19 @@ impl Worker {
             return;
         }
         tauri::async_runtime::spawn(async move {
+            let mut last: Option<String> = None;
             loop {
-                let Ok(data) = state.active_data() else { break };
-                let next = data.conn().ok().and_then(|c| store::pending(&c).ok()).and_then(|ids| ids.into_iter().next());
-                let Some(id) = next else { break };
+                let Some((runtime, id)) = next_item(&state, last.as_deref()) else { break };
+                let data = Arc::clone(&runtime.data);
+                last = Some(data.profile_id.clone());
+                if let Ok(mut current) = state.experiences.current.lock() {
+                    *current = Some(data.profile_id.clone());
+                }
                 let generation = state.experiences.generation.load(Ordering::SeqCst);
-                let outcome = process(&state, &app, &data, &id, generation).await;
+                let outcome = crate::i18n::scope(runtime.lang(), process(&state, &app, &data, &id, generation)).await;
+                if let Ok(mut current) = state.experiences.current.lock() {
+                    *current = None;
+                }
                 let still_current = state.experiences.generation.load(Ordering::SeqCst) == generation;
                 if let Err(e) = outcome {
                     if still_current {
@@ -126,13 +134,12 @@ impl Worker {
                 }
                 state.experiences.done(&app, &id);
                 state.search.poke();
-                if !still_current {
+                if !still_current && state.runtime(&data.profile_id).is_some() {
                     break;
                 }
             }
             state.experiences.running.store(false, Ordering::SeqCst);
-            let pending = state.active_data().ok().and_then(|d| d.conn().ok().and_then(|c| store::pending(&c).ok())).map(|p| !p.is_empty()).unwrap_or(false);
-            if pending {
+            if next_item(&state, None).is_some() {
                 Worker::kick(state.clone(), app.clone());
             }
         });
@@ -157,6 +164,15 @@ fn windows(regions: &[(usize, usize)], cut: usize) -> Vec<(usize, usize)> {
         }
     }
     out
+}
+
+fn next_item(state: &AppState, after: Option<&str>) -> Option<(Arc<crate::state::Runtime>, String)> {
+    let open = state.open_runtimes();
+    let start = after.and_then(|a| open.iter().position(|r| r.data.profile_id == a)).map(|i| i + 1).unwrap_or(0);
+    (0..open.len()).map(|step| &open[(start + step) % open.len()]).find_map(|runtime| {
+        let id = runtime.data.conn().ok().and_then(|c| store::pending(&c).ok()).and_then(|ids| ids.into_iter().next())?;
+        Some((Arc::clone(runtime), id))
+    })
 }
 
 async fn process(state: &AppState, app: &AppHandle, data: &Arc<UserData>, id: &str, generation: u64) -> AppResult<()> {

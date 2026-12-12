@@ -94,6 +94,11 @@ impl Deref for AppState {
     }
 }
 
+pub fn lang_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>, profile_id: &str) -> crate::i18n::Lang {
+    use tauri::Manager;
+    app.try_state::<AppState>().and_then(|state| state.runtime(profile_id)).map(|runtime| runtime.lang()).unwrap_or_else(crate::i18n::interface)
+}
+
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -342,6 +347,7 @@ impl Inner {
             runtime.tools.reset();
         }
         self.triggers.reset(profile_id);
+        self.experiences.stop(profile_id);
         self.search.close_profile(profile_id);
     }
 
@@ -362,7 +368,6 @@ impl Inner {
         self.chat.stop_all();
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
-        self.experiences.stop();
         *lock(&self.media_pick) = None;
         *lock(&self.vcard_import) = None;
         let chat = Arc::clone(&self.chat);

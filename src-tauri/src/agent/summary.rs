@@ -281,7 +281,8 @@ pub fn after_turn<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session:
     let app = app.clone();
     let data = Arc::clone(data);
     let session = session.to_string();
-    tauri::async_runtime::spawn(async move {
+    let lang = crate::state::lang_of(&app, &data.profile_id);
+    tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
         let state = app.state::<AppState>();
         let cut = data.conn().ok().and_then(|c| plan(&c, &session, prompt, settings.context_tokens as usize, &state.summaries.counts).ok().flatten());
         if let Some(cut) = cut {
@@ -292,13 +293,18 @@ pub fn after_turn<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session:
         if due {
             summarize(&app, &data, &session).await;
         }
-    });
+    }));
 }
 
 async fn sweep<R: Runtime>(app: &AppHandle<R>) {
     let Some(state) = app.try_state::<AppState>() else { return };
-    let Ok(data) = state.active_data() else { return };
-    if !enabled(&data) {
+    for runtime in state.open_runtimes() {
+        crate::i18n::scope(runtime.lang(), sweep_profile(app, &state, &runtime.data)).await;
+    }
+}
+
+async fn sweep_profile<R: Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>) {
+    if !enabled(data) {
         return;
     }
     let cutoff = crate::commands::now_ms() - IDLE.as_millis() as i64;
@@ -307,13 +313,13 @@ async fn sweep<R: Runtime>(app: &AppHandle<R>) {
         Err(_) => return,
     };
     for session in sessions {
-        if state.active_profile_id().ok().flatten().as_deref() != Some(data.profile_id.as_str()) {
+        if state.runtime(&data.profile_id).is_none() {
             return;
         }
         if state.chat.is_running(&session) {
             continue;
         }
-        summarize(app, &data, &session).await;
+        summarize(app, data, &session).await;
     }
 }
 

@@ -626,7 +626,8 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
 }
 
 pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, mut input: TurnInput, mut history: Vec<(String, String)>) {
-    tauri::async_runtime::spawn(async move {
+    let lang = crate::state::lang_of(&ctx.app, &ctx.data.profile_id);
+    tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
         let token = ctx.guard.token.clone();
         let workdir = turn_dir(&ctx.data);
         let _ = std::fs::create_dir_all(&workdir);
@@ -731,7 +732,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         }
         let reply = message.content.get("blocks").and_then(Value::as_array).and_then(|b| b.iter().rev().find(|x| x.get("type") == Some(&json!("text")))).and_then(|x| x.get("text")).and_then(Value::as_str).unwrap_or("").to_string();
         crate::agent::triggers::after_turn(&ctx.app, &ctx.data, &session, status, &reply);
-    });
+    }));
 }
 
 pub enum TitleBackend {
@@ -749,7 +750,8 @@ pub fn title_backend(backend: &Backend, settings: &ChatSettings) -> TitleBackend
 }
 
 pub fn spawn_title(app: AppHandle, data: Arc<UserData>, backend: TitleBackend, session: String, text: String, provisional: String) {
-    tauri::async_runtime::spawn(async move {
+    let lang = crate::state::lang_of(&app, &data.profile_id);
+    tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
         let workdir = chat_dir(&data).join("workspace");
         let _ = std::fs::create_dir_all(&workdir);
         let title = match backend {
@@ -773,7 +775,7 @@ pub fn spawn_title(app: AppHandle, data: Arc<UserData>, backend: TitleBackend, s
         if let Ok(Some(updated)) = store::get_session(&conn, &session) {
             let _ = app.emit(SESSION_EVENT, updated);
         }
-    });
+    }));
 }
 
 const COMPLETE_TIMEOUT: Duration = Duration::from_secs(600);
