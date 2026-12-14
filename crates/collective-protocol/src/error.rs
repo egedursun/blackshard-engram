@@ -10,6 +10,19 @@ pub enum ErrorCode {
     UnknownId,
     BadSignature,
     ContentMismatch,
+    WrongPassword,
+    Locked,
+    CopyDeleted,
+    CopyRemoved,
+    NotPermitted,
+    InsufficientBalance,
+    CreditKeyUnknown,
+    CreditKeyUnverified,
+    WrongCode,
+    MissingChunks,
+    StaleGeneration,
+    TokenExpired,
+    TooLarge,
     #[serde(other)]
     Unknown,
 }
@@ -17,6 +30,14 @@ pub enum ErrorCode {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ErrorBody {
     pub code: ErrorCode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_after_secs: Option<u64>,
+}
+
+impl ErrorBody {
+    pub fn new(code: ErrorCode) -> Self {
+        Self { code, retry_after_secs: None }
+    }
 }
 
 #[cfg(test)]
@@ -33,13 +54,29 @@ mod tests {
             (ErrorCode::UnknownId, "unknown_id"),
             (ErrorCode::BadSignature, "bad_signature"),
             (ErrorCode::ContentMismatch, "content_mismatch"),
+            (ErrorCode::WrongPassword, "wrong_password"),
+            (ErrorCode::Locked, "locked"),
+            (ErrorCode::CopyDeleted, "copy_deleted"),
+            (ErrorCode::CopyRemoved, "copy_removed"),
+            (ErrorCode::NotPermitted, "not_permitted"),
+            (ErrorCode::InsufficientBalance, "insufficient_balance"),
+            (ErrorCode::CreditKeyUnknown, "credit_key_unknown"),
+            (ErrorCode::CreditKeyUnverified, "credit_key_unverified"),
+            (ErrorCode::WrongCode, "wrong_code"),
+            (ErrorCode::MissingChunks, "missing_chunks"),
+            (ErrorCode::StaleGeneration, "stale_generation"),
+            (ErrorCode::TokenExpired, "token_expired"),
+            (ErrorCode::TooLarge, "too_large"),
         ];
         for (code, name) in wire {
             let json = format!(r#"{{"code":"{name}"}}"#);
-            assert_eq!(serde_json::to_string(&ErrorBody { code }).unwrap(), json);
+            assert_eq!(serde_json::to_string(&ErrorBody::new(code)).unwrap(), json);
             assert_eq!(serde_json::from_str::<ErrorBody>(&json).unwrap().code, code);
         }
         let later: ErrorBody = serde_json::from_str(r#"{"code":"balance_exhausted","detail":1}"#).unwrap();
         assert_eq!(later.code, ErrorCode::Unknown);
+        let locked = ErrorBody { code: ErrorCode::Locked, retry_after_secs: Some(30) };
+        assert_eq!(serde_json::to_string(&locked).unwrap(), r#"{"code":"locked","retry_after_secs":30}"#);
+        assert_eq!(serde_json::from_str::<ErrorBody>(r#"{"code":"locked","retry_after_secs":30}"#).unwrap(), locked);
     }
 }

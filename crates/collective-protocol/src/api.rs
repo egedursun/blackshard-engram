@@ -1,0 +1,284 @@
+use serde::{Deserialize, Serialize};
+
+pub const MICRO_PER_CREDIT: i64 = 1_000_000;
+pub const MAX_CHUNK_BYTES: u64 = 16 << 20;
+pub const CREDIT_KEY_HEADER: &str = "x-blackshard-credit-key";
+
+const CREDIT_KEY_PREFIX: &str = "BSC";
+const CREDIT_KEY_GROUPS: usize = 6;
+const CREDIT_KEY_GROUP: usize = 4;
+const CROCKFORD: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+pub mod paths {
+    pub const COPIES: &str = "/v1/copies";
+    pub const CREDIT_KEYS: &str = "/v1/credit-keys";
+    pub const CREDIT_KEYS_VERIFY: &str = "/v1/credit-keys/verify";
+    pub const BALANCE: &str = "/v1/credit-keys/balance";
+    pub const LEDGER: &str = "/v1/credit-keys/ledger";
+    pub const DEV_TOP_UP: &str = "/v1/dev/top-up";
+
+    pub fn copy(id: &str) -> String {
+        format!("{COPIES}/{id}")
+    }
+
+    pub fn salt(id: &str) -> String {
+        format!("{COPIES}/{id}/salt")
+    }
+
+    pub fn open(id: &str) -> String {
+        format!("{COPIES}/{id}/open")
+    }
+
+    pub fn state(id: &str) -> String {
+        format!("{COPIES}/{id}/state")
+    }
+
+    pub fn chunk(id: &str, chunk: &str) -> String {
+        format!("{COPIES}/{id}/chunks/{chunk}")
+    }
+
+    pub fn missing(id: &str) -> String {
+        format!("{COPIES}/{id}/missing")
+    }
+
+    pub fn commit(id: &str) -> String {
+        format!("{COPIES}/{id}/commit")
+    }
+
+    pub fn password(id: &str) -> String {
+        format!("{COPIES}/{id}/password")
+    }
+
+    pub fn credit_key(id: &str) -> String {
+        format!("{COPIES}/{id}/credit-key")
+    }
+
+    pub fn download(id: &str) -> String {
+        format!("{COPIES}/{id}/download")
+    }
+
+    pub fn descendants(id: &str) -> String {
+        format!("{COPIES}/{id}/descendants")
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Sealed {
+    pub kdf: String,
+    pub salt: String,
+    pub nonce: String,
+    pub wrapped: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Register {
+    pub public_key: String,
+    pub ancestors: Vec<String>,
+    pub proof_salt: String,
+    pub proof: String,
+    pub wrapped_key: Sealed,
+    pub credit_key: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CopyStatus {
+    Active,
+    Deleted,
+    Removed,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ChunkRef {
+    pub id: String,
+    pub size: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Chunks {
+    pub chunks: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Commit {
+    pub base_generation: u64,
+    pub manifest: ChunkRef,
+    pub chunks: Vec<ChunkRef>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Committed {
+    pub generation: u64,
+    pub bytes: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Balance {
+    pub balance_micro: i64,
+    pub reserved_micro: i64,
+    pub available_micro: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CopyState {
+    pub status: CopyStatus,
+    pub generation: u64,
+    pub bytes: u64,
+    pub last_sync_at: Option<i64>,
+    pub balance: Option<Balance>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PasswordChange {
+    pub proof_salt: String,
+    pub proof: String,
+    pub wrapped_key: Sealed,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CreditKeyChange {
+    pub credit_key: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ProofSalt {
+    pub salt: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Open {
+    pub proof: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Opened {
+    pub token: String,
+    pub expires_at: i64,
+    pub status: CopyStatus,
+    pub generation: u64,
+    pub manifest: Option<ChunkRef>,
+    pub bytes: u64,
+    pub last_sync_at: Option<i64>,
+    pub wrapped_key: Sealed,
+    pub balance: Option<Balance>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Count {
+    pub copies: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CreditKeyStart {
+    pub credit_key: String,
+    pub email: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CreditKeyVerify {
+    pub credit_key: String,
+    pub code: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum LedgerKind {
+    Purchase,
+    Storage,
+    ServerShare,
+    Download,
+    Refund,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct LedgerEntry {
+    pub at: i64,
+    pub kind: LedgerKind,
+    pub amount_micro: i64,
+    pub copy: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct LedgerPage {
+    pub items: Vec<LedgerEntry>,
+    pub next_offset: Option<u64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TopUp {
+    pub credit_key: String,
+    pub credits: i64,
+}
+
+pub fn is_chunk_id(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+pub fn credit_key_from_bytes(bytes: [u8; 15]) -> String {
+    let mut bits: u128 = 0;
+    for b in bytes {
+        bits = (bits << 8) | u128::from(b);
+    }
+    let chars: Vec<u8> = (0..CREDIT_KEY_GROUPS * CREDIT_KEY_GROUP).rev().map(|i| CROCKFORD[((bits >> (i * 5)) & 31) as usize]).collect();
+    let groups: Vec<&str> = chars.chunks(CREDIT_KEY_GROUP).map(|g| std::str::from_utf8(g).unwrap_or_default()).collect();
+    format!("{CREDIT_KEY_PREFIX}-{}", groups.join("-"))
+}
+
+pub fn normalize_credit_key(text: &str) -> Option<String> {
+    let cleaned: String = text.chars().filter(|c| !c.is_whitespace() && *c != '-').map(|c| c.to_ascii_uppercase()).collect();
+    let body = cleaned.strip_prefix(CREDIT_KEY_PREFIX)?;
+    let mapped: String = body.chars().map(|c| match c {
+        'O' => '0',
+        'I' | 'L' => '1',
+        other => other,
+    }).collect();
+    if mapped.len() != CREDIT_KEY_GROUPS * CREDIT_KEY_GROUP || !mapped.bytes().all(|b| CROCKFORD.contains(&b)) {
+        return None;
+    }
+    let groups: Vec<&str> = (0..CREDIT_KEY_GROUPS).map(|i| &mapped[i * CREDIT_KEY_GROUP..(i + 1) * CREDIT_KEY_GROUP]).collect();
+    Some(format!("{CREDIT_KEY_PREFIX}-{}", groups.join("-")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_credit_key_reads_back_the_same_however_it_is_typed() {
+        let key = credit_key_from_bytes([0xa5; 15]);
+        assert_eq!(key.len(), 3 + CREDIT_KEY_GROUPS * (CREDIT_KEY_GROUP + 1));
+        assert_eq!(normalize_credit_key(&key).as_deref(), Some(key.as_str()));
+        let typed = key.to_lowercase().replace('-', " ").replace('0', "o").replace('1', "l");
+        assert_eq!(normalize_credit_key(&typed).as_deref(), Some(key.as_str()));
+        assert_ne!(credit_key_from_bytes([0; 15]), credit_key_from_bytes([1; 15]));
+        assert_eq!(normalize_credit_key("BSC-1234"), None);
+        assert_eq!(normalize_credit_key("XYZ-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA"), None);
+        assert_eq!(normalize_credit_key("BSC-UUUU-AAAA-AAAA-AAAA-AAAA-AAAA"), None, "U is not in the alphabet");
+    }
+
+    #[test]
+    fn statuses_and_ledger_kinds_keep_their_wire_names_and_tolerate_new_ones() {
+        for (status, name) in [(CopyStatus::Active, "active"), (CopyStatus::Deleted, "deleted"), (CopyStatus::Removed, "removed")] {
+            assert_eq!(serde_json::to_string(&status).unwrap(), format!("\"{name}\""));
+        }
+        assert_eq!(serde_json::from_str::<CopyStatus>("\"frozen\"").unwrap(), CopyStatus::Unknown);
+        for (kind, name) in [(LedgerKind::Purchase, "purchase"), (LedgerKind::Storage, "storage"), (LedgerKind::ServerShare, "server_share"), (LedgerKind::Download, "download"), (LedgerKind::Refund, "refund")] {
+            assert_eq!(serde_json::to_string(&kind).unwrap(), format!("\"{name}\""));
+        }
+        assert_eq!(serde_json::from_str::<LedgerKind>("\"chargeback\"").unwrap(), LedgerKind::Unknown);
+    }
+
+    #[test]
+    fn paths_and_chunk_ids_stay_fixed() {
+        let id = "0123456789abcdef0123456789abcdef";
+        let chunk = "ab".repeat(32);
+        assert_eq!(paths::chunk(id, &chunk), format!("/v1/copies/{id}/chunks/{chunk}"));
+        assert_eq!([paths::salt(id), paths::open(id), paths::state(id), paths::missing(id), paths::commit(id), paths::password(id), paths::credit_key(id), paths::download(id), paths::descendants(id)], ["salt", "open", "state", "missing", "commit", "password", "credit-key", "download", "descendants"].map(|p| format!("/v1/copies/{id}/{p}")));
+        assert_eq!([paths::CREDIT_KEYS, paths::CREDIT_KEYS_VERIFY, paths::BALANCE, paths::LEDGER, paths::DEV_TOP_UP], ["/v1/credit-keys", "/v1/credit-keys/verify", "/v1/credit-keys/balance", "/v1/credit-keys/ledger", "/v1/dev/top-up"]);
+        assert!(is_chunk_id(&chunk) && !is_chunk_id(&chunk[1..]) && !is_chunk_id(&chunk.to_uppercase()));
+    }
+}
