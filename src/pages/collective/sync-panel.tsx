@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Check, CloudUpload, Coins, Loader2, Lock, Plus, RefreshCw, Square, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Check, CloudUpload, Coins, Loader2, Lock, Plus, RefreshCw, Square, Trash2 } from "lucide-react";
 
 import { api, type CollectiveNote } from "@/lib/api";
 import { t } from "@/i18n";
@@ -73,6 +73,7 @@ function Setup({ state, onBuy }: { state: CollectiveState; onBuy: () => void }) 
   const { status, credits, prices, refresh } = state;
   const [size, setSize] = useState<number | null>(null);
   const [password, setPassword] = useState("");
+  const [changingKey, setChangingKey] = useState(false);
   const action = useAction();
 
   useEffect(() => {
@@ -105,12 +106,42 @@ function Setup({ state, onBuy }: { state: CollectiveState; onBuy: () => void }) 
   return (
     <Section title={S.title} description={S.description}>
       <ol className="mt-1">
-        <Step index={1} title={S.steps.key.title} done={funded} active={!funded} summary={funded ? [S.steps.key.done, " ", <CreditChip key="available" micro={available} />] : undefined}>
+        <Step
+          index={1}
+          title={S.steps.key.title}
+          done={funded && !changingKey}
+          active={!funded || changingKey}
+          summary={
+            funded && !changingKey ? (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {S.steps.key.done} <CreditChip micro={available} />
+                <Button variant="ghost" size="sm" onClick={() => setChangingKey(true)} className="h-7 px-2 text-[12px]">
+                  <ArrowLeftRight /> {t.collective.key.change}
+                </Button>
+              </span>
+            ) : undefined
+          }
+        >
           <div className="space-y-2.5">
-            <SubStep done={hasKey} title={t.collective.key.keyLabel} summary={status?.creditKey ? <code className="font-mono text-[12px] text-muted-foreground">{maskKey(status.creditKey)}</code> : null}>
-              {!hasKey && (
+            <SubStep
+              done={hasKey && !changingKey}
+              title={t.collective.key.keyLabel}
+              summary={
+                status?.creditKey && !changingKey ? (
+                  <span className="flex items-center gap-2">
+                    <code className="font-mono text-[12px] text-muted-foreground">{maskKey(status.creditKey)}</code>
+                    <Button variant="ghost" size="sm" onClick={() => setChangingKey(true)} className="h-7 px-2 text-[12px]">
+                      <ArrowLeftRight /> {t.collective.key.change}
+                    </Button>
+                  </span>
+                ) : null
+              }
+            >
+              {(!hasKey || changingKey) && (
                 <KeyForm
+                  onCancel={changingKey ? () => setChangingKey(false) : undefined}
                   onDone={(created) => {
+                    setChangingKey(false);
                     void refresh();
                     if (created) onBuy();
                   }}

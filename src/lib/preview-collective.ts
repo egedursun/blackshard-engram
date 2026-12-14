@@ -33,9 +33,9 @@ function seedLedger(profile: string) {
 }
 
 const PACKAGES = [
-  { id: "credits-500", credits: 500, priceCents: 4500, currency: "USD" },
-  { id: "credits-1000", credits: 1000, priceCents: 8000, currency: "USD" },
-  { id: "credits-2000", credits: 2000, priceCents: 15000, currency: "USD" },
+  { id: "credits-500", credits: 500, priceCents: 4490, currency: "USD" },
+  { id: "credits-1000", credits: 1000, priceCents: 7990, currency: "USD" },
+  { id: "credits-2000", credits: 2000, priceCents: 14990, currency: "USD" },
 ];
 const purchases = new Map<string, { package: (typeof PACKAGES)[number]; status: "pending" | "paid" | "failed" }>();
 

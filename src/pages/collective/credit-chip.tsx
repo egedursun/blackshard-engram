@@ -31,6 +31,29 @@ export function Emphasis({ children }: { children: string }) {
   return <span className="font-semibold text-foreground tabular-nums">{children}</span>;
 }
 
-export function formatUsd(cents: number, currency = "USD"): string {
-  return new Intl.NumberFormat(locale(), { style: "currency", currency, minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 3 }).format(cents / 100);
+export function Price({ cents, currency, className }: { cents: number; currency: string; className?: string }) {
+  const parts = new Intl.NumberFormat(locale(), { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(cents / 100);
+  const small = "inline-block -translate-y-[0.95em] text-[0.42em] font-semibold";
+  return (
+    <span className={cn("inline-block leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums", className)}>
+      {parts.map((part, i) =>
+        part.type === "currency" ? (
+          <span key={i} className={cn(small, "mr-0.5 text-muted-foreground")}>
+            {part.value}
+          </span>
+        ) : part.type === "decimal" || part.type === "fraction" ? (
+          <span key={i} className={small}>
+            {part.value}
+          </span>
+        ) : part.type === "literal" ? null : (
+          <span key={i}>{part.value}</span>
+        ),
+      )}
+    </span>
+  );
+}
+
+export function formatUsd(cents: number, currency = "USD", fraction?: number): string {
+  const digits = fraction ?? (cents % 100 === 0 ? 0 : 2);
+  return new Intl.NumberFormat(locale(), { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 2) }).format(cents / 100);
 }

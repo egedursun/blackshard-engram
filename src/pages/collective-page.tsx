@@ -54,7 +54,7 @@ export function CollectivePage({ profileId }: { profileId: string }) {
         <p className="mb-3 text-[13px] leading-5 text-muted-foreground">{tab === "sync" ? L.hints.sync : L.hints.credits}</p>
         {tab === "sync" ? <SyncPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} /> : <CreditsPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} />}
       </div>
-      <BuyCreditsDialog open={buying} target={BUY_TARGET} onClose={() => setBuying(false)} onPaid={() => void refresh()} />
+      <BuyCreditsDialog open={buying} target={BUY_TARGET} bytes={started && status?.lastSyncAt ? status.bytes : undefined} onClose={() => setBuying(false)} onPaid={() => void refresh()} />
     </Page>
   );
 }

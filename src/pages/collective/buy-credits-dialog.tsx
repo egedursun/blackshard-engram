@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { BadgeCheck, ChevronDown, CircleX, Coins, CreditCard, ExternalLink, Loader2, LockKeyhole, Plus, ShieldCheck, Wrench } from "lucide-react";
+import { BadgeCheck, Check, ChevronDown, CircleX, Coins, CreditCard, ExternalLink, Loader2, LockKeyhole, Plus, ShieldCheck, Wrench } from "lucide-react";
 
-import { api, MICRO_PER_CREDIT, type CollectivePackage, type CollectivePackages, type CollectivePurchase } from "@/lib/api";
+import { api, MICRO_PER_CREDIT, type CollectivePackage, type CollectivePackages, type CollectivePrices, type CollectivePurchase } from "@/lib/api";
 import { t } from "@/i18n";
 import { formatInteger } from "@/lib/format";
 import { errorText, useAction } from "@/lib/use-action";
@@ -10,7 +10,7 @@ import { ConsentCheck } from "@/components/clone/consent-check";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { CreditChip, formatUsd } from "./credit-chip";
+import { CreditChip, Price, formatUsd } from "./credit-chip";
 
 type Step = { kind: "choose" } | { kind: "checkout"; purchase: CollectivePurchase } | { kind: "paid"; credits: number } | { kind: "failed" };
 
@@ -19,7 +19,13 @@ export interface BuyTarget {
   custom: (credits: number) => Promise<unknown>;
 }
 
-function PackageCard({ pkg, best, selected, onSelect }: { pkg: CollectivePackage; best: boolean; selected: boolean; onSelect: () => void }) {
+const GB = 1024 ** 3;
+
+const SELECTED_BORDER = {
+  background: "linear-gradient(color-mix(in oklab, var(--card) 88%, var(--brand-violet)), var(--card)) padding-box, linear-gradient(135deg, var(--brand-violet), var(--brand-cyan) 55%, var(--brand-pink)) border-box",
+};
+
+function PackageCard({ pkg, best, saving, lasts, selected, onSelect }: { pkg: CollectivePackage; best: boolean; saving: number | null; lasts: string | null; selected: boolean; onSelect: () => void }) {
   const B = t.collective.buy;
   return (
     <button
@@ -27,19 +33,33 @@ function PackageCard({ pkg, best, selected, onSelect }: { pkg: CollectivePackage
       role="radio"
       aria-checked={selected}
       onClick={onSelect}
+      style={selected ? SELECTED_BORDER : undefined}
       className={cn(
-        "relative flex cursor-pointer flex-col items-start gap-1 rounded-2xl px-4 pt-4 pb-3.5 text-left ring-1 ring-inset outline-none transition-[background-color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring",
-        selected ? "bg-brand-violet/[0.1] shadow-[0_10px_30px_-18px_var(--brand-violet)] ring-brand-violet/55" : "bg-card/40 ring-border/70 hover:bg-accent/40",
+        "group relative flex cursor-pointer flex-col items-stretch overflow-hidden rounded-2xl border text-left outline-none transition-[background-color,border-color,box-shadow,transform] focus-visible:ring-2 focus-visible:ring-ring",
+        selected ? "border-transparent shadow-[0_18px_40px_-24px_var(--brand-violet)]" : "border-border/70 bg-card/40 hover:-translate-y-px hover:border-brand-violet/35 hover:bg-card/70",
       )}
     >
-      {best && <span className="absolute -top-2.5 right-3 rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan px-2 py-0.5 text-[10.5px] font-semibold text-white shadow-[0_4px_14px_-6px_var(--brand-cyan)]">{B.best}</span>}
-      <span className={cn("grid size-8 place-items-center rounded-lg ring-1 ring-inset", selected ? "bg-brand-violet/20 text-brand-lavender ring-brand-violet/35" : "bg-accent/60 text-muted-foreground ring-border/60")}>
-        <Coins className="size-4" />
-      </span>
-      <span className="mt-1.5 text-[22px] leading-7 font-semibold text-foreground tabular-nums">{formatInteger(pkg.credits)}</span>
-      <span className="-mt-0.5 text-[12px] text-muted-foreground">{t.collective.credit.unit}</span>
-      <span className="mt-2 text-[17px] font-semibold text-foreground tabular-nums">{formatUsd(pkg.priceCents, pkg.currency)}</span>
-      <span className="text-[11.5px] text-muted-foreground tabular-nums">{B.perCredit(formatUsd(pkg.priceCents / pkg.credits, pkg.currency))}</span>
+      {selected && <span aria-hidden="true" className="pointer-events-none absolute -top-16 -right-12 size-40 rounded-full bg-brand-violet/20 blur-3xl" />}
+      <div className="relative flex h-5 items-center justify-between gap-2 px-5 mt-5">
+        {best ? <span className="rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan px-2.5 py-[3px] text-[10.5px] leading-none font-semibold whitespace-nowrap text-white shadow-[0_4px_14px_-6px_var(--brand-cyan)]">{B.best}</span> : <span />}
+        <span className={cn("grid size-5 place-items-center rounded-full ring-1 ring-inset transition-colors", selected ? "bg-gradient-to-br from-brand-violet to-brand-cyan text-white ring-transparent" : "ring-border")}>
+          {selected && <Check className="size-3" strokeWidth={3} />}
+        </span>
+      </div>
+      <div className="relative px-5 pt-3">
+        <p className="flex items-baseline gap-1.5">
+          <span className="text-[28px] leading-none font-semibold tracking-tight text-foreground tabular-nums">{formatInteger(pkg.credits)}</span>
+          <span className="text-[13px] text-muted-foreground">{t.collective.credit.unit}</span>
+        </p>
+        <p className="mt-2 min-h-4 text-[11.5px] leading-4 text-muted-foreground">{lasts}</p>
+      </div>
+      <div className="relative mt-4 border-t border-border/60 px-5 pt-3.5 pb-4">
+        <Price cents={pkg.priceCents} currency={pkg.currency} className="text-[30px] text-foreground" />
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground tabular-nums">
+          {B.perCredit(formatUsd(pkg.priceCents / pkg.credits, pkg.currency, 3))}
+          {saving !== null && saving > 0 && <span className="rounded-full bg-success/12 px-1.5 py-0.5 text-[10.5px] font-semibold text-success ring-1 ring-inset ring-success/25">{B.save(saving)}</span>}
+        </p>
+      </div>
     </button>
   );
 }
@@ -116,7 +136,7 @@ function HostedCheckout({ purchase, onDone }: { purchase: CollectivePurchase; on
   );
 }
 
-export function BuyCreditsDialog({ open, target, onClose, onPaid }: { open: boolean; target: BuyTarget; onClose: () => void; onPaid: () => void }) {
+export function BuyCreditsDialog({ open, target, bytes, onClose, onPaid }: { open: boolean; target: BuyTarget; bytes?: number | null; onClose: () => void; onPaid: () => void }) {
   const B = t.collective.buy;
   const [offer, setOffer] = useState<CollectivePackages | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -126,6 +146,8 @@ export function BuyCreditsDialog({ open, target, onClose, onPaid }: { open: bool
   const [customOpen, setCustomOpen] = useState(false);
   const [amount, setAmount] = useState("100");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [prices, setPrices] = useState<CollectivePrices | null>(null);
+  const [size, setSize] = useState<number | null>(bytes ?? null);
   const action = useAction();
   const { clear } = action;
 
@@ -138,6 +160,16 @@ export function BuyCreditsDialog({ open, target, onClose, onPaid }: { open: bool
     setLoadError(null);
     clear();
     let cancelled = false;
+    api.collectivePrices().then(
+      (next) => !cancelled && setPrices(next),
+      () => undefined,
+    );
+    if (bytes !== undefined && bytes !== null) setSize(bytes);
+    else
+      api.engramEstimate().then(
+        (e) => !cancelled && setSize(e.bytes),
+        () => undefined,
+      );
     api.collectivePackages().then(
       (next) => {
         if (cancelled) return;
@@ -149,13 +181,22 @@ export function BuyCreditsDialog({ open, target, onClose, onPaid }: { open: bool
     return () => {
       cancelled = true;
     };
-  }, [open, clear]);
+  }, [open, clear, bytes]);
 
   const best = useMemo(() => {
     if (!offer?.packages.length) return null;
     return offer.packages.reduce((a, b) => (b.priceCents / b.credits < a.priceCents / a.credits ? b : a)).id;
   }, [offer]);
   const chosen = offer?.packages.find((p) => p.id === selected) ?? null;
+  const priciest = offer?.packages.length ? Math.max(...offer.packages.map((p) => p.priceCents / p.credits)) : null;
+  const savingOf = (pkg: CollectivePackage) => (priciest ? Math.round((1 - pkg.priceCents / pkg.credits / priciest) * 100) : null);
+  const lastsOf = (pkg: CollectivePackage) => {
+    if (!prices || size === null) return null;
+    const monthly = (size / GB) * prices.storageMonthMicroPerGb + prices.serverShareMonthMicro;
+    if (monthly <= 0) return null;
+    const months = (pkg.credits * MICRO_PER_CREDIT) / monthly;
+    return months >= 1 ? B.lasts(Math.floor(months)) : B.lastsDays(Math.floor(months * 30));
+  };
 
   function settle(result: CollectivePurchase) {
     if (result.status === "paid") {
@@ -182,7 +223,7 @@ export function BuyCreditsDialog({ open, target, onClose, onPaid }: { open: bool
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !action.busy && onClose()}>
-      <DialogContent className="max-w-[600px]">
+      <DialogContent className="max-w-[720px]">
         <div className="min-h-0 overflow-y-auto px-7 pt-7 pb-6 scrollbar-thin">
           <div className="flex items-start gap-4 pr-8">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/30">
@@ -201,9 +242,9 @@ export function BuyCreditsDialog({ open, target, onClose, onPaid }: { open: bool
               {offer?.checkout === "unavailable" && <p className="rounded-xl bg-background/50 px-4 py-3 text-[13px] text-muted-foreground ring-1 ring-inset ring-border/70">{B.unavailable}</p>}
               {offer && offer.checkout !== "unavailable" && (
                 <>
-                  <div role="radiogroup" aria-label={B.title} className="grid gap-3 sm:grid-cols-3">
+                  <div role="radiogroup" aria-label={B.title} className="grid gap-3.5 pt-1 sm:grid-cols-3">
                     {offer.packages.map((pkg) => (
-                      <PackageCard key={pkg.id} pkg={pkg} best={pkg.id === best} selected={pkg.id === selected} onSelect={() => setSelected(pkg.id)} />
+                      <PackageCard key={pkg.id} pkg={pkg} best={pkg.id === best} saving={savingOf(pkg)} lasts={lastsOf(pkg)} selected={pkg.id === selected} onSelect={() => setSelected(pkg.id)} />
                     ))}
                   </div>
                   <div className={cn("rounded-xl px-3.5 py-3 ring-1 ring-inset transition-colors", nudge && !waive ? "bg-brand-pink/[0.06] ring-brand-pink/45" : "ring-transparent")}>
