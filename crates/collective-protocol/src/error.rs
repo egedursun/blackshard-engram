@@ -23,6 +23,9 @@ pub enum ErrorCode {
     StaleGeneration,
     TokenExpired,
     TooLarge,
+    PaymentsUnavailable,
+    UnknownPackage,
+    WithdrawalNotWaived,
     #[serde(other)]
     Unknown,
 }
@@ -67,6 +70,9 @@ mod tests {
             (ErrorCode::StaleGeneration, "stale_generation"),
             (ErrorCode::TokenExpired, "token_expired"),
             (ErrorCode::TooLarge, "too_large"),
+            (ErrorCode::PaymentsUnavailable, "payments_unavailable"),
+            (ErrorCode::UnknownPackage, "unknown_package"),
+            (ErrorCode::WithdrawalNotWaived, "withdrawal_not_waived"),
         ];
         for (code, name) in wire {
             let json = format!(r#"{{"code":"{name}"}}"#);

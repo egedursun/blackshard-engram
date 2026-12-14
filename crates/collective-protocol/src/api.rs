@@ -17,6 +17,21 @@ pub mod paths {
     pub const LEDGER: &str = "/v1/credit-keys/ledger";
     pub const DEV_TOP_UP: &str = "/v1/dev/top-up";
     pub const PRICES: &str = "/v1/prices";
+    pub const PACKAGES: &str = "/v1/packages";
+    pub const PURCHASES: &str = "/v1/purchases";
+    pub const PAYMENT_WEBHOOK: &str = "/v1/payments/webhook";
+
+    pub fn purchase(id: &str) -> String {
+        format!("{PURCHASES}/{id}")
+    }
+
+    pub fn copy_purchases(id: &str) -> String {
+        format!("{COPIES}/{id}/purchases")
+    }
+
+    pub fn simulate_payment(id: &str) -> String {
+        format!("/v1/dev/purchases/{id}/simulate")
+    }
 
     pub fn copy(id: &str) -> String {
         format!("{COPIES}/{id}")
@@ -226,6 +241,62 @@ pub struct TopUp {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct CopyTopUp {
     pub credits: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Package {
+    pub id: String,
+    pub credits: i64,
+    pub price_cents: i64,
+    pub currency: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Checkout {
+    Simulated,
+    Hosted,
+    Unavailable,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Packages {
+    pub packages: Vec<Package>,
+    pub checkout: Checkout,
+    #[serde(default)]
+    pub custom_amounts: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PurchaseStart {
+    pub package: String,
+    pub waive_withdrawal: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PurchaseStatus {
+    Pending,
+    Paid,
+    Failed,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Purchase {
+    pub id: String,
+    pub status: PurchaseStatus,
+    pub package: Package,
+    #[serde(default)]
+    pub checkout_url: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SimulatePayment {
+    pub approve: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
