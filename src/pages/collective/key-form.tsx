@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRightToLine, Check, ChevronRight, Coins, Copy, KeyRound, Loader2, Mail, MailCheck, RotateCw, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRightToLine, BadgeCheck, Check, ChevronRight, Coins, Copy, KeyRound, Loader2, Mail, MailCheck, RotateCw, ShieldCheck, X, type LucideIcon } from "lucide-react";
 
 import { api } from "@/lib/api";
 import { locale, t } from "@/i18n";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { useCopy } from "@/components/chat/use-copy";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InlineError } from "@/components/ui/inline-error";
@@ -30,6 +31,16 @@ export function CopyableKey({ value, copyValue }: { value: string; copyValue?: s
         <span role={failed ? "alert" : undefined}>{label}</span>
       </Button>
     </div>
+  );
+}
+
+export type KeyAdded = "created" | "used" | "changed";
+
+export function KeyAddedNotice({ kind, creditKey, onDismiss }: { kind: KeyAdded; creditKey: string | null; onDismiss: () => void }) {
+  return (
+    <Alert tone="success" title={t.collective.key.added[kind]} onDismiss={onDismiss} className="animate-panel-in">
+      {creditKey && <code className="font-mono text-[12.5px] text-muted-foreground">{maskKey(creditKey)}</code>}
+    </Alert>
   );
 }
 
@@ -131,8 +142,16 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
 
   if (created) {
     return (
-      <div className="space-y-3">
-        <p className="text-[13px] leading-5 text-foreground">{K.created}</p>
+      <div className="animate-panel-in space-y-3.5 rounded-2xl bg-success/[0.05] px-4 py-4 ring-1 ring-inset ring-success/25">
+        <div className="flex items-start gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-success/12 text-success ring-1 ring-inset ring-success/30">
+            <BadgeCheck className="size-5" />
+          </span>
+          <div className="min-w-0" role="status">
+            <p className="text-[14px] font-semibold text-foreground">{K.createdTitle}</p>
+            <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{K.created}</p>
+          </div>
+        </div>
         <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
           <div className="min-w-0 flex-1">
             <CopyableKey value={created} />

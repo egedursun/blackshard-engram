@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { Section } from "@/components/ui/section";
-import { CopyableKey, KeyForm, maskKey } from "./key-form";
+import { CopyableKey, KeyAddedNotice, KeyForm, maskKey, type KeyAdded } from "./key-form";
 import { daysLeft, type CollectiveState } from "./use-collective";
 
 const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string }> = {
@@ -130,6 +130,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
   const { status, credits, prices, refresh } = state;
   const [shown, setShown] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [added, setAdded] = useState<KeyAdded | null>(null);
   const key = status?.creditKey ?? null;
 
   if (!key || changing) {
@@ -137,6 +138,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
       <Section title={C.keyTitle} description={key ? undefined : C.noKey}>
         <KeyForm
           onDone={(created) => {
+            setAdded(changing ? "changed" : created ? "created" : "used");
             setChanging(false);
             void refresh();
             if (created) onBuy();
@@ -151,6 +153,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
 
   return (
     <div className="space-y-6">
+      {added && <KeyAddedNotice kind={added} creditKey={key} onDismiss={() => setAdded(null)} />}
       <Section
         title={C.keyTitle}
         actions={

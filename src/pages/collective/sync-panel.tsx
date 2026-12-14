@@ -12,7 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Section } from "@/components/ui/section";
 import { CreditChip, Emphasis } from "./credit-chip";
-import { KeyForm, maskKey } from "./key-form";
+import { KeyAddedNotice, KeyForm, maskKey, type KeyAdded } from "./key-form";
 import { RemoveCopyDialog } from "./remove-copy-dialog";
 import { reservationMicro, type CollectiveState } from "./use-collective";
 
@@ -74,6 +74,7 @@ function Setup({ state, onBuy }: { state: CollectiveState; onBuy: () => void }) 
   const [size, setSize] = useState<number | null>(null);
   const [password, setPassword] = useState("");
   const [changingKey, setChangingKey] = useState(false);
+  const [added, setAdded] = useState<KeyAdded | null>(null);
   const action = useAction();
 
   useEffect(() => {
@@ -105,7 +106,8 @@ function Setup({ state, onBuy }: { state: CollectiveState; onBuy: () => void }) 
 
   return (
     <Section title={S.title} description={S.description}>
-      <ol className="mt-1">
+      {added && <KeyAddedNotice kind={added} creditKey={status?.creditKey ?? null} onDismiss={() => setAdded(null)} />}
+      <ol className={added ? "mt-4" : "mt-1"}>
         <Step
           index={1}
           title={S.steps.key.title}
@@ -141,6 +143,7 @@ function Setup({ state, onBuy }: { state: CollectiveState; onBuy: () => void }) 
                 <KeyForm
                   onCancel={changingKey ? () => setChangingKey(false) : undefined}
                   onDone={(created) => {
+                    setAdded(changingKey ? "changed" : created ? "created" : "used");
                     setChangingKey(false);
                     void refresh();
                     if (created) onBuy();
