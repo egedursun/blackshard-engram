@@ -131,6 +131,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
   const [shown, setShown] = useState(false);
   const [changing, setChanging] = useState(false);
   const [added, setAdded] = useState<KeyAdded | null>(null);
+  const [made, setMade] = useState<string | null>(null);
   const key = status?.creditKey ?? null;
 
   if (!key || changing) {
@@ -139,9 +140,9 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
         <KeyForm
           onDone={(created) => {
             setAdded(changing ? "changed" : created ? "created" : "used");
+            setMade(created);
             setChanging(false);
             void refresh();
-            if (created) onBuy();
           }}
           onCancel={changing ? () => setChanging(false) : undefined}
         />
@@ -153,7 +154,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
 
   return (
     <div className="space-y-6">
-      {added && <KeyAddedNotice kind={added} creditKey={key} onDismiss={() => setAdded(null)} />}
+      {added && <KeyAddedNotice kind={added} creditKey={key} created={made} onDismiss={() => setAdded(null)} />}
       <Section
         title={C.keyTitle}
         actions={

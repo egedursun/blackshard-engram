@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRightToLine, BadgeCheck, Check, ChevronRight, Coins, Copy, KeyRound, Loader2, Mail, MailCheck, RotateCw, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRightToLine, Check, ChevronRight, Copy, KeyRound, Loader2, Mail, MailCheck, RotateCw, ShieldCheck, X, type LucideIcon } from "lucide-react";
 
 import { api } from "@/lib/api";
 import { locale, t } from "@/i18n";
@@ -36,10 +36,17 @@ export function CopyableKey({ value, copyValue }: { value: string; copyValue?: s
 
 export type KeyAdded = "created" | "used" | "changed";
 
-export function KeyAddedNotice({ kind, creditKey, onDismiss }: { kind: KeyAdded; creditKey: string | null; onDismiss: () => void }) {
+export function KeyAddedNotice({ kind, creditKey, created, onDismiss }: { kind: KeyAdded; creditKey: string | null; created: string | null; onDismiss: () => void }) {
   return (
     <Alert tone="success" title={t.collective.key.added[kind]} onDismiss={onDismiss} className="animate-panel-in">
-      {creditKey && <code className="font-mono text-[12.5px] text-muted-foreground">{maskKey(creditKey)}</code>}
+      {created ? (
+        <div className="space-y-2.5 pt-0.5">
+          <p className="text-[12.5px] leading-5 text-muted-foreground">{t.collective.key.created}</p>
+          <CopyableKey value={created} />
+        </div>
+      ) : (
+        creditKey && <code className="font-mono text-[12.5px] text-muted-foreground">{maskKey(creditKey)}</code>
+      )}
     </Alert>
   );
 }
@@ -77,7 +84,7 @@ function Choice({ icon: Icon, title, body, accent, onClick }: { icon: LucideIcon
   );
 }
 
-export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => void; onCancel?: () => void }) {
+export function KeyForm({ onDone, onCancel }: { onDone: (created: string | null) => void; onCancel?: () => void }) {
   const K = t.collective.key;
   const [mode, setMode] = useState<"have" | "create" | null>(null);
   const [key, setKey] = useState("");
@@ -94,13 +101,12 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
     const timer = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(timer);
   }, [sentAt]);
-  const [created, setCreated] = useState<string | null>(null);
   const action = useAction();
 
   async function useKey(e: FormEvent) {
     e.preventDefault();
     if (!key.trim()) return document.getElementById("collective-key")?.focus();
-    if (await action.run(() => api.collectiveCreditKeyUse(key))) onDone(false);
+    if (await action.run(() => api.collectiveCreditKeyUse(key))) onDone(null);
   }
 
   async function send(e?: FormEvent) {
@@ -117,7 +123,8 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
 
   async function check(value: string) {
     if (value.length !== 6) return document.getElementById("collective-code")?.focus();
-    await action.run(async () => setCreated(await api.collectiveCreditKeyVerify(value)));
+    let made: string | null = null;
+    if (await action.run(async () => void (made = await api.collectiveCreditKeyVerify(value)))) onDone(made);
   }
 
   function verify(e: FormEvent) {
@@ -138,30 +145,6 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
     setSentAt(null);
     setCode("");
     setMode(null);
-  }
-
-  if (created) {
-    return (
-      <div className="animate-panel-in space-y-3.5 rounded-2xl bg-success/[0.05] px-4 py-4 ring-1 ring-inset ring-success/25">
-        <div className="flex items-start gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-success/12 text-success ring-1 ring-inset ring-success/30">
-            <BadgeCheck className="size-5" />
-          </span>
-          <div className="min-w-0" role="status">
-            <p className="text-[14px] font-semibold text-foreground">{K.createdTitle}</p>
-            <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{K.created}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
-          <div className="min-w-0 flex-1">
-            <CopyableKey value={created} />
-          </div>
-          <Button onClick={() => onDone(true)} className="h-[46px] shrink-0 px-5">
-            <Coins /> {K.buyNow}
-          </Button>
-        </div>
-      </div>
-    );
   }
 
   if (mode === null) {

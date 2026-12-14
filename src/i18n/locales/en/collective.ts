@@ -72,7 +72,6 @@ export const collective: Messages["collective"] = {
     createBody: "Verify your recovery email; your key is created and credits go onto it.",
     back: "Back",
     change: "Change",
-    buyNow: "Add credits",
     keyLabel: "Credit key",
     keyPlaceholder: "BSC-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX",
     use: "Use this key",
@@ -83,7 +82,6 @@ export const collective: Messages["collective"] = {
     sendCode: "Send code",
     code: "The 6-digit code from your email",
     verify: "Verify",
-    createdTitle: "Your credit key was created",
     created: "Save it somewhere; you'll need it to enter it in other profiles or to recover it. Now you can add credits.",
     added: {
       created: "Your credit key was created and added to this profile.",

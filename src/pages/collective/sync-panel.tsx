@@ -75,6 +75,7 @@ function Setup({ state, onBuy, onStarted }: { state: CollectiveState; onBuy: () 
   const [password, setPassword] = useState("");
   const [changingKey, setChangingKey] = useState(false);
   const [added, setAdded] = useState<KeyAdded | null>(null);
+  const [made, setMade] = useState<string | null>(null);
   const action = useAction();
 
   useEffect(() => {
@@ -107,7 +108,7 @@ function Setup({ state, onBuy, onStarted }: { state: CollectiveState; onBuy: () 
 
   return (
     <Section title={S.title} description={S.description}>
-      {added && <KeyAddedNotice kind={added} creditKey={status?.creditKey ?? null} onDismiss={() => setAdded(null)} />}
+      {added && <KeyAddedNotice kind={added} creditKey={status?.creditKey ?? null} created={made} onDismiss={() => setAdded(null)} />}
       <ol className={added ? "mt-4" : "mt-1"}>
         <Step
           index={1}
@@ -145,9 +146,9 @@ function Setup({ state, onBuy, onStarted }: { state: CollectiveState; onBuy: () 
                   onCancel={changingKey ? () => setChangingKey(false) : undefined}
                   onDone={(created) => {
                     setAdded(changingKey ? "changed" : created ? "created" : "used");
+                    setMade(created);
                     setChangingKey(false);
                     void refresh();
-                    if (created) onBuy();
                   }}
                 />
               )}

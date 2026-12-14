@@ -71,7 +71,6 @@ export const collective = {
     createBody: "Kurtarma e-postanı doğrula; anahtarın oluşur ve krediler ona yüklenir.",
     back: "Geri",
     change: "Değiştir",
-    buyNow: "Kredi yükle",
     keyLabel: "Kredi anahtarı",
     keyPlaceholder: "BSC-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX",
     use: "Anahtarı kullan",
@@ -82,7 +81,6 @@ export const collective = {
     sendCode: "Kod gönder",
     code: "E-postana gelen 6 haneli kod",
     verify: "Doğrula",
-    createdTitle: "Kredi anahtarın oluşturuldu",
     created: "Bir yere kaydet; başka profillere girmek ya da anahtarını kurtarmak için ona ihtiyacın olacak. Şimdi kredi yükleyebilirsin.",
     added: {
       created: "Kredi anahtarın oluşturuldu ve bu profile eklendi.",
