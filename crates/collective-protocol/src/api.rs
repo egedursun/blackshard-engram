@@ -263,6 +263,11 @@ pub struct CopyTopUp {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct DownloadStart {
+    pub download: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Package {
     pub id: String,
     pub credits: i64,
