@@ -372,20 +372,20 @@ impl<R: Read> Read for Counted<'_, '_, R> {
     }
 }
 
-fn temp_dir(users_root: &Path, tag: &str) -> AppResult<PathBuf> {
+pub(crate) fn temp_dir(users_root: &Path, tag: &str) -> AppResult<PathBuf> {
     let dir = users_root.join(format!(".engram-{tag}-{}", hex::encode(random::<6>())));
     fs::create_dir_all(&dir)?;
     Ok(dir)
 }
 
-fn skip(rel: &Path, path: &Path) -> bool {
+pub(crate) fn skip(rel: &Path, path: &Path) -> bool {
     let mut parts = rel.components();
     let first = parts.next().map(|c| c.as_os_str().to_string_lossy().into_owned()).unwrap_or_default();
     let second = parts.next().map(|c| c.as_os_str().to_string_lossy().into_owned());
     if second.is_none() && SKIP_ROOT.contains(&first.as_str()) {
         return true;
     }
-    if first == "bifrost" || first == "engines" {
+    if first == "bifrost" || first == "engines" || first == crate::collective::LOCAL_DIR {
         return true;
     }
     if first == "dna" && matches!(second.as_deref(), Some("work" | "incoming")) {
@@ -449,7 +449,7 @@ fn list_files(root: &Path) -> AppResult<Vec<(PathBuf, u64)>> {
     Ok(out)
 }
 
-fn stats_of(conn: &Connection, bytes: u64, files: u64) -> AppResult<Stats> {
+pub(crate) fn stats_of(conn: &Connection, bytes: u64, files: u64) -> AppResult<Stats> {
     let count = |sql: &str| -> AppResult<i64> { Ok(conn.query_row(sql, [], |r| r.get::<_, i64>(0))?) };
     Ok(Stats {
         answers: count("SELECT COUNT(*) FROM answers")?,
@@ -507,13 +507,13 @@ fn append_file<W: Write>(builder: &mut tar::Builder<W>, name: &str, path: &Path,
     Ok(())
 }
 
-struct MadeEntry {
-    name: String,
-    path: Option<PathBuf>,
-    len: u64,
+pub(crate) struct MadeEntry {
+    pub name: String,
+    pub path: Option<PathBuf>,
+    pub len: u64,
 }
 
-fn made_entries(conn: &Connection) -> AppResult<Vec<MadeEntry>> {
+pub(crate) fn made_entries(conn: &Connection) -> AppResult<Vec<MadeEntry>> {
     let rows: Vec<(String, String)> = conn.prepare("SELECT id, path FROM agent_made_files ORDER BY id")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
     let mut out = Vec::new();
     for (id, recorded) in rows {
@@ -826,7 +826,7 @@ fn unique_name(conn: &Connection, base: &str) -> AppResult<String> {
     Err(AppError::Validation(crate::t!("core.engram.no_free_name")))
 }
 
-fn corrupt() -> AppError {
+pub(crate) fn corrupt() -> AppError {
     AppError::Validation(crate::t!("core.engram.corrupt"))
 }
 
@@ -840,6 +840,106 @@ fn verify_database(path: &Path) -> AppResult<()> {
         return Err(corrupt());
     }
     Ok(())
+}
+
+pub(crate) enum Placement {
+    File { path: PathBuf, counted: bool },
+    Dir,
+    Skip,
+}
+
+pub(crate) fn place(name: &Path, is_dir: bool, root: &Path, made_root: &Path) -> AppResult<Placement> {
+    if name.as_os_str() == "profile.db" {
+        return if is_dir { Err(corrupt()) } else { Ok(Placement::File { path: root.join("blackshard.db"), counted: false }) };
+    }
+    if let Ok(rest) = name.strip_prefix("made") {
+        let rel = safe_rel(rest).ok_or_else(corrupt)?;
+        let id = rel.components().next().map(|c| c.as_os_str().to_string_lossy().into_owned()).unwrap_or_default();
+        if !crate::chat::store::is_id(&id) || rel.components().count() < 2 {
+            return Err(corrupt());
+        }
+        let target = made_root.join(rel);
+        if is_dir {
+            fs::create_dir_all(&target)?;
+            return Ok(Placement::Dir);
+        }
+        return Ok(Placement::File { path: target, counted: false });
+    }
+    if let Ok(rest) = name.strip_prefix("files") {
+        let rel = safe_rel(rest).ok_or_else(corrupt)?;
+        if SKIP_ROOT.contains(&rel.to_string_lossy().as_ref()) {
+            return Err(corrupt());
+        }
+        if is_dir {
+            return Ok(Placement::Skip);
+        }
+        return Ok(Placement::File { path: root.join(rel), counted: true });
+    }
+    Err(corrupt())
+}
+
+pub(crate) struct Birth<'a> {
+    pub source_id: &'a str,
+    pub ancestors: &'a [String],
+    pub name: &'a str,
+    pub birth_date: Option<&'a str>,
+    pub created_at: i64,
+    pub language: Option<&'a str>,
+    pub gender: Option<&'a str>,
+}
+
+pub(crate) fn adopt(state: &AppState, birth: &Birth<'_>, root: &Path, made_root: &Path, source: &crate::vault::Vault, password: &str) -> AppResult<Profile> {
+    let database = root.join("blackshard.db");
+    if !database.is_file() {
+        return Err(corrupt());
+    }
+    verify_database(&database)?;
+    if made_root.is_dir() {
+        place_made(&database, made_root)?;
+    }
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let vault = crate::vault::Vault::generate(&id);
+    {
+        let conn = Connection::open(&database)?;
+        source.move_secrets(&conn, &vault)?;
+    }
+    let sealed = vault.reseal(password)?;
+    let identity = crate::identity::create(&vault)?;
+    let ancestors: Vec<String> = std::iter::once(birth.source_id.to_string()).chain(birth.ancestors.iter().cloned()).collect();
+    let name = {
+        let conn = state.registry_conn()?;
+        unique_name(&conn, birth.name)?
+    };
+    let dest = state.users_root.join(&id);
+    if dest.exists() {
+        return Err(AppError::Validation(crate::t!("core.engram.folder_exists")));
+    }
+    fs::rename(root, &dest)?;
+    let inserted = {
+        let conn = state.registry_conn()?;
+        profiles::insert(
+            &conn,
+            &profiles::NewProfile {
+                id: &id,
+                display_name: &name,
+                birth_date: birth.birth_date,
+                created_at: birth.created_at,
+                kdf: crate::vault::KDF,
+                sealed: &sealed,
+                language: birth.language.map(crate::i18n::parse_or_default).unwrap_or_else(crate::i18n::current),
+                gender: birth.gender.and_then(crate::profiles::Gender::parse).unwrap_or_default(),
+                ancestors: &ancestors,
+                identity: &identity,
+            },
+        )
+    };
+    if let Err(e) = inserted {
+        let _ = fs::remove_dir_all(&dest);
+        return Err(e);
+    }
+    state.search.profiles_changed();
+    let conn = state.registry_conn()?;
+    profiles::get(&conn, &id)?.ok_or_else(|| AppError::Internal(crate::t!("core.engram.imported_missing")))
 }
 
 pub fn import(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Progress)) -> AppResult<Profile> {
@@ -868,34 +968,17 @@ pub fn import(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Pro
         for entry in entries {
             let mut entry = entry.map_err(map_io)?;
             let name = entry.path().map_err(map_io)?.into_owned();
-            let target = if name.as_os_str() == "profile.db" {
-                root.join("blackshard.db")
-            } else if let Ok(rest) = name.strip_prefix("made") {
-                let rel = safe_rel(rest).ok_or_else(corrupt)?;
-                let id = rel.components().next().map(|c| c.as_os_str().to_string_lossy().into_owned()).unwrap_or_default();
-                if !crate::chat::store::is_id(&id) || rel.components().count() < 2 {
-                    return Err(corrupt());
+            let kind = entry.header().entry_type();
+            let target = match place(&name, kind.is_dir(), &root, &made_root)? {
+                Placement::Dir | Placement::Skip => continue,
+                Placement::File { path, counted } => {
+                    if counted {
+                        files_left = files_left.checked_sub(1).ok_or_else(corrupt)?;
+                    }
+                    path
                 }
-                let target = made_root.join(rel);
-                if entry.header().entry_type().is_dir() {
-                    fs::create_dir_all(&target)?;
-                    continue;
-                }
-                target
-            } else if let Ok(rest) = name.strip_prefix("files") {
-                let rel = safe_rel(rest).ok_or_else(corrupt)?;
-                if SKIP_ROOT.contains(&rel.to_string_lossy().as_ref()) {
-                    return Err(corrupt());
-                }
-                if !entry.header().entry_type().is_file() {
-                    continue;
-                }
-                files_left = files_left.checked_sub(1).ok_or_else(corrupt)?;
-                root.join(rel)
-            } else {
-                return Err(corrupt());
             };
-            if !entry.header().entry_type().is_file() || !written.insert(target.clone()) {
+            if !kind.is_file() || !written.insert(target.clone()) {
                 return Err(corrupt());
             }
             let size = entry.header().entry_size().map_err(map_io)?;
@@ -910,58 +993,17 @@ pub fn import(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Pro
                 return Err(corrupt());
             }
         }
-        let database = root.join("blackshard.db");
-        if !written.contains(&database) {
-            return Err(corrupt());
-        }
-        verify_database(&database)?;
-        if made_root.is_dir() {
-            place_made(&database, &made_root)?;
-        }
         report(Progress { op: "import", phase: "finish", done: manifest.stats.bytes, total: manifest.stats.bytes });
-        let id = uuid::Uuid::new_v4().simple().to_string();
-        let vault = crate::vault::Vault::generate(&id);
-        {
-            let conn = Connection::open(&database)?;
-            source.move_secrets(&conn, &vault)?;
-        }
-        let sealed = vault.reseal(password)?;
-        let identity = crate::identity::create(&vault)?;
-        let ancestors: Vec<String> = std::iter::once(manifest.profile_id.clone()).chain(manifest.ancestors.iter().cloned()).collect();
-        let name = {
-            let conn = state.registry_conn()?;
-            unique_name(&conn, &manifest.name)?
+        let birth = Birth {
+            source_id: &manifest.profile_id,
+            ancestors: &manifest.ancestors,
+            name: &manifest.name,
+            birth_date: manifest.birth_date.as_deref(),
+            created_at: manifest.created_at,
+            language: manifest.language.as_deref(),
+            gender: manifest.gender.as_deref(),
         };
-        let dest = state.users_root.join(&id);
-        if dest.exists() {
-            return Err(AppError::Validation(crate::t!("core.engram.folder_exists")));
-        }
-        fs::rename(&root, &dest)?;
-        let inserted = {
-            let conn = state.registry_conn()?;
-            profiles::insert(
-                &conn,
-                &profiles::NewProfile {
-                    id: &id,
-                    display_name: &name,
-                    birth_date: manifest.birth_date.as_deref(),
-                    created_at: manifest.created_at,
-                    kdf: crate::vault::KDF,
-                    sealed: &sealed,
-                    language: manifest.language.as_deref().map(crate::i18n::parse_or_default).unwrap_or_else(crate::i18n::current),
-                    gender: manifest.gender.as_deref().and_then(crate::profiles::Gender::parse).unwrap_or_default(),
-                    ancestors: &ancestors,
-                    identity: &identity,
-                },
-            )
-        };
-        if let Err(e) = inserted {
-            let _ = fs::remove_dir_all(&dest);
-            return Err(e);
-        }
-        state.search.profiles_changed();
-        let conn = state.registry_conn()?;
-        profiles::get(&conn, &id)?.ok_or_else(|| AppError::Internal(crate::t!("core.engram.imported_missing")))
+        adopt(state, &birth, &root, &made_root, &source, password)
     })();
     let _ = fs::remove_dir_all(&work);
     result

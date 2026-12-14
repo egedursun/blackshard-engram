@@ -1,0 +1,162 @@
+use collective_protocol::{content_digest, ErrorBody, ErrorCode, Request, SigningKey, PROTOCOL};
+use reqwest::Method;
+use serde::de::DeserializeOwned;
+use serde::Serialize;
+
+use crate::error::AppError;
+
+#[derive(Debug)]
+pub enum Fail {
+    Api(ErrorBody),
+    App(AppError),
+}
+
+pub type Result<T> = std::result::Result<T, Fail>;
+
+impl From<AppError> for Fail {
+    fn from(error: AppError) -> Self {
+        Self::App(error)
+    }
+}
+
+impl From<rusqlite::Error> for Fail {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::App(AppError::Db(error))
+    }
+}
+
+impl From<std::io::Error> for Fail {
+    fn from(error: std::io::Error) -> Self {
+        Self::App(AppError::Io(error))
+    }
+}
+
+impl From<reqwest::Error> for Fail {
+    fn from(_: reqwest::Error) -> Self {
+        Self::App(AppError::Validation(crate::t!("core.collective.unreachable")))
+    }
+}
+
+impl From<Fail> for AppError {
+    fn from(fail: Fail) -> Self {
+        match fail {
+            Fail::App(error) => error,
+            Fail::Api(body) => AppError::Validation(message(body)),
+        }
+    }
+}
+
+pub fn message(body: ErrorBody) -> String {
+    let wait = body.retry_after_secs.unwrap_or(0);
+    match body.code {
+        ErrorCode::WrongPassword => crate::t!("core.collective.errors.wrong_password"),
+        ErrorCode::Locked if wait >= 60 => crate::t!("core.collective.errors.locked_minutes", minutes = wait.div_ceil(60)),
+        ErrorCode::Locked => crate::t!("core.collective.errors.locked_seconds", seconds = wait),
+        ErrorCode::UnknownId => crate::t!("core.collective.errors.unknown_id"),
+        ErrorCode::CopyDeleted => crate::t!("core.collective.errors.copy_deleted"),
+        ErrorCode::CopyRemoved => crate::t!("core.collective.errors.copy_removed"),
+        ErrorCode::InsufficientBalance => crate::t!("core.collective.errors.insufficient_balance"),
+        ErrorCode::CreditKeyUnknown => crate::t!("core.collective.errors.credit_key_unknown"),
+        ErrorCode::CreditKeyUnverified => crate::t!("core.collective.errors.credit_key_unverified"),
+        ErrorCode::WrongCode => crate::t!("core.collective.errors.wrong_code"),
+        ErrorCode::UnsupportedProtocol => crate::t!("core.collective.errors.update_app"),
+        ErrorCode::StaleRequest => crate::t!("core.collective.errors.clock"),
+        ErrorCode::TokenExpired => crate::t!("core.collective.errors.token_expired"),
+        ErrorCode::NotPermitted => crate::t!("core.collective.errors.not_permitted"),
+        _ => crate::t!("core.collective.errors.unexpected"),
+    }
+}
+
+pub fn server_url() -> std::result::Result<String, AppError> {
+    if let Ok(url) = std::env::var("BLACKSHARD_COLLECTIVE_URL") {
+        if !url.trim().is_empty() {
+            return Ok(url.trim().trim_end_matches('/').to_string());
+        }
+    }
+    if cfg!(debug_assertions) {
+        return Ok("http://127.0.0.1:7900".into());
+    }
+    Err(AppError::Validation(crate::t!("core.collective.not_configured")))
+}
+
+#[derive(Clone)]
+pub struct Client {
+    http: reqwest::Client,
+    base: String,
+}
+
+pub struct Signer<'a> {
+    pub id: &'a str,
+    pub key: &'a SigningKey,
+}
+
+impl Client {
+    pub fn new() -> Result<Self> {
+        let http = reqwest::Client::builder().connect_timeout(std::time::Duration::from_secs(15)).timeout(std::time::Duration::from_secs(300)).build().map_err(AppError::Network)?;
+        Ok(Self { http, base: server_url()? })
+    }
+
+    async fn read(response: reqwest::Response) -> Result<Vec<u8>> {
+        let status = response.status();
+        let bytes = response.bytes().await?.to_vec();
+        if status.is_success() {
+            return Ok(bytes);
+        }
+        let body = serde_json::from_slice::<ErrorBody>(&bytes).unwrap_or(ErrorBody::new(ErrorCode::Unknown));
+        Err(Fail::Api(body))
+    }
+
+    fn decode<R: DeserializeOwned>(bytes: &[u8]) -> Result<R> {
+        serde_json::from_slice(bytes).map_err(|_| Fail::App(AppError::Validation(crate::t!("core.collective.errors.unexpected"))))
+    }
+
+    pub async fn signed_raw(&self, signer: &Signer<'_>, method: Method, path: &str, body: Vec<u8>, json: bool) -> Result<Vec<u8>> {
+        let request = Request {
+            method: method.as_str().into(),
+            path: path.into(),
+            id: signer.id.into(),
+            protocol: PROTOCOL,
+            app_version: crate::VERSION.into(),
+            unix_seconds: chrono::Utc::now().timestamp(),
+            nonce: hex::encode(super::random::<16>()),
+            content_sha256: content_digest(&body),
+        };
+        let signed = request.sign(signer.key).map_err(|_| Fail::App(AppError::Internal(crate::t!("core.collective.errors.unexpected"))))?;
+        let mut builder = self.http.request(method, format!("{}{path}", self.base));
+        for (name, value) in signed.headers() {
+            builder = builder.header(name, value);
+        }
+        if json {
+            builder = builder.header(reqwest::header::CONTENT_TYPE, "application/json");
+        }
+        Self::read(builder.body(body).send().await?).await
+    }
+
+    pub async fn signed<B: Serialize, R: DeserializeOwned>(&self, signer: &Signer<'_>, method: Method, path: &str, body: Option<&B>) -> Result<R> {
+        let bytes = match body {
+            Some(body) => serde_json::to_vec(body).map_err(|e| Fail::App(AppError::Internal(e.to_string())))?,
+            None => Vec::new(),
+        };
+        let json = body.is_some();
+        Self::decode(&self.signed_raw(signer, method, path, bytes, json).await?)
+    }
+
+    pub async fn json<B: Serialize, R: DeserializeOwned>(&self, method: Method, path: &str, headers: &[(&str, &str)], body: Option<&B>) -> Result<R> {
+        let mut builder = self.http.request(method, format!("{}{path}", self.base));
+        for (name, value) in headers {
+            builder = builder.header(*name, *value);
+        }
+        if let Some(body) = body {
+            builder = builder.json(body);
+        }
+        let bytes = Self::read(builder.send().await?).await?;
+        if bytes.is_empty() {
+            return Self::decode(b"null");
+        }
+        Self::decode(&bytes)
+    }
+
+    pub async fn with_token(&self, method: Method, path: &str, token: &str) -> Result<Vec<u8>> {
+        Self::read(self.http.request(method, format!("{}{path}", self.base)).bearer_auth(token).send().await?).await
+    }
+}

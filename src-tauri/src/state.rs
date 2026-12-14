@@ -422,6 +422,7 @@ impl Inner {
     }
 
     fn release_profile_work(&self, profile_id: &str) {
+        crate::collective::cancel(profile_id);
         self.serve.stop_profile(profile_id);
         self.chat.stop_profile(profile_id);
         let chat = Arc::clone(&self.chat);
@@ -473,6 +474,7 @@ impl Inner {
         removed?;
         {
             let conn = self.registry_conn()?;
+            crate::collective::keys::forget(&conn, profile_id)?;
             profiles::delete(&conn, profile_id)?;
         }
         self.search.profiles_changed();

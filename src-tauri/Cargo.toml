@@ -76,6 +76,9 @@ tauri-plugin-notification = "2.8.1"
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 tauri-plugin-single-instance = "2"
 blackshard-collective-protocol = { path = "../crates/collective-protocol" }
+fastcdc = "5"
+keyring = "4"
+hmac = "0.12"
 
 [dev-dependencies]
 tauri = { version = "2", features = ["protocol-asset", "test"] }

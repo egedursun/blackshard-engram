@@ -1109,5 +1109,36 @@
     "quit_body": "Open profiles: {count}. Quitting locks all of them; their local servers, triggers and background work stop. Opening each one again needs its password.",
     "quit_action": "Lock and quit",
     "quit_app": "Quit BlackShard"
+  },
+  "collective": {
+    "seal_failed": "Couldn't encrypt the data.",
+    "corrupt": "The data from Collective is damaged, so the operation stopped.",
+    "unreachable": "Couldn't reach Collective. Check your internet connection.",
+    "not_configured": "No Collective address is set in this version.",
+    "cancelled": "Syncing stopped.",
+    "changed_while_reading": "A file changed while it was being read; the next sync will finish it.",
+    "no_identity": "This profile's identity key is missing; lock the profile and open it again.",
+    "open_again": "Open the copy again to do this.",
+    "invalid_id": "A profile ID is 32 characters long.",
+    "start_again": "Ask for a new verification code.",
+    "invalid_credit_key": "That isn't a credit key. Credit keys start with BSC-.",
+    "no_credit_key": "Enter or create a credit key first.",
+    "errors": {
+      "wrong_password": "Wrong password.",
+      "locked_minutes": "Too many wrong attempts. Try again in {minutes} minutes.",
+      "locked_seconds": "Too many wrong attempts. Try again in {seconds} seconds.",
+      "unknown_id": "There's no copy with this ID on Collective.",
+      "copy_deleted": "This copy was deleted from Collective.",
+      "copy_removed": "This copy was removed from Collective.",
+      "insufficient_balance": "The balance isn't enough for this.",
+      "credit_key_unknown": "This credit key wasn't found.",
+      "credit_key_unverified": "This credit key's email isn't verified yet.",
+      "wrong_code": "The code is wrong or has expired.",
+      "update_app": "Update BlackShard to use Collective.",
+      "clock": "Your computer's clock looks wrong; fix it and try again.",
+      "token_expired": "Your session ran out; open the copy again.",
+      "not_permitted": "This isn't allowed.",
+      "unexpected": "Collective gave an unexpected answer."
+    }
   }
 }

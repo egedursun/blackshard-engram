@@ -1,0 +1,381 @@
+use std::collections::HashMap;
+use std::fs::{self, File};
+use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use collective_protocol::api::{paths, ChunkRef, Chunks, Commit, Committed, CopyState, CopyStatus, PasswordChange};
+use collective_protocol::{ErrorCode, SigningKey};
+use futures_util::stream::{self, TryStreamExt};
+use reqwest::Method;
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager};
+
+use super::chunks::{self, Keys};
+use super::client::{Client, Fail, Result, Signer};
+use super::{Local, Manifest, ManifestEntry, Note, Piece};
+use crate::error::AppError;
+use crate::state::AppState;
+use crate::user_data::UserData;
+use crate::vault::Vault;
+
+const MISSING_BATCH: usize = 1000;
+const PARALLEL: usize = 4;
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    pub profile_id: String,
+    pub phase: &'static str,
+    pub done: u64,
+    pub total: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Cached {
+    size: u64,
+    modified_ms: i64,
+    pieces: Vec<Piece>,
+}
+
+struct Planned {
+    name: String,
+    dir: bool,
+    source: Option<PathBuf>,
+    pieces: Vec<Piece>,
+}
+
+struct Plan {
+    entries: Vec<Planned>,
+    bytes: u64,
+}
+
+fn modified_ms(meta: &fs::Metadata) -> i64 {
+    meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+fn pieces_of(path: &Path, keys: &Keys, profile: &str) -> crate::error::AppResult<Vec<Piece>> {
+    let mut pieces = Vec::new();
+    chunks::split(BufReader::with_capacity(1 << 20, File::open(path)?), |data| {
+        if super::cancelled(profile) {
+            return Err(AppError::Cancelled(crate::t!("core.collective.cancelled")));
+        }
+        pieces.push(Piece { id: keys.id_of(data), size: data.len() as u64 });
+        Ok(())
+    })?;
+    Ok(pieces)
+}
+
+fn walk(root: &Path) -> crate::error::AppResult<Vec<(String, PathBuf)>> {
+    let mut out = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            let Ok(rel) = path.strip_prefix(root) else { continue };
+            if crate::engram::skip(rel, &path) {
+                continue;
+            }
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                stack.push(path);
+            } else if kind.is_file() {
+                out.push((format!("files/{}", rel.to_string_lossy().replace('\\', "/")), path));
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+fn plan(state: &AppState, data: &UserData, keys: &Keys, cache: &mut HashMap<String, Cached>, report: &dyn Fn(&'static str, u64, u64)) -> crate::error::AppResult<Plan> {
+    let profile = data.profile_id.as_str();
+    let root = state.users_root.join(profile);
+    let work = super::local_dir(state, profile).join("work");
+    fs::create_dir_all(&work)?;
+    let snapshot = work.join("profile.db");
+    let _ = fs::remove_file(&snapshot);
+    let made = {
+        let conn = data.conn()?;
+        conn.execute("VACUUM INTO ?1", rusqlite::params![snapshot.to_string_lossy()])?;
+        crate::engram::made_entries(&conn)?
+    };
+    let mut sources: Vec<(String, Option<PathBuf>)> = vec![("profile.db".into(), Some(snapshot))];
+    sources.extend(walk(&root)?.into_iter().map(|(name, path)| (name, Some(path))));
+    sources.extend(made.into_iter().map(|m| (m.name, m.path)));
+    let total = sources.len() as u64;
+    let mut entries = Vec::with_capacity(sources.len());
+    let mut bytes = 0u64;
+    let mut fresh = HashMap::new();
+    for (done, (name, source)) in sources.into_iter().enumerate() {
+        report("scan", done as u64, total);
+        let Some(path) = source else {
+            entries.push(Planned { name: name.trim_end_matches('/').to_string(), dir: true, source: None, pieces: Vec::new() });
+            continue;
+        };
+        let Ok(meta) = fs::metadata(&path) else { continue };
+        let modified = modified_ms(&meta);
+        let pieces = match cache.get(&name) {
+            Some(hit) if hit.size == meta.len() && hit.modified_ms == modified && name != "profile.db" => hit.pieces.clone(),
+            _ => pieces_of(&path, keys, profile)?,
+        };
+        bytes += meta.len();
+        fresh.insert(name.clone(), Cached { size: meta.len(), modified_ms: modified, pieces: pieces.clone() });
+        entries.push(Planned { name, dir: false, source: Some(path), pieces });
+    }
+    *cache = fresh;
+    Ok(Plan { entries, bytes })
+}
+
+fn read_piece(path: &Path, offset: u64, size: u64) -> crate::error::AppResult<Vec<u8>> {
+    let mut file = File::open(path)?;
+    file.seek(SeekFrom::Start(offset))?;
+    let mut out = vec![0u8; size as usize];
+    file.read_exact(&mut out)?;
+    Ok(out)
+}
+
+pub type Report = Arc<dyn Fn(&'static str, u64, u64) + Send + Sync>;
+
+fn reporter(app: &AppHandle, profile: &str) -> Report {
+    let app = app.clone();
+    let profile = profile.to_string();
+    Arc::new(move |phase, done, total| crate::alerts::emit_shown(&app, &profile, super::SYNC_EVENT, Progress { profile_id: profile.clone(), phase, done, total }))
+}
+
+pub fn signing_key(state: &AppState, vault: &Vault) -> crate::error::AppResult<SigningKey> {
+    let sealed = crate::profiles::identity(&*state.registry_conn()?, vault.profile_id())?.ok_or_else(|| AppError::Internal(crate::t!("core.collective.no_identity")))?;
+    crate::identity::signing_key(vault, &sealed)
+}
+
+fn reset(state: &AppState, profile: &str, note: Note) -> crate::error::AppResult<()> {
+    let local = Local { note: Some(note), ..Local::default() };
+    super::save(state, profile, &local)?;
+    let _ = fs::remove_file(super::local_dir(state, profile).join("cache.json"));
+    Ok(())
+}
+
+const PENDING_PASSWORD: &str = "password.sealed";
+const PENDING_SECRET: &str = "collective-pending-password";
+
+pub fn password_change(vault: &Vault, password: &str) -> crate::error::AppResult<PasswordChange> {
+    let salt = super::random::<16>();
+    let proof = crate::vault::collective_proof(password, &salt)?;
+    Ok(PasswordChange { proof_salt: hex::encode(salt), proof: hex::encode(*proof), wrapped_key: vault.reseal(password)?.to_wire() })
+}
+
+pub fn password_waiting(state: &AppState, profile: &str) -> bool {
+    super::local_dir(state, profile).join(PENDING_PASSWORD).is_file()
+}
+
+fn hold_password(state: &AppState, vault: &Vault, change: &PasswordChange) -> crate::error::AppResult<()> {
+    let plain = serde_json::to_vec(change).map_err(|e| AppError::Internal(e.to_string()))?;
+    let (nonce, secret) = vault.encrypt(PENDING_SECRET, &plain)?;
+    let dir = super::local_dir(state, vault.profile_id());
+    fs::create_dir_all(&dir)?;
+    fs::write(dir.join(PENDING_PASSWORD), [nonce, secret].concat())?;
+    Ok(())
+}
+
+async fn send_held_password(client: &Client, signer: &Signer<'_>, state: &AppState, vault: &Vault) -> Result<()> {
+    let path = super::local_dir(state, vault.profile_id()).join(PENDING_PASSWORD);
+    let Ok(bytes) = fs::read(&path) else { return Ok(()) };
+    if bytes.len() < 24 {
+        let _ = fs::remove_file(&path);
+        return Ok(());
+    }
+    let plain = vault.decrypt(PENDING_SECRET, &bytes[..24], &bytes[24..])?;
+    let change: PasswordChange = serde_json::from_slice(&plain).map_err(|e| AppError::Internal(e.to_string()))?;
+    client.signed::<_, serde_json::Value>(signer, Method::PUT, &paths::password(vault.profile_id()), Some(&change)).await?;
+    let _ = fs::remove_file(&path);
+    Ok(())
+}
+
+pub async fn push_password(state: &AppState, vault: &Vault, password: &str) -> crate::error::AppResult<()> {
+    let profile = vault.profile_id();
+    if !super::load(state, profile).started {
+        return Ok(());
+    }
+    hold_password(state, vault, &password_change(vault, password)?)?;
+    let key = signing_key(state, vault)?;
+    let signer = Signer { id: profile, key: &key };
+    let client = Client::new()?;
+    let _ = send_held_password(&client, &signer, state, vault).await;
+    Ok(())
+}
+
+pub struct Outcome {
+    pub uploaded: u64,
+}
+
+pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Result<Outcome> {
+    let profile = data.profile_id.clone();
+    let mut local = super::load(state, &profile);
+    let idle = Outcome { uploaded: 0 };
+    if !local.started {
+        return Ok(idle);
+    }
+    let key = signing_key(state, &data.vault)?;
+    let signer = Signer { id: &profile, key: &key };
+    let client = Client::new()?;
+    send_held_password(&client, &signer, state, &data.vault).await?;
+    let remote: CopyState = match client.signed::<(), _>(&signer, Method::GET, &paths::state(&profile), None).await {
+        Err(Fail::Api(body)) if body.code == ErrorCode::UnknownId => {
+            reset(state, &profile, Note::RemoteDeleted)?;
+            return Ok(idle);
+        }
+        other => other?,
+    };
+    match remote.status {
+        CopyStatus::Active => {}
+        CopyStatus::Removed => {
+            reset(state, &profile, Note::Removed)?;
+            return Ok(idle);
+        }
+        _ => {
+            reset(state, &profile, Note::RemoteDeleted)?;
+            return Ok(idle);
+        }
+    }
+    if remote.balance.is_some_and(|b| b.available_micro <= 0) {
+        local.note = Some(Note::BalanceOut);
+        super::save(state, &profile, &local)?;
+        return Ok(idle);
+    }
+    let cache_path = super::local_dir(state, &profile).join("cache.json");
+    let planned = {
+        let state = state.clone();
+        let data = Arc::clone(&data);
+        let report = Arc::clone(&report);
+        let cache_path = cache_path.clone();
+        tokio::task::spawn_blocking(move || -> crate::error::AppResult<(Plan, HashMap<String, Cached>)> {
+            let keys = Keys::of(&data.vault);
+            let mut cache: HashMap<String, Cached> = fs::read(&cache_path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+            let plan = plan(&state, &data, &keys, &mut cache, &|phase, done, total| report(phase, done, total))?;
+            Ok((plan, cache))
+        })
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))??
+    };
+    let (plan, cache) = planned;
+    let mut sources: HashMap<String, (PathBuf, u64, u64)> = HashMap::new();
+    for entry in &plan.entries {
+        let mut offset = 0u64;
+        for piece in &entry.pieces {
+            if let Some(path) = &entry.source {
+                sources.entry(piece.id.clone()).or_insert_with(|| (path.clone(), offset, piece.size));
+            }
+            offset += piece.size;
+        }
+    }
+    let ids: Vec<String> = sources.keys().cloned().collect();
+    let mut missing = Vec::new();
+    for batch in ids.chunks(MISSING_BATCH) {
+        let answer: Chunks = client.signed(&signer, Method::POST, &paths::missing(&profile), Some(&Chunks { chunks: batch.to_vec() })).await?;
+        missing.extend(answer.chunks);
+    }
+    let total = missing.len() as u64;
+    let keys = Arc::new(Keys::of(&data.vault));
+    let done = std::sync::atomic::AtomicU64::new(0);
+    report("upload", 0, total);
+    stream::iter(missing.into_iter().map(Ok::<_, Fail>))
+        .try_for_each_concurrent(PARALLEL, |id| {
+            let (path, offset, size) = sources[&id].clone();
+            let keys = Arc::clone(&keys);
+            let client = client.clone();
+            let profile = profile.clone();
+            let key = &key;
+            let done = &done;
+            let report = Arc::clone(&report);
+            async move {
+                let signer = Signer { id: &profile, key };
+                if super::cancelled(&profile) {
+                    return Err(Fail::App(AppError::Cancelled(crate::t!("core.collective.cancelled"))));
+                }
+                let piece_id = id.clone();
+                let sealed = tokio::task::spawn_blocking(move || -> crate::error::AppResult<Vec<u8>> {
+                    let plain = read_piece(&path, offset, size)?;
+                    if keys.id_of(&plain) != piece_id {
+                        return Err(AppError::Validation(crate::t!("core.collective.changed_while_reading")));
+                    }
+                    keys.seal(&piece_id, &plain)
+                })
+                .await
+                .map_err(|e| AppError::Internal(e.to_string()))??;
+                client.signed_raw(&signer, Method::PUT, &paths::chunk(&profile, &id), sealed, false).await?;
+                let now = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                report("upload", now, total);
+                Ok(())
+            }
+        })
+        .await?;
+    let profile_row = crate::profiles::get(&*state.registry_conn()?, &profile)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))?;
+    let ancestors = crate::profiles::ancestors(&*state.registry_conn()?, &profile)?;
+    let db_version: i64 = data.conn()?.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    let manifest = Manifest {
+        format: super::MANIFEST_FORMAT,
+        app_version: crate::VERSION.into(),
+        db_version,
+        synced_at: crate::commands::now_ms(),
+        profile_id: profile.clone(),
+        name: profile_row.display_name,
+        birth_date: profile_row.birth_date,
+        created_at: profile_row.created_at,
+        language: profile_row.language,
+        gender: profile_row.gender.code().into(),
+        ancestors,
+        bytes: plan.bytes,
+        entries: plan.entries.iter().map(|e| ManifestEntry { name: e.name.clone(), dir: e.dir, pieces: e.pieces.clone() }).collect(),
+    };
+    let manifest_id = hex::encode(super::random::<32>());
+    let sealed = keys.seal(&manifest_id, &serde_json::to_vec(&manifest).map_err(|e| AppError::Internal(e.to_string()))?)?;
+    let manifest_size = sealed.len() as u64;
+    client.signed_raw(&signer, Method::PUT, &paths::chunk(&profile, &manifest_id), sealed, false).await?;
+    let mut unique: HashMap<&str, u64> = HashMap::new();
+    for entry in &plan.entries {
+        for piece in &entry.pieces {
+            unique.insert(&piece.id, chunks::sealed_size(piece.size));
+        }
+    }
+    let commit = Commit { base_generation: remote.generation, manifest: ChunkRef { id: manifest_id, size: manifest_size }, chunks: unique.into_iter().map(|(id, size)| ChunkRef { id: id.to_string(), size }).collect() };
+    report("commit", total, total);
+    let committed: Committed = match client.signed(&signer, Method::POST, &paths::commit(&profile), Some(&commit)).await {
+        Err(Fail::Api(body)) if body.code == ErrorCode::InsufficientBalance => {
+            local.note = Some(if remote.balance.is_some_and(|b| b.available_micro > 0) { Note::ReservationShort } else { Note::BalanceOut });
+            super::save(state, &profile, &local)?;
+            return Ok(Outcome { uploaded: total });
+        }
+        other => other?,
+    };
+    super::write_json(&cache_path, &cache)?;
+    local = super::load(state, &profile);
+    local.last_sync_at = Some(crate::commands::now_ms());
+    local.generation = committed.generation;
+    local.bytes = committed.bytes;
+    local.note = None;
+    local.last_error = None;
+    super::save(state, &profile, &local)?;
+    let _ = fs::remove_file(super::local_dir(state, &profile).join("work").join("profile.db"));
+    Ok(Outcome { uploaded: total })
+}
+
+pub async fn run_logged(app: &AppHandle, profile: &str) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let state = state.inner().clone();
+    let Some(runtime) = state.runtime(profile) else { return };
+    let data = Arc::clone(&runtime.data);
+    drop(runtime);
+    let report = reporter(app, profile);
+    match run(&state, Arc::clone(&data), Arc::clone(&report)).await {
+        Ok(outcome) => report("done", outcome.uploaded, outcome.uploaded),
+        Err(fail) => {
+            if !matches!(fail, Fail::App(AppError::Cancelled(_))) {
+                let mut local = super::load(&state, profile);
+                local.last_error = Some(AppError::from(fail).to_string());
+                let _ = super::save(&state, profile, &local);
+            }
+            report("done", 0, 0);
+        }
+    }
+}

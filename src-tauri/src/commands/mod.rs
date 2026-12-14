@@ -7,6 +7,7 @@ pub mod body;
 pub mod dna;
 pub mod data;
 pub mod chat;
+pub mod collective;
 pub(crate) mod common;
 pub mod engram;
 pub mod engrave;

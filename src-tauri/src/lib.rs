@@ -1,4 +1,5 @@
 mod audio;
+mod collective;
 mod commands;
 mod db;
 mod memory;
@@ -89,6 +90,7 @@ pub fn run() {
             state.triggers.start(app.handle().clone());
             app.manage(state);
             tray::install(app.handle());
+            collective::spawn_scheduler(app.handle().clone());
             external::watch(app.handle().clone());
             #[cfg(debug_assertions)]
             commands::account::dev_sign_in(app.handle().clone());
@@ -242,6 +244,20 @@ pub fn run() {
             commands::chat::chat_sessions_page,
             commands::chat::chat_get_session,
             commands::chat::chat_mark_read,
+            commands::collective::collective_status,
+            commands::collective::collective_credit_key_new,
+            commands::collective::collective_credit_key_verify,
+            commands::collective::collective_credit_key_use,
+            commands::collective::collective_credits,
+            commands::collective::collective_top_up,
+            commands::collective::collective_start,
+            commands::collective::collective_sync_now,
+            commands::collective::collective_cancel_sync,
+            commands::collective::collective_open,
+            commands::collective::collective_open_close,
+            commands::collective::collective_open_descendants,
+            commands::collective::collective_open_delete,
+            commands::collective::collective_open_download,
             commands::chat::chat_unread_count,
             commands::chat::chat_empty_session,
             commands::chat::chat_create_session,

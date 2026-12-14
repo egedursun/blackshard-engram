@@ -1,4 +1,4 @@
-use argon2::{Algorithm, Argon2, Params, Version};
+use argon2::{Algorithm, Argon2, Version};
 use chacha20poly1305::aead::{rand_core::RngCore, Aead, KeyInit, OsRng, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -40,8 +40,17 @@ fn cost(kdf: &str) -> Option<(u32, u32)> {
 }
 
 fn kek(password: &str, salt: &[u8], kdf: &str) -> AppResult<Zeroizing<[u8; 32]>> {
+    derive(password, salt, kdf, None)
+}
+
+fn derive(password: &str, salt: &[u8], kdf: &str, label: Option<&[u8]>) -> AppResult<Zeroizing<[u8; 32]>> {
     let (memory, passes) = cost(kdf).ok_or_else(|| AppError::Internal(crate::t!("core.vault.unknown_kdf", kdf = kdf)))?;
-    let params = Params::new(memory, passes, 1, Some(32)).map_err(|e| AppError::Internal(e.to_string()))?;
+    let mut builder = argon2::ParamsBuilder::new();
+    builder.m_cost(memory).t_cost(passes).p_cost(1).output_len(32);
+    if let Some(label) = label {
+        builder.data(argon2::AssociatedData::new(label).map_err(|e| AppError::Internal(e.to_string()))?);
+    }
+    let params = builder.build().map_err(|e| AppError::Internal(e.to_string()))?;
     let mut out = Zeroizing::new([0u8; 32]);
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
         .hash_password_into(password.as_bytes(), salt, out.as_mut())
@@ -68,6 +77,20 @@ pub fn validate_password(password: &str) -> AppResult<()> {
         return Err(AppError::Validation(crate::t!("core.vault.password_control_chars")));
     }
     Ok(())
+}
+
+pub fn collective_proof(password: &str, salt: &[u8]) -> AppResult<Zeroizing<[u8; 32]>> {
+    derive(password, salt, KDF, Some(b"blackshard-collective/proof"))
+}
+
+impl Sealed {
+    pub fn to_wire(&self) -> collective_protocol::api::Sealed {
+        collective_protocol::api::Sealed { kdf: KDF.to_string(), salt: hex::encode(&self.salt), nonce: hex::encode(&self.nonce), wrapped: hex::encode(&self.wrapped) }
+    }
+
+    pub fn from_wire(wire: &collective_protocol::api::Sealed) -> Option<Self> {
+        Some(Self { salt: hex::decode(&wire.salt).ok()?, nonce: hex::decode(&wire.nonce).ok()?, wrapped: hex::decode(&wire.wrapped).ok()? })
+    }
 }
 
 pub fn seal_new(profile_id: &str, password: &str) -> AppResult<Sealed> {
@@ -116,6 +139,17 @@ impl Vault {
     #[cfg(test)]
     pub fn shares_key_with(&self, other: &Vault) -> bool {
         self.key.as_ref() == other.key.as_ref()
+    }
+
+    pub fn profile_id(&self) -> &str {
+        &self.profile_id
+    }
+
+    pub fn subkey(&self, label: &str) -> Zeroizing<[u8; 32]> {
+        use hmac::{Mac, SimpleHmac};
+        let mut mac = <SimpleHmac<sha2::Sha256> as Mac>::new_from_slice(self.key.as_ref().as_ref()).expect("HMAC takes a key of any length");
+        mac.update(format!("blackshard/subkey/{label}").as_bytes());
+        Zeroizing::new(mac.finalize().into_bytes().into())
     }
 
     pub fn reseal(&self, password: &str) -> AppResult<Sealed> {
@@ -200,6 +234,18 @@ mod tests {
         assert_eq!(cost("argon2id-v19-m64-t3-p1"), None);
         assert_eq!(cost("argon2id-v19-m65536-t99-p1"), None);
         assert_eq!(cost("scrypt"), None);
+    }
+
+    #[test]
+    fn subkeys_and_proofs_are_stable_and_separate() {
+        let vault = Vault::for_tests("0123456789abcdef0123456789abcdef");
+        assert_eq!(*vault.subkey("chunk-id"), *vault.subkey("chunk-id"));
+        assert_ne!(*vault.subkey("chunk-id"), *vault.subkey("chunk-seal"));
+        assert_ne!(*vault.subkey("chunk-id"), *Vault::for_tests("0123456789abcdef0123456789abcdef").subkey("chunk-id"), "another data key gives other subkeys");
+        let salt = [7u8; 16];
+        assert_eq!(*collective_proof("doğru-şifre-1", &salt).unwrap(), *collective_proof("doğru-şifre-1", &salt).unwrap());
+        assert_ne!(*collective_proof("doğru-şifre-1", &salt).unwrap(), *collective_proof("doğru-şifre-2", &salt).unwrap());
+        assert_ne!(*collective_proof("doğru-şifre-1", &salt).unwrap(), *kek("doğru-şifre-1", &salt, KDF).unwrap(), "the proof never equals the key that wraps the data key");
     }
 
     #[test]

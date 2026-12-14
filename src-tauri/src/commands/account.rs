@@ -160,7 +160,11 @@ pub async fn change_password(app: AppHandle, state: State<'_, AppState>, current
     let (current, next) = (Zeroizing::new(current), Zeroizing::new(next));
     let state = state.inner().clone();
     let shared = state.clone();
+    let next_password = next.clone();
     let profile = blocking(move || state.change_password(&current, &next, now_ms())).await?;
+    if let Some(runtime) = shared.runtime(&profile.id) {
+        let _ = crate::collective::sync::push_password(&shared, &runtime.data.vault, &next_password).await;
+    }
     let _ = shared.serve.sync(&shared).await;
     if let Ok(data) = shared.active_data() {
         crate::engrave::resume_pending(&app, &shared, data);

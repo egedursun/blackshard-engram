@@ -1,0 +1,157 @@
+use collective_protocol::api::{Balance, LedgerPage};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, State};
+use zeroize::Zeroizing;
+
+use super::common::now_ms;
+use crate::collective::{self, open, setup, Note};
+use crate::error::{AppError, AppResult};
+use crate::profiles::Profile;
+use crate::state::AppState;
+
+pub const DOWNLOAD_EVENT: &str = "collective://download";
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub configured: bool,
+    pub started: bool,
+    pub running: bool,
+    pub last_sync_at: Option<i64>,
+    pub bytes: u64,
+    pub note: Option<Note>,
+    pub last_error: Option<String>,
+    pub credit_key: Option<String>,
+    pub password_waiting: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Credits {
+    pub balance: Balance,
+    pub ledger: LedgerPage,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Download {
+    pub id: String,
+    pub done: u64,
+    pub total: u64,
+}
+
+fn status_of(state: &AppState) -> AppResult<Status> {
+    let data = state.active_data()?;
+    let local = collective::load(state, &data.profile_id);
+    Ok(Status {
+        configured: collective::client::server_url().is_ok(),
+        started: local.started,
+        running: collective::running(&data.profile_id),
+        last_sync_at: local.last_sync_at,
+        bytes: local.bytes,
+        note: local.note,
+        last_error: local.last_error,
+        credit_key: collective::keys::load(state, &data.vault)?,
+        password_waiting: collective::sync::password_waiting(state, &data.profile_id),
+    })
+}
+
+#[tauri::command]
+pub async fn collective_status(state: State<'_, AppState>) -> AppResult<Status> {
+    status_of(&state)
+}
+
+#[tauri::command]
+pub async fn collective_credit_key_new(state: State<'_, AppState>, email: String) -> AppResult<()> {
+    let data = state.active_data()?;
+    setup::new_credit_key(&data.profile_id, &email).await
+}
+
+#[tauri::command]
+pub async fn collective_credit_key_verify(state: State<'_, AppState>, code: String) -> AppResult<String> {
+    let data = state.active_data()?;
+    setup::verify_credit_key(&state, &data.vault, &code).await
+}
+
+#[tauri::command]
+pub async fn collective_credit_key_use(state: State<'_, AppState>, key: String) -> AppResult<String> {
+    let data = state.active_data()?;
+    setup::use_credit_key(&state, &data.vault, &key).await
+}
+
+#[tauri::command]
+pub async fn collective_credits(state: State<'_, AppState>, offset: Option<u64>) -> AppResult<Option<Credits>> {
+    let data = state.active_data()?;
+    Ok(setup::balance(&state, &data.vault, offset.unwrap_or(0)).await?.map(|(balance, ledger)| Credits { balance, ledger }))
+}
+
+#[tauri::command]
+pub async fn collective_top_up(state: State<'_, AppState>, credits: i64) -> AppResult<Balance> {
+    let data = state.active_data()?;
+    setup::top_up(&state, &data.vault, credits).await
+}
+
+#[tauri::command]
+pub async fn collective_start(app: AppHandle, state: State<'_, AppState>, password: String) -> AppResult<Status> {
+    let password = Zeroizing::new(password);
+    let data = state.active_data()?;
+    {
+        let state = state.inner().clone();
+        let id = data.profile_id.clone();
+        let password = password.clone();
+        super::common::blocking(move || state.unlock(&id, &password, now_ms()).map(|_| ())).await?;
+    }
+    setup::register(&state, &data.vault, &password).await?;
+    collective::request(&app, &data.profile_id);
+    status_of(&state)
+}
+
+#[tauri::command]
+pub async fn collective_sync_now(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
+    let data = state.active_data()?;
+    collective::request(&app, &data.profile_id);
+    collective::settle(&data.profile_id).await;
+    status_of(&state)
+}
+
+#[tauri::command]
+pub async fn collective_cancel_sync(state: State<'_, AppState>) -> AppResult<()> {
+    let data = state.active_data()?;
+    collective::cancel(&data.profile_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn collective_open(id: String, password: String) -> AppResult<open::Card> {
+    let password = Zeroizing::new(password);
+    open::open(&id, &password).await
+}
+
+#[tauri::command]
+pub async fn collective_open_close(id: String) {
+    open::close(&id);
+}
+
+#[tauri::command]
+pub async fn collective_open_descendants(id: String) -> AppResult<u64> {
+    open::descendants(&id).await
+}
+
+#[tauri::command]
+pub async fn collective_open_delete(state: State<'_, AppState>, id: String) -> AppResult<u64> {
+    open::delete(&state, &id).await
+}
+
+#[tauri::command]
+pub async fn collective_open_download(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Profile> {
+    let source = id.clone();
+    let emitter = app.clone();
+    open::download(&state, &id, move |done, total| {
+        let _ = emitter.emit(DOWNLOAD_EVENT, Download { id: source.clone(), done, total });
+    })
+    .await
+    .map_err(|e| match e {
+        AppError::Cancelled(m) => AppError::Validation(m),
+        other => other,
+    })
+}

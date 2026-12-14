@@ -1,0 +1,89 @@
+use std::fs;
+use std::sync::Arc;
+
+use crate::state::AppState;
+
+fn quiet() -> super::sync::Report {
+    Arc::new(|_, _, _| {})
+}
+
+fn fresh(tag: &str) -> (std::path::PathBuf, AppState) {
+    let dir = std::env::temp_dir().join(format!("bs-collective-{tag}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let state = AppState::open(dir.join("app")).unwrap();
+    (dir, state)
+}
+
+#[test]
+fn the_local_sync_folder_never_travels_with_an_engram() {
+    let any = std::path::Path::new("/");
+    assert!(crate::engram::skip(std::path::Path::new("sync/cache.json"), any));
+    assert!(crate::engram::skip(std::path::Path::new("sync"), any));
+}
+
+fn add_photo(data: &crate::user_data::UserData, id: &str, bytes: &[u8]) {
+    let file_name = format!("{id}.png");
+    fs::write(data.photos_dir.join(&file_name), bytes).unwrap();
+    let file = crate::db::PhotoFile { id, file_name: &file_name, mime: "image/png", byte_size: bytes.len() as i64 };
+    crate::db::insert_standalone_photo(&data.conn().unwrap(), &file, Some("Bodrum"), Some("2019-08-14"), 3).unwrap();
+}
+
+async fn code_from_mailpit(to: &str) -> String {
+    let messages: serde_json::Value = reqwest::get("http://127.0.0.1:8025/api/v1/messages").await.unwrap().json().await.unwrap();
+    let found = messages["messages"].as_array().unwrap().iter().find(|m| m["To"][0]["Address"].as_str() == Some(to)).expect("the code reached Mailpit");
+    found["Subject"].as_str().unwrap().rsplit(' ').next().unwrap().to_string()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the Collective server and Mailpit from blackshard-obsidian-collective; run with --ignored"]
+async fn a_profile_syncs_only_what_changed_and_comes_back_as_a_new_profile() {
+    let (dir, state) = fresh("e2e");
+    let password = "collective-şifre-1";
+    let profile = state.create_profile("Deniz Aksu", "1988-11-17", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, 1).unwrap();
+    state.sign_in(&profile.id, password, 2).unwrap();
+    let data = state.active_data().unwrap();
+    data.vault.put(&data.conn().unwrap(), "openrouter", "sk-gizli").unwrap();
+    fs::write(data.voice_dir.join("reference.wav"), vec![5u8; 3_000_000]).unwrap();
+    add_photo(&data, &"ab".repeat(16), b"png-bytes");
+
+    let email = format!("e2e-{}@example.test", &profile.id[..8]);
+    super::setup::new_credit_key(&profile.id, &email).await.unwrap();
+    let code = code_from_mailpit(&email).await;
+    let key = super::setup::verify_credit_key(&state, &data.vault, &code).await.unwrap();
+    assert!(key.starts_with("BSC-"));
+    assert_eq!(super::keys::load(&state, &data.vault).unwrap().as_deref(), Some(key.as_str()), "the key is kept for this profile");
+    super::setup::top_up(&state, &data.vault, 20).await.unwrap();
+    super::setup::register(&state, &data.vault, password).await.unwrap();
+
+    let first = super::sync::run(&state, Arc::clone(&data), quiet()).await.unwrap();
+    assert!(first.uploaded >= 3, "the first sync uploads everything");
+    let local = super::load(&state, &profile.id);
+    assert_eq!((local.started, local.generation, local.note), (true, 1, None));
+    let again = super::sync::run(&state, Arc::clone(&data), quiet()).await.unwrap();
+    assert!(again.uploaded <= 1, "nothing changed, so at most the database snapshot goes again ({})", again.uploaded);
+    add_photo(&data, &"cd".repeat(16), b"another-photo");
+    let changed = super::sync::run(&state, Arc::clone(&data), quiet()).await.unwrap();
+    assert!((1..=2).contains(&changed.uploaded), "one new photo, and maybe the database ({})", changed.uploaded);
+
+    let card = super::open::open(&profile.id, password).await.unwrap();
+    assert_eq!((card.name.as_deref(), card.deleted), (Some("Deniz Aksu"), false));
+    assert!(super::open::open(&profile.id, "yanlış-şifre-9").await.is_err());
+    let copy = super::open::download(&state, &profile.id, |_, _| {}).await.unwrap();
+    assert_ne!(copy.id, profile.id);
+    assert_eq!(crate::profiles::ancestors(&state.registry_conn().unwrap(), &copy.id).unwrap(), vec![profile.id.clone()]);
+    assert!(!super::load(&state, &copy.id).started, "a new birth starts without Cloud Sync");
+    drop(data);
+    state.sign_in(&copy.id, password, 3).unwrap();
+    let data = state.active_data().unwrap();
+    assert_eq!(data.vault.get(&data.conn().unwrap(), "openrouter").unwrap().unwrap().as_str(), "sk-gizli");
+    assert_eq!(fs::read(data.voice_dir.join("reference.wav")).unwrap().len(), 3_000_000);
+    assert_eq!(fs::read(data.photos_dir.join(format!("{}.png", "cd".repeat(16)))).unwrap(), b"another-photo");
+    drop(data);
+
+    super::open::open(&profile.id, password).await.unwrap();
+    assert_eq!(super::open::descendants(&profile.id).await.unwrap(), 0, "the download has not synced, so it is not on Collective");
+    assert_eq!(super::open::delete(&state, &profile.id).await.unwrap(), 1);
+    assert!(!super::load(&state, &profile.id).started, "deleting the copy ends Cloud Sync for the profile");
+    state.sign_out().unwrap();
+    let _ = fs::remove_dir_all(&dir);
+}

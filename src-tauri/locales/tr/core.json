@@ -1109,5 +1109,36 @@
     "quit_body": "Açık profil sayısı: {count}. Çıkınca hepsi kilitlenir; yerel sunucuları, tetikleyicileri ve arka plan işleri durur. Tekrar açmak için her profilin şifresi gerekir.",
     "quit_action": "Kilitle ve çık",
     "quit_app": "BlackShard'dan Çık"
+  },
+  "collective": {
+    "seal_failed": "Veri şifrelenemedi.",
+    "corrupt": "Collective'den gelen veri bozuk; işlem durduruldu.",
+    "unreachable": "Collective'e ulaşılamadı. İnternet bağlantını kontrol et.",
+    "not_configured": "Collective adresi bu sürümde tanımlı değil.",
+    "cancelled": "Eşitleme durduruldu.",
+    "changed_while_reading": "Bir dosya okunurken değişti; eşitleme bir sonraki turda tamamlanacak.",
+    "no_identity": "Bu profilin kimlik anahtarı bulunamadı; profili kilitleyip yeniden aç.",
+    "open_again": "Bu işlem için kopyayı yeniden açman gerekiyor.",
+    "invalid_id": "Profil kimliği 32 karakterlik bir kimlik olmalı.",
+    "start_again": "Doğrulama kodunu yeniden iste.",
+    "invalid_credit_key": "Bu bir kredi anahtarı değil. Anahtar BSC- ile başlar.",
+    "no_credit_key": "Önce bir kredi anahtarı gir ya da oluştur.",
+    "errors": {
+      "wrong_password": "Şifre yanlış.",
+      "locked_minutes": "Çok fazla yanlış deneme. {minutes} dakika sonra yeniden dene.",
+      "locked_seconds": "Çok fazla yanlış deneme. {seconds} saniye sonra yeniden dene.",
+      "unknown_id": "Collective'de bu kimlikle bir kopya yok.",
+      "copy_deleted": "Bu kopya Collective'den silinmiş.",
+      "copy_removed": "Bu kopya Collective'den kaldırılmış.",
+      "insufficient_balance": "Bakiye bu işlem için yetmiyor.",
+      "credit_key_unknown": "Bu kredi anahtarı bulunamadı.",
+      "credit_key_unverified": "Bu kredi anahtarının e-postası henüz doğrulanmamış.",
+      "wrong_code": "Kod yanlış ya da süresi dolmuş.",
+      "update_app": "Collective'i kullanmak için BlackShard'ı güncelle.",
+      "clock": "Bilgisayarının saati yanlış görünüyor; saati düzeltip yeniden dene.",
+      "token_expired": "Oturumun süresi doldu; kopyayı yeniden aç.",
+      "not_permitted": "Bu işleme izin verilmiyor.",
+      "unexpected": "Collective beklenmeyen bir cevap verdi."
+    }
   }
 }
