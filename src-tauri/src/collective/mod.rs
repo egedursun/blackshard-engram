@@ -33,6 +33,7 @@ pub fn random<const N: usize>() -> [u8; N] {
 #[serde(rename_all = "camelCase")]
 pub enum Note {
     RemoteDeleted,
+    AncestorDeleted,
     Expired,
     Removed,
     BalanceOut,
@@ -265,12 +266,6 @@ pub fn request(app: &tauri::AppHandle, profile: &str) {
             break;
         }
     });
-}
-
-pub async fn settle(profile: &str) {
-    while running(profile) {
-        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    }
 }
 
 pub const LEAVE_EVENT: &str = "collective://leave";

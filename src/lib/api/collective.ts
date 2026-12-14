@@ -1,7 +1,7 @@
 import { call, subscribe } from "./core";
 import type { Profile } from "./profiles";
 
-export type CollectiveNote = "remoteDeleted" | "expired" | "removed" | "balanceOut" | "reservationShort" | "keyRotated";
+export type CollectiveNote = "remoteDeleted" | "ancestorDeleted" | "expired" | "removed" | "balanceOut" | "reservationShort" | "keyRotated";
 
 export interface CollectiveStatus {
   configured: boolean;

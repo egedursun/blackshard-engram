@@ -123,7 +123,6 @@ pub async fn collective_start(app: AppHandle, state: State<'_, AppState>, passwo
 pub async fn collective_sync_now(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
     let data = state.active_data()?;
     collective::request(&app, &data.profile_id);
-    collective::settle(&data.profile_id).await;
     status_of(&state)
 }
 
@@ -192,6 +191,18 @@ pub async fn collective_email_change_start(state: State<'_, AppState>) -> AppRes
 pub async fn collective_email_change(state: State<'_, AppState>, code: String, email: String) -> AppResult<()> {
     let data = state.active_data()?;
     recovery::email_change(&state, &data.vault, &code, &email).await
+}
+
+#[tauri::command]
+pub async fn collective_email_change_confirm(state: State<'_, AppState>, code: String) -> AppResult<String> {
+    let data = state.active_data()?;
+    recovery::email_change_confirm(&state, &data.vault, &code).await
+}
+
+#[tauri::command]
+pub async fn collective_recovery_email(state: State<'_, AppState>) -> AppResult<Option<String>> {
+    let data = state.active_data()?;
+    recovery::recovery_email(&state, &data.vault).await
 }
 
 #[tauri::command]

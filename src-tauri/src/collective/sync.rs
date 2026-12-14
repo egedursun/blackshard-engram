@@ -252,6 +252,10 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
             reset(state, &profile, Note::Expired)?;
             return Ok(idle);
         }
+        _ if remote.deleted_by_ancestor => {
+            reset(state, &profile, Note::AncestorDeleted)?;
+            return Ok(idle);
+        }
         _ => {
             reset(state, &profile, Note::RemoteDeleted)?;
             return Ok(idle);

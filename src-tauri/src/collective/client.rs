@@ -67,6 +67,7 @@ pub fn message(body: ErrorBody) -> String {
         ErrorCode::UnknownPackage => crate::t!("core.collective.errors.unknown_package"),
         ErrorCode::WithdrawalNotWaived => crate::t!("core.collective.errors.withdrawal_not_waived"),
         ErrorCode::CreditKeyRotated => crate::t!("core.collective.errors.credit_key_rotated"),
+        ErrorCode::LineageDeleted => crate::t!("core.collective.errors.lineage_deleted"),
         _ => crate::t!("core.collective.errors.unexpected"),
     }
 }

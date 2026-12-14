@@ -136,14 +136,17 @@ function WaitingKey({ state, creditKey, created, onMoved }: { state: CollectiveS
   const W = t.collective.key.waiting;
   const { status, prices, refresh } = state;
   const [buying, setBuying] = useState(false);
+  const [short, setShort] = useState(false);
   const action = useAction();
   const need = prices && status ? reservationMicro(prices, status.bytes) : null;
 
   async function finish() {
+    setShort(false);
     let moved = false;
     if (await action.run(async () => void (moved = !(await api.collectiveCreditKeyFinish()).waiting))) {
       await refresh();
       if (moved) onMoved();
+      else setShort(true);
     }
   }
 
@@ -160,6 +163,11 @@ function WaitingKey({ state, creditKey, created, onMoved }: { state: CollectiveS
       </div>
       {created && <p className="text-[12.5px] leading-5 text-muted-foreground">{t.collective.key.created}</p>}
       <CopyableKey value={creditKey} />
+      {short && (
+        <p role="alert" className="animate-panel-in rounded-xl bg-warning/[0.07] px-3.5 py-2.5 text-[12.5px] leading-5 text-foreground ring-1 ring-inset ring-warning/30">
+          {W.stillShort(need !== null ? <CreditChip key="need" micro={need} tone="need" /> : "—")}
+        </p>
+      )}
       {action.error && (
         <p role="alert" className="text-[12.5px] leading-5 text-destructive">
           {action.error}

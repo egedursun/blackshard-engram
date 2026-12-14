@@ -1142,7 +1142,8 @@
       "payments_unavailable": "Buying credits isn't available right now.",
       "unknown_package": "This package isn't sold anymore; refresh the list.",
       "withdrawal_not_waived": "To buy, confirm that you waive the right of withdrawal.",
-      "credit_key_rotated": "This credit key was renewed. Enter the new key in this profile."
+      "credit_key_rotated": "This credit key was renewed. Enter the new key in this profile.",
+      "lineage_deleted": "An ancestor of this copy deleted it from Collective. This profile can't return to Collective unless that ancestor starts Cloud Sync again."
     },
     "insecure_url": "The Collective address must start with https://; unencrypted connections aren't allowed.",
     "recovery_expired": "Your recovery session expired. Enter your email again and ask for a new code.",

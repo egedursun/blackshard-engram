@@ -13,7 +13,7 @@ import { RemoveCopyDialog } from "./remove-copy-dialog";
 import { SetupWizard } from "./setup-wizard";
 import type { CollectiveState } from "./use-collective";
 
-const NOTE_TONE: Record<CollectiveNote, "warning" | "destructive"> = { remoteDeleted: "warning", expired: "warning", removed: "destructive", balanceOut: "warning", reservationShort: "warning", keyRotated: "warning" };
+const NOTE_TONE: Record<CollectiveNote, "warning" | "destructive"> = { remoteDeleted: "warning", ancestorDeleted: "warning", expired: "warning", removed: "destructive", balanceOut: "warning", reservationShort: "warning", keyRotated: "warning" };
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -28,6 +28,7 @@ function Running({ state }: { state: CollectiveState }) {
   const Y = t.collective.sync;
   const { status, progress, refresh } = state;
   const action = useAction();
+  const [stopping, setStopping] = useState(false);
   if (!status) return null;
   const busy = status.running || progress !== null;
   const phase = progress?.phase ?? "scan";
@@ -38,8 +39,16 @@ function Running({ state }: { state: CollectiveState }) {
       title={Y.statusTitle}
       actions={
         busy ? (
-          <Button variant="outline" size="sm" onClick={() => void action.run(() => api.collectiveCancelSync())} disabled={action.busy}>
-            <Square /> {Y.stop}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setStopping(true);
+              void action.run(() => api.collectiveCancelSync()).finally(() => setStopping(false));
+            }}
+            disabled={stopping}
+          >
+            {stopping ? <Loader2 className="animate-spin" /> : <Square />} {Y.stop}
           </Button>
         ) : (
           <Button
@@ -51,7 +60,6 @@ function Running({ state }: { state: CollectiveState }) {
                 await refresh();
               })
             }
-            disabled={action.busy}
           >
             <RefreshCw /> {Y.syncNow}
           </Button>

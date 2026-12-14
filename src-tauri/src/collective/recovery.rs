@@ -91,8 +91,8 @@ pub fn finish() {
 pub async fn keys(state: &AppState, vault: &Vault) -> AppResult<Vec<KeyView>> {
     let bytes = Client::new()?.with_token(Method::GET, paths::RECOVERY_KEYS, &token()?).await.map_err(expired)?;
     let found: RecoveredKeys = serde_json::from_slice(&bytes).map_err(|_| AppError::Validation(crate::t!("core.collective.errors.unexpected")))?;
-    let mine = keys::load(state, vault)?;
-    let views = found.keys.iter().map(|k| KeyView { key_id: k.key_id.clone(), credit_key: k.credit_key.clone(), balance: k.balance.into(), in_this_profile: k.credit_key.is_some() && k.credit_key == mine }).collect();
+    let mine = keys::load(state, vault)?.and_then(|k| api::normalize_credit_key(&k)).map(|k| hex::encode(api::credit_key_digest(&k)));
+    let views = found.keys.iter().map(|k| KeyView { key_id: k.key_id.clone(), credit_key: k.credit_key.clone(), balance: k.balance.into(), in_this_profile: mine.as_deref() == Some(k.key_id.as_str()) }).collect();
     if let Some(s) = session().as_mut() {
         s.keys = found.keys;
     }
@@ -109,12 +109,12 @@ pub async fn use_key(state: &AppState, vault: &Vault, key_id: &str) -> AppResult
 }
 
 pub async fn rotate(state: &AppState, vault: &Vault, key_id: &str) -> AppResult<Renewed> {
-    let old = recovered(key_id)?;
+    recovered(key_id)?;
     let new = api::credit_key_from_bytes(super::random::<15>());
     let client = Client::new()?;
     let balance: api::Balance = client.with_token_json(Method::POST, paths::RECOVERY_ROTATE, &token()?, &Rotate { key_id: key_id.to_string(), new_credit_key: new.clone() }).await.map_err(expired)?;
-    let mine = keys::load(state, vault)?;
-    let adopt = mine.is_none() || (old.credit_key.is_some() && mine == old.credit_key);
+    let mine = keys::load(state, vault)?.and_then(|k| api::normalize_credit_key(&k)).map(|k| hex::encode(api::credit_key_digest(&k)));
+    let adopt = mine.is_none() || mine.as_deref() == Some(key_id);
     if adopt {
         setup::use_credit_key(state, vault, &new).await?;
     }
@@ -135,7 +135,19 @@ pub async fn email_change_start(state: &AppState, vault: &Vault) -> AppResult<()
 
 pub async fn email_change(state: &AppState, vault: &Vault, code: &str, email: &str) -> AppResult<()> {
     let key = keys::load(state, vault)?.ok_or_else(|| AppError::Validation(crate::t!("core.collective.no_credit_key")))?;
-    let body = api::EmailChange { code: code.trim().to_string(), email: email.trim().to_string() };
+    let body = api::EmailChange { code: code.trim().to_string(), email: email.trim().to_string(), language: language() };
     Client::new()?.json::<_, serde_json::Value>(Method::POST, paths::EMAIL_CHANGE, &[(CREDIT_KEY_HEADER, &key)], Some(&body)).await?;
     Ok(())
+}
+
+pub async fn email_change_confirm(state: &AppState, vault: &Vault, code: &str) -> AppResult<String> {
+    let key = keys::load(state, vault)?.ok_or_else(|| AppError::Validation(crate::t!("core.collective.no_credit_key")))?;
+    let changed: api::RecoveryEmail = Client::new()?.json(Method::POST, paths::EMAIL_CHANGE_CONFIRM, &[(CREDIT_KEY_HEADER, &key)], Some(&api::EmailChangeConfirm { code: code.trim().to_string() })).await?;
+    Ok(changed.masked)
+}
+
+pub async fn recovery_email(state: &AppState, vault: &Vault) -> AppResult<Option<String>> {
+    let Some(key) = keys::load(state, vault)? else { return Ok(None) };
+    let current: api::RecoveryEmail = Client::new()?.json::<(), _>(Method::GET, paths::EMAIL_CHANGE, &[(CREDIT_KEY_HEADER, &key)], None).await?;
+    Ok(Some(current.masked))
 }

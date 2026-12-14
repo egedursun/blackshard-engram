@@ -91,13 +91,17 @@ async fn a_profile_syncs_only_what_changed_and_comes_back_as_a_new_profile() {
     super::sync::run(&state, Arc::clone(&data), quiet()).await.unwrap();
     assert_eq!(super::load(&state, &profile.id).note, None, "the profile that renewed the key keeps syncing");
     super::keys::store(&state, &data.vault, &moved.key).unwrap();
-    assert!(super::setup::balance(&state, &data.vault, 0).await.is_err(), "the old key is refused");
+    assert!(super::setup::balance(&state, &data.vault, 0).await.unwrap().is_none(), "the old key is refused");
+    assert_eq!(super::load(&state, &profile.id).note, Some(super::Note::KeyRotated), "and the profile says its key was renewed");
     super::recovery::finish();
 
     let third = format!("e2e-third-{}@example.test", &profile.id[..8]);
     super::keys::store(&state, &data.vault, &renewed.key).unwrap();
     super::recovery::email_change_start(&state, &data.vault).await.unwrap();
     super::recovery::email_change(&state, &data.vault, &code_from_mailpit(&second).await, &third).await.unwrap();
+    assert_eq!(super::recovery::recovery_email(&state, &data.vault).await.unwrap().map(|m| m.ends_with("@example.test")), Some(true));
+    let masked = super::recovery::email_change_confirm(&state, &data.vault, &code_from_mailpit(&third).await).await.unwrap();
+    assert!(masked.starts_with('e') && masked.contains('•'), "the new address is confirmed with its own code");
     super::recovery::start(&third).await.unwrap();
     super::recovery::verify(&third, &code_from_mailpit(&third).await).await.unwrap();
     assert!(super::recovery::keys(&state, &data.vault).await.unwrap().iter().any(|k| k.in_this_profile), "the key now answers to the new address");
@@ -122,6 +126,100 @@ async fn a_profile_syncs_only_what_changed_and_comes_back_as_a_new_profile() {
     assert_eq!(super::open::descendants(&profile.id).await.unwrap(), 0, "the download has not synced, so it is not on Collective");
     assert_eq!(super::open::delete(&state, &profile.id).await.unwrap(), 1);
     assert!(!super::load(&state, &profile.id).started, "deleting the copy ends Cloud Sync for the profile");
+    state.sign_out().unwrap();
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn enter(state: &AppState, id: &str, password: &str, at: i64) -> Arc<crate::user_data::UserData> {
+    state.sign_in(id, password, at).unwrap();
+    state.active_data().unwrap()
+}
+
+async fn download(state: &AppState, id: &str, password: &str) -> crate::profiles::Profile {
+    super::open::open(id, password, false).await.unwrap();
+    let born = super::open::download(state, id, |_, _| {}).await.unwrap();
+    super::open::close(id);
+    born
+}
+
+async fn start(state: &AppState, data: &Arc<crate::user_data::UserData>, key: &str, password: &str) {
+    super::setup::use_credit_key(state, &data.vault, key).await.unwrap();
+    super::setup::register(state, &data.vault, password).await.unwrap();
+    super::sync::run(state, Arc::clone(data), quiet()).await.unwrap();
+    assert_eq!(super::load(state, &data.profile_id).note, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the Collective server and Mailpit from blackshard-obsidian-collective; run with --ignored"]
+async fn a_deleted_lineage_stays_off_collective_until_its_ancestor_returns() {
+    let (dir, state) = fresh("lineage");
+    let password = "soy-şifresi-1";
+    let parent = state.create_profile("Ata Profil", "1960-01-01", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, 1).unwrap();
+    let data = enter(&state, &parent.id, password, 2);
+    add_photo(&data, &"ef".repeat(16), b"ata-fotografi");
+    let email = format!("lineage-{}@example.test", &parent.id[..8]);
+    super::setup::new_credit_key(&parent.id, &email).await.unwrap();
+    let key = super::setup::verify_credit_key(&state, &data.vault, &code_from_mailpit(&email).await).await.unwrap().key;
+    super::setup::top_up(&state, &data.vault, 100, None).await.unwrap();
+    super::setup::register(&state, &data.vault, password).await.unwrap();
+    super::sync::run(&state, Arc::clone(&data), quiet()).await.unwrap();
+    drop(data);
+
+    let child = download(&state, &parent.id, password).await;
+    let child_data = enter(&state, &child.id, password, 3);
+    start(&state, &child_data, &key, password).await;
+    drop(child_data);
+    let grandchild = download(&state, &child.id, password).await;
+    let grandchild_data = enter(&state, &grandchild.id, password, 4);
+    start(&state, &grandchild_data, &key, password).await;
+    drop(grandchild_data);
+    let offline = download(&state, &parent.id, password).await;
+    assert_eq!(crate::profiles::ancestors(&state.registry_conn().unwrap(), &grandchild.id).unwrap(), vec![child.id.clone(), parent.id.clone()]);
+
+    super::open::open(&parent.id, password, false).await.unwrap();
+    assert_eq!(super::open::delete(&state, &parent.id).await.unwrap(), 3, "the parent, its child and its grandchild were on Collective");
+    assert!(!super::load(&state, &parent.id).started);
+
+    let child_data = enter(&state, &child.id, password, 5);
+    super::sync::run(&state, Arc::clone(&child_data), quiet()).await.unwrap();
+    let local = super::load(&state, &child.id);
+    assert_eq!((local.started, local.note), (false, Some(super::Note::AncestorDeleted)), "the child learns its ancestor deleted it");
+    let refused = super::setup::register(&state, &child_data.vault, password).await.unwrap_err().to_string();
+    assert_eq!(refused, crate::t!("core.collective.errors.lineage_deleted"), "and can't start Cloud Sync again");
+    drop(child_data);
+    let grandchild_data = enter(&state, &grandchild.id, password, 6);
+    assert!(super::setup::register(&state, &grandchild_data.vault, password).await.is_err(), "nor can the grandchild");
+    drop(grandchild_data);
+
+    let offline_data = enter(&state, &offline.id, password, 7);
+    start(&state, &offline_data, &key, password).await;
+    drop(offline_data);
+
+    let parent_data = enter(&state, &parent.id, password, 8);
+    super::setup::register(&state, &parent_data.vault, password).await.unwrap();
+    super::sync::run(&state, Arc::clone(&parent_data), quiet()).await.unwrap();
+    drop(parent_data);
+    let child_data = enter(&state, &child.id, password, 9);
+    start(&state, &child_data, &key, password).await;
+    drop(child_data);
+    let grandchild_data = enter(&state, &grandchild.id, password, 10);
+    start(&state, &grandchild_data, &key, password).await;
+    drop(grandchild_data);
+
+    super::open::open(&child.id, password, false).await.unwrap();
+    assert_eq!(super::open::delete(&state, &child.id).await.unwrap(), 2, "the child takes only its own lineage");
+    let parent_data = enter(&state, &parent.id, password, 11);
+    super::sync::run(&state, Arc::clone(&parent_data), quiet()).await.unwrap();
+    assert_eq!(super::load(&state, &parent.id).note, None, "the ancestor is untouched");
+    drop(parent_data);
+    let child_data = enter(&state, &child.id, password, 12);
+    start(&state, &child_data, &key, password).await;
+    drop(child_data);
+    let grandchild_data = enter(&state, &grandchild.id, password, 13);
+    super::sync::run(&state, Arc::clone(&grandchild_data), quiet()).await.unwrap();
+    assert_eq!(super::load(&state, &grandchild.id).note, Some(super::Note::AncestorDeleted));
+    start(&state, &grandchild_data, &key, password).await;
+
     state.sign_out().unwrap();
     let _ = fs::remove_dir_all(&dir);
 }

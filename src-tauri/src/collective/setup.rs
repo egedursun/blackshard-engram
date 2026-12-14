@@ -88,6 +88,11 @@ async fn adopt_key(state: &AppState, vault: &Vault, key: String) -> AppResult<Ke
     }
     keys::store(state, vault, &key)?;
     drop_waiting_key(&profile);
+    let mut local = super::load(state, &profile);
+    if local.note == Some(super::Note::KeyRotated) {
+        local.note = None;
+        super::save(state, &profile, &local)?;
+    }
     Ok(KeyOutcome { key, waiting: false })
 }
 
@@ -102,7 +107,15 @@ fn key_for(state: &AppState, vault: &Vault, explicit: Option<&str>) -> AppResult
 pub async fn balance(state: &AppState, vault: &Vault, offset: u64) -> AppResult<Option<(Balance, LedgerPage)>> {
     let Some(key) = keys::load(state, vault)? else { return Ok(None) };
     let client = Client::new()?;
-    let balance: Balance = client.json::<(), _>(Method::GET, paths::BALANCE, &[(CREDIT_KEY_HEADER, &key)], None).await?;
+    let balance: Balance = match client.json::<(), _>(Method::GET, paths::BALANCE, &[(CREDIT_KEY_HEADER, &key)], None).await {
+        Err(Fail::Api(body)) if body.code == ErrorCode::CreditKeyRotated => {
+            let mut local = super::load(state, vault.profile_id());
+            local.note = Some(super::Note::KeyRotated);
+            super::save(state, vault.profile_id(), &local)?;
+            return Ok(None);
+        }
+        other => other?,
+    };
     let ledger: LedgerPage = client.json::<(), _>(Method::GET, &format!("{}?offset={offset}", paths::LEDGER), &[(CREDIT_KEY_HEADER, &key)], None).await?;
     Ok(Some((balance, ledger)))
 }
