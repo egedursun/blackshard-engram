@@ -253,6 +253,10 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
               {credits.balance.copies > 0 ? C.payingFor(credits.balance.copies, <CreditChip key="daily" micro={Math.ceil(daily)} tone="plain" />) : C.payingNone}
             </p>
           </div>
+        ) : state.error ? (
+          <p role="alert" className="text-[13px] leading-5 text-destructive">
+            {state.error}
+          </p>
         ) : (
           <Loader2 className="size-4 animate-spin text-muted-foreground" />
         )}
