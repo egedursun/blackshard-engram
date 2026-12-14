@@ -153,7 +153,8 @@ impl Client {
             None => Vec::new(),
         };
         let json = body.is_some();
-        Self::decode(&self.signed_raw(signer, method, path, bytes, json).await?)
+        let answer = self.signed_raw(signer, method, path, bytes, json).await?;
+        Self::decode(if answer.is_empty() { b"null" } else { &answer })
     }
 
     fn unsigned(&self, method: Method, path: &str) -> reqwest::RequestBuilder {

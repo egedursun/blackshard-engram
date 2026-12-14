@@ -58,6 +58,8 @@ pub struct Local {
     pub profile_pending: bool,
     #[serde(default)]
     pub specters_off: bool,
+    #[serde(default)]
+    pub profile_sent: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

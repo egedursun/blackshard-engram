@@ -68,6 +68,10 @@ fn prices_move_in_hundredths_and_the_access_list_takes_valid_distinct_other_peop
     let book = update(&conn, ME, "expert", Patch { everyone: Some(true), ..Default::default() }).unwrap();
     let expert = book.get("expert").unwrap();
     assert_eq!((expert.price_micro, expert.everyone, expert.people.len()), (250_000, true, 1), "each setting changes on its own");
+    let mode = |m: Mode| Patch { mode: Some(m), ..Default::default() };
+    assert_eq!(update(&conn, ME, "expert", mode(Mode::Hard)).unwrap().get("expert").unwrap().mode, Some(Mode::Hard), "a ready-made Specter's mode changes");
+    assert_eq!(load(&conn).unwrap().get("expert").unwrap().mode, Some(Mode::Hard), "and stays changed");
+    assert!(update(&conn, ME, "legacy", mode(Mode::Hard)).is_err(), "Legacy has no mode");
     let workspace = update(&conn, ME, "bond", Patch { workspace: Some(true), ..Default::default() });
     assert_eq!(workspace.is_ok(), workspace_supported());
     drop(conn);

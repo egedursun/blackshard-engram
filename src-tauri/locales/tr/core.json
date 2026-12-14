@@ -1171,6 +1171,8 @@
     "needs_sync": "Önce Collective sayfasında Cloud Sync'i başlat.",
     "needs_card": "Bu Specter'ın henüz bir kartı yok; Specter kartı yazılmadan Specter açılamaz.",
     "not_found": "Bu ID'ye ait, Collective'de adı bilinen bir profil bulunamadı.",
-    "unknown_record": "Bu kayıt Specter'larda gizlenemez."
+    "unknown_record": "Bu kayıt Specter'larda gizlenemez.",
+    "legacy_mode": "Legacy'de alan süzgeci olmadığı için modu yoktur.",
+    "not_connected": "Sohbet modeli bağlı değil: {provider} bağlantısı yok ya da oturum açılmamış. Sohbet ayarlarının Bağlantı sekmesinden bağla."
   }
 }

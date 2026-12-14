@@ -242,6 +242,7 @@ pub fn delete(conn: &Connection, id: &str) -> AppResult<Book> {
 #[derive(Deserialize, Default, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Patch {
+    pub mode: Option<Mode>,
     pub price_micro: Option<i64>,
     pub everyone: Option<bool>,
     pub people: Option<Vec<Person>>,
@@ -255,6 +256,12 @@ pub fn workspace_supported() -> bool {
 pub fn update(conn: &Connection, own_id: &str, id: &str, patch: Patch) -> AppResult<Book> {
     let mut book = load(conn)?;
     let specter = book.get_mut(id)?;
+    if let Some(mode) = patch.mode {
+        if specter.is_legacy() {
+            return Err(AppError::Validation(crate::t!("core.specters.legacy_mode")));
+        }
+        specter.mode = Some(mode);
+    }
     if let Some(price) = patch.price_micro {
         check_price(price)?;
         specter.price_micro = price;

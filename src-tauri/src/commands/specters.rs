@@ -120,7 +120,8 @@ pub async fn specters_delete(app: AppHandle, state: State<'_, AppState>, id: Str
 #[tauri::command]
 pub async fn specters_update(app: AppHandle, state: State<'_, AppState>, id: String, patch: Patch) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
-    change(&app, &state, tenant, false, move |conn, own| specters::update(conn, own, &id, patch)).await
+    let reindex = patch.mode.is_some();
+    change(&app, &state, tenant, reindex, move |conn, own| specters::update(conn, own, &id, patch)).await
 }
 
 #[tauri::command]
@@ -139,7 +140,7 @@ pub async fn specters_set_on(app: AppHandle, state: State<'_, AppState>, id: Str
         if !crate::tagging::ready(&state.models_dir) {
             return Err(AppError::Validation(crate::t!("core.engrave.tagging_missing")));
         }
-        if let Some(reason) = connection_problem(&state, &tenant).await {
+        if let Some(reason) = connection_problem(&tenant).await {
             return Err(AppError::Validation(reason));
         }
     }
@@ -156,13 +157,27 @@ pub async fn specters_set_on(app: AppHandle, state: State<'_, AppState>, id: Str
     .await
 }
 
-async fn connection_problem(state: &AppState, tenant: &Arc<UserData>) -> Option<String> {
+async fn connection_problem(tenant: &Arc<UserData>) -> Option<String> {
+    use crate::chat::{api, claude, codex, Provider};
     let data = Arc::clone(tenant);
-    let settings = match blocking(move || crate::chat::load_settings(&data)).await {
-        Ok(s) => s,
+    let (settings, connections) = match blocking(move || Ok((crate::chat::load_settings(&data)?, api::list_connections(&data)?))).await {
+        Ok(v) => v,
         Err(e) => return Some(e.to_string()),
     };
-    super::chat::helper_backend(state, tenant, &settings).await.err().map(|e| e.to_string())
+    let home = crate::chat::engine::Home::of(tenant);
+    let (name, ready) = match settings.provider {
+        Provider::Claude => {
+            let status = claude::status(&home).await;
+            ("Claude", status.installed && status.logged_in)
+        }
+        Provider::Codex => {
+            let status = codex::status(&home).await;
+            ("Codex", status.installed && status.logged_in)
+        }
+        Provider::Api if settings.api_model.is_empty() => return Some(crate::t!("core.commands.chat.api_model_first")),
+        Provider::Api => ("API", !connections.is_empty()),
+    };
+    (!ready).then(|| crate::t!("core.specters.not_connected", provider = name))
 }
 
 #[derive(Serialize)]
@@ -224,7 +239,7 @@ pub async fn specters_readiness(state: State<'_, AppState>, id: String) -> AppRe
     let tenant = state.active_data()?;
     let started = collective::load(&state, &tenant.profile_id).started;
     let tagging = crate::tagging::ready(&state.models_dir);
-    let connection = connection_problem(&state, &tenant).await;
+    let connection = connection_problem(&tenant).await;
     let data = Arc::clone(&tenant);
     let (engraved, card) = blocking(move || {
         let conn = data.conn()?;

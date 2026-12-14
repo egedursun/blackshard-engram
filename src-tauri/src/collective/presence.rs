@@ -33,11 +33,12 @@ pub(super) async fn send_pending(client: &Client, signer: &Signer<'_>, state: &A
         now.specters_pending = false;
         super::save(state, &data.profile_id, &now)?;
     }
-    if local.profile_pending {
+    if local.profile_pending || !local.profile_sent {
         let card = card(state, data)?;
         client.signed::<_, serde_json::Value>(signer, Method::PUT, &paths::profile(&data.profile_id), Some(&card)).await?;
         let mut now = super::load(state, &data.profile_id);
         now.profile_pending = false;
+        now.profile_sent = true;
         super::save(state, &data.profile_id, &now)?;
     }
     Ok(())

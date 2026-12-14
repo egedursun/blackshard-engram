@@ -1171,6 +1171,8 @@
     "needs_sync": "Start Cloud Sync on the Collective page first.",
     "needs_card": "This Specter has no card yet; it can't be turned on until its card is written.",
     "not_found": "No profile on Collective with a known name has this ID.",
-    "unknown_record": "This record can't be hidden from Specters."
+    "unknown_record": "This record can't be hidden from Specters.",
+    "legacy_mode": "Legacy has no field filter, so it has no mode.",
+    "not_connected": "The chat model isn't connected: {provider} isn't set up or signed in. Connect it in the Connection tab of the chat settings."
   }
 }

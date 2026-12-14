@@ -173,6 +173,12 @@ async fn a_deleted_lineage_stays_off_collective_until_its_ancestor_returns() {
     let child = download(&state, &parent.id, password).await;
     let child_data = enter(&state, &child.id, password, 3);
     start(&state, &child_data, &key, password).await;
+    let sent = super::load(&state, &parent.id);
+    assert!(sent.profile_sent && !sent.profile_pending && !sent.specters_pending, "a sync delivers the Specter settings and the profile card, whose answers are empty");
+    let signing = super::sync::signing_key(&state, &child_data.vault).unwrap();
+    let signer = super::client::Signer { id: &child.id, key: &signing };
+    let found: collective_protocol::api::PublicProfile = super::client::Client::new().unwrap().signed::<(), _>(&signer, reqwest::Method::GET, &collective_protocol::api::paths::public_profile(&parent.id), None).await.unwrap();
+    assert_eq!(found.name, "Ata Profil", "another copy finds the profile by its ID");
     drop(child_data);
     let grandchild = download(&state, &child.id, password).await;
     let grandchild_data = enter(&state, &grandchild.id, password, 4);

@@ -233,6 +233,7 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
     let client = Client::new()?;
     send_held_password(&client, &signer, state, &data.vault).await?;
     super::presence::send_pending(&client, &signer, state, &data).await?;
+    local = super::load(state, &profile);
     let remote: CopyState = match client.signed::<(), _>(&signer, Method::GET, &paths::state(&profile), None).await {
         Err(Fail::Api(body)) if body.code == ErrorCode::UnknownId => {
             reset(state, &data, Note::RemoteDeleted)?;
