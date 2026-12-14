@@ -104,10 +104,20 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
     }
   }
 
-  async function verify(e: FormEvent) {
+  async function check(value: string) {
+    if (value.length !== 6) return document.getElementById("collective-code")?.focus();
+    await action.run(async () => setCreated(await api.collectiveCreditKeyVerify(value)));
+  }
+
+  function verify(e: FormEvent) {
     e.preventDefault();
-    if (code.trim().length !== 6) return document.getElementById("collective-code")?.focus();
-    await action.run(async () => setCreated(await api.collectiveCreditKeyVerify(code)));
+    void check(code);
+  }
+
+  function typeCode(raw: string) {
+    const next = raw.replace(/\D/g, "").slice(0, 6);
+    setCode(next);
+    if (next.length === 6 && next !== code && !action.busy) void check(next);
   }
 
   function back() {
@@ -203,7 +213,7 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
           </div>
           <Label htmlFor="collective-code">{K.code}</Label>
           <div className="flex gap-2 max-sm:flex-col">
-            <Input id="collective-code" autoFocus inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder={K.codePlaceholder} autoComplete="one-time-code" className="font-mono tracking-[0.3em]" disabled={action.busy} />
+            <Input id="collective-code" autoFocus inputMode="numeric" value={code} onChange={(e) => typeCode(e.target.value)} placeholder={K.codePlaceholder} autoComplete="one-time-code" className="font-mono tracking-[0.3em]" disabled={action.busy} />
             <Button type="submit" disabled={action.busy} className="h-10 shrink-0">
               {action.busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {K.verify}
             </Button>
