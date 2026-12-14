@@ -8,6 +8,7 @@ use crate::engrave::schema;
 use crate::error::{AppError, AppResult};
 
 pub const SETTING: &str = "specters";
+pub const HIDDEN: &str = "specters.hidden";
 pub const MAX_CUSTOM: usize = 16;
 pub const PRICE_STEP_MICRO: i64 = MICRO_PER_CREDIT / 100;
 pub const PRESETS: [Kind; 4] = [Kind::Legacy, Kind::Bond, Kind::Expert, Kind::Probe];
@@ -310,6 +311,34 @@ pub fn turn_all_off(conn: &Connection) -> AppResult<bool> {
     }
     save(conn, &book)?;
     Ok(any)
+}
+
+const SESSION: &str = "specters.session.";
+
+pub fn session_selection(conn: &Connection, session: &str) -> AppResult<Option<Vec<String>>> {
+    let raw = crate::db::get_setting(conn, &format!("{SESSION}{session}"))?;
+    let list: Vec<String> = crate::lenient::over(Vec::new(), raw.as_deref(), |_| true);
+    Ok((!list.is_empty()).then_some(list))
+}
+
+pub fn hidden(conn: &Connection) -> AppResult<std::collections::HashSet<String>> {
+    let raw = crate::db::get_setting(conn, HIDDEN)?;
+    Ok(crate::lenient::over(Vec::<String>::new(), raw.as_deref(), |_| true).into_iter().collect())
+}
+
+pub fn set_hidden(conn: &Connection, record_key: &str, hide: bool) -> AppResult<()> {
+    let valid = record_key.split_once(':').is_some_and(|(kind, id)| ["answer", "memory", "writing", "experience", "anecdote", "person", "photo", "media"].contains(&kind) && !id.is_empty());
+    if !valid {
+        return Err(AppError::Validation(crate::t!("core.specters.unknown_record")));
+    }
+    let mut set = hidden(conn)?;
+    let changed = if hide { set.insert(record_key.to_string()) } else { set.remove(record_key) };
+    if changed {
+        let mut list: Vec<String> = set.into_iter().collect();
+        list.sort();
+        crate::db::set_setting(conn, HIDDEN, &serde_json::to_string(&list).map_err(|e| AppError::Internal(e.to_string()))?)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

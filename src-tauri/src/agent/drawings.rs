@@ -77,10 +77,7 @@ pub fn file_path(data: &UserData, drawing: &Drawing) -> PathBuf {
 }
 
 pub fn sees(viewer: &Viewer, drawing: &Drawing) -> bool {
-    match drawing.speaker.as_deref() {
-        None => true,
-        Some(owner) => viewer.key().as_deref() == Some(speaker_key(owner).as_str()),
-    }
+    viewer.sees_speaker(drawing.speaker.as_deref())
 }
 
 pub struct NewDrawing<'a> {
@@ -397,10 +394,7 @@ pub struct DrawingQuery<'a> {
 }
 
 fn visibility(viewer: &Viewer) -> Value {
-    match viewer.key() {
-        Some(key) => json!({ "bool": { "should": [{ "bool": { "must_not": { "exists": { "field": "speaker" } } } }, { "term": { "speaker": key } }], "minimum_should_match": 1 } }),
-        None => json!({ "bool": { "must_not": { "exists": { "field": "speaker" } } } }),
-    }
+    viewer.index_filter()
 }
 
 pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &DrawingQuery<'_>) -> AppResult<(Vec<DrawingHit>, Value)> {
@@ -461,7 +455,7 @@ mod tests {
         let (deniz, open) = ("a".repeat(32), "b".repeat(32));
         add(&deniz, Some("Deniz"));
         add(&open, None);
-        let ali = Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true , works: false };
+        let ali = Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true , works: false, specters: None };
         assert!(get(&conn, &ali, &deniz).unwrap().is_none(), "Ali must not see what was drawn for Deniz");
         assert!(get(&conn, &ali, &open).unwrap().is_some());
         assert_eq!(claim(&conn, &[deniz.clone(), open.clone()], "Ali").unwrap(), 1, "only the unowned drawing is claimed");

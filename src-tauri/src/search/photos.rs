@@ -252,8 +252,9 @@ pub fn is_people_photo(owner_kind: &str) -> bool {
     matches!(owner_kind, "person" | "anecdote")
 }
 
-fn photo_doc(photo: &db::PhotoRow, ai: Option<&db::PhotoAi>, owner_span: Option<(&str, &str)>, lang: Lang) -> (Value, String) {
+fn photo_doc(photo: &db::PhotoRow, ai: Option<&db::PhotoAi>, owner_span: Option<(&str, &str)>, lang: Lang, concealed: bool) -> (Value, String) {
     let mut doc = serde_json::Map::new();
+    tags::mark_hidden(&mut doc, concealed);
     doc.insert("photo_id".into(), json!(photo.id));
     doc.insert("owner_kind".into(), json!(photo.owner_kind));
     if photo.owner_kind != "standalone" {
@@ -320,6 +321,8 @@ pub async fn sync(client: &Client, data: &UserData, tagger: Option<&Arc<Tagger>>
     let lang = crate::i18n::current();
     let target = ensure_index(client, data, lang).await?;
     client.put_meta(&target, meta(lang)).await?;
+    tags::ensure_fields(client, &target).await?;
+    let hidden = crate::specters::hidden(&*data.conn()?)?;
     let records = match tagger {
         Some(_) => tags::record_tags(client, &tags::record_indices(&data.profile_id)).await?,
         None => HashMap::new(),
@@ -357,7 +360,8 @@ pub async fn sync(client: &Client, data: &UserData, tagger: Option<&Arc<Tagger>>
         }
         let key = format!("photo:{}", photo.id);
         let owner_span = owner_days.get(&format!("{}:{}", photo.owner_kind, photo.owner_key)).map(|(from, to)| (from.as_str(), to.as_str()));
-        let (mut doc, plain) = photo_doc(photo, row, owner_span, lang);
+        let concealed = hidden.contains(&key) || (photo.owner_kind != "standalone" && hidden.contains(&format!("{}:{}", photo.owner_kind, photo.owner_key)));
+        let (mut doc, plain) = photo_doc(photo, row, owner_span, lang, concealed);
         let mut hash = tags::mixed(&plain, tagger.map(|t| &**t));
         if state.get(&key).map(|s| s.content_hash == hash).unwrap_or(false) {
             continue;

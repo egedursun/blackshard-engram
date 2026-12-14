@@ -51,14 +51,25 @@ pub struct Record {
     pub hash: String,
 }
 
-fn finish(lang: Lang, kind: &'static str, id: String, meta: Map<String, Value>, content: String) -> Record {
+fn digest(lang: Lang, meta: &Map<String, Value>, content: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(SCHEMA_VERSION.to_le_bytes());
     hasher.update(lang.code().as_bytes());
-    hasher.update(serde_json::to_vec(&meta).unwrap_or_default());
+    hasher.update(serde_json::to_vec(meta).unwrap_or_default());
     hasher.update([0u8]);
     hasher.update(content.as_bytes());
-    Record { key: format!("{kind}:{id}"), kind, id, meta, content, hash: hex::encode(hasher.finalize()) }
+    hex::encode(hasher.finalize())
+}
+
+fn finish(lang: Lang, kind: &'static str, id: String, meta: Map<String, Value>, content: String) -> Record {
+    let hash = digest(lang, &meta, &content);
+    Record { key: format!("{kind}:{id}"), kind, id, meta, content, hash }
+}
+
+impl Record {
+    fn rehash(&mut self, lang: Lang) {
+        self.hash = digest(lang, &self.meta, &self.content);
+    }
 }
 
 fn origin(transcribed_at: Option<i64>, edited: bool) -> &'static str {
@@ -86,8 +97,20 @@ fn insert_event(meta: &mut Map<String, Value>, from: &str, to: &str, precision: 
 
 pub fn collect(data: &UserData, lang: Lang) -> AppResult<Vec<Record>> {
     let conn = data.conn()?;
+    let hidden = crate::specters::hidden(&conn)?;
+    let mut out = collect_from(&conn, lang)?;
+    for record in out.iter_mut() {
+        if hidden.contains(&record.key) {
+            record.meta.insert(tags::HIDDEN.into(), json!(true));
+            record.rehash(lang);
+        }
+    }
+    Ok(out)
+}
+
+fn collect_from(conn: &rusqlite::Connection, lang: Lang) -> AppResult<Vec<Record>> {
     let mut out = Vec::new();
-    for row in db::list_answers(&conn)? {
+    for row in db::list_answers(conn)? {
         let text = row.edited_text.as_deref().or(row.raw_text.as_deref()).unwrap_or("").trim().to_string();
         if text.is_empty() {
             continue;
@@ -103,7 +126,7 @@ pub fn collect(data: &UserData, lang: Lang) -> AppResult<Vec<Record>> {
         meta.insert("updated_at".into(), json!(row.updated_at));
         out.push(finish(lang, "answer", row.question_id.clone(), meta, text));
     }
-    for row in crate::memory::list_entries(&conn, crate::memory::Book::Memories)? {
+    for row in crate::memory::list_entries(conn, crate::memory::Book::Memories)? {
         let text = row.edited_text.as_deref().or(row.raw_text.as_deref()).unwrap_or("").trim().to_string();
         if text.is_empty() {
             continue;
@@ -114,7 +137,7 @@ pub fn collect(data: &UserData, lang: Lang) -> AppResult<Vec<Record>> {
         meta.insert("updated_at".into(), json!(row.updated_at));
         out.push(finish(lang, "memory", row.id.clone(), meta, text));
     }
-    for row in crate::writing::list(&conn)? {
+    for row in crate::writing::list(conn)? {
         let text = row.body.trim().to_string();
         if text.is_empty() {
             continue;
@@ -137,7 +160,7 @@ pub fn collect(data: &UserData, lang: Lang) -> AppResult<Vec<Record>> {
         meta.insert("updated_at".into(), json!(row.updated_at));
         out.push(finish(lang, "writing", row.id.clone(), meta, text));
     }
-    for row in crate::experience::store::rendered(&conn)? {
+    for row in crate::experience::store::rendered(conn)? {
         if row.text.trim().is_empty() {
             continue;
         }
@@ -317,6 +340,10 @@ impl Client {
         self.ok(reqwest::Method::PUT, &format!("/{index}"), Some(body)).await.map(|_| ())
     }
 
+    pub async fn put_mapping(&self, index: &str, mapping: Value) -> AppResult<()> {
+        self.ok(reqwest::Method::PUT, &format!("/{index}/_mapping"), Some(mapping)).await.map(|_| ())
+    }
+
     pub async fn put_meta(&self, index: &str, meta: Value) -> AppResult<()> {
         self.ok(reqwest::Method::PUT, &format!("/{index}/_mapping"), Some(json!({ "_meta": meta }))).await.map(|_| ())
     }
@@ -413,6 +440,7 @@ pub async fn sync(client: &Client, data: &Arc<UserData>, tagger: Option<&Arc<Tag
     let lang = crate::i18n::current();
     let index = ensure_index(client, data, lang).await?;
     client.put_meta(&index, schema::text_meta(lang)).await?;
+    tags::ensure_fields(client, &index).await?;
     let source = Arc::clone(data);
     let (records, state) = tokio::task::spawn_blocking(move || -> AppResult<_> {
         let records = collect(&source, lang)?;

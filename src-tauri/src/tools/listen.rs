@@ -58,6 +58,9 @@ pub async fn call(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
     if !path.is_file() {
         return fail(format!("There is no file at {}.", path.display()));
     }
+    if !specter_may_hear(ctx, app, &path).await {
+        return fail(format!("There is no file at {}.", path.display()));
+    }
     let kept = archived(ctx.data, &path);
     if let Some(record) = kept.as_ref().filter(|r| r.heard.as_deref() == Some("ready")) {
         return CallToolResult::success(vec![Content::text(with_notice(&record.content))]);
@@ -72,6 +75,22 @@ pub async fn call(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
             CallToolResult::success(vec![Content::text(with_notice(&text))])
         }
         Err(e) => fail(e.to_string()),
+    }
+}
+
+async fn specter_may_hear<R: Runtime>(ctx: &Ctx<'_>, app: &AppHandle<R>, path: &Path) -> bool {
+    let looked = {
+        let Ok(conn) = ctx.data.conn() else { return false };
+        let Ok(viewer) = ctx.caller.viewer(&conn) else { return false };
+        let owner = crate::perception::store::owner_of(ctx.data, &conn, path).ok().flatten();
+        (viewer, owner)
+    };
+    let (viewer, owner) = looked;
+    let Some(selection) = viewer.specters.clone() else { return true };
+    match owner {
+        Some(o) if o.scope == crate::perception::store::Scope::Agent => viewer.sees_speaker(o.speaker.as_deref()),
+        Some(o) => app.state::<AppState>().search.visible_to(&ctx.data.profile_id, &selection, crate::search::scopes::Item::Media(&o.id)).await.unwrap_or(false),
+        None => false,
     }
 }
 

@@ -364,10 +364,7 @@ pub struct Query<'a> {
 
 fn filters(viewer: &Viewer, q: &Query<'_>) -> Vec<Value> {
     let mut out = vec![json!({ "terms": { "kind": q.kinds.iter().map(|k| k.as_str()).collect::<Vec<_>>() } })];
-    let visible = match viewer.key() {
-        Some(key) => json!({ "bool": { "should": [{ "bool": { "must_not": { "exists": { "field": "speaker" } } } }, { "term": { "speaker": key } }], "minimum_should_match": 1 } }),
-        None => json!({ "bool": { "must_not": { "exists": { "field": "speaker" } } } }),
-    };
+    let visible = viewer.index_filter();
     out.push(visible);
     if q.from.is_some() || q.to.is_some() {
         let mut range = serde_json::Map::new();

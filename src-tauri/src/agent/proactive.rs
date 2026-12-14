@@ -581,7 +581,7 @@ mod tests {
         write(None, "Herkese açık", "proactive", 20);
         write(Some("Ali"), "Ali'ye", "proactive", 30);
         write(Some("Ali"), "Normal cevap", "trigger", 40);
-        let ali = super::super::Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true , works: false };
+        let ali = super::super::Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true , works: false, specters: None };
         let seen: Vec<String> = sent(&conn, &ali, None, None, 10).unwrap().into_iter().map(|m| m.text).collect();
         assert_eq!(seen, vec!["Ali'ye".to_string(), "Herkese açık".to_string()], "newest first, never another person's, never ordinary replies");
         assert_eq!(sent(&conn, &ali, Some(25), None, 10).unwrap().len(), 1, "the date range is applied");

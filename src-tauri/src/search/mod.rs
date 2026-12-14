@@ -282,7 +282,6 @@ impl Service {
         self.0.status.lock().map(|s| s.clone()).unwrap_or_default()
     }
 
-    #[cfg(test)]
     pub fn base_url(&self) -> Option<String> {
         self.0.node.lock().ok()?.as_ref().map(|n| n.base_url())
     }
@@ -732,3 +731,6 @@ impl Service {
 #[cfg(test)]
 mod lifecycle_tests;
 
+
+#[cfg(test)]
+mod specter_tests;

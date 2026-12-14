@@ -605,7 +605,9 @@ impl Hub {
     }
 
     pub fn catalog_for(&self, data: &Arc<UserData>, caller: &Caller) -> Vec<Exposed> {
-        self.catalog(data).into_iter().filter(|e| Self::allowed_for(caller, e)).collect()
+        let selection = data.conn().ok().and_then(|c| caller.viewer(&c).ok()).and_then(|v| v.specters);
+        let dna_closed = selection.is_some_and(|s| !s.iter().any(|id| id == "legacy"));
+        self.catalog(data).into_iter().filter(|e| Self::allowed_for(caller, e) && !(dna_closed && matches!(e.owner, Owner::Dna))).collect()
     }
 
     pub async fn call(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {

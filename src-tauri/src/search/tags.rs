@@ -10,6 +10,19 @@ use crate::tagging::{self, Examples, Tagger};
 
 pub const TAGS: &str = "tags";
 pub const VECTOR: &str = "tag_vector";
+pub const HIDDEN: &str = "hidden";
+
+pub async fn ensure_fields(client: &Client, index: &str) -> AppResult<()> {
+    client.put_mapping(index, json!({ "properties": { HIDDEN: { "type": "boolean" } } })).await
+}
+
+pub fn mark_hidden(doc: &mut Map<String, Value>, hidden: bool) {
+    if hidden {
+        doc.insert(HIDDEN.into(), json!(true));
+    } else {
+        doc.remove(HIDDEN);
+    }
+}
 const PAGE: usize = 500;
 
 pub fn with_mappings(mut body: Value) -> Value {
@@ -17,6 +30,7 @@ pub fn with_mappings(mut body: Value) -> Value {
         mappings.insert("_source".into(), json!({ "excludes": [VECTOR] }));
         if let Some(properties) = mappings.get_mut("properties").and_then(Value::as_object_mut) {
             properties.insert(TAGS.into(), json!({ "type": "short" }));
+            properties.insert(HIDDEN.into(), json!({ "type": "boolean" }));
             properties.insert(VECTOR.into(), json!({ "type": "binary", "store": true }));
         }
     }

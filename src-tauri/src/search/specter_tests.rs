@@ -1,0 +1,136 @@
+use super::*;
+use serde_json::{json, Value};
+
+fn ids(value: &Value) -> Vec<String> {
+    let mut out: Vec<String> = value.pointer("/hits/hits").and_then(Value::as_array).into_iter().flatten().filter_map(|h| h.get("_id").and_then(Value::as_str).map(str::to_string)).collect();
+    out.sort();
+    out
+}
+
+async fn post(client: &reqwest::Client, base: &str, creds: &secure::Credentials, path: &str, body: String, ndjson: bool) -> Value {
+    let res = client
+        .post(format!("{base}{path}"))
+        .basic_auth(&creds.user, Some(&creds.password))
+        .header("content-type", if ndjson { "application/x-ndjson" } else { "application/json" })
+        .body(body)
+        .send()
+        .await
+        .unwrap();
+    res.json().await.unwrap()
+}
+
+#[test]
+#[ignore]
+fn specter_roles_show_each_specter_only_what_it_may_see() {
+    let vars = ["BS_ENGINE_DIR", "BS_RESOURCES"];
+    let Some(env): Option<Vec<String>> = vars.iter().map(|v| std::env::var(v).ok()).collect() else { return };
+    let root = std::env::temp_dir().join(format!("bs-specter-roles-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let state = root.join("search");
+    let paths = Paths { models: root.join("models"), engine: env[0].clone().into(), resources: env[1].clone().into(), data: state.join("data"), logs: state.join("logs"), tmp: state.join("tmp"), state };
+    let profile = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let svc = Service::default();
+        svc.configure(paths.clone(), crate::vision::Layout { root: root.join("vision") }, Arc::new(|| Some(Vec::new())));
+        let deadline = Instant::now() + Duration::from_secs(180);
+        while svc.status().phase != Phase::Ready {
+            assert!(Instant::now() < deadline, "the engine did not start");
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        let admin = svc.client().unwrap();
+        let base = svc.base_url().unwrap();
+        let text = format!("bs-text-{profile}-v4-tr");
+        let people = format!("bs-people-{profile}-v3-tr");
+        admin.create_raw(&text, schema::text_index_body(crate::i18n::Lang::Tr)).await.unwrap();
+        admin.create_raw(&people, json!({ "mappings": { "dynamic": "strict", "properties": { "kind": { "type": "keyword" }, "name": { "type": "keyword" }, "phones": { "type": "keyword" }, "emails": { "type": "keyword" }, "addresses": { "type": "text" }, "tags": { "type": "short" }, "hidden": { "type": "boolean" } } } })).await.unwrap();
+        let docs = [
+            ("name", json!({ "kind": "memory", "content": "adım", "tags": [1] })),
+            ("health", json!({ "kind": "memory", "content": "sağlık", "tags": [38] })),
+            ("both", json!({ "kind": "memory", "content": "ikisi", "tags": [1, 38] })),
+            ("untagged", json!({ "kind": "memory", "content": "etiketsiz" })),
+            ("hidden", json!({ "kind": "memory", "content": "gizli", "tags": [1], "hidden": true })),
+        ];
+        let mut lines = String::new();
+        for (id, doc) in &docs {
+            lines.push_str(&format!("{}\n{}\n", json!({ "index": { "_index": text, "_id": id } }), doc));
+        }
+        lines.push_str(&format!("{}\n{}\n", json!({ "index": { "_index": people, "_id": "cem" } }), json!({ "kind": "person", "name": "Cem", "phones": ["0555"], "emails": ["cem@example.com"], "addresses": ["İzmir"], "tags": [1] })));
+        assert!(admin.bulk_checked(&lines).await.unwrap().is_empty());
+        admin.refresh(&text).await.unwrap();
+        admin.refresh(&people).await.unwrap();
+
+        let mut book = crate::specters::Book::default();
+        let preset = |id: &str, kind: crate::specters::Kind| crate::specters::Specter {
+            id: id.into(),
+            kind,
+            name: None,
+            fields: Vec::new(),
+            mode: (kind != crate::specters::Kind::Legacy).then_some(crate::specters::Mode::Soft),
+            on: false,
+            price_micro: 0,
+            everyone: false,
+            people: Vec::new(),
+            workspace: false,
+            created_at: 0,
+        };
+        book.specters.push(preset("legacy", crate::specters::Kind::Legacy));
+        book.specters.push(preset("expert", crate::specters::Kind::Expert));
+        book.specters.push(crate::specters::Specter { id: "b".repeat(32), kind: crate::specters::Kind::Custom, name: Some("Ad".into()), fields: vec![1], mode: Some(crate::specters::Mode::Hard), ..preset("x", crate::specters::Kind::Custom) });
+        book.specters.push(crate::specters::Specter { id: "c".repeat(32), kind: crate::specters::Kind::Custom, name: Some("Sağlık".into()), fields: vec![38], mode: Some(crate::specters::Mode::Soft), ..preset("x", crate::specters::Kind::Custom) });
+        scopes::grant_specters(&admin, profile, &book).await.unwrap();
+
+        let http = reqwest::Client::new();
+        let search = |creds: secure::Credentials| {
+            let http = http.clone();
+            let base = base.clone();
+            let text = text.clone();
+            async move { ids(&post(&http, &base, &creds, &format!("/{text}/_search"), json!({ "size": 50, "query": { "match_all": {} } }).to_string(), false).await) }
+        };
+        let user = |list: Vec<String>| {
+            let admin = admin.clone();
+            async move { scopes::specter_user(&admin, profile, &list).await.unwrap() }
+        };
+        let legacy = user(vec!["legacy".into()]).await;
+        let expert = user(vec!["expert".into()]).await;
+        let hard = user(vec!["b".repeat(32)]).await;
+        let soft_health = user(vec!["c".repeat(32)]).await;
+        let both = user(vec!["b".repeat(32), "c".repeat(32)]).await;
+
+        assert_eq!(search(legacy.clone()).await, ["both", "health", "hidden", "name", "untagged"], "Legacy sees everything, untagged and hidden included");
+        assert_eq!(search(expert.clone()).await, ["both", "name"], "Soft: any open field is enough; untagged and hidden never show");
+        assert_eq!(search(hard.clone()).await, ["name"], "Hard: a chunk with a closed field stays out");
+        assert_eq!(search(soft_health.clone()).await, ["both", "health"]);
+        assert_eq!(search(both.clone()).await, ["both", "health", "name"], "several Specters together see the union");
+
+        let ms = post(&http, &base, &expert, "/_msearch", format!("{}\n{}\n", json!({ "index": text }), json!({ "query": { "match_all": {} } })), true).await;
+        assert_eq!(ids(&ms["responses"][0]), ["both", "name"], "msearch is filtered too");
+        let first = post(&http, &base, &expert, &format!("/{text}/_search?scroll=1m"), json!({ "size": 1, "query": { "match_all": {} } }).to_string(), false).await;
+        let mut seen = ids(&first);
+        let mut cursor = first["_scroll_id"].as_str().unwrap().to_string();
+        loop {
+            let next = post(&http, &base, &expert, "/_search/scroll", json!({ "scroll": "1m", "scroll_id": cursor }).to_string(), false).await;
+            let page = ids(&next);
+            if page.is_empty() {
+                break;
+            }
+            seen.extend(page);
+            cursor = next["_scroll_id"].as_str().unwrap().to_string();
+        }
+        seen.sort();
+        assert_eq!(seen, ["both", "name"], "scrolling never reaches hidden chunks");
+        let agg = post(&http, &base, &expert, &format!("/{text}/_search"), json!({ "size": 0, "aggs": { "t": { "terms": { "field": "tags" } } }, "track_total_hits": true }).to_string(), false).await;
+        assert_eq!(agg["hits"]["total"]["value"], 2, "aggregations count only what the Specter sees");
+        let buckets: Vec<(u64, u64)> = agg["aggregations"]["t"]["buckets"].as_array().unwrap().iter().map(|b| (b["key"].as_u64().unwrap(), b["doc_count"].as_u64().unwrap())).collect();
+        assert_eq!(buckets, [(1, 2), (38, 1)]);
+
+        for creds in [legacy, expert] {
+            let person = post(&http, &base, &creds, &format!("/{people}/_search"), json!({ "query": { "match_all": {} } }).to_string(), false).await;
+            let source = &person["hits"]["hits"][0]["_source"];
+            assert_eq!(source["name"], "Cem");
+            assert!(source.get("phones").is_none() && source.get("emails").is_none() && source.get("addresses").is_none(), "contact details are hidden from every Specter, Legacy included: {source}");
+        }
+        svc.shutdown();
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

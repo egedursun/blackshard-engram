@@ -1170,6 +1170,7 @@
     "workspace_unsupported": "Windows has no built-in sandbox, so the workspace can't be turned on on this computer.",
     "needs_sync": "Start Cloud Sync on the Collective page first.",
     "needs_card": "This Specter has no card yet; it can't be turned on until its card is written.",
-    "not_found": "No profile on Collective with a known name has this ID."
+    "not_found": "No profile on Collective with a known name has this ID.",
+    "unknown_record": "This record can't be hidden from Specters."
   }
 }

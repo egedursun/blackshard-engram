@@ -178,7 +178,7 @@ pub async fn file(State(ctx): State<Ctx>, Path(name): Path<String>, Query(signed
         None => match authorize(&ctx, &headers, 0).await {
             Ok((data, key)) => {
                 let speaker = data.conn().ok().and_then(|c| super::store::key_speaker(&c, &key).ok().flatten());
-                let viewer = crate::agent::Viewer { session: None, speaker, present: false, replies: true, works: false };
+                let viewer = crate::agent::Viewer { session: None, speaker, present: false, replies: true, works: false, specters: None };
                 let visible = data.conn().ok().is_some_and(|c| match &target {
                     Served::Drawing(_) => crate::agent::drawings::get(&c, &viewer, &id).ok().flatten().is_some(),
                     Served::Song(_) => crate::agent::songs::get(&c, &viewer, &id).ok().flatten().is_some(),

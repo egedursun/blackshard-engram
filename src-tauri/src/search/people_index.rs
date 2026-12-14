@@ -247,6 +247,10 @@ pub fn collect(data: &UserData) -> AppResult<Vec<Item>> {
     let mut items: Vec<Item> = people::list(&conn)?.iter().map(|p| person_item(p, &photos)).collect();
     let tellers = people::tellers(&conn)?;
     items.extend(memory::list_entries(&conn, Book::Anecdotes)?.iter().filter_map(|row| anecdote_item(row, tellers.get(&row.id), &photos)));
+    let hidden = crate::specters::hidden(&conn)?;
+    for item in items.iter_mut() {
+        tags::mark_hidden(&mut item.fields, hidden.contains(&item.key));
+    }
     Ok(items)
 }
 
@@ -335,6 +339,7 @@ pub async fn sync(client: &Client, data: &UserData, tagger: Option<&Arc<Tagger>>
     let lang = crate::i18n::current();
     let target = ensure_index(client, data, lang).await?;
     client.put_meta(&target, meta(lang)).await?;
+    tags::ensure_fields(client, &target).await?;
     let (items, state) = {
         let items = collect(data)?;
         let state = db::load_index_state(&*data.conn()?, IndexState::People)?;

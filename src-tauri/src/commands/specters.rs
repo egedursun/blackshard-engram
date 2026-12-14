@@ -80,6 +80,7 @@ async fn change(app: &AppHandle, state: &AppState, tenant: Arc<UserData>, reinde
         view(&conn, book)
     })
     .await?;
+    state.search.specters_changed(&tenant.profile_id);
     let _ = collective::presence::push(state, &tenant, true, false).await;
     if reindex {
         collective::request(app, &tenant.profile_id);
@@ -181,4 +182,31 @@ pub async fn specters_lookup(state: State<'_, AppState>, id: String) -> AppResul
     };
     let photo = found.photo.and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok()).map(|b| format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(b)));
     Ok(ProfileLookup { id: found.id, name: found.name, photo })
+}
+
+#[tauri::command]
+pub async fn specters_hidden(state: State<'_, AppState>) -> AppResult<Vec<String>> {
+    let tenant = state.active_data()?;
+    blocking(move || {
+        let mut list: Vec<String> = specters::hidden(&*tenant.conn()?)?.into_iter().collect();
+        list.sort();
+        Ok(list)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn specters_set_hidden(state: State<'_, AppState>, record_key: String, hidden: bool) -> AppResult<Vec<String>> {
+    let tenant = state.active_data()?;
+    let data = Arc::clone(&tenant);
+    let list = blocking(move || {
+        let conn = data.conn()?;
+        specters::set_hidden(&conn, &record_key, hidden)?;
+        let mut list: Vec<String> = specters::hidden(&conn)?.into_iter().collect();
+        list.sort();
+        Ok(list)
+    })
+    .await?;
+    state.search.poke();
+    Ok(list)
 }

@@ -1170,6 +1170,7 @@
     "workspace_unsupported": "Windows'un hazır bir sandbox'ı olmadığı için çalışma alanı bu bilgisayarda açılamaz.",
     "needs_sync": "Önce Collective sayfasında Cloud Sync'i başlat.",
     "needs_card": "Bu Specter'ın henüz bir kartı yok; Specter kartı yazılmadan Specter açılamaz.",
-    "not_found": "Bu ID'ye ait, Collective'de adı bilinen bir profil bulunamadı."
+    "not_found": "Bu ID'ye ait, Collective'de adı bilinen bir profil bulunamadı.",
+    "unknown_record": "Bu kayıt Specter'larda gizlenemez."
   }
 }

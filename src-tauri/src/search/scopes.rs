@@ -89,6 +89,10 @@ impl photo_mcp::PhotoBackend for ScopeBackend {
     }
 }
 
+pub enum Item<'a> {
+    Media(&'a str),
+}
+
 pub fn user(profile_id: &str) -> String {
     format!("bs-{profile_id}")
 }
@@ -112,6 +116,83 @@ fn is_profile_user(name: &str) -> bool {
     name.strip_prefix("bs-").is_some_and(crate::profiles::is_valid_id)
 }
 
+pub const HIDDEN_FIELDS: [&str; 3] = ["~phones", "~emails", "~addresses"];
+
+pub fn specter_role_name(profile_id: &str, specter_id: &str) -> String {
+    format!("bs-{profile_id}-{specter_id}")
+}
+
+fn profile_of_specter_role(name: &str) -> Option<&str> {
+    let rest = name.strip_prefix("bs-")?;
+    let (profile, specter) = rest.split_once('-')?;
+    (crate::profiles::is_valid_id(profile) && !specter.is_empty()).then_some(profile)
+}
+
+pub fn specter_filter(specter: &crate::specters::Specter) -> Option<Value> {
+    if specter.is_legacy() {
+        return None;
+    }
+    let chosen: Vec<u16> = specter.fields();
+    let mut query = json!({ "bool": { "filter": [{ "terms": { "tags": chosen } }], "must_not": [{ "term": { "hidden": true } }] } });
+    if specter.mode == Some(crate::specters::Mode::Hard) {
+        let all: Vec<u16> = crate::specters::Specter { kind: crate::specters::Kind::Legacy, ..specter.clone() }.fields();
+        let others: Vec<u16> = all.into_iter().filter(|id| !chosen.contains(id)).collect();
+        if !others.is_empty() {
+            query["bool"]["must_not"].as_array_mut().expect("must_not").push(json!({ "terms": { "tags": others } }));
+        }
+    }
+    Some(query)
+}
+
+pub fn specter_role(profile_id: &str, specter: &crate::specters::Specter) -> Value {
+    let mut permission = json!({
+        "index_patterns": index_patterns(profile_id),
+        "allowed_actions": ["read", "indices:admin/mappings/get", "indices:admin/get", "indices:admin/aliases/get", "indices:monitor/settings/get", "indices:monitor/stats"],
+        "fls": HIDDEN_FIELDS
+    });
+    if let Some(filter) = specter_filter(specter) {
+        permission["dls"] = json!(filter.to_string());
+    }
+    json!({
+        "description": "BlackShard: what one Specter may see, read-only",
+        "cluster_permissions": ["cluster:monitor/health", "cluster:monitor/state", "cluster:monitor/main", "indices:data/read/msearch", "indices:data/read/scroll", "indices:data/read/scroll/clear"],
+        "index_permissions": [permission]
+    })
+}
+
+pub async fn grant_specters(client: &indexer::Client, profile_id: &str, book: &crate::specters::Book) -> AppResult<()> {
+    let wanted: Vec<String> = book.specters.iter().map(|s| specter_role_name(profile_id, &s.id)).collect();
+    for specter in &book.specters {
+        let name = specter_role_name(profile_id, &specter.id);
+        client.security_put(&format!("roles/{name}"), specter_role(profile_id, specter)).await?;
+        client.security_put(&format!("rolesmapping/{name}"), json!({ "backend_roles": [name] })).await?;
+    }
+    for name in client.security_names("roles").await? {
+        if profile_of_specter_role(&name) == Some(profile_id) && !wanted.contains(&name) && !name.contains("-as-") {
+            client.security_delete(&format!("rolesmapping/{name}")).await?;
+            client.security_delete(&format!("roles/{name}")).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn grant_specters_of(client: &indexer::Client, scope: &Scope) -> AppResult<()> {
+    let data = Arc::clone(&scope.data);
+    let book = tokio::task::spawn_blocking(move || crate::specters::load(&*data.conn()?)).await.map_err(|e| crate::error::AppError::Internal(e.to_string()))??;
+    grant_specters(client, scope.profile_id(), &book).await
+}
+
+pub async fn specter_user(client: &indexer::Client, profile_id: &str, specter_ids: &[String]) -> AppResult<Credentials> {
+    let mut ids: Vec<&str> = specter_ids.iter().map(String::as_str).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let name = format!("bs-{profile_id}-as-{}", &hex::encode(<sha2::Sha256 as sha2::Digest>::digest(ids.join(",").as_bytes()))[..16]);
+    let credentials = Credentials { user: name.clone(), password: super::secure::generate_password() };
+    let roles: Vec<String> = ids.iter().map(|id| specter_role_name(profile_id, id)).collect();
+    client.security_put(&format!("internalusers/{name}"), json!({ "password": credentials.password, "backend_roles": roles, "description": "BlackShard Specter" })).await?;
+    Ok(credentials)
+}
+
 pub async fn grant(client: &indexer::Client, profile_id: &str) -> AppResult<Credentials> {
     let name = user(profile_id);
     let credentials = Credentials { user: name.clone(), password: super::secure::generate_password() };
@@ -131,7 +212,8 @@ pub async fn revoke(client: &indexer::Client, profile_id: &str) -> AppResult<()>
 pub async fn revoke_others(client: &indexer::Client, keep: &[String]) -> AppResult<()> {
     for kind in ["internalusers", "rolesmapping", "roles"] {
         for name in client.security_names(kind).await? {
-            if is_profile_user(&name) && !keep.iter().any(|k| user(k) == name) {
+            let owner = if is_profile_user(&name) { name.strip_prefix("bs-") } else { profile_of_specter_role(&name) };
+            if owner.is_some_and(|o| !keep.iter().any(|k| k == o)) {
                 client.security_delete(&format!("{kind}/{name}")).await?;
             }
         }
@@ -195,10 +277,35 @@ impl Service {
         self.scope(profile_id)?.mcp_url()
     }
 
+    pub async fn visible_to(&self, profile_id: &str, specters: &[String], item: Item<'_>) -> AppResult<bool> {
+        let (Some(admin), Some(base)) = (self.client(), self.base_url()) else { return Ok(false) };
+        let credentials = specter_user(&admin, profile_id, specters).await?;
+        let client = indexer::Client::new(base, Some(credentials))?;
+        let (indices, query) = match item {
+            Item::Media(id) => (format!("bs-media-{profile_id}"), json!({ "term": { "media_id": id } })),
+        };
+        let found = client.search_lenient(&indices, json!({ "size": 0, "track_total_hits": true, "query": query })).await?;
+        Ok(found.pointer("/hits/total/value").and_then(Value::as_u64).unwrap_or(0) > 0)
+    }
+
+    pub fn specters_changed(&self, profile_id: &str) {
+        let Some(scope) = self.scope(profile_id) else { return };
+        let service = self.clone();
+        tokio::spawn(async move {
+            let _serial = scope.provisioning.lock().await;
+            if let Some(client) = service.client() {
+                let _ = grant_specters_of(&client, &scope).await;
+            }
+        });
+    }
+
     pub(super) async fn provision(&self, scope: &Arc<Scope>) -> AppResult<()> {
         let _serial = scope.provisioning.lock().await;
         if scope.closed() {
             return Ok(());
+        }
+        if let Some(client) = self.client() {
+            grant_specters_of(&client, scope).await?;
         }
         if scope.bridge().is_none() {
             let (Some(client), Some(paths), Some(port)) = (self.client(), self.paths(), self.http_port()) else { return Ok(()) };

@@ -197,10 +197,7 @@ pub struct ImageQuery<'a> {
 }
 
 fn filters(viewer: &Viewer, q: &ImageQuery<'_>) -> Vec<Value> {
-    let mut out = vec![match viewer.key() {
-        Some(key) => json!({ "bool": { "should": [{ "bool": { "must_not": { "exists": { "field": "speaker" } } } }, { "term": { "speaker": key } }], "minimum_should_match": 1 } }),
-        None => json!({ "bool": { "must_not": { "exists": { "field": "speaker" } } } }),
-    }];
+    let mut out = vec![viewer.index_filter()];
     if q.from.is_some() || q.to.is_some() {
         let mut range = serde_json::Map::new();
         if let Some(f) = q.from {

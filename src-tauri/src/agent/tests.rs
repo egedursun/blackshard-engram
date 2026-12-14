@@ -17,7 +17,7 @@ fn author(session: Option<&str>, speaker: Option<&str>) -> Author {
 }
 
 fn viewer(speaker: Option<&str>) -> Viewer {
-    Viewer { session: None, speaker: speaker.map(str::to_string), present: false, replies: false , works: false }
+    Viewer { session: None, speaker: speaker.map(str::to_string), present: false, replies: false , works: false, specters: None }
 }
 
 fn turn(conn: &Connection, session: &str, text: &str, reply: &str, at: i64) -> i64 {
@@ -322,4 +322,19 @@ fn after_a_silence_the_next_turn_starts_from_the_saved_history() {
     assert_eq!(store::resumable_session(&conn, &session, "claude", None).unwrap(), None, "words written before going silent stay out of the next turn");
     let history = crate::chat::history(&conn, &session, i64::MAX).unwrap();
     assert_eq!(history.last().map(|(_, t)| t.as_str()), Some(crate::t!("ai.chat.silent").as_str()));
+}
+
+#[test]
+fn a_specter_never_sees_what_the_owner_told_the_agent_and_sees_only_its_own_caller() {
+    let owner = viewer(None);
+    let ayse = viewer(Some("Ayşe"));
+    let as_specter = |speaker: Option<&str>| Viewer { specters: Some(vec!["bond".into()]), ..viewer(speaker) };
+    assert!(owner.sees_speaker(None) && ayse.sees_speaker(None), "the owner's own words are visible in the owner's chats");
+    assert!(!as_specter(None).sees_speaker(None) && !as_specter(Some("Ayşe")).sees_speaker(None), "never inside a Specter");
+    assert!(as_specter(Some("Ayşe")).sees_speaker(Some("ayşe")) && !as_specter(Some("Ayşe")).sees_speaker(Some("Cem")));
+    let mut args = Vec::new();
+    assert_eq!(as_specter(Some("Ayşe")).sql_clause(&mut args), "speaker_key = ?1");
+    assert_eq!(as_specter(None).sql_clause(&mut Vec::new()), "0 = 1");
+    assert_eq!(as_specter(None).index_filter(), serde_json::json!({ "match_none": {} }));
+    assert_eq!(owner.sql_clause(&mut Vec::new()), "speaker_key IS NULL");
 }

@@ -176,13 +176,7 @@ pub fn list(conn: &Connection, viewer: Option<&Viewer>, filter: &Filter) -> AppR
     let mut args: Vec<Sql> = Vec::new();
     let mut conditions: Vec<String> = Vec::new();
     if let Some(viewer) = viewer {
-        match viewer.key() {
-            Some(key) => {
-                args.push(Sql::Text(key));
-                conditions.push(format!("(speaker_key IS NULL OR speaker_key = ?{})", args.len()));
-            }
-            None => conditions.push("speaker_key IS NULL".into()),
-        }
+        conditions.push(viewer.sql_clause(&mut args));
     }
     if !filter.statuses.is_empty() {
         let marks: Vec<String> = filter

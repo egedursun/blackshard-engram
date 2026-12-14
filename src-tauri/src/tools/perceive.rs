@@ -152,14 +152,7 @@ fn resolve(ctx: &Ctx<'_>, args: &Value) -> Result<Target, String> {
     match store::owner_of(ctx.data, &conn, &path).map_err(|e| e.to_string())? {
         Some(owner) => {
             let visible = match owner.scope {
-                Scope::Agent => {
-                    let viewer = ctx.caller.viewer(&conn).map_err(|e| e.to_string())?;
-                    match (viewer.key(), owner.speaker.as_deref()) {
-                        (_, None) => true,
-                        (Some(key), Some(name)) => crate::agent::speaker_key(name) == key,
-                        (None, Some(_)) => false,
-                    }
-                }
+                Scope::Agent => ctx.caller.viewer(&conn).map_err(|e| e.to_string())?.sees_speaker(owner.speaker.as_deref()),
                 Scope::Engram => !owner.anecdote || crate::tools::registry::people_enabled_in(&conn),
             };
             if !visible {
@@ -168,8 +161,20 @@ fn resolve(ctx: &Ctx<'_>, args: &Value) -> Result<Target, String> {
             Ok(Target { path, owner: Some((owner.scope, owner.id)) })
         }
         None if store::inside_scope_dirs(ctx.data, &path) => Err(crate::t!("core.perception.errors.no_file", path = path.display())),
+        None if ctx.caller.viewer(&conn).map_err(|e| e.to_string())?.as_specter() => Err(crate::t!("core.perception.errors.no_file", path = path.display())),
         None if ctx.caller.work_session().is_none() => Err(crate::t!("core.perception.errors.outside_needs_app")),
         None => Ok(Target { path, owner: None }),
+    }
+}
+
+async fn specter_may_open(ctx: &Ctx<'_>, target: &Target) -> Result<(), String> {
+    let selection = ctx.data.conn().and_then(|c| ctx.caller.viewer(&c)).map_err(|e| e.to_string())?.specters;
+    let (Some(selection), Some((Scope::Engram, id))) = (selection, target.owner.as_ref()) else { return Ok(()) };
+    let Some(app) = ctx.app else { return Err(crate::t!("core.perception.errors.no_file", path = target.path.display())) };
+    let search = tauri::Manager::state::<crate::state::AppState>(app).search.clone();
+    match search.visible_to(&ctx.data.profile_id, &selection, crate::search::scopes::Item::Media(id)).await {
+        Ok(true) => Ok(()),
+        _ => Err(crate::t!("core.perception.errors.no_file", path = target.path.display())),
     }
 }
 
@@ -194,6 +199,9 @@ pub(crate) async fn run(ctx: &Ctx<'_>, runner: Runner, name: &str, args: &Value)
         Ok(t) => t,
         Err(e) => return fail(e),
     };
+    if let Err(e) = specter_may_open(ctx, &target).await {
+        return fail(e);
+    }
     let data = Arc::clone(ctx.data);
     let args = args.clone();
     let result = match name {

@@ -84,10 +84,7 @@ pub fn file_path(data: &UserData, song: &Song) -> PathBuf {
 }
 
 pub fn sees(viewer: &Viewer, song: &Song) -> bool {
-    match song.speaker.as_deref() {
-        None => true,
-        Some(owner) => viewer.key().as_deref() == Some(speaker_key(owner).as_str()),
-    }
+    viewer.sees_speaker(song.speaker.as_deref())
 }
 
 pub struct NewSong<'a> {
@@ -417,10 +414,7 @@ pub struct SongHit {
 }
 
 fn visibility(viewer: &Viewer) -> Value {
-    match viewer.key() {
-        Some(key) => json!({ "bool": { "should": [{ "bool": { "must_not": { "exists": { "field": "speaker" } } } }, { "term": { "speaker": key } }], "minimum_should_match": 1 } }),
-        None => json!({ "bool": { "must_not": { "exists": { "field": "speaker" } } } }),
-    }
+    viewer.index_filter()
 }
 
 pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, text: &str, limit: usize, skip: usize) -> AppResult<(Vec<SongHit>, usize)> {
@@ -480,7 +474,7 @@ mod tests {
         add(&deniz, Some("Deniz"), Some("[Verse]\nSabah çayı"));
         let free = add(&open, None, None);
         assert!(free.lyrics.is_none() && free.voice == "none");
-        let ali = Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true, works: false };
+        let ali = Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true, works: false, specters: None };
         assert!(get(&conn, &ali, &deniz).unwrap().is_none(), "Ali must not hear what was made for Deniz");
         assert!(get(&conn, &ali, &open).unwrap().is_some());
         assert_eq!(claim(&conn, &[deniz.clone(), open.clone()], "Ali").unwrap(), 1);

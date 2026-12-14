@@ -188,10 +188,10 @@ impl Caller {
 
     pub fn viewer(&self, conn: &Connection) -> AppResult<Viewer> {
         Ok(match self {
-            Caller::Chat(session) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: true, replies: true, works: true },
-            Caller::Agent(session, _) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: false, replies: true, works: true },
-            Caller::Api(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: true, works: cell.work().is_some() },
-            Caller::Mcp(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: false, works: cell.work().is_some() },
+            Caller::Chat(session) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: true, replies: true, works: true, specters: crate::specters::session_selection(conn, session)? },
+            Caller::Agent(session, _) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: false, replies: true, works: true, specters: crate::specters::session_selection(conn, session)? },
+            Caller::Api(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: true, works: cell.work().is_some(), specters: None },
+            Caller::Mcp(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: false, works: cell.work().is_some(), specters: None },
         })
     }
 }
@@ -203,6 +203,7 @@ pub struct Viewer {
     pub present: bool,
     pub replies: bool,
     pub works: bool,
+    pub specters: Option<Vec<String>>,
 }
 
 impl Viewer {
@@ -215,9 +216,42 @@ impl Viewer {
     }
 
     pub fn sees(&self, record: &Record) -> bool {
-        match record.speaker.as_deref() {
-            None => true,
+        self.sees_speaker(record.speaker.as_deref())
+    }
+
+    pub fn as_specter(&self) -> bool {
+        self.specters.is_some()
+    }
+
+    pub fn sees_speaker(&self, speaker: Option<&str>) -> bool {
+        match speaker {
+            None => !self.as_specter(),
             Some(owner) => self.key().as_deref() == Some(speaker_key(owner).as_str()),
+        }
+    }
+
+    pub fn sql_clause(&self, args: &mut Vec<Sql>) -> String {
+        match (self.key(), self.as_specter()) {
+            (Some(key), false) => {
+                args.push(Sql::Text(key));
+                format!("(speaker_key IS NULL OR speaker_key = ?{})", args.len())
+            }
+            (Some(key), true) => {
+                args.push(Sql::Text(key));
+                format!("speaker_key = ?{}", args.len())
+            }
+            (None, false) => "speaker_key IS NULL".into(),
+            (None, true) => "0 = 1".into(),
+        }
+    }
+
+    pub fn index_filter(&self) -> serde_json::Value {
+        let owner_told = serde_json::json!({ "bool": { "must_not": { "exists": { "field": "speaker" } } } });
+        match (self.key(), self.as_specter()) {
+            (Some(key), false) => serde_json::json!({ "bool": { "should": [owner_told, { "term": { "speaker": key } }], "minimum_should_match": 1 } }),
+            (Some(key), true) => serde_json::json!({ "term": { "speaker": key } }),
+            (None, false) => owner_told,
+            (None, true) => serde_json::json!({ "match_none": {} }),
         }
     }
 }
@@ -334,13 +368,7 @@ fn remove_files(data: &UserData, names: impl IntoIterator<Item = String>) {
 }
 
 fn visible_clause(viewer: &Viewer, args: &mut Vec<Sql>) -> String {
-    match viewer.key() {
-        Some(key) => {
-            args.push(Sql::Text(key));
-            format!("(speaker_key IS NULL OR speaker_key = ?{})", args.len())
-        }
-        None => "speaker_key IS NULL".into(),
-    }
+    viewer.sql_clause(args)
 }
 
 pub fn get_any(conn: &Connection, id: &str) -> AppResult<Option<Record>> {

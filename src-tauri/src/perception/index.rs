@@ -237,6 +237,12 @@ pub async fn sync_tagged(client: &Client, data: &UserData, scope: Scope, tagger:
         Some(_) => tags::record_tags(client, &tags::record_indices(&data.profile_id)).await?,
         None => HashMap::new(),
     };
+    let hidden = if scope == Scope::Engram {
+        tags::ensure_fields(client, &target).await?;
+        crate::specters::hidden(&*data.conn()?)?
+    } else {
+        HashSet::new()
+    };
     let text_index = crate::search::schema::text_alias(&data.profile_id);
     let mut examples: Option<tagging::Examples> = None;
     let mut own: HashMap<String, Option<Own>> = HashMap::new();
@@ -253,6 +259,12 @@ pub async fn sync_tagged(client: &Client, data: &UserData, scope: Scope, tagger:
         live.insert(key.clone());
         let owner = owners.get(&segment.parent_id);
         let mut doc = document(scope, segment, item, owner);
+        if scope == Scope::Engram {
+            let concealed = hidden.contains(&format!("media:{}", segment.parent_id)) || owner.and_then(|o| o.record_key.as_deref()).is_some_and(|k| hidden.contains(k));
+            if let Some(map) = doc.as_object_mut() {
+                tags::mark_hidden(map, concealed);
+            }
+        }
         let caption = owner.and_then(|o| o.caption.clone()).unwrap_or_default();
         let plain = hash(&doc, &caption);
         let mut digest = tags::mixed(&plain, tagger.map(|t| &**t));
