@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRightToLine, Check, ChevronRight, Copy, KeyRound, Loader2, Mail, MailCheck, RotateCw, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRightToLine, Check, ChevronRight, Copy, KeyRound, LifeBuoy, Loader2, X, type LucideIcon } from "lucide-react";
 
 import { api } from "@/lib/api";
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { useCopy } from "@/components/chat/use-copy";
@@ -10,14 +10,8 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InlineError } from "@/components/ui/inline-error";
-
-function Label({ htmlFor, children }: { htmlFor: string; children: string }) {
-  return (
-    <label htmlFor={htmlFor} className="block text-[12.5px] font-medium text-muted-foreground">
-      {children}
-    </label>
-  );
-}
+import { EmailCodeFlow, FieldLabel } from "./email-code";
+import { KeyRecovery } from "./key-recovery";
 
 export function CopyableKey({ value, copyValue }: { value: string; copyValue?: string }) {
   const [copied, copy, failed] = useCopy();
@@ -50,8 +44,6 @@ export function KeyAddedNotice({ kind, creditKey, created, onDismiss }: { kind: 
     </Alert>
   );
 }
-
-const RESEND_SECONDS = 30;
 
 export function maskKey(key: string): string {
   return key
@@ -92,21 +84,8 @@ export interface KeyResult {
 
 export function KeyForm({ onDone, onCancel }: { onDone: (result: KeyResult) => void; onCancel?: () => void }) {
   const K = t.collective.key;
-  const [mode, setMode] = useState<"have" | "create" | null>(null);
+  const [mode, setMode] = useState<"have" | "create" | "lost" | null>(null);
   const [key, setKey] = useState("");
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
-  const [sentAt, setSentAt] = useState<number | null>(null);
-  const [sends, setSends] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
-  const wait = sentAt ? Math.max(0, RESEND_SECONDS - Math.floor((now - sentAt) / 1000)) : 0;
-
-  useEffect(() => {
-    if (!sentAt) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(timer);
-  }, [sentAt]);
   const action = useAction();
 
   async function useKey(e: FormEvent) {
@@ -116,41 +95,8 @@ export function KeyForm({ onDone, onCancel }: { onDone: (result: KeyResult) => v
     if (await action.run(async () => void (outcome = await api.collectiveCreditKeyUse(key))) && outcome) onDone({ ...(outcome as { key: string; waiting: boolean }), created: false });
   }
 
-  async function send(e?: FormEvent) {
-    e?.preventDefault();
-    if (!email.trim()) return document.getElementById("collective-email")?.focus();
-    if (sent && wait > 0) return;
-    if (await action.run(() => api.collectiveCreditKeyNew(email))) {
-      setSent(true);
-      setSentAt(Date.now());
-      setNow(Date.now());
-      setSends((n) => n + 1);
-    }
-  }
-
-  async function check(value: string) {
-    if (value.length !== 6) return document.getElementById("collective-code")?.focus();
-    let outcome: { key: string; waiting: boolean } | null = null;
-    if (await action.run(async () => void (outcome = await api.collectiveCreditKeyVerify(value))) && outcome) onDone({ ...(outcome as { key: string; waiting: boolean }), created: true });
-  }
-
-  function verify(e: FormEvent) {
-    e.preventDefault();
-    void check(code);
-  }
-
-  function typeCode(raw: string) {
-    const next = raw.replace(/\D/g, "").slice(0, 6);
-    setCode(next);
-    if (next.length === 6 && next !== code && !action.busy) void check(next);
-  }
-
   function back() {
     action.clear();
-    setSent(false);
-    setSends(0);
-    setSentAt(null);
-    setCode("");
     setMode(null);
   }
 
@@ -161,83 +107,59 @@ export function KeyForm({ onDone, onCancel }: { onDone: (result: KeyResult) => v
           <Choice icon={KeyRound} title={K.create} body={K.createBody} accent onClick={() => setMode("create")} />
           <Choice icon={ArrowRightToLine} title={K.have} body={K.haveBody} onClick={() => setMode("have")} />
         </div>
-        {onCancel && (
-          <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onClick={() => setMode("lost")} className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-brand-lavender underline-offset-2 hover:underline">
+            <LifeBuoy className="size-3.5" /> {t.collective.recovery.lostLink}
+          </button>
+          {onCancel && (
             <Button variant="ghost" size="sm" onClick={onCancel}>
               {t.common.cancel}
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     );
   }
+
+  const title = mode === "create" ? K.create : mode === "have" ? K.have : t.collective.recovery.title;
+  const Icon = mode === "create" ? KeyRound : mode === "have" ? ArrowRightToLine : LifeBuoy;
 
   return (
     <div className="space-y-4 rounded-2xl bg-card/30 px-4 py-4 ring-1 ring-inset ring-border/70">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-[13.5px] font-medium text-foreground">
-          {mode === "create" ? <KeyRound className="size-4 text-brand-lavender" /> : <ArrowRightToLine className="size-4 text-brand-lavender" />}
-          {mode === "create" ? K.create : K.have}
+          <Icon className="size-4 text-brand-lavender" />
+          {title}
         </span>
         <Button variant="ghost" size="sm" onClick={back} disabled={action.busy}>
           <ArrowLeft /> {K.back}
         </Button>
       </div>
-      {mode === "have" ? (
+      {mode === "have" && (
         <form onSubmit={useKey} className="space-y-2">
-          <Label htmlFor="collective-key">{K.keyLabel}</Label>
+          <FieldLabel htmlFor="collective-key">{K.keyLabel}</FieldLabel>
           <div className="flex gap-2 max-sm:flex-col">
             <Input id="collective-key" autoFocus value={key} onChange={(e) => setKey(e.target.value)} placeholder={K.keyPlaceholder} autoComplete="off" spellCheck={false} className="font-mono" disabled={action.busy} />
             <Button type="submit" disabled={action.busy} className="h-10 shrink-0">
               {action.busy ? <Loader2 className="animate-spin" /> : <KeyRound />} {K.use}
             </Button>
           </div>
-        </form>
-      ) : !sent ? (
-        <form onSubmit={send} className="space-y-2">
-          <Label htmlFor="collective-email">{K.email}</Label>
-          <div className="flex gap-2 max-sm:flex-col">
-            <Input id="collective-email" autoFocus type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={K.emailPlaceholder} autoComplete="email" disabled={action.busy} />
-            <Button type="submit" disabled={action.busy} className="h-10 shrink-0">
-              {action.busy ? <Loader2 className="animate-spin" /> : <Mail />} {K.sendCode}
-            </Button>
-          </div>
-          <p className="text-[12px] leading-5 text-muted-foreground">{K.emailHint}</p>
-        </form>
-      ) : (
-        <form onSubmit={verify} className="space-y-3">
-          <div key={sends} className="flex animate-panel-in items-start gap-3 rounded-xl bg-success/[0.06] px-3.5 py-3 ring-1 ring-inset ring-success/25">
-            <MailCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-            <div className="min-w-0" role="status">
-              <p className="text-[13px] leading-5 text-foreground">
-                {(sends > 1 ? K.resent : K.sent)(
-                  <span key="email" className="font-semibold break-all">
-                    {email.trim()}
-                  </span>,
-                  sentAt ? new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit" }).format(sentAt) : "",
-                )}
-              </p>
-              <p className="text-[12px] leading-5 text-muted-foreground">{K.sentHint}</p>
-            </div>
-          </div>
-          <Label htmlFor="collective-code">{K.code}</Label>
-          <div className="flex gap-2 max-sm:flex-col">
-            <Input id="collective-code" autoFocus inputMode="numeric" value={code} onChange={(e) => typeCode(e.target.value)} placeholder={K.codePlaceholder} autoComplete="one-time-code" className="font-mono tracking-[0.3em]" disabled={action.busy} />
-            <Button type="submit" disabled={action.busy} className="h-10 shrink-0">
-              {action.busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {K.verify}
-            </Button>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
-            <button type="button" onClick={() => void send()} disabled={action.busy || wait > 0} className="flex cursor-pointer items-center gap-1.5 text-brand-lavender underline-offset-2 hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline">
-              <RotateCw className="size-3.5" /> {wait > 0 ? K.resendIn(wait) : K.resend}
-            </button>
-            <button type="button" onClick={() => { action.clear(); setSent(false); setCode(""); }} disabled={action.busy} className="cursor-pointer text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-              {K.changeEmail}
-            </button>
-          </div>
+          <InlineError message={action.error} />
         </form>
       )}
-      <InlineError message={action.error} />
+      {mode === "create" && (
+        <EmailCodeFlow
+          idPrefix="collective"
+          emailLabel={K.email}
+          emailHint={K.emailHint}
+          onSend={(email) => api.collectiveCreditKeyNew(email)}
+          onVerify={async (_email, code) => {
+            const outcome = await api.collectiveCreditKeyVerify(code);
+            onDone({ ...outcome, created: true });
+          }}
+        />
+      )}
+      {mode === "lost" && <KeyRecovery embedded onDone={(outcome) => onDone({ ...outcome, created: false })} onRenewed={(renewed) => onDone({ key: renewed.key, waiting: false, created: false })} />}
     </div>
   );
 }

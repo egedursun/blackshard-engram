@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, Check, CloudDownload, Coins, Fingerprint, HardDrive, History, KeyRound, Loader2, LockKeyhole, Plus, ShieldCheck, Trash2, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, CloudDownload, Coins, Fingerprint, HardDrive, History, KeyRound, LifeBuoy, Loader2, LockKeyhole, MailCheck, Plus, ShieldCheck, Trash2, type LucideIcon } from "lucide-react";
 
-import { api, toBackendError, type CollectiveCard, type CollectivePrices, type Profile } from "@/lib/api";
+import { api, toBackendError, type CollectiveCard, type CollectivePrices, type CollectiveRecoveredCopy, type Profile } from "@/lib/api";
 import { formatBytes, formatCredits, formatDateTime } from "@/lib/format";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -14,10 +14,11 @@ import { Progress } from "@/components/ui/progress";
 import { BuyCreditsDialog } from "@/pages/collective/buy-credits-dialog";
 import { CreditChip } from "@/pages/collective/credit-chip";
 import { RemoveCopyDialog } from "@/pages/collective/remove-copy-dialog";
+import { EmailCodeFlow } from "@/pages/collective/email-code";
 
 import { EngramDialogHeader, FieldMessage } from "./engram-shared";
 
-type Step = { kind: "form" } | { kind: "card"; card: CollectiveCard } | { kind: "running"; card: CollectiveCard } | { kind: "failed"; card: CollectiveCard; message: string };
+type Step = { kind: "form" } | { kind: "find" } | { kind: "pick"; copies: CollectiveRecoveredCopy[] } | { kind: "card"; card: CollectiveCard } | { kind: "running"; card: CollectiveCard } | { kind: "failed"; card: CollectiveCard; message: string };
 
 const GB = 1024 ** 3;
 
@@ -60,8 +61,9 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [buying, setBuying] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [recovered, setRecovered] = useState(false);
   const running = busy || step.kind === "running";
-  const openedId = step.kind === "form" ? null : step.card.id;
+  const openedId = "card" in step ? step.card.id : null;
 
   useEffect(() => {
     if (!open) return;
@@ -71,6 +73,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
     setError(null);
     setBusy(false);
     setProgress(null);
+    setRecovered(false);
     api.collectivePrices().then(setPrices, () => setPrices(null));
   }, [open]);
 
@@ -95,6 +98,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
   function close() {
     if (running) return;
     if (openedId) void api.collectiveOpenClose(openedId).catch(() => undefined);
+    void api.collectiveRecoveryFinish().catch(() => undefined);
     setPassword("");
     onClose();
   }
@@ -107,7 +111,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
     setBusy(true);
     setError(null);
     try {
-      setStep({ kind: "card", card: await api.collectiveOpen(id.trim(), password) });
+      setStep({ kind: "card", card: await api.collectiveOpen(id.trim(), password, recovered) });
     } catch (err) {
       setError(toBackendError(err).message);
       setPassword("");
@@ -132,7 +136,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
 
   async function refreshCard(target: string) {
     try {
-      const card = await api.collectiveOpen(target, password);
+      const card = await api.collectiveOpen(target, password, recovered);
       setStep((current) => (current.kind === "card" ? { kind: "card", card } : current));
     } catch (err) {
       setError(toBackendError(err).message);
@@ -167,7 +171,10 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
                       id="collective-open-id"
                       autoFocus
                       value={id}
-                      onChange={(e) => setId(e.target.value.toLowerCase().replace(/[^0-9a-f]/g, "").slice(0, 32))}
+                      onChange={(e) => {
+                        setId(e.target.value.toLowerCase().replace(/[^0-9a-f]/g, "").slice(0, 32));
+                        setRecovered(false);
+                      }}
                       placeholder={O.idPlaceholder}
                       autoComplete="off"
                       spellCheck={false}
@@ -180,9 +187,25 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
                       {id.length}/32
                     </span>
                   </div>
-                  <p id="collective-open-id-hint" className="text-[12px] leading-5 text-muted-foreground">
-                    {O.idHint}
-                  </p>
+                  {recovered ? (
+                    <p id="collective-open-id-hint" className="flex items-center gap-1.5 text-[12px] leading-5 text-success">
+                      <MailCheck className="size-3.5" aria-hidden="true" /> {O.foundByEmail}
+                    </p>
+                  ) : (
+                    <p id="collective-open-id-hint" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12px] leading-5 text-muted-foreground">
+                      {O.idHint}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError(null);
+                          setStep({ kind: "find" });
+                        }}
+                        className="flex cursor-pointer items-center gap-1.5 text-brand-lavender underline-offset-2 hover:underline"
+                      >
+                        <LifeBuoy className="size-3.5" /> {O.dontKnow}
+                      </button>
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <label htmlFor="collective-open-password" className="block text-[12.5px] font-medium text-muted-foreground">
@@ -218,6 +241,73 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
                   </Button>
                 </div>
               </form>
+            )}
+
+            {step.kind === "find" && (
+              <div className="space-y-5">
+                <CollectiveHeader title={O.findTitle} description={O.findBody} />
+                <EmailCodeFlow
+                  idPrefix="collective-find"
+                  emailLabel={t.collective.recovery.email}
+                  emailHint={O.findHint}
+                  codeHint={t.collective.recovery.codeHint}
+                  onSend={(email) => api.collectiveRecoveryStart(email)}
+                  onVerify={async (email, code) => {
+                    await api.collectiveRecoveryVerify(email, code);
+                    setStep({ kind: "pick", copies: await api.collectiveRecoveryCopies() });
+                  }}
+                />
+                <div className="flex justify-start border-t border-border/60 pt-4">
+                  <Button variant="ghost" onClick={() => setStep({ kind: "form" })}>
+                    <ArrowLeft /> {O.knowId}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {step.kind === "pick" && (
+              <div className="space-y-5">
+                <CollectiveHeader title={O.pickTitle} description={O.pickBody} />
+                {step.copies.length === 0 ? (
+                  <p className="rounded-xl bg-background/50 px-4 py-6 text-center text-[13px] text-muted-foreground ring-1 ring-inset ring-border/70">{O.noCopies}</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {step.copies.map((copy) => (
+                      <li key={copy.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setId(copy.id);
+                            setRecovered(true);
+                            setPassword("");
+                            setStep({ kind: "form" });
+                            window.setTimeout(() => document.getElementById("collective-open-password")?.focus(), 0);
+                          }}
+                          className="group flex w-full cursor-pointer items-center gap-3.5 rounded-xl bg-background/50 px-4 py-3 text-left ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-brand-violet/[0.07] hover:ring-brand-violet/35 focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-violet/12 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+                            <History className="size-4" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[13.5px] font-medium text-foreground tabular-nums">{copy.lastSyncAt ? O.syncedAt(formatDateTime(copy.lastSyncAt)) : O.neverSynced}</span>
+                            <span className="flex flex-wrap items-center gap-x-2 text-[11.5px] text-muted-foreground tabular-nums">
+                              <code className="font-mono">{copy.id.match(/.{1,4}/g)?.join(" ")}</code>
+                              <span aria-hidden="true" className="size-0.5 rounded-full bg-muted-foreground/60" />
+                              {formatBytes(copy.bytes)}
+                            </span>
+                          </span>
+                          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex justify-start border-t border-border/60 pt-4">
+                  <Button variant="ghost" onClick={() => setStep({ kind: "find" })}>
+                    <ArrowLeft /> {t.collective.key.back}
+                  </Button>
+                </div>
+              </div>
             )}
 
             {step.kind === "card" && (

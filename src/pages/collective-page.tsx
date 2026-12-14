@@ -52,7 +52,7 @@ export function CollectivePage({ profileId }: { profileId: string }) {
       </div>
       <div role="tabpanel" id={`collective-panel-${tab}`} aria-labelledby={`collective-tab-${tab}`} className="mt-5">
         <p className="mb-3 text-[13px] leading-5 text-muted-foreground">{tab === "sync" ? L.hints.sync : L.hints.credits}</p>
-        {tab === "sync" ? <SyncPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} /> : <CreditsPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} />}
+        {tab === "sync" ? <SyncPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} onCredits={() => select("credits")} /> : <CreditsPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} />}
       </div>
       <BuyCreditsDialog open={buying} target={BUY_TARGET} balance={balance ?? null} joining={!started} onClose={() => setBuying(false)} onPaid={() => void refresh()} />
     </Page>

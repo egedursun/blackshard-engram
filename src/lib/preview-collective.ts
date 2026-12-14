@@ -70,6 +70,7 @@ async function runSync(emit: (event: string, payload: unknown) => void, profileI
   status.running = false;
   status.lastSyncAt = Date.now();
   status.bytes = 1_283_000_000;
+  if (reservedMicro === 0) ledger.unshift({ at: Date.now(), kind: "reservation", amountMicro: -Math.ceil(1.2 * 3 * MICRO), copy: profileId });
   reservedMicro = Math.ceil(1.2 * 3 * MICRO);
   emit("collective://sync", { profileId, phase: "done", done: total, total });
 }
@@ -177,6 +178,32 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
         await sleep(110);
       }
       return adopt("Deniz Aksu", openedPassword);
+    }
+    case "collective_recovery_start":
+    case "collective_recovery_verify":
+    case "collective_recovery_finish":
+    case "collective_email_change_start":
+    case "collective_email_change":
+      return undefined;
+    case "collective_recovery_copies":
+      return [
+        { id: "9c41a7e2b85d4f0396e1c7a25b8d3f60", bytes: 1_283_000_000, lastSyncAt: Date.now() - 2 * 3_600_000 },
+        { id: OTHER_COPY, bytes: 2_400_000_000, lastSyncAt: Date.now() - 19 * day },
+      ];
+    case "collective_recovery_keys":
+      return [
+        { keyId: "a1".repeat(32), creditKey: status.creditKey ?? PREVIEW_KEY, balance: balance(), inThisProfile: status.creditKey !== null },
+        { keyId: "b2".repeat(32), creditKey: "BSC-R8QW-2LMX-T5ZD-K7NB-9VHC-4EYP", balance: { balanceMicro: 42 * MICRO, reservedMicro: 0, availableMicro: 42 * MICRO, copies: 0, bytes: 0 }, inThisProfile: false },
+      ];
+    case "collective_recovery_use":
+      status.creditKey = PREVIEW_KEY;
+      if (ledger.length === 0) seedLedger(profileId());
+      return { key: PREVIEW_KEY, waiting: false };
+    case "collective_recovery_rotate": {
+      const renewed = "BSC-W4NE-W7KE-Y2RE-NEW3-D9XA-5TQM";
+      status.creditKey = renewed;
+      ledger.unshift({ at: Date.now(), kind: "transfer", amountMicro: balanceMicro, copy: null });
+      return { key: renewed, adopted: true, balance: balance() };
     }
     default:
       return NOT_COLLECTIVE;

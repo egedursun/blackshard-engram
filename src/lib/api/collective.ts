@@ -1,7 +1,7 @@
 import { call, subscribe } from "./core";
 import type { Profile } from "./profiles";
 
-export type CollectiveNote = "remoteDeleted" | "removed" | "balanceOut" | "reservationShort";
+export type CollectiveNote = "remoteDeleted" | "expired" | "removed" | "balanceOut" | "reservationShort" | "keyRotated";
 
 export interface CollectiveStatus {
   configured: boolean;
@@ -29,7 +29,7 @@ export interface CollectiveBalance {
   bytes: number;
 }
 
-export type CollectiveLedgerKind = "purchase" | "storage" | "server_share" | "download" | "refund" | "unknown";
+export type CollectiveLedgerKind = "purchase" | "storage" | "server_share" | "download" | "refund" | "reservation" | "transfer" | "unknown";
 
 export interface CollectiveLedgerItem {
   at: number;
@@ -92,6 +92,25 @@ export interface CollectiveDownload {
   total: number;
 }
 
+export interface CollectiveRecoveredKey {
+  keyId: string;
+  creditKey: string | null;
+  balance: CollectiveBalance;
+  inThisProfile: boolean;
+}
+
+export interface CollectiveRecoveredCopy {
+  id: string;
+  bytes: number;
+  lastSyncAt: number | null;
+}
+
+export interface CollectiveRenewed {
+  key: string;
+  adopted: boolean;
+  balance: CollectiveBalance;
+}
+
 export const MICRO_PER_CREDIT = 1_000_000;
 
 export const collectiveApi = {
@@ -106,7 +125,16 @@ export const collectiveApi = {
   collectiveStart: (password: string) => call<CollectiveStatus>("collective_start", { password }),
   collectiveSyncNow: () => call<CollectiveStatus>("collective_sync_now"),
   collectiveCancelSync: () => call<void>("collective_cancel_sync"),
-  collectiveOpen: (id: string, password: string) => call<CollectiveCard>("collective_open", { id, password }),
+  collectiveOpen: (id: string, password: string, recovered = false) => call<CollectiveCard>("collective_open", { id, password, recovered }),
+  collectiveRecoveryStart: (email: string) => call<void>("collective_recovery_start", { email }),
+  collectiveRecoveryVerify: (email: string, code: string) => call<void>("collective_recovery_verify", { email, code }),
+  collectiveRecoveryFinish: () => call<void>("collective_recovery_finish"),
+  collectiveRecoveryCopies: () => call<CollectiveRecoveredCopy[]>("collective_recovery_copies"),
+  collectiveRecoveryKeys: () => call<CollectiveRecoveredKey[]>("collective_recovery_keys"),
+  collectiveRecoveryUse: (keyId: string) => call<CollectiveKeyOutcome>("collective_recovery_use", { keyId }),
+  collectiveRecoveryRotate: (keyId: string) => call<CollectiveRenewed>("collective_recovery_rotate", { keyId }),
+  collectiveEmailChangeStart: () => call<void>("collective_email_change_start"),
+  collectiveEmailChange: (code: string, email: string) => call<void>("collective_email_change", { code, email }),
   collectiveOpenClose: (id: string) => call<void>("collective_open_close", { id }),
   collectiveOpenDescendants: (id: string) => call<number>("collective_open_descendants", { id }),
   collectiveOpenDelete: (id: string) => call<number>("collective_open_delete", { id }),

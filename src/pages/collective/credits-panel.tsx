@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeftRight, CircleDot, CloudDownload, Coins, Eye, EyeOff, HardDrive, Loader2, Plus, ReceiptText, RotateCw, Server, Undo2, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CircleDot, CloudDownload, Coins, Eye, EyeOff, HardDrive, LifeBuoy, Loader2, Lock, Plus, ReceiptText, RotateCw, Server, Undo2, Users, type LucideIcon } from "lucide-react";
 
 import { api, type CollectiveBalance, type CollectiveLedgerItem, type CollectiveLedgerKind } from "@/lib/api";
 import { locale, t } from "@/i18n";
@@ -12,6 +12,8 @@ import { Section } from "@/components/ui/section";
 import { CopyableKey, KeyAddedNotice, KeyForm, maskKey, type KeyAdded } from "./key-form";
 import { CreditChip } from "./credit-chip";
 import { BuyCreditsDialog } from "./buy-credits-dialog";
+import { EmailChange } from "./email-change";
+import { KeyRecovery } from "./key-recovery";
 import { dailyMicro, daysLeft, reservationMicro, type CollectiveState } from "./use-collective";
 
 const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string }> = {
@@ -20,6 +22,8 @@ const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string 
   server_share: { icon: Server, tone: "bg-brand-cyan/12 text-brand-cyan ring-brand-cyan/25" },
   download: { icon: CloudDownload, tone: "bg-brand-pink/12 text-brand-pink ring-brand-pink/25" },
   refund: { icon: Undo2, tone: "bg-success/12 text-success ring-success/25" },
+  reservation: { icon: Lock, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
+  transfer: { icon: ArrowLeftRight, tone: "bg-brand-violet/14 text-brand-lavender ring-brand-violet/25" },
   unknown: { icon: CircleDot, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
 };
 
@@ -58,7 +62,7 @@ function LedgerRow({ item, profileId }: { item: CollectiveLedgerItem; profileId:
         <Icon className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13.5px] font-medium text-foreground">{C.kinds[item.kind] ?? C.kinds.unknown}</span>
+        <span className="block text-[13.5px] font-medium text-foreground">{item.kind === "reservation" ? (item.amountMicro < 0 ? C.reservationHeld : C.reservationReleased) : (C.kinds[item.kind] ?? C.kinds.unknown)}</span>
         <span className="flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-muted-foreground tabular-nums">
           {time}
           {owner && (
@@ -69,7 +73,7 @@ function LedgerRow({ item, profileId }: { item: CollectiveLedgerItem; profileId:
           )}
         </span>
       </span>
-      <span className={cn("shrink-0 text-[14px] font-semibold tabular-nums", item.amountMicro >= 0 ? "text-success" : "text-foreground")}>
+      <span className={cn("shrink-0 text-[14px] font-semibold tabular-nums", item.kind === "reservation" ? "text-muted-foreground" : item.amountMicro >= 0 ? "text-success" : "text-foreground")}>
         {item.amountMicro >= 0 ? "+" : "−"}
         {formatCredits(Math.abs(item.amountMicro))}
       </span>
@@ -191,6 +195,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
   const [changing, setChanging] = useState(false);
   const [added, setAdded] = useState<KeyAdded | null>(null);
   const [made, setMade] = useState<string | null>(null);
+  const [recovering, setRecovering] = useState(false);
   const key = status?.creditKey ?? null;
 
   if (!key || changing) {
@@ -255,6 +260,38 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
 
       <Section title={C.ledger}>
         <Ledger state={state} profileId={profileId} />
+      </Section>
+
+      <Section title={t.collective.emailChange.title} description={t.collective.emailChange.body}>
+        <EmailChange />
+      </Section>
+
+      <Section
+        title={t.collective.recovery.title}
+        description={recovering ? undefined : t.collective.recovery.sectionBody}
+        actions={
+          !recovering && (
+            <Button variant="outline" size="sm" onClick={() => setRecovering(true)}>
+              <LifeBuoy /> {t.collective.recovery.open}
+            </Button>
+          )
+        }
+      >
+        {recovering && (
+          <KeyRecovery
+            embedded
+            onClose={() => setRecovering(false)}
+            onDone={(outcome) => {
+              setRecovering(false);
+              if (!outcome.waiting) setAdded(status?.started ? "moved" : "changed");
+              void refresh();
+            }}
+            onRenewed={() => {
+              setRecovering(false);
+              void refresh();
+            }}
+          />
+        )}
       </Section>
     </div>
   );
