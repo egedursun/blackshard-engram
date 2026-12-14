@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { Check, Eye, EyeOff, Loader2, Trash2 } from "lucide-react";
+import { Check, Loader2, Trash2 } from "lucide-react";
 
-import type { Specter, SpecterBook, SpecterMode, SpecterPatch } from "@/lib/api";
+import type { Specter, SpecterBook, SpecterPatch } from "@/lib/api";
 import { t } from "@/i18n";
 import { errorText } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { Toggle } from "@/components/chat/toggle";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SpecterAccess } from "./specter-access";
+import { ModePicker } from "./specter-mode";
 import { SpecterArt } from "./specter-art";
 import { specterState } from "./specter-card";
 import { PriceInput } from "./specter-price";
@@ -21,45 +22,6 @@ function Block({ title, body, children, tone }: { title: string; body: string; c
       <p className="mt-0.5 mb-3.5 text-[12.5px] leading-5 text-muted-foreground">{body}</p>
       {children}
     </section>
-  );
-}
-
-function ModeChoice({ mode, current, disabled, onPick }: { mode: SpecterMode; current: SpecterMode; disabled: boolean; onPick: (mode: SpecterMode) => void }) {
-  const V = t.collective.specters.view;
-  const chosen = mode === current;
-  const shows = mode === "soft";
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={chosen}
-      disabled={disabled}
-      onClick={() => !chosen && onPick(mode)}
-      className={cn(
-        "flex min-w-0 flex-1 cursor-pointer flex-col gap-2 rounded-xl px-4 py-3.5 text-left outline-none ring-1 ring-inset transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
-        chosen ? "bg-brand-violet/[0.1] ring-brand-violet/50" : "bg-background/40 ring-border/70 hover:ring-border",
-      )}
-    >
-      <span className="flex items-center justify-between gap-2">
-        <span className="flex items-baseline gap-2">
-          <span className="text-[14px] font-semibold text-foreground">{V[mode].title}</span>
-          <span className="text-[11.5px] text-muted-foreground">{V[mode].tag}</span>
-        </span>
-        <span className={cn("grid size-5 place-items-center rounded-full ring-1 ring-inset", chosen ? "bg-brand-violet text-white ring-brand-violet" : "ring-border")}>{chosen && <Check className="size-3" />}</span>
-      </span>
-      <span className="text-[12.5px] leading-5 text-muted-foreground">{V[mode].body}</span>
-      <span className="mt-auto space-y-2 rounded-lg bg-background/50 px-3 py-2.5 ring-1 ring-inset ring-border/60">
-        <span className="block text-[11px] text-muted-foreground">{V.piece}</span>
-        <span className="flex flex-wrap gap-1.5">
-          <span className="rounded-full bg-success/10 px-2 py-0.5 text-[11.5px] text-success ring-1 ring-inset ring-success/25">{V.open}</span>
-          <span className="rounded-full bg-muted/60 px-2 py-0.5 text-[11.5px] text-muted-foreground ring-1 ring-inset ring-border/70">{V.closed}</span>
-        </span>
-        <span className={cn("flex items-center gap-1.5 text-[12px] font-medium", shows ? "text-success" : "text-muted-foreground")}>
-          {shows ? <Eye className="size-3.5 shrink-0" /> : <EyeOff className="size-3.5 shrink-0" />}
-          {shows ? V.shows : V.hides}
-        </span>
-      </span>
-    </button>
   );
 }
 
@@ -169,13 +131,7 @@ export function SpecterSettings({
                 {specter.mode === null ? (
                   <p className="rounded-xl bg-background/40 px-4 py-3 text-[13px] leading-5 text-foreground/85 ring-1 ring-inset ring-border/70">{V.legacy}</p>
                 ) : (
-                  <div>
-                    <div role="radiogroup" aria-label={S.view.title} className="flex gap-2.5 max-sm:flex-col">
-                      {(["soft", "hard"] as const).map((m) => (
-                        <ModeChoice key={m} mode={m} current={specter.mode ?? "soft"} disabled={saving} onPick={(next) => void patch({ mode: next }, V.changed(L.mode[next]))} />
-                      ))}
-                    </div>
-                  </div>
+                  <ModePicker value={specter.mode} disabled={saving} onChange={(next) => void patch({ mode: next }, V.changed(V[next].title))} />
                 )}
                 <div className="mt-3.5 border-t border-border/50 pt-3.5">
                   <p className="text-[12.5px] text-foreground/85">{specter.kind === "legacy" ? V.allFields(total) : V.fields(specter.fields.length, total)}</p>

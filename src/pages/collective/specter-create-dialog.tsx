@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { SearchField } from "@/components/ui/search-field";
 import { Segmented } from "@/components/ui/segmented";
+import { ModePicker } from "./specter-mode";
 import { localized, useSpecterSchema } from "./use-specters";
 
 type Template = "none" | "legacy" | "bond" | "expert" | "probe";
@@ -114,7 +115,6 @@ function Sections({ schema, chosen, setChosen, query }: { schema: SpecterSchema;
 
 export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open: boolean; maxName: number; onClose: () => void; onCreate: (name: string, fields: number[], mode: SpecterMode) => Promise<unknown> }) {
   const C = t.collective.specters.create;
-  const M = t.collective.specters.mode;
   const schema = useSpecterSchema();
   const [name, setName] = useState("");
   const [template, setTemplate] = useState<Template>("none");
@@ -212,17 +212,7 @@ export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open
 
               <div className="space-y-2">
                 <p className="text-[12.5px] font-medium text-muted-foreground">{C.mode}</p>
-                <Segmented<SpecterMode>
-                  label={C.mode}
-                  value={mode}
-                  disabled={action.busy}
-                  options={[
-                    { value: "soft", label: M.soft },
-                    { value: "hard", label: M.hard },
-                  ]}
-                  onChange={setMode}
-                />
-                <p className="text-[12px] leading-5 text-muted-foreground">{mode === "soft" ? M.softBody : M.hardBody}</p>
+                <ModePicker value={mode} disabled={action.busy} onChange={setMode} />
               </div>
             </div>
           </div>
