@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 pub const MICRO_PER_CREDIT: i64 = 1_000_000;
 pub const MAX_CHUNK_BYTES: u64 = 16 << 20;
 pub const CREDIT_KEY_HEADER: &str = "x-blackshard-credit-key";
+pub const RECOVERY_HEADER: &str = "x-blackshard-recovery";
 
 const CREDIT_KEY_PREFIX: &str = "BSC";
 const CREDIT_KEY_GROUPS: usize = 6;
@@ -18,6 +19,13 @@ pub mod paths {
     pub const DEV_TOP_UP: &str = "/v1/dev/top-up";
     pub const PRICES: &str = "/v1/prices";
     pub const PACKAGES: &str = "/v1/packages";
+    pub const RECOVERY: &str = "/v1/recovery";
+    pub const RECOVERY_VERIFY: &str = "/v1/recovery/verify";
+    pub const RECOVERY_KEYS: &str = "/v1/recovery/keys";
+    pub const RECOVERY_COPIES: &str = "/v1/recovery/copies";
+    pub const RECOVERY_ROTATE: &str = "/v1/recovery/rotate";
+    pub const EMAIL_CHANGE_START: &str = "/v1/credit-keys/email/start";
+    pub const EMAIL_CHANGE: &str = "/v1/credit-keys/email";
     pub const PURCHASES: &str = "/v1/purchases";
     pub const PAYMENT_WEBHOOK: &str = "/v1/payments/webhook";
 
@@ -105,6 +113,7 @@ pub struct Register {
 pub enum CopyStatus {
     Active,
     Deleted,
+    Expired,
     Removed,
     #[serde(other)]
     Unknown,
@@ -152,6 +161,8 @@ pub struct CopyState {
     pub bytes: u64,
     pub last_sync_at: Option<i64>,
     pub balance: Option<Balance>,
+    #[serde(default)]
+    pub reservation_micro: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -216,6 +227,8 @@ pub enum LedgerKind {
     ServerShare,
     Download,
     Refund,
+    Reservation,
+    Transfer,
     #[serde(other)]
     Unknown,
 }
@@ -305,6 +318,68 @@ pub struct SimulatePayment {
     pub approve: bool,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecoveryStart {
+    pub email: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecoveryVerify {
+    pub email: String,
+    pub code: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecoveryToken {
+    pub token: String,
+    pub expires_at: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecoveredKey {
+    pub key_id: String,
+    #[serde(default)]
+    pub credit_key: Option<String>,
+    pub balance: Balance,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecoveredKeys {
+    pub keys: Vec<RecoveredKey>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecoveredCopy {
+    pub id: String,
+    pub bytes: u64,
+    pub last_sync_at: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecoveredCopies {
+    pub copies: Vec<RecoveredCopy>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Rotate {
+    pub key_id: String,
+    pub new_credit_key: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct EmailChangeStart {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct EmailChange {
+    pub code: String,
+    pub email: String,
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Prices {
     pub storage_month_micro_per_gb: i64,
@@ -361,11 +436,11 @@ mod tests {
 
     #[test]
     fn statuses_and_ledger_kinds_keep_their_wire_names_and_tolerate_new_ones() {
-        for (status, name) in [(CopyStatus::Active, "active"), (CopyStatus::Deleted, "deleted"), (CopyStatus::Removed, "removed")] {
+        for (status, name) in [(CopyStatus::Active, "active"), (CopyStatus::Deleted, "deleted"), (CopyStatus::Expired, "expired"), (CopyStatus::Removed, "removed")] {
             assert_eq!(serde_json::to_string(&status).unwrap(), format!("\"{name}\""));
         }
         assert_eq!(serde_json::from_str::<CopyStatus>("\"frozen\"").unwrap(), CopyStatus::Unknown);
-        for (kind, name) in [(LedgerKind::Purchase, "purchase"), (LedgerKind::Storage, "storage"), (LedgerKind::ServerShare, "server_share"), (LedgerKind::Download, "download"), (LedgerKind::Refund, "refund")] {
+        for (kind, name) in [(LedgerKind::Purchase, "purchase"), (LedgerKind::Storage, "storage"), (LedgerKind::ServerShare, "server_share"), (LedgerKind::Download, "download"), (LedgerKind::Refund, "refund"), (LedgerKind::Reservation, "reservation"), (LedgerKind::Transfer, "transfer")] {
             assert_eq!(serde_json::to_string(&kind).unwrap(), format!("\"{name}\""));
         }
         assert_eq!(serde_json::from_str::<LedgerKind>("\"chargeback\"").unwrap(), LedgerKind::Unknown);
