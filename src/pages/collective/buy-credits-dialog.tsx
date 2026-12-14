@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { BadgeCheck, Check, ChevronDown, CircleX, Coins, CreditCard, ExternalLink, Loader2, LockKeyhole, Plus, ShieldCheck, Wrench } from "lucide-react";
+import { BadgeCheck, Check, CircleX, Coins, CreditCard, ExternalLink, Loader2, LockKeyhole, Plus, ShieldCheck, Wrench } from "lucide-react";
 
 import { api, MICRO_PER_CREDIT, type CollectivePackage, type CollectivePackages, type CollectivePrices, type CollectivePurchase } from "@/lib/api";
 import { t } from "@/i18n";
@@ -141,9 +141,7 @@ export function BuyCreditsDialog({ open, target, bytes, onClose, onPaid }: { ope
   const [offer, setOffer] = useState<CollectivePackages | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [waive, setWaive] = useState(false);
-  const [nudge, setNudge] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "choose" });
-  const [customOpen, setCustomOpen] = useState(false);
   const [amount, setAmount] = useState("100");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [prices, setPrices] = useState<CollectivePrices | null>(null);
@@ -155,8 +153,6 @@ export function BuyCreditsDialog({ open, target, bytes, onClose, onPaid }: { ope
     if (!open) return;
     setStep({ kind: "choose" });
     setWaive(false);
-    setNudge(false);
-    setCustomOpen(false);
     setLoadError(null);
     clear();
     let cancelled = false;
@@ -206,15 +202,14 @@ export function BuyCreditsDialog({ open, target, bytes, onClose, onPaid }: { ope
   }
 
   async function pay() {
-    if (!chosen) return;
-    if (!waive) return setNudge(true);
+    if (!chosen || !waive) return;
     await action.run(async () => setStep({ kind: "checkout", purchase: await target.start(chosen.id, true) }));
   }
 
   async function addCustom(e: FormEvent) {
     e.preventDefault();
     const credits = Math.floor(Number(amount));
-    if (!(credits > 0)) return;
+    if (!(credits > 0)) return document.getElementById("collective-custom-amount")?.focus();
     if (await action.run(() => target.custom(credits))) {
       setStep({ kind: "paid", credits });
       onPaid();
@@ -247,48 +242,38 @@ export function BuyCreditsDialog({ open, target, bytes, onClose, onPaid }: { ope
                       <PackageCard key={pkg.id} pkg={pkg} best={pkg.id === best} saving={savingOf(pkg)} lasts={lastsOf(pkg)} selected={pkg.id === selected} onSelect={() => setSelected(pkg.id)} />
                     ))}
                   </div>
-                  <div className={cn("rounded-xl px-3.5 py-3 ring-1 ring-inset transition-colors", nudge && !waive ? "bg-brand-pink/[0.06] ring-brand-pink/45" : "ring-transparent")}>
-                    <ConsentCheck
-                      checked={waive}
-                      onChange={(next) => {
-                        setWaive(next);
-                        setNudge(false);
-                      }}
-                      disabled={action.busy}
-                    >
+                  {offer.customAmounts && (
+                    <form onSubmit={addCustom} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-border/70 bg-card/40 px-5 py-3.5">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/60 text-muted-foreground ring-1 ring-inset ring-border/60">
+                        <Wrench className="size-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13.5px] font-medium text-foreground">{B.custom.title}</span>
+                        <span className="block text-[11.5px] leading-4 text-muted-foreground">{B.custom.hint}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <Input id="collective-custom-amount" type="number" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t.collective.credit.amount} className="h-9 w-28 tabular-nums" disabled={action.busy} />
+                        <Button type="submit" variant="outline" disabled={action.busy} className="h-9 shrink-0">
+                          <Plus /> {t.collective.credit.add}
+                        </Button>
+                      </span>
+                    </form>
+                  )}
+                  <div className="px-1">
+                    <ConsentCheck checked={waive} onChange={setWaive} disabled={action.busy}>
                       {B.waive}
                     </ConsentCheck>
-                    {nudge && !waive && <p role="alert" className="mt-1.5 pl-7 text-[12px] text-brand-pink">{B.waiveFirst}</p>}
                   </div>
                   {action.error && <p role="alert" className="text-[12.5px] text-destructive">{action.error}</p>}
                   <div className="flex justify-end gap-2">
                     <Button variant="ghost" onClick={onClose} disabled={action.busy}>
                       {t.common.cancel}
                     </Button>
-                    <Button onClick={() => void pay()} disabled={!chosen || action.busy} className="h-10 px-5">
+                    <Button onClick={() => void pay()} disabled={!chosen || !waive || action.busy} className="h-10 px-5">
                       {action.busy ? <Loader2 className="animate-spin" /> : <LockKeyhole />} {chosen ? B.pay(formatUsd(chosen.priceCents, chosen.currency)) : B.title}
                     </Button>
                   </div>
                 </>
-              )}
-              {offer?.customAmounts && (
-                <div className="rounded-xl border border-dashed border-border/80">
-                  <button type="button" onClick={() => setCustomOpen((v) => !v)} aria-expanded={customOpen} className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-[12.5px] text-muted-foreground hover:text-foreground">
-                    <Wrench className="size-3.5" /> {B.custom.title}
-                    <ChevronDown className={cn("ml-auto size-4 transition-transform", customOpen && "rotate-180")} />
-                  </button>
-                  {customOpen && (
-                    <form onSubmit={addCustom} className="space-y-2 border-t border-dashed border-border/80 px-4 py-3">
-                      <p className="text-[12px] text-muted-foreground">{B.custom.hint}</p>
-                      <div className="flex gap-2">
-                        <Input type="number" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t.collective.credit.amount} className="tabular-nums" disabled={action.busy} />
-                        <Button type="submit" variant="outline" disabled={!(Number(amount) > 0) || action.busy} className="h-10 shrink-0">
-                          <Plus /> {t.collective.credit.add}
-                        </Button>
-                      </div>
-                    </form>
-                  )}
-                </div>
               )}
             </div>
           )}

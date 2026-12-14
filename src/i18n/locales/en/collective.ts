@@ -162,7 +162,6 @@ export const collective: Messages["collective"] = {
     lastsDays: (days: number) => `≈ ${days} days at today's size`,
     waive: "Credits bought aren't refunded; I confirm that I waive my right of withdrawal.",
     pay: (price: string) => `Pay ${price}`,
-    waiveFirst: "Tick this to continue.",
     unavailable: "Buying credits isn't open yet.",
     checkout: {
       title: "Secure payment",

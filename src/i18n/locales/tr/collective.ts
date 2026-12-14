@@ -161,7 +161,6 @@ export const collective = {
     lastsDays: (days: number) => `Bugünkü boyutla ≈ ${days} gün yeter`,
     waive: "Satın alınan kredi iade edilmez; cayma hakkımdan vazgeçtiğimi onaylıyorum.",
     pay: (price: string) => `${price} öde`,
-    waiveFirst: "Devam etmek için bu onayı işaretle.",
     unavailable: "Kredi satın alma henüz açılmadı.",
     checkout: {
       title: "Güvenli ödeme",
