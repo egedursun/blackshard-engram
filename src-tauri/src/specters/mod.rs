@@ -315,6 +315,40 @@ pub fn turn_all_off(conn: &Connection) -> AppResult<bool> {
 
 const SESSION: &str = "specters.session.";
 
+pub async fn render_prompt(state: &crate::state::AppState, data: &std::sync::Arc<crate::user_data::UserData>, persona: &crate::chat::Persona, settings: &crate::chat::ChatSettings, extra: bool, viewer: &crate::agent::Viewer) -> AppResult<String> {
+    match viewer.specters.as_deref() {
+        Some(selection) => {
+            let projection = projection(state, data, selection, crate::i18n::current()).await?;
+            crate::chat::render_specter_prompt(data, persona, settings, extra, viewer, &projection)
+        }
+        None => crate::chat::render_prompt_with(data, persona, settings, extra, viewer),
+    }
+}
+
+pub async fn projection(state: &crate::state::AppState, data: &std::sync::Arc<crate::user_data::UserData>, selection: &[String], lang: crate::i18n::Lang) -> AppResult<crate::chat::Projection> {
+    let book = load(&*data.conn()?)?;
+    let chosen: Vec<&Specter> = book.specters.iter().filter(|s| selection.contains(&s.id)).collect();
+    let legacy = chosen.iter().any(|s| s.is_legacy());
+    let fields: BTreeSet<u16> = chosen.iter().flat_map(|s| s.fields()).collect();
+    let cards = {
+        let conn = data.conn()?;
+        let mut cards = Vec::new();
+        if legacy {
+            if let Some((_, body)) = crate::engrave::store::body(&conn)? {
+                cards.push(body);
+            }
+        }
+        for specter in chosen.iter().filter(|s| !s.is_legacy()) {
+            if let Some(body) = crate::db::get_setting(&conn, &crate::engrave::store::specter_card_key(&specter.id))? {
+                cards.push(body);
+            }
+        }
+        cards
+    };
+    let archive = state.search.specter_archive(&data.profile_id, selection, lang, crate::tools::registry::people_entry(data).is_none_or(|e| e.enabled)).await?;
+    Ok(crate::chat::Projection { legacy, fields, cards, archive })
+}
+
 pub fn session_selection(conn: &Connection, session: &str) -> AppResult<Option<Vec<String>>> {
     let raw = crate::db::get_setting(conn, &format!("{SESSION}{session}"))?;
     let list: Vec<String> = crate::lenient::over(Vec::new(), raw.as_deref(), |_| true);

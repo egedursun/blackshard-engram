@@ -57,6 +57,7 @@ pub fn now_line() -> String {
     crate::t!("ai.chat.now", today = full_date(now.date_naive()), time = format!("{:02}:{:02}", now.hour(), now.minute()), timezone = timezone_name(&now))
 }
 
+#[derive(Clone)]
 pub struct Persona {
     pub name: String,
     pub birth_date: Option<String>,
@@ -75,20 +76,38 @@ fn archive_summary(data: &UserData, lang: Lang) -> AppResult<String> {
     let writings: i64 = conn.query_row("SELECT COUNT(*) FROM writings", [], |r| r.get(0))?;
     let photos: i64 = conn.query_row("SELECT COUNT(*) FROM photos WHERE owner_kind NOT IN ('person', 'anecdote')", [], |r| r.get(0))?;
     let experiences = crate::experience::store::count(&conn)?;
-    let span = match (first, last) {
-        (Some(a), Some(b)) if a != b => crate::tf_in!(lang, "ai.chat.archive_range", from = a, to = b),
-        (Some(a), _) => crate::tf_in!(lang, "ai.chat.archive_year", year = a),
-        _ => String::new(),
-    };
-    let mut summary = crate::tf_in!(lang, "ai.chat.archive", answers = answers, memories = memories, span = span, writings = writings, experiences = experiences, photos = photos);
-    if people_on {
+    let people = if people_on {
         let people: i64 = conn.query_row("SELECT COUNT(*) FROM people", [], |r| r.get(0))?;
         let anecdotes: i64 = conn.query_row("SELECT COUNT(*) FROM anecdotes WHERE trim(COALESCE(edited_text, raw_text, '')) <> ''", [], |r| r.get(0))?;
-        if people + anecdotes > 0 {
-            summary.push_str(&crate::tf_in!(lang, "ai.chat.archive_people", people = people, anecdotes = anecdotes));
-        }
+        Some((people, anecdotes))
+    } else {
+        None
+    };
+    Ok(archive_text(lang, &Archive { answers, memories, first, last, writings, experiences, photos, people }))
+}
+
+pub struct Archive {
+    pub answers: i64,
+    pub memories: i64,
+    pub first: Option<String>,
+    pub last: Option<String>,
+    pub writings: i64,
+    pub experiences: i64,
+    pub photos: i64,
+    pub people: Option<(i64, i64)>,
+}
+
+pub fn archive_text(lang: Lang, a: &Archive) -> String {
+    let span = match (a.first.as_deref(), a.last.as_deref()) {
+        (Some(from), Some(to)) if from != to => crate::tf_in!(lang, "ai.chat.archive_range", from = from, to = to),
+        (Some(year), _) => crate::tf_in!(lang, "ai.chat.archive_year", year = year),
+        _ => String::new(),
+    };
+    let mut summary = crate::tf_in!(lang, "ai.chat.archive", answers = a.answers, memories = a.memories, span = span, writings = a.writings, experiences = a.experiences, photos = a.photos);
+    if let Some((people, anecdotes)) = a.people.filter(|(p, n)| p + n > 0) {
+        summary.push_str(&crate::tf_in!(lang, "ai.chat.archive_people", people = people, anecdotes = anecdotes));
     }
-    Ok(summary)
+    summary
 }
 
 pub(crate) fn extra_tools(data: &UserData) -> String {
@@ -202,6 +221,7 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
     Ok(vec![("memory_tools", memory_tools), ("memory_tools_ref", memory_tools_ref), ("conversations", conversations), ("conversations_ref", conversations_ref)])
 }
 
+#[cfg(test)]
 pub fn render_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings, viewer: &Viewer) -> AppResult<String> {
     render_prompt_with(data, persona, settings, true, viewer)
 }
@@ -360,6 +380,87 @@ fn fill(template: &str, values: Values) -> String {
 
 pub fn render_prompt_with(data: &UserData, persona: &Persona, settings: &ChatSettings, extra: bool, viewer: &Viewer) -> AppResult<String> {
     Ok(fill(crate::i18n::system_prompt(crate::i18n::current()), prompt_values(data, persona, settings, extra, Some(viewer), extra)?))
+}
+
+const NAMES_FIELD: u16 = 1;
+const GENDER_FIELD: u16 = 3;
+
+pub struct Projection {
+    pub legacy: bool,
+    pub fields: std::collections::BTreeSet<u16>,
+    pub cards: Vec<String>,
+    pub archive: String,
+}
+
+impl Projection {
+    pub fn named(&self) -> bool {
+        self.legacy || self.fields.contains(&NAMES_FIELD)
+    }
+
+    pub fn gendered(&self) -> bool {
+        self.legacy || self.fields.contains(&GENDER_FIELD)
+    }
+}
+
+fn set(values: &mut Values, key: &str, value: String) {
+    if let Some(slot) = values.iter_mut().find(|(k, _)| *k == key) {
+        slot.1 = value;
+    }
+}
+
+fn basics(lang: Lang, projection: &Projection) -> String {
+    let mut text = crate::i18n::t_in(lang, "ai.specter.basics_title");
+    if projection.named() {
+        text.push_str(&crate::i18n::t_in(lang, "ai.specter.basics_name"));
+    }
+    if projection.gendered() {
+        text.push_str(&crate::i18n::t_in(lang, "ai.specter.basics_gender"));
+    }
+    text.push_str(&crate::i18n::t_in(lang, "ai.specter.basics_language"));
+    text.push_str(&crate::i18n::t_in(lang, if projection.named() && projection.gendered() { "ai.specter.basics_age_note" } else { "ai.specter.basics_hidden" }));
+    text.push('\n');
+    text.replace("{name}", "{{name}}").replace("{birth_date}", "{{birth_date}}").replace("{age}", "{{age}}").replace("{gender}", "{{gender}}").replace("{language}", "{{language}}")
+}
+
+pub fn render_specter_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings, extra: bool, viewer: &Viewer, projection: &Projection) -> AppResult<String> {
+    let lang = crate::i18n::current();
+    let shown = if projection.named() { persona.clone() } else { Persona { name: crate::i18n::t_in(lang, "ai.specter.unnamed"), birth_date: None, ..persona.clone() } };
+    let mut values = prompt_values_in(lang, data, &shown, settings, extra, Some(viewer), extra)?;
+    set(&mut values, "archive", projection.archive.clone());
+    if !projection.gendered() {
+        set(&mut values, "gender", crate::i18n::t_in(lang, "ai.chat.unknown"));
+    }
+    if !projection.legacy {
+        set(&mut values, "dna_section", String::new());
+        set(&mut values, "dna_section_ref", String::new());
+    }
+    {
+        let body = projection.cards.join("\n\n");
+        let card = if body.trim().is_empty() {
+            [
+                ("recall", crate::i18n::t_in(lang, "ai.engrave.prompt.recall_plain")),
+                ("recall_ref", crate::tf_in!(lang, "ai.engrave.prompt.recall_plain_ref", name = shown.name)),
+                ("identity_ref", String::new()),
+                ("identity", String::new()),
+            ]
+        } else {
+            [
+                ("recall", crate::i18n::t_in(lang, "ai.engrave.prompt.recall_card")),
+                ("recall_ref", crate::tf_in!(lang, "ai.engrave.prompt.recall_card_ref", name = shown.name)),
+                ("identity_ref", crate::tf_in!(lang, "ai.engrave.prompt.section_ref", name = shown.name, body = body)),
+                ("identity", crate::tf_in!(lang, "ai.engrave.prompt.section", body = body)),
+            ]
+        };
+        for (key, value) in card {
+            set(&mut values, key, value);
+        }
+    }
+    let mut template = crate::i18n::system_prompt(lang).to_string();
+    if !projection.named() {
+        template = splice_identity(&template, &crate::i18n::t_in(lang, "ai.specter.who_heading"), &crate::i18n::t_in(lang, "ai.specter.who_unnamed")).unwrap_or(template);
+    }
+    template = splice_identity(&template, &crate::i18n::t_in(lang, "ai.specter.basics_heading"), &basics(lang, projection)).unwrap_or(template);
+    Ok(fill(&template, values))
 }
 
 pub fn render_engrave_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings, lang: crate::i18n::Lang) -> AppResult<String> {

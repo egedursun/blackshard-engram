@@ -25,7 +25,9 @@ pub(crate) use attachments::{compose, turn_input};
 pub use engine::{Provider, TurnEvent, TurnInput, TurnOutcome};
 #[cfg(test)]
 pub(crate) use prompt::extra_tools;
-pub use prompt::{day_bounds, day_label, iso_day, iso_time, render_engrave_prompt, render_mcp_instructions, render_mcp_persona, render_prompt, render_prompt_with, Persona};
+#[cfg(test)]
+pub use prompt::render_prompt;
+pub use prompt::{day_bounds, day_label, iso_day, iso_time, render_engrave_prompt, render_mcp_instructions, render_mcp_persona, render_prompt_with, render_specter_prompt, archive_text, Archive, Persona, Projection};
 use crate::error::{AppError, AppResult};
 use crate::i18n::Lang;
 use crate::user_data::UserData;
@@ -649,8 +651,8 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let _ = std::fs::create_dir_all(&workdir);
         let prompt_path = chat_dir(&ctx.data).join(format!("system-{}.md", assistant.id));
         let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None, present: true, replies: true , works: false, specters: None });
-        let rendered = render_prompt(&ctx.data, &ctx.persona, &ctx.settings, &viewer);
         let state = tauri::Manager::state::<crate::state::AppState>(&ctx.app);
+        let rendered = crate::specters::render_prompt(&state, &ctx.data, &ctx.persona, &ctx.settings, true, &viewer).await;
         let summaries = &state.summaries;
         if let Ok(prompt) = &rendered {
             summaries.note_prompt(&session, prompt);

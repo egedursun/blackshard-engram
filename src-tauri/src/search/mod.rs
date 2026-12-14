@@ -152,6 +152,7 @@ struct Shared {
     node: Mutex<Option<node::Node>>,
     active: Mutex<Option<Arc<UserData>>>,
     scopes: Mutex<BTreeMap<String, Arc<scopes::Scope>>>,
+    specter_users: Mutex<std::collections::HashMap<String, secure::Credentials>>,
     isolated_for: Mutex<Option<Vec<String>>>,
     notify: Notify,
     retry_now: Notify,
@@ -498,6 +499,9 @@ impl Service {
         }
         if let Ok(mut iso) = self.0.isolated_for.lock() {
             *iso = None;
+        }
+        if let Ok(mut users) = self.0.specter_users.lock() {
+            users.clear();
         }
         for scope in self.scopes() {
             scope.close_bridge();

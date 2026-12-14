@@ -16,7 +16,9 @@ async fn post(client: &reqwest::Client, base: &str, creds: &secure::Credentials,
         .send()
         .await
         .unwrap();
-    res.json().await.unwrap()
+    let status = res.status();
+    let text = res.text().await.unwrap();
+    serde_json::from_str(&text).unwrap_or_else(|_| panic!("{path} {status}: {text}"))
 }
 
 #[test]
@@ -45,11 +47,11 @@ fn specter_roles_show_each_specter_only_what_it_may_see() {
         admin.create_raw(&text, schema::text_index_body(crate::i18n::Lang::Tr)).await.unwrap();
         admin.create_raw(&people, json!({ "mappings": { "dynamic": "strict", "properties": { "kind": { "type": "keyword" }, "name": { "type": "keyword" }, "phones": { "type": "keyword" }, "emails": { "type": "keyword" }, "addresses": { "type": "text" }, "tags": { "type": "short" }, "hidden": { "type": "boolean" } } } })).await.unwrap();
         let docs = [
-            ("name", json!({ "kind": "memory", "content": "adım", "tags": [1] })),
-            ("health", json!({ "kind": "memory", "content": "sağlık", "tags": [38] })),
-            ("both", json!({ "kind": "memory", "content": "ikisi", "tags": [1, 38] })),
-            ("untagged", json!({ "kind": "memory", "content": "etiketsiz" })),
-            ("hidden", json!({ "kind": "memory", "content": "gizli", "tags": [1], "hidden": true })),
+            ("name", json!({ "kind": "memory", "record_id": "name", "content": "adım", "tags": [1] })),
+            ("health", json!({ "kind": "memory", "record_id": "health", "content": "sağlık", "tags": [38] })),
+            ("both", json!({ "kind": "memory", "record_id": "both", "content": "ikisi", "tags": [1, 38] })),
+            ("untagged", json!({ "kind": "memory", "record_id": "untagged", "content": "etiketsiz" })),
+            ("hidden", json!({ "kind": "memory", "record_id": "hidden", "content": "gizli", "tags": [1], "hidden": true })),
         ];
         let mut lines = String::new();
         for (id, doc) in &docs {
@@ -88,8 +90,8 @@ fn specter_roles_show_each_specter_only_what_it_may_see() {
             async move { ids(&post(&http, &base, &creds, &format!("/{text}/_search"), json!({ "size": 50, "query": { "match_all": {} } }).to_string(), false).await) }
         };
         let user = |list: Vec<String>| {
-            let admin = admin.clone();
-            async move { scopes::specter_user(&admin, profile, &list).await.unwrap() }
+            let svc = svc.clone();
+            async move { svc.specter_credentials(profile, &list).await.unwrap().unwrap() }
         };
         let legacy = user(vec!["legacy".into()]).await;
         let expert = user(vec!["expert".into()]).await;
@@ -124,11 +126,27 @@ fn specter_roles_show_each_specter_only_what_it_may_see() {
         let buckets: Vec<(u64, u64)> = agg["aggregations"]["t"]["buckets"].as_array().unwrap().iter().map(|b| (b["key"].as_u64().unwrap(), b["doc_count"].as_u64().unwrap())).collect();
         assert_eq!(buckets, [(1, 2), (38, 1)]);
 
+        admin.swap_alias(&schema::text_alias(profile), &text, &[]).await.unwrap();
+        let lang = crate::i18n::Lang::Tr;
+        let counted = |list: Vec<&str>| {
+            let svc = svc.clone();
+            let list: Vec<String> = list.into_iter().map(str::to_string).collect();
+            async move { svc.specter_archive(profile, &list, lang, false).await.unwrap() }
+        };
+        let archive = |memories: i64| crate::chat::archive_text(lang, &crate::chat::Archive { answers: 0, memories, first: None, last: None, writings: 0, experiences: 0, photos: 0, people: None });
+        assert_eq!(counted(vec!["legacy"]).await, archive(5), "Legacy counts every record");
+        assert_eq!(counted(vec!["expert"]).await, archive(2), "the archive summary is counted through the Specter role");
+
         for creds in [legacy, expert] {
             let person = post(&http, &base, &creds, &format!("/{people}/_search"), json!({ "query": { "match_all": {} } }).to_string(), false).await;
             let source = &person["hits"]["hits"][0]["_source"];
             assert_eq!(source["name"], "Cem");
             assert!(source.get("phones").is_none() && source.get("emails").is_none() && source.get("addresses").is_none(), "contact details are hidden from every Specter, Legacy included: {source}");
+        }
+        scopes::revoke(&admin, profile).await.unwrap();
+        for kind in ["internalusers", "rolesmapping", "roles"] {
+            let left: Vec<String> = admin.security_names(kind).await.unwrap().into_iter().filter(|n| n.starts_with(&format!("bs-{profile}"))).collect();
+            assert!(left.is_empty(), "closing a profile removes its Specter {kind}: {left:?}");
         }
         svc.shutdown();
     });

@@ -474,6 +474,32 @@ mod tests {
     }
 
     #[test]
+    fn a_specter_prompt_carries_only_what_its_fields_open() {
+        let data = temp_data("specter-prompt");
+        let settings = ChatSettings::default();
+        let lang = crate::i18n::current();
+        let person = Persona { gender: crate::profiles::Gender::Female, ..persona() };
+        let gender = format!("**{}", t_in(lang, "ai.specter.basics_gender").split("**").nth(1).unwrap());
+        let viewer = crate::agent::Viewer { specters: Some(vec!["x".into()]), ..crate::agent::Viewer::anonymous() };
+        let projection = |legacy: bool, fields: &[u16]| crate::chat::Projection { legacy, fields: fields.iter().copied().collect(), cards: vec!["SPECTER-KARTI".into(), "IKINCI-KART".into()], archive: "SPECTER-ARSIVI".into() };
+        let render = |p: &crate::chat::Projection| crate::chat::render_specter_prompt(&data, &person, &settings, true, &viewer, p).unwrap();
+
+        let closed = render(&projection(false, &[38]));
+        assert!(!closed.contains("{{"));
+        assert!(!closed.contains(&person.name) && !closed.contains(&gender), "name, birth and gender stay out when their fields are closed");
+        assert!(closed.contains(&t_in(lang, "ai.specter.basics_hidden").trim().to_string()));
+        assert_eq!(closed.matches(&t_in(lang, "ai.specter.basics_heading")).count(), 1);
+        assert!(closed.contains("SPECTER-ARSIVI") && closed.contains("SPECTER-KARTI") && closed.contains("IKINCI-KART"), "the archive comes from the role and the cards are given together");
+
+        let open = render(&projection(false, &[1, 3]));
+        assert!(open.contains(&person.name) && open.contains(&gender));
+        assert!(!open.contains(&t_in(lang, "ai.specter.basics_hidden").trim().to_string()));
+
+        let legacy = render(&projection(true, &[]));
+        assert!(legacy.contains(&person.name) && legacy.contains(&gender));
+    }
+
+    #[test]
     fn the_card_enters_every_prompt_only_once_published_and_the_status_follows_the_job() {
         let data = temp_data("prompt");
         let settings = ChatSettings::default();

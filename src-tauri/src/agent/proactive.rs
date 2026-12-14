@@ -475,7 +475,7 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     let caller = Caller::Agent(session.clone(), LANE.into());
     let backend = crate::commands::chat::backend_for(&state, data, &settings, caller.clone()).await?;
     let viewer = caller.viewer(&*data.conn()?)?;
-    let prompt = crate::chat::render_prompt(data, &persona, &settings, &viewer)?;
+    let prompt = crate::specters::render_prompt(&state, data, &persona, &settings, true, &viewer).await?;
     let dir = crate::chat::chat_dir(data);
     let workdir = crate::chat::turn_dir(data);
     let prompt_path = dir.join(format!("system-proactive-{now}-{}.md", &session[..8]));

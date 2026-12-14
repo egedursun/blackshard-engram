@@ -402,7 +402,7 @@ async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, start: 
         let persona = crate::commands::common::persona_of(&state, &data.profile_id)?;
         let backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await?;
         let viewer = caller.viewer(&*data.conn()?)?;
-        let prompt_text = crate::chat::render_prompt(&data, &persona, &settings, &viewer)?;
+        let prompt_text = crate::specters::render_prompt(&state, &data, &persona, &settings, true, &viewer).await?;
         crate::error::AppResult::Ok((settings, backend, prompt_text))
     }
     .await;
