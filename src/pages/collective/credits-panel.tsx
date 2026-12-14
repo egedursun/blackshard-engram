@@ -241,7 +241,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
       <Section
         title={C.keyTitle}
         actions={
-          <Button variant="tinted" size="sm" onClick={() => setChanging(true)}>
+          <Button size="sm" onClick={() => setChanging(true)}>
             <ArrowLeftRight /> {C.change}
           </Button>
         }
