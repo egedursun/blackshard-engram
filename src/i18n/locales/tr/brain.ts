@@ -101,7 +101,7 @@ export const brain = {
     busy: "Kart hazırlanıyor",
     saved: "Kart kaydedildi",
     failed: "Kart hazırlanamadı",
-    fileName: (name: string, y: string, m: string, d: string) => `${name} – Beyin kartı – ${d}.${m}.${y}.png`,
+    fileName: (name: string, at: { y: string; m: string; d: string; h: string; min: string; s: string }) => `${name} – Beyin kartı – ${at.d}.${at.m}.${at.y} ${at.h}.${at.min}.${at.s}.png`,
     card: {
       document: "Dijital ikiz kimliği",
       number: (code: string) => `No. ${code}`,

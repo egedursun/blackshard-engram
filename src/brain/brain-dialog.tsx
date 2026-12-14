@@ -67,7 +67,7 @@ function ShareButton() {
       picture?.close();
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, "0");
-      const name = S.fileName(profile.displayName.replace(/[\\/:*?"<>|]/g, "-").trim() || t.brain.title, String(now.getFullYear()), pad(now.getMonth() + 1), pad(now.getDate()));
+      const name = S.fileName(profile.displayName.replace(/[\\/:*?"<>|]/g, "-").trim() || t.brain.title, { y: String(now.getFullYear()), m: pad(now.getMonth() + 1), d: pad(now.getDate()), h: pad(now.getHours()), min: pad(now.getMinutes()), s: pad(now.getSeconds()) });
       const saved = await api.saveBrainCard(await blobBytes(card), name);
       setState(saved ? "saved" : "idle");
     } catch {

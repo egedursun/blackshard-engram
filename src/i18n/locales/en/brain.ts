@@ -103,7 +103,7 @@ export const brain: Messages["brain"] = {
     busy: "Preparing the card",
     saved: "Card saved",
     failed: "The card could not be prepared",
-    fileName: (name: string, y: string, m: string, d: string) => `${name} – Brain card – ${y}-${m}-${d}.png`,
+    fileName: (name: string, at: { y: string; m: string; d: string; h: string; min: string; s: string }) => `${name} – Brain card – ${at.y}-${at.m}-${at.d} at ${at.h}.${at.min}.${at.s}.png`,
     card: {
       document: "Digital twin identity",
       number: (code: string) => `No. ${code}`,
