@@ -592,7 +592,6 @@ export const chat = {
   },
   origin: (name: string) => `Tetikleyici · ${name}`,
   originProactive: "Kendiliğinden yazdı",
-  unread: "Yeni",
   unreadHint: "Son baktığından beri yeni mesaj var",
   originConnection: "API ya da MCP bağlantısının çalışma konuşması",
   originHelpers: (n: number) => plural(n, { one: "Yardımcı raporunu getirdi", other: "# yardımcı raporlarını getirdi" }),
