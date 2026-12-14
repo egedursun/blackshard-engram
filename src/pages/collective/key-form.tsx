@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRightToLine, Check, ChevronRight, Coins, Copy, KeyRound, Loader2, Mail, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRightToLine, Check, ChevronRight, Coins, Copy, KeyRound, Loader2, Mail, MailCheck, RotateCw, ShieldCheck, X, type LucideIcon } from "lucide-react";
 
 import { api } from "@/lib/api";
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { useCopy } from "@/components/chat/use-copy";
@@ -32,6 +32,8 @@ export function CopyableKey({ value, copyValue }: { value: string; copyValue?: s
     </div>
   );
 }
+
+const RESEND_SECONDS = 30;
 
 export function maskKey(key: string): string {
   return key
@@ -71,6 +73,16 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [sends, setSends] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const wait = sentAt ? Math.max(0, RESEND_SECONDS - Math.floor((now - sentAt) / 1000)) : 0;
+
+  useEffect(() => {
+    if (!sentAt) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, [sentAt]);
   const [created, setCreated] = useState<string | null>(null);
   const action = useAction();
 
@@ -83,7 +95,13 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
   async function send(e?: FormEvent) {
     e?.preventDefault();
     if (!email.trim()) return document.getElementById("collective-email")?.focus();
-    if (await action.run(() => api.collectiveCreditKeyNew(email))) setSent(true);
+    if (sent && wait > 0) return;
+    if (await action.run(() => api.collectiveCreditKeyNew(email))) {
+      setSent(true);
+      setSentAt(Date.now());
+      setNow(Date.now());
+      setSends((n) => n + 1);
+    }
   }
 
   async function verify(e: FormEvent) {
@@ -95,6 +113,8 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
   function back() {
     action.clear();
     setSent(false);
+    setSends(0);
+    setSentAt(null);
     setCode("");
     setMode(null);
   }
@@ -166,7 +186,21 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
           <p className="text-[12px] leading-5 text-muted-foreground">{K.emailHint}</p>
         </form>
       ) : (
-        <form onSubmit={verify} className="space-y-2">
+        <form onSubmit={verify} className="space-y-3">
+          <div key={sends} className="flex animate-panel-in items-start gap-3 rounded-xl bg-success/[0.06] px-3.5 py-3 ring-1 ring-inset ring-success/25">
+            <MailCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+            <div className="min-w-0" role="status">
+              <p className="text-[13px] leading-5 text-foreground">
+                {(sends > 1 ? K.resent : K.sent)(
+                  <span key="email" className="font-semibold break-all">
+                    {email.trim()}
+                  </span>,
+                  sentAt ? new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit" }).format(sentAt) : "",
+                )}
+              </p>
+              <p className="text-[12px] leading-5 text-muted-foreground">{K.sentHint}</p>
+            </div>
+          </div>
           <Label htmlFor="collective-code">{K.code}</Label>
           <div className="flex gap-2 max-sm:flex-col">
             <Input id="collective-code" autoFocus inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder={K.codePlaceholder} autoComplete="one-time-code" className="font-mono tracking-[0.3em]" disabled={action.busy} />
@@ -174,9 +208,14 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
               {action.busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {K.verify}
             </Button>
           </div>
-          <button type="button" onClick={() => void send()} disabled={action.busy} className="cursor-pointer text-[12px] text-brand-lavender underline-offset-2 hover:underline disabled:opacity-50">
-            {K.resend}
-          </button>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
+            <button type="button" onClick={() => void send()} disabled={action.busy || wait > 0} className="flex cursor-pointer items-center gap-1.5 text-brand-lavender underline-offset-2 hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline">
+              <RotateCw className="size-3.5" /> {wait > 0 ? K.resendIn(wait) : K.resend}
+            </button>
+            <button type="button" onClick={() => { action.clear(); setSent(false); setCode(""); }} disabled={action.busy} className="cursor-pointer text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+              {K.changeEmail}
+            </button>
+          </div>
         </form>
       )}
       <InlineError message={action.error} />

@@ -84,6 +84,11 @@ export const collective: Messages["collective"] = {
     verify: "Verify",
     created: "Your credit key is ready. Save it somewhere; you'll need it to enter it in other profiles. Now you can add credits.",
     resend: "Send the code again",
+    resendIn: (seconds: number) => `Send the code again (${seconds}s)`,
+    sent: (email: ReactNode): ReactNode[] => ["We sent the code to ", email, "."],
+    resent: (email: ReactNode, time: string): ReactNode[] => ["We sent a new code to ", email, ` (${time}). The previous code no longer works.`],
+    sentHint: "The code works for 15 minutes. If it hasn't arrived, check your spam folder too.",
+    changeEmail: "Change address",
   },
   credit: {
     keyTitle: "Credit key",

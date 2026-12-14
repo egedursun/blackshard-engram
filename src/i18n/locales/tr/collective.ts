@@ -83,6 +83,11 @@ export const collective = {
     verify: "Doğrula",
     created: "Kredi anahtarın hazır. Bir yere kaydet; başka profillere girmek için ona ihtiyacın olacak. Şimdi kredi yükleyebilirsin.",
     resend: "Kodu yeniden gönder",
+    resendIn: (seconds: number) => `Kodu yeniden gönder (${seconds} sn)`,
+    sent: (email: ReactNode): ReactNode[] => ["Kodu ", email, " adresine gönderdik."],
+    resent: (email: ReactNode, time: string): ReactNode[] => ["Yeni kodu ", email, ` adresine gönderdik (${time}). Önceki kod artık geçersiz.`],
+    sentHint: "Kod 15 dakika geçerli. Gelmediyse istenmeyen e-posta klasörüne de bak.",
+    changeEmail: "Adresi değiştir",
   },
   credit: {
     keyTitle: "Kredi anahtarı",
