@@ -420,6 +420,14 @@ pub fn credit_key_from_bytes(bytes: [u8; 15]) -> String {
     format!("{CREDIT_KEY_PREFIX}-{}", groups.join("-"))
 }
 
+pub fn credit_key_digest(normalized: &str) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(b"blackshard-collective/credit-key/");
+    hasher.update(normalized.as_bytes());
+    hasher.finalize().into()
+}
+
 pub fn normalize_credit_key(text: &str) -> Option<String> {
     let cleaned: String = text.chars().filter(|c| !c.is_whitespace() && *c != '-').map(|c| c.to_ascii_uppercase()).collect();
     let body = cleaned.strip_prefix(CREDIT_KEY_PREFIX)?;
