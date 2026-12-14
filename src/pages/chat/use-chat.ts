@@ -4,6 +4,7 @@ import { api, toBackendError, type ArtifactFocus, type ChatMessage, type ChatSes
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { mergeMessages, upsertMessage } from "./helpers";
 import { forgetDraft } from "@/components/chat/composer-drafts";
+import { markChatRead } from "@/lib/chat-unread";
 
 const SESSION_PAGE = 40;
 
@@ -30,6 +31,21 @@ export function useChat({ profileId, query, onTurnDone, onReveal }: { profileId:
   hooks.current = { onTurnDone, onReveal };
 
   const fail = useCallback((err: unknown) => setError(toBackendError(err).message), []);
+
+  const read = useCallback(async (id: string) => {
+    if (document.visibilityState !== "visible") return;
+    await markChatRead(id);
+    setSessions((list) => list.map((s) => (s.id === id && s.unread ? { ...s, unread: false } : s)));
+  }, []);
+
+  useEffect(() => {
+    if (activeId) void read(activeId);
+    const visible = () => {
+      if (activeRef.current) void read(activeRef.current);
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => document.removeEventListener("visibilitychange", visible);
+  }, [activeId, read]);
 
   const refreshSessions = useCallback(async () => {
     const asked = queryRef.current;
@@ -149,8 +165,9 @@ export function useChat({ profileId, query, onTurnDone, onReveal }: { profileId:
           return next;
         });
         if (!live) {
-          void refreshSessions();
-          if (incoming.role === "assistant" && incoming.sessionId === activeRef.current) hooks.current.onTurnDone(incoming);
+          const open = incoming.role === "assistant" && incoming.sessionId === activeRef.current;
+          void (open ? read(incoming.sessionId) : Promise.resolve()).then(() => refreshSessions());
+          if (open) hooks.current.onTurnDone(incoming);
         }
       })
       .then((fn) => {
@@ -162,7 +179,7 @@ export function useChat({ profileId, query, onTurnDone, onReveal }: { profileId:
       cancelled = true;
       unlisten?.();
     };
-  }, [refreshSessions]);
+  }, [refreshSessions, read]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;

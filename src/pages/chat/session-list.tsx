@@ -124,11 +124,17 @@ const SessionItem = memo(function SessionItem({
               )}
               {session.connection && <Cable className="size-3 shrink-0 text-brand-cyan" role="img" aria-label={t.chat.originConnection} />}
               {waiting ? <Hand className="size-3 shrink-0 text-brand-lavender" aria-label={t.chat.approvals.waiting(1)} /> : running && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" />}
-              <span className="truncate text-[13.5px] font-medium text-foreground/90">{shown}</span>
+              <span className={cn("truncate text-[13.5px]", session.unread ? "font-semibold text-foreground" : "font-medium text-foreground/90")}>{shown}</span>
             </span>
             <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{session.preview ?? (session.connection ? P.connectionTitle : P.noMessagesYet)}</span>
             <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground/80 tabular-nums">
               <span className="shrink-0">{formatRelative(session.updatedAt)}</span>
+              {session.unread && (
+                <span title={t.chat.unreadHint} className="shrink-0 rounded-full bg-brand-violet/20 px-1.5 py-px text-[10.5px] leading-[14px] font-semibold text-brand-lavender ring-1 ring-inset ring-brand-violet/40">
+                  {t.chat.unread}
+                  <span className="sr-only">{`: ${t.chat.unreadHint}`}</span>
+                </span>
+              )}
               {session.speaker && (
                 <span className="flex min-w-0 items-center gap-1" title={speakerNote ?? undefined}>
                   <span aria-hidden="true">·</span>

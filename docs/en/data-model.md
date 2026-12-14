@@ -106,7 +106,7 @@ The user's own speaker is stored with `is_self = 1`, never as a word. Labels suc
 
 | Table | Contents |
 |---|---|
-| `chat_sessions` | `id`, `title`, timestamps, and `speaker` with `speaker_source`: who the clone is talking with, set by the person (`user`) or worked out by the clone (`agent`); empty while unknown. |
+| `chat_sessions` | `id`, `title`, timestamps, and `speaker` with `speaker_source`: who the clone is talking with, set by the person (`user`) or worked out by the clone (`agent`); empty while unknown. `read_at` is when the person last looked at the chat; a message the clone wrote after it makes the chat unread. |
 | `chat_messages` | `session_id`, `seq`, `role` (`user` or `assistant`), `content` (JSON: the user's text and attachments, or the assistant's text, note and tool blocks), `status` (`streaming`, `done`, `error`, `stopped`), `error`, `model`, `provider`, `usage`, `audio_file`, and the provider session ids used to resume a conversation. |
 
 ### Agent memory

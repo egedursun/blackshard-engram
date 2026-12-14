@@ -594,6 +594,8 @@ export const chat: Messages["chat"] = {
   },
   origin: (name: string) => `Trigger · ${name}`,
   originProactive: "Reached out",
+  unread: "New",
+  unreadHint: "New messages since you last looked",
   originConnection: "Work conversation of an API or MCP connection",
   originHelpers: (n: number) => plural(n, { one: "A helper brought its report", other: "# helpers brought their reports" }),
   showReports: "Show reports",

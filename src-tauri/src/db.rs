@@ -1278,6 +1278,13 @@ const MIGRATIONS: &[(i64, &str)] = &[
     );
     ",
 ),
+(
+    42,
+    "
+    ALTER TABLE chat_sessions ADD COLUMN read_at INTEGER;
+    UPDATE chat_sessions SET read_at = updated_at;
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)

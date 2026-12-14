@@ -37,6 +37,7 @@ export const shell: Messages["shell"] = {
   navLabel: "Main navigation",
   whatIs: "What is BlackShard?",
   lockedWhileRecording: "You can't switch pages while recording",
+  chatUnread: (n: number) => (n === 1 ? "New messages in 1 chat" : `New messages in ${n} chats`),
   jobs: {
     synthesis: "Generating speech in the background",
     face: "Creating your face clone in the background",

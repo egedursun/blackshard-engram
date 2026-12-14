@@ -4297,6 +4297,37 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/chat_mark_read":
+    post:
+      tags:
+        - Chat
+      operationId: chat_mark_read
+      summary: Chat mark read
+      x-client-method: api.chatMarkRead
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                sessionId:
+                  type: string
+              required:
+                - sessionId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: number
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/chat_messages":
     post:
       tags:
@@ -4782,6 +4813,26 @@ paths:
       responses:
         "200":
           description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_unread_count":
+    post:
+      tags:
+        - Chat
+      operationId: chat_unread_count
+      summary: Chat unread count
+      x-client-method: api.chatUnreadCount
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: number
         default:
           description: The command failed.
           content:
@@ -10672,6 +10723,8 @@ components:
           type: boolean
         connection:
           type: boolean
+        unread:
+          type: boolean
       required:
         - id
         - title
@@ -10683,6 +10736,7 @@ components:
         - speakerSource
         - proactive
         - connection
+        - unread
     ChatSessionPage:
       type: object
       properties:

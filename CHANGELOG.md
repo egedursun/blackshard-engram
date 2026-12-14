@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Several profiles can stay open at once. Switching profiles no longer closes the one you leave: its clone, tasks, triggers and API server keep running in the background until you lock it or quit. Each open profile has its own server on its own port, its own Claude and Codex sign-in and its own language. Notifications from a profile in the background are counted on its avatar instead of shown.
 - The avatar at the bottom left opens a menu with your account, the other open profiles, switching, locking and quitting. Closing the window keeps BlackShard running in the menu bar or system tray; quitting asks first when profiles are open.
+- Chats the clone wrote in since you last looked, whether it reached out, a trigger or task finished or a reply came while you were elsewhere, are marked New in the chat list, and the Chat button shows how many there are. This is also where a background profile's counted notifications can be found once you enter it.
 - The Account page shows your full profile ID at the top, with a copy button.
 - Every profile has its own Ed25519 identity key pair, kept only on this computer and never written to an engram. Profiles from before get theirs the next time they are unlocked.
 

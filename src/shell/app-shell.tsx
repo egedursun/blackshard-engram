@@ -56,6 +56,7 @@ import { locale, t } from "@/i18n";
 import { writingHeadline } from "@/lib/writings";
 import { memoryLabel } from "@/lib/memory-when";
 import { ErrorBoundary } from "@/shell/error-boundary";
+import { useChatUnread } from "@/lib/chat-unread";
 import { ArchivePage, AutomationPage, BodyPage, ChatPage, DnaPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, PeoplePage, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
 import type { PeopleTab } from "@/pages/people-page";
 import { notifyPeopleChanged, onPeopleChanged } from "@/lib/people";
@@ -177,6 +178,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
 
   const [busy, setBusy] = useState(false);
   const jobs = useCloneJobs();
+  const chatUnread = useChatUnread(profile.id);
 
   useEffect(
     () =>
@@ -484,7 +486,8 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     const label = t.shell.nav[item.key];
     const running = (item.key === "voice" && jobs.synthesis !== null) || (item.key === "face" && jobs.face !== null) || (item.key === "body" && jobs.body !== null) || (item.key === "dna" && dna.analyzing);
     const failed = !running && ((item.key === "voice" && jobs.synthesisError !== null) || (item.key === "face" && jobs.faceError !== null) || (item.key === "body" && jobs.bodyError !== null));
-    const hint = running ? (item.key === "voice" ? t.shell.jobs.synthesis : item.key === "face" ? t.shell.jobs.face : item.key === "dna" ? t.shell.jobs.dna : t.shell.jobs.body) : failed ? t.shell.jobs.failed : progress !== undefined ? t.shell.engram.filled(percentLabel(progress)) : null;
+    const unread = item.key === "chat" ? chatUnread : 0;
+    const hint = running ? (item.key === "voice" ? t.shell.jobs.synthesis : item.key === "face" ? t.shell.jobs.face : item.key === "dna" ? t.shell.jobs.dna : t.shell.jobs.body) : failed ? t.shell.jobs.failed : unread > 0 ? t.shell.chatUnread(unread) : progress !== undefined ? t.shell.engram.filled(percentLabel(progress)) : null;
     return (
       <li key={item.key} className="w-full">
         <button
@@ -510,6 +513,11 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
               </span>
             )}
             {failed && <span className="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-destructive ring-2 ring-card" aria-hidden="true" />}
+            {unread > 0 && (
+              <span className="absolute -top-1.5 -right-2.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-violet px-1 text-[9.5px] leading-none font-semibold text-white tabular-nums ring-2 ring-card" aria-hidden="true">
+                {unread > 9 ? "9+" : unread}
+              </span>
+            )}
           </span>
           {hint && <span className="sr-only">{hint}</span>}
           <span className="px-1 text-[11px] leading-none font-medium whitespace-nowrap">{label}</span>

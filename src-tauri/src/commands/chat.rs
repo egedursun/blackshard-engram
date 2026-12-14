@@ -195,6 +195,23 @@ pub async fn chat_sessions_page(state: State<'_, AppState>, query: Option<String
 }
 
 #[tauri::command]
+pub async fn chat_mark_read(state: State<'_, AppState>, session_id: String) -> AppResult<i64> {
+    let tenant = state.active_data()?;
+    blocking(move || {
+        let conn = tenant.conn()?;
+        store::mark_read(&conn, &session_id, now_ms())?;
+        store::unread_count(&conn)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn chat_unread_count(state: State<'_, AppState>) -> AppResult<i64> {
+    let tenant = state.active_data()?;
+    blocking(move || store::unread_count(&*tenant.conn()?)).await
+}
+
+#[tauri::command]
 pub async fn chat_get_session(state: State<'_, AppState>, session_id: String) -> AppResult<Option<store::Session>> {
     let tenant = state.active_data()?;
     blocking(move || store::get_session(&*tenant.conn()?, &session_id)).await

@@ -17,14 +17,25 @@ pub struct Session {
     pub speaker_source: Option<String>,
     pub proactive: bool,
     pub connection: bool,
+    pub unread: bool,
 }
 
-const SESSION_COLUMNS: &str = "s.id, s.title, s.created_at, s.updated_at,
+macro_rules! unread_sql {
+    () => {
+        "EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id AND m.role = 'assistant' AND m.created_at > COALESCE(s.read_at, 0))"
+    };
+}
+
+const SESSION_COLUMNS: &str = concat!(
+    "s.id, s.title, s.created_at, s.updated_at,
     (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id),
     (SELECT m.content FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq DESC LIMIT 1),
     s.speaker, s.speaker_source,
     COALESCE((SELECT CASE WHEN json_valid(m.content) THEN json_extract(m.content, '$.origin.kind') END FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq LIMIT 1) = 'proactive', 0),
-    EXISTS (SELECT 1 FROM settings w WHERE w.key LIKE 'serve.work.%' AND w.value = s.id)";
+    EXISTS (SELECT 1 FROM settings w WHERE w.key LIKE 'serve.work.%' AND w.value = s.id),
+    ",
+    unread_sql!()
+);
 
 fn map_session(r: &rusqlite::Row<'_>) -> rusqlite::Result<Session> {
     let content: Option<String> = r.get(5)?;
@@ -39,6 +50,7 @@ fn map_session(r: &rusqlite::Row<'_>) -> rusqlite::Result<Session> {
         speaker_source: r.get(7)?,
         proactive: r.get(8)?,
         connection: r.get(9)?,
+        unread: r.get(10)?,
     })
 }
 
@@ -140,6 +152,15 @@ pub fn empty_session(conn: &Connection) -> AppResult<Option<Session>> {
         .optional()?)
 }
 
+pub fn mark_read(conn: &Connection, session_id: &str, now: i64) -> AppResult<()> {
+    conn.execute("UPDATE chat_sessions SET read_at = MAX(COALESCE(read_at, 0), ?2) WHERE id = ?1", params![session_id, now])?;
+    Ok(())
+}
+
+pub fn unread_count(conn: &Connection) -> AppResult<i64> {
+    Ok(conn.query_row(concat!("SELECT COUNT(*) FROM chat_sessions s WHERE ", unread_sql!()), [], |r| r.get(0))?)
+}
+
 pub fn list_sessions(conn: &Connection) -> AppResult<Vec<Session>> {
     let mut stmt = conn.prepare(&format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s ORDER BY s.updated_at DESC"))?;
     let rows = stmt.query_map([], map_session)?;
@@ -170,7 +191,7 @@ pub fn get_session(conn: &Connection, id: &str) -> AppResult<Option<Session>> {
 pub fn create_session(conn: &Connection, title: &str, now: i64) -> AppResult<Session> {
     let id = new_id();
     conn.execute("INSERT INTO chat_sessions (id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)", params![id, title, now])?;
-    Ok(Session { id, title: title.into(), created_at: now, updated_at: now, message_count: 0, preview: None, speaker: None, speaker_source: None, proactive: false, connection: false })
+    Ok(Session { id, title: title.into(), created_at: now, updated_at: now, message_count: 0, preview: None, speaker: None, speaker_source: None, proactive: false, connection: false, unread: false })
 }
 
 pub fn rename_session(conn: &Connection, id: &str, title: &str, now: i64) -> AppResult<()> {
@@ -320,6 +341,34 @@ pub fn counts(conn: &Connection) -> AppResult<(i64, i64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_session_is_unread_while_the_clone_wrote_after_it_was_last_read() {
+        let root = std::env::temp_dir().join(format!("bs-unread-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let conn = data.conn().unwrap();
+        let mine = create_session(&conn, "Benim", 10).unwrap();
+        let theirs = create_session(&conn, "Onun", 10).unwrap();
+        let say = |id: &str, role: &str, now: i64| insert_message(&conn, NewMessage { session_id: id, role, content: &serde_json::json!({ "blocks": [{ "type": "text", "text": "selam" }] }), status: "done", parent_session: None, model: None, provider: None, now }).unwrap();
+        say(&mine.id, "user", 20);
+        assert_eq!(unread_count(&conn).unwrap(), 0, "the person's own message is never unread");
+        say(&mine.id, "assistant", 30);
+        say(&theirs.id, "assistant", 31);
+        assert_eq!(unread_count(&conn).unwrap(), 2);
+        mark_read(&conn, &mine.id, 40).unwrap();
+        let listed = list_sessions(&conn).unwrap();
+        let unread = |id: &str| listed.iter().find(|s| s.id == id).unwrap().unread;
+        assert!(!unread(&mine.id) && unread(&theirs.id));
+        mark_read(&conn, &mine.id, 5).unwrap();
+        assert_eq!(unread_count(&conn).unwrap(), 1, "reading never moves back in time");
+        say(&mine.id, "assistant", 50);
+        assert_eq!(unread_count(&conn).unwrap(), 2, "a later message makes it unread again");
+        drop(conn);
+        drop(data);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn sessions_come_page_by_page_and_search_ignores_turkish_letters() {

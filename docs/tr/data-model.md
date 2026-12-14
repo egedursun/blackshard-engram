@@ -106,7 +106,7 @@ Kullanıcının kendi konuşmacısı bir kelimeyle değil, `is_self = 1` ile sak
 
 | Tablo | İçerik |
 |---|---|
-| `chat_sessions` | `id`, `title`, zaman damgaları ve `speaker` ile `speaker_source`: klonun kiminle konuştuğu; kişinin kendisi girdiyse `user`, klon konuşmadan çıkardıysa `agent`; bilinmiyorsa boş. |
+| `chat_sessions` | `id`, `title`, zaman damgaları ve `speaker` ile `speaker_source`: klonun kiminle konuştuğu; kişinin kendisi girdiyse `user`, klon konuşmadan çıkardıysa `agent`; bilinmiyorsa boş. `read_at`, kişinin sohbete en son baktığı an; ondan sonra klonun yazdığı bir mesaj varsa sohbet okunmamış görünür. |
 | `chat_messages` | `session_id`, `seq`, `role` (`user` ya da `assistant`), `content` (JSON: kullanıcının metni ve ekleri ya da asistanın metin, not ve araç blokları), `status` (`streaming`, `done`, `error`, `stopped`), `error`, `model`, `provider`, `usage`, `audio_file` ve bir konuşmayı sürdürmek için kullanılan sağlayıcı oturum kimlikleri. |
 
 ### Ajan hafızası

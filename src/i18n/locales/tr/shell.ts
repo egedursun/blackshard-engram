@@ -35,6 +35,7 @@ export const shell = {
   navLabel: "Ana gezinme",
   whatIs: "BlackShard nedir?",
   lockedWhileRecording: "Kayıt sürerken sayfa değiştirilemez",
+  chatUnread: (n: number) => `${n} sohbette yeni mesaj var`,
   jobs: {
     synthesis: "Konuşma arka planda üretiliyor",
     face: "Yüz klonu arka planda oluşturuluyor",

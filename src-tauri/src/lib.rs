@@ -241,6 +241,8 @@ pub fn run() {
             commands::chat::chat_running,
             commands::chat::chat_sessions_page,
             commands::chat::chat_get_session,
+            commands::chat::chat_mark_read,
+            commands::chat::chat_unread_count,
             commands::chat::chat_empty_session,
             commands::chat::chat_create_session,
             commands::chat::chat_rename_session,
