@@ -126,7 +126,7 @@ const terms: LegalDoc = {
         "Cloud Sync, profilin dışa aktarımla aynı kapsamdaki içeriğini parçalara bölerek, her parçayı yalnızca kullanıcının şifresiyle açılabilen bir veri anahtarıyla şifreleyip Collective'de tutar. Collective yalnızca son hâli tutar; geçmiş ya da sürüm saklanmaz.",
         "Collective kalıcılığın garantisi değildir. Asıl kopya her zaman yereldir. Collective'e kesintisiz erişim garanti edilmez.",
         "Bir kopyanın bedelini ödeyen kredi anahtarının bakiyesi biterse sync durur; 90 gün içinde kredi yüklenmezse o anahtardaki kopyalar silinir. Bu silme yalnızca o anahtarın ödediği kopyaları kapsar.",
-        "Bir ID'yi ve güncel şifresini bilen herkes o ID'yi ve Collective'deki bütün alt soyunu silebilir. Silinen kopyanın mezar taşı saklanır; yerel kopyası duran bir torun, sunucu komutuyla kaldırılmış bir soy dışında, Cloud Sync'i yeniden başlatarak Collective'e dönebilir.",
+        "Bir ID'yi ve güncel şifresini bilen herkes o ID'yi ve Collective'deki bütün alt soyunu silebilir. Silinen kopyanın mezar taşı saklanır ve sahibi (aynı anahtar çifti) onu yeniden başlatabilir. Silme anında Collective'de kopyası olan torunlar, silen ata yeniden etkin olmadıkça Collective'e dönemez; o sırada Collective'de olmayan bir torun ilk sync'ini yapabilir. Sunucu komutuyla kaldırılmış bir soy hiçbir zaman dönemez.",
       ],
     },
     {
@@ -245,7 +245,7 @@ const terms: LegalDoc = {
       body: [
         "Kullanıcı, hizmetin aşağıdaki sınırlarını bildiğini ve kabul ettiğini beyan eder:",
         [
-          "Yerel kopyalar ve dışa aktarılmış dosyalar hiçbir yerden silinemez. Silme yalnızca Collective'deki kopyaları kapsar ve kalıcı değildir: yerel kopyası olan bir torun Collective'e geri dönebilir. Tek istisna, sunucu komutuyla kaldırılmış bir ID'nin alt soyudur.",
+          "Yerel kopyalar ve dışa aktarılmış dosyalar hiçbir yerden silinemez. Silme yalnızca Collective'deki kopyaları kapsar. O sırada Collective'de olan torunlar silen ata geri dönmedikçe dönemez; silme anında Collective'de olmayan bir torun ise, örneğin elinde dosyası olan biri, ilk sync'ini yapabilir. Sunucu komutuyla kaldırılmış bir ID'nin alt soyu hiçbir zaman dönemez.",
           "Ata zincirini istemci bildirir. Değiştirilmiş bir istemci zinciri boş bırakıp silmeden, kaldırmadan, engelden ve puan devrinden kaçabilir; veriler farklı anahtarlarla şifreli olduğu için Collective bunu doğrulayamaz.",
           "Bir şifreyi bilen herkes o kopyaya erişebilir. Her ebeveyn, şifreyi verdiği doğrudan çocuğuna güvenmiş olur.",
           "Collective kalıcılığın garantisi değildir; bakiye biterse kopyalar silinir.",

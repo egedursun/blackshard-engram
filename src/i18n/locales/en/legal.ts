@@ -115,7 +115,7 @@ const terms: LegalDoc = {
         "Cloud Sync keeps the same content an export covers on Collective, split into pieces, each encrypted with a data key that only the user's password opens. Collective keeps only the latest state; no history or versions are kept.",
         "Collective is not a guarantee of permanence. The main copy is always the local one. Uninterrupted access to Collective isn't guaranteed.",
         "If the balance of the credit key paying for a copy runs out, sync stops; if no credits are added within 90 days, the copies on that key are deleted. That deletion covers only the copies that key pays for.",
-        "Anyone who knows an ID and its current password can delete that ID and all of its descendants on Collective. The tombstone of a deleted copy is kept; a descendant with a local copy can return to Collective by starting Cloud Sync again, except for a lineage removed by server command.",
+        "Anyone who knows an ID and its current password can delete that ID and all of its descendants on Collective. The tombstone of a deleted copy is kept and its owner (the same key pair) can start it again. Descendants that had a copy on Collective at the time can't return unless the ancestor that deleted them becomes active again; a descendant that wasn't on Collective at the time can make its first sync. A lineage removed by server command never returns.",
       ],
     },
     {
@@ -230,7 +230,7 @@ const terms: LegalDoc = {
       body: [
         "The user states that they know and accept the following limits of the service:",
         [
-          "Local copies and exported files can't be deleted from anywhere. Deletion covers only copies on Collective and isn't permanent: a descendant with a local copy can return to Collective. The only exception is the descendants of an ID removed by server command.",
+          "Local copies and exported files can't be deleted from anywhere. Deletion covers only copies on Collective. Descendants that were on Collective at the time can't return unless the ancestor that deleted them does; a descendant that wasn't on Collective at the time, for example someone holding a file, can make its first sync. The descendants of an ID removed by server command never return.",
           "The client reports the ancestor chain. A modified client can leave the chain empty and escape deletion, removal, blocking and score inheritance; since the data is encrypted with different keys, Collective can't verify it.",
           "Anyone who knows a password can reach that copy. Each parent trusts the direct child they gave the password to.",
           "Collective is not a guarantee of permanence; if the balance runs out, copies are deleted.",
