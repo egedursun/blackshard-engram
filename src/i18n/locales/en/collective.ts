@@ -76,6 +76,8 @@ export const collective: Messages["collective"] = {
     keyPlaceholder: "BSC-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX",
     use: "Use this key",
     email: "Recovery email",
+    emailPlaceholder: "you@example.com",
+    codePlaceholder: "000000",
     emailHint: "Used to recover your key if you lose it, and for nothing else.",
     sendCode: "Send code",
     code: "The 6-digit code from your email",

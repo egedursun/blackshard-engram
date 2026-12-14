@@ -158,7 +158,7 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
         <form onSubmit={send} className="space-y-2">
           <Label htmlFor="collective-email">{K.email}</Label>
           <div className="flex gap-2 max-sm:flex-col">
-            <Input id="collective-email" autoFocus type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" disabled={action.busy} />
+            <Input id="collective-email" autoFocus type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={K.emailPlaceholder} autoComplete="email" disabled={action.busy} />
             <Button type="submit" disabled={action.busy} className="h-10 shrink-0">
               {action.busy ? <Loader2 className="animate-spin" /> : <Mail />} {K.sendCode}
             </Button>
@@ -169,7 +169,7 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: boolean) => vo
         <form onSubmit={verify} className="space-y-2">
           <Label htmlFor="collective-code">{K.code}</Label>
           <div className="flex gap-2 max-sm:flex-col">
-            <Input id="collective-code" autoFocus inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoComplete="one-time-code" className="font-mono tracking-[0.3em]" disabled={action.busy} />
+            <Input id="collective-code" autoFocus inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder={K.codePlaceholder} autoComplete="one-time-code" className="font-mono tracking-[0.3em]" disabled={action.busy} />
             <Button type="submit" disabled={action.busy} className="h-10 shrink-0">
               {action.busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {K.verify}
             </Button>

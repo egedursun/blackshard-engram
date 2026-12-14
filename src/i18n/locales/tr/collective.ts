@@ -75,6 +75,8 @@ export const collective = {
     keyPlaceholder: "BSC-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX",
     use: "Anahtarı kullan",
     email: "Kurtarma e-postası",
+    emailPlaceholder: "ornek@eposta.com",
+    codePlaceholder: "000000",
     emailHint: "Anahtarını kaybedersen kurtarmak için kullanılır. Başka hiçbir şey için kullanılmaz.",
     sendCode: "Kod gönder",
     code: "E-postana gelen 6 haneli kod",
