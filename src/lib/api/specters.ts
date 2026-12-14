@@ -1,0 +1,77 @@
+import { call } from "./core";
+
+export type SpecterKind = "legacy" | "bond" | "expert" | "probe" | "custom";
+export type SpecterMode = "soft" | "hard";
+
+export interface SpecterPerson {
+  id: string;
+  priceMicro: number | null;
+}
+
+export interface Specter {
+  id: string;
+  kind: SpecterKind;
+  name: string | null;
+  fields: number[];
+  mode: SpecterMode | null;
+  on: boolean;
+  priceMicro: number;
+  everyone: boolean;
+  people: SpecterPerson[];
+  workspace: boolean;
+  card: boolean;
+}
+
+export interface SpecterBook {
+  paused: boolean;
+  specters: Specter[];
+  maxCustom: number;
+  maxNameChars: number;
+  priceStepMicro: number;
+  workspaceSupported: boolean;
+}
+
+export interface SpecterPatch {
+  priceMicro?: number;
+  everyone?: boolean;
+  people?: SpecterPerson[];
+  workspace?: boolean;
+}
+
+export interface SpecterReadiness {
+  started: boolean;
+  tagging: boolean;
+  connection: string | null;
+  engraved: boolean;
+  card: boolean;
+}
+
+export interface SpecterText {
+  tr: string;
+  en: string;
+}
+
+export interface SpecterSchema {
+  sections: { key: string; title: SpecterText; fields: { id: number; label: SpecterText; note: SpecterText | null }[] }[];
+  presets: Record<"legacy" | "bond" | "expert" | "probe", number[]>;
+}
+
+export interface PublicProfile {
+  id: string;
+  name: string;
+  photo: string | null;
+}
+
+export const specterApi = {
+  spectersGet: () => call<SpecterBook>("specters_get"),
+  spectersSchema: () => call<SpecterSchema>("specters_schema"),
+  spectersCreate: (name: string, fields: number[], mode: SpecterMode) => call<SpecterBook>("specters_create", { name, fields, mode }),
+  spectersDelete: (id: string) => call<SpecterBook>("specters_delete", { id }),
+  spectersUpdate: (id: string, patch: SpecterPatch) => call<SpecterBook>("specters_update", { id, patch }),
+  spectersSetOn: (id: string, on: boolean) => call<SpecterBook>("specters_set_on", { id, on }),
+  spectersSetPaused: (paused: boolean) => call<SpecterBook>("specters_set_paused", { paused }),
+  spectersReadiness: (id: string) => call<SpecterReadiness>("specters_readiness", { id }),
+  spectersLookup: (id: string) => call<PublicProfile>("specters_lookup", { id }),
+  spectersHidden: () => call<string[]>("specters_hidden"),
+  spectersSetHidden: (recordKey: string, hidden: boolean) => call<string[]>("specters_set_hidden", { recordKey, hidden }),
+};

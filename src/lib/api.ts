@@ -21,6 +21,7 @@ import { profileApi } from "./api/profiles";
 import { profilePhotoApi } from "./api/profile-photo";
 import { searchApi } from "./api/search";
 import { serveApi } from "./api/serve";
+import { specterApi } from "./api/specters";
 import { toolApi } from "./api/tools";
 import { voiceApi } from "./api/voice";
 import { writingApi } from "./api/writings";
@@ -49,11 +50,13 @@ export type * from "./api/profiles";
 export type * from "./api/profile-photo";
 export type * from "./api/search";
 export type * from "./api/serve";
+export type * from "./api/specters";
 export type * from "./api/tools";
 export type * from "./api/voice";
 export type * from "./api/writings";
 
 export const api = {
+  ...specterApi,
   ...profileApi,
   ...profilePhotoApi,
   ...entryApi,

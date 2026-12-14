@@ -603,7 +603,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             }}
           />
         )}
-        {page === "collective" && <CollectivePage profileId={profile.id} />}
+        {page === "collective" && <CollectivePage profileId={profile.id} onNavigate={go} />}
         {page === "automation" && (
           <AutomationPage
             name={profile.displayName}

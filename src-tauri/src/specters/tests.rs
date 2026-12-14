@@ -45,8 +45,10 @@ fn a_custom_needs_a_free_name_and_real_fields_and_there_are_at_most_sixteen() {
         create(&conn, draft(&format!("Custom {i}"), vec![1]), 10 + i as i64).unwrap();
     }
     assert!(create(&conn, draft("Fazla", vec![1]), 99).is_err(), "four presets and sixteen customs make twenty");
+    crate::db::set_setting(&conn, &crate::engrave::store::specter_card_key(&made.id), "kart").unwrap();
     let book = delete(&conn, &made.id).unwrap();
     assert_eq!(book.specters.len(), 4 + MAX_CUSTOM - 1);
+    assert_eq!(crate::db::get_setting(&conn, &crate::engrave::store::specter_card_key(&made.id)).unwrap(), None, "a deleted Custom takes its card with it");
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }

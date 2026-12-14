@@ -1,4 +1,4 @@
-import type { CollectiveBalance, CollectiveLedgerItem, CollectiveStatus, Profile } from "@/lib/api";
+import type { CollectiveBalance, CollectiveLedgerItem, CollectiveStatus, Profile, Specter, SpecterBook, SpecterSchema } from "@/lib/api";
 
 export const NOT_COLLECTIVE = Symbol("not collective");
 
@@ -7,7 +7,8 @@ const day = 86_400_000;
 const PREVIEW_KEY = "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC";
 
 const previewNote = new URLSearchParams(window.location.search).get("note") as CollectiveStatus["note"];
-const status: CollectiveStatus = { configured: true, started: false, running: false, lastSyncAt: null, bytes: 0, note: previewNote, lastError: null, creditKey: previewNote === "keyRotated" ? PREVIEW_KEY : null, passwordWaiting: false, waitingKey: null };
+const previewSynced = new URLSearchParams(window.location.search).get("sync") === "on";
+const status: CollectiveStatus = { configured: true, started: previewSynced, running: false, lastSyncAt: previewSynced ? Date.now() - 20 * 60_000 : null, bytes: previewSynced ? 1_283_000_000 : 0, note: previewNote, lastError: null, creditKey: previewNote === "keyRotated" || previewSynced ? PREVIEW_KEY : null, passwordWaiting: false, waitingKey: null };
 let recoveryEmail = "d••••@blackshard.test";
 let balanceMicro = 0;
 let reservedMicro = 0;
@@ -77,7 +78,87 @@ async function runSync(emit: (event: string, payload: unknown) => void, profileI
   emit("collective://sync", { profileId, phase: "done", done: total, total });
 }
 
+const preset = (kind: Specter["kind"]): Specter => ({ id: kind, kind, name: null, fields: [], mode: kind === "legacy" ? null : "soft", on: false, priceMicro: 0, everyone: false, people: [], workspace: false, card: kind === "legacy" });
+const book: SpecterBook = { paused: false, specters: (["legacy", "bond", "expert", "probe"] as const).map(preset), maxCustom: 16, maxNameChars: 40, priceStepMicro: 10_000, workspaceSupported: true };
+const hidden = new Set<string>();
+let schema: SpecterSchema | null = null;
+
+async function loadSchema(): Promise<SpecterSchema> {
+  if (schema) return schema;
+  const raw = (await import("../../src-tauri/engrave/schema.json")).default as { sections: { title: { tr: string; en: string }; fields: { id: number; label: { tr: string; en: string }; note?: { tr: string; en: string } }[] }[] };
+  const presets = (await import("../../src-tauri/engrave/specters.json")).default as { bond: number[]; expert: number[]; probe: number[] };
+  const counters: Record<string, number> = {};
+  const sections = raw.sections.map((section, i) => {
+    const part = (section as unknown as { part: string }).part;
+    counters[part] = (counters[part] ?? 0) + 1;
+    return { key: `${part}.${String(counters[part]).padStart(2, "0")}` || String(i), title: section.title, fields: section.fields.map((f) => ({ id: f.id, label: f.label, note: f.note ?? null })) };
+  });
+  schema = { sections, presets: { legacy: sections.flatMap((s) => s.fields.map((f) => f.id)), bond: presets.bond, expert: presets.expert, probe: presets.probe } };
+  return schema;
+}
+
+const PEOPLE: Record<string, { name: string; photo: string | null }> = {};
+const NAMES = ["Elif Kaya", "Mert Demir", "Selin Arslan", "Can Yıldız", "Zeynep Şahin"];
+
+async function spectersPreview(cmd: string, args: Record<string, unknown> | undefined): Promise<unknown> {
+  const s = await loadSchema();
+  const withFields = (): SpecterBook => ({ ...book, specters: book.specters.map((x) => ({ ...x, fields: x.kind === "custom" ? x.fields : s.presets[x.kind as "legacy"] })) });
+  const fail = (message: string) => Promise.reject({ code: "validation", message });
+  const find = (id: unknown) => book.specters.find((x) => x.id === id);
+  switch (cmd) {
+    case "specters_get":
+      return withFields();
+    case "specters_schema":
+      return s;
+    case "specters_create": {
+      const name = String(args?.name ?? "").trim();
+      if (!name) return fail("Bir ad yaz.");
+      if (book.specters.some((x) => x.name?.toLowerCase() === name.toLowerCase())) return fail("Bu adda bir Specter zaten var.");
+      book.specters.push({ id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), kind: "custom", name, fields: (args?.fields as number[]) ?? [], mode: (args?.mode as Specter["mode"]) ?? "soft", on: false, priceMicro: 0, everyone: false, people: [], workspace: false, card: false });
+      return withFields();
+    }
+    case "specters_delete":
+      book.specters = book.specters.filter((x) => x.id !== args?.id || x.kind !== "custom");
+      return withFields();
+    case "specters_update": {
+      const target = find(args?.id);
+      if (target) Object.assign(target, args?.patch ?? {});
+      return withFields();
+    }
+    case "specters_set_paused":
+      book.paused = Boolean(args?.paused);
+      return withFields();
+    case "specters_set_on": {
+      const target = find(args?.id);
+      if (target && args?.on && (!status.started || !target.card)) return fail(!status.started ? "Önce Cloud Sync'i başlat." : "Bu Specter'ın kartı henüz yazılmadı.");
+      if (target) target.on = Boolean(args?.on);
+      return withFields();
+    }
+    case "specters_readiness": {
+      const target = find(args?.id);
+      return { started: status.started, tagging: true, connection: null, engraved: true, card: target?.card ?? false };
+    }
+    case "specters_lookup": {
+      const id = String(args?.id ?? "").trim().toLowerCase();
+      if (!/^[0-9a-f]{32}$/.test(id)) return fail("Bu bir BlackShard ID'si değil.");
+      if (id.startsWith("0000")) return fail("Collective'de bu ID'de bir profil yok.");
+      PEOPLE[id] ??= { name: NAMES[Object.keys(PEOPLE).length % NAMES.length], photo: null };
+      return { id, ...PEOPLE[id] };
+    }
+    case "specters_hidden":
+      return [...hidden].sort();
+    case "specters_set_hidden":
+      if (args?.hidden) hidden.add(String(args?.recordKey));
+      else hidden.delete(String(args?.recordKey));
+      return [...hidden].sort();
+    default:
+      return NOT_COLLECTIVE;
+  }
+}
+
 export async function collectivePreview(cmd: string, args: Record<string, unknown> | undefined, emit: (event: string, payload: unknown) => void, profileId: () => string, adopt: (name: string, password: string) => Profile): Promise<unknown> {
+  if (previewSynced && ledger.length === 0) seedLedger(profileId());
+  if (cmd.startsWith("specters_")) return spectersPreview(cmd, args);
   switch (cmd) {
     case "collective_status":
       return { ...status };
@@ -172,6 +253,7 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
         status.lastSyncAt = null;
         status.bytes = 0;
         reservedMicro = 0;
+        for (const x of book.specters) x.on = false;
       }
       return 2;
     case "collective_open_download": {

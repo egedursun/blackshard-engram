@@ -1,11 +1,13 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftRight, Check, CloudUpload, Coins, Loader2, Lock, Plus } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeftRight, ArrowRight, Check, CloudUpload, Coins, Ghost, Loader2, Lock, Plus, RefreshCw } from "lucide-react";
 
-import { api } from "@/lib/api";
+import { api, type SpecterReadiness } from "@/lib/api";
 import { t } from "@/i18n";
 import { formatBytes } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
+import { requestSettings } from "@/lib/settings-request";
+import type { PageKey } from "@/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -13,12 +15,12 @@ import { CreditChip, Emphasis } from "./credit-chip";
 import { KeyAddedNotice, KeyForm, maskKey, type KeyAdded } from "./key-form";
 import { reservationMicro, type CollectiveState } from "./use-collective";
 
-export type WizardPurpose = "sync";
+export type WizardPurpose = "sync" | "specter";
 
-function Step({ index, title, done, active, summary, children }: { index: number; title: string; done: boolean; active: boolean; summary?: ReactNode; children?: ReactNode }) {
+function Step({ index, title, done, active, summary, last = false, children }: { index: number; title: string; done: boolean; active: boolean; summary?: ReactNode; last?: boolean; children?: ReactNode }) {
   return (
     <li className="relative flex gap-4 pb-6 last:pb-0">
-      <span className="absolute top-9 bottom-0 left-[15px] w-px bg-border/70 [li:last-child>&]:hidden" aria-hidden="true" />
+      {!last && <span className="absolute top-9 bottom-0 left-[15px] w-px bg-border/70 [li:last-child>&]:hidden" aria-hidden="true" />}
       <span
         className={cn(
           "relative grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold tabular-nums ring-1 ring-inset",
@@ -65,7 +67,7 @@ function Shortfall({ missing, onBuy }: { missing: number; onBuy: () => void }) {
   );
 }
 
-function SyncSteps({ state, onBuy, onStarted }: { state: CollectiveState; onBuy: () => void; onStarted: () => void }) {
+function SyncSteps({ state, onBuy, onStarted, children }: { state: CollectiveState; onBuy: () => void; onStarted: () => void; children?: ReactNode }) {
   const S = t.collective.setup;
   const { status, credits, prices, refresh } = state;
   const [size, setSize] = useState<number | null>(null);
@@ -155,7 +157,7 @@ function SyncSteps({ state, onBuy, onStarted }: { state: CollectiveState; onBuy:
             </SubStep>
           </div>
         </Step>
-        <Step index={2} title={S.steps.sync.title} done={false} active={funded}>
+        <Step index={2} title={S.steps.sync.title} done={Boolean(status?.started)} active={funded && !status?.started}>
           <form onSubmit={start} className="space-y-3">
             <p className="text-[12.5px] leading-5 text-muted-foreground">{S.steps.sync.body}</p>
             {needed !== null && size !== null && <p className="text-[13px] leading-6 text-muted-foreground">{S.reservation(<CreditChip key="needed" micro={needed} />, <Emphasis key="size">{formatBytes(size)}</Emphasis>)}</p>}
@@ -178,14 +180,111 @@ function SyncSteps({ state, onBuy, onStarted }: { state: CollectiveState; onBuy:
             )}
           </form>
         </Step>
+        {children}
       </ol>
     </>
   );
 }
 
+function SpecterSteps({ state, specter, onNavigate, onDone }: { state: CollectiveState; specter: { id: string; name: string }; onNavigate: (page: PageKey) => void; onDone: () => void }) {
+  const R = t.collective.specters.readiness;
+  const { status, credits } = state;
+  const [ready, setReady] = useState<SpecterReadiness | null>(null);
+  const [checking, setChecking] = useState(false);
+  const action = useAction();
+  const started = Boolean(status?.started);
+  const funded = Boolean(status?.creditKey) && (credits?.balance.availableMicro ?? 0) > 0;
 
-export function SetupWizard({ purpose, open, state, onClose, onBuy, onDone }: { purpose: WizardPurpose; open: boolean; state: CollectiveState; onClose: () => void; onBuy: () => void; onDone: () => void }) {
-  const W = t.collective.wizard[purpose];
+  const check = useCallback(async () => {
+    setChecking(true);
+    try {
+      setReady(await api.spectersReadiness(specter.id));
+    } catch {
+      setReady(null);
+    } finally {
+      setChecking(false);
+    }
+  }, [specter.id]);
+
+  useEffect(() => {
+    void check();
+  }, [check, started]);
+
+  const tagging = Boolean(ready?.tagging);
+  const connected = ready !== null && ready.connection === null;
+  const carded = Boolean(ready?.card);
+  const all = funded && started && tagging && connected && carded;
+  const go = (label: string, run: () => void) => (
+    <Button variant="outline" size="sm" onClick={run} className="mt-2.5">
+      {label} <ArrowRight />
+    </Button>
+  );
+
+  return (
+    <>
+      <Step index={3} title={R.steps.tagging.title} done={tagging} active={started && ready !== null && !tagging} summary={tagging ? R.steps.tagging.done : undefined}>
+        <p className="text-[12.5px] leading-5 text-muted-foreground">{R.steps.tagging.body}</p>
+        {go(R.steps.tagging.go, () => onNavigate("overview"))}
+      </Step>
+      <Step index={4} title={R.steps.connection.title} done={connected} active={started && tagging && !connected} summary={connected ? R.steps.connection.done : undefined}>
+        <p className="text-[12.5px] leading-5 text-muted-foreground">{R.steps.connection.body}</p>
+        {ready?.connection && <p className="mt-1.5 text-[12.5px] leading-5 text-warning">{ready.connection}</p>}
+        {go(R.steps.connection.go, () => {
+          requestSettings("connection");
+          onNavigate("chat");
+        })}
+      </Step>
+      <Step index={5} last title={R.steps.cards.title} done={carded} active={started && tagging && connected && !carded} summary={carded ? R.steps.cards.done : undefined}>
+        <p className="text-[12.5px] leading-5 text-muted-foreground">{ready?.engraved ? R.steps.cards.card : R.steps.cards.engrave}</p>
+        {go(R.steps.cards.go, () => onNavigate("chat"))}
+      </Step>
+      <li className="flex flex-wrap items-center gap-3 pt-2">
+        <Button
+          disabled={!all || action.busy}
+          onClick={() =>
+            void action.run(async () => {
+              await api.spectersSetOn(specter.id, true);
+              onDone();
+            })
+          }
+        >
+          {action.busy ? <Loader2 className="animate-spin" /> : <Ghost />} {R.turnOn}
+        </Button>
+        <Button variant="ghost" onClick={() => void check()} disabled={checking}>
+          {checking ? <Loader2 className="animate-spin" /> : <RefreshCw />} {checking ? R.checking : R.recheck}
+        </Button>
+        {action.error && (
+          <p role="alert" className="basis-full text-[12.5px] leading-5 text-destructive">
+            {action.error}
+          </p>
+        )}
+      </li>
+    </>
+  );
+}
+
+
+export function SetupWizard({
+  purpose,
+  open,
+  state,
+  specter,
+  onClose,
+  onBuy,
+  onDone,
+  onNavigate,
+}: {
+  purpose: WizardPurpose;
+  open: boolean;
+  state: CollectiveState;
+  specter?: { id: string; name: string };
+  onClose: () => void;
+  onBuy: () => void;
+  onDone: () => void;
+  onNavigate?: (page: PageKey) => void;
+}) {
+  const title = purpose === "specter" && specter ? t.collective.wizard.specter.title(specter.name) : t.collective.wizard.sync.title;
+  const Icon = purpose === "specter" ? Ghost : CloudUpload;
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-[640px]">
@@ -193,14 +292,31 @@ export function SetupWizard({ purpose, open, state, onClose, onBuy, onDone }: { 
           <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-violet/70 to-transparent" />
           <div className="flex items-start gap-4 pr-8">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/30">
-              <CloudUpload className="size-5" />
+              <Icon className="size-5" />
             </span>
             <div className="min-w-0 pt-0.5">
-              <DialogTitle className="text-[18px]">{W.title}</DialogTitle>
+              <DialogTitle className="text-[18px]">{title}</DialogTitle>
               <DialogDescription className="mt-1">{t.collective.setup.description}</DialogDescription>
             </div>
           </div>
-          <div className="mt-6">{open && <SyncSteps state={state} onBuy={onBuy} onStarted={onDone} />}</div>
+          <div className="mt-6">
+            {open &&
+              (purpose === "specter" && specter && onNavigate ? (
+                <SyncSteps state={state} onBuy={onBuy} onStarted={() => undefined}>
+                  <SpecterSteps
+                    state={state}
+                    specter={specter}
+                    onDone={onDone}
+                    onNavigate={(page) => {
+                      onClose();
+                      onNavigate(page);
+                    }}
+                  />
+                </SyncSteps>
+              ) : (
+                <SyncSteps state={state} onBuy={onBuy} onStarted={onDone} />
+              ))}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

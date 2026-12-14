@@ -256,6 +256,8 @@ pub fn run() {
             commands::specters::specters_set_paused,
             commands::specters::specters_set_on,
             commands::specters::specters_lookup,
+            commands::specters::specters_readiness,
+            commands::specters::specters_schema,
             commands::specters::specters_hidden,
             commands::specters::specters_set_hidden,
             commands::collective::collective_credit_key_new,

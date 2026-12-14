@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Trash2 } from "lucide-react";
+import { ArrowRight, Loader2, PauseCircle, Trash2 } from "lucide-react";
 
 import { api } from "@/lib/api";
 import { t } from "@/i18n";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PasswordInput } from "@/components/ui/password-input";
 
-export function RemoveCopyDialog({ profileId, open, onClose, onRemoved, authenticated = false }: { profileId: string; open: boolean; onClose: () => void; onRemoved: () => void; authenticated?: boolean }) {
+export function RemoveCopyDialog({ profileId, open, onClose, onRemoved, onPause, authenticated = false }: { profileId: string; open: boolean; onClose: () => void; onRemoved: () => void; onPause?: () => void; authenticated?: boolean }) {
   const R = t.collective.remove;
   const [password, setPassword] = useState("");
   const [count, setCount] = useState<number | null>(null);
@@ -77,6 +77,15 @@ export function RemoveCopyDialog({ profileId, open, onClose, onRemoved, authenti
 
           {count === null ? (
             <>
+              {onPause && (
+                <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl bg-warning/[0.06] px-3.5 py-3 ring-1 ring-inset ring-warning/25">
+                  <PauseCircle className="size-4 shrink-0 text-warning" aria-hidden="true" />
+                  <p className="min-w-0 flex-1 text-[13px] leading-5 text-foreground">{t.collective.specters.removeHint}</p>
+                  <Button type="button" variant="outline" size="sm" onClick={onPause} disabled={action.busy}>
+                    {t.collective.specters.pauseLink} <ArrowRight />
+                  </Button>
+                </div>
+              )}
               {!authenticated && (
                 <div className="mt-5 space-y-1.5">
                   <label htmlFor="collective-remove-password" className="block text-[12.5px] font-medium text-muted-foreground">

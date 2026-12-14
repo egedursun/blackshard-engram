@@ -147,7 +147,7 @@ function Running({ state }: { state: CollectiveState }) {
   );
 }
 
-export function SyncPanel({ profileId, state, onBuy }: { profileId: string; state: CollectiveState; onBuy: () => void }) {
+export function SyncPanel({ profileId, state, onBuy, onPause }: { profileId: string; state: CollectiveState; onBuy: () => void; onPause: () => void }) {
   const Y = t.collective.sync;
   const { status, refresh } = state;
   const [removing, setRemoving] = useState(false);
@@ -201,6 +201,10 @@ export function SyncPanel({ profileId, state, onBuy }: { profileId: string; stat
       <RemoveCopyDialog
         profileId={profileId}
         open={removing}
+        onPause={() => {
+          setRemoving(false);
+          onPause();
+        }}
         onClose={() => setRemoving(false)}
         onRemoved={() => {
           setRemoving(false);

@@ -139,6 +139,9 @@ pub async fn specters_set_on(app: AppHandle, state: State<'_, AppState>, id: Str
         if !crate::tagging::ready(&state.models_dir) {
             return Err(AppError::Validation(crate::t!("core.engrave.tagging_missing")));
         }
+        if let Some(reason) = connection_problem(&state, &tenant).await {
+            return Err(AppError::Validation(reason));
+        }
     }
     change(&app, &state, tenant, true, move |conn, _| {
         if on {
@@ -151,6 +154,86 @@ pub async fn specters_set_on(app: AppHandle, state: State<'_, AppState>, id: Str
         specters::set_on(conn, &id, on)
     })
     .await
+}
+
+async fn connection_problem(state: &AppState, tenant: &Arc<UserData>) -> Option<String> {
+    let data = Arc::clone(tenant);
+    let settings = match blocking(move || crate::chat::load_settings(&data)).await {
+        Ok(s) => s,
+        Err(e) => return Some(e.to_string()),
+    };
+    super::chat::helper_backend(state, tenant, &settings).await.err().map(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+pub struct Text {
+    pub tr: String,
+    pub en: String,
+}
+
+impl Text {
+    fn of(l: &crate::engrave::schema::Localized) -> Self {
+        Text { tr: l.get(crate::i18n::Lang::Tr).to_string(), en: l.get(crate::i18n::Lang::En).to_string() }
+    }
+}
+
+#[derive(Serialize)]
+pub struct FieldView {
+    pub id: u16,
+    pub label: Text,
+    pub note: Option<Text>,
+}
+
+#[derive(Serialize)]
+pub struct SectionView {
+    pub key: String,
+    pub title: Text,
+    pub fields: Vec<FieldView>,
+}
+
+#[derive(Serialize)]
+pub struct SchemaView {
+    pub sections: Vec<SectionView>,
+    pub presets: std::collections::BTreeMap<&'static str, Vec<u16>>,
+}
+
+#[tauri::command]
+pub fn specters_schema() -> SchemaView {
+    use crate::engrave::schema::{self, Preset};
+    let sections = schema::sections()
+        .iter()
+        .map(|s| SectionView { key: s.key.clone(), title: Text::of(&s.title), fields: s.fields.iter().map(|f| FieldView { id: f.id, label: Text::of(&f.label), note: f.note.as_ref().map(Text::of) }).collect() })
+        .collect::<Vec<_>>();
+    let all = sections.iter().flat_map(|s| s.fields.iter().map(|f| f.id)).collect();
+    let presets = [("legacy", all), ("bond", schema::preset(Preset::Bond).to_vec()), ("expert", schema::preset(Preset::Expert).to_vec()), ("probe", schema::preset(Preset::Probe).to_vec())].into_iter().collect();
+    SchemaView { sections, presets }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Readiness {
+    pub started: bool,
+    pub tagging: bool,
+    pub connection: Option<String>,
+    pub engraved: bool,
+    pub card: bool,
+}
+
+#[tauri::command]
+pub async fn specters_readiness(state: State<'_, AppState>, id: String) -> AppResult<Readiness> {
+    let tenant = state.active_data()?;
+    let started = collective::load(&state, &tenant.profile_id).started;
+    let tagging = crate::tagging::ready(&state.models_dir);
+    let connection = connection_problem(&state, &tenant).await;
+    let data = Arc::clone(&tenant);
+    let (engraved, card) = blocking(move || {
+        let conn = data.conn()?;
+        let book = specters::load(&conn)?;
+        let specter = book.get(&id).ok_or_else(|| AppError::Validation(crate::t!("core.specters.unknown")))?;
+        Ok((crate::engrave::store::body(&conn)?.is_some(), crate::engrave::store::has_card(&conn, specter)?))
+    })
+    .await?;
+    Ok(Readiness { started, tagging, connection, engraved, card })
 }
 
 #[derive(Serialize)]

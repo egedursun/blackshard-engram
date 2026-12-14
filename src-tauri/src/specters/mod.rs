@@ -235,6 +235,7 @@ pub fn delete(conn: &Connection, id: &str) -> AppResult<Book> {
     }
     book.specters.retain(|s| s.id != id);
     save(conn, &book)?;
+    crate::db::delete_setting(conn, &crate::engrave::store::specter_card_key(id))?;
     Ok(book)
 }
 
