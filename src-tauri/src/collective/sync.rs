@@ -205,6 +205,16 @@ pub async fn push_password(state: &AppState, vault: &Vault, password: &str) -> c
     Ok(())
 }
 
+fn reservation_micro(bytes: u64, micro_per_gb: i64) -> i64 {
+    const GB: i128 = 1 << 30;
+    ((i128::from(bytes) * i128::from(micro_per_gb) + GB - 1) / GB) as i64
+}
+
+fn reservation_fits(bytes: u64, micro_per_gb: i64, available_micro: i64, held_micro: i64) -> bool {
+    let can_hold = available_micro + held_micro;
+    can_hold > 0 && can_hold >= reservation_micro(bytes, micro_per_gb)
+}
+
 pub struct Outcome {
     pub uploaded: u64,
 }
@@ -225,12 +235,21 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
             reset(state, &profile, Note::RemoteDeleted)?;
             return Ok(idle);
         }
+        Err(Fail::Api(body)) if body.code == ErrorCode::CreditKeyRotated => {
+            local.note = Some(Note::KeyRotated);
+            super::save(state, &profile, &local)?;
+            return Ok(idle);
+        }
         other => other?,
     };
     match remote.status {
         CopyStatus::Active => {}
         CopyStatus::Removed => {
             reset(state, &profile, Note::Removed)?;
+            return Ok(idle);
+        }
+        CopyStatus::Expired => {
+            reset(state, &profile, Note::Expired)?;
             return Ok(idle);
         }
         _ => {
@@ -269,6 +288,43 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
             offset += piece.size;
         }
     }
+    let profile_row = crate::profiles::get(&*state.registry_conn()?, &profile)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))?;
+    let ancestors = crate::profiles::ancestors(&*state.registry_conn()?, &profile)?;
+    let db_version: i64 = data.conn()?.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    let manifest = Manifest {
+        format: super::MANIFEST_FORMAT,
+        app_version: crate::VERSION.into(),
+        db_version,
+        synced_at: crate::commands::now_ms(),
+        profile_id: profile.clone(),
+        name: profile_row.display_name,
+        birth_date: profile_row.birth_date,
+        created_at: profile_row.created_at,
+        language: profile_row.language,
+        gender: profile_row.gender.code().into(),
+        ancestors,
+        bytes: plan.bytes,
+        entries: plan.entries.iter().map(|e| ManifestEntry { name: e.name.clone(), dir: e.dir, pieces: e.pieces.clone() }).collect(),
+    };
+    let keys = Arc::new(Keys::of(&data.vault));
+    let manifest_id = hex::encode(super::random::<32>());
+    let sealed_manifest = keys.seal(&manifest_id, &serde_json::to_vec(&manifest).map_err(|e| AppError::Internal(e.to_string()))?)?;
+    let manifest_size = sealed_manifest.len() as u64;
+    let mut unique: HashMap<String, u64> = HashMap::new();
+    for entry in &plan.entries {
+        for piece in &entry.pieces {
+            unique.insert(piece.id.clone(), chunks::sealed_size(piece.size));
+        }
+    }
+    let after = manifest_size + unique.values().sum::<u64>();
+    if let Some(balance) = remote.balance {
+        let prices: collective_protocol::api::Prices = client.json::<(), _>(Method::GET, paths::PRICES, &[], None).await?;
+        if !reservation_fits(after, prices.reservation_micro_per_gb, balance.available_micro, remote.reservation_micro) {
+            local.note = Some(if balance.available_micro > 0 { Note::ReservationShort } else { Note::BalanceOut });
+            super::save(state, &profile, &local)?;
+            return Ok(idle);
+        }
+    }
     let ids: Vec<String> = sources.keys().cloned().collect();
     let mut missing = Vec::new();
     for batch in ids.chunks(MISSING_BATCH) {
@@ -276,7 +332,6 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
         missing.extend(answer.chunks);
     }
     let total = missing.len() as u64;
-    let keys = Arc::new(Keys::of(&data.vault));
     let done = std::sync::atomic::AtomicU64::new(0);
     report("upload", 0, total);
     stream::iter(missing.into_iter().map(Ok::<_, Fail>))
@@ -310,35 +365,8 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
             }
         })
         .await?;
-    let profile_row = crate::profiles::get(&*state.registry_conn()?, &profile)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))?;
-    let ancestors = crate::profiles::ancestors(&*state.registry_conn()?, &profile)?;
-    let db_version: i64 = data.conn()?.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    let manifest = Manifest {
-        format: super::MANIFEST_FORMAT,
-        app_version: crate::VERSION.into(),
-        db_version,
-        synced_at: crate::commands::now_ms(),
-        profile_id: profile.clone(),
-        name: profile_row.display_name,
-        birth_date: profile_row.birth_date,
-        created_at: profile_row.created_at,
-        language: profile_row.language,
-        gender: profile_row.gender.code().into(),
-        ancestors,
-        bytes: plan.bytes,
-        entries: plan.entries.iter().map(|e| ManifestEntry { name: e.name.clone(), dir: e.dir, pieces: e.pieces.clone() }).collect(),
-    };
-    let manifest_id = hex::encode(super::random::<32>());
-    let sealed = keys.seal(&manifest_id, &serde_json::to_vec(&manifest).map_err(|e| AppError::Internal(e.to_string()))?)?;
-    let manifest_size = sealed.len() as u64;
-    client.signed_raw(&signer, Method::PUT, &paths::chunk(&profile, &manifest_id), sealed, false).await?;
-    let mut unique: HashMap<&str, u64> = HashMap::new();
-    for entry in &plan.entries {
-        for piece in &entry.pieces {
-            unique.insert(&piece.id, chunks::sealed_size(piece.size));
-        }
-    }
-    let commit = Commit { base_generation: remote.generation, manifest: ChunkRef { id: manifest_id, size: manifest_size }, chunks: unique.into_iter().map(|(id, size)| ChunkRef { id: id.to_string(), size }).collect() };
+    client.signed_raw(&signer, Method::PUT, &paths::chunk(&profile, &manifest_id), sealed_manifest, false).await?;
+    let commit = Commit { base_generation: remote.generation, manifest: ChunkRef { id: manifest_id, size: manifest_size }, chunks: unique.into_iter().map(|(id, size)| ChunkRef { id, size }).collect() };
     report("commit", total, total);
     let committed: Committed = match client.signed(&signer, Method::POST, &paths::commit(&profile), Some(&commit)).await {
         Err(Fail::Api(body)) if body.code == ErrorCode::InsufficientBalance => {
@@ -377,5 +405,20 @@ pub async fn run_logged(app: &AppHandle, profile: &str) {
             }
             report("done", 0, 0);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_is_uploaded_unless_the_reservation_for_the_new_size_can_be_held() {
+        let per_gb = 3_000_000;
+        assert_eq!(reservation_micro(1 << 30, per_gb), per_gb);
+        assert_eq!(reservation_micro(1, per_gb), 1, "any byte reserves at least one micro-credit, as on the server");
+        assert!(reservation_fits(2 << 30, per_gb, 4_000_000, 2_000_000), "what the copy already holds counts toward the new size");
+        assert!(!reservation_fits(2 << 30, per_gb, 3_000_000, 2_000_000));
+        assert!(!reservation_fits(0, per_gb, 0, 0), "an empty balance never syncs");
     }
 }

@@ -47,7 +47,7 @@ pub struct Card {
     pub balance: Option<super::BalanceView>,
 }
 
-pub async fn open(id: &str, password: &str) -> AppResult<Card> {
+pub async fn open(id: &str, password: &str, recovered: bool) -> AppResult<Card> {
     let id = id.trim().to_lowercase();
     if !is_id(&id) {
         return Err(AppError::Validation(crate::t!("core.collective.invalid_id")));
@@ -56,7 +56,9 @@ pub async fn open(id: &str, password: &str) -> AppResult<Card> {
     let salt: ProofSalt = client.json::<(), _>(Method::GET, &paths::salt(&id), &[], None).await?;
     let salt = hex::decode(&salt.salt).map_err(|_| AppError::Validation(crate::t!("core.collective.errors.unexpected")))?;
     let proof = crate::vault::collective_proof(password, &salt)?;
-    let opened: Opened = client.json(Method::POST, &paths::open(&id), &[], Some(&Open { proof: hex::encode(*proof) })).await?;
+    let recovery = if recovered { super::recovery::recovery_token() } else { None };
+    let headers: Vec<(&str, &str)> = recovery.as_deref().map(|t| vec![(collective_protocol::api::RECOVERY_HEADER, t)]).unwrap_or_default();
+    let opened: Opened = client.json(Method::POST, &paths::open(&id), &headers, Some(&Open { proof: hex::encode(*proof) })).await?;
     let mut card = Card { id: id.clone(), deleted: opened.status != CopyStatus::Active, name: None, last_sync_at: opened.last_sync_at, bytes: opened.bytes, balance: opened.balance.map(Into::into) };
     let mut vault = None;
     let mut manifest = None;

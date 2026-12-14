@@ -2,6 +2,7 @@ pub mod chunks;
 pub mod client;
 pub mod keys;
 pub mod open;
+pub mod recovery;
 pub mod setup;
 pub mod sync;
 #[cfg(test)]
@@ -32,9 +33,11 @@ pub fn random<const N: usize>() -> [u8; N] {
 #[serde(rename_all = "camelCase")]
 pub enum Note {
     RemoteDeleted,
+    Expired,
     Removed,
     BalanceOut,
     ReservationShort,
+    KeyRotated,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -225,6 +228,13 @@ pub fn cancel(profile: &str) {
     let mut runs = runs();
     if runs.active.contains_key(profile) {
         runs.cancelled.insert(profile.to_string());
+    }
+}
+
+pub fn resume_after_credits(state: &AppState, app: &tauri::AppHandle, profile: &str) {
+    let local = load(state, profile);
+    if local.started && matches!(local.note, Some(Note::BalanceOut | Note::ReservationShort | Note::KeyRotated)) {
+        request(app, profile);
     }
 }
 

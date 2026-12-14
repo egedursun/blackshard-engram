@@ -77,9 +77,35 @@ async fn a_profile_syncs_only_what_changed_and_comes_back_as_a_new_profile() {
     assert_eq!(now_paying.copies, 1, "the copy and its billing moved to the new key");
     assert!(super::setup::waiting_key(&profile.id).is_none());
 
-    let card = super::open::open(&profile.id, password).await.unwrap();
+    super::recovery::start(&second).await.unwrap();
+    super::recovery::verify(&second, &code_from_mailpit(&second).await).await.unwrap();
+    let found = super::recovery::keys(&state, &data.vault).await.unwrap();
+    let mine = found.iter().find(|k| k.in_this_profile).expect("the key in this profile is listed under its recovery email");
+    assert_eq!(mine.credit_key.as_deref(), Some(moved.key.as_str()));
+    let copies = super::recovery::copies().await.unwrap();
+    assert!(copies.iter().any(|c| c.id == profile.id && c.bytes > 0 && c.last_sync_at.is_some()), "the copy it pays for is found without knowing the ID");
+    assert!(!super::open::open(&profile.id, password, true).await.unwrap().deleted);
+    let renewed = super::recovery::rotate(&state, &data.vault, &mine.key_id).await.unwrap();
+    assert!(renewed.adopted && renewed.balance.copies == 1);
+    assert_eq!(super::keys::load(&state, &data.vault).unwrap().as_deref(), Some(renewed.key.as_str()));
+    super::sync::run(&state, Arc::clone(&data), quiet()).await.unwrap();
+    assert_eq!(super::load(&state, &profile.id).note, None, "the profile that renewed the key keeps syncing");
+    super::keys::store(&state, &data.vault, &moved.key).unwrap();
+    assert!(super::setup::balance(&state, &data.vault, 0).await.is_err(), "the old key is refused");
+    super::recovery::finish();
+
+    let third = format!("e2e-third-{}@example.test", &profile.id[..8]);
+    super::keys::store(&state, &data.vault, &renewed.key).unwrap();
+    super::recovery::email_change_start(&state, &data.vault).await.unwrap();
+    super::recovery::email_change(&state, &data.vault, &code_from_mailpit(&second).await, &third).await.unwrap();
+    super::recovery::start(&third).await.unwrap();
+    super::recovery::verify(&third, &code_from_mailpit(&third).await).await.unwrap();
+    assert!(super::recovery::keys(&state, &data.vault).await.unwrap().iter().any(|k| k.in_this_profile), "the key now answers to the new address");
+    super::recovery::finish();
+
+    let card = super::open::open(&profile.id, password, false).await.unwrap();
     assert_eq!((card.name.as_deref(), card.deleted), (Some("Deniz Aksu"), false));
-    assert!(super::open::open(&profile.id, "yanlış-şifre-9").await.is_err());
+    assert!(super::open::open(&profile.id, "yanlış-şifre-9", false).await.is_err());
     let copy = super::open::download(&state, &profile.id, |_, _| {}).await.unwrap();
     assert_ne!(copy.id, profile.id);
     assert_eq!(crate::profiles::ancestors(&state.registry_conn().unwrap(), &copy.id).unwrap(), vec![profile.id.clone()]);
@@ -92,7 +118,7 @@ async fn a_profile_syncs_only_what_changed_and_comes_back_as_a_new_profile() {
     assert_eq!(fs::read(data.photos_dir.join(format!("{}.png", "cd".repeat(16)))).unwrap(), b"another-photo");
     drop(data);
 
-    super::open::open(&profile.id, password).await.unwrap();
+    super::open::open(&profile.id, password, false).await.unwrap();
     assert_eq!(super::open::descendants(&profile.id).await.unwrap(), 0, "the download has not synced, so it is not on Collective");
     assert_eq!(super::open::delete(&state, &profile.id).await.unwrap(), 1);
     assert!(!super::load(&state, &profile.id).started, "deleting the copy ends Cloud Sync for the profile");

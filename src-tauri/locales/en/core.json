@@ -1141,7 +1141,11 @@
       "unexpected": "Collective gave an unexpected answer.",
       "payments_unavailable": "Buying credits isn't available right now.",
       "unknown_package": "This package isn't sold anymore; refresh the list.",
-      "withdrawal_not_waived": "To buy, confirm that you waive the right of withdrawal."
-    }
+      "withdrawal_not_waived": "To buy, confirm that you waive the right of withdrawal.",
+      "credit_key_rotated": "This credit key was renewed. Enter the new key in this profile."
+    },
+    "insecure_url": "The Collective address must start with https://; unencrypted connections aren't allowed.",
+    "recovery_expired": "Your recovery session expired. Enter your email again and ask for a new code.",
+    "recovery_key_unavailable": "This key isn't stored in a readable form on the server; use Renew instead."
   }
 }

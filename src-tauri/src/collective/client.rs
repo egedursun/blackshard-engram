@@ -66,14 +66,25 @@ pub fn message(body: ErrorBody) -> String {
         ErrorCode::PaymentsUnavailable => crate::t!("core.collective.errors.payments_unavailable"),
         ErrorCode::UnknownPackage => crate::t!("core.collective.errors.unknown_package"),
         ErrorCode::WithdrawalNotWaived => crate::t!("core.collective.errors.withdrawal_not_waived"),
+        ErrorCode::CreditKeyRotated => crate::t!("core.collective.errors.credit_key_rotated"),
         _ => crate::t!("core.collective.errors.unexpected"),
     }
 }
 
+const TLS_ONLY: bool = !cfg!(debug_assertions);
+
+fn acceptable(url: &str, tls_only: bool) -> bool {
+    url.starts_with("https://") || (!tls_only && url.starts_with("http://"))
+}
+
 pub fn server_url() -> std::result::Result<String, AppError> {
     if let Ok(url) = std::env::var("BLACKSHARD_COLLECTIVE_URL") {
-        if !url.trim().is_empty() {
-            return Ok(url.trim().trim_end_matches('/').to_string());
+        let url = url.trim().trim_end_matches('/');
+        if !url.is_empty() {
+            if !acceptable(url, TLS_ONLY) {
+                return Err(AppError::Validation(crate::t!("core.collective.insecure_url")));
+            }
+            return Ok(url.to_string());
         }
     }
     if cfg!(debug_assertions) {
@@ -95,7 +106,7 @@ pub struct Signer<'a> {
 
 impl Client {
     pub fn new() -> Result<Self> {
-        let http = reqwest::Client::builder().connect_timeout(std::time::Duration::from_secs(15)).timeout(std::time::Duration::from_secs(300)).build().map_err(AppError::Network)?;
+        let http = reqwest::Client::builder().https_only(TLS_ONLY).connect_timeout(std::time::Duration::from_secs(15)).timeout(std::time::Duration::from_secs(300)).build().map_err(AppError::Network)?;
         Ok(Self { http, base: server_url()? })
     }
 
@@ -144,8 +155,12 @@ impl Client {
         Self::decode(&self.signed_raw(signer, method, path, bytes, json).await?)
     }
 
+    fn unsigned(&self, method: Method, path: &str) -> reqwest::RequestBuilder {
+        self.http.request(method, format!("{}{path}", self.base)).header(collective_protocol::headers::PROTOCOL, PROTOCOL.to_string()).header(collective_protocol::headers::APP_VERSION, crate::VERSION)
+    }
+
     pub async fn json<B: Serialize, R: DeserializeOwned>(&self, method: Method, path: &str, headers: &[(&str, &str)], body: Option<&B>) -> Result<R> {
-        let mut builder = self.http.request(method, format!("{}{path}", self.base));
+        let mut builder = self.unsigned(method, path);
         for (name, value) in headers {
             builder = builder.header(*name, *value);
         }
@@ -160,10 +175,22 @@ impl Client {
     }
 
     pub async fn with_token_json<B: Serialize, R: DeserializeOwned>(&self, method: Method, path: &str, token: &str, body: &B) -> Result<R> {
-        Self::decode(&Self::read(self.http.request(method, format!("{}{path}", self.base)).bearer_auth(token).json(body).send().await?).await?)
+        let bytes = Self::read(self.unsigned(method, path).bearer_auth(token).json(body).send().await?).await?;
+        Self::decode(if bytes.is_empty() { b"null" } else { &bytes })
     }
 
     pub async fn with_token(&self, method: Method, path: &str, token: &str) -> Result<Vec<u8>> {
-        Self::read(self.http.request(method, format!("{}{path}", self.base)).bearer_auth(token).send().await?).await
+        Self::read(self.unsigned(method, path).bearer_auth(token).send().await?).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_release_build_only_talks_to_collective_over_tls() {
+        assert!(super::acceptable("https://collective.example", true));
+        assert!(!super::acceptable("http://collective.example", true));
+        assert!(super::acceptable("http://127.0.0.1:7900", false));
+        assert!(!super::acceptable("ftp://collective.example", false));
     }
 }
