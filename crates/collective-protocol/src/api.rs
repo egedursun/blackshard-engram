@@ -26,6 +26,7 @@ pub mod paths {
     pub const RECOVERY_ROTATE: &str = "/v1/recovery/rotate";
     pub const EMAIL_CHANGE_START: &str = "/v1/credit-keys/email/start";
     pub const EMAIL_CHANGE: &str = "/v1/credit-keys/email";
+    pub const EMAIL_CHANGE_CONFIRM: &str = "/v1/credit-keys/email/confirm";
     pub const PURCHASES: &str = "/v1/purchases";
     pub const PAYMENT_WEBHOOK: &str = "/v1/payments/webhook";
 
@@ -383,6 +384,18 @@ pub struct EmailChangeStart {
 pub struct EmailChange {
     pub code: String,
     pub email: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct EmailChangeConfirm {
+    pub code: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecoveryEmail {
+    pub masked: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
