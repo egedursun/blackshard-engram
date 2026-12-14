@@ -26,6 +26,8 @@ export function useCollective() {
   const [credits, setCredits] = useState<CollectiveCredits | null>(null);
   const [prices, setPrices] = useState<CollectivePrices | null>(null);
   const [page, setPage] = useState(1);
+  const [loadedPage, setLoadedPage] = useState(1);
+  const ledgerKey = useRef<string | null>(null);
   const [progress, setProgress] = useState<CollectiveSyncProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
@@ -37,10 +39,22 @@ export function useCollective() {
       if (!alive.current) return;
       setStatus(next);
       setError(null);
+      if (next.creditKey !== ledgerKey.current) {
+        ledgerKey.current = next.creditKey;
+        if (page !== 1) {
+          setPage(1);
+          return;
+        }
+      }
       if (next.creditKey) {
         const loaded = await api.collectiveCredits((page - 1) * pageSize);
         if (!alive.current) return;
+        if (loaded && page > 1 && loaded.ledger.items.length === 0 && loaded.ledger.total > 0) {
+          setPage(Math.max(1, Math.ceil(loaded.ledger.total / pageSize)));
+          return;
+        }
         setCredits(loaded);
+        setLoadedPage(page);
         if (loaded === null) setStatus(await api.collectiveStatus());
       } else setCredits(null);
     } catch (err) {
@@ -98,7 +112,7 @@ export function useCollective() {
 
   const pageCount = credits ? Math.max(1, Math.ceil(credits.ledger.total / pageSize)) : 1;
 
-  return { status, credits, prices, progress, error, refresh, page, setPage, pageCount };
+  return { status, credits, prices, progress, error, refresh, page: Math.min(page, pageCount), setPage, pageCount, paging: page !== loadedPage, ledgerPage: loadedPage };
 }
 
 export type CollectiveState = ReturnType<typeof useCollective>;

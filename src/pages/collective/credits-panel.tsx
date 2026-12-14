@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, CircleDot, CloudDownload, Coins, Eye, EyeOff, HardDrive, LifeBuoy, Loader2, Lock, Plus, ReceiptText, RotateCw, Server, Undo2, Users, type LucideIcon } from "lucide-react";
 
 import { api, type CollectiveBalance, type CollectiveLedgerItem, type CollectiveLedgerKind } from "@/lib/api";
@@ -83,8 +83,12 @@ function LedgerRow({ item, profileId }: { item: CollectiveLedgerItem; profileId:
 
 function Ledger({ state, profileId }: { state: CollectiveState; profileId: string }) {
   const C = t.collective.credit;
-  const { credits, page, setPage, pageCount } = state;
+  const { credits, page, setPage, pageCount, paging, ledgerPage } = state;
   const ledger = credits?.ledger;
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [ledgerPage]);
   const groups = useMemo(() => {
     const day = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" });
     const out: { label: string; items: CollectiveLedgerItem[] }[] = [];
@@ -96,12 +100,12 @@ function Ledger({ state, profileId }: { state: CollectiveState; profileId: strin
     return out;
   }, [ledger]);
   const size = ledger?.pageSize || 50;
-  const first = ledger && ledger.total > 0 ? (page - 1) * size + 1 : 0;
+  const first = ledger && ledger.total > 0 ? (ledgerPage - 1) * size + 1 : 0;
   const last = ledger ? first + ledger.items.length - 1 : 0;
 
   return (
     <div className="overflow-hidden rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
-      <div className="flex max-h-[520px] min-h-[160px] flex-col overflow-y-auto scrollbar-thin">
+      <div ref={listRef} aria-busy={paging} className={cn("flex max-h-[520px] min-h-[160px] flex-col overflow-y-auto transition-opacity scrollbar-thin", paging && "opacity-50")}>
         {!ledger ? (
           <p className="flex flex-1 items-center justify-center gap-2 text-[12.5px] text-muted-foreground">
             <Loader2 className="size-4 animate-spin" /> {t.common.loading}
@@ -125,7 +129,10 @@ function Ledger({ state, profileId }: { state: CollectiveState; profileId: strin
         )}
       </div>
       <div className="flex h-12 items-center justify-between gap-3 border-t border-border/50 px-4">
-        <span className="text-[12px] text-muted-foreground tabular-nums">{ledger && ledger.total > 0 ? C.range(formatInteger(first), formatInteger(last), formatInteger(ledger.total)) : ""}</span>
+        <span className="flex items-center gap-2 text-[12px] text-muted-foreground tabular-nums">
+          {paging && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+          {ledger && ledger.total > 0 ? C.range(formatInteger(first), formatInteger(last), formatInteger(ledger.total)) : ""}
+        </span>
         <Pagination page={page} pageCount={pageCount} onPageChange={setPage} />
       </div>
     </div>
