@@ -194,6 +194,8 @@ pub struct Count {
 pub struct CreditKeyStart {
     pub credit_key: String,
     pub email: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

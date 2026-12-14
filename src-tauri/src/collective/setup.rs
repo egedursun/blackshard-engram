@@ -18,7 +18,7 @@ fn pending() -> std::sync::MutexGuard<'static, Option<HashMap<String, String>>> 
 
 pub async fn new_credit_key(profile: &str, email: &str) -> AppResult<()> {
     let key = api::credit_key_from_bytes(super::random::<15>());
-    let body = CreditKeyStart { credit_key: key.clone(), email: email.trim().to_string() };
+    let body = CreditKeyStart { credit_key: key.clone(), email: email.trim().to_string(), language: Some(crate::i18n::interface().code().into()) };
     Client::new()?.json::<_, serde_json::Value>(Method::POST, paths::CREDIT_KEYS, &[], Some(&body)).await?;
     pending().get_or_insert_with(HashMap::new).insert(profile.to_string(), key);
     Ok(())
