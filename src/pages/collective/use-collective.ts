@@ -39,7 +39,9 @@ export function useCollective() {
       setError(null);
       if (next.creditKey) {
         const loaded = await api.collectiveCredits((page - 1) * pageSize);
-        if (alive.current) setCredits(loaded);
+        if (!alive.current) return;
+        setCredits(loaded);
+        if (loaded === null) setStatus(await api.collectiveStatus());
       } else setCredits(null);
     } catch (err) {
       if (alive.current) setError(errorText(err));
@@ -53,6 +55,12 @@ export function useCollective() {
       alive.current = false;
     };
   }, [refresh]);
+
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setInterval(() => void refresh(), 10_000);
+    return () => window.clearInterval(timer);
+  }, [error, refresh]);
 
   const configured = status?.configured ?? false;
   useEffect(() => {

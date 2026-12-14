@@ -12,8 +12,8 @@ import { Section } from "@/components/ui/section";
 import { CopyableKey, KeyAddedNotice, KeyForm, maskKey, type KeyAdded } from "./key-form";
 import { CreditChip } from "./credit-chip";
 import { BuyCreditsDialog } from "./buy-credits-dialog";
-import { EmailChange } from "./email-change";
-import { KeyRecovery } from "./key-recovery";
+import { RecoveryEmailRow } from "./email-change";
+import { KeyRecoveryDialog } from "./key-recovery";
 import { dailyMicro, daysLeft, reservationMicro, type CollectiveState } from "./use-collective";
 
 const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string }> = {
@@ -237,14 +237,42 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
           </Button>
         }
       >
-        <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
-          <div className="min-w-0 flex-1">{shown ? <CopyableKey value={key} /> : <CopyableKey value={maskKey(key)} copyValue={key} />}</div>
-          <Button variant="ghost" size="sm" onClick={() => setShown((v) => !v)} aria-pressed={shown} className="shrink-0">
-            {shown ? <EyeOff /> : <Eye />} {shown ? C.hide : C.show}
-          </Button>
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+            <div className="min-w-0 flex-1">{shown ? <CopyableKey value={key} /> : <CopyableKey value={maskKey(key)} copyValue={key} />}</div>
+            <Button variant="ghost" size="sm" onClick={() => setShown((v) => !v)} aria-pressed={shown} className="shrink-0">
+              {shown ? <EyeOff /> : <Eye />} {shown ? C.hide : C.show}
+            </Button>
+          </div>
+          <div className="divide-y divide-border/50 rounded-xl bg-background/30 ring-1 ring-inset ring-border/60 [&>*]:px-4 [&>*]:py-3">
+            <RecoveryEmailRow key={key} />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent/60 text-muted-foreground ring-1 ring-inset ring-border/60">
+                  <LifeBuoy className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[13px] text-foreground">{t.collective.recovery.rowTitle}</p>
+                  <p className="text-[12px] leading-5 text-muted-foreground">{t.collective.recovery.rowBody}</p>
+                </div>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => setRecovering(true)}>
+                <LifeBuoy /> {t.collective.recovery.open}
+              </Button>
+            </div>
+          </div>
         </div>
       </Section>
+      <KeyRecoveryDialog
+        open={recovering}
+        onClose={() => setRecovering(false)}
+        onDone={() => {
+          void refresh();
+        }}
+      />
 
+      {status?.note !== "keyRotated" && (
+      <>
       <Section
         title={C.balance}
         actions={
@@ -261,11 +289,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
               {credits.balance.copies > 0 ? C.payingFor(credits.balance.copies, <CreditChip key="daily" micro={Math.ceil(daily)} tone="plain" />) : C.payingNone}
             </p>
           </div>
-        ) : state.error ? (
-          <p role="alert" className="text-[13px] leading-5 text-destructive">
-            {state.error}
-          </p>
-        ) : (
+        ) : state.error ? null : (
           <Loader2 className="size-4 animate-spin text-muted-foreground" />
         )}
       </Section>
@@ -273,38 +297,9 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
       <Section title={C.ledger}>
         <Ledger state={state} profileId={profileId} />
       </Section>
+      </>
+      )}
 
-      <Section title={t.collective.emailChange.title} description={t.collective.emailChange.body}>
-        <EmailChange />
-      </Section>
-
-      <Section
-        title={t.collective.recovery.title}
-        description={recovering ? undefined : t.collective.recovery.sectionBody}
-        actions={
-          !recovering && (
-            <Button variant="outline" size="sm" onClick={() => setRecovering(true)}>
-              <LifeBuoy /> {t.collective.recovery.open}
-            </Button>
-          )
-        }
-      >
-        {recovering && (
-          <KeyRecovery
-            embedded
-            onClose={() => setRecovering(false)}
-            onDone={(outcome) => {
-              setRecovering(false);
-              if (!outcome.waiting) setAdded(status?.started ? "moved" : "changed");
-              void refresh();
-            }}
-            onRenewed={() => {
-              setRecovering(false);
-              void refresh();
-            }}
-          />
-        )}
-      </Section>
     </div>
   );
 }

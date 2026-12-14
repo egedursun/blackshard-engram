@@ -151,3 +151,26 @@ pub async fn recovery_email(state: &AppState, vault: &Vault) -> AppResult<Option
     let current: api::RecoveryEmail = Client::new()?.json::<(), _>(Method::GET, paths::EMAIL_CHANGE, &[(CREDIT_KEY_HEADER, &key)], None).await?;
     Ok(Some(current.masked))
 }
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Revealed {
+    pub id: String,
+    pub card: Option<super::open::Card>,
+    pub error: Option<String>,
+}
+
+pub async fn reveal(password: &str) -> AppResult<Vec<Revealed>> {
+    let wrong = crate::t!("core.collective.errors.wrong_password");
+    let mut out = Vec::new();
+    for copy in copies().await? {
+        let (card, error) = match super::open::open(&copy.id, password, true).await {
+            Ok(card) => (Some(card), None),
+            Err(e) if e.to_string() == wrong => (None, None),
+            Err(e) => (None, Some(e.to_string())),
+        };
+        out.push(Revealed { id: copy.id, card, error });
+    }
+    Ok(out)
+}
+

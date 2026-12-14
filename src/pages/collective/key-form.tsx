@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InlineError } from "@/components/ui/inline-error";
 import { EmailCodeFlow, FieldLabel } from "./email-code";
-import { KeyRecovery } from "./key-recovery";
+import { KeyRecoveryDialog } from "./key-recovery";
 
 export function CopyableKey({ value, copyValue }: { value: string; copyValue?: string }) {
   const [copied, copy, failed] = useCopy();
@@ -84,7 +84,8 @@ export interface KeyResult {
 
 export function KeyForm({ onDone, onCancel }: { onDone: (result: KeyResult) => void; onCancel?: () => void }) {
   const K = t.collective.key;
-  const [mode, setMode] = useState<"have" | "create" | "lost" | null>(null);
+  const [mode, setMode] = useState<"have" | "create" | null>(null);
+  const [lost, setLost] = useState(false);
   const [key, setKey] = useState("");
   const action = useAction();
 
@@ -108,7 +109,7 @@ export function KeyForm({ onDone, onCancel }: { onDone: (result: KeyResult) => v
           <Choice icon={ArrowRightToLine} title={K.have} body={K.haveBody} onClick={() => setMode("have")} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" onClick={() => setMode("lost")} className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-brand-lavender underline-offset-2 hover:underline">
+          <button type="button" onClick={() => setLost(true)} className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-brand-lavender underline-offset-2 hover:underline">
             <LifeBuoy className="size-3.5" /> {t.collective.recovery.lostLink}
           </button>
           {onCancel && (
@@ -117,12 +118,13 @@ export function KeyForm({ onDone, onCancel }: { onDone: (result: KeyResult) => v
             </Button>
           )}
         </div>
+        <KeyRecoveryDialog open={lost} onClose={() => setLost(false)} onDone={(found) => found && onDone({ key: found, waiting: false, created: false })} />
       </div>
     );
   }
 
-  const title = mode === "create" ? K.create : mode === "have" ? K.have : t.collective.recovery.title;
-  const Icon = mode === "create" ? KeyRound : mode === "have" ? ArrowRightToLine : LifeBuoy;
+  const title = mode === "create" ? K.create : K.have;
+  const Icon = mode === "create" ? KeyRound : ArrowRightToLine;
 
   return (
     <div className="space-y-4 rounded-2xl bg-card/30 px-4 py-4 ring-1 ring-inset ring-border/70">
@@ -159,7 +161,6 @@ export function KeyForm({ onDone, onCancel }: { onDone: (result: KeyResult) => v
           }}
         />
       )}
-      {mode === "lost" && <KeyRecovery embedded onDone={(outcome) => onDone({ ...outcome, created: false })} onRenewed={(renewed) => onDone({ key: renewed.key, waiting: false, created: false })} />}
     </div>
   );
 }

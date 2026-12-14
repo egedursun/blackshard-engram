@@ -105,6 +105,12 @@ export interface CollectiveRecoveredCopy {
   lastSyncAt: number | null;
 }
 
+export interface CollectiveRevealed {
+  id: string;
+  card: CollectiveCard | null;
+  error: string | null;
+}
+
 export interface CollectiveRenewed {
   key: string;
   adopted: boolean;
@@ -130,11 +136,14 @@ export const collectiveApi = {
   collectiveRecoveryVerify: (email: string, code: string) => call<void>("collective_recovery_verify", { email, code }),
   collectiveRecoveryFinish: () => call<void>("collective_recovery_finish"),
   collectiveRecoveryCopies: () => call<CollectiveRecoveredCopy[]>("collective_recovery_copies"),
+  collectiveRecoveryReveal: (password: string) => call<CollectiveRevealed[]>("collective_recovery_reveal", { password }),
   collectiveRecoveryKeys: () => call<CollectiveRecoveredKey[]>("collective_recovery_keys"),
   collectiveRecoveryUse: (keyId: string) => call<CollectiveKeyOutcome>("collective_recovery_use", { keyId }),
   collectiveRecoveryRotate: (keyId: string) => call<CollectiveRenewed>("collective_recovery_rotate", { keyId }),
   collectiveEmailChangeStart: () => call<void>("collective_email_change_start"),
   collectiveEmailChange: (code: string, email: string) => call<void>("collective_email_change", { code, email }),
+  collectiveEmailChangeConfirm: (code: string) => call<string>("collective_email_change_confirm", { code }),
+  collectiveRecoveryEmail: () => call<string | null>("collective_recovery_email"),
   collectiveOpenClose: (id: string) => call<void>("collective_open_close", { id }),
   collectiveOpenDescendants: (id: string) => call<number>("collective_open_descendants", { id }),
   collectiveOpenDelete: (id: string) => call<number>("collective_open_delete", { id }),

@@ -257,7 +257,7 @@ export function BuyCreditsDialog({ open, target, balance, joining, onClose, onPa
                       </span>
                     </form>
                   )}
-                  <div className="px-1">
+                  <div className="rounded-xl bg-background/40 px-4 py-1.5 ring-1 ring-inset ring-border/60">
                     <ConsentCheck checked={waive} onChange={setWaive} disabled={action.busy}>
                       {B.waive}
                     </ConsentCheck>

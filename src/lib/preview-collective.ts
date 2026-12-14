@@ -6,7 +6,9 @@ const MICRO = 1_000_000;
 const day = 86_400_000;
 const PREVIEW_KEY = "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC";
 
-const status: CollectiveStatus = { configured: true, started: false, running: false, lastSyncAt: null, bytes: 0, note: null, lastError: null, creditKey: null, passwordWaiting: false, waitingKey: null };
+const previewNote = new URLSearchParams(window.location.search).get("note") as CollectiveStatus["note"];
+const status: CollectiveStatus = { configured: true, started: false, running: false, lastSyncAt: null, bytes: 0, note: previewNote, lastError: null, creditKey: previewNote === "keyRotated" ? PREVIEW_KEY : null, passwordWaiting: false, waitingKey: null };
+let recoveryEmail = "d••••@blackshard.test";
 let balanceMicro = 0;
 let reservedMicro = 0;
 let ledger: CollectiveLedgerItem[] = [];
@@ -94,6 +96,7 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       return { key, waiting: false };
     }
     case "collective_credit_key_use":
+      if (status.note === "keyRotated") status.note = null;
       status.creditKey = String(args?.key).trim().toUpperCase();
       status.waitingKey = null;
       if (ledger.length === 0) seedLedger(profileId());
@@ -111,7 +114,7 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       status.waitingKey = null;
       return undefined;
     case "collective_credits": {
-      if (!status.creditKey) return null;
+      if (!status.creditKey || status.note === "keyRotated") return null;
       const offset = Number(args?.offset ?? 0);
       const items = ledger.slice(offset, offset + 10);
       return { balance: balance(), ledger: { items, nextOffset: offset + 10 < ledger.length ? offset + 10 : null, total: ledger.length, pageSize: 10 } };
@@ -185,6 +188,16 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
     case "collective_email_change_start":
     case "collective_email_change":
       return undefined;
+    case "collective_recovery_email":
+      return status.creditKey ? recoveryEmail : null;
+    case "collective_email_change_confirm":
+      recoveryEmail = "y••••@blackshard.test";
+      return recoveryEmail;
+    case "collective_recovery_reveal":
+      return [
+        { id: "9c41a7e2b85d4f0396e1c7a25b8d3f60", card: { id: "9c41a7e2b85d4f0396e1c7a25b8d3f60", deleted: false, name: "Deniz Aksu", lastSyncAt: Date.now() - 2 * 3_600_000, bytes: 1_283_000_000, balance: balance() }, error: null },
+        { id: OTHER_COPY, card: null, error: null },
+      ];
     case "collective_recovery_copies":
       return [
         { id: "9c41a7e2b85d4f0396e1c7a25b8d3f60", bytes: 1_283_000_000, lastSyncAt: Date.now() - 2 * 3_600_000 },

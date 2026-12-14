@@ -25,8 +25,8 @@ export function ConsentCheck({
       <span
         aria-hidden="true"
         className={cn(
-          "mt-px grid size-5 shrink-0 place-items-center rounded-md ring-1 ring-inset transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring",
-          checked ? "bg-brand-violet text-white ring-brand-violet" : "bg-background/60 ring-border group-hover:ring-brand-violet/60",
+          "mt-px grid size-[18px] shrink-0 place-items-center rounded-[5px] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
+          checked ? "border-brand-violet bg-brand-violet text-white" : "border-muted-foreground/60 bg-transparent group-hover:border-brand-lavender",
         )}
       >
         {checked && <Check className="size-3.5" strokeWidth={3} />}

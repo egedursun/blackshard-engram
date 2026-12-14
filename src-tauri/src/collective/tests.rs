@@ -85,6 +85,11 @@ async fn a_profile_syncs_only_what_changed_and_comes_back_as_a_new_profile() {
     let copies = super::recovery::copies().await.unwrap();
     assert!(copies.iter().any(|c| c.id == profile.id && c.bytes > 0 && c.last_sync_at.is_some()), "the copy it pays for is found without knowing the ID");
     assert!(!super::open::open(&profile.id, password, true).await.unwrap().deleted);
+    let named = super::recovery::reveal(password).await.unwrap();
+    let tried = named.iter().find(|r| r.id == profile.id).expect("the copy is tried");
+    assert_eq!(tried.card.as_ref().and_then(|c| c.name.as_deref()), Some("Deniz Aksu"), "the password reveals the copy's name");
+    let wrong = super::recovery::reveal("başka-şifre-0").await.unwrap();
+    assert!(wrong.iter().all(|r| r.card.is_none() && r.error.is_none()), "a wrong password just doesn't open anything");
     let renewed = super::recovery::rotate(&state, &data.vault, &mine.key_id).await.unwrap();
     assert!(renewed.adopted && renewed.balance.copies == 1);
     assert_eq!(super::keys::load(&state, &data.vault).unwrap().as_deref(), Some(renewed.key.as_str()));

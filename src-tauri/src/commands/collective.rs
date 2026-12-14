@@ -155,6 +155,12 @@ pub async fn collective_recovery_finish() {
 }
 
 #[tauri::command]
+pub async fn collective_recovery_reveal(password: String) -> AppResult<Vec<recovery::Revealed>> {
+    let password = Zeroizing::new(password);
+    recovery::reveal(&password).await
+}
+
+#[tauri::command]
 pub async fn collective_recovery_copies() -> AppResult<Vec<recovery::CopyView>> {
     recovery::copies().await
 }

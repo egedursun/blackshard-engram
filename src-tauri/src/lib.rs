@@ -277,6 +277,7 @@ pub fn run() {
             commands::collective::collective_recovery_verify,
             commands::collective::collective_recovery_finish,
             commands::collective::collective_recovery_copies,
+            commands::collective::collective_recovery_reveal,
             commands::collective::collective_recovery_keys,
             commands::collective::collective_recovery_use,
             commands::collective::collective_recovery_rotate,

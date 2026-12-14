@@ -69,7 +69,7 @@ interface CodeStepProps {
   submitLabel?: string;
   submitIcon?: ReactNode;
   autoSubmit?: boolean;
-  onSend: () => Promise<unknown>;
+  onSend?: () => Promise<unknown>;
   onVerify: (code: string) => Promise<unknown>;
   onChangeAddress?: () => void;
   children?: ReactNode;
@@ -97,7 +97,7 @@ export function CodeStep({ idPrefix, to, sentText, hint, submitLabel, submitIcon
   }
 
   async function resend() {
-    if (clock.wait > 0) return;
+    if (clock.wait > 0 || !onSend) return;
     if (await action.run(onSend)) {
       clock.mark();
       setCode("");
@@ -138,9 +138,11 @@ export function CodeStep({ idPrefix, to, sentText, hint, submitLabel, submitIcon
         </>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
-        <button type="button" onClick={() => void resend()} disabled={action.busy || clock.wait > 0} className="flex cursor-pointer items-center gap-1.5 text-brand-lavender underline-offset-2 hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline">
-          <RotateCw className="size-3.5" /> {clock.wait > 0 ? K.resendIn(clock.wait) : K.resend}
-        </button>
+        {onSend && (
+          <button type="button" onClick={() => void resend()} disabled={action.busy || clock.wait > 0} className="flex cursor-pointer items-center gap-1.5 text-brand-lavender underline-offset-2 hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline">
+            <RotateCw className="size-3.5" /> {clock.wait > 0 ? K.resendIn(clock.wait) : K.resend}
+          </button>
+        )}
         {onChangeAddress && (
           <button type="button" onClick={onChangeAddress} disabled={action.busy} className="cursor-pointer text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
             {K.changeEmail}
@@ -159,9 +161,10 @@ interface EmailCodeFlowProps {
   codeHint?: string;
   onSend: (email: string) => Promise<unknown>;
   onVerify: (email: string, code: string) => Promise<unknown>;
+  onSentChange?: (sent: boolean) => void;
 }
 
-export function EmailCodeFlow({ idPrefix, emailLabel, emailHint, codeHint, onSend, onVerify }: EmailCodeFlowProps) {
+export function EmailCodeFlow({ idPrefix, emailLabel, emailHint, codeHint, onSend, onVerify, onSentChange }: EmailCodeFlowProps) {
   const K = t.collective.key;
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
@@ -171,7 +174,10 @@ export function EmailCodeFlow({ idPrefix, emailLabel, emailHint, codeHint, onSen
   async function send(e: FormEvent) {
     e.preventDefault();
     if (!email.trim()) return document.getElementById(emailId)?.focus();
-    if (await action.run(() => onSend(email.trim()))) setSent(true);
+    if (await action.run(() => onSend(email.trim()))) {
+      setSent(true);
+      onSentChange?.(true);
+    }
   }
 
   if (sent) {
@@ -189,6 +195,7 @@ export function EmailCodeFlow({ idPrefix, emailLabel, emailHint, codeHint, onSen
         onChangeAddress={() => {
           action.clear();
           setSent(false);
+          onSentChange?.(false);
         }}
       />
     );

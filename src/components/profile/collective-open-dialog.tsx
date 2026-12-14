@@ -62,6 +62,10 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
   const [buying, setBuying] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [recovered, setRecovered] = useState(false);
+  const [pickPassword, setPickPassword] = useState("");
+  const [revealing, setRevealing] = useState(false);
+  const [revealed, setRevealed] = useState<Record<string, CollectiveCard | "no">>({});
+  const revealedNone = Object.keys(revealed).length > 0 && !Object.values(revealed).some((r) => r !== "no");
   const running = busy || step.kind === "running";
   const openedId = "card" in step ? step.card.id : null;
 
@@ -74,6 +78,8 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
     setBusy(false);
     setProgress(null);
     setRecovered(false);
+    setPickPassword("");
+    setRevealed({});
     api.collectivePrices().then(setPrices, () => setPrices(null));
   }, [open]);
 
@@ -118,6 +124,42 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
     } finally {
       setBusy(false);
     }
+  }
+
+  async function reveal(e: FormEvent) {
+    e.preventDefault();
+    if (!pickPassword) return document.getElementById("collective-reveal-password")?.focus();
+    setRevealing(true);
+    setError(null);
+    try {
+      const found = await api.collectiveRecoveryReveal(pickPassword);
+      setRevealed(Object.fromEntries(found.map((r) => [r.id, r.card ?? "no"])));
+      setError(found.find((r) => r.error)?.error ?? null);
+    } catch (err) {
+      setError(toBackendError(err).message);
+    } finally {
+      setRevealing(false);
+    }
+  }
+
+  function choose(card: CollectiveCard) {
+    for (const [other, found] of Object.entries(revealed)) {
+      if (other !== card.id && found !== "no") void api.collectiveOpenClose(other).catch(() => undefined);
+    }
+    setId(card.id);
+    setRecovered(true);
+    setPassword(pickPassword);
+    setPickPassword("");
+    setRevealed({});
+    setStep({ kind: "card", card });
+  }
+
+  function pickManually(target: string) {
+    setId(target);
+    setRecovered(true);
+    setPassword("");
+    setStep({ kind: "form" });
+    window.setTimeout(() => document.getElementById("collective-open-password")?.focus(), 0);
   }
 
   async function download(card: CollectiveCard) {
@@ -285,37 +327,65 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
                 {step.copies.length === 0 ? (
                   <p className="rounded-xl bg-background/50 px-4 py-6 text-center text-[13px] text-muted-foreground ring-1 ring-inset ring-border/70">{O.noCopies}</p>
                 ) : (
-                  <ul className="space-y-2">
-                    {step.copies.map((copy) => (
-                      <li key={copy.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setId(copy.id);
-                            setRecovered(true);
-                            setPassword("");
-                            setStep({ kind: "form" });
-                            window.setTimeout(() => document.getElementById("collective-open-password")?.focus(), 0);
-                          }}
-                          className="group flex w-full cursor-pointer items-center gap-3.5 rounded-xl bg-background/50 px-4 py-3 text-left ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-brand-violet/[0.07] hover:ring-brand-violet/35 focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-violet/12 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
-                            <History className="size-4" aria-hidden="true" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-[13.5px] font-medium text-foreground tabular-nums">{copy.lastSyncAt ? O.syncedAt(formatDateTime(copy.lastSyncAt)) : O.neverSynced}</span>
-                            <span className="flex flex-wrap items-center gap-x-2 text-[11.5px] text-muted-foreground tabular-nums">
-                              <code className="font-mono">{copy.id.match(/.{1,4}/g)?.join(" ")}</code>
-                              <span aria-hidden="true" className="size-0.5 rounded-full bg-muted-foreground/60" />
-                              {formatBytes(copy.bytes)}
-                            </span>
-                          </span>
-                          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                  <>
+                    <form onSubmit={(e) => void reveal(e)} className="space-y-2">
+                      <label htmlFor="collective-reveal-password" className="block text-[12.5px] font-medium text-muted-foreground">
+                        {O.revealPassword}
+                      </label>
+                      <div className="flex gap-2 max-sm:flex-col [&>*:first-child]:flex-1">
+                        <PasswordInput id="collective-reveal-password" autoFocus value={pickPassword} onChange={(e) => setPickPassword(e.target.value)} disabled={revealing} autoComplete="off" className="h-10" />
+                        <Button type="submit" disabled={revealing} className="h-10 shrink-0">
+                          {revealing ? <Loader2 className="animate-spin" /> : <KeyRound />} {O.reveal}
+                        </Button>
+                      </div>
+                    </form>
+                    {revealedNone && <p className="text-[12.5px] leading-5 text-muted-foreground">{O.revealNone}</p>}
+                    <ul className="space-y-2">
+                      {step.copies.map((copy) => {
+                        const found = revealed[copy.id];
+                        const card = found && found !== "no" ? found : null;
+                        return (
+                          <li key={copy.id}>
+                            <button
+                              type="button"
+                              onClick={() => (card ? choose(card) : pickManually(copy.id))}
+                              className={cn(
+                                "group flex w-full cursor-pointer items-center gap-3.5 rounded-xl px-4 py-3 text-left ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                                card ? "bg-brand-violet/[0.08] ring-brand-violet/40 hover:bg-brand-violet/[0.13]" : found === "no" ? "bg-background/30 ring-border/50 opacity-70 hover:opacity-100" : "bg-background/50 ring-border/70 hover:bg-brand-violet/[0.07] hover:ring-brand-violet/35",
+                              )}
+                            >
+                              <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg ring-1 ring-inset", card ? "bg-brand-violet/20 text-brand-lavender ring-brand-violet/40" : "bg-brand-violet/12 text-brand-lavender ring-brand-violet/25")}>
+                                {card ? <Check className="size-4" aria-hidden="true" /> : <History className="size-4" aria-hidden="true" />}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[13.5px] font-medium text-foreground">{card?.name ?? (copy.lastSyncAt ? O.syncedAt(formatDateTime(copy.lastSyncAt)) : O.neverSynced)}</span>
+                                <span className="flex flex-wrap items-center gap-x-2 text-[11.5px] text-muted-foreground tabular-nums">
+                                  {card && copy.lastSyncAt && (
+                                    <>
+                                      <span>{O.syncedAt(formatDateTime(copy.lastSyncAt))}</span>
+                                      <span aria-hidden="true" className="size-0.5 rounded-full bg-muted-foreground/60" />
+                                    </>
+                                  )}
+                                  <span>{formatBytes(copy.bytes)}</span>
+                                  <span aria-hidden="true" className="size-0.5 rounded-full bg-muted-foreground/60" />
+                                  <code className="font-mono">{copy.id.slice(0, 8)}…</code>
+                                  {found === "no" && (
+                                    <>
+                                      <span aria-hidden="true" className="size-0.5 rounded-full bg-muted-foreground/60" />
+                                      <span>{O.notThisPassword}</span>
+                                    </>
+                                  )}
+                                </span>
+                              </span>
+                              <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
                 )}
+                {error && <FieldMessage error={error} />}
                 <div className="flex justify-start border-t border-border/60 pt-4">
                   <Button variant="ghost" onClick={() => setStep({ kind: "find" })}>
                     <ArrowLeft /> {t.collective.key.back}

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { CloudUpload, KeyRound, Loader2, RefreshCw, Square, Trash2 } from "lucide-react";
+import { CloudUpload, Loader2, RefreshCw, Square, Trash2 } from "lucide-react";
 
-import { api, type CollectiveNote } from "@/lib/api";
+import { api } from "@/lib/api";
 import { t } from "@/i18n";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
@@ -13,7 +13,6 @@ import { RemoveCopyDialog } from "./remove-copy-dialog";
 import { SetupWizard } from "./setup-wizard";
 import type { CollectiveState } from "./use-collective";
 
-const NOTE_TONE: Record<CollectiveNote, "warning" | "destructive"> = { remoteDeleted: "warning", ancestorDeleted: "warning", expired: "warning", removed: "destructive", balanceOut: "warning", reservationShort: "warning", keyRotated: "warning" };
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -90,7 +89,7 @@ function Running({ state }: { state: CollectiveState }) {
   );
 }
 
-export function SyncPanel({ profileId, state, onBuy, onCredits }: { profileId: string; state: CollectiveState; onBuy: () => void; onCredits: () => void }) {
+export function SyncPanel({ profileId, state, onBuy }: { profileId: string; state: CollectiveState; onBuy: () => void }) {
   const Y = t.collective.sync;
   const { status, refresh } = state;
   const [removing, setRemoving] = useState(false);
@@ -113,20 +112,6 @@ export function SyncPanel({ profileId, state, onBuy, onCredits }: { profileId: s
         </Alert>
       )}
       {!status.configured && <Alert tone="warning">{Y.notConfigured}</Alert>}
-      {status.note && (
-        <Alert tone={NOTE_TONE[status.note]}>
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {Y.notes[status.note]}
-            {status.note === "keyRotated" && (
-              <Button size="sm" variant="outline" onClick={onCredits}>
-                <KeyRound /> {Y.enterNewKey}
-              </Button>
-            )}
-          </span>
-        </Alert>
-      )}
-      {status.passwordWaiting && <Alert tone="info">{Y.passwordWaiting}</Alert>}
-      {status.lastError && <Alert tone="destructive">{status.lastError}</Alert>}
 
       {status.configured &&
         (status.started ? (
