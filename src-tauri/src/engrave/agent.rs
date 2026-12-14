@@ -16,6 +16,11 @@ pub fn answers(conn: &Connection) -> AppResult<HashMap<String, String>> {
         .collect())
 }
 
+pub fn open_answers(conn: &Connection) -> AppResult<HashMap<String, String>> {
+    let hidden = crate::specters::hidden(conn)?;
+    Ok(answers(conn)?.into_iter().filter(|(id, _)| !hidden.contains(&format!("answer:{id}"))).collect())
+}
+
 fn field_line(field: &super::schema::Field, lang: Lang) -> String {
     let kind = crate::i18n::t_in(lang, &format!("ai.engrave.kinds.{}", field.kind.key()));
     let questions = field.questions.join(", ");

@@ -117,7 +117,8 @@ pub async fn specters_create(app: AppHandle, state: State<'_, AppState>, name: S
     let id = crate::state::lock(&made).take();
     if let Some(id) = id {
         let data = Arc::clone(&tenant);
-        blocking(move || crate::engrave::begin_custom(&data, &id, now_ms())).await?;
+        let inner = state.inner().clone();
+        blocking(move || inner.engrave.add_custom(&data, &id, now_ms())).await?;
         crate::engrave::resume_pending(&app, &state, Arc::clone(&tenant));
         crate::engrave::emit(&app, &tenant);
     }

@@ -115,6 +115,7 @@ Bir Specter'ın neyi görebileceğini prompt değil arama motoru zorlar (`src-ta
 - **İletişim bilgileri** (kişi endeksindeki `phones`, `emails`, `addresses`) alan düzeyinde güvenlikle Legacy dahil bütün Specter rollerinden gizlenir.
 - **Specter olarak arama**, arka uç rolleri seçilen Specter'ların rolleri olan `bs-{profil}-as-{özet}` adlı iç kullanıcıyla yapılır. Kimlik bilgileri her seçim için bir kez üretilir ve bellekte tutulur; profil kapanınca onun Specter rolleri ve kullanıcıları silinir, motor başlarken açık olmayan profillerinkiler silinir. Atlanan bir canlı test (`search/specter_tests.rs`) search, msearch, scroll, aggregation ve gizlenen iletişim alanlarını gerçek motorda denetler.
 - **Dosya araçları.** Algı araçları ve `listen_audio` bir dosyayı açmadan önce Specter'ın rolüyle görünür olduğunu denetler; profilin endekslenen dosyaları dışındaki bir yol Specter'a reddedilir.
+- **Specter kartları.** Bir Specter'ın kartını yazan ajan yalnızca o Specter'ın rolüyle çalışan bir hafıza uç noktası üzerinden araştırır (kendi bridge'i, fotoğraf ve kişi istemcisi ve MCP sunucusu, `search/specter_scope.rs`); ona verilen cevaplardan Specter'larda görünmesin diye işaretlenen kayıtlar çıkarılır. Böyle bir uç noktadaki `view_photos`, bir fotoğrafın dosyasını açmadan önce rolle görünür olduğunu denetler.
 - **Ajan hafızası ve DNA.** Sahibin ajana anlattıkları (konuşmacısı boş kayıtlar) Specter konuşmasında görünmez; DNA araçları yalnızca seçimde Legacy varsa sunulur.
 
 ## Gizlilik

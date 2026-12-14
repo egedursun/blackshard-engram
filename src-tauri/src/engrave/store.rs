@@ -200,7 +200,7 @@ pub fn publish(conn: &Connection, publish: Publish<'_>) -> AppResult<Option<Meta
     let mut bodies: Vec<(String, String)> = Vec::new();
     for id in &job.specters {
         let Some(specter) = book.get(id).filter(|s| !s.is_legacy()) else { continue };
-        let body = spectral_body(conn, specter, lang)?.ok_or_else(|| AppError::Internal(format!("engrave card of {id} missing")))?;
+        let body = spectral_body(conn, specter, lang)?.ok_or_else(|| AppError::Internal(crate::t!("core.engrave.card_missing")))?;
         bodies.push((id.clone(), body));
     }
     let main = if job.main {
@@ -211,7 +211,7 @@ pub fn publish(conn: &Connection, publish: Publish<'_>) -> AppResult<Option<Meta
             let values: Values = raw
                 .and_then(|r| serde_json::from_str::<serde_json::Value>(&r).ok())
                 .and_then(|v| card::stored(section, &v))
-                .ok_or_else(|| AppError::Internal(format!("engrave part {} missing", section.key)))?;
+                .ok_or_else(|| AppError::Internal(crate::t!("core.engrave.part_missing", section = section.title(lang))))?;
             parts.insert(section.key.clone(), values);
         }
         let snapshot: Ledger = read(conn, JOB_LEDGER)?.unwrap_or_default();

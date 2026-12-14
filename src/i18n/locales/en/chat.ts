@@ -1416,6 +1416,7 @@ export const chat: Messages["chat"] = {
     update: "Update Engrave",
     stale: "An update is recommended",
     staleChanges: (n: number) => plural(n, { one: "# record has changed since the last Engrave.", other: "# records have changed since the last Engrave." }),
+    staleCards: (n: number) => `${n} ${n === 1 ? "Specter has" : "Specters have"} no card yet; the cards are written together.`,
     staleLanguage: "The app language has changed; the identity card is in the previous language.",
     taggingMissing: "Download the required models on Overview first; Engrave needs the tagging model.",
     cards: {

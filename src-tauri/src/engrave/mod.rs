@@ -241,14 +241,42 @@ impl Engraver {
         }
     }
 
-    fn publish(&self, generation: u64, data: &UserData, provider: &str, model: &str) -> AppResult<bool> {
+    fn publish(&self, generation: u64, data: &UserData, provider: &str, model: &str) -> AppResult<Published> {
         let _commit = crate::state::lock(&self.commit);
         if !self.current(&data.profile_id, generation) {
-            return Ok(false);
+            return Ok(Published::Stopped);
         }
-        store::publish(&*data.conn()?, store::Publish { provider, model, now: crate::commands::now_ms() })?;
-        Ok(true)
+        let conn = data.conn()?;
+        if specters_missing(&conn)? {
+            return Ok(Published::Missing);
+        }
+        store::publish(&conn, store::Publish { provider, model, now: crate::commands::now_ms() })?;
+        Ok(Published::Done)
     }
+
+    pub fn add_custom(&self, data: &UserData, id: &str, now: i64) -> AppResult<()> {
+        let _commit = crate::state::lock(&self.commit);
+        begin_custom(data, id, now)
+    }
+}
+
+enum Published {
+    Done,
+    Stopped,
+    Missing,
+}
+
+fn specters_missing(conn: &rusqlite::Connection) -> AppResult<bool> {
+    let Some(job) = store::job(conn)? else { return Ok(false) };
+    let book = crate::specters::load(conn)?;
+    for id in &job.specters {
+        let Some(specter) = book.get(id).filter(|s| !s.is_legacy()) else { continue };
+        let staged = store::spectral_staged(conn, id)?;
+        if store::sections_for(&field_set(specter)).iter().any(|g| !staged.contains(&g.key)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 pub fn concurrency(provider: Provider) -> usize {
@@ -476,7 +504,7 @@ async fn run(launch: &Launch, generation: u64, token: CancellationToken) {
         Err(err) => return engraver.pause(generation, data, err.to_string()),
     };
     let lang = crate::i18n::parse_or_default(&job.lang);
-    let answers = match data.conn().and_then(|conn| agent::answers(&conn)) {
+    let (answers, open_answers) = match data.conn().and_then(|conn| Ok((agent::answers(&conn)?, agent::open_answers(&conn)?))) {
         Ok(a) => a,
         Err(err) => return engraver.pause(generation, data, err.to_string()),
     };
@@ -526,66 +554,70 @@ async fn run(launch: &Launch, generation: u64, token: CancellationToken) {
             }
         }
     }
-    loop {
+    'publish: loop {
+        loop {
+            if token.is_cancelled() || !engraver.current(&data.profile_id, generation) {
+                return;
+            }
+            let next = data.conn().and_then(|conn| {
+                let job = store::job(&conn)?;
+                let book = crate::specters::load(&conn)?;
+                for id in job.map(|j| j.specters).unwrap_or_default() {
+                    let Some(specter) = book.get(&id).filter(|s| !s.is_legacy()) else { continue };
+                    let staged = store::spectral_staged(&conn, &id)?;
+                    let pending: Vec<&'static schema::Section> = store::sections_for(&field_set(specter)).into_iter().filter(|g| !staged.contains(&g.key)).collect();
+                    if !pending.is_empty() {
+                        return Ok(Some((specter.clone(), pending)));
+                    }
+                }
+                Ok(None)
+            });
+            let (specter, pending) = match next {
+                Ok(Some(found)) => found,
+                Ok(None) => break,
+                Err(err) => return engraver.pause(generation, data, err.to_string()),
+            };
+            let search = &launch.state.search;
+            if let Err(err) = search.grant_specters_now(&data.profile_id).await {
+                return engraver.pause(generation, data, err.to_string());
+            }
+            let selection = vec![specter.id.clone()];
+            let scope = match search.specter_scope(&data.profile_id, &selection).await {
+                Ok(s) => s,
+                Err(err) => return engraver.pause(generation, data, err.to_string()),
+            };
+            let outcome = async {
+                let backend = crate::commands::chat::specter_memory_backend(&launch.state, data, &settings, &scope).await?;
+                let projection = crate::specters::projection(&launch.state, data, &selection, lang).await?;
+                let system = crate::chat::render_spectral_prompt(data, &launch.persona, &settings, lang, &specter_label(&specter), &projection)?;
+                if provider.is_none() {
+                    provider = Some(backend.provider());
+                    model = backend.model_label(&settings);
+                }
+                let ctx = Context { launch, generation, token: &token, settings: &settings, lang, answers: &open_answers };
+                Ok::<_, AppError>(run_target(&ctx, &backend, &system, Target::Specter { id: specter.id.clone(), mask: field_set(&specter) }, pending).await)
+            }
+            .await;
+            drop(scope);
+            search.release_specter_scopes(&data.profile_id).await;
+            match outcome {
+                Err(err) => return engraver.pause(generation, data, err.to_string()),
+                Ok(Some(message)) => return engraver.pause(generation, data, message),
+                Ok(None) => {}
+            }
+        }
         if token.is_cancelled() || !engraver.current(&data.profile_id, generation) {
             return;
         }
-        let next = data.conn().and_then(|conn| {
-            let job = store::job(&conn)?;
-            let book = crate::specters::load(&conn)?;
-            for id in job.map(|j| j.specters).unwrap_or_default() {
-                let Some(specter) = book.get(&id).filter(|s| !s.is_legacy()) else { continue };
-                let staged = store::spectral_staged(&conn, &id)?;
-                let pending: Vec<&'static schema::Section> = store::sections_for(&field_set(specter)).into_iter().filter(|g| !staged.contains(&g.key)).collect();
-                if !pending.is_empty() {
-                    return Ok(Some((specter.clone(), pending)));
-                }
-            }
-            Ok(None)
-        });
-        let (specter, pending) = match next {
-            Ok(Some(found)) => found,
-            Ok(None) => break,
-            Err(err) => return engraver.pause(generation, data, err.to_string()),
+        let (label, model_label) = match provider {
+            Some(p) => (p.as_str().to_string(), model.clone()),
+            None => (settings.provider.as_str().to_string(), String::new()),
         };
-        let search = &launch.state.search;
-        if let Err(err) = search.grant_specters_now(&data.profile_id).await {
-            return engraver.pause(generation, data, err.to_string());
-        }
-        let selection = vec![specter.id.clone()];
-        let scope = match search.specter_scope(&data.profile_id, &selection).await {
-            Ok(s) => s,
+        match engraver.publish(generation, data, &label, &model_label) {
+            Ok(Published::Done) | Ok(Published::Stopped) => return,
+            Ok(Published::Missing) => continue 'publish,
             Err(err) => return engraver.pause(generation, data, err.to_string()),
-        };
-        let outcome = async {
-            let backend = crate::commands::chat::specter_memory_backend(&launch.state, data, &settings, &scope).await?;
-            let projection = crate::specters::projection(&launch.state, data, &selection, lang).await?;
-            let system = crate::chat::render_spectral_prompt(data, &launch.persona, &settings, lang, &specter_label(&specter), &projection)?;
-            if provider.is_none() {
-                provider = Some(backend.provider());
-                model = backend.model_label(&settings);
-            }
-            let ctx = Context { launch, generation, token: &token, settings: &settings, lang, answers: &answers };
-            Ok::<_, AppError>(run_target(&ctx, &backend, &system, Target::Specter { id: specter.id.clone(), mask: field_set(&specter) }, pending).await)
         }
-        .await;
-        drop(scope);
-        search.release_specter_scopes(&data.profile_id).await;
-        match outcome {
-            Err(err) => return engraver.pause(generation, data, err.to_string()),
-            Ok(Some(message)) => return engraver.pause(generation, data, message),
-            Ok(None) => {}
-        }
-    }
-    if token.is_cancelled() || !engraver.current(&data.profile_id, generation) {
-        return;
-    }
-    let (provider, model) = match provider {
-        Some(p) => (p.as_str().to_string(), model),
-        None => (settings.provider.as_str().to_string(), String::new()),
-    };
-    if let Err(err) = engraver.publish(generation, data, &provider, &model) {
-        engraver.pause(generation, data, err.to_string());
     }
 }
 
@@ -684,6 +716,38 @@ mod tests {
             }
         }
         store::publish(&conn, store::Publish { provider: "claude", model: "claude-haiku-5-5", now: 2 }).unwrap();
+    }
+
+    #[test]
+    fn a_record_kept_out_of_specters_never_reaches_a_specter_card_and_a_custom_joining_late_holds_back_publishing() {
+        let data = temp_data("spectral-hidden");
+        {
+            let conn = data.conn().unwrap();
+            crate::db::set_manual_text(&conn, "C01-001", "Gizli cevabım.", 3, 1).unwrap();
+            crate::db::set_manual_text(&conn, "C01-002", "Açık cevabım.", 3, 1).unwrap();
+            crate::specters::set_hidden(&conn, "answer:C01-001", true).unwrap();
+            let all = agent::answers(&conn).unwrap();
+            let open = agent::open_answers(&conn).unwrap();
+            assert!(all.contains_key("C01-001"), "the main card still reads every answer");
+            assert!(!open.contains_key("C01-001") && open.contains_key("C01-002"), "Specter cards never get an answer kept out of Specters");
+        }
+        begin(&data, 1).unwrap();
+        let conn = data.conn().unwrap();
+        for section in schema::sections() {
+            store::stage(&conn, &section.key, &vec![Value::Null; section.fields.len()]).unwrap();
+        }
+        let book = crate::specters::load(&conn).unwrap();
+        for specter in book.specters.iter().filter(|s| !s.is_legacy()) {
+            for section in store::sections_for(&field_set(specter)) {
+                store::spectral_stage(&conn, &specter.id, &section.key, &vec![Value::Null; section.fields.len()]).unwrap();
+            }
+        }
+        assert!(!specters_missing(&conn).unwrap());
+        let custom = crate::specters::create(&conn, crate::specters::Draft { name: "Geç gelen".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 5).unwrap();
+        drop(conn);
+        begin_custom(&data, &custom.id, 6).unwrap();
+        let conn = data.conn().unwrap();
+        assert!(specters_missing(&conn).unwrap(), "a Custom joining the running job holds back publishing until its card is written");
     }
 
     #[test]

@@ -773,7 +773,9 @@
     "already_running": "Engrav zaten sürüyor.",
     "nothing_to_resume": "Devam ettirilecek bir Engrav yok.",
     "tagging_missing": "Engrav için önce Genel bakış'taki zorunlu modelleri indir; etiketleme modeli hazır değil.",
-    "search_unavailable": "Arama motoru hazır olmadığı için etiketler yeniden hesaplanamadı. Motor açılınca devam ettir."
+    "search_unavailable": "Arama motoru hazır olmadığı için etiketler yeniden hesaplanamadı. Motor açılınca devam ettir.",
+    "card_missing": "Bir Specter kartının bölümleri eksik; Engrav'ı devam ettir.",
+    "part_missing": "Kartın “{section}” bölümü eksik; Engrav'ı devam ettir."
   },
   "agent": {
     "not_saved": "Kayıt kaydedildi ama geri okunamadı.",

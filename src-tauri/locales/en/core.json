@@ -773,7 +773,9 @@
     "already_running": "Engrave is already running.",
     "nothing_to_resume": "There is no Engrave to resume.",
     "tagging_missing": "Download the required models on Overview first; Engrave needs the tagging model.",
-    "search_unavailable": "The search engine isn't ready, so the tags couldn't be recalculated. Resume once it's running."
+    "search_unavailable": "The search engine isn't ready, so the tags couldn't be recalculated. Resume once it's running.",
+    "card_missing": "Some sections of a Specter card are missing; resume Engrave.",
+    "part_missing": "The “{section}” section of the card is missing; resume Engrave."
   },
   "agent": {
     "not_saved": "The record was saved but couldn't be read back.",

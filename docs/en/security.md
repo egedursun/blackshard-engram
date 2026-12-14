@@ -115,6 +115,7 @@ What a Specter may see is enforced by the search engine, not by the prompt (`src
 - **Contact details** (`phones`, `emails`, `addresses` in the people index) are hidden by field-level security from every Specter role, Legacy included.
 - **Searching as a Specter** uses an internal user `bs-{profile}-as-{hash}` whose backend roles are the selected Specters' roles. Its credentials are made once per selection and kept in memory; closing a profile removes its Specter roles and users, and starting the engine removes those of profiles that aren't open. An ignored live test (`search/specter_tests.rs`) checks search, msearch, scroll, aggregations and the hidden contact fields on a real engine.
 - **File tools.** Perception tools and `listen_audio` check through the Specter's role that a file is visible before opening it; a path outside the profile's indexed files is refused to a Specter.
+- **Specter cards.** The agent writing a Specter's card researches only through a memory endpoint that runs with that Specter's role (its own bridge, photo and people client and MCP server, `search/specter_scope.rs`), and the answers given to it leave out records kept out of Specters. `view_photos` on such an endpoint checks through the role that a photo is visible before opening its file.
 - **Agent memory and DNA.** What the owner told the agent (records with no speaker) never shows in a Specter conversation, and DNA tools are offered only when Legacy is in the selection.
 
 ## Privacy

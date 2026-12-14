@@ -123,8 +123,9 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
   const why = disabledReason ?? (status.taggingReady ? null : E.taggingMissing);
   const blocked = why !== null || busy;
   const { done, total, percent } = counts(status);
-  const stale = status.phase === "done" && status.stale;
-  const staleText = status.languageChanged ? E.staleLanguage : E.staleChanges(status.pending);
+  const missing = status.phase === "done" && status.missingCards.length > 0;
+  const stale = status.phase === "done" && (status.stale || missing);
+  const staleText = status.stale ? (status.languageChanged ? E.staleLanguage : E.staleChanges(status.pending)) : E.staleCards(status.missingCards.length);
   const working = status.phase === "running" || status.phase === "paused";
 
   let main: ReactNode;

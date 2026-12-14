@@ -1414,6 +1414,7 @@ export const chat = {
     update: "Engrav'ı güncelle",
     stale: "Güncelleme önerilir",
     staleChanges: (n: number) => plural(n, { one: "Son Engrav'dan bu yana # kayıt değişti.", other: "Son Engrav'dan bu yana # kayıt değişti." }),
+    staleCards: (n: number) => `${n} Specter'ın kartı henüz yazılmadı; kartlar birlikte yazılır.`,
     staleLanguage: "Uygulama dili değişti; kimlik kartı önceki dilde.",
     taggingMissing: "Önce Genel bakış'taki zorunlu modelleri indir; Engrav etiketleme modeline ihtiyaç duyar.",
     cards: {
