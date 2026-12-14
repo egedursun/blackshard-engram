@@ -3,7 +3,7 @@ import { ArrowLeftRight, CircleDot, CloudDownload, Coins, Eye, EyeOff, HardDrive
 
 import { api, type CollectiveBalance, type CollectiveLedgerItem, type CollectiveLedgerKind } from "@/lib/api";
 import { locale, t } from "@/i18n";
-import { formatCredits, formatInteger } from "@/lib/format";
+import { formatCredits, formatLedgerCredits, formatInteger } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -73,9 +73,9 @@ function LedgerRow({ item, profileId }: { item: CollectiveLedgerItem; profileId:
           )}
         </span>
       </span>
-      <span className={cn("shrink-0 text-[14px] font-semibold tabular-nums", item.kind === "reservation" ? "text-muted-foreground" : item.amountMicro >= 0 ? "text-success" : "text-foreground")}>
-        {item.amountMicro >= 0 ? "+" : "−"}
-        {formatCredits(Math.abs(item.amountMicro))}
+      <span className={cn("shrink-0 text-[14px] font-semibold tabular-nums", item.amountMicro > 0 ? "text-success" : item.amountMicro < 0 ? "text-destructive" : "text-muted-foreground")}>
+        {item.amountMicro > 0 ? "+" : item.amountMicro < 0 ? "−" : ""}
+        {formatLedgerCredits(item.amountMicro)}
       </span>
     </li>
   );

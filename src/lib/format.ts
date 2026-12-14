@@ -63,6 +63,12 @@ export function formatCredits(micro: number): string {
   return numberFormat("credits", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(micro / 1_000_000);
 }
 
+export function formatLedgerCredits(micro: number): string {
+  const credits = Math.abs(micro) / 1_000_000;
+  if (credits > 0 && credits < 0.01) return numberFormat("credits-small", { maximumSignificantDigits: 2 }).format(credits);
+  return formatCredits(Math.abs(micro));
+}
+
 export function formatDateTime(ms: number): string {
   if (!Number.isFinite(ms)) return "—";
   const date = new Date(ms);
