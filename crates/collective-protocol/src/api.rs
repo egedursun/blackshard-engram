@@ -4,6 +4,9 @@ pub const MICRO_PER_CREDIT: i64 = 1_000_000;
 pub const MAX_CHUNK_BYTES: u64 = 16 << 20;
 pub const CREDIT_KEY_HEADER: &str = "x-blackshard-credit-key";
 pub const RECOVERY_HEADER: &str = "x-blackshard-recovery";
+pub const MAX_PROFILE_NAME_CHARS: usize = 40;
+pub const MAX_PROFILE_PHOTO_BYTES: usize = 128 << 10;
+pub const MAX_SPECTERS: usize = 20;
 
 const CREDIT_KEY_PREFIX: &str = "BSC";
 const CREDIT_KEY_GROUPS: usize = 6;
@@ -29,6 +32,19 @@ pub mod paths {
     pub const EMAIL_CHANGE_CONFIRM: &str = "/v1/credit-keys/email/confirm";
     pub const PURCHASES: &str = "/v1/purchases";
     pub const PAYMENT_WEBHOOK: &str = "/v1/payments/webhook";
+    pub const PROFILES: &str = "/v1/profiles";
+
+    pub fn specters(id: &str) -> String {
+        format!("{COPIES}/{id}/specters")
+    }
+
+    pub fn profile(id: &str) -> String {
+        format!("{COPIES}/{id}/profile")
+    }
+
+    pub fn public_profile(id: &str) -> String {
+        format!("{PROFILES}/{id}")
+    }
 
     pub fn purchase(id: &str) -> String {
         format!("{PURCHASES}/{id}")
@@ -483,4 +499,39 @@ mod tests {
         assert_eq!([paths::CREDIT_KEYS, paths::CREDIT_KEYS_VERIFY, paths::BALANCE, paths::LEDGER, paths::DEV_TOP_UP], ["/v1/credit-keys", "/v1/credit-keys/verify", "/v1/credit-keys/balance", "/v1/credit-keys/ledger", "/v1/dev/top-up"]);
         assert!(is_chunk_id(&chunk) && !is_chunk_id(&chunk[1..]) && !is_chunk_id(&chunk.to_uppercase()));
     }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SpecterPerson {
+    pub id: String,
+    pub price_micro: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SpecterSetting {
+    pub id: String,
+    pub on: bool,
+    pub price_micro: i64,
+    pub everyone: bool,
+    pub people: Vec<SpecterPerson>,
+    pub workspace: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SpecterSettings {
+    pub paused: bool,
+    pub specters: Vec<SpecterSetting>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ProfileCard {
+    pub name: String,
+    pub photo: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PublicProfile {
+    pub id: String,
+    pub name: String,
+    pub photo: Option<String>,
 }
