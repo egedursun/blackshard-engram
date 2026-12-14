@@ -8912,6 +8912,43 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_open_purchase":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_open_purchase
+      summary: Collective open purchase
+      x-client-method: api.collectiveOpenPurchase
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                package:
+                  type: string
+                waiveWithdrawal:
+                  type: boolean
+              required:
+                - id
+                - package
+                - waiveWithdrawal
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePurchase"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_open_top_up":
     post:
       tags:
@@ -8946,6 +8983,26 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_packages":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_packages
+      summary: Collective packages
+      x-client-method: api.collectivePackages
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePackages"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_prices":
     post:
       tags:
@@ -8960,6 +9017,71 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/CollectivePrices"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_purchase":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_purchase
+      summary: Collective purchase
+      x-client-method: api.collectivePurchase
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                package:
+                  type: string
+                waiveWithdrawal:
+                  type: boolean
+              required:
+                - package
+                - waiveWithdrawal
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePurchase"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_purchase_status":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_purchase_status
+      summary: Collective purchase status
+      x-client-method: api.collectivePurchaseStatus
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePurchase"
         default:
           description: The command failed.
           content:
@@ -8995,6 +9117,40 @@ paths:
                 type: array
                 items:
                   type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_simulate_payment":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_simulate_payment
+      summary: Collective simulate payment
+      x-client-method: api.collectiveSimulatePayment
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                approve:
+                  type: boolean
+              required:
+                - id
+                - approve
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePurchase"
         default:
           description: The command failed.
           content:
@@ -11617,10 +11773,51 @@ components:
             - unknown
         amountMicro:
           type: number
+        copy:
+          type:
+            - string
+            - "null"
       required:
         - at
         - kind
         - amountMicro
+        - copy
+    CollectivePackage:
+      type: object
+      properties:
+        id:
+          type: string
+        credits:
+          type: number
+        priceCents:
+          type: number
+        currency:
+          type: string
+      required:
+        - id
+        - credits
+        - priceCents
+        - currency
+    CollectivePackages:
+      type: object
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectivePackage"
+        checkout:
+          type: string
+          enum:
+            - unknown
+            - simulated
+            - hosted
+            - unavailable
+        customAmounts:
+          type: boolean
+      required:
+        - packages
+        - checkout
+        - customAmounts
     CollectivePrices:
       type: object
       properties:
@@ -11637,6 +11834,29 @@ components:
         - serverShareMonthMicro
         - trafficMicroPerGb
         - reservationMicroPerGb
+    CollectivePurchase:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - failed
+            - unknown
+            - paid
+        package:
+          $ref: "#/components/schemas/CollectivePackage"
+        checkoutUrl:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - status
+        - package
+        - checkoutUrl
     CollectiveStatus:
       type: object
       properties:

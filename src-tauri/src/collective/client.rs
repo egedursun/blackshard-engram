@@ -63,6 +63,9 @@ pub fn message(body: ErrorBody) -> String {
         ErrorCode::StaleRequest => crate::t!("core.collective.errors.clock"),
         ErrorCode::TokenExpired => crate::t!("core.collective.errors.token_expired"),
         ErrorCode::NotPermitted => crate::t!("core.collective.errors.not_permitted"),
+        ErrorCode::PaymentsUnavailable => crate::t!("core.collective.errors.payments_unavailable"),
+        ErrorCode::UnknownPackage => crate::t!("core.collective.errors.unknown_package"),
+        ErrorCode::WithdrawalNotWaived => crate::t!("core.collective.errors.withdrawal_not_waived"),
         _ => crate::t!("core.collective.errors.unexpected"),
     }
 }

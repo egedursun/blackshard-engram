@@ -1138,7 +1138,10 @@
       "clock": "Your computer's clock looks wrong; fix it and try again.",
       "token_expired": "Your session ran out; open the copy again.",
       "not_permitted": "This isn't allowed.",
-      "unexpected": "Collective gave an unexpected answer."
+      "unexpected": "Collective gave an unexpected answer.",
+      "payments_unavailable": "Buying credits isn't available right now.",
+      "unknown_package": "This package isn't sold anymore; refresh the list.",
+      "withdrawal_not_waived": "To buy, confirm that you waive the right of withdrawal."
     }
   }
 }

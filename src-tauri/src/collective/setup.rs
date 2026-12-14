@@ -48,6 +48,28 @@ pub async fn balance(state: &AppState, vault: &Vault, offset: u64) -> AppResult<
     Ok(Some((balance, ledger)))
 }
 
+pub async fn packages() -> AppResult<api::Packages> {
+    Ok(Client::new()?.json::<(), _>(Method::GET, paths::PACKAGES, &[], None).await?)
+}
+
+pub async fn purchase(state: &AppState, vault: &Vault, package: &str, waive_withdrawal: bool) -> AppResult<api::Purchase> {
+    let key = keys::load(state, vault)?.ok_or_else(|| AppError::Validation(crate::t!("core.collective.no_credit_key")))?;
+    let body = api::PurchaseStart { package: package.into(), waive_withdrawal };
+    Ok(Client::new()?.json(Method::POST, paths::PURCHASES, &[(CREDIT_KEY_HEADER, &key)], Some(&body)).await?)
+}
+
+pub async fn purchase_status(id: &str) -> AppResult<api::Purchase> {
+    if !id.chars().all(|c| c.is_ascii_hexdigit()) || id.len() != 32 {
+        return Err(AppError::Validation(crate::t!("core.collective.errors.unexpected")));
+    }
+    Ok(Client::new()?.json::<(), _>(Method::GET, &paths::purchase(id), &[], None).await?)
+}
+
+pub async fn simulate_payment(id: &str, approve: bool) -> AppResult<api::Purchase> {
+    purchase_status(id).await?;
+    Ok(Client::new()?.json(Method::POST, &paths::simulate_payment(id), &[], Some(&api::SimulatePayment { approve })).await?)
+}
+
 pub async fn prices() -> AppResult<Prices> {
     Ok(Client::new()?.json::<(), _>(Method::GET, paths::PRICES, &[], None).await?)
 }

@@ -15,6 +15,7 @@ import { SignInDialog } from "@/components/profile/sign-in-dialog";
 import { DeleteProfileDialog } from "@/components/profile/delete-profile-dialog";
 import { EngramImportDialog } from "@/components/profile/engram-import-dialog";
 import { CollectiveOpenDialog } from "@/components/profile/collective-open-dialog";
+import { ShardGlowIcon } from "@/components/shard-glow-icon";
 import { AboutScreen } from "@/about/about-page";
 import { Beacon } from "@/about/beacon";
 import { BRAND_LINE, POSITIONING, SLOGAN } from "@/about/content";
@@ -266,19 +267,23 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
               <ArchiveRestore /> {t.profiles.importCard.action}
             </Button>
           </div>
-          <div className="mt-3 flex items-center justify-between gap-6 rounded-xl border border-dashed border-border px-5 py-4">
-            <div className="flex min-w-0 items-center gap-4">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
-                <CloudDownload className="size-[18px]" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[14px] font-medium text-foreground">{t.collective.open.title}</p>
-                <p className="mt-0.5 text-[12.5px] text-muted-foreground">{t.collective.open.cardBody}</p>
+          <div className="group relative mt-3 rounded-xl bg-gradient-to-r from-brand-violet/55 via-brand-cyan/45 to-brand-pink/55 p-px shadow-[0_18px_50px_-30px_var(--brand-violet)]">
+            <div className="relative flex items-center justify-between gap-6 overflow-hidden rounded-[11px] bg-card px-5 py-4">
+              <span aria-hidden="true" className="pointer-events-none absolute -top-16 -left-10 size-40 rounded-full bg-brand-violet/15 blur-3xl" />
+              <span aria-hidden="true" className="pointer-events-none absolute -right-10 -bottom-16 size-40 rounded-full bg-brand-cyan/10 blur-3xl" />
+              <div className="relative flex min-w-0 items-center gap-4">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/20 to-brand-cyan/15 ring-1 ring-inset ring-brand-violet/35">
+                  <ShardGlowIcon icon={CloudDownload} className="size-[18px]" lit />
+                </span>
+                <div className="min-w-0">
+                  <p className="bg-gradient-to-r from-brand-lavender via-foreground to-brand-cyan bg-clip-text text-[14px] font-semibold text-transparent">{t.collective.open.title}</p>
+                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">{t.collective.open.cardBody}</p>
+                </div>
               </div>
+              <Button onClick={() => setOpeningCollective(true)} disabled={busy !== null} className="relative shrink-0">
+                <CloudDownload /> {t.collective.open.action}
+              </Button>
             </div>
-            <Button variant="outline" onClick={() => setOpeningCollective(true)} disabled={busy !== null} className="shrink-0">
-              <CloudDownload /> {t.collective.open.action}
-            </Button>
           </div>
         </Section>
 

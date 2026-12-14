@@ -15,11 +15,40 @@ let openedPassword = "";
 const balance = (): CollectiveBalance => ({ balanceMicro, reservedMicro, availableMicro: balanceMicro - reservedMicro });
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function seedLedger() {
+const OTHER_COPY = "5e1f".repeat(8);
+
+function seedLedger(profile: string) {
   const now = Date.now();
-  ledger = [{ at: now - 40 * day, kind: "purchase", amountMicro: 60 * MICRO }];
-  for (let i = 38; i >= 1; i--) ledger.unshift({ at: now - i * day, kind: i % 2 ? "server_share" : "storage", amountMicro: i % 2 ? -MICRO : -40_000 });
+  const entries: CollectiveLedgerItem[] = [{ at: now - 40 * day, kind: "purchase", amountMicro: 1000 * MICRO, copy: null }];
+  for (let i = 38; i >= 1; i--) {
+    entries.unshift({ at: now - i * day - 3_600_000, kind: "server_share", amountMicro: -MICRO, copy: profile });
+    entries.unshift({ at: now - i * day - 3_500_000, kind: "storage", amountMicro: -40_000, copy: profile });
+    if (i % 3 === 0) entries.unshift({ at: now - i * day - 3_400_000, kind: "server_share", amountMicro: -MICRO, copy: OTHER_COPY });
+    if (i === 21) entries.unshift({ at: now - i * day, kind: "download", amountMicro: -4_780_000, copy: OTHER_COPY });
+    if (i === 12) entries.unshift({ at: now - i * day, kind: "purchase", amountMicro: 500 * MICRO, copy: null });
+    if (i === 9) entries.unshift({ at: now - i * day, kind: "refund", amountMicro: 1_200_000, copy: profile });
+  }
+  ledger = entries;
   balanceMicro = ledger.reduce((sum, e) => sum + e.amountMicro, 0);
+}
+
+const PACKAGES = [
+  { id: "credits-500", credits: 500, priceCents: 4500, currency: "USD" },
+  { id: "credits-1000", credits: 1000, priceCents: 8000, currency: "USD" },
+  { id: "credits-2000", credits: 2000, priceCents: 15000, currency: "USD" },
+];
+const purchases = new Map<string, { package: (typeof PACKAGES)[number]; status: "pending" | "paid" | "failed" }>();
+
+function purchase(pkg: string) {
+  const found = PACKAGES.find((p) => p.id === pkg) ?? PACKAGES[0];
+  const id = Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32);
+  purchases.set(id, { package: found, status: "pending" });
+  return { id, status: "pending", package: found, checkoutUrl: null };
+}
+
+function credit(micro: number) {
+  balanceMicro += micro;
+  ledger.unshift({ at: Date.now(), kind: "purchase", amountMicro: micro, copy: null });
 }
 
 async function runSync(emit: (event: string, payload: unknown) => void, profileId: string) {
@@ -53,7 +82,7 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       return PREVIEW_KEY;
     case "collective_credit_key_use":
       status.creditKey = String(args?.key).trim().toUpperCase();
-      if (ledger.length === 0) seedLedger();
+      if (ledger.length === 0) seedLedger(profileId());
       return status.creditKey;
     case "collective_credits": {
       if (!status.creditKey) return null;
@@ -62,11 +91,23 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       return { balance: balance(), ledger: { items, nextOffset: offset + 10 < ledger.length ? offset + 10 : null, total: ledger.length, pageSize: 10 } };
     }
     case "collective_top_up":
-    case "collective_open_top_up": {
-      const add = Number(args?.credits ?? 0) * MICRO;
-      balanceMicro += add;
-      ledger.unshift({ at: Date.now(), kind: "purchase", amountMicro: add });
+    case "collective_open_top_up":
+      credit(Number(args?.credits ?? 0) * MICRO);
       return balance();
+    case "collective_packages":
+      return { packages: PACKAGES, checkout: "simulated", customAmounts: true };
+    case "collective_purchase":
+    case "collective_open_purchase":
+      return purchase(String(args?.package));
+    case "collective_purchase_status":
+    case "collective_simulate_payment": {
+      const found = purchases.get(String(args?.id));
+      if (!found) return NOT_COLLECTIVE;
+      if (cmd === "collective_simulate_payment" && found.status === "pending") {
+        found.status = args?.approve ? "paid" : "failed";
+        if (found.status === "paid") credit(found.package.credits * MICRO);
+      }
+      return { id: args?.id, status: found.status, package: found.package, checkoutUrl: null };
     }
     case "collective_start":
       status.started = true;

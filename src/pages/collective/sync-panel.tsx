@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Check, CloudUpload, Loader2, RefreshCw, Square, Trash2 } from "lucide-react";
+import { Check, CloudUpload, Coins, Loader2, Plus, RefreshCw, Square, Trash2 } from "lucide-react";
 
 import { api, type CollectiveNote } from "@/lib/api";
 import { t } from "@/i18n";
-import { formatBytes, formatCredits, formatDateTime } from "@/lib/format";
+import { formatBytes, formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { Alert } from "@/components/ui/alert";
@@ -12,13 +12,14 @@ import { Progress } from "@/components/ui/progress";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Section } from "@/components/ui/section";
 import { BalanceFigures } from "./credits-panel";
+import { CreditChip, Emphasis } from "./credit-chip";
 import { KeyForm } from "./key-form";
 import { RemoveCopyDialog } from "./remove-copy-dialog";
 import { reservationMicro, type CollectiveState } from "./use-collective";
 
 const NOTE_TONE: Record<CollectiveNote, "warning" | "destructive"> = { remoteDeleted: "warning", removed: "destructive", balanceOut: "warning", reservationShort: "warning" };
 
-function Step({ index, title, done, active, summary, children }: { index: number; title: string; done: boolean; active: boolean; summary?: string; children?: ReactNode }) {
+function Step({ index, title, done, active, summary, children }: { index: number; title: string; done: boolean; active: boolean; summary?: ReactNode; children?: ReactNode }) {
   return (
     <li className="relative flex gap-4 pb-6 last:pb-0">
       <span className="absolute top-9 bottom-0 left-[15px] w-px bg-border/70 [li:last-child>&]:hidden" aria-hidden="true" />
@@ -32,14 +33,28 @@ function Step({ index, title, done, active, summary, children }: { index: number
       </span>
       <div className="min-w-0 flex-1 pt-1">
         <p className={cn("text-[14px] font-medium", active || done ? "text-foreground" : "text-muted-foreground")}>{title}</p>
-        {summary && <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground tabular-nums">{summary}</p>}
+        {summary && <p className="mt-1 text-[12.5px] leading-5 text-muted-foreground tabular-nums">{summary}</p>}
         {active && children && <div className="mt-3">{children}</div>}
       </div>
     </li>
   );
 }
 
-function Setup({ state, onTopUp }: { state: CollectiveState; onTopUp: () => void }) {
+function Shortfall({ missing, onBuy }: { missing: number; onBuy: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-violet/[0.06] px-4 py-3 ring-1 ring-inset ring-brand-violet/25">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-pink/12 text-brand-pink ring-1 ring-inset ring-brand-pink/30">
+        <Coins className="size-4" />
+      </span>
+      <p className="min-w-0 flex-1 text-[13px] leading-5 text-foreground">{t.collective.setup.short(<CreditChip key="missing" micro={missing} tone="need" />)}</p>
+      <Button onClick={onBuy} className="shrink-0">
+        <Plus /> {t.collective.credit.topUp}
+      </Button>
+    </div>
+  );
+}
+
+function Setup({ state, onBuy }: { state: CollectiveState; onBuy: () => void }) {
   const S = t.collective.setup;
   const { status, credits, prices, refresh } = state;
   const [size, setSize] = useState<number | null>(null);
@@ -59,12 +74,14 @@ function Setup({ state, onTopUp }: { state: CollectiveState; onTopUp: () => void
 
   const hasKey = Boolean(status?.creditKey);
   const available = credits?.balance.availableMicro ?? 0;
+  const funded = hasKey && credits !== null && available > 0;
   const needed = prices && size !== null ? reservationMicro(prices, size) : null;
-  const enough = hasKey && credits !== null && needed !== null && available > 0 && available >= needed;
+  const missing = needed !== null ? Math.max(needed - available, 0) : null;
 
   async function start(e: FormEvent) {
     e.preventDefault();
-    if (!password || !enough) return;
+    if (!password) return document.getElementById("collective-start-password")?.focus();
+    if (!funded || missing === null || missing > 0) return;
     if (await action.run(() => api.collectiveStart(password))) {
       setPassword("");
       void refresh();
@@ -74,35 +91,36 @@ function Setup({ state, onTopUp }: { state: CollectiveState; onTopUp: () => void
   return (
     <Section title={S.title} description={S.description}>
       <ol className="mt-1">
-        <Step index={1} title={S.steps.key.title} done={enough} active={!enough} summary={enough ? S.steps.key.done(t.collective.credits(formatCredits(available))) : undefined}>
+        <Step index={1} title={S.steps.key.title} done={funded} active={!funded} summary={funded ? [S.steps.key.done, " ", <CreditChip key="available" micro={available} />] : undefined}>
           {!hasKey ? (
-            <KeyForm onDone={() => void refresh()} />
+            <KeyForm
+              onDone={(created) => {
+                void refresh();
+                if (created) onBuy();
+              }}
+            />
           ) : (
             <div className="space-y-3">
               {credits && <BalanceFigures balance={credits.balance} />}
-              {needed !== null && size !== null && <p className="text-[12.5px] leading-5 text-muted-foreground">{S.reservation(formatCredits(needed), formatBytes(size))}</p>}
-              {needed !== null && credits && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--warning-soft)] px-3.5 py-2.5 ring-1 ring-inset ring-warning/25">
-                  <p className="text-[12.5px] leading-5 text-foreground">{S.short(formatCredits(Math.max(needed - available, 1)))}</p>
-                  <Button size="sm" onClick={onTopUp}>
-                    {t.collective.credit.topUp}
-                  </Button>
-                </div>
-              )}
+              <Shortfall missing={Math.max(needed ?? 0, 1)} onBuy={onBuy} />
             </div>
           )}
         </Step>
-        <Step index={2} title={S.steps.sync.title} done={false} active={enough}>
-          <form onSubmit={start} className="space-y-2">
+        <Step index={2} title={S.steps.sync.title} done={false} active={funded}>
+          <form onSubmit={start} className="space-y-3">
             <p className="text-[12.5px] leading-5 text-muted-foreground">{S.steps.sync.body}</p>
-            <label htmlFor="collective-start-password" className="block pt-1 text-[12.5px] font-medium text-muted-foreground">
-              {S.password}
-            </label>
-            <div className="flex max-w-xl gap-2 max-sm:flex-col [&>*:first-child]:flex-1">
-              <PasswordInput id="collective-start-password" value={password} onChange={(e) => setPassword(e.target.value)} invalid={action.error !== null} disabled={action.busy} autoComplete="current-password" />
-              <Button type="submit" disabled={!password || action.busy} className="shrink-0">
-                {action.busy ? <Loader2 className="animate-spin" /> : <CloudUpload />} {S.start}
-              </Button>
+            {needed !== null && size !== null && <p className="text-[13px] leading-6 text-muted-foreground">{S.reservation(<CreditChip key="needed" micro={needed} />, <Emphasis key="size">{formatBytes(size)}</Emphasis>)}</p>}
+            {missing !== null && missing > 0 && <Shortfall missing={missing} onBuy={onBuy} />}
+            <div className="space-y-1.5">
+              <label htmlFor="collective-start-password" className="block text-[12.5px] font-medium text-muted-foreground">
+                {S.password}
+              </label>
+              <div className="flex max-w-xl gap-2 max-sm:flex-col [&>*:first-child]:flex-1">
+                <PasswordInput id="collective-start-password" value={password} onChange={(e) => setPassword(e.target.value)} invalid={action.error !== null} disabled={action.busy} autoComplete="current-password" />
+                <Button type="submit" disabled={action.busy || missing === null || missing > 0} className="h-10 shrink-0 px-5">
+                  {action.busy ? <Loader2 className="animate-spin" /> : <CloudUpload />} {S.start}
+                </Button>
+              </div>
             </div>
             {action.error && (
               <p role="alert" className="text-[12.5px] leading-5 text-destructive">
@@ -183,7 +201,7 @@ function Running({ state }: { state: CollectiveState }) {
   );
 }
 
-export function SyncPanel({ profileId, state, onTopUp }: { profileId: string; state: CollectiveState; onTopUp: () => void }) {
+export function SyncPanel({ profileId, state, onBuy }: { profileId: string; state: CollectiveState; onBuy: () => void }) {
   const Y = t.collective.sync;
   const { status, refresh } = state;
   const [removing, setRemoving] = useState(false);
@@ -203,7 +221,7 @@ export function SyncPanel({ profileId, state, onTopUp }: { profileId: string; st
       {status.passwordWaiting && <Alert tone="info">{Y.passwordWaiting}</Alert>}
       {status.lastError && <Alert tone="destructive">{status.lastError}</Alert>}
 
-      {status.configured && (status.started ? <Running state={state} /> : <Setup state={state} onTopUp={onTopUp} />)}
+      {status.configured && (status.started ? <Running state={state} /> : status.note !== "removed" && <Setup state={state} onBuy={onBuy} />)}
 
       {status.started && (
         <Section title={Y.danger.title} description={Y.danger.description} className="border-t-destructive/50">

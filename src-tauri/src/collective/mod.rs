@@ -111,10 +111,55 @@ impl From<collective_protocol::api::Prices> for PricesView {
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
+pub struct PackageView {
+    pub id: String,
+    pub credits: i64,
+    pub price_cents: i64,
+    pub currency: String,
+}
+
+impl From<collective_protocol::api::Package> for PackageView {
+    fn from(p: collective_protocol::api::Package) -> Self {
+        Self { id: p.id, credits: p.credits, price_cents: p.price_cents, currency: p.currency }
+    }
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PackagesView {
+    pub packages: Vec<PackageView>,
+    pub checkout: collective_protocol::api::Checkout,
+    pub custom_amounts: bool,
+}
+
+impl From<collective_protocol::api::Packages> for PackagesView {
+    fn from(p: collective_protocol::api::Packages) -> Self {
+        Self { packages: p.packages.into_iter().map(Into::into).collect(), checkout: p.checkout, custom_amounts: p.custom_amounts }
+    }
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PurchaseView {
+    pub id: String,
+    pub status: collective_protocol::api::PurchaseStatus,
+    pub package: PackageView,
+    pub checkout_url: Option<String>,
+}
+
+impl From<collective_protocol::api::Purchase> for PurchaseView {
+    fn from(p: collective_protocol::api::Purchase) -> Self {
+        Self { id: p.id, status: p.status, package: p.package.into(), checkout_url: p.checkout_url }
+    }
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct LedgerItem {
     pub at: i64,
     pub kind: collective_protocol::api::LedgerKind,
     pub amount_micro: i64,
+    pub copy: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -128,7 +173,7 @@ pub struct LedgerView {
 
 impl From<collective_protocol::api::LedgerPage> for LedgerView {
     fn from(page: collective_protocol::api::LedgerPage) -> Self {
-        Self { items: page.items.into_iter().map(|e| LedgerItem { at: e.at, kind: e.kind, amount_micro: e.amount_micro }).collect(), next_offset: page.next_offset, total: page.total, page_size: page.page_size }
+        Self { items: page.items.into_iter().map(|e| LedgerItem { at: e.at, kind: e.kind, amount_micro: e.amount_micro, copy: e.copy }).collect(), next_offset: page.next_offset, total: page.total, page_size: page.page_size }
     }
 }
 

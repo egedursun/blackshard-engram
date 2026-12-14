@@ -27,6 +27,27 @@ export interface CollectiveLedgerItem {
   at: number;
   kind: CollectiveLedgerKind;
   amountMicro: number;
+  copy: string | null;
+}
+
+export interface CollectivePackage {
+  id: string;
+  credits: number;
+  priceCents: number;
+  currency: string;
+}
+
+export interface CollectivePackages {
+  packages: CollectivePackage[];
+  checkout: "simulated" | "hosted" | "unavailable" | "unknown";
+  customAmounts: boolean;
+}
+
+export interface CollectivePurchase {
+  id: string;
+  status: "pending" | "paid" | "failed" | "unknown";
+  package: CollectivePackage;
+  checkoutUrl: string | null;
 }
 
 export interface CollectiveCredits {
@@ -79,6 +100,11 @@ export const collectiveApi = {
   collectiveOpenClose: (id: string) => call<void>("collective_open_close", { id }),
   collectiveOpenDescendants: (id: string) => call<number>("collective_open_descendants", { id }),
   collectiveOpenDelete: (id: string) => call<number>("collective_open_delete", { id }),
+  collectivePackages: () => call<CollectivePackages>("collective_packages"),
+  collectivePurchase: (pkg: string, waiveWithdrawal: boolean) => call<CollectivePurchase>("collective_purchase", { package: pkg, waiveWithdrawal }),
+  collectiveOpenPurchase: (id: string, pkg: string, waiveWithdrawal: boolean) => call<CollectivePurchase>("collective_open_purchase", { id, package: pkg, waiveWithdrawal }),
+  collectivePurchaseStatus: (id: string) => call<CollectivePurchase>("collective_purchase_status", { id }),
+  collectiveSimulatePayment: (id: string, approve: boolean) => call<CollectivePurchase>("collective_simulate_payment", { id, approve }),
   collectivePrices: () => call<CollectivePrices>("collective_prices"),
   collectiveOpenTopUp: (id: string, credits: number) => call<CollectiveBalance>("collective_open_top_up", { id, credits }),
   collectiveOpenDownload: (id: string) => call<Profile>("collective_open_download", { id }),

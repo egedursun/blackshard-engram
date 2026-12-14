@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, CloudDownload, Coins, Loader2, LockKeyhole, Trash2 } from "lucide-react";
+import { AlertTriangle, CloudDownload, Coins, Loader2, LockKeyhole, Plus, Trash2 } from "lucide-react";
 
 import { api, toBackendError, type CollectiveCard, type CollectivePrices, type Profile } from "@/lib/api";
 import { formatBytes, formatCredits, formatDateTime } from "@/lib/format";
@@ -10,7 +10,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Progress } from "@/components/ui/progress";
-import { TopUpDialog } from "@/pages/collective/credits-panel";
+import { BuyCreditsDialog } from "@/pages/collective/buy-credits-dialog";
+import { CreditChip } from "@/pages/collective/credit-chip";
 import { RemoveCopyDialog } from "@/pages/collective/remove-copy-dialog";
 
 import { EngramDialogHeader, FieldMessage } from "./engram-shared";
@@ -37,7 +38,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
   const [error, setError] = useState<string | null>(null);
   const [prices, setPrices] = useState<CollectivePrices | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [toppingUp, setToppingUp] = useState(false);
+  const [buying, setBuying] = useState(false);
   const [removing, setRemoving] = useState(false);
   const running = busy || step.kind === "running";
   const openedId = step.kind === "form" ? null : step.card.id;
@@ -107,6 +108,15 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
     }
   }
 
+  async function refreshCard(target: string) {
+    try {
+      const card = await api.collectiveOpen(target, password);
+      setStep((current) => (current.kind === "card" ? { kind: "card", card } : current));
+    } catch (err) {
+      setError(toBackendError(err).message);
+    }
+  }
+
   const cost = (card: CollectiveCard) => (prices ? Math.ceil((card.bytes / GB) * prices.trafficMicroPerGb) : null);
   const short = (card: CollectiveCard) => {
     const needed = cost(card);
@@ -163,14 +173,35 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
                 <div className="rounded-xl bg-background/50 px-5 py-4 ring-1 ring-inset ring-border/70">
                   <p className="font-mono text-[12px] break-all text-muted-foreground">{step.card.id}</p>
                   {!step.card.deleted && (
-                    <dl className="mt-3.5 grid grid-cols-3 gap-4 border-t border-border/60 pt-3.5">
+                    <dl className="mt-3.5 grid grid-cols-2 gap-4 border-t border-border/60 pt-3.5">
                       <Fact label={O.lastSync} value={step.card.lastSyncAt ? formatDateTime(step.card.lastSyncAt) : "—"} />
                       <Fact label={O.size} value={formatBytes(step.card.bytes)} />
-                      <Fact label={O.balance} value={step.card.balance ? t.collective.credits(formatCredits(step.card.balance.availableMicro)) : "—"} />
                     </dl>
                   )}
-                  {!step.card.deleted && cost(step.card) !== null && <p className={cn("mt-3 border-t border-border/60 pt-3 text-[12px] leading-5", short(step.card) ? "text-warning" : "text-muted-foreground")}>{short(step.card) ? O.short(formatCredits(cost(step.card) ?? 0)) : O.cost(formatCredits(cost(step.card) ?? 0))}</p>}
                 </div>
+                {!step.card.deleted && cost(step.card) !== null && (
+                  <div className={cn("space-y-3 rounded-xl px-5 py-4 ring-1 ring-inset", short(step.card) ? "bg-brand-pink/[0.05] ring-brand-pink/30" : "bg-brand-violet/[0.06] ring-brand-violet/25")}>
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <p className="text-[13.5px] font-medium text-foreground">{O.cost}</p>
+                        <p className="text-[11.5px] leading-4 text-muted-foreground">{O.costHint}</p>
+                      </div>
+                      <CreditChip micro={cost(step.card) ?? 0} size="lg" tone={short(step.card) ? "need" : "brand"} />
+                    </div>
+                    <div className="flex items-center justify-between gap-4 border-t border-border/50 pt-3">
+                      <p className="text-[13px] text-muted-foreground">{O.balance}</p>
+                      <CreditChip micro={step.card.balance?.availableMicro ?? 0} size="lg" tone="plain" />
+                    </div>
+                    {short(step.card) && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-3">
+                        <p className="text-[12.5px] leading-5 text-foreground">{O.missing(<CreditChip key="missing" micro={(cost(step.card) ?? 0) - (step.card.balance?.availableMicro ?? 0)} tone="need" />)}</p>
+                        <Button onClick={() => setBuying(true)} className="shrink-0">
+                          <Plus /> {t.collective.credit.topUp}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {error && (
                   <p role="alert" className="text-[12.5px] leading-5 text-destructive">
                     {error}
@@ -183,11 +214,13 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
                   <div className="flex flex-wrap gap-2">
                     {!step.card.deleted && (
                       <>
-                        <Button variant="outline" onClick={() => setToppingUp(true)}>
-                          <Coins /> {t.collective.credit.topUp}
-                        </Button>
-                        <Button onClick={() => void download(step.card)} disabled={short(step.card)}>
-                          <CloudDownload /> {O.download}
+                        {!short(step.card) && (
+                          <Button variant="outline" onClick={() => setBuying(true)}>
+                            <Coins /> {t.collective.credit.topUp}
+                          </Button>
+                        )}
+                        <Button onClick={() => void download(step.card)} disabled={short(step.card) || cost(step.card) === null}>
+                          <CloudDownload /> {O.downloadFor(t.collective.credits(formatCredits(cost(step.card) ?? 0)))}
                         </Button>
                       </>
                     )}
@@ -227,13 +260,11 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
 
       {step.kind === "card" && (
         <>
-          <TopUpDialog
-            open={toppingUp}
-            onClose={() => setToppingUp(false)}
-            onAdd={async (n) => {
-              const balance = await api.collectiveOpenTopUp(step.card.id, n);
-              setStep({ kind: "card", card: { ...step.card, balance } });
-            }}
+          <BuyCreditsDialog
+            open={buying}
+            target={{ start: (pkg, waive) => api.collectiveOpenPurchase(step.card.id, pkg, waive), custom: (n) => api.collectiveOpenTopUp(step.card.id, n) }}
+            onClose={() => setBuying(false)}
+            onPaid={() => void refreshCard(step.card.id)}
           />
           <RemoveCopyDialog
             profileId={step.card.id}

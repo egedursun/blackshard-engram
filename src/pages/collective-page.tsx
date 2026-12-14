@@ -8,13 +8,16 @@ import { prefs } from "@/lib/utils";
 import { Page } from "@/components/layout/page";
 import { ErrorNote } from "@/components/chat/shared";
 import { TabTile, useTabKeys } from "@/components/ui/tab-tile";
-import { CreditsPanel, TopUpDialog } from "./collective/credits-panel";
+import { BuyCreditsDialog } from "./collective/buy-credits-dialog";
+import { CreditsPanel } from "./collective/credits-panel";
 import { SyncPanel } from "./collective/sync-panel";
 import { daysLeft, useCollective } from "./collective/use-collective";
 
 type Tab = "sync" | "credits";
 const TABS: Tab[] = ["sync", "credits"];
 const STORE = "blackshard.collective.tab";
+
+const BUY_TARGET = { start: api.collectivePurchase, custom: api.collectiveTopUp };
 
 const keepTogether = (text: string) => text.replace(/ /g, " ");
 
@@ -26,7 +29,7 @@ export function CollectivePage({ profileId }: { profileId: string }) {
     const saved = prefs.get(STORE);
     return TABS.includes(saved as Tab) ? (saved as Tab) : "sync";
   });
-  const [toppingUp, setToppingUp] = useState(false);
+  const [buying, setBuying] = useState(false);
 
   const select = (next: Tab) => {
     setTab(next);
@@ -49,16 +52,9 @@ export function CollectivePage({ profileId }: { profileId: string }) {
       </div>
       <div role="tabpanel" id={`collective-panel-${tab}`} aria-labelledby={`collective-tab-${tab}`} className="mt-5">
         <p className="mb-3 text-[13px] leading-5 text-muted-foreground">{tab === "sync" ? L.hints.sync : L.hints.credits}</p>
-        {tab === "sync" ? <SyncPanel profileId={profileId} state={state} onTopUp={() => setToppingUp(true)} /> : <CreditsPanel state={state} onTopUp={() => setToppingUp(true)} />}
+        {tab === "sync" ? <SyncPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} /> : <CreditsPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} />}
       </div>
-      <TopUpDialog
-        open={toppingUp}
-        onClose={() => setToppingUp(false)}
-        onAdd={async (n) => {
-          await api.collectiveTopUp(n);
-          await refresh();
-        }}
-      />
+      <BuyCreditsDialog open={buying} target={BUY_TARGET} onClose={() => setBuying(false)} onPaid={() => void refresh()} />
     </Page>
   );
 }

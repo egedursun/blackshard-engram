@@ -3,7 +3,7 @@ use tauri::{AppHandle, Emitter, State};
 use zeroize::Zeroizing;
 
 use super::common::now_ms;
-use crate::collective::{self, open, setup, BalanceView, LedgerView, Note, PricesView};
+use crate::collective::{self, open, setup, BalanceView, LedgerView, Note, PackagesView, PricesView, PurchaseView};
 use crate::error::{AppError, AppResult};
 use crate::profiles::Profile;
 use crate::state::AppState;
@@ -154,6 +154,32 @@ pub async fn collective_leave_sync(app: AppHandle, state: State<'_, AppState>, a
 #[tauri::command]
 pub async fn collective_running(profiles: Vec<String>) -> Vec<String> {
     profiles.into_iter().filter(|p| collective::running(p)).collect()
+}
+
+#[tauri::command]
+pub async fn collective_packages() -> AppResult<PackagesView> {
+    Ok(setup::packages().await?.into())
+}
+
+#[tauri::command]
+pub async fn collective_purchase(state: State<'_, AppState>, package: String, waive_withdrawal: bool) -> AppResult<PurchaseView> {
+    let data = state.active_data()?;
+    Ok(setup::purchase(&state, &data.vault, &package, waive_withdrawal).await?.into())
+}
+
+#[tauri::command]
+pub async fn collective_open_purchase(id: String, package: String, waive_withdrawal: bool) -> AppResult<PurchaseView> {
+    Ok(open::purchase(&id, &package, waive_withdrawal).await?.into())
+}
+
+#[tauri::command]
+pub async fn collective_purchase_status(id: String) -> AppResult<PurchaseView> {
+    Ok(setup::purchase_status(&id).await?.into())
+}
+
+#[tauri::command]
+pub async fn collective_simulate_payment(id: String, approve: bool) -> AppResult<PurchaseView> {
+    Ok(setup::simulate_payment(&id, approve).await?.into())
 }
 
 #[tauri::command]

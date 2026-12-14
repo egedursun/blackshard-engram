@@ -98,6 +98,12 @@ pub async fn top_up(id: &str, credits: i64) -> AppResult<super::BalanceView> {
     Ok(balance.into())
 }
 
+pub async fn purchase(id: &str, package: &str, waive_withdrawal: bool) -> AppResult<collective_protocol::api::Purchase> {
+    let token = with_session(id, |s| Ok(s.token.clone()))?;
+    let body = collective_protocol::api::PurchaseStart { package: package.into(), waive_withdrawal };
+    Ok(Client::new()?.with_token_json(Method::POST, &paths::copy_purchases(id), &token, &body).await?)
+}
+
 pub async fn delete(state: &AppState, id: &str) -> AppResult<u64> {
     let token = with_session(id, |s| Ok(s.token.clone()))?;
     let bytes = Client::new()?.with_token(Method::DELETE, &paths::copy(id), &token).await?;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CloudUpload, Loader2 } from "lucide-react";
+import { CloudUpload, Loader2, Lock, Power } from "lucide-react";
 
 import { api, type CollectiveSyncProgress } from "@/lib/api";
 import { finishLeave, leaveAfterSync, useLeaveRequest } from "@/lib/leave";
@@ -107,8 +107,8 @@ export function LeaveSyncDialog() {
             </p>
           )}
           <div className="mt-5 flex justify-end">
-            <Button variant="outline" disabled={leaving} onClick={() => leaveNow.current()}>
-              {leaving && <Loader2 className="animate-spin" />} {L.skip}
+            <Button variant="outline" disabled={leaving} onClick={() => leaveNow.current()} className="text-warning ring-warning/40 hover:bg-warning/10 hover:text-warning">
+              {leaving ? <Loader2 className="animate-spin" /> : request.kind === "lock" ? <Lock /> : <Power />} {L.skip}
             </Button>
           </div>
         </div>

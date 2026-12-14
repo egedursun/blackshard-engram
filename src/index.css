@@ -326,76 +326,96 @@
   50% { opacity: 0.32; transform: scale(1.01); }
 }
 
+.shard-glow-base,
 .shard-glow-lit,
-.shard-glint {
+.shard-aura-wrap,
+.shard-glint-wrap {
+  transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.shard-glow-lit,
+.shard-aura-wrap,
+.shard-glint-wrap {
   opacity: 0;
 }
 
-.shard-glow-base,
-.shard-glow-lit {
-  transition: opacity 0.35s ease;
+.shard-aura {
+  filter: blur(5px);
+  animation: shard-breathe 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation-play-state: paused;
 }
 
 .shard-glint {
-  transform: scale(0);
+  opacity: 0;
+  transform: scale(0.3);
   filter: drop-shadow(0 0 3px #ffffff) drop-shadow(0 0 6px var(--brand-cyan));
+  animation: shard-glint 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation-play-state: paused;
 }
 
 .group:hover .shard-glow-lit,
-.group:focus-visible .shard-glow-lit {
+.group:focus-visible .shard-glow-lit,
+.shard-lit .shard-glow-lit,
+.group:hover .shard-glint-wrap,
+.group:focus-visible .shard-glint-wrap {
   opacity: 1;
 }
 
+.group:hover .shard-aura-wrap,
+.group:focus-visible .shard-aura-wrap,
+.shard-lit .shard-aura-wrap {
+  opacity: 0.85;
+}
+
 .group:hover .shard-glow-base,
-.group:focus-visible .shard-glow-base {
+.group:focus-visible .shard-glow-base,
+.shard-lit .shard-glow-base {
   opacity: 0;
 }
 
-.group:hover .shard-glow,
-.group:focus-visible .shard-glow {
-  animation: shard-pulse 2.6s ease-in-out infinite;
-}
-
+.group:hover .shard-aura,
+.group:focus-visible .shard-aura,
+.shard-lit .shard-aura,
 .group:hover .shard-glint,
 .group:focus-visible .shard-glint {
-  animation: shard-glint 2.6s ease-out infinite;
+  animation-play-state: running;
 }
 
-@keyframes shard-pulse {
+@keyframes shard-breathe {
   0%,
   100% {
-    filter: drop-shadow(0 0 3px color-mix(in oklab, var(--brand-violet) 85%, transparent)) drop-shadow(0 0 9px color-mix(in oklab, var(--brand-violet) 40%, transparent));
+    opacity: 0.45;
+    transform: scale(0.96);
   }
   50% {
-    filter: drop-shadow(0 0 4px color-mix(in oklab, var(--brand-cyan) 85%, transparent)) drop-shadow(0 0 12px color-mix(in oklab, var(--brand-pink) 45%, transparent));
+    opacity: 1;
+    transform: scale(1.1);
   }
 }
 
 @keyframes shard-glint {
   0%,
-  42% {
+  30% {
     opacity: 0;
-    transform: scale(0) rotate(0deg);
+    transform: scale(0.3) rotate(0deg);
   }
-  52% {
+  55% {
     opacity: 1;
     transform: scale(1) rotate(45deg);
   }
-  68%,
+  80%,
   100% {
     opacity: 0;
-    transform: scale(0) rotate(90deg);
+    transform: scale(0.3) rotate(90deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .group:hover .shard-glow,
-  .group:focus-visible .shard-glow {
+  .shard-aura,
+  .shard-glint {
     animation: none;
-    filter: drop-shadow(0 0 3px color-mix(in oklab, var(--brand-violet) 85%, transparent)) drop-shadow(0 0 10px color-mix(in oklab, var(--brand-cyan) 40%, transparent));
   }
-  .group:hover .shard-glint,
-  .group:focus-visible .shard-glint {
-    animation: none;
+  .shard-glint-wrap {
+    display: none;
   }
 }

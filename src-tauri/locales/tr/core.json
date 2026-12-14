@@ -1138,7 +1138,10 @@
       "clock": "Bilgisayarının saati yanlış görünüyor; saati düzeltip yeniden dene.",
       "token_expired": "Oturumun süresi doldu; kopyayı yeniden aç.",
       "not_permitted": "Bu işleme izin verilmiyor.",
-      "unexpected": "Collective beklenmeyen bir cevap verdi."
+      "unexpected": "Collective beklenmeyen bir cevap verdi.",
+      "payments_unavailable": "Kredi satın alma şu an kullanılamıyor.",
+      "unknown_package": "Bu paket artık satılmıyor; listeyi yenile.",
+      "withdrawal_not_waived": "Satın almak için cayma hakkından vazgeçtiğini onaylamalısın."
     }
   }
 }
