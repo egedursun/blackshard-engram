@@ -241,7 +241,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
       <Section
         title={C.keyTitle}
         actions={
-          <Button variant="outline" size="sm" onClick={() => setChanging(true)}>
+          <Button variant="tinted" size="sm" onClick={() => setChanging(true)}>
             <ArrowLeftRight /> {C.change}
           </Button>
         }
@@ -265,7 +265,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
                   <p className="text-[12px] leading-5 text-muted-foreground">{t.collective.recovery.rowBody}</p>
                 </div>
               </div>
-              <Button variant="outline" size="sm" onClick={() => setRecovering(true)}>
+              <Button variant="tinted" size="sm" onClick={() => setRecovering(true)}>
                 <LifeBuoy /> {t.collective.recovery.open}
               </Button>
             </div>

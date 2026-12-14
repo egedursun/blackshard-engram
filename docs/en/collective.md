@@ -62,7 +62,7 @@ Credits are loaded onto a credit key, never an account. Profiles that enter the 
 
 The Credits tab has **Lost or leaked key**. The recovery email and a code list the keys with that address and their balances, each with:
 
-- **Enter in this profile**: enters that key here.
+- **Link the existing key to this profile**: this profile pays from that key from now on; the key itself doesn't change.
 - **Renew**: makes a new key and moves everything to it: balance, reservations, pending purchases, the recovery email and the billing of copies. The old key is refused from then on. Profiles still using it stop syncing until the new key is entered; their copies aren't deleted, because they are billed to the new key.
 
 The recovery email is changed in the Credits tab with a code sent to the current address. Adding credits to a key gives no recovery rights over it. Code attempts are throttled like passwords.

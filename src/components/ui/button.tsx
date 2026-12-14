@@ -15,6 +15,8 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground ring-1 ring-inset ring-border hover:bg-accent active:scale-[0.98]",
         outline:
           "bg-transparent text-foreground ring-1 ring-inset ring-border hover:bg-accent/60",
+        tinted:
+          "bg-brand-violet/[0.12] text-[color-mix(in_oklab,var(--brand-violet),white_40%)] ring-1 ring-inset ring-brand-violet/35 hover:bg-brand-violet/[0.2] active:scale-[0.98]",
         ghost: "text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground",
         destructive:
           "bg-destructive/12 text-destructive ring-1 ring-inset ring-destructive/30 hover:bg-destructive/20",

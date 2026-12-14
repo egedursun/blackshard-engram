@@ -62,7 +62,7 @@ Krediler bir hesaba değil, her zaman bir kredi anahtarına yüklenir. Aynı ana
 
 Krediler sekmesinde **Anahtar kaybı ya da sızıntısı** bölümü vardır. Kurtarma e-postası ve kodla, o adrese bağlı anahtarlar bakiyeleriyle listelenir. Her birinin yanında iki düğme bulunur:
 
-- **Bu profile gir**: Anahtarı bu profile girer.
+- **Mevcut anahtarı bu profile bağla**: Bu profil bundan sonra o anahtardan öder; anahtar değişmez.
 - **Yenile**: Yeni bir anahtar üretir ve her şeyi ona taşır: bakiye, rezervasyonlar, bekleyen satın almalar, kurtarma e-postası ve kopyaların faturası. Eski anahtar bundan sonra reddedilir. Onu kullanmaya devam eden profiller yeni anahtar girilene kadar sync yapmaz; kopyaları silinmez, çünkü artık yeni anahtarda fatura edilirler.
 
 Kurtarma e-postası Krediler sekmesinde, şu anki adrese giden kodla değiştirilir. Bir anahtara kredi yüklemek, üzerinde kurtarma yetkisi vermez. Kod denemeleri şifreler gibi kısıtlanır.

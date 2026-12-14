@@ -155,7 +155,7 @@ export function RecoveryEmailRow() {
           <p className="font-mono text-[13.5px] text-foreground">{current ?? "—"}</p>
         </div>
       </div>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)} disabled={!current}>
+      <Button variant="tinted" size="sm" onClick={() => setOpen(true)} disabled={!current}>
         <AtSign /> {E.change}
       </Button>
       <Dialog open={open} onOpenChange={(next) => !next && setOpen(false)}>
