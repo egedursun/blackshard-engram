@@ -8,12 +8,13 @@ import { Toggle } from "@/components/chat/toggle";
 import { SpecterArt } from "./specter-art";
 import { specterName } from "./use-specters";
 
-export function specterState(specter: Specter, book: SpecterBook): "on" | "off" | "paused" | "noCard" {
+export function specterState(specter: Specter, book: SpecterBook, writing = false): "on" | "off" | "paused" | "noCard" | "writing" {
   if (specter.on) return book.paused ? "paused" : "on";
+  if (writing && !specter.card) return "writing";
   return specter.card ? "off" : "noCard";
 }
 
-const DOT = { on: "bg-success shadow-[0_0_10px] shadow-success/70", paused: "bg-warning", off: "bg-muted-foreground/50", noCard: "bg-muted-foreground/30" };
+const DOT = { on: "bg-success shadow-[0_0_10px] shadow-success/70", paused: "bg-warning", off: "bg-muted-foreground/50", noCard: "bg-muted-foreground/30", writing: "bg-brand-cyan animate-pulse motion-reduce:animate-none" };
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -24,10 +25,10 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function SpecterCard({ specter, book, busy, turning, size = "lg", onToggle, onOpen }: { specter: Specter; book: SpecterBook; busy: boolean; turning: boolean; size?: "lg" | "sm"; onToggle: (on: boolean) => void; onOpen: () => void }) {
+export function SpecterCard({ specter, book, busy, turning, writing = false, size = "lg", onToggle, onOpen }: { specter: Specter; book: SpecterBook; busy: boolean; turning: boolean; writing?: boolean; size?: "lg" | "sm"; onToggle: (on: boolean) => void; onOpen: () => void }) {
   const L = t.collective.specters;
   const name = specterName(specter);
-  const state = specterState(specter, book);
+  const state = specterState(specter, book, writing);
   const lit = state === "on";
   const total = book.specters.find((s) => s.kind === "legacy")?.fields.length ?? specter.fields.length;
 

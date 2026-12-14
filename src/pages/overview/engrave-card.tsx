@@ -1,5 +1,7 @@
-import { AlertTriangle, ArrowRight, BadgeCheck, Gem, PauseCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, ArrowRight, BadgeCheck, Gem, Ghost, PauseCircle } from "lucide-react";
 
+import { api } from "@/lib/api";
 import { t } from "@/i18n";
 import { formatDateTime, formatInteger, formatPercent } from "@/lib/format";
 import { engravePercent, useEngrave } from "@/lib/use-engrave";
@@ -27,6 +29,18 @@ export function EngraveOverviewCard({ onOpen }: { onOpen: () => void }) {
   const description = !status ? "" : phase === "running" ? L.running : phase === "paused" ? L.paused : phase === "done" ? (stale ? (status.taggingReady ? L.stale : L.staleNeedsModel) : L.done) : status.taggingReady ? L.idle : L.idleNeedsModel;
   const percent = status ? engravePercent(status) : 0;
   const card = status?.card ?? null;
+  const [specterCount, setSpecterCount] = useState<number | null>(null);
+  const missing = status?.missingCards.length ?? 0;
+  useEffect(() => {
+    let cancelled = false;
+    api.spectersGet().then(
+      (book) => !cancelled && setSpecterCount(book.specters.filter((s) => s.kind !== "legacy").length),
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [missing]);
 
   return (
     <Section
@@ -67,6 +81,12 @@ export function EngraveOverviewCard({ onOpen }: { onOpen: () => void }) {
                 <Stat label={L.changes} value={phase === "done" ? formatInteger(status.pending) : "—"} tone={stale ? "warning" : undefined} />
               </dl>
               {phase === "done" && status.threshold > 0 && <Text variant="caption">{L.threshold(formatInteger(status.threshold))}</Text>}
+              {specterCount !== null && specterCount > 0 && (
+                <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                  <Ghost className={cn("size-4", missing > 0 ? "text-warning" : "text-brand-lavender")} aria-hidden="true" />
+                  {L.specterCards(formatInteger(specterCount - missing), formatInteger(specterCount))}
+                </p>
+              )}
             </>
           )}
         </div>

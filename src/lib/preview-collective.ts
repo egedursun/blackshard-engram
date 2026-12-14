@@ -78,7 +78,8 @@ async function runSync(emit: (event: string, payload: unknown) => void, profileI
   emit("collective://sync", { profileId, phase: "done", done: total, total });
 }
 
-const preset = (kind: Specter["kind"]): Specter => ({ id: kind, kind, name: null, fields: [], mode: kind === "legacy" ? null : "soft", on: false, priceMicro: 0, everyone: false, people: [], workspace: false, card: kind === "legacy" });
+const previewEngraved = ["done", "stale"].includes(new URLSearchParams(window.location.search).get("engrave") ?? "");
+const preset = (kind: Specter["kind"]): Specter => ({ id: kind, kind, name: null, fields: [], mode: kind === "legacy" ? null : "soft", on: false, priceMicro: 0, everyone: false, people: [], workspace: false, card: kind === "legacy" || previewEngraved });
 const book: SpecterBook = { paused: false, specters: (["legacy", "bond", "expert", "probe"] as const).map(preset), maxCustom: 16, maxNameChars: 40, priceStepMicro: 10_000, workspaceSupported: true };
 const hidden = new Set<string>();
 let schema: SpecterSchema | null = null;
@@ -144,6 +145,12 @@ async function spectersPreview(cmd: string, args: Record<string, unknown> | unde
       if (id.startsWith("0000")) return fail("Collective'de bu ID'de bir profil yok.");
       PEOPLE[id] ??= { name: NAMES[Object.keys(PEOPLE).length % NAMES.length], photo: null };
       return { id, ...PEOPLE[id] };
+    }
+    case "specters_card": {
+      const target = find(args?.id);
+      if (!target?.card) return null;
+      const name = target.kind === "custom" ? target.name : target.kind[0].toUpperCase() + target.kind.slice(1);
+      return `## Kimlik, Aile Kökeni ve Yaşam Öyküsü\n\n### Kimlik ve aidiyet\n\n- **Diller:** Türkçe ana dilin; İngilizceyi iş için akıcı konuşursun.\n\n## İş ve Kariyer\n\n### İş ve kariyer\n\n- **Şu anki iş:** 2024'ten beri bir yazılım şirketinde ekip lideri olarak çalışıyorsun.\n- **Çalışma biçimi:**\n  - Sabahları derin işe, öğleden sonraları toplantılara ayırırsın.\n  - Yazılı ve kısa iletişimi seversin.\n\n_${name}_`;
     }
     case "specters_hidden":
       return [...hidden].sort();

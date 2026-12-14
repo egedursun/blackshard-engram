@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, Loader2, Trash2 } from "lucide-react";
 
-import type { Specter, SpecterBook, SpecterPatch } from "@/lib/api";
+import { api, type Specter, type SpecterBook, type SpecterPatch } from "@/lib/api";
+import { Markdown } from "@/components/chat/markdown";
 import { t } from "@/i18n";
 import { errorText } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ function Block({ title, body, children, tone }: { title: string; body: string; c
 export function SpecterSettings({
   specter,
   book,
+  stale,
   synced,
   busy,
   turning,
@@ -38,6 +40,7 @@ export function SpecterSettings({
 }: {
   specter: Specter | null;
   book: SpecterBook;
+  stale: boolean;
   synced: boolean;
   busy: boolean;
   turning: boolean;
@@ -54,6 +57,23 @@ export function SpecterSettings({
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [badPrice, setBadPrice] = useState(false);
+  const [card, setCard] = useState<string | null | undefined>(undefined);
+  const [showCard, setShowCard] = useState(false);
+  const cardId = specter?.id ?? null;
+  const hasCard = specter?.card ?? false;
+  useEffect(() => {
+    setShowCard(false);
+    setCard(undefined);
+    if (!cardId || !hasCard) return;
+    let cancelled = false;
+    api.spectersCard(cardId).then(
+      (text) => !cancelled && setCard(text),
+      () => !cancelled && setCard(null),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [cardId, hasCard]);
 
   async function patch(next: SpecterPatch, note?: string): Promise<boolean> {
     setSaving(true);
@@ -152,6 +172,24 @@ export function SpecterSettings({
                     </div>
                   )}
                 </div>
+              </Block>
+
+              <Block title={L.card.title} body={specter.kind === "legacy" ? L.card.legacy : L.card.body}>
+                {!specter.card ? (
+                  <p className="text-[12.5px] text-muted-foreground">{L.card.empty}</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {stale && <p className="text-[12px] text-warning">{L.card.stale}</p>}
+                    <Button variant="outline" size="sm" onClick={() => setShowCard((v) => !v)} aria-expanded={showCard} disabled={card === undefined}>
+                      {card === undefined ? <Loader2 className="animate-spin" /> : null} {showCard ? L.card.hide : L.card.show}
+                    </Button>
+                    {showCard && card && (
+                      <div className="max-h-[360px] overflow-y-auto rounded-xl bg-background/50 px-4 py-3 ring-1 ring-inset ring-border/60 scrollbar-thin">
+                        <Markdown text={card} className="text-[13px]" />
+                      </div>
+                    )}
+                  </div>
+                )}
               </Block>
 
               <Block title={S.work.title} body={S.work.body}>

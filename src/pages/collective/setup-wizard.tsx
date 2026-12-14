@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftRight, ArrowRight, Check, CloudUpload, Coins, Download, Ghost, Loader2, Lock, Pause, Plus, RefreshCw } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Check, CloudUpload, Coins, Download, Gem, Ghost, Loader2, Lock, Pause, Plus, RefreshCw } from "lucide-react";
 
-import { api, type ModelStatus, type SpecterReadiness } from "@/lib/api";
+import { api, type EngraveStatus, type ModelStatus, type SpecterReadiness } from "@/lib/api";
 import { useModelDownload } from "@/lib/use-model-download";
 import { Progress } from "@/components/ui/progress";
 import { t } from "@/i18n";
@@ -18,6 +18,11 @@ import { KeyAddedNotice, KeyForm, maskKey, type KeyAdded } from "./key-form";
 import { reservationMicro, type CollectiveState } from "./use-collective";
 
 export type WizardPurpose = "sync" | "specter";
+
+export interface WizardCards {
+  status: EngraveStatus | null;
+  onWrite: () => void;
+}
 
 function Step({ index, title, done, active, summary, last = false, children }: { index: number; title: string; done: boolean; active: boolean; summary?: ReactNode; last?: boolean; children?: ReactNode }) {
   return (
@@ -243,7 +248,7 @@ function TaggingDownload({ onReady }: { onReady: () => void }) {
   );
 }
 
-function SpecterSteps({ state, specter, onNavigate, onDone }: { state: CollectiveState; specter: { id: string; name: string }; onNavigate: (page: PageKey) => void; onDone: () => void }) {
+function SpecterSteps({ state, specter, cards, onNavigate, onDone }: { state: CollectiveState; specter: { id: string; name: string }; cards?: WizardCards; onNavigate: (page: PageKey) => void; onDone: () => void }) {
   const R = t.collective.specters.readiness;
   const { status, credits } = state;
   const [ready, setReady] = useState<SpecterReadiness | null>(null);
@@ -263,9 +268,10 @@ function SpecterSteps({ state, specter, onNavigate, onDone }: { state: Collectiv
     }
   }, [specter.id]);
 
+  const cardsPhase = cards?.status?.phase;
   useEffect(() => {
     void check();
-  }, [check, started]);
+  }, [check, started, cardsPhase]);
 
   const tagging = Boolean(ready?.tagging);
   const connected = ready !== null && ready.connection === null;
@@ -292,8 +298,20 @@ function SpecterSteps({ state, specter, onNavigate, onDone }: { state: Collectiv
         })}
       </Step>
       <Step index={5} last title={R.steps.cards.title} done={carded} active={started && tagging && connected && !carded} summary={carded ? R.steps.cards.done : undefined}>
-        <p className="text-[12.5px] leading-5 text-muted-foreground">{ready?.engraved ? R.steps.cards.card : R.steps.cards.engrave}</p>
-        {go(R.steps.cards.go, () => onNavigate("chat"))}
+        {cards?.status && (cards.status.phase === "running" || cards.status.phase === "paused") ? (
+          <p className="text-[12.5px] leading-5 text-muted-foreground">{t.collective.specters.engrave.runningBody(cards.status.done, cards.status.total)}</p>
+        ) : (
+          <>
+            <p className="text-[12.5px] leading-5 text-muted-foreground">{ready?.engraved ? R.steps.cards.card : R.steps.cards.engrave}</p>
+            {cards ? (
+              <Button size="sm" onClick={cards.onWrite} className="mt-2.5">
+                <Gem /> {ready?.engraved ? t.collective.specters.engrave.write : t.collective.specters.engrave.create}
+              </Button>
+            ) : (
+              go(R.steps.cards.go, () => onNavigate("chat"))
+            )}
+          </>
+        )}
       </Step>
       <li className="flex flex-wrap items-center gap-3 pt-2">
         <Button
@@ -326,6 +344,7 @@ export function SetupWizard({
   open,
   state,
   specter,
+  cards,
   onClose,
   onBuy,
   onDone,
@@ -335,6 +354,7 @@ export function SetupWizard({
   open: boolean;
   state: CollectiveState;
   specter?: { id: string; name: string };
+  cards?: WizardCards;
   onClose: () => void;
   onBuy: () => void;
   onDone: () => void;
@@ -363,6 +383,7 @@ export function SetupWizard({
                   <SpecterSteps
                     state={state}
                     specter={specter}
+                    cards={cards}
                     onDone={onDone}
                     onNavigate={(page) => {
                       onClose();

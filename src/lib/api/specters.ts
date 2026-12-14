@@ -73,6 +73,7 @@ export const specterApi = {
   spectersSetPaused: (paused: boolean) => call<SpecterBook>("specters_set_paused", { paused }),
   spectersReadiness: (id: string) => call<SpecterReadiness>("specters_readiness", { id }),
   spectersLookup: (id: string) => call<PublicProfile>("specters_lookup", { id }),
+  spectersCard: (id: string) => call<string | null>("specters_card", { id }),
   spectersHidden: () => call<string[]>("specters_hidden"),
   spectersSetHidden: (recordKey: string, hidden: boolean) => call<string[]>("specters_set_hidden", { recordKey, hidden }),
 };

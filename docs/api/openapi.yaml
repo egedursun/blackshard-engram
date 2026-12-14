@@ -9623,6 +9623,39 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/specters_card":
+    post:
+      tags:
+        - Specters
+      operationId: specters_card
+      summary: Specters card
+      x-client-method: api.spectersCard
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/specters_create":
     post:
       tags:
@@ -13400,6 +13433,27 @@ components:
           type: boolean
         taggingReady:
           type: boolean
+        main:
+          type: boolean
+        specters:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              done:
+                type: number
+              total:
+                type: number
+            required:
+              - id
+              - done
+              - total
+        missingCards:
+          type: array
+          items:
+            type: string
       required:
         - phase
         - done
@@ -13412,6 +13466,9 @@ components:
         - stale
         - languageChanged
         - taggingReady
+        - main
+        - specters
+        - missingCards
     Experience:
       type: object
       properties:

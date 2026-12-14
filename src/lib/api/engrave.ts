@@ -27,6 +27,9 @@ export interface EngraveStatus {
   stale: boolean;
   languageChanged: boolean;
   taggingReady: boolean;
+  main: boolean;
+  specters: { id: string; done: number; total: number }[];
+  missingCards: string[];
 }
 
 export const engraveApi = {

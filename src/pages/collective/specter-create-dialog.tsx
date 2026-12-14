@@ -113,7 +113,7 @@ function Sections({ schema, chosen, setChosen, query }: { schema: SpecterSchema;
   );
 }
 
-export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open: boolean; maxName: number; onClose: () => void; onCreate: (name: string, fields: number[], mode: SpecterMode) => Promise<unknown> }) {
+export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open: boolean; maxName: number; onClose: () => void; onCreate: (name: string, fields: number[], mode: SpecterMode) => void }) {
   const C = t.collective.specters.create;
   const schema = useSpecterSchema();
   const [name, setName] = useState("");
@@ -143,7 +143,7 @@ export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open
     setProblem(null);
   }
 
-  async function submit(e: FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
       setProblem(C.needName);
@@ -151,7 +151,7 @@ export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open
     }
     if (chosen.size === 0) return setProblem(C.needFields);
     setProblem(null);
-    if (await action.run(() => onCreate(name.trim(), [...chosen].sort((a, b) => a - b), mode))) onClose();
+    onCreate(name.trim(), [...chosen].sort((a, b) => a - b), mode);
   }
 
   const message = problem ?? action.error;

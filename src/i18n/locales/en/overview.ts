@@ -234,6 +234,7 @@ export const overview: Messages["overview"] = {
     progress: (done: string, total: string, percent: string) => `${done} of ${total} sections · ${percent}`,
     last: (date: string) => `Last engraved ${date}`,
     model: (model: string) => `Model: ${model}`,
+    specterCards: (written: string, total: string) => `Specter cards: ${written} of ${total} written`,
     threshold: (n: string) => `An update is recommended at ${n} changes`,
   },
   automation: {

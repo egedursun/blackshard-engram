@@ -229,6 +229,7 @@ export const overview = {
     progress: (done: string, total: string, percent: string) => `${total} bölümün ${done} tanesi · ${percent}`,
     last: (date: string) => `Son Engrav ${date}`,
     model: (model: string) => `Model: ${model}`,
+    specterCards: (written: string, total: string) => `Specter kartları: ${total} kartın ${written} tanesi yazıldı`,
     threshold: (n: string) => `${n} değişiklikte güncelleme önerilir`,
   },
   automation: {

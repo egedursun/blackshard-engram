@@ -1,13 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, BadgeAlert, BadgeCheck, Gem, Loader2, Play, Square } from "lucide-react";
+import { BadgeAlert, BadgeCheck, Gem, Loader2, Play, Square } from "lucide-react";
 
 import { t } from "@/i18n";
-import type { EngraveStatus } from "@/lib/api";
+import { api, type EngraveStatus } from "@/lib/api";
+import { CardsConfirm, planCards, type CardsPlan } from "@/components/engrave/cards-confirm";
 import { formatDateTime, formatInteger, formatPercent } from "@/lib/format";
 import { engravePercent, type useEngrave } from "@/lib/use-engrave";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tip";
-import { buttonVariants } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -96,13 +96,19 @@ function counts(status: EngraveStatus) {
 export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnType<typeof useEngrave>; disabledReason: string | null }) {
   const E = t.chat.engrave;
   const { status, busy } = engrave;
-  const [confirming, setConfirming] = useState(false);
+  const [plan, setPlan] = useState<CardsPlan | null>(null);
+  const confirm = () => {
+    api.spectersGet().then(
+      (book) => setPlan(planCards(book, status)),
+      () => setPlan(planCards(null, status)),
+    );
+  };
   const [stopping, setStopping] = useState(false);
   const phase = status?.phase;
 
   useEffect(() => {
     if (phase !== "running" && phase !== "paused") setStopping(false);
-    if (phase === "running" || phase === "paused") setConfirming(false);
+    if (phase === "running" || phase === "paused") setPlan(null);
   }, [phase]);
 
   if (!status) {
@@ -161,7 +167,7 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
         <button
           type="button"
           disabled={blocked}
-          onClick={() => setConfirming(true)}
+          onClick={confirm}
           aria-label={[title, stale ? staleText : null, when, action].filter(Boolean).join(". ")}
           className={cn(
             ICON,
@@ -178,7 +184,7 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
     const label = E.start;
     main = (
       <Tip content={why ?? E.startHint}>
-        <button type="button" disabled={blocked} onClick={() => setConfirming(true)} aria-label={why ? `${label}. ${why}` : label} className={cn(BASE, blocked ? INERT : ACTIVE)}>
+        <button type="button" disabled={blocked} onClick={confirm} aria-label={why ? `${label}. ${why}` : label} className={cn(BASE, blocked ? INERT : ACTIVE)}>
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Gem className="size-4" aria-hidden="true" />}
           {label}
         </button>
@@ -202,25 +208,14 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
       )}
       {main}
 
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent className="w-[min(92vw,32rem)]">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{E.confirm.title}</AlertDialogTitle>
-            <AlertDialogDescription>{E.confirm.body(total)}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="flex items-start gap-2 rounded-xl bg-warning/[0.07] px-3 py-2.5 text-[12.5px] leading-relaxed text-warning ring-1 ring-inset ring-warning/25">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{E.confirm.privacy}</span>
-          </div>
-          <p className="text-[12.5px] text-muted-foreground">{status.card ? `${E.confirm.rebuild} ${E.confirm.tags}` : E.confirm.tags}</p>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-            <AlertDialogAction className={buttonVariants({ variant: "default" })} onClick={() => void engrave.start()}>
-              <Gem /> {E.confirm.action}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <CardsConfirm
+        plan={plan}
+        busy={busy}
+        onClose={() => setPlan(null)}
+        onConfirm={() => {
+          void engrave.start().then((ok) => ok && setPlan(null));
+        }}
+      />
 
       <AlertDialog open={stopping} onOpenChange={setStopping}>
         <AlertDialogContent>

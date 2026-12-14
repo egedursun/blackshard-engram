@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Loader2, PauseCircle, Radio } from "lucide-react";
 
-import { api, type Specter, type SpecterReadiness } from "@/lib/api";
+import { api, type Specter, type SpecterMode, type SpecterReadiness } from "@/lib/api";
+import { useEngrave } from "@/lib/use-engrave";
+import { CardsConfirm, planCards, type CardsPlan } from "@/components/engrave/cards-confirm";
 import { t } from "@/i18n";
 import { errorText } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
@@ -11,6 +13,7 @@ import { Toggle } from "@/components/chat/toggle";
 import { Alert } from "@/components/ui/alert";
 import { SetupWizard } from "./setup-wizard";
 import { NewCustomCard, SpecterCard } from "./specter-card";
+import { SpecterCardsBanner } from "./specter-cards-banner";
 import { SpecterCreateDialog } from "./specter-create-dialog";
 import { SpecterDelete } from "./specter-delete";
 import { SpecterSettings } from "./specter-settings";
@@ -42,6 +45,11 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
   const [openId, setOpenId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Specter | null>(null);
   const [wizard, setWizard] = useState<{ id: string; name: string } | null>(null);
+  const [plan, setPlan] = useState<CardsPlan | null>(null);
+  const [draft, setDraft] = useState<{ name: string; fields: number[]; mode: SpecterMode } | null>(null);
+  const [planBusy, setPlanBusy] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const engrave = useEngrave({ onError: setPlanError });
 
   if (!book) {
     return error ? (
@@ -58,6 +66,36 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
   const customs = book.specters.filter((s) => s.kind === "custom");
   const full = customs.length >= book.maxCustom;
   const opened = book.specters.find((s) => s.id === openId) ?? null;
+  const job = engrave.status && (engrave.status.phase === "running" || engrave.status.phase === "paused") ? engrave.status : null;
+  const writing = new Set(job?.specters.map((p) => p.id) ?? []);
+  const cardsStale = Boolean(engrave.status?.card && engrave.status.stale);
+
+  const writeCards = () => {
+    setPlanError(null);
+    setDraft(null);
+    setPlan(planCards(book, engrave.status));
+  };
+
+  async function confirmCards() {
+    setPlanBusy(true);
+    setPlanError(null);
+    try {
+      if (draft) {
+        await apply(() => api.spectersCreate(draft.name, draft.fields, draft.mode));
+        setNotice(L.custom.created(draft.name));
+        setCreating(false);
+        setDraft(null);
+      } else if (!(await engrave.start())) {
+        return;
+      }
+      setPlan(null);
+      void engrave.refresh();
+    } catch (err) {
+      setPlanError(errorText(err));
+    } finally {
+      setPlanBusy(false);
+    }
+  }
 
   async function run(work: () => Promise<unknown>) {
     setBusy(true);
@@ -97,7 +135,7 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
   }
 
   const card = (specter: Specter, size: "lg" | "sm") => (
-    <SpecterCard key={specter.id} specter={specter} book={book} size={size} busy={busy || turning !== null} turning={turning === specter.id} onToggle={(on) => void toggle(specter, on)} onOpen={() => setOpenId(specter.id)} />
+    <SpecterCard key={specter.id} specter={specter} book={book} size={size} busy={busy || turning !== null} turning={turning === specter.id} writing={writing.has(specter.id)} onToggle={(on) => void toggle(specter, on)} onOpen={() => setOpenId(specter.id)} />
   );
 
   return (
@@ -134,6 +172,8 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
         </Alert>
       )}
 
+      <SpecterCardsBanner status={engrave.status} book={book} busy={engrave.busy || planBusy} onWrite={writeCards} onResume={() => void engrave.resume()} />
+
       <div className="space-y-4">
         <Heading title={L.presets} body={L.presetsBody} />
         <div className="grid gap-4 md:grid-cols-2">{presets.map((s) => card(s, "lg"))}</div>
@@ -150,6 +190,7 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
       <SpecterSettings
         specter={opened}
         book={book}
+        stale={cardsStale}
         synced={synced}
         busy={busy || turning !== null}
         turning={opened !== null && turning === opened.id}
@@ -166,10 +207,23 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
         open={creating}
         maxName={book.maxNameChars}
         onClose={() => setCreating(false)}
-        onCreate={async (name, fields, mode) => {
-          await apply(() => api.spectersCreate(name, fields, mode));
-          setNotice(L.custom.created(name));
+        onCreate={(name, fields, mode) => {
+          setPlanError(null);
+          setDraft({ name, fields, mode });
+          setPlan(planCards(book, engrave.status, { id: "new", kind: "custom", name, fields }));
         }}
+      />
+
+      <CardsConfirm
+        plan={plan}
+        busy={planBusy || engrave.busy}
+        error={planError}
+        onClose={() => {
+          setPlan(null);
+          setDraft(null);
+          setPlanError(null);
+        }}
+        onConfirm={() => void confirmCards()}
       />
 
       <SpecterDelete
@@ -191,6 +245,7 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
         purpose="specter"
         open={wizard !== null}
         state={state}
+        cards={{ status: engrave.status, onWrite: writeCards }}
         specter={wizard ?? undefined}
         onClose={() => setWizard(null)}
         onBuy={onBuy}

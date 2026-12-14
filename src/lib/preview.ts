@@ -409,13 +409,13 @@ function engraveStatus(): EngraveStatus {
       engraveCard = engraveCardOf(Date.now());
       engraveJob = null;
     } else {
-      return { phase: engraveJob.paused ? "paused" : "running", done, total: ENGRAVE_TOTAL, error: engraveJob.error, startedAt: engraveJob.startedAt, card: engraveCard, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady: true };
+      return { phase: engraveJob.paused ? "paused" : "running", done, total: ENGRAVE_TOTAL, error: engraveJob.error, startedAt: engraveJob.startedAt, card: engraveCard, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady: true, main: true, specters: [{ id: "bond", done: 0, total: 41 }, { id: "expert", done: 0, total: 30 }, { id: "probe", done: 0, total: 18 }], missingCards: engraveCard ? [] : ["bond", "expert", "probe"] };
     }
   }
   const taggingReady = modelPreview().taggingReady;
-  if (!engraveCard) return { phase: "idle", done: 0, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: null, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady };
+  if (!engraveCard) return { phase: "idle", done: 0, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: null, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady, main: false, specters: [], missingCards: ["bond", "expert", "probe"] };
   const pending = engraveDemo === "stale" ? 312 : 4;
-  return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false, taggingReady };
+  return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false, taggingReady, main: false, specters: [], missingCards: [] };
 }
 
 const manySessions: ChatSession[] = Array.from({ length: Number(new URLSearchParams(window.location.search).get("chats") ?? "0") }, (_, i) => ({ id: (i + 1).toString(16).padStart(32, "a"), title: `Deneme sohbeti ${i + 1}`, createdAt: Date.now() - (i + 30) * 86_400_000, updatedAt: Date.now() - (i + 30) * 86_400_000, messageCount: 2, preview: `Önizleme ${i + 1}`, speaker: null, speakerSource: null, proactive: false, connection: false, unread: false }));
