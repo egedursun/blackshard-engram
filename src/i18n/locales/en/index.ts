@@ -25,6 +25,7 @@ import { dna } from "./dna";
 import { people } from "./people";
 import { attachments } from "./attachments";
 import { about } from "./about";
+import { legal } from "./legal";
 
 export const en: Messages = {
   common,
@@ -53,4 +54,5 @@ export const en: Messages = {
   people,
   attachments,
   about,
+  legal,
 };

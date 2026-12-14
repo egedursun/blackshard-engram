@@ -24,6 +24,7 @@ import { dna } from "./dna";
 import { people } from "./people";
 import { attachments } from "./attachments";
 import { about } from "./about";
+import { legal } from "./legal";
 
 export const tr = {
   common,
@@ -52,6 +53,7 @@ export const tr = {
   people,
   attachments,
   about,
+  legal,
 };
 
 export type Messages = typeof tr;

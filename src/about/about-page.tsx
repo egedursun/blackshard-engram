@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/legal/legal-links";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 
@@ -34,6 +35,7 @@ export function AboutPage({ profileId, onNavigate, onSeen }: { profileId: string
         <div id="about-panel" role="tabpanel" aria-labelledby={`about-tab-${tab}`}>
           <AboutBody tab={tab} onNavigate={onNavigate} />
         </div>
+        <LegalLinks />
       </div>
     </Page>
   );
@@ -73,6 +75,7 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
           <div id="about-panel" role="tabpanel" aria-labelledby={`about-tab-${tab}`}>
             <AboutBody tab={tab} />
           </div>
+          <LegalLinks />
         </div>
       </div>
     </div>

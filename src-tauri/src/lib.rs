@@ -48,6 +48,7 @@ mod lenient;
 #[cfg(test)]
 mod persona_seed;
 mod tray;
+mod terms;
 pub mod i18n;
 
 pub const VERSION: &str = env!("BLACKSHARD_VERSION");
@@ -270,6 +271,8 @@ pub fn run() {
             commands::collective::collective_simulate_payment,
             commands::collective::collective_leave_sync,
             commands::collective::collective_running,
+            terms::terms_status,
+            terms::terms_accept,
             commands::collective::collective_recovery_start,
             commands::collective::collective_recovery_verify,
             commands::collective::collective_recovery_finish,

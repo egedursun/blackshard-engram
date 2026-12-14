@@ -30,6 +30,7 @@ const PERSONA_TEXTS = [
 ];
 const DAY = 86_400_000;
 
+let termsAccepted: string | null = new URLSearchParams(window.location.search).has("consent") ? null : APP_VERSION;
 let profiles: Profile[] = [
   { id: "0123456789abcdef0123456789abcdef", displayName: "Elif Aksoy", createdAt: NOW - 45 * DAY, lastSignedInAt: NOW - 3_600_000, birthDate: "1992-03-14", passwordChangeRequired: false, language: "tr", gender: "female" },
   { id: "fedcba9876543210fedcba9876543210", displayName: "Ahmet Aksoy", createdAt: NOW - 30 * DAY, lastSignedInAt: NOW - 86_400_000, birthDate: "1964-09-02", passwordChangeRequired: true, language: "tr", gender: "male" },
@@ -962,6 +963,11 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
   );
   if (collective !== NOT_COLLECTIVE) return collective;
   switch (cmd) {
+    case "terms_status":
+      return { acceptedVersion: termsAccepted, currentVersion: APP_VERSION };
+    case "terms_accept":
+      termsAccepted = APP_VERSION;
+      return { acceptedVersion: termsAccepted, currentVersion: APP_VERSION };
     case "list_profiles":
       return profiles;
     case "active_profile":
