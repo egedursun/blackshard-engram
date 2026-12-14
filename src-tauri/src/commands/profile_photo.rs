@@ -19,6 +19,10 @@ fn dto(tenant: &UserData, meta: Meta) -> ProfilePhotoDto {
     ProfilePhotoDto { path: path_string(&profile_photo::path(tenant)), meta }
 }
 
+async fn announce(state: &AppState, tenant: &std::sync::Arc<UserData>) {
+    let _ = crate::collective::presence::push(state, tenant, false, true).await;
+}
+
 fn json_header<T: serde::de::DeserializeOwned>(request: &Request<'_>, name: &str) -> Option<T> {
     header(request, name).and_then(|raw| serde_json::from_str(&raw).ok())
 }
@@ -36,25 +40,34 @@ pub async fn save_profile_photo(state: State<'_, AppState>, request: Request<'_>
     let quality: Option<Quality> = json_header(&request, "x-quality");
     let source = header(&request, "x-source");
     let bytes = raw_body(&request, || crate::t!("core.commands.photo.raw_body"))?;
-    blocking(move || {
-        let meta = profile_photo::save(&tenant, &bytes, crop, quality, source.as_deref(), now_ms())?;
-        Ok(dto(&tenant, meta))
+    let data = std::sync::Arc::clone(&tenant);
+    let saved = blocking(move || {
+        let meta = profile_photo::save(&data, &bytes, crop, quality, source.as_deref(), now_ms())?;
+        Ok(dto(&data, meta))
     })
-    .await
+    .await?;
+    announce(&state, &tenant).await;
+    Ok(saved)
 }
 
 #[tauri::command]
 pub async fn set_profile_photo_crop(state: State<'_, AppState>, crop: Crop) -> AppResult<ProfilePhotoDto> {
     let tenant = state.active_data()?;
-    blocking(move || {
-        let meta = profile_photo::set_crop(&tenant, crop, now_ms())?;
-        Ok(dto(&tenant, meta))
+    let data = std::sync::Arc::clone(&tenant);
+    let saved = blocking(move || {
+        let meta = profile_photo::set_crop(&data, crop, now_ms())?;
+        Ok(dto(&data, meta))
     })
-    .await
+    .await?;
+    announce(&state, &tenant).await;
+    Ok(saved)
 }
 
 #[tauri::command]
 pub async fn delete_profile_photo(state: State<'_, AppState>) -> AppResult<()> {
     let tenant = state.active_data()?;
-    blocking(move || profile_photo::remove(&tenant)).await
+    let data = std::sync::Arc::clone(&tenant);
+    blocking(move || profile_photo::remove(&data)).await?;
+    announce(&state, &tenant).await;
+    Ok(())
 }

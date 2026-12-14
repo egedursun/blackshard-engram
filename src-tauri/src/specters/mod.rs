@@ -1,0 +1,316 @@
+use std::collections::BTreeSet;
+
+use collective_protocol::api::{SpecterPerson, SpecterSetting, SpecterSettings, MAX_PROFILE_NAME_CHARS, MICRO_PER_CREDIT};
+use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
+
+use crate::engrave::schema;
+use crate::error::{AppError, AppResult};
+
+pub const SETTING: &str = "specters";
+pub const MAX_CUSTOM: usize = 16;
+pub const PRICE_STEP_MICRO: i64 = MICRO_PER_CREDIT / 100;
+pub const PRESETS: [Kind; 4] = [Kind::Legacy, Kind::Bond, Kind::Expert, Kind::Probe];
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Legacy,
+    Bond,
+    Expert,
+    Probe,
+    Custom,
+}
+
+impl Kind {
+    pub fn preset_id(self) -> Option<&'static str> {
+        match self {
+            Kind::Legacy => Some("legacy"),
+            Kind::Bond => Some("bond"),
+            Kind::Expert => Some("expert"),
+            Kind::Probe => Some("probe"),
+            Kind::Custom => None,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    Soft,
+    Hard,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Person {
+    pub id: String,
+    pub price_micro: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Specter {
+    pub id: String,
+    pub kind: Kind,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub fields: Vec<u16>,
+    #[serde(default)]
+    pub mode: Option<Mode>,
+    #[serde(default)]
+    pub on: bool,
+    #[serde(default)]
+    pub price_micro: i64,
+    #[serde(default)]
+    pub everyone: bool,
+    #[serde(default)]
+    pub people: Vec<Person>,
+    #[serde(default)]
+    pub workspace: bool,
+    #[serde(default)]
+    pub created_at: i64,
+}
+
+impl Specter {
+    fn preset(kind: Kind) -> Self {
+        Self {
+            id: kind.preset_id().unwrap_or_default().to_string(),
+            kind,
+            name: None,
+            fields: Vec::new(),
+            mode: (kind != Kind::Legacy).then_some(Mode::Soft),
+            on: false,
+            price_micro: 0,
+            everyone: false,
+            people: Vec::new(),
+            workspace: false,
+            created_at: 0,
+        }
+    }
+
+    pub fn fields(&self) -> Vec<u16> {
+        match self.kind {
+            Kind::Legacy => schema::sections().iter().flat_map(|s| &s.fields).map(|f| f.id).collect(),
+            Kind::Bond => schema::preset(schema::Preset::Bond).to_vec(),
+            Kind::Expert => schema::preset(schema::Preset::Expert).to_vec(),
+            Kind::Probe => schema::preset(schema::Preset::Probe).to_vec(),
+            Kind::Custom => self.fields.clone(),
+        }
+    }
+
+    pub fn is_legacy(&self) -> bool {
+        self.kind == Kind::Legacy
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Book {
+    #[serde(default)]
+    pub paused: bool,
+    #[serde(default)]
+    pub specters: Vec<Specter>,
+}
+
+impl Book {
+    pub fn get(&self, id: &str) -> Option<&Specter> {
+        self.specters.iter().find(|s| s.id == id)
+    }
+
+    fn get_mut(&mut self, id: &str) -> AppResult<&mut Specter> {
+        self.specters.iter_mut().find(|s| s.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.specters.unknown")))
+    }
+
+    fn customs(&self) -> impl Iterator<Item = &Specter> {
+        self.specters.iter().filter(|s| s.kind == Kind::Custom)
+    }
+
+    pub fn to_wire(&self) -> SpecterSettings {
+        SpecterSettings {
+            paused: self.paused,
+            specters: self
+                .specters
+                .iter()
+                .map(|s| SpecterSetting {
+                    id: s.id.clone(),
+                    on: s.on,
+                    price_micro: s.price_micro,
+                    everyone: s.everyone,
+                    people: s.people.iter().map(|p| SpecterPerson { id: p.id.clone(), price_micro: p.price_micro }).collect(),
+                    workspace: s.workspace,
+                })
+                .collect(),
+        }
+    }
+}
+
+fn normalized(mut book: Book) -> Book {
+    let mut specters: Vec<Specter> = PRESETS.iter().map(|&kind| book.specters.iter().find(|s| s.kind == kind).cloned().unwrap_or_else(|| Specter::preset(kind))).collect();
+    for preset in specters.iter_mut() {
+        preset.id = preset.kind.preset_id().unwrap_or_default().to_string();
+        preset.name = None;
+        preset.fields.clear();
+        if preset.kind == Kind::Legacy {
+            preset.mode = None;
+        } else if preset.mode.is_none() {
+            preset.mode = Some(Mode::Soft);
+        }
+    }
+    let mut customs: Vec<Specter> = book.specters.drain(..).filter(|s| s.kind == Kind::Custom && crate::profiles::is_valid_id(&s.id) && !s.fields.is_empty()).collect();
+    customs.sort_by_key(|s| s.created_at);
+    customs.truncate(MAX_CUSTOM);
+    for custom in customs.iter_mut() {
+        if custom.mode.is_none() {
+            custom.mode = Some(Mode::Soft);
+        }
+    }
+    specters.extend(customs);
+    Book { paused: book.paused, specters }
+}
+
+pub fn load(conn: &Connection) -> AppResult<Book> {
+    let raw = crate::db::get_setting(conn, SETTING)?;
+    Ok(normalized(crate::lenient::over(Book::default(), raw.as_deref(), |_| true)))
+}
+
+fn save(conn: &Connection, book: &Book) -> AppResult<()> {
+    crate::db::set_setting(conn, SETTING, &serde_json::to_string(book).map_err(|e| AppError::Internal(e.to_string()))?)
+}
+
+fn check_price(micro: i64) -> AppResult<()> {
+    if micro < 0 || micro % PRICE_STEP_MICRO != 0 {
+        return Err(AppError::Validation(crate::t!("core.specters.bad_price")));
+    }
+    Ok(())
+}
+
+pub struct Draft {
+    pub name: String,
+    pub fields: Vec<u16>,
+    pub mode: Mode,
+}
+
+pub fn create(conn: &Connection, draft: Draft, now: i64) -> AppResult<Specter> {
+    let mut book = load(conn)?;
+    if book.customs().count() >= MAX_CUSTOM {
+        return Err(AppError::Validation(crate::t!("core.specters.too_many", max = MAX_CUSTOM)));
+    }
+    let name = draft.name.trim().to_string();
+    if name.is_empty() || name.chars().count() > MAX_PROFILE_NAME_CHARS {
+        return Err(AppError::Validation(crate::t!("core.specters.bad_name", max = MAX_PROFILE_NAME_CHARS)));
+    }
+    if book.customs().any(|s| s.name.as_deref().is_some_and(|n| n.to_lowercase() == name.to_lowercase())) {
+        return Err(AppError::Validation(crate::t!("core.specters.name_taken")));
+    }
+    let known: BTreeSet<u16> = schema::sections().iter().flat_map(|s| &s.fields).map(|f| f.id).collect();
+    let fields: BTreeSet<u16> = draft.fields.into_iter().collect();
+    if fields.is_empty() || !fields.is_subset(&known) {
+        return Err(AppError::Validation(crate::t!("core.specters.no_fields")));
+    }
+    let specter = Specter {
+        id: crate::commands::common::new_id(),
+        kind: Kind::Custom,
+        name: Some(name),
+        fields: fields.into_iter().collect(),
+        mode: Some(draft.mode),
+        on: false,
+        price_micro: 0,
+        everyone: false,
+        people: Vec::new(),
+        workspace: false,
+        created_at: now,
+    };
+    book.specters.push(specter.clone());
+    save(conn, &book)?;
+    Ok(specter)
+}
+
+pub fn delete(conn: &Connection, id: &str) -> AppResult<Book> {
+    let mut book = load(conn)?;
+    if book.get(id).map(|s| s.kind) != Some(Kind::Custom) {
+        return Err(AppError::Validation(crate::t!("core.specters.preset_kept")));
+    }
+    book.specters.retain(|s| s.id != id);
+    save(conn, &book)?;
+    Ok(book)
+}
+
+#[derive(Deserialize, Default, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Patch {
+    pub price_micro: Option<i64>,
+    pub everyone: Option<bool>,
+    pub people: Option<Vec<Person>>,
+    pub workspace: Option<bool>,
+}
+
+pub fn workspace_supported() -> bool {
+    !cfg!(windows)
+}
+
+pub fn update(conn: &Connection, own_id: &str, id: &str, patch: Patch) -> AppResult<Book> {
+    let mut book = load(conn)?;
+    let specter = book.get_mut(id)?;
+    if let Some(price) = patch.price_micro {
+        check_price(price)?;
+        specter.price_micro = price;
+    }
+    if let Some(everyone) = patch.everyone {
+        specter.everyone = everyone;
+    }
+    if let Some(people) = patch.people {
+        let mut seen = BTreeSet::new();
+        for person in &people {
+            if !crate::profiles::is_valid_id(&person.id) {
+                return Err(AppError::Validation(crate::t!("core.specters.bad_person")));
+            }
+            if person.id == own_id {
+                return Err(AppError::Validation(crate::t!("core.specters.self_person")));
+            }
+            if !seen.insert(person.id.as_str()) {
+                return Err(AppError::Validation(crate::t!("core.specters.person_twice")));
+            }
+            if let Some(price) = person.price_micro {
+                check_price(price)?;
+            }
+        }
+        specter.people = people;
+    }
+    if let Some(workspace) = patch.workspace {
+        if workspace && !workspace_supported() {
+            return Err(AppError::Validation(crate::t!("core.specters.workspace_unsupported")));
+        }
+        specter.workspace = workspace;
+    }
+    save(conn, &book)?;
+    Ok(book)
+}
+
+pub fn set_on(conn: &Connection, id: &str, on: bool) -> AppResult<Book> {
+    let mut book = load(conn)?;
+    book.get_mut(id)?.on = on;
+    save(conn, &book)?;
+    Ok(book)
+}
+
+pub fn set_paused(conn: &Connection, paused: bool) -> AppResult<Book> {
+    let mut book = load(conn)?;
+    book.paused = paused;
+    save(conn, &book)?;
+    Ok(book)
+}
+
+pub fn turn_all_off(conn: &Connection) -> AppResult<bool> {
+    let mut book = load(conn)?;
+    let any = book.specters.iter().any(|s| s.on);
+    for specter in book.specters.iter_mut() {
+        specter.on = false;
+    }
+    save(conn, &book)?;
+    Ok(any)
+}
+
+#[cfg(test)]
+mod tests;

@@ -24,6 +24,7 @@ pub mod providers;
 pub mod search;
 pub mod serve;
 pub mod speech;
+pub mod specters;
 pub mod tools;
 pub mod voice;
 pub mod writings;

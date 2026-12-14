@@ -66,6 +66,19 @@ fn stage_like() -> String {
     format!("{}%", STAGE.replace('_', "\\_"))
 }
 
+const SPECTER_CARD: &str = "engrave.specter.";
+
+pub fn specter_card_key(id: &str) -> String {
+    format!("{SPECTER_CARD}{id}")
+}
+
+pub fn has_card(conn: &Connection, specter: &crate::specters::Specter) -> AppResult<bool> {
+    if specter.is_legacy() {
+        return Ok(meta(conn)?.is_some());
+    }
+    Ok(db::get_setting(conn, &specter_card_key(&specter.id))?.is_some())
+}
+
 pub fn meta(conn: &Connection) -> AppResult<Option<Meta>> {
     recover(conn, META, || Meta { version: 0, lang: crate::i18n::parse_or_default("").code().to_string(), created_at: 0, started_at: 0, provider: String::new(), model: String::new(), records: 0, sections: 0, fields: 0, filled: 0 })
 }

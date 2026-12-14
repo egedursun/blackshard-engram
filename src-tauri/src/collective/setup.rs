@@ -166,7 +166,7 @@ pub async fn register(state: &AppState, vault: &Vault, password: &str) -> AppRes
         credit_key,
     };
     let copy: CopyState = Client::new()?.signed(&Signer { id: profile, key: &key }, Method::POST, paths::COPIES, Some(&body)).await?;
-    super::save(state, profile, &Local { started: true, generation: copy.generation, ..Local::default() })?;
+    super::save(state, profile, &Local { started: true, generation: copy.generation, specters_pending: true, profile_pending: true, ..Local::default() })?;
     let _ = std::fs::remove_file(super::local_dir(state, profile).join("cache.json"));
     Ok(copy)
 }

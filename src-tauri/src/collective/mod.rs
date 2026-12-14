@@ -2,6 +2,7 @@ pub mod chunks;
 pub mod client;
 pub mod keys;
 pub mod open;
+pub mod presence;
 pub mod recovery;
 pub mod setup;
 pub mod sync;
@@ -51,6 +52,12 @@ pub struct Local {
     pub note: Option<Note>,
     pub last_error: Option<String>,
     pub interrupted: bool,
+    #[serde(default)]
+    pub specters_pending: bool,
+    #[serde(default)]
+    pub profile_pending: bool,
+    #[serde(default)]
+    pub specters_off: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

@@ -114,7 +114,7 @@ pub async fn delete(state: &AppState, id: &str) -> AppResult<u64> {
     let count: Count = serde_json::from_slice(&bytes).map_err(|_| AppError::Validation(crate::t!("core.collective.errors.unexpected")))?;
     close(id);
     if state.users_root.join(id).is_dir() {
-        super::save(state, id, &super::Local::default())?;
+        super::save(state, id, &super::Local { specters_off: true, ..super::Local::default() })?;
         let _ = fs::remove_file(super::local_dir(state, id).join("cache.json"));
     }
     Ok(count.copies)

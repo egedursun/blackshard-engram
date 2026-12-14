@@ -155,6 +155,25 @@ pub fn talk_dir(data: &UserData) -> PathBuf {
     data.profile_dir.join("talk")
 }
 
+fn cropped(data: &UserData, meta: &Meta, crop: Crop, edge: u32) -> AppResult<image::RgbImage> {
+    let image = image::open(path(data)).map_err(|_| AppError::Validation(crate::t!("core.talk.photo_unreadable")))?;
+    let (w, h) = (meta.width as f64, meta.height as f64);
+    let (x, y) = ((crop.x * w).round() as u32, (crop.y * h).round() as u32);
+    let side = ((crop.width * w).round() as u32).min(meta.width - x).min(meta.height - y).max(1);
+    Ok(image.crop_imm(x, y, side, side).resize(edge, edge, image::imageops::FilterType::Lanczos3).to_rgb8())
+}
+
+pub const AVATAR_EDGE: u32 = 256;
+
+pub fn avatar_jpeg(data: &UserData) -> AppResult<Option<Vec<u8>>> {
+    let Some(meta) = get(data)? else { return Ok(None) };
+    let crop = fit(meta.crop, meta.width, meta.height)?;
+    let square = cropped(data, &meta, crop, AVATAR_EDGE)?;
+    let mut bytes = Vec::new();
+    JpegEncoder::new_with_quality(&mut bytes, JPEG_QUALITY).encode_image(&square).map_err(|_| AppError::Internal(crate::t!("core.profile_photo.save_failed")))?;
+    Ok(Some(bytes))
+}
+
 pub fn talk_face(data: &UserData) -> AppResult<Option<(PathBuf, String)>> {
     let Some(meta) = get(data)? else { return Ok(None) };
     let crop = fit(meta.crop, meta.width, meta.height)?;
@@ -166,15 +185,10 @@ pub fn talk_face(data: &UserData) -> AppResult<Option<(PathBuf, String)>> {
     }
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir)?;
-    let image = image::open(path(data)).map_err(|_| AppError::Validation(crate::t!("core.talk.photo_unreadable")))?;
-    let (w, h) = (meta.width as f64, meta.height as f64);
-    let (x, y) = ((crop.x * w).round() as u32, (crop.y * h).round() as u32);
-    let side = ((crop.width * w).round() as u32).min(meta.width - x).min(meta.height - y).max(1);
+    let square = cropped(data, &meta, crop, TALK_EDGE)?;
     let staging = dir.join("face.next.jpg");
     let mut file = BufWriter::new(File::create(&staging)?);
-    JpegEncoder::new_with_quality(&mut file, JPEG_QUALITY)
-        .encode_image(&image.crop_imm(x, y, side, side).resize(TALK_EDGE, TALK_EDGE, image::imageops::FilterType::Lanczos3).to_rgb8())
-        .map_err(|_| AppError::Internal(crate::t!("core.profile_photo.save_failed")))?;
+    JpegEncoder::new_with_quality(&mut file, JPEG_QUALITY).encode_image(&square).map_err(|_| AppError::Internal(crate::t!("core.profile_photo.save_failed")))?;
     file.into_inner().map_err(|e| AppError::Internal(e.to_string()))?.sync_all()?;
     fs::rename(&staging, &face)?;
     Ok(Some((face, stamp)))

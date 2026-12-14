@@ -149,10 +149,12 @@ pub fn signing_key(state: &AppState, vault: &Vault) -> crate::error::AppResult<S
     crate::identity::signing_key(vault, &sealed)
 }
 
-fn reset(state: &AppState, profile: &str, note: Note) -> crate::error::AppResult<()> {
-    let local = Local { note: Some(note), ..Local::default() };
+fn reset(state: &AppState, data: &UserData, note: Note) -> crate::error::AppResult<()> {
+    let profile = &data.profile_id;
+    let local = Local { note: Some(note), specters_off: true, ..Local::default() };
     super::save(state, profile, &local)?;
     let _ = fs::remove_file(super::local_dir(state, profile).join("cache.json"));
+    super::presence::apply_off(state, data)?;
     Ok(())
 }
 
@@ -230,9 +232,10 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
     let signer = Signer { id: &profile, key: &key };
     let client = Client::new()?;
     send_held_password(&client, &signer, state, &data.vault).await?;
+    super::presence::send_pending(&client, &signer, state, &data).await?;
     let remote: CopyState = match client.signed::<(), _>(&signer, Method::GET, &paths::state(&profile), None).await {
         Err(Fail::Api(body)) if body.code == ErrorCode::UnknownId => {
-            reset(state, &profile, Note::RemoteDeleted)?;
+            reset(state, &data, Note::RemoteDeleted)?;
             return Ok(idle);
         }
         Err(Fail::Api(body)) if body.code == ErrorCode::CreditKeyRotated => {
@@ -245,19 +248,19 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
     match remote.status {
         CopyStatus::Active => {}
         CopyStatus::Removed => {
-            reset(state, &profile, Note::Removed)?;
+            reset(state, &data, Note::Removed)?;
             return Ok(idle);
         }
         CopyStatus::Expired => {
-            reset(state, &profile, Note::Expired)?;
+            reset(state, &data, Note::Expired)?;
             return Ok(idle);
         }
         _ if remote.deleted_by_ancestor => {
-            reset(state, &profile, Note::AncestorDeleted)?;
+            reset(state, &data, Note::AncestorDeleted)?;
             return Ok(idle);
         }
         _ => {
-            reset(state, &profile, Note::RemoteDeleted)?;
+            reset(state, &data, Note::RemoteDeleted)?;
             return Ok(idle);
         }
     }

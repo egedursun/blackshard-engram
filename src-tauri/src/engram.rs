@@ -902,6 +902,7 @@ pub(crate) fn adopt(state: &AppState, birth: &Birth<'_>, root: &Path, made_root:
     {
         let conn = Connection::open(&database)?;
         source.move_secrets(&conn, &vault)?;
+        crate::specters::turn_all_off(&conn)?;
     }
     let sealed = vault.reseal(password)?;
     let identity = crate::identity::create(&vault)?;
@@ -1162,10 +1163,15 @@ mod tests {
         state.sign_in(&first.id, password, 2).unwrap();
         let data = state.active_data().unwrap();
         data.vault.put(&data.conn().unwrap(), "openrouter", "sk-gizli").unwrap();
+        let custom = crate::specters::create(&data.conn().unwrap(), crate::specters::Draft { name: "Kod".into(), fields: vec![57], mode: crate::specters::Mode::Hard }, 1).unwrap();
+        crate::specters::set_on(&data.conn().unwrap(), "bond", true).unwrap();
+        crate::specters::set_on(&data.conn().unwrap(), &custom.id, true).unwrap();
         drop(data);
         export(&state, &dir.join("1.blackshard"), password, file_password, &|_| {}).unwrap();
         let second = import(&state, &dir.join("1.blackshard"), file_password, &|_| {}).unwrap();
         state.sign_in(&second.id, file_password, 3).unwrap();
+        let born = crate::specters::load(&state.active_data().unwrap().conn().unwrap()).unwrap();
+        assert!(born.specters.len() == 5 && born.specters.iter().all(|s| !s.on), "a new profile brings the Specter definitions, all turned off");
         export(&state, &dir.join("2.blackshard"), file_password, file_password, &|_| {}).unwrap();
         let third = import(&state, &dir.join("2.blackshard"), file_password, &|_| {}).unwrap();
         state.sign_out().unwrap();

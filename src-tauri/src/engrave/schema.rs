@@ -134,7 +134,6 @@ pub struct Schema {
     pub owners: HashMap<String, u16>,
 }
 
-#[cfg(test)]
 #[derive(Deserialize)]
 struct RawPresets {
     expert: Vec<u16>,
@@ -142,7 +141,6 @@ struct RawPresets {
     probe: Vec<u16>,
 }
 
-#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Preset {
     Expert,
@@ -150,10 +148,8 @@ pub enum Preset {
     Probe,
 }
 
-#[cfg(test)]
 static PRESETS: LazyLock<RawPresets> = LazyLock::new(|| serde_json::from_str(include_str!("../../engrave/specters.json")).expect("specter presets"));
 
-#[cfg(test)]
 pub fn preset(preset: Preset) -> &'static [u16] {
     match preset {
         Preset::Expert => &PRESETS.expert,

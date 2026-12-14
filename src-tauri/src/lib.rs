@@ -40,6 +40,7 @@ mod experience;
 mod brain;
 mod engrave;
 mod tagging;
+mod specters;
 mod engram;
 mod onnx;
 mod serve;
@@ -248,6 +249,13 @@ pub fn run() {
             commands::chat::chat_get_session,
             commands::chat::chat_mark_read,
             commands::collective::collective_status,
+            commands::specters::specters_get,
+            commands::specters::specters_create,
+            commands::specters::specters_delete,
+            commands::specters::specters_update,
+            commands::specters::specters_set_paused,
+            commands::specters::specters_set_on,
+            commands::specters::specters_lookup,
             commands::collective::collective_credit_key_new,
             commands::collective::collective_credit_key_verify,
             commands::collective::collective_credit_key_use,

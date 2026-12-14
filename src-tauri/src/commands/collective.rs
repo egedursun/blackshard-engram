@@ -115,6 +115,7 @@ pub async fn collective_start(app: AppHandle, state: State<'_, AppState>, passwo
         super::common::blocking(move || state.unlock(&id, &password, now_ms()).map(|_| ())).await?;
     }
     setup::register(&state, &data.vault, &password).await?;
+    let _ = collective::presence::push(&state, &data, true, true).await;
     collective::request(&app, &data.profile_id);
     status_of(&state)
 }

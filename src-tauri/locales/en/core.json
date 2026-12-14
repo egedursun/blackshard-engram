@@ -1155,5 +1155,21 @@
   "tagging": {
     "run_failed": "Couldn't run the tagging model: {error}",
     "retag_failed": "Couldn't update the tags of {count} records."
+  },
+  "specters": {
+    "unknown": "This Specter wasn't found.",
+    "bad_price": "The price must be 0 or more, in steps of 0.01 credits.",
+    "too_many": "You can make at most {max} Custom Specters.",
+    "bad_name": "Give the Custom Specter a name of 1 to {max} characters.",
+    "name_taken": "There's already a Custom Specter with this name.",
+    "no_fields": "Choose at least one field for the Custom Specter.",
+    "preset_kept": "Preset Specters can't be deleted, only turned off.",
+    "bad_person": "That isn't a profile ID; paste the 32-character ID.",
+    "self_person": "You can't add your own ID to the access list.",
+    "person_twice": "This person is already on the list.",
+    "workspace_unsupported": "Windows has no built-in sandbox, so the workspace can't be turned on on this computer.",
+    "needs_sync": "Start Cloud Sync on the Collective page first.",
+    "needs_card": "This Specter has no card yet; it can't be turned on until its card is written.",
+    "not_found": "No profile on Collective with a known name has this ID."
   }
 }

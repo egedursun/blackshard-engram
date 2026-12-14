@@ -1155,5 +1155,21 @@
   "tagging": {
     "run_failed": "Etiketleme modeli çalıştırılamadı: {error}",
     "retag_failed": "{count} kaydın etiketleri güncellenemedi."
+  },
+  "specters": {
+    "unknown": "Bu Specter bulunamadı.",
+    "bad_price": "Fiyat 0 ya da daha büyük olmalı ve 0,01 kredilik adımlarla girilmeli.",
+    "too_many": "En fazla {max} Custom Specter oluşturabilirsin.",
+    "bad_name": "Custom Specter'a 1 ile {max} karakter arasında bir ad ver.",
+    "name_taken": "Bu adda bir Custom Specter zaten var.",
+    "no_fields": "Custom Specter'a en az bir alan seç.",
+    "preset_kept": "Hazır Specter'lar silinemez; yalnızca kapatılabilir.",
+    "bad_person": "Bu bir profil ID'si değil; 32 karakterlik ID'yi yapıştır.",
+    "self_person": "Kendi ID'ni erişim listesine ekleyemezsin.",
+    "person_twice": "Bu kişi listede zaten var.",
+    "workspace_unsupported": "Windows'un hazır bir sandbox'ı olmadığı için çalışma alanı bu bilgisayarda açılamaz.",
+    "needs_sync": "Önce Collective sayfasında Cloud Sync'i başlat.",
+    "needs_card": "Bu Specter'ın henüz bir kartı yok; Specter kartı yazılmadan Specter açılamaz.",
+    "not_found": "Bu ID'ye ait, Collective'de adı bilinen bir profil bulunamadı."
   }
 }
