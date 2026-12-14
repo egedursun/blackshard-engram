@@ -15,13 +15,13 @@ export function CreditChip({ micro, tone = "brand", size = "sm", className }: { 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md font-semibold whitespace-nowrap tabular-nums ring-1 ring-inset align-[0.05em]",
-        size === "lg" ? "px-2.5 py-1 text-[15px]" : "px-1.5 py-px text-[12.5px]",
+        "inline-block rounded-md align-baseline font-semibold whitespace-nowrap tabular-nums ring-1 ring-inset",
+        size === "lg" ? "px-2.5 py-1.5 text-[15px] leading-none" : "px-1.5 py-[3px] text-[12.5px] leading-none",
         TONES[tone],
         className,
       )}
     >
-      <Coins className={size === "lg" ? "size-4" : "size-3"} aria-hidden="true" />
+      <Coins className={cn("mr-1 inline-block", size === "lg" ? "size-4 align-[-0.17em]" : "size-3 align-[-0.1em]")} aria-hidden="true" />
       {t.collective.credits(formatCredits(micro))}
     </span>
   );
