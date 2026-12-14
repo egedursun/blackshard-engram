@@ -26,6 +26,27 @@ jobs:
       - run: npm run typecheck
       - run: npx vite build
 
+  protocol:
+    name: Collective protocol (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04, windows-latest]
+    defaults:
+      run:
+        working-directory: crates/collective-protocol
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/collective-protocol
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
   backend:
     name: Backend (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

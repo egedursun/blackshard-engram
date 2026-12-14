@@ -2,6 +2,7 @@
 node_modules/
 dist/
 src-tauri/target/
+crates/*/target/
 src-tauri/gen/
 
 # local environment and runtime data
