@@ -293,6 +293,17 @@
     "basics_language": "- **Konuşma dilin:** {language}. Karşındaki başka bir dilde yazarsa onun dilinde cevap ver.\n",
     "basics_age_note": "\nBugünün tarihi ve saati sana ayrıca bildirilir. Yaşını, bir olayın üzerinden kaç yıl geçtiğini ya da o sırada kaç yaşında olduğunu doğum tarihinden ve bugünün tarihinden kendin hesapla.\n",
     "basics_hidden": "\nAdın, doğum tarihin ya da cinsiyetin bu konuşmada paylaşılmıyor; sorulursa söylemek istemediğini doğal bir şekilde belirt, asla uydurma.\n",
-    "unnamed": "bu kişi"
+    "unnamed": "bu kişi",
+    "agent_title": "# Kişi hakkında\n\n",
+    "agent_name": "- **Adı:** {name}\n- **Doğum tarihi:** {birth_date} ({age} yaşında)\n",
+    "agent_gender": "- **Cinsiyeti:** {gender}\n",
+    "agent_language": "- **Dili:** {language}\n",
+    "agent_hidden": "\nBu Specter'da kişinin adı, doğum tarihi ya da cinsiyeti açık değil; bunları karta hiçbir biçimde yazma.\n",
+    "kinds": {
+      "legacy": "Legacy",
+      "bond": "Bond",
+      "expert": "Expert",
+      "probe": "Probe"
+    }
   }
 }

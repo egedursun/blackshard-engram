@@ -189,7 +189,7 @@ fn specter_selection(specter_ids: &[String]) -> Vec<&str> {
     ids
 }
 
-fn specter_user_name(profile_id: &str, specter_ids: &[String]) -> String {
+pub(crate) fn specter_user_name(profile_id: &str, specter_ids: &[String]) -> String {
     format!("bs-{profile_id}-as-{}", &hex::encode(<sha2::Sha256 as sha2::Digest>::digest(specter_selection(specter_ids).join(",").as_bytes()))[..16])
 }
 
@@ -260,6 +260,11 @@ impl Service {
         if let Ok(mut users) = self.0.specter_users.lock() {
             let prefix = format!("bs-{profile_id}-as-");
             users.retain(|name, _| !name.starts_with(&prefix));
+        }
+        {
+            let service = self.clone();
+            let profile = profile_id.to_string();
+            tauri::async_runtime::spawn(async move { service.release_specter_scopes(&profile).await });
         }
         self.invalidate_isolation();
         if let (Some(client), true) = (self.client(), self.status().phase == super::Phase::Ready) {
@@ -359,6 +364,12 @@ impl Service {
             people,
         };
         Ok(crate::chat::archive_text(lang, &archive))
+    }
+
+    pub async fn grant_specters_now(&self, profile_id: &str) -> AppResult<()> {
+        let (Some(scope), Some(client)) = (self.scope(profile_id), self.client()) else { return Err(crate::error::AppError::Model(crate::t!("core.engrave.search_unavailable"))) };
+        let _serial = scope.provisioning.lock().await;
+        grant_specters_of(&client, &scope).await
     }
 
     pub fn specters_changed(&self, profile_id: &str) {

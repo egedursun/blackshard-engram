@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use rusqlite::Connection;
 
@@ -24,19 +24,31 @@ fn field_line(field: &super::schema::Field, lang: Lang) -> String {
     format!("`{}` **{}** · `{kind}`{note}{fed}", super::card::key(field), field.label.get(lang))
 }
 
-fn fields(section: &Section, lang: Lang) -> String {
-    section.fields.iter().map(|f| field_line(f, lang)).collect::<Vec<_>>().join("\n")
+fn open(field: &super::schema::Field, mask: Option<&BTreeSet<u16>>) -> bool {
+    mask.is_none_or(|m| m.contains(&field.id))
 }
 
+fn fields(section: &Section, lang: Lang, mask: Option<&BTreeSet<u16>>) -> String {
+    section.fields.iter().filter(|f| open(f, mask)).map(|f| field_line(f, lang)).collect::<Vec<_>>().join("\n")
+}
+
+#[cfg(test)]
 pub fn task(section: &Section, answers: &HashMap<String, String>, lang: Lang) -> String {
+    task_for(section, answers, lang, None)
+}
+
+pub fn task_for(section: &Section, answers: &HashMap<String, String>, lang: Lang, mask: Option<&BTreeSet<u16>>) -> String {
     let missing = crate::i18n::t_in(lang, "ai.engrave.task.unanswered");
+    let asked_for: Option<BTreeSet<&str>> = mask.map(|_| section.fields.iter().filter(|f| open(f, mask)).flat_map(|f| f.questions.iter().map(String::as_str)).collect());
     let questions = section
         .subgroups
         .iter()
+        .filter(|subgroup| asked_for.as_ref().is_none_or(|set| subgroup.questions.iter().any(|q| set.contains(q.id.as_str()))))
         .map(|subgroup| {
             let asked = subgroup
                 .questions
                 .iter()
+                .filter(|q| asked_for.as_ref().is_none_or(|set| set.contains(q.id.as_str())))
                 .map(|q| {
                     let answer = answers.get(&q.id).map(String::as_str).unwrap_or(&missing);
                     crate::tf_in!(lang, "ai.engrave.task.question", id = q.id, question = q.text[lang.index()], answer = answer)
@@ -47,19 +59,25 @@ pub fn task(section: &Section, answers: &HashMap<String, String>, lang: Lang) ->
         })
         .collect::<Vec<_>>()
         .join("\n\n");
-    let skeleton = format!("{{{}}}", section.fields.iter().map(|f| format!("\"{}\": …", super::card::key(f))).collect::<Vec<_>>().join(", "));
-    crate::tf_in!(lang, "ai.engrave.task.body", part = section.part_title(lang), section = section.title(lang), fields = fields(section, lang), questions = questions, skeleton = skeleton)
+    let skeleton = format!("{{{}}}", section.fields.iter().filter(|f| open(f, mask)).map(|f| format!("\"{}\": …", super::card::key(f))).collect::<Vec<_>>().join(", "));
+    crate::tf_in!(lang, "ai.engrave.task.body", part = section.part_title(lang), section = section.title(lang), fields = fields(section, lang, mask), questions = questions, skeleton = skeleton)
 }
 
+#[cfg(test)]
 pub fn shorten_task(section: &Section, values: &[serde_json::Value], long: &[String], lang: Lang) -> String {
-    let answer = serde_json::to_string_pretty(&super::card::keyed(section, values)).unwrap_or_default();
+    shorten_task_for(section, values, long, lang, None)
+}
+
+pub fn shorten_task_for(section: &Section, values: &[serde_json::Value], long: &[String], lang: Lang, mask: Option<&BTreeSet<u16>>) -> String {
+    let keyed: serde_json::Map<String, serde_json::Value> = section.fields.iter().zip(values).filter(|(f, _)| open(f, mask)).map(|(f, v)| (super::card::key(f), v.clone())).collect();
+    let answer = serde_json::to_string_pretty(&keyed).unwrap_or_default();
     let keys = long.join(", ");
     crate::tf_in!(
         lang,
         "ai.engrave.task.shorten",
         part = section.part_title(lang),
         section = section.title(lang),
-        fields = fields(section, lang),
+        fields = fields(section, lang, mask),
         keys = keys,
         text_words = super::card::TEXT_WORDS,
         items = super::card::MAX_ITEMS,
@@ -150,6 +168,18 @@ mod tests {
             assert!(text.contains("f100, f103") && text.contains("Kısa bir yürüyüşe çıkarsın.") && text.contains("\"f105\": null"), "{text}");
             assert!(["{part}", "{section}", "{fields}", "{keys}", "{text_words}", "{items}", "{wide}", "{item_words}", "{answer}"].iter().all(|p| !text.contains(p)), "{text}");
         }
+    }
+
+    #[test]
+    fn a_specter_task_lists_only_its_fields_and_the_questions_that_feed_them() {
+        let section = schema::find("C01.01").unwrap();
+        let mut answers = HashMap::new();
+        answers.insert("C01-001".to_string(), "Benim tam adım Deniz Leyla Aksu.".to_string());
+        let names = section.fields.iter().find(|f| f.id == 1).unwrap();
+        let mask: BTreeSet<u16> = [6].into_iter().collect();
+        let text = task_for(section, &answers, Lang::Tr, Some(&mask));
+        assert!(text.contains("\"f6\": …") && !text.contains("\"f1\": …") && !text.contains("`f1`"), "{text}");
+        assert!(!text.contains("Benim tam adım Deniz Leyla Aksu.") && names.questions.iter().all(|q| !text.contains(&format!("**Soru {q}:**"))), "answers to closed fields never reach the task: {text}");
     }
 
     #[test]

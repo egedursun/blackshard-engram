@@ -476,6 +476,35 @@ pub fn render_engrave_prompt(data: &UserData, persona: &Persona, settings: &Chat
     Ok(fill(crate::i18n::engrave_prompt(lang), values))
 }
 
+fn agent_basics(lang: Lang, projection: &Projection) -> String {
+    let mut text = crate::i18n::t_in(lang, "ai.specter.agent_title");
+    if projection.named() {
+        text.push_str(&crate::i18n::t_in(lang, "ai.specter.agent_name"));
+    }
+    if projection.gendered() {
+        text.push_str(&crate::i18n::t_in(lang, "ai.specter.agent_gender"));
+    }
+    text.push_str(&crate::i18n::t_in(lang, "ai.specter.agent_language"));
+    if !(projection.named() && projection.gendered()) {
+        text.push_str(&crate::i18n::t_in(lang, "ai.specter.agent_hidden"));
+    }
+    text.replace("{name}", "{{name}}").replace("{birth_date}", "{{birth_date}}").replace("{age}", "{{age}}").replace("{gender}", "{{gender}}").replace("{language}", "{{language}}")
+}
+
+pub fn render_spectral_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings, lang: Lang, specter: &str, projection: &Projection) -> AppResult<String> {
+    let values: Values = prompt_values_in(lang, data, persona, settings, false, None, false)?
+        .into_iter()
+        .map(|(key, value)| match key {
+            "photo_research" => (key, photo_research(data, lang)),
+            "people_research" => (key, people_research(data, lang)),
+            "archive" => (key, projection.archive.clone()),
+            _ => (key, value),
+        })
+        .collect();
+    let template = crate::i18n::spectral_prompt(lang).replace("{{basics}}", &agent_basics(lang, projection)).replace("{{specter}}", specter);
+    Ok(fill(&template, values))
+}
+
 fn splice_identity(prompt: &str, heading: &str, replacement: &str) -> Option<String> {
     let start = prompt.find(heading)?;
     let end = start + prompt[start..].find("\n---")? + 1;

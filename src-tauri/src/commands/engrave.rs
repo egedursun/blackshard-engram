@@ -15,7 +15,7 @@ async fn current(state: &AppState, tenant: &Arc<UserData>) -> AppResult<Status> 
     Ok(status)
 }
 
-fn ensure_tagging(state: &AppState) -> AppResult<()> {
+pub(crate) fn ensure_tagging(state: &AppState) -> AppResult<()> {
     if crate::tagging::ready(&state.models_dir) {
         Ok(())
     } else {
@@ -23,7 +23,7 @@ fn ensure_tagging(state: &AppState) -> AppResult<()> {
     }
 }
 
-async fn ensure_model(state: &AppState, tenant: &Arc<UserData>) -> AppResult<()> {
+pub(crate) async fn ensure_model(state: &AppState, tenant: &Arc<UserData>) -> AppResult<()> {
     let data = Arc::clone(tenant);
     let settings = blocking(move || crate::chat::load_settings(&data)).await?;
     super::chat::memory_backend(state, tenant, &settings).await.map(|_| ())

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use base64::Engine;
 use collective_protocol::api::{paths, PublicProfile, MAX_PROFILE_NAME_CHARS};
@@ -104,9 +104,34 @@ pub async fn specters_get(state: State<'_, AppState>) -> AppResult<SpectersView>
 #[tauri::command]
 pub async fn specters_create(app: AppHandle, state: State<'_, AppState>, name: String, fields: Vec<u16>, mode: Mode) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
-    change(&app, &state, tenant, false, move |conn, _| {
-        specters::create(conn, Draft { name, fields, mode }, now_ms())?;
+    super::engrave::ensure_tagging(&state)?;
+    super::engrave::ensure_model(&state, &tenant).await?;
+    let made = Arc::new(Mutex::new(None));
+    let slot = Arc::clone(&made);
+    let view = change(&app, &state, Arc::clone(&tenant), false, move |conn, _| {
+        let specter = specters::create(conn, Draft { name, fields, mode }, now_ms())?;
+        *crate::state::lock(&slot) = Some(specter.id);
         specters::load(conn)
+    })
+    .await?;
+    let id = crate::state::lock(&made).take();
+    if let Some(id) = id {
+        let data = Arc::clone(&tenant);
+        blocking(move || crate::engrave::begin_custom(&data, &id, now_ms())).await?;
+        crate::engrave::resume_pending(&app, &state, Arc::clone(&tenant));
+        crate::engrave::emit(&app, &tenant);
+    }
+    Ok(view)
+}
+
+#[tauri::command]
+pub async fn specters_card(state: State<'_, AppState>, id: String) -> AppResult<Option<String>> {
+    let tenant = state.active_data()?;
+    blocking(move || {
+        let conn = tenant.conn()?;
+        let book = specters::load(&conn)?;
+        let specter = book.get(&id).ok_or_else(|| AppError::Validation(crate::t!("core.specters.unknown")))?;
+        crate::engrave::store::specter_card(&conn, specter)
     })
     .await
 }
@@ -245,7 +270,12 @@ pub async fn specters_readiness(state: State<'_, AppState>, id: String) -> AppRe
         let conn = data.conn()?;
         let book = specters::load(&conn)?;
         let specter = book.get(&id).ok_or_else(|| AppError::Validation(crate::t!("core.specters.unknown")))?;
-        Ok((crate::engrave::store::body(&conn)?.is_some(), crate::engrave::store::has_card(&conn, specter)?))
+        let engraved = crate::engrave::store::body(&conn)?.is_some();
+        let mut all = engraved && crate::engrave::store::has_card(&conn, specter)?;
+        for other in book.specters.iter() {
+            all = all && crate::engrave::store::has_card(&conn, other)?;
+        }
+        Ok((engraved, all))
     })
     .await?;
     Ok(Readiness { started, tagging, connection, engraved, card })

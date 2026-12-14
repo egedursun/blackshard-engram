@@ -27,7 +27,7 @@ pub use engine::{Provider, TurnEvent, TurnInput, TurnOutcome};
 pub(crate) use prompt::extra_tools;
 #[cfg(test)]
 pub use prompt::render_prompt;
-pub use prompt::{day_bounds, day_label, iso_day, iso_time, render_engrave_prompt, render_mcp_instructions, render_mcp_persona, render_prompt_with, render_specter_prompt, archive_text, Archive, Persona, Projection};
+pub use prompt::{day_bounds, day_label, iso_day, iso_time, render_engrave_prompt, render_mcp_instructions, render_mcp_persona, render_prompt_with, render_specter_prompt, render_spectral_prompt, archive_text, Archive, Persona, Projection};
 use crate::error::{AppError, AppResult};
 use crate::i18n::Lang;
 use crate::user_data::UserData;

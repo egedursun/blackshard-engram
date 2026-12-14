@@ -121,6 +121,21 @@ pub fn parse(text: &str, section: &Section, strict: bool) -> Result<Values, Pars
     Ok(values)
 }
 
+pub fn parse_for(text: &str, section: &Section, strict: bool, mask: &std::collections::BTreeSet<u16>) -> Result<Values, ParseError> {
+    let values = parse(text, section, false)?;
+    let mut map = json_object(text).map(|m| m.into_iter().map(|(k, v)| (k.trim().to_lowercase(), v)).collect::<BTreeMap<String, Value>>()).unwrap_or_default();
+    if let Some(Value::Object(inner)) = map.get("fields").cloned() {
+        if !section.fields.iter().any(|f| map.contains_key(&key(f))) {
+            map = inner.into_iter().map(|(k, v)| (k.trim().to_lowercase(), v)).collect();
+        }
+    }
+    let missing: Vec<String> = section.fields.iter().filter(|f| mask.contains(&f.id) && !map.contains_key(&key(f))).map(key).collect();
+    if strict && !missing.is_empty() {
+        return Err(ParseError::Missing(missing));
+    }
+    Ok(section.fields.iter().zip(values).map(|(f, v)| if mask.contains(&f.id) { v } else { Value::Null }).collect())
+}
+
 pub const TEXT_WORDS: usize = 35;
 pub const ITEM_WORDS: usize = 25;
 pub const MAX_ITEMS: usize = 3;
@@ -219,6 +234,15 @@ mod tests {
 
     fn section(key: &str) -> &'static Section {
         schema::find(key).expect("section")
+    }
+
+    #[test]
+    fn a_specter_answer_keeps_only_its_open_fields_and_asks_only_for_them() {
+        let s = section("C05.01");
+        let mask: std::collections::BTreeSet<u16> = [100, 101].into_iter().collect();
+        let values = parse_for("{\"f100\": \"sakin\", \"f101\": [\"a\"], \"f102\": \"sızan bilgi\"}", s, true, &mask).unwrap();
+        assert_eq!((values[0].clone(), values[2].clone()), (json!("sakin"), Value::Null), "a field outside the Specter is dropped even if the model fills it");
+        assert_eq!(parse_for("{\"f100\": \"sakin\"}", s, true, &mask), Err(ParseError::Missing(vec!["f101".into()])), "only open fields are required");
     }
 
     #[test]

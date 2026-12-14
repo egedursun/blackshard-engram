@@ -17,6 +17,7 @@ const LEDGER: &str = "engrave.ledger";
 const JOB: &str = "engrave.job";
 const JOB_LEDGER: &str = "engrave.job.ledger";
 const STAGE: &str = "engrave.stage.";
+const SPECTRAL: &str = "engrave.spectral.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -33,6 +34,16 @@ pub struct Job {
     pub lang: String,
     pub state: JobState,
     pub error: Option<String>,
+    #[serde(default = "main_default")]
+    pub main: bool,
+    #[serde(default)]
+    pub specters: Vec<String>,
+    #[serde(default)]
+    pub retagged: bool,
+}
+
+fn main_default() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -66,6 +77,40 @@ fn stage_like() -> String {
     format!("{}%", STAGE.replace('_', "\\_"))
 }
 
+fn spectral_like(id: Option<&str>) -> String {
+    format!("{SPECTRAL}{}%", id.map(|i| format!("{i}.")).unwrap_or_default())
+}
+
+pub fn sections_for(fields: &std::collections::BTreeSet<u16>) -> Vec<&'static schema::Section> {
+    schema::sections().iter().filter(|s| s.fields.iter().any(|f| fields.contains(&f.id))).collect()
+}
+
+pub fn spectral_staged(conn: &Connection, id: &str) -> AppResult<HashSet<String>> {
+    let prefix = format!("{SPECTRAL}{id}.");
+    let mut stmt = conn.prepare("SELECT key, value FROM settings WHERE key LIKE ?1")?;
+    let rows = stmt.query_map(params![spectral_like(Some(id))], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+    Ok(rows.into_iter().filter_map(|(k, raw)| k.strip_prefix(&prefix).filter(|k| fits(k, &raw)).map(str::to_string)).collect())
+}
+
+pub fn spectral_stage(conn: &Connection, id: &str, section: &str, values: &Values) -> AppResult<()> {
+    let found = schema::find(section).ok_or_else(|| AppError::Internal(format!("engrave section {section} unknown")))?;
+    if values.len() != found.fields.len() {
+        return Err(AppError::Internal(format!("engrave part {section} has the wrong shape")));
+    }
+    write(conn, &format!("{SPECTRAL}{id}.{section}"), &card::keyed(found, values))
+}
+
+fn spectral_body(conn: &Connection, specter: &crate::specters::Specter, lang: Lang) -> AppResult<Option<String>> {
+    let fields: std::collections::BTreeSet<u16> = specter.fields().into_iter().collect();
+    let mut parts: BTreeMap<String, Values> = BTreeMap::new();
+    for section in sections_for(&fields) {
+        let raw: Option<String> = conn.query_row("SELECT value FROM settings WHERE key = ?1", params![format!("{SPECTRAL}{}.{}", specter.id, section.key)], |r| r.get(0)).optional()?;
+        let Some(values) = raw.and_then(|r| serde_json::from_str::<serde_json::Value>(&r).ok()).and_then(|v| card::stored(section, &v)) else { return Ok(None) };
+        parts.insert(section.key.clone(), values);
+    }
+    Ok(Some(card::render(schema::sections(), &parts, lang)))
+}
+
 const SPECTER_CARD: &str = "engrave.specter.";
 
 pub fn specter_card_key(id: &str) -> String {
@@ -97,12 +142,13 @@ pub fn body(conn: &Connection) -> AppResult<Option<(Lang, String)>> {
 }
 
 pub fn job(conn: &Connection) -> AppResult<Option<Job>> {
-    recover(conn, JOB, || Job { id: crate::chat::store::new_id(), started_at: crate::commands::common::now_ms(), lang: crate::i18n::parse_or_default("").code().to_string(), state: JobState::Paused, error: None })
+    recover(conn, JOB, || Job { id: crate::chat::store::new_id(), started_at: crate::commands::common::now_ms(), lang: crate::i18n::parse_or_default("").code().to_string(), state: JobState::Paused, error: None, main: true, specters: Vec::new(), retagged: false })
 }
 
 pub fn begin(conn: &Connection, job: &Job, snapshot: &Ledger) -> AppResult<()> {
     let tx = conn.unchecked_transaction()?;
     tx.execute("DELETE FROM settings WHERE key LIKE ?1 ESCAPE '\\'", params![stage_like()])?;
+    tx.execute("DELETE FROM settings WHERE key LIKE ?1", params![spectral_like(None)])?;
     write(&tx, JOB_LEDGER, snapshot)?;
     write(&tx, JOB, job)?;
     tx.commit()?;
@@ -135,6 +181,7 @@ pub fn stage(conn: &Connection, section: &str, values: &Values) -> AppResult<()>
 pub fn discard(conn: &Connection) -> AppResult<()> {
     let tx = conn.unchecked_transaction()?;
     tx.execute("DELETE FROM settings WHERE key LIKE ?1 ESCAPE '\\'", params![stage_like()])?;
+    tx.execute("DELETE FROM settings WHERE key LIKE ?1", params![spectral_like(None)])?;
     tx.execute("DELETE FROM settings WHERE key IN (?1, ?2)", params![JOB, JOB_LEDGER])?;
     tx.commit()?;
     Ok(())
@@ -146,43 +193,68 @@ pub struct Publish<'a> {
     pub now: i64,
 }
 
-pub fn publish(conn: &Connection, publish: Publish<'_>) -> AppResult<Meta> {
+pub fn publish(conn: &Connection, publish: Publish<'_>) -> AppResult<Option<Meta>> {
     let job = job(conn)?.ok_or_else(|| AppError::Internal("engrave job missing".into()))?;
-    let sections = schema::sections();
-    let mut parts: BTreeMap<String, Values> = BTreeMap::new();
-    for section in sections {
-        let raw: Option<String> = conn.query_row("SELECT value FROM settings WHERE key = ?1", params![format!("{STAGE}{}", section.key)], |r| r.get(0)).optional()?;
-        let values: Values = raw
-            .and_then(|r| serde_json::from_str::<serde_json::Value>(&r).ok())
-            .and_then(|v| card::stored(section, &v))
-            .ok_or_else(|| AppError::Internal(format!("engrave part {} missing", section.key)))?;
-        parts.insert(section.key.clone(), values);
-    }
     let lang = crate::i18n::parse_or_default(&job.lang);
-    let snapshot: Ledger = read(conn, JOB_LEDGER)?.unwrap_or_default();
-    let meta = Meta {
-        version: schema::version(),
-        lang: lang.code().to_string(),
-        created_at: publish.now,
-        started_at: job.started_at,
-        provider: publish.provider.to_string(),
-        model: publish.model.to_string(),
-        records: snapshot.len(),
-        sections: sections.len(),
-        fields: sections.iter().map(|s| s.fields.len()).sum(),
-        filled: parts.values().map(|v| card::filled(v)).sum(),
+    let book = crate::specters::load(conn)?;
+    let mut bodies: Vec<(String, String)> = Vec::new();
+    for id in &job.specters {
+        let Some(specter) = book.get(id).filter(|s| !s.is_legacy()) else { continue };
+        let body = spectral_body(conn, specter, lang)?.ok_or_else(|| AppError::Internal(format!("engrave card of {id} missing")))?;
+        bodies.push((id.clone(), body));
+    }
+    let main = if job.main {
+        let sections = schema::sections();
+        let mut parts: BTreeMap<String, Values> = BTreeMap::new();
+        for section in sections {
+            let raw: Option<String> = conn.query_row("SELECT value FROM settings WHERE key = ?1", params![format!("{STAGE}{}", section.key)], |r| r.get(0)).optional()?;
+            let values: Values = raw
+                .and_then(|r| serde_json::from_str::<serde_json::Value>(&r).ok())
+                .and_then(|v| card::stored(section, &v))
+                .ok_or_else(|| AppError::Internal(format!("engrave part {} missing", section.key)))?;
+            parts.insert(section.key.clone(), values);
+        }
+        let snapshot: Ledger = read(conn, JOB_LEDGER)?.unwrap_or_default();
+        let meta = Meta {
+            version: schema::version(),
+            lang: lang.code().to_string(),
+            created_at: publish.now,
+            started_at: job.started_at,
+            provider: publish.provider.to_string(),
+            model: publish.model.to_string(),
+            records: snapshot.len(),
+            sections: sections.len(),
+            fields: sections.iter().map(|s| s.fields.len()).sum(),
+            filled: parts.values().map(|v| card::filled(v)).sum(),
+        };
+        let body = card::render(sections, &parts, lang);
+        let keyed: BTreeMap<String, serde_json::Map<String, serde_json::Value>> = sections.iter().filter_map(|s| parts.get(&s.key).map(|v| (s.key.clone(), card::keyed(s, v)))).collect();
+        Some((meta, body, keyed, snapshot))
+    } else {
+        None
     };
-    let body = card::render(sections, &parts, lang);
-    let keyed: BTreeMap<&str, serde_json::Map<String, serde_json::Value>> = sections.iter().filter_map(|s| parts.get(&s.key).map(|v| (s.key.as_str(), card::keyed(s, v)))).collect();
     let tx = conn.unchecked_transaction()?;
-    write(&tx, PARTS, &keyed)?;
-    db::set_setting(&tx, BODY, &body)?;
-    write(&tx, LEDGER, &snapshot)?;
-    write(&tx, META, &meta)?;
+    if let Some((meta, body, keyed, snapshot)) = &main {
+        write(&tx, PARTS, keyed)?;
+        db::set_setting(&tx, BODY, body)?;
+        write(&tx, LEDGER, snapshot)?;
+        write(&tx, META, meta)?;
+    }
+    for (id, body) in &bodies {
+        db::set_setting(&tx, &specter_card_key(id), body)?;
+    }
     tx.execute("DELETE FROM settings WHERE key LIKE ?1 ESCAPE '\\'", params![stage_like()])?;
+    tx.execute("DELETE FROM settings WHERE key LIKE ?1", params![spectral_like(None)])?;
     tx.execute("DELETE FROM settings WHERE key IN (?1, ?2)", params![JOB, JOB_LEDGER])?;
     tx.commit()?;
-    Ok(meta)
+    Ok(main.map(|(meta, ..)| meta))
+}
+
+pub fn specter_card(conn: &Connection, specter: &crate::specters::Specter) -> AppResult<Option<String>> {
+    if specter.is_legacy() {
+        return Ok(body(conn)?.map(|(_, text)| text));
+    }
+    Ok(db::get_setting(conn, &specter_card_key(&specter.id))?.filter(|t| !t.trim().is_empty()))
 }
 
 #[cfg(test)]
@@ -199,7 +271,7 @@ mod tests {
     }
 
     fn sample_job() -> Job {
-        Job { id: "j".into(), started_at: 5, lang: "tr".into(), state: JobState::Running, error: None }
+        Job { id: "j".into(), started_at: 5, lang: "tr".into(), state: JobState::Running, error: None, main: true, specters: Vec::new(), retagged: false }
     }
 
     fn fill(conn: &Connection, upto: usize) {
@@ -251,7 +323,7 @@ mod tests {
         assert!(publish(&conn, Publish { provider: "claude", model: "m", now: 9 }).is_err());
         assert!(meta(&conn).unwrap().is_none(), "a partial card is never published");
         fill(&conn, schema::total());
-        let meta = publish(&conn, Publish { provider: "claude", model: "m", now: 9 }).unwrap();
+        let meta = publish(&conn, Publish { provider: "claude", model: "m", now: 9 }).unwrap().unwrap();
         assert_eq!((meta.version, meta.records, meta.sections, meta.filled, meta.started_at, meta.created_at), (schema::version(), 2, schema::total(), schema::total(), 5, 9));
         assert!(job_is_gone(&conn) && staged(&conn).unwrap().is_empty());
         let (lang, text) = body(&conn).unwrap().unwrap();

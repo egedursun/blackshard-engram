@@ -119,6 +119,9 @@ pub trait PhotoBackend: Send + Sync + 'static {
     fn client(&self) -> Option<super::indexer::Client>;
     fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<crate::vision::Embedder>, String>> + Send + '_>>;
     fn bridge(&self) -> Option<Arc<super::bridge::Bridge>>;
+    fn restricted(&self) -> bool {
+        false
+    }
 }
 
 struct Switches {
@@ -311,6 +314,10 @@ impl PhotoTools {
         let mut content = Vec::new();
         let mut missing = Vec::new();
         for id in ids {
+            if self.service.restricted() && !self.visible_photo(&data.profile_id, &id).await {
+                missing.push(id);
+                continue;
+            }
             let row = match data.conn().and_then(|c| db::get_photo(&c, &id)) {
                 Ok(Some(row)) if !photos::is_people_photo(&row.owner_kind) || self.people_on() => row,
                 _ => {
@@ -839,6 +846,13 @@ impl PhotoTools {
 
     fn allowed(&self, name: &str) -> bool {
         Self::on(&self.switches(), name)
+    }
+
+    async fn visible_photo(&self, profile_id: &str, id: &str) -> bool {
+        let Some(client) = self.service.client() else { return false };
+        let indices = format!("{},{}", photos::alias(profile_id), super::people_index::alias(profile_id));
+        let query = json!({ "size": 0, "track_total_hits": true, "query": { "bool": { "should": [{ "term": { "photo_id": id } }, { "term": { "photo_ids": id } }], "minimum_should_match": 1 } } });
+        client.search_lenient(&indices, query).await.ok().and_then(|found| found.pointer("/hits/total/value").and_then(serde_json::Value::as_u64)).unwrap_or(0) > 0
     }
 
     fn people_on(&self) -> bool {

@@ -73,11 +73,15 @@ fn load_settings(tenant: &Arc<UserData>) -> impl std::future::Future<Output = Ap
 }
 
 pub(crate) async fn backend_for(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: crate::agent::Caller) -> AppResult<Backend> {
-    build_backend(state, tenant, settings, Some(caller)).await
+    build_backend(state, tenant, settings, Some(caller), None).await
 }
 
 pub(crate) async fn memory_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings) -> AppResult<Backend> {
-    build_backend(state, tenant, settings, None).await
+    build_backend(state, tenant, settings, None, None).await
+}
+
+pub(crate) async fn specter_memory_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, scope: &crate::search::specter_scope::SpecterScope) -> AppResult<Backend> {
+    build_backend(state, tenant, settings, None, Some(scope)).await
 }
 
 async fn extra_tools_url(state: &AppState, tenant: &Arc<UserData>, caller: Option<&crate::agent::Caller>) -> AppResult<Option<String>> {
@@ -126,8 +130,11 @@ pub(crate) async fn helper_backend(state: &AppState, tenant: &Arc<UserData>, set
     }
 }
 
-async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: Option<crate::agent::Caller>) -> AppResult<Backend> {
-    let memory = || state.search.mcp_url_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")));
+async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: Option<crate::agent::Caller>, specter: Option<&crate::search::specter_scope::SpecterScope>) -> AppResult<Backend> {
+    let memory = || match specter {
+        Some(scope) => Ok(scope.url()),
+        None => state.search.mcp_url_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready"))),
+    };
     if caller.is_some() {
         state.tools_for(&tenant.profile_id)?.prepare(tenant).await;
     }
@@ -145,7 +152,10 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
             Ok(Backend::Codex { exe, mcp_url, tools_url: extra_tools_url(state, tenant, caller.as_ref()).await?, model, effort, home })
         }
         Provider::Api => {
-            let tools = state.search.memory_tools_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")))?;
+            let tools = match specter {
+                Some(scope) => scope.tools(),
+                None => state.search.memory_tools_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready")))?,
+            };
             let (endpoint, info) = api_choice(state, tenant, settings).await?;
             if let Some(m) = info.as_ref().filter(|m| !m.tools) {
                 return Err(AppError::Validation(crate::t!("core.commands.chat.model_no_tools", model = m.name)));

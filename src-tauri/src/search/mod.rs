@@ -11,6 +11,7 @@ mod vision_setup;
 pub mod photos;
 pub mod schema;
 pub mod scopes;
+pub mod specter_scope;
 pub mod tags;
 pub mod secure;
 
@@ -153,6 +154,7 @@ struct Shared {
     active: Mutex<Option<Arc<UserData>>>,
     scopes: Mutex<BTreeMap<String, Arc<scopes::Scope>>>,
     specter_users: Mutex<std::collections::HashMap<String, secure::Credentials>>,
+    specter_scopes: tokio::sync::Mutex<std::collections::HashMap<String, Arc<specter_scope::SpecterScope>>>,
     isolated_for: Mutex<Option<Vec<String>>>,
     notify: Notify,
     retry_now: Notify,
@@ -503,6 +505,7 @@ impl Service {
         if let Ok(mut users) = self.0.specter_users.lock() {
             users.clear();
         }
+        self.release_all_specter_scopes().await;
         for scope in self.scopes() {
             scope.close_bridge();
         }
