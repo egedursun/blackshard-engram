@@ -287,6 +287,14 @@ mod tests {
     }
 
     #[test]
+    fn the_wire_names_and_the_time_window_stay_fixed() {
+        let names = [headers::PROTOCOL, headers::ID, headers::APP_VERSION, headers::TIMESTAMP, headers::NONCE, headers::CONTENT_SHA256, headers::SIGNATURE];
+        assert_eq!(names, ["x-blackshard-protocol", "x-blackshard-id", "x-blackshard-app-version", "x-blackshard-timestamp", "x-blackshard-nonce", "x-blackshard-content-sha256", "x-blackshard-signature"]);
+        assert_eq!(MAX_SKEW_SECS, 300);
+        assert_eq!(crate::VERSION_PATH, "/v1/version");
+    }
+
+    #[test]
     fn the_protocol_header_is_read_on_its_own() {
         let only = [(headers::PROTOCOL, "7".to_string())];
         assert_eq!(protocol_of(lookup(&only)), Ok(7));
