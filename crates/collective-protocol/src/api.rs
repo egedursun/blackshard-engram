@@ -139,6 +139,10 @@ pub struct Balance {
     pub balance_micro: i64,
     pub reserved_micro: i64,
     pub available_micro: i64,
+    #[serde(default)]
+    pub copies: u64,
+    #[serde(default)]
+    pub bytes: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

@@ -86,11 +86,13 @@ pub struct BalanceView {
     pub balance_micro: i64,
     pub reserved_micro: i64,
     pub available_micro: i64,
+    pub copies: u64,
+    pub bytes: u64,
 }
 
 impl From<collective_protocol::api::Balance> for BalanceView {
     fn from(b: collective_protocol::api::Balance) -> Self {
-        Self { balance_micro: b.balance_micro, reserved_micro: b.reserved_micro, available_micro: b.available_micro }
+        Self { balance_micro: b.balance_micro, reserved_micro: b.reserved_micro, available_micro: b.available_micro, copies: b.copies, bytes: b.bytes }
     }
 }
 
