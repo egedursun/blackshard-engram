@@ -115,6 +115,8 @@ export const collective = {
     description: "Profil kimliğin ve şifrenle Collective'deki kopyanı aç. Kredi anahtarı gerekmez.",
     id: "Profil kimliği",
     idPlaceholder: "32 karakterlik kimlik",
+    idHint: "Kimliğin, profilinin Hesap sayfasındaki kimlik kartında yazar.",
+    trust: "Şifren bu bilgisayardan çıkmaz. Collective yalnızca ondan türetilen bir kanıtı doğrular; kopyanın içini hiçbir zaman göremez.",
     password: "Şifre",
     submit: "Aç",
     lastSync: "Son eşitleme",

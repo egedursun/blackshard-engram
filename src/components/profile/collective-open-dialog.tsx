@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, CloudDownload, Coins, Loader2, LockKeyhole, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, CloudDownload, Coins, Fingerprint, HardDrive, History, KeyRound, Loader2, LockKeyhole, Plus, ShieldCheck, Trash2, type LucideIcon } from "lucide-react";
 
 import { api, toBackendError, type CollectiveCard, type CollectivePrices, type Profile } from "@/lib/api";
 import { formatBytes, formatCredits, formatDateTime } from "@/lib/format";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ShardGlowIcon } from "@/components/shard-glow-icon";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Progress } from "@/components/ui/progress";
@@ -20,11 +21,30 @@ type Step = { kind: "form" } | { kind: "card"; card: CollectiveCard } | { kind: 
 
 const GB = 1024 ** 3;
 
-function Fact({ label, value }: { label: string; value: string }) {
+function CollectiveHeader({ title, description }: { title: string; description: string }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-[12px] text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-[13.5px] font-medium text-foreground tabular-nums">{value}</dd>
+    <div className="relative flex items-start gap-4">
+      <span className="group grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand-violet/25 via-brand-violet/10 to-brand-cyan/15 ring-1 ring-inset ring-brand-violet/35 shadow-[0_10px_30px_-14px_var(--brand-violet)]">
+        <ShardGlowIcon icon={CloudDownload} className="size-[22px]" lit />
+      </span>
+      <div className="min-w-0 pr-8 pt-0.5">
+        <DialogTitle className="text-[18px]">{title}</DialogTitle>
+        <DialogDescription className="mt-1 break-words">{description}</DialogDescription>
+      </div>
+    </div>
+  );
+}
+
+function Fact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3 px-5 py-3 [&+&]:border-l [&+&]:border-border/60">
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent/60 text-muted-foreground ring-1 ring-inset ring-border/60">
+        <Icon className="size-4" aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <dt className="text-[11.5px] text-muted-foreground">{label}</dt>
+        <dd className="text-[13.5px] font-medium text-foreground tabular-nums">{value}</dd>
+      </div>
     </div>
   );
 }
@@ -81,7 +101,9 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
 
   async function unlock(e: FormEvent) {
     e.preventDefault();
-    if (!id.trim() || !password || busy) return;
+    if (busy) return;
+    if (id.length !== 32) return document.getElementById("collective-open-id")?.focus();
+    if (!password) return document.getElementById("collective-open-password")?.focus();
     setBusy(true);
     setError(null);
     try {
@@ -128,39 +150,70 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
     <>
       <Dialog open={open} onOpenChange={(next) => !next && close()}>
         <DialogContent className="max-w-[560px]" hideClose={running} onInteractOutside={(e) => running && e.preventDefault()} onEscapeKeyDown={(e) => running && e.preventDefault()}>
-          <div className="min-h-0 space-y-6 overflow-y-auto px-8 pt-8 pb-7 scrollbar-thin">
+          <div className="relative min-h-0 space-y-6 overflow-y-auto px-8 pt-8 pb-7 scrollbar-thin">
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-violet/70 to-transparent" />
+            <span aria-hidden="true" className="pointer-events-none absolute -top-24 -left-16 size-56 rounded-full bg-brand-violet/[0.13] blur-3xl" />
+            <span aria-hidden="true" className="pointer-events-none absolute -top-20 right-0 size-44 rounded-full bg-brand-cyan/[0.07] blur-3xl" />
             {step.kind === "form" && (
               <form onSubmit={unlock} className="space-y-5">
-                <EngramDialogHeader icon={CloudDownload} title={O.title} description={O.description} />
+                <CollectiveHeader title={O.title} description={O.description} />
                 <div className="space-y-2">
                   <label htmlFor="collective-open-id" className="block text-[12.5px] font-medium text-muted-foreground">
                     {O.id}
                   </label>
-                  <Input id="collective-open-id" autoFocus value={id} onChange={(e) => setId(e.target.value)} placeholder={O.idPlaceholder} autoComplete="off" spellCheck={false} className="h-11 font-mono" disabled={busy} />
+                  <div className="relative">
+                    <Fingerprint className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-brand-lavender" aria-hidden="true" />
+                    <Input
+                      id="collective-open-id"
+                      autoFocus
+                      value={id}
+                      onChange={(e) => setId(e.target.value.toLowerCase().replace(/[^0-9a-f]/g, "").slice(0, 32))}
+                      placeholder={O.idPlaceholder}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="h-11 pr-16 pl-10 font-mono tracking-wide"
+                      disabled={busy}
+                      aria-describedby="collective-open-id-hint"
+                    />
+                    <span className={cn("pointer-events-none absolute top-1/2 right-3.5 flex -translate-y-1/2 items-center gap-1 text-[11.5px] tabular-nums", id.length === 32 ? "text-success" : "text-muted-foreground")}>
+                      {id.length === 32 ? <Check className="size-3.5" /> : null}
+                      {id.length}/32
+                    </span>
+                  </div>
+                  <p id="collective-open-id-hint" className="text-[12px] leading-5 text-muted-foreground">
+                    {O.idHint}
+                  </p>
                 </div>
                 <div className="space-y-2">
                   <label htmlFor="collective-open-password" className="block text-[12.5px] font-medium text-muted-foreground">
                     {O.password}
                   </label>
-                  <PasswordInput
-                    id="collective-open-password"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (error) setError(null);
-                    }}
-                    invalid={error !== null}
-                    disabled={busy}
-                    autoComplete="off"
-                    className="h-11"
-                  />
-                  <FieldMessage error={error} />
+                  <div className="relative">
+                    <KeyRound className="pointer-events-none absolute top-[22px] left-3.5 z-10 size-4 -translate-y-1/2 text-brand-lavender" aria-hidden="true" />
+                    <PasswordInput
+                      id="collective-open-password"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (error) setError(null);
+                      }}
+                      invalid={error !== null}
+                      disabled={busy}
+                      autoComplete="off"
+                      className="h-11 pl-10"
+                    />
+                  </div>
+                  {error && <FieldMessage error={error} />}
                 </div>
-                <div className="flex justify-end gap-2 border-t border-border/60 pt-4">
-                  <Button type="button" variant="ghost" onClick={close} disabled={busy}>
+                <div className="flex items-start gap-2.5 rounded-xl bg-brand-cyan/[0.05] px-3.5 py-3 ring-1 ring-inset ring-brand-cyan/20">
+                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-cyan" aria-hidden="true" />
+                  <p className="text-[12px] leading-5 text-muted-foreground">{O.trust}</p>
+                </div>
+                <div className="flex justify-end gap-2 pt-1">
+                  <Button type="button" variant="ghost" onClick={close} disabled={busy} className="h-10">
                     {t.common.cancel}
                   </Button>
-                  <Button type="submit" disabled={!id.trim() || !password || busy}>
+                  <Button type="submit" disabled={busy} className="h-10 px-5">
                     {busy ? <Loader2 className="animate-spin" /> : <LockKeyhole />} {O.submit}
                   </Button>
                 </div>
@@ -169,13 +222,17 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
 
             {step.kind === "card" && (
               <>
-                <EngramDialogHeader icon={step.card.deleted ? AlertTriangle : CloudDownload} tone={step.card.deleted ? "danger" : "brand"} title={step.card.name ?? O.deleted} description={step.card.deleted ? O.deletedBody : O.downloadBody} />
-                <div className="rounded-xl bg-background/50 px-5 py-4 ring-1 ring-inset ring-border/70">
-                  <p className="font-mono text-[12px] break-all text-muted-foreground">{step.card.id}</p>
+                {step.card.deleted ? <EngramDialogHeader icon={AlertTriangle} tone="danger" title={step.card.name ?? O.deleted} description={O.deletedBody} /> : <CollectiveHeader title={step.card.name ?? O.title} description={O.downloadBody} />}
+                <div className="rounded-xl bg-background/50 ring-1 ring-inset ring-border/70">
+                  <div className="flex items-center gap-3 px-5 py-3.5">
+                    <Fingerprint className="size-4 shrink-0 text-brand-lavender" aria-hidden="true" />
+                    <span className="sr-only">{O.id}</span>
+                    <code className="font-mono text-[13px] tracking-[0.04em] break-all text-foreground/90">{step.card.id.match(/.{1,4}/g)?.join(" ")}</code>
+                  </div>
                   {!step.card.deleted && (
-                    <dl className="mt-3.5 grid grid-cols-2 gap-4 border-t border-border/60 pt-3.5">
-                      <Fact label={O.lastSync} value={step.card.lastSyncAt ? formatDateTime(step.card.lastSyncAt) : "—"} />
-                      <Fact label={O.size} value={formatBytes(step.card.bytes)} />
+                    <dl className="grid grid-cols-2 border-t border-border/60">
+                      <Fact icon={History} label={O.lastSync} value={step.card.lastSyncAt ? formatDateTime(step.card.lastSyncAt) : "—"} />
+                      <Fact icon={HardDrive} label={O.size} value={formatBytes(step.card.bytes)} />
                     </dl>
                   )}
                 </div>
@@ -231,7 +288,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
 
             {step.kind === "running" && (
               <>
-                <EngramDialogHeader icon={CloudDownload} title={O.downloading} description={step.card.name ?? step.card.id} />
+                <CollectiveHeader title={O.downloading} description={step.card.name ?? step.card.id} />
                 <div className="space-y-2" aria-live="polite">
                   <Progress value={pct} />
                   <p className="flex justify-between text-[12px] text-muted-foreground tabular-nums">

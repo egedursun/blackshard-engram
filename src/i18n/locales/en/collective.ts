@@ -116,6 +116,8 @@ export const collective: Messages["collective"] = {
     description: "Open your copy on Collective with your profile ID and password. No credit key is needed.",
     id: "Profile ID",
     idPlaceholder: "32-character ID",
+    idHint: "Your ID is on the identity card on your profile's Account page.",
+    trust: "Your password never leaves this computer. Collective only checks a proof derived from it and can never see inside the copy.",
     password: "Password",
     submit: "Open",
     lastSync: "Last synced",
