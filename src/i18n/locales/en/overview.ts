@@ -5,6 +5,13 @@ import type { Messages } from "../tr";
 const num = (n: number) => plural(n, { one: "#", other: "#" });
 
 export const overview: Messages["overview"] = {
+  collective: {
+    title: "Obsidian Collective",
+    description: "Your encrypted copy, your credits and who can talk to which side of you.",
+    link: "Go to Collective",
+    specters: "Specters",
+    pausedNote: "Paused: no one can talk to your Specters.",
+  },
   page: {
     title: "Overview",
     description:

@@ -31,6 +31,7 @@ import { BodyCard, FaceCard, SpeedCard, VoiceCard } from "./overview/clone-cards
 import { DnaCard } from "./overview/dna-card";
 import { AgentMemoryCard } from "./overview/agent-memory-card";
 import { AutomationCard } from "./overview/automation-card";
+import { CollectiveCard } from "./overview/collective-card";
 import { ArchiveCard } from "./overview/archive-card";
 import { EngraveOverviewCard } from "./overview/engrave-card";
 import { GalleryCard } from "./overview/gallery-card";
@@ -208,6 +209,8 @@ export function OverviewPage({
         <EngraveOverviewCard onOpen={() => onNavigate("chat")} />
         <AutomationCard onOpen={() => onNavigate("automation")} />
       </div>
+
+      <CollectiveCard onOpen={() => onNavigate("collective")} />
 
       <AgentMemoryCard onOpen={() => onNavigate("account")} />
 

@@ -3,6 +3,13 @@ import { plural } from "@/i18n/runtime";
 const num = (n: number) => plural(n, { one: "#", other: "#" });
 
 export const overview = {
+  collective: {
+    title: "Obsidian Collective",
+    description: "Şifreli kopyan, kredilerin ve hangi yanınla kimin konuşabileceği.",
+    link: "Collective'e git",
+    specters: "Specter'lar",
+    pausedNote: "Duraklatıldı: kimse Specter'larınla konuşamıyor.",
+  },
   page: {
     title: "Genel bakış",
     description:
