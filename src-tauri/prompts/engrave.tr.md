@@ -63,7 +63,7 @@ Liste öğeleri her zaman düz metindir; nesne ya da iç içe liste kullanma.
 
 # Çıktı
 
-Araştırman bittiğinde yalnızca tek bir JSON nesnesi döndür; öncesinde ya da sonrasında hiçbir metin yazma. Anahtarlar alanların kimlikleridir ("f1", "f2", …) ve her alan kimliği mutlaka bulunur. Soruların kimlikleri (örneğin "C01-005") alan kimliği değildir; bir alanı, kendisini besleyen soruların cevaplarıyla doldur. `metin` türündeki alanların değeri tek bir metindir; diğer türlerin değeri metinlerden oluşan bir listedir. Bilgi yoksa değer `null` olur.
+Araştırman bittiğinde yalnızca tek bir JSON nesnesi döndür; öncesinde ya da sonrasında hiçbir metin yazma. Anahtarlar, alan listesinde ve şablonda görünen alan kimlikleridir (örneğin "f37"); her alan kimliği mutlaka bulunur. Soruların kimlikleri (örneğin "C01-005") alan kimliği değildir; bir alanı, kendisini besleyen soruların cevaplarıyla doldur. `metin` türündeki alanların değeri tek bir metindir; diğer türlerin değeri metinlerden oluşan bir listedir. Bilgi yoksa değer `null` olur.
 
 # Bugün ve hafızası
 

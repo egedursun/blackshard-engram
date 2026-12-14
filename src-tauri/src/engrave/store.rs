@@ -102,7 +102,7 @@ pub fn set_job(conn: &Connection, job: &Job) -> AppResult<()> {
 
 fn fits(key: &str, raw: &str) -> bool {
     let Some(section) = schema::find(key) else { return false };
-    serde_json::from_str::<Values>(raw).map(|v| v.len() == section.fields.len()).unwrap_or(false)
+    serde_json::from_str::<serde_json::Value>(raw).ok().and_then(|v| card::stored(section, &v)).is_some()
 }
 
 pub fn staged(conn: &Connection) -> AppResult<HashSet<String>> {
@@ -112,7 +112,11 @@ pub fn staged(conn: &Connection) -> AppResult<HashSet<String>> {
 }
 
 pub fn stage(conn: &Connection, section: &str, values: &Values) -> AppResult<()> {
-    write(conn, &format!("{STAGE}{section}"), values)
+    let found = schema::find(section).ok_or_else(|| AppError::Internal(format!("engrave section {section} unknown")))?;
+    if values.len() != found.fields.len() {
+        return Err(AppError::Internal(format!("engrave part {section} has the wrong shape")));
+    }
+    write(conn, &format!("{STAGE}{section}"), &card::keyed(found, values))
 }
 
 pub fn discard(conn: &Connection) -> AppResult<()> {
@@ -135,10 +139,10 @@ pub fn publish(conn: &Connection, publish: Publish<'_>) -> AppResult<Meta> {
     let mut parts: BTreeMap<String, Values> = BTreeMap::new();
     for section in sections {
         let raw: Option<String> = conn.query_row("SELECT value FROM settings WHERE key = ?1", params![format!("{STAGE}{}", section.key)], |r| r.get(0)).optional()?;
-        let values: Values = raw.and_then(|r| serde_json::from_str(&r).ok()).ok_or_else(|| AppError::Internal(format!("engrave part {} missing", section.key)))?;
-        if values.len() != section.fields.len() {
-            return Err(AppError::Internal(format!("engrave part {} has the wrong shape", section.key)));
-        }
+        let values: Values = raw
+            .and_then(|r| serde_json::from_str::<serde_json::Value>(&r).ok())
+            .and_then(|v| card::stored(section, &v))
+            .ok_or_else(|| AppError::Internal(format!("engrave part {} missing", section.key)))?;
         parts.insert(section.key.clone(), values);
     }
     let lang = crate::i18n::parse_or_default(&job.lang);
@@ -156,8 +160,9 @@ pub fn publish(conn: &Connection, publish: Publish<'_>) -> AppResult<Meta> {
         filled: parts.values().map(|v| card::filled(v)).sum(),
     };
     let body = card::render(sections, &parts, lang);
+    let keyed: BTreeMap<&str, serde_json::Map<String, serde_json::Value>> = sections.iter().filter_map(|s| parts.get(&s.key).map(|v| (s.key.as_str(), card::keyed(s, v)))).collect();
     let tx = conn.unchecked_transaction()?;
-    write(&tx, PARTS, &parts)?;
+    write(&tx, PARTS, &keyed)?;
     db::set_setting(&tx, BODY, &body)?;
     write(&tx, LEDGER, &snapshot)?;
     write(&tx, META, &meta)?;
@@ -200,9 +205,18 @@ mod tests {
         begin(&conn, &sample_job(), &snapshot).unwrap();
         fill(&conn, 3);
         assert_eq!(staged(&conn).unwrap().len(), 3);
-        stage(&conn, "C01.04", &vec![json!("x"); 99]).unwrap();
-        stage(&conn, "C99.01", &vec![json!("x")]).unwrap();
+        assert!(stage(&conn, "C01.04", &vec![json!("x"); 99]).is_err() && stage(&conn, "C99.01", &vec![json!("x")]).is_err());
+        db::set_setting(&conn, &format!("{STAGE}C01.04"), &json!(vec!["x"; 99]).to_string()).unwrap();
+        db::set_setting(&conn, &format!("{STAGE}C99.01"), "[\"x\"]").unwrap();
         assert_eq!(staged(&conn).unwrap().len(), 3, "a part of another shape or an unknown section is not finished");
+        let raw: serde_json::Value = serde_json::from_str(&db::get_setting(&conn, &format!("{STAGE}C01.01")).unwrap().unwrap()).unwrap();
+        let first = &schema::sections()[0];
+        assert_eq!(raw.get(card::key(&first.fields[0])), Some(&json!("x")), "a staged part is keyed by permanent field ids");
+        let legacy = schema::find("C01.04").unwrap();
+        let mut positional = vec![Value::Null; legacy.fields.len()];
+        positional[0] = json!("eski");
+        db::set_setting(&conn, &format!("{STAGE}C01.04"), &serde_json::to_string(&positional).unwrap()).unwrap();
+        assert_eq!(staged(&conn).unwrap().len(), 4, "a part staged before field ids still counts, in schema order");
         discard(&conn).unwrap();
         assert!(job_is_gone(&conn));
         assert!(staged(&conn).unwrap().is_empty());

@@ -7,8 +7,8 @@ use crate::i18n::Lang;
 
 pub type Values = Vec<Value>;
 
-pub fn key(index: usize) -> String {
-    format!("f{}", index + 1)
+pub fn key(field: &Field) -> String {
+    format!("f{}", field.id)
 }
 
 fn strip_fence(text: &str) -> &str {
@@ -91,12 +91,13 @@ pub fn normalize(field: &Field, value: &Value) -> Value {
 #[derive(Debug, PartialEq)]
 pub enum ParseError {
     NotJson,
-    Missing(Vec<usize>),
+    Missing(Vec<String>),
 }
 
 pub fn parse(text: &str, section: &Section, strict: bool) -> Result<Values, ParseError> {
     let mut map = json_object(text).ok_or(ParseError::NotJson)?;
-    if !map.keys().any(|k| k.trim() == key(0)) {
+    let first = section.fields.first().map(key).unwrap_or_default();
+    if !map.keys().any(|k| k.trim().to_lowercase() == first) {
         if let Some(Value::Object(inner)) = map.get("fields").cloned() {
             map = inner;
         }
@@ -106,11 +107,10 @@ pub fn parse(text: &str, section: &Section, strict: bool) -> Result<Values, Pars
     let values = section
         .fields
         .iter()
-        .enumerate()
-        .map(|(i, field)| match keyed.get(&key(i)) {
+        .map(|field| match keyed.get(&key(field)) {
             Some(value) => normalize(field, value),
             None => {
-                missing.push(i + 1);
+                missing.push(key(field));
                 Value::Null
             }
         })
@@ -130,18 +130,17 @@ fn words(text: &str) -> usize {
     text.split_whitespace().count()
 }
 
-pub fn overflow(section: &Section, values: &[Value]) -> Vec<usize> {
+pub fn overflow(section: &Section, values: &[Value]) -> Vec<String> {
     section
         .fields
         .iter()
         .zip(values)
-        .enumerate()
-        .filter(|(_, (field, value))| match value {
+        .filter(|(field, value)| match value {
             Value::String(text) => words(text) > if field.kind.is_text() { TEXT_WORDS } else { ITEM_WORDS },
             Value::Array(items) => field.kind.cap().is_some_and(|cap| items.len() > cap) || items.iter().filter_map(Value::as_str).any(|item| words(item) > ITEM_WORDS),
             _ => false,
         })
-        .map(|(i, _)| i + 1)
+        .map(|(field, _)| key(field))
         .collect()
 }
 
@@ -149,8 +148,16 @@ pub fn keeps_every_field(before: &[Value], after: &[Value]) -> bool {
     before.len() == after.len() && before.iter().zip(after).all(|(b, a)| b.is_null() || !a.is_null())
 }
 
-pub fn keyed(values: &[Value]) -> serde_json::Map<String, Value> {
-    values.iter().enumerate().map(|(i, v)| (key(i), v.clone())).collect()
+pub fn keyed(section: &Section, values: &[Value]) -> serde_json::Map<String, Value> {
+    section.fields.iter().zip(values).map(|(f, v)| (key(f), v.clone())).collect()
+}
+
+pub fn stored(section: &Section, raw: &Value) -> Option<Values> {
+    match raw {
+        Value::Array(list) if list.len() == section.fields.len() => Some(list.clone()),
+        Value::Object(map) => section.fields.iter().map(|f| map.get(&key(f)).cloned()).collect(),
+        _ => None,
+    }
 }
 
 pub fn filled(values: &[Value]) -> usize {
@@ -218,7 +225,7 @@ mod tests {
     fn model_output_is_read_from_plain_fenced_or_wrapped_json_and_normalised_by_field_type() {
         let s = section("C05.01");
         assert_eq!(s.fields.len(), 6);
-        let raw = "Araştırdım.\n```json\n{\"f1\": [\"sakin\", \"sorumlu\"], \"f2\": [\"- Eleştiri → susarsın\", {\"durum\": \"haksızlık\", \"tepki\": \"yazılı itiraz\"}], \"f3\": null, \"F4\": \"  \", \" f5 \": 7, \"f6\": \"Kaygıda konuşmak\\nÖfkede yalnızlık\"}\n```";
+        let raw = "Araştırdım.\n```json\n{\"f100\": [\"sakin\", \"sorumlu\"], \"f101\": [\"- Eleştiri → susarsın\", {\"durum\": \"haksızlık\", \"tepki\": \"yazılı itiraz\"}], \"f102\": null, \"F103\": \"  \", \" f104 \": 7, \"f105\": \"Kaygıda konuşmak\\nÖfkede yalnızlık\"}\n```";
         let values = parse(raw, s, true).unwrap();
         assert_eq!(values[0], json!("sakin; sorumlu"), "a text field is one text");
         assert_eq!(values[1], json!(["Eleştiri → susarsın", "haksızlık: yazılı itiraz"]), "objects become plain text without their keys");
@@ -229,7 +236,7 @@ mod tests {
         assert_eq!(filled(&values), 4);
 
         let list = section("C05.02");
-        let wrapped = json!({ "fields": { "f1": "Merak\n- Ustalık", "f2": [], "f3": "x" } }).to_string();
+        let wrapped = json!({ "fields": { "f106": "Merak\n- Ustalık", "f107": [], "f108": "x" } }).to_string();
         let values = parse(&wrapped, list, true).unwrap();
         assert_eq!(values[0], json!(["Merak", "Ustalık"]));
         assert_eq!(values[1], Value::Null);
@@ -238,7 +245,7 @@ mod tests {
     #[test]
     fn a_list_returned_for_a_text_field_joins_sentences_with_a_space_and_fragments_with_a_semicolon() {
         let s = section("C05.01");
-        let values = parse("{\"f1\": [\"Kalemle çizersin.\", \"Kapıları fotoğraflarsın!\", \"yürürsün\", \"not alırsın\"]}", s, false).unwrap();
+        let values = parse("{\"f100\": [\"Kalemle çizersin.\", \"Kapıları fotoğraflarsın!\", \"yürürsün\", \"not alırsın\"]}", s, false).unwrap();
         assert_eq!(values[0], json!("Kalemle çizersin. Kapıları fotoğraflarsın! yürürsün; not alırsın"));
     }
 
@@ -253,13 +260,14 @@ mod tests {
         values[0] = json!(long(TEXT_WORDS + 1));
         values[1] = json!(["a", "b", "c", "d"]);
         values[3] = json!(["kısa", long(ITEM_WORDS + 1)]);
-        assert_eq!(overflow(s, &values), vec![1, 2, 4]);
+        assert_eq!(overflow(s, &values), vec!["f100", "f101", "f103"]);
         let mut shorter = values.clone();
         shorter[1] = json!(["a"]);
         assert!(keeps_every_field(&values, &shorter));
         shorter[3] = Value::Null;
         assert!(!keeps_every_field(&values, &shorter), "a shortened answer may not drop a field");
-        assert_eq!(keyed(&values).keys().cloned().collect::<Vec<_>>(), (1..=s.fields.len()).map(|i| format!("f{i}")).collect::<Vec<_>>());
+        assert_eq!(keyed(s, &values).keys().cloned().collect::<Vec<_>>(), (100..=105).map(|i| format!("f{i}")).collect::<Vec<_>>(), "keys are permanent field ids");
+        assert_eq!(stored(s, &Value::Object(keyed(s, &values))), Some(values.clone()));
 
         let weights = schema::sections().iter().find(|s| s.fields.iter().any(|f| f.kind == schema::Kind::Distribution)).unwrap();
         let at = weights.fields.iter().position(|f| f.kind == schema::Kind::Distribution).unwrap();
@@ -273,17 +281,19 @@ mod tests {
         values[0] = json!(vec!["kişi"; WIDE_ITEMS]);
         assert!(overflow(family, &values).is_empty(), "people and timelines may hold more items");
         values[0] = json!(vec!["kişi"; WIDE_ITEMS + 1]);
-        assert_eq!(overflow(family, &values), vec![1]);
+        assert_eq!(overflow(family, &values), vec![key(&family.fields[0])]);
     }
 
     #[test]
     fn missing_fields_are_rejected_only_when_strict_and_non_json_is_always_rejected() {
         let s = section("C05.01");
         assert_eq!(parse("no json here", s, false), Err(ParseError::NotJson));
-        assert_eq!(parse("{\"f1\": \"a\", \"f3\": \"b\"}", s, true), Err(ParseError::Missing(vec![2, 4, 5, 6])));
-        let lenient = parse("{\"f1\": \"a\", \"f3\": \"b\"}", s, false).unwrap();
+        let keys = |ids: &[u16]| ids.iter().map(|i| format!("f{i}")).collect::<Vec<_>>();
+        assert_eq!(parse("{\"f100\": \"a\", \"f102\": \"b\"}", s, true), Err(ParseError::Missing(keys(&[101, 103, 104, 105]))));
+        let lenient = parse("{\"f100\": \"a\", \"f102\": \"b\"}", s, false).unwrap();
         assert_eq!(filled(&lenient), 2);
-        assert_eq!(parse("{\"1\": \"a\", \"5\": \"b\"}", s, true), Err(ParseError::Missing(vec![1, 2, 3, 4, 5, 6])), "bare numbers are question numbers, never field keys");
+        assert_eq!(parse("{\"1\": \"a\", \"5\": \"b\"}", s, true), Err(ParseError::Missing(keys(&[100, 101, 102, 103, 104, 105]))), "bare numbers are question numbers, never field keys");
+        assert!(parse("{\"f1\": \"a\", \"f2\": \"b\"}", s, false).map(|v| filled(&v) == 0).unwrap(), "section positions are not field ids");
     }
 
     #[test]

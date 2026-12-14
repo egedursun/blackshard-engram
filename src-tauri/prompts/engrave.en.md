@@ -63,7 +63,7 @@ List items are always plain text; never use objects or nested lists.
 
 # Output
 
-When your research is done, return a single JSON object and nothing else; write no text before or after it. The keys are the field ids ("f1", "f2", …) and every field id must be present. Question ids (for example "C01-005") are not field ids; fill each field from the answers to the questions that feed it. The value of a `text` field is a single text; the value of every other type is a list of texts. When there is no information, the value is `null`.
+When your research is done, return a single JSON object and nothing else; write no text before or after it. The keys are the field ids shown in the field list and the template (such as "f37"); every field id must be present. Question ids (for example "C01-005") are not field ids; fill each field from the answers to the questions that feed it. The value of a `text` field is a single text; the value of every other type is a list of texts. When there is no information, the value is `null`.
 
 # Today and their memory
 
