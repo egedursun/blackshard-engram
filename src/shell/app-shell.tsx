@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { registerCloneJobHandlers, useCloneJobs } from "@/lib/clone-jobs";
 import { previewParams } from "@/lib/preview-flag";
 import { Aurora } from "@/components/ambient";
+import { ShardGlowIcon } from "@/components/shard-glow-icon";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { useModelDownload } from "@/lib/use-model-download";
 import { useVisionDownload } from "@/lib/use-vision-download";
@@ -506,7 +507,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />}
           <span className="relative">
             {progress !== undefined && <ProgressRing value={progress} />}
-            <Icon className="size-[19px]" aria-hidden="true" />
+            {item.key === "collective" ? <ShardGlowIcon icon={Icon} className="size-[19px]" /> : <Icon className="size-[19px]" aria-hidden="true" />}
             {running && (
               <span className="absolute -top-1 -right-1.5 flex size-2.5" aria-hidden="true">
                 <span className="absolute inset-0 animate-ping rounded-full bg-brand-cyan/70" />

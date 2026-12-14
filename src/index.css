@@ -325,3 +325,77 @@
   0%, 100% { opacity: 0.1; transform: scale(0.97); }
   50% { opacity: 0.32; transform: scale(1.01); }
 }
+
+.shard-glow-lit,
+.shard-glint {
+  opacity: 0;
+}
+
+.shard-glow-base,
+.shard-glow-lit {
+  transition: opacity 0.35s ease;
+}
+
+.shard-glint {
+  transform: scale(0);
+  filter: drop-shadow(0 0 3px #ffffff) drop-shadow(0 0 6px var(--brand-cyan));
+}
+
+.group:hover .shard-glow-lit,
+.group:focus-visible .shard-glow-lit {
+  opacity: 1;
+}
+
+.group:hover .shard-glow-base,
+.group:focus-visible .shard-glow-base {
+  opacity: 0;
+}
+
+.group:hover .shard-glow,
+.group:focus-visible .shard-glow {
+  animation: shard-pulse 2.6s ease-in-out infinite;
+}
+
+.group:hover .shard-glint,
+.group:focus-visible .shard-glint {
+  animation: shard-glint 2.6s ease-out infinite;
+}
+
+@keyframes shard-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 3px color-mix(in oklab, var(--brand-violet) 85%, transparent)) drop-shadow(0 0 9px color-mix(in oklab, var(--brand-violet) 40%, transparent));
+  }
+  50% {
+    filter: drop-shadow(0 0 4px color-mix(in oklab, var(--brand-cyan) 85%, transparent)) drop-shadow(0 0 12px color-mix(in oklab, var(--brand-pink) 45%, transparent));
+  }
+}
+
+@keyframes shard-glint {
+  0%,
+  42% {
+    opacity: 0;
+    transform: scale(0) rotate(0deg);
+  }
+  52% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+  68%,
+  100% {
+    opacity: 0;
+    transform: scale(0) rotate(90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group:hover .shard-glow,
+  .group:focus-visible .shard-glow {
+    animation: none;
+    filter: drop-shadow(0 0 3px color-mix(in oklab, var(--brand-violet) 85%, transparent)) drop-shadow(0 0 10px color-mix(in oklab, var(--brand-cyan) 40%, transparent));
+  }
+  .group:hover .shard-glint,
+  .group:focus-visible .shard-glint {
+    animation: none;
+  }
+}
