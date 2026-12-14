@@ -7,6 +7,7 @@ export const common: Messages["common"] = {
   delete: "Delete",
   edit: "Edit",
   close: "Close",
+  continue: "Continue",
   back: "Back",
   retry: "Try again",
   loading: "Loading…",

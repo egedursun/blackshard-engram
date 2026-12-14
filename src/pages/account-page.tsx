@@ -6,6 +6,7 @@ import { NotificationsSection } from "@/components/profile/notifications-section
 
 import { api, toBackendError, type Profile } from "@/lib/api";
 import { formatDateTime, formatMemoryDate, todayIso } from "@/lib/format";
+import { leaveAfterSync } from "@/lib/leave";
 import { useScrollMemory } from "@/lib/use-scroll-memory";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ProfilePhotoRow } from "@/components/profile/profile-photo";
@@ -221,7 +222,8 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await (lock ? api.lockProfile() : api.signOut());
+      if (lock) await leaveAfterSync("lock", () => api.collectiveLeaveSync(false), () => api.lockProfile());
+      else await api.signOut();
       onSignedOut();
     } catch (err) {
       setError(toBackendError(err).message);

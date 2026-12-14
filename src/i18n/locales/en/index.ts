@@ -4,6 +4,7 @@ import { shell } from "./shell";
 import { profiles } from "./profiles";
 import { account } from "./account";
 import { engram } from "./engram";
+import { collective } from "./collective";
 import { ui } from "./ui";
 import { format } from "./format";
 import { questions } from "./questions";
@@ -31,6 +32,7 @@ export const en: Messages = {
   profiles,
   account,
   engram,
+  collective,
   ui,
   format,
   questions,

@@ -4,7 +4,7 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::sync::Mutex;
 
-use collective_protocol::api::{paths, Balance, CopyState, CopyStatus, Count, Open, Opened, ProofSalt};
+use collective_protocol::api::{paths, CopyState, CopyStatus, Count, Open, Opened, ProofSalt};
 use collective_protocol::is_id;
 use reqwest::Method;
 use serde::Serialize;
@@ -44,7 +44,7 @@ pub struct Card {
     pub name: Option<String>,
     pub last_sync_at: Option<i64>,
     pub bytes: u64,
-    pub balance: Option<Balance>,
+    pub balance: Option<super::BalanceView>,
 }
 
 pub async fn open(id: &str, password: &str) -> AppResult<Card> {
@@ -57,7 +57,7 @@ pub async fn open(id: &str, password: &str) -> AppResult<Card> {
     let salt = hex::decode(&salt.salt).map_err(|_| AppError::Validation(crate::t!("core.collective.errors.unexpected")))?;
     let proof = crate::vault::collective_proof(password, &salt)?;
     let opened: Opened = client.json(Method::POST, &paths::open(&id), &[], Some(&Open { proof: hex::encode(*proof) })).await?;
-    let mut card = Card { id: id.clone(), deleted: opened.status != CopyStatus::Active, name: None, last_sync_at: opened.last_sync_at, bytes: opened.bytes, balance: opened.balance };
+    let mut card = Card { id: id.clone(), deleted: opened.status != CopyStatus::Active, name: None, last_sync_at: opened.last_sync_at, bytes: opened.bytes, balance: opened.balance.map(Into::into) };
     let mut vault = None;
     let mut manifest = None;
     if opened.status == CopyStatus::Active {
@@ -90,6 +90,12 @@ pub async fn descendants(id: &str) -> AppResult<u64> {
     let bytes = Client::new()?.with_token(Method::GET, &paths::descendants(id), &token).await?;
     let count: Count = serde_json::from_slice(&bytes).map_err(|_| AppError::Validation(crate::t!("core.collective.errors.unexpected")))?;
     Ok(count.copies)
+}
+
+pub async fn top_up(id: &str, credits: i64) -> AppResult<super::BalanceView> {
+    let token = with_session(id, |s| Ok(s.token.clone()))?;
+    let balance: collective_protocol::api::Balance = Client::new()?.with_token_json(Method::POST, &paths::top_up(id), &token, &collective_protocol::api::CopyTopUp { credits }).await?;
+    Ok(balance.into())
 }
 
 pub async fn delete(state: &AppState, id: &str) -> AppResult<u64> {

@@ -11,6 +11,7 @@ import { ErrorBoundary } from "@/shell/error-boundary";
 import { syncUiLanguage } from "@/lib/ui-language-sync";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
+import { LeaveSyncDialog } from "@/components/profile/leave-sync-dialog";
 
 const AppShell = lazy(() => import("@/shell/app-shell").then((m) => ({ default: m.AppShell })));
 
@@ -26,6 +27,7 @@ export default function App() {
       <I18nRoot>
         <ErrorBoundary fullScreen>
           <Screens />
+          <LeaveSyncDialog />
         </ErrorBoundary>
       </I18nRoot>
     </>

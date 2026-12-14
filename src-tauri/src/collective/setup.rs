@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use collective_protocol::api::{self, paths, Balance, CopyState, CreditKeyStart, CreditKeyVerify, LedgerPage, Register, TopUp, CREDIT_KEY_HEADER};
+use collective_protocol::api::{self, paths, Balance, CopyState, CreditKeyStart, CreditKeyVerify, LedgerPage, Prices, Register, TopUp, CREDIT_KEY_HEADER};
 use reqwest::Method;
 
 use super::client::{Client, Signer};
@@ -46,6 +46,10 @@ pub async fn balance(state: &AppState, vault: &Vault, offset: u64) -> AppResult<
     let balance: Balance = client.json::<(), _>(Method::GET, paths::BALANCE, &[(CREDIT_KEY_HEADER, &key)], None).await?;
     let ledger: LedgerPage = client.json::<(), _>(Method::GET, &format!("{}?offset={offset}", paths::LEDGER), &[(CREDIT_KEY_HEADER, &key)], None).await?;
     Ok(Some((balance, ledger)))
+}
+
+pub async fn prices() -> AppResult<Prices> {
+    Ok(Client::new()?.json::<(), _>(Method::GET, paths::PRICES, &[], None).await?)
 }
 
 pub async fn top_up(state: &AppState, vault: &Vault, credits: i64) -> AppResult<Balance> {

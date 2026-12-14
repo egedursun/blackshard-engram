@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArchiveRestore, ArrowRight, Brain, ChevronRight, Infinity as InfinityIcon, KeyRound, Loader2, Lock, Mic, Plus, Trash2, UserRound } from "lucide-react";
+import { ArchiveRestore, ArrowRight, CloudDownload, Brain, ChevronRight, Infinity as InfinityIcon, KeyRound, Loader2, Lock, Mic, Plus, Trash2, UserRound } from "lucide-react";
 
 import { api, toBackendError, type Profile } from "@/lib/api";
 import { language, locale, setDeviceLanguage, t } from "@/i18n";
@@ -14,6 +14,7 @@ import { NewPasswordFields, newPasswordValid } from "@/components/ui/password-in
 import { SignInDialog } from "@/components/profile/sign-in-dialog";
 import { DeleteProfileDialog } from "@/components/profile/delete-profile-dialog";
 import { EngramImportDialog } from "@/components/profile/engram-import-dialog";
+import { CollectiveOpenDialog } from "@/components/profile/collective-open-dialog";
 import { AboutScreen } from "@/about/about-page";
 import { Beacon } from "@/about/beacon";
 import { BRAND_LINE, POSITIONING, SLOGAN } from "@/about/content";
@@ -74,6 +75,7 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
   const [error, setError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<Profile | null>(null);
   const [engramPath, setEngramPath] = useState<string | null>(null);
+  const [openingCollective, setOpeningCollective] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [runtimes, setRuntimes] = useState<Record<string, ProfileRuntime>>({});
 
@@ -264,6 +266,20 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
               <ArchiveRestore /> {t.profiles.importCard.action}
             </Button>
           </div>
+          <div className="mt-3 flex items-center justify-between gap-6 rounded-xl border border-dashed border-border px-5 py-4">
+            <div className="flex min-w-0 items-center gap-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+                <CloudDownload className="size-[18px]" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[14px] font-medium text-foreground">{t.collective.open.title}</p>
+                <p className="mt-0.5 text-[12.5px] text-muted-foreground">{t.collective.open.cardBody}</p>
+              </div>
+            </div>
+            <Button variant="outline" onClick={() => setOpeningCollective(true)} disabled={busy !== null} className="shrink-0">
+              <CloudDownload /> {t.collective.open.action}
+            </Button>
+          </div>
         </Section>
 
         <Section title={t.profiles.create.title} description={t.profiles.create.description}>
@@ -318,6 +334,10 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
 
       <EngramImportDialog path={engramPath} onClose={() => setEngramPath(null)} onImported={(p) => {
         setEngramPath(null);
+        onSignedIn(p);
+      }} />
+      <CollectiveOpenDialog open={openingCollective} onClose={() => setOpeningCollective(false)} onImported={(p) => {
+        setOpeningCollective(false);
         onSignedIn(p);
       }} />
       <SignInDialog profile={toSignIn} onClose={() => setToSignIn(null)} onSignedIn={onSignedIn} />

@@ -59,6 +59,10 @@ export function formatInteger(n: number): string {
   return integer().format(n);
 }
 
+export function formatCredits(micro: number): string {
+  return numberFormat("credits", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(micro / 1_000_000);
+}
+
 export function formatDateTime(ms: number): string {
   if (!Number.isFinite(ms)) return "—";
   const date = new Date(ms);

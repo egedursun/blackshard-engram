@@ -32,6 +32,7 @@ export const profileApi = {
   signOut: () => call<void>("sign_out"),
   lockProfile: () => call<void>("lock_profile"),
   quitApp: () => call<void>("quit_app"),
+  quitNow: () => call<void>("quit_now"),
   profileRuntimes: () => call<ProfileRuntime[]>("profile_runtimes"),
   onProfilesChanged: (handler: () => void) => subscribe<null>("profiles://changed", () => handler()),
   deleteProfile: (profileId: string, password: string) => call<void>("delete_profile", { profileId, password }),

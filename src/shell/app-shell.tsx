@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Archive, AudioLines, BookHeart, Contact, Dna, Images, LayoutDashboard, ListTodo, Loader2, MessageCircleHeart, MessagesSquare, PersonStanding, ScanFace, ScrollText, Waves } from "lucide-react";
+import { Archive, AudioLines, CloudUpload, BookHeart, Contact, Dna, Images, LayoutDashboard, ListTodo, Loader2, MessageCircleHeart, MessagesSquare, PersonStanding, ScanFace, ScrollText, Waves } from "lucide-react";
 
 import {
   api,
@@ -57,7 +57,7 @@ import { writingHeadline } from "@/lib/writings";
 import { memoryLabel } from "@/lib/memory-when";
 import { ErrorBoundary } from "@/shell/error-boundary";
 import { useChatUnread } from "@/lib/chat-unread";
-import { ArchivePage, AutomationPage, BodyPage, ChatPage, DnaPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, PeoplePage, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
+import { ArchivePage, AutomationPage, CollectivePage, BodyPage, ChatPage, DnaPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, PeoplePage, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
 import type { PeopleTab } from "@/pages/people-page";
 import { notifyPeopleChanged, onPeopleChanged } from "@/lib/people";
 import { MediaProvider, type MediaStore } from "@/lib/media-context";
@@ -65,9 +65,9 @@ import { openGalleryTab } from "@/pages/gallery/gallery-view";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 
-export type PageKey = "overview" | "chat" | "automation" | "archive" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "about";
+export type PageKey = "overview" | "chat" | "automation" | "archive" | "collective" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "about";
 
-const PAGE_KEYS: PageKey[] = ["overview", "chat", "automation", "archive", "questions", "memories", "experiences", "people", "writings", "gallery", "voice", "face", "body", "dna", "account", "about"];
+const PAGE_KEYS: PageKey[] = ["overview", "chat", "automation", "archive", "collective", "questions", "memories", "experiences", "people", "writings", "gallery", "voice", "face", "body", "dna", "account", "about"];
 const isPageKey = (value: unknown): value is PageKey => PAGE_KEYS.includes(value as PageKey);
 
 type ShellPart = "media" | "people" | "vision" | "body" | "dna" | "memories" | "anecdotes" | "experiences";
@@ -91,6 +91,7 @@ const AGENT_NAV: NavItem[] = [
   { key: "chat", icon: MessageCircleHeart },
   { key: "automation", icon: ListTodo },
   { key: "archive", icon: Archive },
+  { key: "collective", icon: CloudUpload },
 ];
 
 const ENGRAM_NAV: NavItem[] = [
@@ -601,6 +602,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
             }}
           />
         )}
+        {page === "collective" && <CollectivePage profileId={profile.id} />}
         {page === "automation" && (
           <AutomationPage
             name={profile.displayName}

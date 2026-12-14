@@ -1,10 +1,9 @@
-use collective_protocol::api::{Balance, LedgerPage};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use zeroize::Zeroizing;
 
 use super::common::now_ms;
-use crate::collective::{self, open, setup, Note};
+use crate::collective::{self, open, setup, BalanceView, LedgerView, Note, PricesView};
 use crate::error::{AppError, AppResult};
 use crate::profiles::Profile;
 use crate::state::AppState;
@@ -28,8 +27,8 @@ pub struct Status {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Credits {
-    pub balance: Balance,
-    pub ledger: LedgerPage,
+    pub balance: BalanceView,
+    pub ledger: LedgerView,
 }
 
 #[derive(Serialize, Clone)]
@@ -82,13 +81,13 @@ pub async fn collective_credit_key_use(state: State<'_, AppState>, key: String) 
 #[tauri::command]
 pub async fn collective_credits(state: State<'_, AppState>, offset: Option<u64>) -> AppResult<Option<Credits>> {
     let data = state.active_data()?;
-    Ok(setup::balance(&state, &data.vault, offset.unwrap_or(0)).await?.map(|(balance, ledger)| Credits { balance, ledger }))
+    Ok(setup::balance(&state, &data.vault, offset.unwrap_or(0)).await?.map(|(balance, ledger)| Credits { balance: balance.into(), ledger: ledger.into() }))
 }
 
 #[tauri::command]
-pub async fn collective_top_up(state: State<'_, AppState>, credits: i64) -> AppResult<Balance> {
+pub async fn collective_top_up(state: State<'_, AppState>, credits: i64) -> AppResult<BalanceView> {
     let data = state.active_data()?;
-    setup::top_up(&state, &data.vault, credits).await
+    Ok(setup::top_up(&state, &data.vault, credits).await?.into())
 }
 
 #[tauri::command]
@@ -140,6 +139,31 @@ pub async fn collective_open_descendants(id: String) -> AppResult<u64> {
 #[tauri::command]
 pub async fn collective_open_delete(state: State<'_, AppState>, id: String) -> AppResult<u64> {
     open::delete(&state, &id).await
+}
+
+#[tauri::command]
+pub async fn collective_leave_sync(app: AppHandle, state: State<'_, AppState>, all: bool) -> AppResult<Vec<String>> {
+    let profiles: Vec<String> = if all { state.open_runtimes().iter().map(|r| r.data.profile_id.clone()).collect() } else { vec![state.active_data()?.profile_id.clone()] };
+    let syncing = collective::syncing_on_leave(&state, profiles);
+    for profile in &syncing {
+        collective::request(&app, profile);
+    }
+    Ok(syncing)
+}
+
+#[tauri::command]
+pub async fn collective_running(profiles: Vec<String>) -> Vec<String> {
+    profiles.into_iter().filter(|p| collective::running(p)).collect()
+}
+
+#[tauri::command]
+pub async fn collective_prices() -> AppResult<PricesView> {
+    Ok(setup::prices().await?.into())
+}
+
+#[tauri::command]
+pub async fn collective_open_top_up(id: String, credits: i64) -> AppResult<BalanceView> {
+    open::top_up(&id, credits).await
 }
 
 #[tauri::command]

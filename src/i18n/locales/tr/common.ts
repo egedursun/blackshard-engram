@@ -5,6 +5,7 @@ export const common = {
   delete: "Sil",
   edit: "Düzenle",
   close: "Kapat",
+  continue: "Devam et",
   back: "Geri",
   retry: "Yeniden dene",
   loading: "Yükleniyor…",

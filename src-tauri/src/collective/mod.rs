@@ -80,6 +80,58 @@ pub struct Manifest {
     pub entries: Vec<ManifestEntry>,
 }
 
+#[derive(Serialize, Clone, Copy, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct BalanceView {
+    pub balance_micro: i64,
+    pub reserved_micro: i64,
+    pub available_micro: i64,
+}
+
+impl From<collective_protocol::api::Balance> for BalanceView {
+    fn from(b: collective_protocol::api::Balance) -> Self {
+        Self { balance_micro: b.balance_micro, reserved_micro: b.reserved_micro, available_micro: b.available_micro }
+    }
+}
+
+#[derive(Serialize, Clone, Copy, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PricesView {
+    pub storage_month_micro_per_gb: i64,
+    pub server_share_month_micro: i64,
+    pub traffic_micro_per_gb: i64,
+    pub reservation_micro_per_gb: i64,
+}
+
+impl From<collective_protocol::api::Prices> for PricesView {
+    fn from(p: collective_protocol::api::Prices) -> Self {
+        Self { storage_month_micro_per_gb: p.storage_month_micro_per_gb, server_share_month_micro: p.server_share_month_micro, traffic_micro_per_gb: p.traffic_micro_per_gb, reservation_micro_per_gb: p.reservation_micro_per_gb }
+    }
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LedgerItem {
+    pub at: i64,
+    pub kind: collective_protocol::api::LedgerKind,
+    pub amount_micro: i64,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LedgerView {
+    pub items: Vec<LedgerItem>,
+    pub next_offset: Option<u64>,
+    pub total: u64,
+    pub page_size: u64,
+}
+
+impl From<collective_protocol::api::LedgerPage> for LedgerView {
+    fn from(page: collective_protocol::api::LedgerPage) -> Self {
+        Self { items: page.items.into_iter().map(|e| LedgerItem { at: e.at, kind: e.kind, amount_micro: e.amount_micro }).collect(), next_offset: page.next_offset, total: page.total, page_size: page.page_size }
+    }
+}
+
 pub fn local_dir(state: &AppState, profile: &str) -> PathBuf {
     state.users_root.join(profile).join(LOCAL_DIR)
 }
@@ -161,6 +213,15 @@ pub async fn settle(profile: &str) {
     while running(profile) {
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     }
+}
+
+pub const LEAVE_EVENT: &str = "collective://leave";
+
+pub fn syncing_on_leave(state: &AppState, profiles: impl IntoIterator<Item = String>) -> Vec<String> {
+    if client::server_url().is_err() {
+        return Vec::new();
+    }
+    profiles.into_iter().filter(|p| load(state, p).started).collect()
 }
 
 pub fn spawn_scheduler(app: tauri::AppHandle) {

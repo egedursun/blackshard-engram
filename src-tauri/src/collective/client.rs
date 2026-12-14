@@ -156,6 +156,10 @@ impl Client {
         Self::decode(&bytes)
     }
 
+    pub async fn with_token_json<B: Serialize, R: DeserializeOwned>(&self, method: Method, path: &str, token: &str, body: &B) -> Result<R> {
+        Self::decode(&Self::read(self.http.request(method, format!("{}{path}", self.base)).bearer_auth(token).json(body).send().await?).await?)
+    }
+
     pub async fn with_token(&self, method: Method, path: &str, token: &str) -> Result<Vec<u8>> {
         Self::read(self.http.request(method, format!("{}{path}", self.base)).bearer_auth(token).send().await?).await
     }

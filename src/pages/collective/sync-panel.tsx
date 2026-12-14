@@ -1,0 +1,227 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Check, CloudUpload, Loader2, RefreshCw, Square, Trash2 } from "lucide-react";
+
+import { api, type CollectiveNote } from "@/lib/api";
+import { t } from "@/i18n";
+import { formatBytes, formatCredits, formatDateTime } from "@/lib/format";
+import { useAction } from "@/lib/use-action";
+import { cn } from "@/lib/utils";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { PasswordInput } from "@/components/ui/password-input";
+import { Section } from "@/components/ui/section";
+import { BalanceFigures } from "./credits-panel";
+import { KeyForm } from "./key-form";
+import { RemoveCopyDialog } from "./remove-copy-dialog";
+import { reservationMicro, type CollectiveState } from "./use-collective";
+
+const NOTE_TONE: Record<CollectiveNote, "warning" | "destructive"> = { remoteDeleted: "warning", removed: "destructive", balanceOut: "warning", reservationShort: "warning" };
+
+function Step({ index, title, done, active, summary, children }: { index: number; title: string; done: boolean; active: boolean; summary?: string; children?: ReactNode }) {
+  return (
+    <li className="relative flex gap-4 pb-6 last:pb-0">
+      <span className="absolute top-9 bottom-0 left-[15px] w-px bg-border/70 [li:last-child>&]:hidden" aria-hidden="true" />
+      <span
+        className={cn(
+          "relative grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold tabular-nums ring-1 ring-inset",
+          done ? "bg-success/15 text-success ring-success/30" : active ? "bg-brand-violet/15 text-brand-lavender ring-brand-violet/40" : "bg-accent/50 text-muted-foreground ring-border/60",
+        )}
+      >
+        {done ? <Check className="size-4" /> : index}
+      </span>
+      <div className="min-w-0 flex-1 pt-1">
+        <p className={cn("text-[14px] font-medium", active || done ? "text-foreground" : "text-muted-foreground")}>{title}</p>
+        {summary && <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground tabular-nums">{summary}</p>}
+        {active && children && <div className="mt-3">{children}</div>}
+      </div>
+    </li>
+  );
+}
+
+function Setup({ state, onTopUp }: { state: CollectiveState; onTopUp: () => void }) {
+  const S = t.collective.setup;
+  const { status, credits, prices, refresh } = state;
+  const [size, setSize] = useState<number | null>(null);
+  const [password, setPassword] = useState("");
+  const action = useAction();
+
+  useEffect(() => {
+    let cancelled = false;
+    api.engramEstimate().then(
+      (e) => !cancelled && setSize(e.bytes),
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const hasKey = Boolean(status?.creditKey);
+  const available = credits?.balance.availableMicro ?? 0;
+  const needed = prices && size !== null ? reservationMicro(prices, size) : null;
+  const enough = hasKey && credits !== null && needed !== null && available > 0 && available >= needed;
+
+  async function start(e: FormEvent) {
+    e.preventDefault();
+    if (!password || !enough) return;
+    if (await action.run(() => api.collectiveStart(password))) {
+      setPassword("");
+      void refresh();
+    }
+  }
+
+  return (
+    <Section title={S.title} description={S.description}>
+      <ol className="mt-1">
+        <Step index={1} title={S.steps.key.title} done={enough} active={!enough} summary={enough ? S.steps.key.done(t.collective.credits(formatCredits(available))) : undefined}>
+          {!hasKey ? (
+            <KeyForm onDone={() => void refresh()} />
+          ) : (
+            <div className="space-y-3">
+              {credits && <BalanceFigures balance={credits.balance} />}
+              {needed !== null && size !== null && <p className="text-[12.5px] leading-5 text-muted-foreground">{S.reservation(formatCredits(needed), formatBytes(size))}</p>}
+              {needed !== null && credits && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--warning-soft)] px-3.5 py-2.5 ring-1 ring-inset ring-warning/25">
+                  <p className="text-[12.5px] leading-5 text-foreground">{S.short(formatCredits(Math.max(needed - available, 1)))}</p>
+                  <Button size="sm" onClick={onTopUp}>
+                    {t.collective.credit.topUp}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </Step>
+        <Step index={2} title={S.steps.sync.title} done={false} active={enough}>
+          <form onSubmit={start} className="space-y-2">
+            <p className="text-[12.5px] leading-5 text-muted-foreground">{S.steps.sync.body}</p>
+            <label htmlFor="collective-start-password" className="block pt-1 text-[12.5px] font-medium text-muted-foreground">
+              {S.password}
+            </label>
+            <div className="flex max-w-xl gap-2 max-sm:flex-col [&>*:first-child]:flex-1">
+              <PasswordInput id="collective-start-password" value={password} onChange={(e) => setPassword(e.target.value)} invalid={action.error !== null} disabled={action.busy} autoComplete="current-password" />
+              <Button type="submit" disabled={!password || action.busy} className="shrink-0">
+                {action.busy ? <Loader2 className="animate-spin" /> : <CloudUpload />} {S.start}
+              </Button>
+            </div>
+            {action.error && (
+              <p role="alert" className="text-[12.5px] leading-5 text-destructive">
+                {action.error}
+              </p>
+            )}
+          </form>
+        </Step>
+      </ol>
+    </Section>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[12px] text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-[14px] font-medium text-foreground tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function Running({ state }: { state: CollectiveState }) {
+  const Y = t.collective.sync;
+  const { status, progress, refresh } = state;
+  const action = useAction();
+  if (!status) return null;
+  const busy = status.running || progress !== null;
+  const phase = progress?.phase ?? "scan";
+  const pct = progress && progress.total > 0 ? (progress.done / progress.total) * 100 : 0;
+
+  return (
+    <Section
+      title={Y.statusTitle}
+      actions={
+        busy ? (
+          <Button variant="outline" size="sm" onClick={() => void action.run(() => api.collectiveCancelSync())} disabled={action.busy}>
+            <Square /> {Y.stop}
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              void action.run(async () => {
+                await api.collectiveSyncNow();
+                await refresh();
+              })
+            }
+            disabled={action.busy}
+          >
+            <RefreshCw /> {Y.syncNow}
+          </Button>
+        )
+      }
+    >
+      <dl className="grid gap-4 sm:grid-cols-2">
+        <Fact label={Y.lastSync} value={status.lastSyncAt ? formatDateTime(status.lastSyncAt) : Y.never} />
+        <Fact label={Y.size} value={status.lastSyncAt ? formatBytes(status.bytes) : "—"} />
+      </dl>
+      {busy && (
+        <div className="mt-4 space-y-1.5" aria-live="polite">
+          <div className="flex items-center justify-between gap-3 text-[12.5px]">
+            <span className="flex items-center gap-2 text-foreground">
+              <Loader2 className="size-3.5 animate-spin text-brand-lavender" /> {Y.phases[phase]}
+            </span>
+            {progress && phase === "upload" && <span className="text-muted-foreground tabular-nums">{Y.uploaded(progress.done, progress.total)}</span>}
+          </div>
+          <Progress value={phase === "upload" ? pct : phase === "commit" ? 100 : 0} />
+        </div>
+      )}
+      {action.error && (
+        <p role="alert" className="mt-3 text-[12.5px] leading-5 text-destructive">
+          {action.error}
+        </p>
+      )}
+    </Section>
+  );
+}
+
+export function SyncPanel({ profileId, state, onTopUp }: { profileId: string; state: CollectiveState; onTopUp: () => void }) {
+  const Y = t.collective.sync;
+  const { status, refresh } = state;
+  const [removing, setRemoving] = useState(false);
+
+  if (!status) {
+    return (
+      <p className="flex items-center gap-2 py-10 text-[12.5px] text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" /> {t.common.loading}
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {!status.configured && <Alert tone="warning">{Y.notConfigured}</Alert>}
+      {status.note && <Alert tone={NOTE_TONE[status.note]}>{Y.notes[status.note]}</Alert>}
+      {status.passwordWaiting && <Alert tone="info">{Y.passwordWaiting}</Alert>}
+      {status.lastError && <Alert tone="destructive">{status.lastError}</Alert>}
+
+      {status.configured && (status.started ? <Running state={state} /> : <Setup state={state} onTopUp={onTopUp} />)}
+
+      {status.started && (
+        <Section title={Y.danger.title} description={Y.danger.description} className="border-t-destructive/50">
+          <Button variant="destructive" onClick={() => setRemoving(true)}>
+            <Trash2 /> {Y.danger.action}
+          </Button>
+        </Section>
+      )}
+
+      <RemoveCopyDialog
+        profileId={profileId}
+        open={removing}
+        onClose={() => setRemoving(false)}
+        onRemoved={() => {
+          setRemoving(false);
+          void refresh();
+        }}
+      />
+    </div>
+  );
+}

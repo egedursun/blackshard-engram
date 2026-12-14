@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ArrowLeftRight, Lock, Power, UserRound, type LucideIcon } from "lucide-react";
 
+import { leaveAfterSync } from "@/lib/leave";
 import { api, toBackendError, type Profile } from "@/lib/api";
 import type { ProfileRuntime } from "@/lib/api/profiles";
 import { locale, t } from "@/i18n";
@@ -80,7 +81,8 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
   async function leave(lock: boolean, next?: string) {
     setBusy(true);
     try {
-      await (lock ? api.lockProfile() : api.signOut());
+      if (lock) await leaveAfterSync("lock", () => api.collectiveLeaveSync(false), () => api.lockProfile());
+      else await api.signOut();
       onLeave(next);
     } catch (err) {
       onError(toBackendError(err).message);

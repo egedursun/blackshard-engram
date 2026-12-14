@@ -135,6 +135,17 @@ pub fn request_quit<R: Runtime>(app: &AppHandle<R>) {
 }
 
 fn quit<R: Runtime>(app: &AppHandle<R>) {
+    let waiting = app.try_state::<AppState>().map(|s| crate::collective::syncing_on_leave(&s, s.open_runtimes().iter().map(|r| r.data.profile_id.clone()))).unwrap_or_default();
+    if waiting.is_empty() {
+        quit_now(app);
+        return;
+    }
+    show(app);
+    use tauri::Emitter;
+    let _ = app.emit(crate::collective::LEAVE_EVENT, "quit");
+}
+
+pub fn quit_now<R: Runtime>(app: &AppHandle<R>) {
     QUITTING.store(true, Ordering::SeqCst);
     app.exit(0);
 }

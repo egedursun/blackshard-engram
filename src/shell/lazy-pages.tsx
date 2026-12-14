@@ -8,6 +8,7 @@ const loaders = {
   chat: () => import("@/pages/chat-page").then((m) => ({ default: m.ChatPage })),
   automation: () => import("@/pages/automation-page").then((m) => ({ default: m.AutomationPage })),
   archive: () => import("@/pages/archive-page").then((m) => ({ default: m.ArchivePage })),
+  collective: () => import("@/pages/collective-page").then((m) => ({ default: m.CollectivePage })),
   questions: () => import("@/pages/questions-page").then((m) => ({ default: m.QuestionsPage })),
   memories: () => import("@/pages/memories-page").then((m) => ({ default: m.MemoriesPage })),
   experiences: () => import("@/pages/experiences-page").then((m) => ({ default: m.ExperiencesPage })),
@@ -24,6 +25,7 @@ export const OverviewPage = lazy(loaders.overview);
 export const ChatPage = lazy(loaders.chat);
 export const AutomationPage = lazy(loaders.automation);
 export const ArchivePage = lazy(loaders.archive);
+export const CollectivePage = lazy(loaders.collective);
 export const QuestionsPage = lazy(loaders.questions);
 export const MemoriesPage = lazy(loaders.memories);
 export const ExperiencesPage = lazy(loaders.experiences);

@@ -1,0 +1,90 @@
+import { call, subscribe } from "./core";
+import type { Profile } from "./profiles";
+
+export type CollectiveNote = "remoteDeleted" | "removed" | "balanceOut" | "reservationShort";
+
+export interface CollectiveStatus {
+  configured: boolean;
+  started: boolean;
+  running: boolean;
+  lastSyncAt: number | null;
+  bytes: number;
+  note: CollectiveNote | null;
+  lastError: string | null;
+  creditKey: string | null;
+  passwordWaiting: boolean;
+}
+
+export interface CollectiveBalance {
+  balanceMicro: number;
+  reservedMicro: number;
+  availableMicro: number;
+}
+
+export type CollectiveLedgerKind = "purchase" | "storage" | "server_share" | "download" | "refund" | "unknown";
+
+export interface CollectiveLedgerItem {
+  at: number;
+  kind: CollectiveLedgerKind;
+  amountMicro: number;
+}
+
+export interface CollectiveCredits {
+  balance: CollectiveBalance;
+  ledger: { items: CollectiveLedgerItem[]; nextOffset: number | null; total: number; pageSize: number };
+}
+
+export interface CollectiveSyncProgress {
+  profileId: string;
+  phase: "scan" | "upload" | "commit" | "done";
+  done: number;
+  total: number;
+}
+
+export interface CollectivePrices {
+  storageMonthMicroPerGb: number;
+  serverShareMonthMicro: number;
+  trafficMicroPerGb: number;
+  reservationMicroPerGb: number;
+}
+
+export interface CollectiveCard {
+  id: string;
+  deleted: boolean;
+  name: string | null;
+  lastSyncAt: number | null;
+  bytes: number;
+  balance: CollectiveBalance | null;
+}
+
+export interface CollectiveDownload {
+  id: string;
+  done: number;
+  total: number;
+}
+
+export const MICRO_PER_CREDIT = 1_000_000;
+
+export const collectiveApi = {
+  collectiveStatus: () => call<CollectiveStatus>("collective_status"),
+  collectiveCreditKeyNew: (email: string) => call<void>("collective_credit_key_new", { email }),
+  collectiveCreditKeyVerify: (code: string) => call<string>("collective_credit_key_verify", { code }),
+  collectiveCreditKeyUse: (key: string) => call<string>("collective_credit_key_use", { key }),
+  collectiveCredits: (offset = 0) => call<CollectiveCredits | null>("collective_credits", { offset }),
+  collectiveTopUp: (credits: number) => call<CollectiveBalance>("collective_top_up", { credits }),
+  collectiveStart: (password: string) => call<CollectiveStatus>("collective_start", { password }),
+  collectiveSyncNow: () => call<CollectiveStatus>("collective_sync_now"),
+  collectiveCancelSync: () => call<void>("collective_cancel_sync"),
+  collectiveOpen: (id: string, password: string) => call<CollectiveCard>("collective_open", { id, password }),
+  collectiveOpenClose: (id: string) => call<void>("collective_open_close", { id }),
+  collectiveOpenDescendants: (id: string) => call<number>("collective_open_descendants", { id }),
+  collectiveOpenDelete: (id: string) => call<number>("collective_open_delete", { id }),
+  collectivePrices: () => call<CollectivePrices>("collective_prices"),
+  collectiveOpenTopUp: (id: string, credits: number) => call<CollectiveBalance>("collective_open_top_up", { id, credits }),
+  collectiveOpenDownload: (id: string) => call<Profile>("collective_open_download", { id }),
+  collectiveLeaveSync: (all: boolean) => call<string[]>("collective_leave_sync", { all }),
+  collectiveRunning: (profiles: string[]) => call<string[]>("collective_running", { profiles }),
+  onCollectiveLeave: (handler: (kind: "quit") => void) => subscribe<"quit">("collective://leave", handler),
+  onCollectiveSync: (handler: (p: CollectiveSyncProgress) => void) => subscribe<CollectiveSyncProgress>("collective://sync", handler),
+  onCollectiveDownload: (handler: (p: CollectiveDownload) => void) => subscribe<CollectiveDownload>("collective://download", handler),
+};

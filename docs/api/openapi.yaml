@@ -60,6 +60,8 @@ tags:
     description: Encrypted export and import, brain statistics and model downloads.
   - name: Engrave
     description: "Building the identity card that enters every prompt: status, start, resume and cancel."
+  - name: Obsidian Collective
+    description: "Cloud Sync to Obsidian Collective: the credit key and its balance and ledger, starting and running sync, syncing before locking or quitting, and opening a copy from Collective by its id and password to download it as a new profile, add credits to it or delete it with its lineage."
 paths:
   "/active_profile":
     post:
@@ -261,6 +263,22 @@ paths:
       operationId: quit_app
       summary: Quit app
       x-client-method: api.quitApp
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/quit_now":
+    post:
+      tags:
+        - Users
+      operationId: quit_now
+      summary: Quit now
+      x-client-method: api.quitNow
       responses:
         "200":
           description: Done. The command returns no value (null).
@@ -8569,6 +8587,522 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_cancel_sync":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_cancel_sync
+      summary: Collective cancel sync
+      x-client-method: api.collectiveCancelSync
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_credit_key_new":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_credit_key_new
+      summary: Collective credit key new
+      x-client-method: api.collectiveCreditKeyNew
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+              required:
+                - email
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_credit_key_use":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_credit_key_use
+      summary: Collective credit key use
+      x-client-method: api.collectiveCreditKeyUse
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                key:
+                  type: string
+              required:
+                - key
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_credit_key_verify":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_credit_key_verify
+      summary: Collective credit key verify
+      x-client-method: api.collectiveCreditKeyVerify
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+              required:
+                - code
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_credits":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_credits
+      summary: Collective credits
+      x-client-method: api.collectiveCredits
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                offset:
+                  type: number
+              required:
+                - offset
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/CollectiveCredits"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_leave_sync":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_leave_sync
+      summary: Collective leave sync
+      x-client-method: api.collectiveLeaveSync
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                all:
+                  type: boolean
+              required:
+                - all
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_open":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_open
+      summary: Collective open
+      x-client-method: api.collectiveOpen
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                password:
+                  type: string
+              required:
+                - id
+                - password
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveCard"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_open_close":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_open_close
+      summary: Collective open close
+      x-client-method: api.collectiveOpenClose
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_open_delete":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_open_delete
+      summary: Collective open delete
+      x-client-method: api.collectiveOpenDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: number
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_open_descendants":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_open_descendants
+      summary: Collective open descendants
+      x-client-method: api.collectiveOpenDescendants
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: number
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_open_download":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_open_download
+      summary: Collective open download
+      x-client-method: api.collectiveOpenDownload
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_open_top_up":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_open_top_up
+      summary: Collective open top up
+      x-client-method: api.collectiveOpenTopUp
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                credits:
+                  type: number
+              required:
+                - id
+                - credits
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveBalance"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_prices":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_prices
+      summary: Collective prices
+      x-client-method: api.collectivePrices
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePrices"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_running":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_running
+      summary: Collective running
+      x-client-method: api.collectiveRunning
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                profiles:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - profiles
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_start":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_start
+      summary: Collective start
+      x-client-method: api.collectiveStart
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+              required:
+                - password
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_status":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_status
+      summary: Collective status
+      x-client-method: api.collectiveStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_sync_now":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_sync_now
+      summary: Collective sync now
+      x-client-method: api.collectiveSyncNow
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_top_up":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_top_up
+      summary: Collective top up
+      x-client-method: api.collectiveTopUp
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                credits:
+                  type: number
+              required:
+                - credits
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveBalance"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
 webhooks:
   "account://signed-in":
     post:
@@ -8785,6 +9319,53 @@ webhooks:
           "application/json":
             schema:
               $ref: "#/components/schemas/TalkStage"
+      responses:
+        "200":
+          description: Events need no response.
+  "collective://download":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: event_collective_download
+      summary: Collective download
+      x-client-method: api.onCollectiveDownload
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CollectiveDownload"
+      responses:
+        "200":
+          description: Events need no response.
+  "collective://leave":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: event_collective_leave
+      summary: Collective leave
+      x-client-method: api.onCollectiveLeave
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: string
+              enum:
+                - quit
+      responses:
+        "200":
+          description: Events need no response.
+  "collective://sync":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: event_collective_sync
+      summary: Collective sync
+      x-client-method: api.onCollectiveSync
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CollectiveSyncProgress"
       responses:
         "200":
           description: Events need no response.
@@ -10938,6 +11519,189 @@ components:
         - defaultEffort
         - efforts
         - contextWindow
+    CollectiveBalance:
+      type: object
+      properties:
+        balanceMicro:
+          type: number
+        reservedMicro:
+          type: number
+        availableMicro:
+          type: number
+      required:
+        - balanceMicro
+        - reservedMicro
+        - availableMicro
+    CollectiveCard:
+      type: object
+      properties:
+        id:
+          type: string
+        deleted:
+          type: boolean
+        name:
+          type:
+            - string
+            - "null"
+        lastSyncAt:
+          type:
+            - number
+            - "null"
+        bytes:
+          type: number
+        balance:
+          oneOf:
+            - $ref: "#/components/schemas/CollectiveBalance"
+            - type: "null"
+      required:
+        - id
+        - deleted
+        - name
+        - lastSyncAt
+        - bytes
+        - balance
+    CollectiveCredits:
+      type: object
+      properties:
+        balance:
+          $ref: "#/components/schemas/CollectiveBalance"
+        ledger:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/CollectiveLedgerItem"
+            nextOffset:
+              type:
+                - number
+                - "null"
+            total:
+              type: number
+            pageSize:
+              type: number
+          required:
+            - items
+            - nextOffset
+            - total
+            - pageSize
+      required:
+        - balance
+        - ledger
+    CollectiveDownload:
+      type: object
+      properties:
+        id:
+          type: string
+        done:
+          type: number
+        total:
+          type: number
+      required:
+        - id
+        - done
+        - total
+    CollectiveLedgerItem:
+      type: object
+      properties:
+        at:
+          type: number
+        kind:
+          type: string
+          enum:
+            - download
+            - purchase
+            - storage
+            - server_share
+            - refund
+            - unknown
+        amountMicro:
+          type: number
+      required:
+        - at
+        - kind
+        - amountMicro
+    CollectivePrices:
+      type: object
+      properties:
+        storageMonthMicroPerGb:
+          type: number
+        serverShareMonthMicro:
+          type: number
+        trafficMicroPerGb:
+          type: number
+        reservationMicroPerGb:
+          type: number
+      required:
+        - storageMonthMicroPerGb
+        - serverShareMonthMicro
+        - trafficMicroPerGb
+        - reservationMicroPerGb
+    CollectiveStatus:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        started:
+          type: boolean
+        running:
+          type: boolean
+        lastSyncAt:
+          type:
+            - number
+            - "null"
+        bytes:
+          type: number
+        note:
+          type:
+            - string
+            - "null"
+          enum:
+            - remoteDeleted
+            - removed
+            - balanceOut
+            - reservationShort
+        lastError:
+          type:
+            - string
+            - "null"
+        creditKey:
+          type:
+            - string
+            - "null"
+        passwordWaiting:
+          type: boolean
+      required:
+        - configured
+        - started
+        - running
+        - lastSyncAt
+        - bytes
+        - note
+        - lastError
+        - creditKey
+        - passwordWaiting
+    CollectiveSyncProgress:
+      type: object
+      properties:
+        profileId:
+          type: string
+        phase:
+          type: string
+          enum:
+            - upload
+            - done
+            - scan
+            - commit
+        done:
+          type: number
+        total:
+          type: number
+      required:
+        - profileId
+        - phase
+        - done
+        - total
     ComposeProgress:
       type: object
       properties:

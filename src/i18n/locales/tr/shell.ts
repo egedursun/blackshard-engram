@@ -4,6 +4,7 @@ export const shell = {
     chat: "Sohbet",
     automation: "Görevler",
     archive: "Arşiv",
+    collective: "Collective",
     questions: "Sorular",
     memories: "Anılar",
     experiences: "Yaşantılar",
