@@ -64,6 +64,10 @@ interface Props {
   onTargetUsed?: () => void;
 }
 
+const GRADIENT_BORDER = {
+  background: "linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(90deg, color-mix(in oklab, var(--brand-violet) 70%, transparent), color-mix(in oklab, var(--brand-cyan) 55%, transparent), color-mix(in oklab, var(--brand-pink) 65%, transparent)) border-box",
+};
+
 export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Props) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [name, setName] = useState("");
@@ -267,8 +271,8 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
               <ArchiveRestore /> {t.profiles.importCard.action}
             </Button>
           </div>
-          <div className="group relative mt-3 rounded-xl bg-gradient-to-r from-brand-violet/55 via-brand-cyan/45 to-brand-pink/55 p-px shadow-[0_18px_50px_-30px_var(--brand-violet)]">
-            <div className="relative flex items-center justify-between gap-6 overflow-hidden rounded-[11px] bg-card px-5 py-4">
+          <div className="group relative mt-3 overflow-hidden rounded-xl border border-transparent" style={GRADIENT_BORDER}>
+            <div className="relative flex items-center justify-between gap-6 px-5 py-4">
               <span aria-hidden="true" className="pointer-events-none absolute -top-16 -left-10 size-40 rounded-full bg-brand-violet/15 blur-3xl" />
               <span aria-hidden="true" className="pointer-events-none absolute -right-10 -bottom-16 size-40 rounded-full bg-brand-cyan/10 blur-3xl" />
               <div className="relative flex min-w-0 items-center gap-4">
