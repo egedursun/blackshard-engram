@@ -66,8 +66,11 @@ export const collective = {
   },
   key: {
     have: "Anahtarım var",
-    create: "Kredi yükle",
-    createIntro: "Krediler bir kredi anahtarına yüklenir. Önce anahtarını oluştur; ödeme bu anahtara yapılır.",
+    haveBody: "Başka bir profilde kullandığın anahtarı gir; profiller bakiyeyi paylaşır.",
+    create: "Yeni anahtar oluştur",
+    createBody: "Kurtarma e-postanı doğrula; anahtarın oluşur ve krediler ona yüklenir.",
+    back: "Geri",
+    buyNow: "Kredi yükle",
     keyLabel: "Kredi anahtarı",
     keyPlaceholder: "BSC-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX",
     use: "Anahtarı kullan",

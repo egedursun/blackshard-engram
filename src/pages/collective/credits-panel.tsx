@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { Section } from "@/components/ui/section";
-import { CopyableKey, KeyForm } from "./key-form";
+import { CopyableKey, KeyForm, maskKey } from "./key-form";
 import { daysLeft, type CollectiveState } from "./use-collective";
 
 const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string }> = {
@@ -39,13 +39,6 @@ export function BalanceFigures({ balance, days }: { balance: CollectiveBalance; 
       <Figure label={C.balance} value={formatCredits(balance.balanceMicro)} />
     </div>
   );
-}
-
-function maskKey(key: string): string {
-  return key
-    .split("-")
-    .map((part, i, all) => (i === 0 || i === all.length - 1 ? part : "••••"))
-    .join("-");
 }
 
 const shortId = (id: string) => `${id.slice(0, 4)}…${id.slice(-4)}`;

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Check, CloudUpload, Coins, Loader2, Plus, RefreshCw, Square, Trash2 } from "lucide-react";
+import { Check, CloudUpload, Coins, Loader2, Lock, Plus, RefreshCw, Square, Trash2 } from "lucide-react";
 
 import { api, type CollectiveNote } from "@/lib/api";
 import { t } from "@/i18n";
@@ -11,9 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Section } from "@/components/ui/section";
-import { BalanceFigures } from "./credits-panel";
 import { CreditChip, Emphasis } from "./credit-chip";
-import { KeyForm } from "./key-form";
+import { KeyForm, maskKey } from "./key-form";
 import { RemoveCopyDialog } from "./remove-copy-dialog";
 import { reservationMicro, type CollectiveState } from "./use-collective";
 
@@ -37,6 +36,21 @@ function Step({ index, title, done, active, summary, children }: { index: number
         {active && children && <div className="mt-3">{children}</div>}
       </div>
     </li>
+  );
+}
+
+function SubStep({ done, locked = false, title, summary, children }: { done: boolean; locked?: boolean; title: string; summary?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className={cn("rounded-xl px-3.5 py-3 ring-1 ring-inset", done ? "bg-success/[0.04] ring-success/20" : locked ? "bg-transparent ring-border/50" : "bg-card/30 ring-border/70")}>
+      <div className="flex items-center gap-2.5">
+        <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset", done ? "bg-success/15 text-success ring-success/30" : locked ? "text-muted-foreground/60 ring-border/60" : "bg-brand-violet/15 text-brand-lavender ring-brand-violet/35")}>
+          {done ? <Check className="size-3" /> : locked ? <Lock className="size-2.5" /> : <span className="size-1.5 rounded-full bg-current" />}
+        </span>
+        <span className={cn("text-[13px] font-medium", locked ? "text-muted-foreground" : "text-foreground")}>{title}</span>
+        {summary && <span className="ml-auto min-w-0 truncate">{summary}</span>}
+      </div>
+      {children && <div className="mt-3">{children}</div>}
+    </div>
   );
 }
 
@@ -92,19 +106,21 @@ function Setup({ state, onBuy }: { state: CollectiveState; onBuy: () => void }) 
     <Section title={S.title} description={S.description}>
       <ol className="mt-1">
         <Step index={1} title={S.steps.key.title} done={funded} active={!funded} summary={funded ? [S.steps.key.done, " ", <CreditChip key="available" micro={available} />] : undefined}>
-          {!hasKey ? (
-            <KeyForm
-              onDone={(created) => {
-                void refresh();
-                if (created) onBuy();
-              }}
-            />
-          ) : (
-            <div className="space-y-3">
-              {credits && <BalanceFigures balance={credits.balance} />}
-              <Shortfall missing={Math.max(needed ?? 0, 1)} onBuy={onBuy} />
-            </div>
-          )}
+          <div className="space-y-2.5">
+            <SubStep done={hasKey} title={t.collective.key.keyLabel} summary={status?.creditKey ? <code className="font-mono text-[12px] text-muted-foreground">{maskKey(status.creditKey)}</code> : null}>
+              {!hasKey && (
+                <KeyForm
+                  onDone={(created) => {
+                    void refresh();
+                    if (created) onBuy();
+                  }}
+                />
+              )}
+            </SubStep>
+            <SubStep done={funded} locked={!hasKey} title={t.collective.credit.balance} summary={hasKey && credits ? <CreditChip micro={available} tone={available > 0 ? "brand" : "need"} /> : null}>
+              {hasKey && !funded && <Shortfall missing={Math.max(needed ?? 0, 1)} onBuy={onBuy} />}
+            </SubStep>
+          </div>
         </Step>
         <Step index={2} title={S.steps.sync.title} done={false} active={funded}>
           <form onSubmit={start} className="space-y-3">

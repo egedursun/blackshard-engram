@@ -67,8 +67,11 @@ export const collective: Messages["collective"] = {
   },
   key: {
     have: "I have a key",
-    create: "Add credits",
-    createIntro: "Credits go onto a credit key. Create your key first; the payment goes to it.",
+    haveBody: "Enter the key you use in another profile; the profiles share its balance.",
+    create: "Create a new key",
+    createBody: "Verify your recovery email; your key is created and credits go onto it.",
+    back: "Back",
+    buyNow: "Add credits",
     keyLabel: "Credit key",
     keyPlaceholder: "BSC-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX",
     use: "Use this key",
