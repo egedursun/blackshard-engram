@@ -164,6 +164,8 @@ pub struct CopyState {
     pub balance: Option<Balance>,
     #[serde(default)]
     pub reservation_micro: i64,
+    #[serde(default)]
+    pub deleted_by_ancestor: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

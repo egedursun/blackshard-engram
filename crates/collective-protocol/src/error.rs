@@ -27,6 +27,7 @@ pub enum ErrorCode {
     UnknownPackage,
     WithdrawalNotWaived,
     CreditKeyRotated,
+    LineageDeleted,
     #[serde(other)]
     Unknown,
 }
@@ -75,6 +76,7 @@ mod tests {
             (ErrorCode::UnknownPackage, "unknown_package"),
             (ErrorCode::WithdrawalNotWaived, "withdrawal_not_waived"),
             (ErrorCode::CreditKeyRotated, "credit_key_rotated"),
+            (ErrorCode::LineageDeleted, "lineage_deleted"),
         ];
         for (code, name) in wire {
             let json = format!(r#"{{"code":"{name}"}}"#);
