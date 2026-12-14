@@ -45,6 +45,7 @@ jobs:
         with:
           workspaces: crates/collective-protocol
       - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --all-targets --features vectors -- -D warnings
       - run: cargo test
 
   backend:

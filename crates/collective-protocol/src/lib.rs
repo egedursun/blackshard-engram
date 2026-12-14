@@ -1,6 +1,7 @@
 mod error;
 mod signing;
 mod version;
+#[cfg(any(test, feature = "vectors"))]
 pub mod vectors;
 
 pub use ed25519_dalek::{SigningKey, VerifyingKey};

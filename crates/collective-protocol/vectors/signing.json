@@ -12,7 +12,7 @@
     "public_key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
     "seed": "0101010101010101010101010101010101010101010101010101010101010101",
     "signature": "cb8ef8e58ddcf8ee934d55b7d63310d846fa774b811dbc6b7f8d8c77233a9464f2b62cd19ed8feb1516eab842d0a308c2816296ad9aad9f168cce09bf0aee50b",
-    "timestamp": 1797206400
+    "unix_seconds": 1797206400
   },
   {
     "app_version": "1.2.3-beta.1",
@@ -27,7 +27,7 @@
     "public_key": "197f6b23e16c8532c6abc838facd5ea789be0c76b2920334039bfa8b3d368d61",
     "seed": "2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
     "signature": "2f67cf3c75edbef55dbc7ac93a98d135ed04fb784bd21c9fe3b54a34f89a673750f5c9286278e09f3fc68c3140ff3573ed6e35b952fe7f33a29adf166cb58208",
-    "timestamp": 1797210000
+    "unix_seconds": 1797210000
   },
   {
     "app_version": "2.0.0",
@@ -42,6 +42,6 @@
     "public_key": "2e4e83fdb2d88f88c5f03e663c39ea3f9c7536312b62a2b09a95712dccf11a40",
     "seed": "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100",
     "signature": "f130564e6fa2cc033e065fdd01ea8ffab1c5efdb10ccbdb9bc4b8490cd15294166ed33d49036c1f6ebae60b912dd85c7837ac40490cad614808df3421bb3d003",
-    "timestamp": 1800000000
+    "unix_seconds": 1800000000
   }
 ]

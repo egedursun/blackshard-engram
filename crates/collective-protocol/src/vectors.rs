@@ -14,7 +14,7 @@ pub struct SigningVector {
     pub id: String,
     pub protocol: u32,
     pub app_version: String,
-    pub timestamp: i64,
+    pub unix_seconds: i64,
     pub nonce: String,
     pub body: String,
     pub content_sha256: String,
@@ -25,7 +25,7 @@ pub struct SigningVector {
 impl SigningVector {
     pub fn request(&self) -> Result<Request, ErrorCode> {
         let content_sha256 = hex::decode(&self.content_sha256).ok().and_then(|b| b.try_into().ok()).ok_or(ErrorCode::Malformed)?;
-        Ok(Request { method: self.method.clone(), path: self.path.clone(), id: self.id.clone(), protocol: self.protocol, app_version: self.app_version.clone(), timestamp: self.timestamp, nonce: self.nonce.clone(), content_sha256 })
+        Ok(Request { method: self.method.clone(), path: self.path.clone(), id: self.id.clone(), protocol: self.protocol, app_version: self.app_version.clone(), unix_seconds: self.unix_seconds, nonce: self.nonce.clone(), content_sha256 })
     }
 
     pub fn signing_key(&self) -> Option<SigningKey> {

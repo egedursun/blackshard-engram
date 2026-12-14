@@ -47,14 +47,14 @@ pub struct Request {
     pub id: String,
     pub protocol: u32,
     pub app_version: String,
-    pub timestamp: i64,
+    pub unix_seconds: i64,
     pub nonce: String,
     pub content_sha256: [u8; 32],
 }
 
 impl Request {
     pub fn message(&self) -> Vec<u8> {
-        let parts: [&[u8]; 9] = [DOMAIN, self.method.as_bytes(), self.path.as_bytes(), self.id.as_bytes(), &self.protocol.to_be_bytes(), self.app_version.as_bytes(), &self.timestamp.to_be_bytes(), self.nonce.as_bytes(), &self.content_sha256];
+        let parts: [&[u8]; 9] = [DOMAIN, self.method.as_bytes(), self.path.as_bytes(), self.id.as_bytes(), &self.protocol.to_be_bytes(), self.app_version.as_bytes(), &self.unix_seconds.to_be_bytes(), self.nonce.as_bytes(), &self.content_sha256];
         let mut message = Vec::with_capacity(parts.iter().map(|p| p.len() + 4).sum());
         for part in parts {
             message.extend_from_slice(&(part.len() as u32).to_be_bytes());
@@ -83,11 +83,15 @@ impl Request {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Signed {
-    pub request: Request,
+    request: Request,
     signature: [u8; 64],
 }
 
 impl Signed {
+    pub fn request(&self) -> &Request {
+        &self.request
+    }
+
     pub fn signature_hex(&self) -> String {
         hex::encode(self.signature)
     }
@@ -98,7 +102,7 @@ impl Signed {
             (headers::PROTOCOL, r.protocol.to_string()),
             (headers::ID, r.id.clone()),
             (headers::APP_VERSION, r.app_version.clone()),
-            (headers::TIMESTAMP, r.timestamp.to_string()),
+            (headers::TIMESTAMP, r.unix_seconds.to_string()),
             (headers::NONCE, r.nonce.clone()),
             (headers::CONTENT_SHA256, hex::encode(r.content_sha256)),
             (headers::SIGNATURE, self.signature_hex()),
@@ -113,7 +117,7 @@ impl Signed {
             id: text(headers::ID)?.to_string(),
             protocol: protocol_of(&header)?,
             app_version: text(headers::APP_VERSION)?.to_string(),
-            timestamp: text(headers::TIMESTAMP)?.parse().map_err(|_| ErrorCode::Malformed)?,
+            unix_seconds: canonical(text(headers::TIMESTAMP)?)?,
             nonce: text(headers::NONCE)?.to_string(),
             content_sha256: lower_hex_bytes(text(headers::CONTENT_SHA256)?)?,
         };
@@ -122,8 +126,8 @@ impl Signed {
         Ok(Self { request, signature })
     }
 
-    pub fn verify(&self, key: &VerifyingKey, now: i64) -> Result<(), ErrorCode> {
-        if now.abs_diff(self.request.timestamp) > MAX_SKEW_SECS {
+    pub fn verify(&self, key: &VerifyingKey, now_unix_seconds: i64) -> Result<(), ErrorCode> {
+        if now_unix_seconds.abs_diff(self.request.unix_seconds) > MAX_SKEW_SECS {
             return Err(ErrorCode::StaleRequest);
         }
         key.verify_strict(&self.request.message(), &Signature::from_bytes(&self.signature)).map_err(|_| ErrorCode::BadSignature)
@@ -139,11 +143,16 @@ impl Signed {
 }
 
 pub fn protocol_of<'a>(header: impl Fn(&str) -> Option<&'a str>) -> Result<u32, ErrorCode> {
-    let text = header(headers::PROTOCOL).ok_or(ErrorCode::Malformed)?;
-    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(ErrorCode::Malformed);
+    canonical(header(headers::PROTOCOL).ok_or(ErrorCode::Malformed)?)
+}
+
+fn canonical<T: std::str::FromStr + ToString>(text: &str) -> Result<T, ErrorCode> {
+    let value: T = text.parse().map_err(|_| ErrorCode::Malformed)?;
+    if value.to_string() == text {
+        Ok(value)
+    } else {
+        Err(ErrorCode::Malformed)
     }
-    text.parse().map_err(|_| ErrorCode::Malformed)
 }
 
 pub fn is_id(text: &str) -> bool {
@@ -198,7 +207,7 @@ mod tests {
             assert_eq!(hex::encode(Sha256::digest(request.message())), v.message_sha256);
             let signed = request.sign(&key).unwrap();
             assert_eq!(signed.signature_hex(), v.signature);
-            assert_eq!(signed.verify(&parse_public_key(&v.public_key).unwrap(), v.timestamp), Ok(()));
+            assert_eq!(signed.verify(&parse_public_key(&v.public_key).unwrap(), v.unix_seconds), Ok(()));
         }
     }
 
@@ -216,20 +225,20 @@ mod tests {
         let v = first_with_body();
         let signed = v.request().unwrap().sign(&v.signing_key().unwrap()).unwrap();
         let key = parse_public_key(&v.public_key).unwrap();
-        let base = signed.request.clone();
+        let base = signed.request().clone();
         let changed = [
             Request { method: "PUT".into(), ..base.clone() },
             Request { path: "/v1/other".into(), ..base.clone() },
             Request { id: "ffffffffffffffffffffffffffffffff".into(), ..base.clone() },
             Request { protocol: base.protocol + 1, ..base.clone() },
             Request { app_version: "0.0.0".into(), ..base.clone() },
-            Request { timestamp: base.timestamp + 1, ..base.clone() },
+            Request { unix_seconds: base.unix_seconds + 1, ..base.clone() },
             Request { nonce: "00000000000000000000000000000000".into(), ..base.clone() },
             Request { content_sha256: content_digest(b"{}"), ..base.clone() },
         ];
         for request in changed {
             let forged = Signed { request, ..signed.clone() };
-            assert_eq!(forged.verify(&key, v.timestamp), Err(ErrorCode::BadSignature), "{:?}", forged.request);
+            assert_eq!(forged.verify(&key, v.unix_seconds), Err(ErrorCode::BadSignature), "{:?}", forged.request());
         }
     }
 
@@ -251,10 +260,10 @@ mod tests {
         let signed = v.request().unwrap().sign(&v.signing_key().unwrap()).unwrap();
         let key = parse_public_key(&v.public_key).unwrap();
         let skew = MAX_SKEW_SECS as i64;
-        assert_eq!(signed.verify(&key, v.timestamp + skew), Ok(()));
-        assert_eq!(signed.verify(&key, v.timestamp - skew), Ok(()));
-        assert_eq!(signed.verify(&key, v.timestamp + skew + 1), Err(ErrorCode::StaleRequest));
-        assert_eq!(signed.verify(&key, v.timestamp - skew - 1), Err(ErrorCode::StaleRequest));
+        assert_eq!(signed.verify(&key, v.unix_seconds + skew), Ok(()));
+        assert_eq!(signed.verify(&key, v.unix_seconds - skew), Ok(()));
+        assert_eq!(signed.verify(&key, v.unix_seconds + skew + 1), Err(ErrorCode::StaleRequest));
+        assert_eq!(signed.verify(&key, v.unix_seconds - skew - 1), Err(ErrorCode::StaleRequest));
     }
 
     #[test]
@@ -275,7 +284,7 @@ mod tests {
             assert_eq!(bad.sign(&key), Err(ErrorCode::Malformed));
         }
         let pairs = base.sign(&key).unwrap().headers();
-        for (name, value) in [(headers::SIGNATURE, "AB".repeat(64)), (headers::CONTENT_SHA256, "00".into()), (headers::TIMESTAMP, "soon".into()), (headers::PROTOCOL, "+1".into()), (headers::NONCE, "x".repeat(32))] {
+        for (name, value) in [(headers::SIGNATURE, "AB".repeat(64)), (headers::CONTENT_SHA256, "00".into()), (headers::TIMESTAMP, "soon".into()), (headers::TIMESTAMP, format!("+{}", v.unix_seconds)), (headers::PROTOCOL, "+1".into()), (headers::PROTOCOL, "01".into()), (headers::PROTOCOL, String::new()), (headers::NONCE, "x".repeat(32))] {
             let broken: Vec<_> = pairs.iter().map(|(n, v)| (*n, if *n == name { value.clone() } else { v.clone() })).collect();
             assert_eq!(Signed::from_headers(&v.method, &v.path, lookup(&broken)), Err(ErrorCode::Malformed), "{name}");
         }
