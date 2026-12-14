@@ -325,6 +325,8 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
             return Ok(idle);
         }
     }
+    local.interrupted = true;
+    super::save(state, &profile, &local)?;
     let ids: Vec<String> = sources.keys().cloned().collect();
     let mut missing = Vec::new();
     for batch in ids.chunks(MISSING_BATCH) {
@@ -370,6 +372,7 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
     report("commit", total, total);
     let committed: Committed = match client.signed(&signer, Method::POST, &paths::commit(&profile), Some(&commit)).await {
         Err(Fail::Api(body)) if body.code == ErrorCode::InsufficientBalance => {
+            local.interrupted = false;
             local.note = Some(if remote.balance.is_some_and(|b| b.available_micro > 0) { Note::ReservationShort } else { Note::BalanceOut });
             super::save(state, &profile, &local)?;
             return Ok(Outcome { uploaded: total });
@@ -383,6 +386,7 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
     local.bytes = committed.bytes;
     local.note = None;
     local.last_error = None;
+    local.interrupted = false;
     super::save(state, &profile, &local)?;
     let _ = fs::remove_file(super::local_dir(state, &profile).join("work").join("profile.db"));
     Ok(Outcome { uploaded: total })

@@ -1146,6 +1146,7 @@
     },
     "insecure_url": "Collective adresi https:// ile başlamalı; şifresiz bağlantıya izin verilmez.",
     "recovery_expired": "Kurtarma oturumunun süresi doldu. E-postanı yeniden girip yeni bir kod iste.",
-    "recovery_key_unavailable": "Bu anahtar sunucuda okunabilir halde saklanmıyor; onun yerine Yenile'yi kullan."
+    "recovery_key_unavailable": "Bu anahtar sunucuda okunabilir halde saklanmıyor; onun yerine Yenile'yi kullan.",
+    "changed_during_download": "Kopya indirilirken Collective'de güncellendi. İndirmeyi yeniden başlat; yeni sürüm baştan iner."
   }
 }

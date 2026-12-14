@@ -1146,6 +1146,7 @@
     },
     "insecure_url": "The Collective address must start with https://; unencrypted connections aren't allowed.",
     "recovery_expired": "Your recovery session expired. Enter your email again and ask for a new code.",
-    "recovery_key_unavailable": "This key isn't stored in a readable form on the server; use Renew instead."
+    "recovery_key_unavailable": "This key isn't stored in a readable form on the server; use Renew instead.",
+    "changed_during_download": "The copy changed on Collective during the download. Start the download again; the new version downloads from the start."
   }
 }

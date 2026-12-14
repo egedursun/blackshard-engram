@@ -18,7 +18,7 @@ import { EmailCodeFlow } from "@/pages/collective/email-code";
 
 import { EngramDialogHeader, FieldMessage } from "./engram-shared";
 
-type Step = { kind: "form" } | { kind: "find" } | { kind: "pick"; copies: CollectiveRecoveredCopy[] } | { kind: "card"; card: CollectiveCard } | { kind: "running"; card: CollectiveCard } | { kind: "failed"; card: CollectiveCard; message: string };
+type Step = { kind: "form" } | { kind: "find" } | { kind: "pick"; copies: CollectiveRecoveredCopy[] } | { kind: "card"; card: CollectiveCard } | { kind: "running"; card: CollectiveCard } | { kind: "downloaded"; card: CollectiveCard; profile: Profile; sourceRemoved: boolean } | { kind: "failed"; card: CollectiveCard; message: string };
 
 const GB = 1024 ** 3;
 
@@ -126,11 +126,25 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
     setStep({ kind: "running", card });
     try {
       const profile = await api.collectiveOpenDownload(card.id);
+      setStep({ kind: "downloaded", card, profile, sourceRemoved: false });
+    } catch (err) {
+      setStep({ kind: "failed", card, message: toBackendError(err).message });
+    }
+  }
+
+  async function enter(profile: Profile) {
+    setBusy(true);
+    setError(null);
+    try {
       const signed = await api.signIn(profile.id, password);
+      if (openedId) void api.collectiveOpenClose(openedId).catch(() => undefined);
+      void api.collectiveRecoveryFinish().catch(() => undefined);
       setPassword("");
       onImported(signed);
     } catch (err) {
-      setStep({ kind: "failed", card, message: toBackendError(err).message });
+      setError(toBackendError(err).message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -390,6 +404,36 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
               </>
             )}
 
+            {step.kind === "downloaded" && (
+              <>
+                <EngramDialogHeader icon={Check} title={O.downloaded(step.profile.displayName)} description={O.downloadedBody} />
+                <div className={cn("space-y-3 rounded-xl px-5 py-4 ring-1 ring-inset", step.sourceRemoved ? "bg-success/[0.05] ring-success/25" : "bg-background/50 ring-border/70")}>
+                  <div className="flex items-center gap-3">
+                    <Fingerprint className="size-4 shrink-0 text-brand-lavender" aria-hidden="true" />
+                    <code className="min-w-0 font-mono text-[12.5px] tracking-[0.04em] break-all text-foreground/90">{step.card.id.match(/.{1,4}/g)?.join(" ")}</code>
+                  </div>
+                  <p className="text-[12.5px] leading-5 text-muted-foreground">{step.sourceRemoved ? O.sourceRemoved : O.removeSourceBody}</p>
+                </div>
+                {error && (
+                  <p role="alert" className="text-[12.5px] leading-5 text-destructive">
+                    {error}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
+                  {!step.sourceRemoved ? (
+                    <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setRemoving(true)} disabled={busy}>
+                      <Trash2 /> {O.removeSource}
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
+                  <Button onClick={() => void enter(step.profile)} disabled={busy}>
+                    {busy ? <Loader2 className="animate-spin" /> : <LockKeyhole />} {O.enterNew}
+                  </Button>
+                </div>
+              </>
+            )}
+
             {step.kind === "failed" && (
               <>
                 <EngramDialogHeader icon={AlertTriangle} tone="danger" title={O.failed} description={step.message} />
@@ -404,6 +448,19 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
           </div>
         </DialogContent>
       </Dialog>
+
+      {step.kind === "downloaded" && (
+        <RemoveCopyDialog
+          profileId={step.card.id}
+          authenticated
+          open={removing}
+          onClose={() => setRemoving(false)}
+          onRemoved={() => {
+            setRemoving(false);
+            setStep((current) => (current.kind === "downloaded" ? { ...current, sourceRemoved: true } : current));
+          }}
+        />
+      )}
 
       {step.kind === "card" && (
         <>

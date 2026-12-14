@@ -49,6 +49,7 @@ pub struct Local {
     pub bytes: u64,
     pub note: Option<Note>,
     pub last_error: Option<String>,
+    pub interrupted: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -291,7 +292,7 @@ pub fn spawn_scheduler(app: tauri::AppHandle) {
             for runtime in state.open_runtimes() {
                 let profile = runtime.data.profile_id.clone();
                 let local = load(&state, &profile);
-                let due = local.started && local.last_sync_at.is_none_or(|at| now - at >= SYNC_EVERY_MS);
+                let due = local.started && (local.interrupted || local.last_sync_at.is_none_or(|at| now - at >= SYNC_EVERY_MS));
                 if (due || sync::password_waiting(&state, &profile)) && !running(&profile) {
                     request(&app, &profile);
                 }
