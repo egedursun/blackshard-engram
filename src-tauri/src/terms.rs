@@ -40,16 +40,6 @@ pub fn accept(state: &AppState, now: i64) -> AppResult<Status> {
     Ok(status(state))
 }
 
-#[tauri::command]
-pub async fn terms_status(state: tauri::State<'_, AppState>) -> AppResult<Status> {
-    Ok(status(&state))
-}
-
-#[tauri::command]
-pub async fn terms_accept(state: tauri::State<'_, AppState>) -> AppResult<Status> {
-    accept(&state, crate::commands::now_ms())
-}
-
 #[cfg(test)]
 mod tests {
     #[test]

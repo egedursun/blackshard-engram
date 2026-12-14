@@ -13,6 +13,7 @@ Everything BlackShard stores lives in one data folder on the user's computer. Th
 ```
 com.blackshard.desktop/
 ├── profiles.db                The users registry
+├── terms.json                 The app version whose terms were accepted
 ├── users/
 │   └── <user-id>/             One folder per user (32 hexadecimal characters)
 │       ├── blackshard.db      The user's database
@@ -26,6 +27,7 @@ com.blackshard.desktop/
 │       ├── dna/               DNA files: each file with its genotype index (dna/files/<id>), and the analysis work folder while a file is analysed (dna/work)
 │       ├── profile/           Profile photo (profile/photo.jpg) and the cropped face the talking face animates (profile/talk)
 │       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), every drawing as a PNG (chat/drawings), every song as an MP3 (chat/songs), the Lighthouse search features of recordings people sent (chat/memory-features), attachments not sent yet (chat/staging) and the subscription providers' working folders
+│       ├── sync/              Cloud Sync state for this user (see Cloud Sync files)
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition
@@ -57,6 +59,7 @@ com.blackshard.desktop/
 | `failed_attempts`, `locked_until` | Sign-in throttling after repeated wrong passwords. |
 | `ancestors` | JSON array of the ids the profile descends from, its direct parent first. Empty for a profile created on this computer. Not shown in the interface. |
 | `identity_public`, `identity_nonce`, `identity_secret` | The profile's Ed25519 identity key pair: the public key, and the secret key encrypted with the data key. See [Security](security.md#users-and-passwords). |
+| `credit_key_nonce`, `credit_key_secret` | The profile's credit key encrypted with the data key, used only where the system keychain doesn't work. Empty otherwise. |
 
 ## The user's database (`blackshard.db`)
 
@@ -165,6 +168,19 @@ The `perception.enabled` setting holds whether perception is on for the user.
 ### Migrations
 
 Both databases are versioned with `PRAGMA user_version`. Migrations run in order inside a transaction when a database is opened, and the foreign-key check must pass before they commit. The per-user schema is defined in `src-tauri/src/db.rs`, the registry in `src-tauri/src/profiles.rs`. An engram whose database is newer than the app is refused.
+
+## Cloud Sync files
+
+Each profile keeps its Cloud Sync state in `users/<user-id>/sync/`, which never travels with an export or a sync:
+
+| File | Meaning |
+|---|---|
+| `state.json` | Whether Cloud Sync is started, the last sync time, generation and size, the note shown in the Sync tab, the last error, and whether an upload was cut short and should continue when the profile is open. |
+| `cache.json` | Each file's size, modification time and piece list, so unchanged files aren't read again. |
+| `password.sealed` | A password change waiting to reach Collective, encrypted with the data key. |
+| `work/` | The database snapshot while a sync runs. |
+
+A download from Collective works in `users/.collective-download-<copy-id>/` until it becomes a profile: `download.json` names the download and the copy version it belongs to, so it can resume without a second charge. The data folder's `terms.json` records the app version whose terms were accepted. See [Obsidian Collective](collective.md).
 
 ## The memory index
 

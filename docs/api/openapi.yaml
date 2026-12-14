@@ -61,7 +61,9 @@ tags:
   - name: Engrave
     description: "Building the identity card that enters every prompt: status, start, resume and cancel."
   - name: Obsidian Collective
-    description: "Cloud Sync to Obsidian Collective: the credit key and its balance and ledger, starting and running sync, syncing before locking or quitting, and opening a copy from Collective by its id and password to download it as a new profile, add credits to it or delete it with its lineage."
+    description: "Cloud Sync to Obsidian Collective: creating, entering, moving and recovering credit keys, renewing a lost or leaked key, changing its recovery email, credit packages, purchases and the balance, reservations and ledger, starting and running sync, syncing before locking or quitting, and opening a copy from Collective by its ID and password, or finding it by recovery email, to download it as a new profile, add credits to it or delete it with its lineage."
+  - name: Terms
+    description: Acceptance of the terms of use and the privacy notice, kept per app version.
 paths:
   "/active_profile":
     post:
@@ -8761,6 +8763,52 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_email_change":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_email_change
+      summary: Collective email change
+      x-client-method: api.collectiveEmailChange
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                email:
+                  type: string
+              required:
+                - code
+                - email
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_email_change_start":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_email_change_start
+      summary: Collective email change start
+      x-client-method: api.collectiveEmailChangeStart
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_leave_sync":
     post:
       tags:
@@ -8812,9 +8860,12 @@ paths:
                   type: string
                 password:
                   type: string
+                recovered:
+                  type: boolean
               required:
                 - id
                 - password
+                - recovered
       responses:
         "200":
           description: Success.
@@ -9129,6 +9180,185 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_recovery_copies":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_recovery_copies
+      summary: Collective recovery copies
+      x-client-method: api.collectiveRecoveryCopies
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CollectiveRecoveredCopy"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_recovery_finish":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_recovery_finish
+      summary: Collective recovery finish
+      x-client-method: api.collectiveRecoveryFinish
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_recovery_keys":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_recovery_keys
+      summary: Collective recovery keys
+      x-client-method: api.collectiveRecoveryKeys
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CollectiveRecoveredKey"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_recovery_rotate":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_recovery_rotate
+      summary: Collective recovery rotate
+      x-client-method: api.collectiveRecoveryRotate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                keyId:
+                  type: string
+              required:
+                - keyId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveRenewed"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_recovery_start":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_recovery_start
+      summary: Collective recovery start
+      x-client-method: api.collectiveRecoveryStart
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+              required:
+                - email
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_recovery_use":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_recovery_use
+      summary: Collective recovery use
+      x-client-method: api.collectiveRecoveryUse
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                keyId:
+                  type: string
+              required:
+                - keyId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveKeyOutcome"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_recovery_verify":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_recovery_verify
+      summary: Collective recovery verify
+      x-client-method: api.collectiveRecoveryVerify
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                code:
+                  type: string
+              required:
+                - email
+                - code
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_running":
     post:
       tags:
@@ -9299,6 +9529,46 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/CollectiveBalance"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/terms_accept":
+    post:
+      tags:
+        - Terms
+      operationId: terms_accept
+      summary: Terms accept
+      x-client-method: api.termsAccept
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TermsStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/terms_status":
+    post:
+      tags:
+        - Terms
+      operationId: terms_status
+      summary: Terms status
+      x-client-method: api.termsStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TermsStatus"
         default:
           description: The command failed.
           content:
@@ -11832,6 +12102,8 @@ components:
             - storage
             - server_share
             - refund
+            - reservation
+            - transfer
             - unknown
         amountMicro:
           type: number
@@ -11919,6 +12191,52 @@ components:
         - status
         - package
         - checkoutUrl
+    CollectiveRecoveredCopy:
+      type: object
+      properties:
+        id:
+          type: string
+        bytes:
+          type: number
+        lastSyncAt:
+          type:
+            - number
+            - "null"
+      required:
+        - id
+        - bytes
+        - lastSyncAt
+    CollectiveRecoveredKey:
+      type: object
+      properties:
+        keyId:
+          type: string
+        creditKey:
+          type:
+            - string
+            - "null"
+        balance:
+          $ref: "#/components/schemas/CollectiveBalance"
+        inThisProfile:
+          type: boolean
+      required:
+        - keyId
+        - creditKey
+        - balance
+        - inThisProfile
+    CollectiveRenewed:
+      type: object
+      properties:
+        key:
+          type: string
+        adopted:
+          type: boolean
+        balance:
+          $ref: "#/components/schemas/CollectiveBalance"
+      required:
+        - key
+        - adopted
+        - balance
     CollectiveStatus:
       type: object
       properties:
@@ -11940,9 +12258,11 @@ components:
             - "null"
           enum:
             - remoteDeleted
+            - expired
             - removed
             - balanceOut
             - reservationShort
+            - keyRotated
         lastError:
           type:
             - string
@@ -14645,6 +14965,18 @@ components:
       required:
         - personId
         - name
+    TermsStatus:
+      type: object
+      properties:
+        acceptedVersion:
+          type:
+            - string
+            - "null"
+        currentVersion:
+          type: string
+      required:
+        - acceptedVersion
+        - currentVersion
     ToolApproval:
       type: object
       properties:

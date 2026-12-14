@@ -94,9 +94,22 @@ The optional server that offers the digital clone to other apps and AI tools is 
 
 Details are in [OpenAI-compatible API and MCP](http-api.md#security).
 
+## Obsidian Collective
+
+Collective is optional and nothing reaches it until the user starts Cloud Sync, opens a copy or makes a credit key.
+
+- **What it can't read.** Cloud Sync pieces and the manifest are sealed with XChaCha20-Poly1305 under the profile's data key, which reaches Collective only wrapped with the password. The password never leaves the computer; Collective keeps the digest of a proof made from it by a separate Argon2id derivation. Because it also keeps the wrapped key and that verifier, a weak password can be guessed offline; this is stated in the terms.
+- **What it can read.** Ancestor chains, copy sizes and sync times, credit key digests, recovery emails, the ledger and purchases. Credit keys are also kept sealed with a server secret (`COLLECTIVE_KEY_SECRET`) so recovery can hand them back.
+- **Proving who you are.** Requests for a profile are signed with its Ed25519 key and carry a timestamp, a nonce and a content digest; replays and stale requests are refused. Opening a copy needs its password proof, and every token it gives is limited to that copy and expires. Recovery needs a code sent to the recovery email.
+- **Wrong attempts.** Passwords and codes are throttled the same way as local sign-in: five free attempts, then a wait from 30 seconds doubling up to 15 minutes. Opening a copy found by recovery email is counted for that email and ID together, so someone who knows only the ID can't lock its owner out.
+- **Transport.** Release builds accept only `https://` Collective addresses and refuse plain HTTP. Every request names the protocol and app version; outdated apps are told to update.
+- **Keys on the computer.** The profile's identity secret key stays in the registry, encrypted with the data key. The credit key stays in the system keychain, or encrypted with the data key where no keychain works. Neither enters an export or a copy.
+
+Details are in [Obsidian Collective](collective.md).
+
 ## Privacy
 
-BlackShard has no telemetry, crash reporting or analytics. The only outgoing connections are model and runtime downloads the user starts, chat with a cloud provider the user connects, web tools the user enables, and MCP servers the user adds.
+BlackShard has no telemetry, crash reporting or analytics. The only outgoing connections are model and runtime downloads the user starts, chat with a cloud provider the user connects, web tools the user enables, MCP servers the user adds, and Obsidian Collective once the user starts using it.
 
 ## Reporting a vulnerability
 

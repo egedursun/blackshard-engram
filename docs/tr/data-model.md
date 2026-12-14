@@ -13,6 +13,7 @@ BlackShard'ın sakladığı her şey, kullanıcının bilgisayarındaki tek bir 
 ```
 com.blackshard.desktop/
 ├── profiles.db                Kullanıcı kaydı
+├── terms.json                 Koşulları kabul edilen uygulama sürümü
 ├── users/
 │   └── <kullanıcı-kimliği>/   Her kullanıcı için bir klasör (32 onaltılık karakter)
 │       ├── blackshard.db      Kullanıcının veritabanı
@@ -26,6 +27,7 @@ com.blackshard.desktop/
 │       ├── dna/               DNA dosyaları: her dosya genotip diziniyle birlikte (dna/files/<id>) ve bir dosya incelenirken çalışma klasörü (dna/work)
 │       ├── profile/           Profil fotoğrafı (profile/photo.jpg) ve konuşan yüzün canlandırdığı kırpılmış yüz (profile/talk)
 │       ├── chat/              Klona gönderilen bütün dosyalar ve belgelerle görsellerin özgünleri dahil ajan hafızası dosyaları (chat/memory), gerçek dosya olarak her yapıt (chat/artifacts), PNG olarak her çizim (chat/drawings), MP3 olarak her şarkı (chat/songs), insanların gönderdiği kayıtların Lighthouse arama öznitelikleri (chat/memory-features), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
+│       ├── sync/              Bu kullanıcının Cloud Sync durumu (bkz. Cloud Sync dosyaları)
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
 ├── models/                    İndirilen modeller ve çalışma ortamları; tüm kullanıcılar için ortak
 │   ├── ggml-large-v3-turbo-q5_0.bin   Konuşma tanıma
@@ -57,6 +59,7 @@ com.blackshard.desktop/
 | `failed_attempts`, `locked_until` | Art arda yanlış şifre girildiğinde girişi yavaşlatma. |
 | `ancestors` | Profilin soyundan geldiği kimliklerin JSON dizisi; doğrudan ebeveyn ilk sırada. Bu bilgisayarda oluşturulan profilde boştur. Arayüzde gösterilmez. |
 | `identity_public`, `identity_nonce`, `identity_secret` | Profilin Ed25519 kimlik anahtar çifti: açık anahtar ve veri anahtarıyla şifrelenmiş gizli anahtar. Bkz. [Güvenlik](security.md#kullanıcılar-ve-şifreler). |
+| `credit_key_nonce`, `credit_key_secret` | Profilin veri anahtarıyla şifrelenmiş kredi anahtarı; yalnızca sistemin anahtar zinciri çalışmadığında kullanılır. Diğer durumlarda boştur. |
 
 ## Kullanıcının veritabanı (`blackshard.db`)
 
@@ -165,6 +168,19 @@ Aynı sütunlara sahip iki tablo takımı: engramın videoları ve kayıtları i
 ### Geçişler
 
 İki veritabanı da `PRAGMA user_version` ile sürümlenir. Bir veritabanı açılırken geçişler sırayla ve bir işlem (transaction) içinde çalışır; işlenmeden önce yabancı anahtar denetiminden geçmeleri gerekir. Kullanıcı şeması `src-tauri/src/db.rs`, kayıt şeması `src-tauri/src/profiles.rs` dosyasında tanımlıdır. Veritabanı uygulamadan daha yeni olan bir engram reddedilir.
+
+## Cloud Sync dosyaları
+
+Her profil Cloud Sync durumunu `users/<kullanıcı-id>/sync/` içinde tutar; bu klasör dışa aktarıma ve sync'e hiç girmez:
+
+| Dosya | Anlamı |
+|---|---|
+| `state.json` | Cloud Sync'in başlatılıp başlatılmadığı, son sync zamanı, nesli ve boyutu, Senkronizasyon sekmesinde gösterilen not, son hata ve yarıda kalıp profil açılınca devam etmesi gereken bir yükleme olup olmadığı. |
+| `cache.json` | Her dosyanın boyutu, değişme zamanı ve parça listesi; değişmeyen dosyalar yeniden okunmaz. |
+| `password.sealed` | Collective'e henüz ulaşmamış, veri anahtarıyla şifrelenmiş bir şifre değişikliği. |
+| `work/` | Sync sürerken alınan veritabanı anlık görüntüsü. |
+
+Collective'den bir indirme, profil olana kadar `users/.collective-download-<kopya-id>/` içinde çalışır: `download.json` indirmeyi ve ait olduğu kopya sürümünü adlandırır; böylece indirme ikinci kez ücretlendirilmeden devam edebilir. Veri klasöründeki `terms.json`, koşulları kabul edilen uygulama sürümünü tutar. Bkz. [Obsidian Collective](collective.md).
 
 ## Hafıza dizini
 

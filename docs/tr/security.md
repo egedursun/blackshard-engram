@@ -94,9 +94,22 @@ Dijital ikizi başka uygulamalara ve yapay zekâ araçlarına açan isteğe bağ
 
 Ayrıntılar [OpenAI uyumlu API ve MCP](http-api.md#güvenlik) belgesindedir.
 
+## Obsidian Collective
+
+Collective isteğe bağlıdır; kullanıcı Cloud Sync'i başlatmadan, bir kopya açmadan ya da kredi anahtarı oluşturmadan ona hiçbir şey gitmez.
+
+- **Okuyamadıkları.** Cloud Sync parçaları ve manifest, profilin veri anahtarıyla XChaCha20-Poly1305 kullanılarak mühürlenir. Veri anahtarı Collective'e yalnızca şifreyle sarılı olarak ulaşır. Şifre bilgisayardan hiç çıkmaz; Collective ondan ayrı bir Argon2id türetmesiyle üretilen kanıtın özetini tutar. Sarılı anahtarı ve bu doğrulayıcıyı da tuttuğu için zayıf bir şifre çevrimdışı tahminle bulunabilir; bu, koşullarda yazar.
+- **Okuyabildikleri.** Ata zincirleri, kopya boyutları ve sync zamanları, kredi anahtarlarının özetleri, kurtarma e-postaları, kayıt defteri ve satın almalar. Kredi anahtarları kurtarmada geri verilebilmesi için ayrıca bir sunucu sırrıyla (`COLLECTIVE_KEY_SECRET`) mühürlenmiş olarak tutulur.
+- **Kim olduğunu kanıtlamak.** Bir profil adına yapılan istekler onun Ed25519 anahtarıyla imzalanır; zaman damgası, nonce ve içerik özeti taşır. Tekrarlanan ve bayatlamış istekler reddedilir. Bir kopyayı açmak onun şifre kanıtını ister; verilen her jeton yalnızca o kopya için geçerlidir ve süresi dolar. Kurtarma, kurtarma e-postasına giden bir kod ister.
+- **Yanlış denemeler.** Şifreler ve kodlar yerel girişle aynı şekilde kısıtlanır: ilk 5 deneme serbesttir, sonra bekleme 30 saniyeden başlar ve ikiye katlanarak en fazla 15 dakikaya çıkar. Kurtarma e-postasıyla bulunan bir kopyayı açma denemeleri o e-posta ve ID için birlikte sayılır; böylece yalnızca ID'yi bilen biri sahibini dışarıda bırakamaz.
+- **Aktarım.** Yayın derlemeleri yalnızca `https://` ile başlayan Collective adreslerini kabul eder, düz HTTP'yi reddeder. Her istek protokolü ve uygulama sürümünü bildirir; eski uygulamalara güncellemeleri söylenir.
+- **Bilgisayardaki anahtarlar.** Profilin kimlik gizli anahtarı kayıtta, veri anahtarıyla şifreli olarak durur. Kredi anahtarı sistemin anahtar zincirinde ya da anahtar zinciri çalışmıyorsa veri anahtarıyla şifreli olarak durur. İkisi de dışa aktarıma ve kopyaya girmez.
+
+Ayrıntılar [Obsidian Collective](collective.md) belgesindedir.
+
 ## Gizlilik
 
-BlackShard'da telemetri, çökme raporlama ya da analitik yoktur. Dışarıya giden bağlantılar yalnızca şunlardır: kullanıcının başlattığı model ve çalışma ortamı indirmeleri, kullanıcının bağladığı bulut sağlayıcıyla sohbet, kullanıcının açtığı web araçları ve kullanıcının eklediği MCP sunucuları.
+BlackShard'da telemetri, çökme raporlama ya da analitik yoktur. Dışarıya giden bağlantılar yalnızca şunlardır: kullanıcının başlattığı model ve çalışma ortamı indirmeleri, kullanıcının bağladığı bulut sağlayıcıyla sohbet, kullanıcının açtığı web araçları, kullanıcının eklediği MCP sunucuları ve kullanıcı kullanmaya başladıktan sonra Obsidian Collective.
 
 ## Güvenlik açığı bildirmek
 

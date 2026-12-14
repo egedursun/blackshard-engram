@@ -41,6 +41,7 @@ You answer questions, record memories, import the conversations of your everyday
 - [User guide](#user-guide)
 - [Chat providers and tools](#chat-providers-and-tools)
 - [Engram: backup and transfer](#engram-backup-and-transfer)
+- [Obsidian Collective](#obsidian-collective)
 - [Languages](#languages)
 - [Where your data lives](#where-your-data-lives)
 - [Building from source](#building-from-source)
@@ -56,7 +57,7 @@ You answer questions, record memories, import the conversations of your everyday
 
 ## Free, forever
 
-BlackShard is free and open source under the [Apache License 2.0](LICENSE). There is no account to create, no subscription, no telemetry and no paid tier. The only thing that can cost money is the chat model you choose to connect, and you can use a free local model instead.
+BlackShard is free and open source under the [Apache License 2.0](LICENSE). There is no account to create, no subscription, no telemetry and no paid tier. Two things can cost money, and both are your choice: the chat model you connect (a free local model works too), and the optional [Obsidian Collective](#obsidian-collective), whose credits pay for the servers that keep your encrypted copy. Its prices are set from pessimistic cost estimates so that it neither loses money nor profits from you.
 
 ## Features
 
@@ -186,7 +187,7 @@ Under the hood, BlackShard is a [Tauri 2](https://tauri.app) desktop app with a 
 ## Privacy and security
 
 - **Local by default.** Recordings, transcripts, photos, writings, the memory index and the voice and face models live on your computer.
-- **What leaves your computer.** Only chat. When you use a cloud model provider, the question and the pieces of memory your clone finds relevant are sent to that provider. Choose a local model (Ollama, vLLM, SGLang or any OpenAI-compatible server) and nothing leaves your computer at all.
+- **What leaves your computer.** Only chat, and Obsidian Collective if you use it. When you use a cloud model provider, the question and the pieces of memory your clone finds relevant are sent to that provider. Choose a local model (Ollama, vLLM, SGLang or any OpenAI-compatible server) and nothing leaves your computer at all. If you start Cloud Sync, an encrypted copy of your profile goes to Obsidian Collective, which can't read it.
 - **Passwords.** Each user has a password. Secrets such as API keys are encrypted with a key derived from it (Argon2id), and the password itself is never stored.
 - **Engrams.** Exported engrams are encrypted with a file password you choose while exporting, using Argon2id and XChaCha20-Poly1305, in authenticated chunks, so a single changed byte is detected. Importing one always adds a new profile with its own id and keys, so the file password never opens the profile it came from.
 - **Verified downloads.** Every model and runtime the app downloads is checked against a pinned SHA-256 checksum. Models come from BlackShard's own copy on Hugging Face ([egedursun/blackshard-models](https://huggingface.co/egedursun/blackshard-models)), so features keep installing if an original source goes offline.
@@ -429,6 +430,19 @@ An engram is your entire consciousness in a single `.blackshard` file: answers, 
 - **Import** from the welcome screen with **Import engram** and the file password. The engram is always added as a new profile with its own profile ID, which opens with the file password; if the name is taken, (2) is added to it.
 - Keep copies in more than one place, and make sure someone you trust will be able to find the file password one day. The in-app guide has a **Prepare your legacy** section about this.
 
+## Obsidian Collective
+
+Obsidian Collective is BlackShard's optional shared infrastructure. BlackShard works fully without it. Today it offers **Cloud Sync**: an encrypted copy of your profile, kept up to date, so your consciousness survives the loss of your computer. Specters, conversations between engrams and mobile access come later.
+
+- **Start it** on the Collective page with **Start Cloud Sync**. The wizard asks for a credit key, enough credits to reserve storage, and your password. The first upload runs in the background and continues where it stopped if it is interrupted. After that, only what changed is uploaded: every hour, when you lock the profile and when you quit.
+- **Encrypted end to end.** Every piece is encrypted with your profile's data key, which Collective gets only wrapped with your password. Collective checks a proof derived from your password but never sees the password or your data.
+- **Credits.** Collective runs on credits loaded onto a credit key made in the app, never on an account. Several profiles can share one key. Credits pay for storage, a monthly server share per copy and downloads; the Credits tab shows the balance, how many days it lasts, what is reserved and every movement. If the balance runs out, sync stops; if no credits are added within 90 days, the copies on that key are deleted.
+- **Open from Collective** on the welcome screen downloads a copy as a new profile with only its ID and password. If you don't know the ID, find it with your credit key's recovery email.
+- **Lost or leaked key.** Find your keys with the recovery email, enter one in a profile, or renew it, which moves its balance and copies to a new key and turns the old one off.
+- **Delete** your copy and the copies that came from it from the Collective page or from the card; local copies are never touched.
+
+When the app first opens, it asks you to confirm that you are over 18 and accept the Terms of use, having read the Privacy notice; both are in the app. Details are in [Obsidian Collective](docs/en/collective.md).
+
 ## Languages
 
 BlackShard is fully available in **English** and **Turkish**: the interface, the question set, speech recognition, the memory index and the instructions your digital clone follows all switch with the language. Each user has their own language; the welcome screen's selector sets the default for new users.
@@ -572,18 +586,19 @@ Technical documentation is available in English and Turkish in [`docs/`](docs).
 | Databases, files and indices | [Data model](docs/en/data-model.md) | [Veri modeli](docs/tr/data-model.md) |
 | Models and the digital clone | [AI pipeline](docs/en/ai-pipeline.md) | [Yapay zekâ hattı](docs/tr/ai-pipeline.md) |
 | The `.blackshard` file | [Engram format](docs/en/engram-format.md) | [Engram formatı](docs/tr/engram-format.md) |
+| Cloud Sync, credits and recovery | [Obsidian Collective](docs/en/collective.md) | [Obsidian Collective](docs/tr/collective.md) |
 | Threat model and protections | [Security](docs/en/security.md) | [Güvenlik](docs/tr/security.md) |
 | Translations and new languages | [Internationalization](docs/en/internationalization.md) | [Çok dillilik](docs/tr/internationalization.md) |
 | Working on the code | [Development](docs/en/development.md) | [Geliştirme](docs/tr/development.md) |
 | Issues and pull requests | [Contributing](docs/en/contributing.md) | [Katkıda bulunma](docs/tr/contributing.md) |
 
-The complete IPC specification, with all 129 commands, 15 events and their data types, is the OpenAPI 3.1 document [`docs/api/openapi.yaml`](docs/api/openapi.yaml), generated from the typed client with `npm run docs:api`.
+The complete IPC specification, with all 329 commands, 53 events and their data types, is the OpenAPI 3.1 document [`docs/api/openapi.yaml`](docs/api/openapi.yaml), generated from the typed client with `npm run docs:api`.
 
 Release history is in [`CHANGELOG.md`](CHANGELOG.md), and licenses of bundled components and models are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## Roadmap
 
-- **Obsidian Collective** *(coming soon)*: an optional, opt-in place where engrams can join the shared memory of humanity.
+- **Obsidian Collective: Specters, conversations and mobile.** Cloud Sync is here; next come Specters (limited projections of your clone that others can talk to), conversations between engrams, and reaching your BlackShard from your phone.
 - **Code signing** for macOS and Windows builds.
 - **More languages.**
 - **Deferred for now:** 3D body scanning, and higher-fidelity face cloning. Both wait for open, locally runnable models with suitable licenses.

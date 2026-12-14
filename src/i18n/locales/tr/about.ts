@@ -70,7 +70,7 @@ export const about = {
       collective: {
         kicker: "Bölüm VI",
         title: "Obsidian Collective",
-        body: "Bir gün bilinçler bir araya gelecek. Obsidian Collective, insanlığın ortak hafızası olacak: dileyenlerin engramlarını medeniyetin kalıcı arşivinde birleştiren bir bulut. Katılmak tamamen isteğe bağlı olacak; engramın sen istemedikçe bilgisayarından çıkmaz.",
+        body: "Bir gün bilinçler bir araya gelecek. Obsidian Collective, insanlığın ortak hafızası olmak için doğdu ve ilk adımı attı: Cloud Sync ile engramının şifreli bir kopyası Collective'de durur; bilgisayarına bir şey olsa da bilincin kaybolmaz ve kopyanı kimse okuyamaz. Katılmak tamamen isteğe bağlıdır; engramın sen istemedikçe bilgisayarından çıkmaz.",
         note: "Medeniyet artık kendi kütüphanesini yakmayacak.",
       },
     },
@@ -149,6 +149,7 @@ export const about = {
       body: "Beden sayfasına git",
       dna: "DNA sayfasına git",
       account: "Hesap sayfasına git",
+      collective: "Collective sayfasına git",
     },
     groups: {
       tell: {
@@ -169,7 +170,7 @@ export const about = {
       keep: {
         kicker: "Koru ve aktar",
         title: "Engramın",
-        body: "Bilincin, tüm verileriyle tek bir şifreli dosyada; taşınabilir ve kalıcı.",
+        body: "Bilincin, tüm verileriyle tek bir şifreli dosyada ya da Obsidian Collective'de şifreli ve güncel; taşınabilir ve kalıcı.",
       },
     },
     cards: {
@@ -264,6 +265,12 @@ export const about = {
         steps: ["Hesap sayfasından dışa aktar, şifreni doğrula ve bir dosya şifresi belirle", "Dosyayı güvenli birden fazla yerde sakla", "Başka bir bilgisayarda profil ekranından içe aktar"],
         tip: "Büyük değişikliklerden sonra engramını yeniden dışa aktar.",
       },
+      collective: {
+        title: "Obsidian Collective",
+        body: "Engramının şifreli ve hep güncel bir kopyası; bilgisayarına bir şey olsa da bilincin kaybolmaz.",
+        steps: ["Collective sayfasında Cloud Sync'i başlat'a bas", "Bir kredi anahtarı oluştur ya da var olanı gir, depolama rezervasyonuna yetecek kredi yükle", "Şifreni gir; ilk yükleme arka planda başlar, sonra yalnızca değişenler gider", "Bilgisayarını kaybedersen profil ekranındaki Collective'den aç ile kopyanı yeni bir profil olarak indir"],
+        tip: "Kredi anahtarının kurtarma e-postasını güncel tut; anahtarını ya da kimliğini kaybedersen seni o kurtarır.",
+      },
     },
     legacy: {
       kicker: "Miras",
@@ -297,6 +304,7 @@ export const about = {
       general: "Genel",
       privacy: "Gizlilik ve güvenlik",
       engram: "Engram ve miras",
+      collective: "Obsidian Collective",
       voiceFace: "Ses, yüz ve beden",
       dna: "DNA",
       chat: "Sohbet",
@@ -335,7 +343,16 @@ export const about = {
       { category: "engram", q: "Bilincimi başka bir bilgisayara nasıl taşırım?", a: "Hesap sayfasından engramını dışa aktar. Diğer bilgisayarda BlackShard'ı aç, profil ekranında 'Engram içe aktar' ile dosyayı seç ve dosya şifresini gir. Engram o bilgisayarda yeni bir profil olarak eklenir ve dosya şifresiyle açılır; aynı adda bir profil varsa adının sonuna (2) eklenir.", tags: "tasima yeni bilgisayar ice aktarma transfer" },
       { category: "engram", q: "Engramımı kim açabilir?", a: "Yalnızca o engramın dosya şifresini bilen biri. Her dışa aktarmada dosya şifresini sen belirlersin; engramı açan onu kendi bilgisayarında yeni bir profil olarak ekler ve senin profiline ya da hesap şifrene erişemez. Dosya parça parça şifrelenir ve tek bir baytı değiştirilmişse içe aktarma reddedilir.", tags: "engram sifre guvenlik acmak erisim" },
       { category: "engram", q: "Ben olmadığımda ailem engramıma nasıl ulaşır?", a: "Engramını düzenli dışa aktarıp güvenli birden fazla yerde sakla, dosya şifresini güvendiğin birine (vasiyet, banka kasası ya da şifre yöneticinin acil durum erişimi) ulaşacak şekilde bırak. O kişi BlackShard'ı kurup engramı içe aktararak seninle konuşmaya devam edebilir.", tags: "miras aile olum vasiyet sonraki nesil" },
-      { category: "engram", q: "Obsidian Collective nedir?", a: "İnsanlığın ortak hafızası olacak bir bulut. Dileyenler engramlarını medeniyetin kalıcı arşivine katabilecek. Katılım tamamen isteğe bağlı olacak ve engramın sen istemedikçe bilgisayarından çıkmayacak. Şu an hazırlanıyor; yakında.", tags: "obsidian collective ortak hafiza bulut arsiv yakinda" },
+      { category: "collective", q: "Obsidian Collective nedir?", a: "BlackShard'ın isteğe bağlı ortak altyapısı. Bugün Cloud Sync sunar: profilinin şifreli ve güncel bir kopyası Collective'de durur; bilgisayarına bir şey olsa da bilincin kaybolmaz. Specter'lar, engramlar arası konuşmalar ve telefondan erişim daha sonra gelecek. BlackShard Collective olmadan da eksiksiz çalışır.", tags: "obsidian collective cloud sync bulut kopya yedek" },
+      { category: "collective", q: "Cloud Sync nasıl başlatılır, neyi yükler?", a: "Collective sayfasında Cloud Sync'i başlat'a bas. Sihirbaz önce bir kredi anahtarı, sonra depolama rezervasyonuna yetecek kredi ve son olarak şifreni ister. Dışa aktarımla aynı içerik, parça parça şifrelenip yüklenir. İlk yükleme arka planda sürer ve kesilirse kaldığı yerden devam eder. Sonrasında yalnızca değişen parçalar saatte bir, kilitlerken ve çıkarken gider.", tags: "cloud sync baslat sihirbaz yukleme senkronizasyon" },
+      { category: "collective", q: "Collective verilerimi okuyabilir mi?", a: "Hayır. Her parça, yalnızca şifrenle açılan veri anahtarınla şifrelenir. Şifren bilgisayarından hiç çıkmaz; Collective yalnızca ondan türetilen bir kanıtı doğrular. Collective'in görebildikleri kopyanın boyutu, sync zamanları, ata zinciri, kredi anahtarının kurtarma e-postası ve kayıt defteridir. Ayrıntılar Aydınlatma metnindedir. Güçlü bir şifre seç; zayıf bir şifre çevrimdışı tahminle bulunabilir.", tags: "gizlilik sifreleme collective okuyabilir mi veri" },
+      { category: "collective", q: "Collective ücretli mi? Krediler nasıl çalışır?", a: "Uygulama ücretsizdir; Collective'in sunucularını ayakta tutan kredilerdir. Krediler bir hesaba değil, uygulamada oluşturduğun kredi anahtarına yüklenir; aynı anahtarı birden fazla profile girebilirsin, bakiyeyi paylaşırlar. Depolama, kopya başına aylık sunucu payı ve indirme için harcanır. Ayrıca bakiye bittikten sonraki 90 günün depolama bedeli rezerve edilir. Krediler süresizdir ama iade edilmez. Krediler sekmesi bakiyeni, kaç gün yeteceğini ve her hareketi gösterir.", tags: "kredi ucret fiyat paket bakiye rezervasyon kayit defteri" },
+      { category: "collective", q: "Bakiyem biterse ne olur?", a: "Sync durur ve Senkronizasyon sekmesi bunu söyler. Kopyan silinmez; depolaması rezervasyondan ödenir. Kredi yükleyince önce borç kapanır, rezervasyon tamamlanır ve sync kaldığı yerden devam eder. 90 gün içinde kredi yüklenmezse o anahtarın ödediği kopyalar silinir; bilgisayarındaki profil olduğu gibi kalır.", tags: "bakiye bitti sync durdu 90 gun silinme" },
+      { category: "collective", q: "Kredi anahtarımı kaybettim ya da başkası ele geçirdi.", a: "Krediler sekmesinde Anahtar kaybı ya da sızıntısı bölümüne kurtarma e-postanı gir ve gelen kodu yaz. O adrese bağlı anahtarlar listelenir. Bu profile gir ile anahtarı geri alırsın. Yenile ile yeni bir anahtar üretilir; bakiye, rezervasyonlar ve kopyaların faturası ona taşınır, eski anahtar kapanır. Eski anahtarı kullanan diğer profillere yeni anahtarı girmen gerekir.", tags: "kredi anahtari kayip sizinti kurtarma yenile e-posta" },
+      { category: "collective", q: "Bilgisayarım gitti. Kopyama nasıl ulaşırım?", a: "Yeni bilgisayarda karşılama ekranındaki Collective'den aç'a bas, profil kimliğini ve şifreni gir. Kimliğini bilmiyorsan ID'mi bilmiyorum'a bas: kredi anahtarının kurtarma e-postasıyla kopyaların listelenir, kendininkini son eşitleme zamanından tanırsın. İndir ile kopya yeni bir profil olarak iner. İstersen aynı kartta eski kopyayı silebilir, sonra yeni profilde Cloud Sync'i başlatabilirsin.", tags: "bilgisayar yandi kayip yeni bilgisayar indir collectiveden ac id bilmiyorum" },
+      { category: "collective", q: "Şifremi unutursam Collective'deki kopyamı açabilir miyim?", a: "Hayır. Collective şifreni hiçbir zaman görmez ve kopyan yalnızca onunla açılır; kimse, geliştirici de dahil, şifresi unutulan bir kopyayı açamaz. Mirasın yolu şifreyi güvendiğin birine emanet etmektir.", tags: "sifre unuttum kurtarma collective kopya acilmaz" },
+      { category: "collective", q: "Collective'deki kopyamı nasıl silerim?", a: "Collective sayfasının Senkronizasyon sekmesindeki tehlikeli bölgeden ya da Collective'den aç kartındaki Sil ile. 60 saniye beklenir ve şifren istenir. Kopyan ve ondan türeyen bütün kopyalar Collective'den silinir. Bilgisayarlardaki yerel kopyalara ve dışa aktarılmış dosyalara dokunulmaz.", tags: "collective kopya sil silme soy turevleri" },
+      { category: "legal", q: "Uygulama koşulları ve Aydınlatma metni nerede?", a: "Uygulamanın ilk açılışında onaylarsın; ikisi de uygulamanın içinde, Türkçe ve İngilizce okunur. Sonradan Hakkında sayfasının en altındaki bağlantılardan açabilirsin. Lisans bildirimleri Uygulama koşullarının sonundadır. Koşullar yalnızca yeni bir uygulama sürümüyle değişir; değişiklikler güncellemeden sonraki ilk açılışta gösterilir.", tags: "uygulama kosullari aydinlatma metni kvkk gizlilik lisans onay" },
       { category: "voiceFace", q: "Ses klonu nasıl oluşturulur?", a: "Ses sayfasında ses motorunu kur, ardından kayıtlarından 10–25 saniyelik temiz bir örnek seç ya da verilen metni okuyarak kaydet. Sessiz bir odada, doğal tonunla yapılan kayıt en iyi sonucu verir. Sonra herhangi bir metni kendi sesinle seslendirebilirsin.", tags: "ses klonu tts seslendirme ornek kayit" },
       { category: "voiceFace", q: "Yüz klonu için nasıl bir fotoğraf gerekir?", a: "Kameraya tam karşıdan bakan, ışığı yüzüne önden alan, gözlük ve şapka olmayan, nötr ifadeli bir fotoğraf. Fotoğrafın kalitesi klonun kalitesini doğrudan belirler; kamerayla çekerken uygulama ışık ve netliği anlık kontrol eder.", tags: "yuz klonu fotograf 3b avatar kamera" },
       { category: "voiceFace", q: "Sohbette yüzüm nasıl konuşur?", a: "Yüz klonu paketini kurduğunda profil fotoğrafını konuşturan model de iner. Sohbet ayarlarının Medya sekmesinde konuşan yüzü açarsan, yanıtlar okunurken profil fotoğrafın sesinle birlikte konuşur; yüz, her cümlenin duygusunu taşır. Kurulumun sonunda kısa bir hız testi yapılır: bilgisayarın yeterince hızlıysa konuşan yüz kendiliğinden açık başlar, değilse kapalı başlar ama istediğinde açabilirsin.", tags: "konusan yuz profil fotografi dudak animasyon sesli okuma duygu" },

@@ -73,7 +73,7 @@ export const about: Messages["about"] = {
       collective: {
         kicker: "Chapter VI",
         title: "Obsidian Collective",
-        body: "One day, each consciousness will find the others. Obsidian Collective will be humanity's shared memory: a cloud that gathers the engrams of those who choose to join into civilization's permanent archive. Joining will be entirely optional; your engram never leaves your computer unless you want it to.",
+        body: "One day, each consciousness will find the others. Obsidian Collective was born to become humanity's shared memory, and it has taken its first step: with Cloud Sync, an encrypted copy of your engram stays on Collective, so your consciousness survives whatever happens to your computer, and nobody can read your copy. Joining is entirely optional; your engram never leaves your computer unless you want it to.",
         note: "Civilization will no longer burn its own library.",
       },
     },
@@ -152,6 +152,7 @@ export const about: Messages["about"] = {
       body: "Go to Body",
       dna: "Go to DNA",
       account: "Go to Account",
+      collective: "Go to the Collective page",
     },
     groups: {
       tell: {
@@ -172,7 +173,7 @@ export const about: Messages["about"] = {
       keep: {
         kicker: "Protect and pass on",
         title: "Your engram",
-        body: "Your consciousness and all of its data in a single encrypted file, portable and lasting.",
+        body: "Your consciousness and all of its data in a single encrypted file, or encrypted and up to date on Obsidian Collective; portable and lasting.",
       },
     },
     cards: {
@@ -267,6 +268,12 @@ export const about: Messages["about"] = {
         steps: ["Export it from the Account page, confirm your password and set a file password", "Keep the file in more than one safe place", "On another computer, import it from the users screen"],
         tip: "Export your engram again after any major changes.",
       },
+      collective: {
+        title: "Obsidian Collective",
+        body: "An encrypted, always up-to-date copy of your engram, so your consciousness survives whatever happens to your computer.",
+        steps: ["Press Start Cloud Sync on the Collective page", "Make a credit key or enter one you have, and add enough credits for the storage reservation", "Enter your password; the first upload starts in the background, and after that only changes go", "If you lose your computer, download your copy as a new profile with Open from Collective on the users screen"],
+        tip: "Keep your credit key's recovery email up to date; it is what gets you back in if you lose your key or your ID.",
+      },
     },
     legacy: {
       kicker: "Legacy",
@@ -300,6 +307,7 @@ export const about: Messages["about"] = {
       general: "General",
       privacy: "Privacy and security",
       engram: "Engram and legacy",
+      collective: "Obsidian Collective",
       voiceFace: "Voice, face and body",
       dna: "DNA",
       chat: "Chat",
@@ -338,7 +346,16 @@ export const about: Messages["about"] = {
       { category: "engram", q: "How do I move my consciousness to another computer?", a: "Export your engram from the Account page. On the other computer, open BlackShard, choose \"Import engram\" on the users screen, select the file and enter its file password. The engram is added to that computer as a new profile that opens with the file password; if a profile with the same name exists, (2) is added to its name.", tags: "move transfer migrate new computer import" },
       { category: "engram", q: "Who can open my engram?", a: "Only someone who knows that engram's file password. You set the file password every time you export; whoever opens the engram adds it as a new profile on their own computer and can't reach your profile or your account password. The file is encrypted piece by piece, and if even a single byte has been altered, the import is refused.", tags: "engram password security open access encryption" },
       { category: "engram", q: "How will my family reach my engram when I'm gone?", a: "Export your engram regularly and keep it in more than one safe place, and make sure its file password will reach someone you trust (through a will, a safe deposit box, or your password manager's emergency access). That person can install BlackShard, import the engram and go on talking with you.", tags: "legacy family death will inheritance next generation" },
-      { category: "engram", q: "What is Obsidian Collective?", a: "A cloud that will become humanity's shared memory. Those who wish will be able to add their engrams to civilization's permanent archive. Taking part will be entirely optional, and your engram will never leave your computer unless you want it to. It is in the works; coming soon.", tags: "obsidian collective shared memory cloud archive coming soon" },
+      { category: "collective", q: "What is Obsidian Collective?", a: "BlackShard's optional shared infrastructure. Today it offers Cloud Sync: an encrypted, up-to-date copy of your profile kept on Collective, so your consciousness survives whatever happens to your computer. Specters, conversations between engrams and access from your phone come later. BlackShard works fully without Collective.", tags: "obsidian collective cloud sync copy backup" },
+      { category: "collective", q: "How do I start Cloud Sync, and what does it upload?", a: "Press Start Cloud Sync on the Collective page. The wizard asks for a credit key, then enough credits for the storage reservation, and finally your password. The same content as an export is encrypted piece by piece and uploaded. The first upload runs in the background and continues where it stopped if it is interrupted. After that only changed pieces go, every hour, when you lock and when you quit.", tags: "cloud sync start wizard upload" },
+      { category: "collective", q: "Can Collective read my data?", a: "No. Every piece is encrypted with your data key, which only your password opens. Your password never leaves your computer; Collective only checks a proof derived from it. What Collective can see is your copy's size, sync times, ancestor chain, your credit key's recovery email and the ledger. The details are in the Privacy notice. Choose a strong password; a weak one can be guessed offline.", tags: "privacy encryption can collective read data" },
+      { category: "collective", q: "Does Collective cost money? How do credits work?", a: "The app is free; credits keep Collective's servers running. They are loaded onto a credit key you make in the app, not onto an account, and several profiles can share one key and its balance. They pay for storage, a monthly server share per copy and downloads, and the storage cost of the 90 days after the balance runs out is reserved. Credits don't expire but aren't refunded. The Credits tab shows your balance, how many days it lasts and every movement.", tags: "credits cost price packages balance reservation ledger" },
+      { category: "collective", q: "What happens if my balance runs out?", a: "Sync stops and the Sync tab says so. Your copy isn't deleted; its storage is paid from the reservation. When you add credits, the debt is settled first, the reservation is filled up and sync continues where it stopped. If no credits are added within 90 days, the copies that key pays for are deleted; the profile on your computer stays as it is.", tags: "balance ran out sync stopped 90 days deletion" },
+      { category: "collective", q: "I lost my credit key, or someone else has it.", a: "In the Credits tab, enter your recovery email under Lost or leaked key and type the code you receive. The keys with that address are listed. Enter in this profile gives you the key back. Renew makes a new key and moves the balance, reservations and the billing of your copies to it, and the old key stops working. Enter the new key in the other profiles that used the old one.", tags: "credit key lost leaked recovery renew email" },
+      { category: "collective", q: "My computer is gone. How do I reach my copy?", a: "On the new computer, press Open from Collective on the welcome screen and enter your profile ID and password. If you don't know the ID, press I don't know my ID: your credit key's recovery email lists your copies, and you recognize yours by when it last synced. Download brings it in as a new profile. You can then delete the old copy on the same card and start Cloud Sync in the new profile.", tags: "computer lost stolen new computer download open from collective dont know id" },
+      { category: "collective", q: "If I forget my password, can I still open my copy on Collective?", a: "No. Collective never sees your password and your copy opens only with it; nobody, the developer included, can open a copy whose password is forgotten. The way to pass your clone on is to entrust the password to someone you trust.", tags: "forgot password recovery collective copy" },
+      { category: "collective", q: "How do I delete my copy on Collective?", a: "From the danger zone in the Sync tab of the Collective page, or with Delete on the Open from Collective card. It waits 60 seconds and asks for your password. Your copy and every copy that came from it are deleted from Collective. Local copies on computers and exported files are never touched.", tags: "delete collective copy lineage descendants" },
+      { category: "legal", q: "Where are the Terms of use and the Privacy notice?", a: "You confirm them the first time the app opens; both can be read in the app, in Turkish and English. Later you can open them from the links at the bottom of the About page. The license notices are at the end of the Terms of use. The terms change only with a new version of the app, and the changes are shown the first time it opens after an update.", tags: "terms of use privacy notice gdpr kvkk license consent" },
       { category: "voiceFace", q: "How do I create a voice clone?", a: "Set up the voice engine on the Voice page, then choose a clean 10–25 second sample from your recordings, or record one by reading the provided text aloud. A recording made in a quiet room, in your natural tone, gives the best result. After that, you can have any text read aloud in your own voice.", tags: "voice clone tts text to speech sample recording" },
       { category: "voiceFace", q: "What kind of photo does the face clone need?", a: "A photo with a neutral expression, looking straight into the camera, with light falling on your face from the front and no glasses or hat. The quality of the photo directly determines the quality of the clone; when you take one with the camera, the app checks lighting and sharpness in real time.", tags: "face clone photo picture 3d avatar camera" },
       { category: "voiceFace", q: "How does my face speak in chat?", a: "When you install the face clone package, the model that animates your profile photo comes with it. Turn on the talking face in the Media tab of the chat settings, and while replies are read aloud your profile photo speaks along with your voice, carrying the feeling of each sentence. A short speed test runs at the end of the installation: if your computer is fast enough, the talking face starts on; otherwise it starts off, and you can turn it on whenever you like.", tags: "talking face profile photo lip animation read aloud emotion" },

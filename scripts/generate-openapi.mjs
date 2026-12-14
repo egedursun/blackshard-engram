@@ -6,7 +6,7 @@ import ts from "typescript";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API_DIR = join(ROOT, "src/lib/api");
 const OUT = join(ROOT, "docs/api/openapi.yaml");
-const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "dna", "generation", "perception", "people", "chat", "artifacts", "archive", "automation", "tools", "serve", "experiences", "search", "engram", "engrave", "collective"];
+const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "dna", "generation", "perception", "people", "chat", "artifacts", "archive", "automation", "tools", "serve", "experiences", "search", "engram", "engrave", "collective", "legal"];
 const TAGS = {
   profiles: ["Users", "Users, sign-in, passwords and language."],
   "profile-photo": ["Profile photo", "The user's profile photo and the square crop used as the avatar."],
@@ -30,7 +30,8 @@ const TAGS = {
   experiences: ["Experiences", "Imported conversations, transcription, speakers and people."],
   search: ["Memory index", "Status and maintenance of the local memory index."],
   engram: ["Engram and brain", "Encrypted export and import, brain statistics and model downloads."],
-  collective: ["Obsidian Collective", "Cloud Sync to Obsidian Collective: the credit key and its balance and ledger, starting and running sync, syncing before locking or quitting, and opening a copy from Collective by its id and password to download it as a new profile, add credits to it or delete it with its lineage."],
+  collective: ["Obsidian Collective", "Cloud Sync to Obsidian Collective: creating, entering, moving and recovering credit keys, renewing a lost or leaked key, changing its recovery email, credit packages, purchases and the balance, reservations and ledger, starting and running sync, syncing before locking or quitting, and opening a copy from Collective by its ID and password, or finding it by recovery email, to download it as a new profile, add credits to it or delete it with its lineage."],
+  legal: ["Terms", "Acceptance of the terms of use and the privacy notice, kept per app version."],
   engrave: ["Engrave", "Building the identity card that enters every prompt: status, start, resume and cancel."],
 };
 
