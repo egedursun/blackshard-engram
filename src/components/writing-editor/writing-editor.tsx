@@ -20,6 +20,7 @@ import { LinksField } from "@/components/writing-editor/links-field";
 import { useFileImport } from "@/components/writing-editor/use-file-import";
 import { WrittenOnField } from "@/components/writing-editor/written-on-field";
 import { useMedia } from "@/lib/media-context";
+import { SpecterVisibility } from "@/components/specter-visibility";
 
 const DRAFT_DELAY_MS = 400;
 
@@ -254,6 +255,8 @@ export function WritingEditor({
         onUpdated={onPhotoUpdated}
         onRemoved={onPhotoRemoved}
       />
+
+      {!isNew && writing && <SpecterVisibility recordKey={`writing:${writing.id}`} className="border-t border-border pt-5" />}
 
       {!isNew && (
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">

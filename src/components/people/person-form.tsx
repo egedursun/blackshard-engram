@@ -19,6 +19,7 @@ import { Text } from "@/components/ui/typography";
 import { ConfirmDialog } from "@/components/writing-editor/editor-dialogs";
 
 import { PersonAvatar } from "./person-avatar";
+import { SpecterVisibility } from "@/components/specter-visibility";
 
 const CONTACT_ICON: Record<ContactKind, typeof Phone> = { phone: Phone, email: AtSign, address: MapPin };
 const IMAGE_TYPES = "image/jpeg,image/png,image/webp";
@@ -509,6 +510,8 @@ export function PersonForm({
           </div>
         </div>
       </div>
+
+      {person && <SpecterVisibility recordKey={`person:${person.id}`} className="border-t border-border pt-5" />}
 
       {person && (
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">

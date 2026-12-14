@@ -17,6 +17,7 @@ import { EntryConfirm, type ConfirmKind } from "./entry-confirm";
 import { TextSection } from "./text-section";
 import { useRecorder } from "./use-recorder";
 import { useMedia } from "@/lib/media-context";
+import { SpecterVisibility } from "@/components/specter-visibility";
 
 interface EntryLabels {
   audioTitle: string;
@@ -468,6 +469,8 @@ export function EntryEditor<T extends EntryRecord>({
         onUpdated={onPhotoUpdated}
         onRemoved={onPhotoRemoved}
       />
+
+      {hasEntry && <SpecterVisibility recordKey={`${owner.kind}:${owner.key}`} className="border-t border-border pt-5" />}
 
       {hasEntry && (
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">

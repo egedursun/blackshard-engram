@@ -14,6 +14,7 @@ import { Text } from "@/components/ui/typography";
 import { Textarea } from "@/components/ui/textarea";
 import { DateField } from "@/components/ui/date-field";
 import { FloatingLayerContext } from "@/components/ui/floating-layer";
+import { SpecterVisibility } from "@/components/specter-visibility";
 
 interface Props {
   photos: Photo[];
@@ -180,6 +181,7 @@ function StandaloneDetails({
           </Button>
         </div>
       )}
+      <SpecterVisibility recordKey={`photo:${photo.id}`} item className="mt-2 rounded-xl bg-card/60 px-4 py-3 text-left ring-1 ring-inset ring-border/70" />
       {error && <p className="text-[12.5px] text-destructive">{error}</p>}
     </div>
   );

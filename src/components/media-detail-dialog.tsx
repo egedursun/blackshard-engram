@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useLatched } from "@/lib/use-latched";
+import { SpecterVisibility } from "@/components/specter-visibility";
 
 interface Props {
   item: MediaItem | null;
@@ -122,7 +123,10 @@ export function MediaDetailDialog({ item: current, sourceLabel, birthDate, onClo
             <Textarea value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={D.captionPlaceholder[item.kind]} maxLength={32_000} className="min-h-24 rounded-lg bg-input px-3 py-2 text-[14px] leading-6" />
           </label>
           {standalone ? (
-            <DateField label={D.date} value={takenOn} onChange={setTakenOn} min={birthDate ?? "1900-01-01"} max={todayIso()} clearable placeholder={D.datePlaceholder} size="sm" className="w-56" />
+            <>
+              <DateField label={D.date} value={takenOn} onChange={setTakenOn} min={birthDate ?? "1900-01-01"} max={todayIso()} clearable placeholder={D.datePlaceholder} size="sm" className="w-56" />
+              <SpecterVisibility recordKey={`media:${item.id}`} item className="pt-1" />
+            </>
           ) : (
             sourceLabel && (
               <div className="flex items-center justify-between gap-3 rounded-lg bg-background/50 px-3 py-2.5 ring-1 ring-inset ring-border/70">

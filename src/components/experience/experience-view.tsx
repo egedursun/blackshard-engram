@@ -13,6 +13,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
+import { SpecterVisibility } from "@/components/specter-visibility";
 
 function ProgressCard({ experience, progress }: { experience: Experience; progress: ExperienceProgress | undefined }) {
   const percent = progressPercent(progress, experience);
@@ -264,6 +265,8 @@ export function ExperienceView({
       {!(experience.status === "failed" && segments.length === 0) && <Dialogue experience={experience} segments={segments} loading={!detail} processing={processing} activeSeq={activeSeq} playing={playing} onSeek={audible ? seek : null} onChanged={patchSegment} onReload={load} />}
 
       <AttachmentsSection owner={{ kind: "experience", key: listed.id }} photos={owned} hasOwner onAdded={onPhotoAdded} onUpdated={onPhotoUpdated} onRemoved={onPhotoRemoved} />
+
+      <SpecterVisibility recordKey={`experience:${listed.id}`} className="border-t border-border pt-5" />
 
       <AlertDialog open={confirmDelete} onOpenChange={(o) => !deleting && setConfirmDelete(o)}>
         <AlertDialogContent>

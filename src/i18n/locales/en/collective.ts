@@ -349,6 +349,11 @@ export const collective: Messages["collective"] = {
       turnOn: "Turn on the Specter",
       turnedOn: (name: string) => `${name} is on.`,
     },
+    hide: {
+      label: "Keep out of Specters",
+      record: "When on, this record and the photos and files attached to it are left out of every Specter except Legacy, whatever their tags.",
+      item: "When on, this item is left out of every Specter except Legacy, whatever its tags.",
+    },
     lookupFailed: "Person not found",
     pauseLink: "Pause Specters",
     removeHint: "If you'd rather not be reached for a while, pause your Specters.",
