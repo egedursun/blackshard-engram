@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftRight, ArrowRight, Check, CloudUpload, Coins, Ghost, Loader2, Lock, Plus, RefreshCw } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Check, CloudUpload, Coins, Download, Ghost, Loader2, Lock, Pause, Plus, RefreshCw } from "lucide-react";
 
-import { api, type SpecterReadiness } from "@/lib/api";
+import { api, type ModelStatus, type SpecterReadiness } from "@/lib/api";
+import { useModelDownload } from "@/lib/use-model-download";
+import { Progress } from "@/components/ui/progress";
 import { t } from "@/i18n";
 import { formatBytes } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
@@ -186,6 +188,61 @@ function SyncSteps({ state, onBuy, onStarted, children }: { state: CollectiveSta
   );
 }
 
+function TaggingDownload({ onReady }: { onReady: () => void }) {
+  const [status, setStatus] = useState<ModelStatus | null>(null);
+  const download = useModelDownload(status, setStatus);
+  useEffect(() => {
+    let cancelled = false;
+    api.modelStatus().then(
+      (s) => !cancelled && setStatus(s),
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const ready = Boolean(status?.taggingReady);
+  useEffect(() => {
+    if (ready) onReady();
+  }, [ready, onReady]);
+  if (!status || ready) return null;
+  const M = t.overview.model;
+  const from = status.complete ? status.expectedBytes - status.taggingBytes : 0;
+  const total = status.complete ? status.taggingBytes : download.progress?.totalBytes || status.expectedBytes;
+  const done = Math.max(0, (download.progress?.downloadedBytes ?? status.downloadedBytes) - from);
+  const started = done > 0;
+  return (
+    <div className="space-y-2.5 rounded-xl bg-background/40 px-4 py-3.5 ring-1 ring-inset ring-border/70">
+      {download.active ? (
+        <>
+          <div className="flex items-center justify-between gap-3 text-[12.5px]">
+            <span className="text-foreground">{download.progress ? M.downloading : M.connecting}</span>
+            <span className="text-muted-foreground tabular-nums">
+              {formatBytes(done)} / {formatBytes(total)}
+            </span>
+          </div>
+          <Progress value={total > 0 ? Math.min(100, (done / total) * 100) : 0} />
+          <Button variant="ghost" size="sm" onClick={download.pause} disabled={download.stopping !== null}>
+            <Pause /> {t.collective.specters.readiness.pause}
+          </Button>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button size="sm" onClick={download.start}>
+            <Download /> {started ? M.resume : M.downloadOne}
+          </Button>
+          <span className="text-[12px] text-muted-foreground tabular-nums">{formatBytes(Math.max(0, total - done))}</span>
+        </div>
+      )}
+      {download.error && (
+        <p role="alert" className="text-[12.5px] leading-5 text-destructive">
+          {download.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function SpecterSteps({ state, specter, onNavigate, onDone }: { state: CollectiveState; specter: { id: string; name: string }; onNavigate: (page: PageKey) => void; onDone: () => void }) {
   const R = t.collective.specters.readiness;
   const { status, credits } = state;
@@ -223,8 +280,8 @@ function SpecterSteps({ state, specter, onNavigate, onDone }: { state: Collectiv
   return (
     <>
       <Step index={3} title={R.steps.tagging.title} done={tagging} active={started && ready !== null && !tagging} summary={tagging ? R.steps.tagging.done : undefined}>
-        <p className="text-[12.5px] leading-5 text-muted-foreground">{R.steps.tagging.body}</p>
-        {go(R.steps.tagging.go, () => onNavigate("overview"))}
+        <p className="mb-3 text-[12.5px] leading-5 text-muted-foreground">{R.steps.tagging.body}</p>
+        <TaggingDownload onReady={check} />
       </Step>
       <Step index={4} title={R.steps.connection.title} done={connected} active={started && tagging && !connected} summary={connected ? R.steps.connection.done : undefined}>
         <p className="text-[12.5px] leading-5 text-muted-foreground">{R.steps.connection.body}</p>

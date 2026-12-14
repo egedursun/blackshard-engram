@@ -380,11 +380,12 @@ export const collective = {
     },
     readiness: {
       steps: {
-        tagging: { title: "Etiketleme modeli", done: "Hazır", body: "Engramının parçaları bu yerel modelle alanlara ayrılır; Specter'lar bu etiketlerle süzülür. Genel bakıştaki zorunlu model indirmesine dahildir.", go: "Genel bakışa git" },
+        tagging: { title: "Etiketleme modeli", done: "Hazır", body: "Anlattıklarını konularına göre ayıran küçük bir yerel model; her Specter neyi göreceğini buna göre bilir. Genel bakıştaki zorunlu indirmenin parçasıdır." },
         connection: { title: "Model bağlantısı", done: "Çalışıyor", body: "Specter'ın cevapları profilinin sohbet modeliyle yazılır.", go: "Bağlantıyı aç" },
         cards: { title: "Engrav ve Specter kartları", done: "Yazıldı", engrave: "Önce sohbetteki Engrav düğmesiyle ana kartını yaz.", card: "Bu Specter'ın kartı henüz yazılmadı. Ana Engrav her yazıldığında bütün Specter kartları da yazılır.", go: "Sohbete git" },
       },
       checking: "Denetleniyor",
+      pause: "Duraklat",
       recheck: "Yeniden denetle",
       turnOn: "Specter'ı aç",
       turnedOn: (name: string) => `${name} açıldı.`,

@@ -136,7 +136,7 @@ async function spectersPreview(cmd: string, args: Record<string, unknown> | unde
     }
     case "specters_readiness": {
       const target = find(args?.id);
-      return { started: status.started, tagging: true, connection: null, engraved: true, card: target?.card ?? false };
+      return { started: status.started, tagging: new URLSearchParams(window.location.search).get("tagging") !== "missing", connection: null, engraved: true, card: target?.card ?? false };
     }
     case "specters_lookup": {
       const id = String(args?.id ?? "").trim().toLowerCase();

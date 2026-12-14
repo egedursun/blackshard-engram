@@ -381,11 +381,12 @@ export const collective: Messages["collective"] = {
     },
     readiness: {
       steps: {
-        tagging: { title: "Tagging model", done: "Ready", body: "This local model sorts the passages of your engram into fields; Specters filter by these tags. It's part of the required model download on Overview.", go: "Go to Overview" },
+        tagging: { title: "Tagging model", done: "Ready", body: "A small local model that sorts what you've told by topic; each Specter knows what it may see from it. It's part of the required download on Overview." },
         connection: { title: "Model connection", done: "Working", body: "A Specter's replies are written by your profile's chat model.", go: "Open the connection" },
         cards: { title: "Engrave and Specter cards", done: "Written", engrave: "First write your main card with the Engrave button in chat.", card: "This Specter's card hasn't been written yet. Every time the main Engrave is written, all Specter cards are written too.", go: "Go to chat" },
       },
       checking: "Checking",
+      pause: "Pause",
       recheck: "Check again",
       turnOn: "Turn on the Specter",
       turnedOn: (name: string) => `${name} is on.`,

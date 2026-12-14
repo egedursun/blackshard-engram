@@ -80,6 +80,12 @@ async fn after_sign_in(app: &AppHandle, shared: &AppState) {
         }
     }
     crate::tools::listen::kick(app);
+    if let Ok(data) = shared.active_data() {
+        let state = shared.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = crate::collective::presence::push(&state, &data, false, false).await;
+        });
+    }
 }
 
 #[cfg(debug_assertions)]

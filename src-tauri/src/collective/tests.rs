@@ -230,6 +230,16 @@ async fn a_deleted_lineage_stays_off_collective_until_its_ancestor_returns() {
     super::sync::run(&state, Arc::clone(&grandchild_data), quiet()).await.unwrap();
     assert_eq!(super::load(&state, &grandchild.id).note, Some(super::Note::AncestorDeleted));
     start(&state, &grandchild_data, &key, password).await;
+    drop(grandchild_data);
+
+    let parent_data = enter(&state, &parent.id, password, 14);
+    let renewed = "yeni-soy-şifresi-2";
+    super::sync::push_password(&state, &parent_data.vault, renewed).await.unwrap();
+    assert!(!super::sync::password_waiting(&state, &parent.id), "a password change reaches Collective at once, though its answer is empty");
+    assert!(super::open::open(&parent.id, password, false).await.is_err(), "the old password no longer opens the copy");
+    super::open::open(&parent.id, renewed, false).await.unwrap();
+    super::open::close(&parent.id);
+    drop(parent_data);
 
     state.sign_out().unwrap();
     let _ = fs::remove_dir_all(&dir);
