@@ -16,6 +16,7 @@ pub mod paths {
     pub const BALANCE: &str = "/v1/credit-keys/balance";
     pub const LEDGER: &str = "/v1/credit-keys/ledger";
     pub const DEV_TOP_UP: &str = "/v1/dev/top-up";
+    pub const PRICES: &str = "/v1/prices";
 
     pub fn copy(id: &str) -> String {
         format!("{COPIES}/{id}")
@@ -59,6 +60,10 @@ pub mod paths {
 
     pub fn descendants(id: &str) -> String {
         format!("{COPIES}/{id}/descendants")
+    }
+
+    pub fn top_up(id: &str) -> String {
+        format!("{COPIES}/{id}/top-up")
     }
 }
 
@@ -206,12 +211,29 @@ pub struct LedgerEntry {
 pub struct LedgerPage {
     pub items: Vec<LedgerEntry>,
     pub next_offset: Option<u64>,
+    #[serde(default)]
+    pub total: u64,
+    #[serde(default)]
+    pub page_size: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct TopUp {
     pub credit_key: String,
     pub credits: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CopyTopUp {
+    pub credits: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Prices {
+    pub storage_month_micro_per_gb: i64,
+    pub server_share_month_micro: i64,
+    pub traffic_micro_per_gb: i64,
+    pub reservation_micro_per_gb: i64,
 }
 
 pub fn is_chunk_id(text: &str) -> bool {
