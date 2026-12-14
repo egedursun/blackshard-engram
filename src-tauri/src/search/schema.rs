@@ -2,7 +2,9 @@ use serde_json::{json, Value};
 
 use crate::i18n::{t_in, Lang};
 
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
+
+pub const TAGS_GUIDE: &str = "Ids of the life-story fields (from the person's interview schema) this chunk is about, chosen by a local model; empty when the content has none of the person's own words. Used to decide what each Specter may see.";
 
 pub fn text_alias(profile_id: &str) -> String {
     format!("bs-text-{profile_id}")
@@ -100,7 +102,8 @@ fn guide(lang: Lang) -> Value {
             "participants": "Only for experiences: names of the people the person talked with (keyword values in participants.keyword).",
             "event_year": "Every year from event_date to event_end, for quick year filters and aggregations.",
             "origin": "typed = typed by the person; transcript = transcribed from their voice recording; edited_transcript = transcript corrected by the person; written = imported or written text; recording = experience transcribed from an imported audio recording; imported_transcript = experience imported as text.",
-            "updated_at": "Last time the person changed the record (epoch milliseconds)."
+            "updated_at": "Last time the person changed the record (epoch milliseconds).",
+            "tags": TAGS_GUIDE
         },
         "language_search": t_in(lang, "ai.search.language_search"),
         "recipes": {
@@ -131,7 +134,7 @@ pub fn text_meta(lang: Lang) -> Value {
 }
 
 pub fn text_index_body(lang: Lang) -> Value {
-    json!({
+    super::tags::with_mappings(json!({
         "settings": {
             "index": {
                 "number_of_shards": 1,
@@ -172,7 +175,7 @@ pub fn text_index_body(lang: Lang) -> Value {
             }
         },
         "aliases": {}
-    })
+    }))
 }
 
 #[cfg(test)]

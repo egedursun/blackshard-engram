@@ -8,9 +8,19 @@ use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use crate::user_data::UserData;
 
-async fn current(tenant: &Arc<UserData>) -> AppResult<Status> {
+async fn current(state: &AppState, tenant: &Arc<UserData>) -> AppResult<Status> {
     let data = Arc::clone(tenant);
-    blocking(move || engrave::status(&data)).await
+    let mut status = blocking(move || engrave::status(&data)).await?;
+    status.tagging_ready = crate::tagging::ready(&state.models_dir);
+    Ok(status)
+}
+
+fn ensure_tagging(state: &AppState) -> AppResult<()> {
+    if crate::tagging::ready(&state.models_dir) {
+        Ok(())
+    } else {
+        Err(AppError::Validation(crate::t!("core.engrave.tagging_missing")))
+    }
 }
 
 async fn ensure_model(state: &AppState, tenant: &Arc<UserData>) -> AppResult<()> {
@@ -28,17 +38,18 @@ fn launch(app: AppHandle, state: &AppState, tenant: Arc<UserData>) -> AppResult<
 #[tauri::command]
 pub async fn engrave_status(state: State<'_, AppState>) -> AppResult<Status> {
     let tenant = state.active_data()?;
-    current(&tenant).await
+    current(&state, &tenant).await
 }
 
 #[tauri::command]
 pub async fn engrave_start(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
     let tenant = state.active_data()?;
+    ensure_tagging(&state)?;
     ensure_model(&state, &tenant).await?;
     let data = Arc::clone(&tenant);
     blocking(move || engrave::begin(&data, now_ms())).await?;
     launch(app, &state, Arc::clone(&tenant))?;
-    current(&tenant).await
+    current(&state, &tenant).await
 }
 
 #[tauri::command]
@@ -47,11 +58,12 @@ pub async fn engrave_resume(app: AppHandle, state: State<'_, AppState>) -> AppRe
     if state.engrave.running(&tenant.profile_id) {
         return Err(AppError::Validation(crate::t!("core.engrave.already_running")));
     }
+    ensure_tagging(&state)?;
     ensure_model(&state, &tenant).await?;
     let data = Arc::clone(&tenant);
     blocking(move || engrave::reopen(&data)).await?;
     launch(app, &state, Arc::clone(&tenant))?;
-    current(&tenant).await
+    current(&state, &tenant).await
 }
 
 #[tauri::command]
@@ -61,5 +73,5 @@ pub async fn engrave_cancel(app: AppHandle, state: State<'_, AppState>) -> AppRe
     let data = Arc::clone(&tenant);
     blocking(move || inner.engrave.cancel(&data)).await?;
     engrave::emit(&app, &tenant);
-    current(&tenant).await
+    current(&state, &tenant).await
 }

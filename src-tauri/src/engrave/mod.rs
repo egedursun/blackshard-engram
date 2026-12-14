@@ -48,13 +48,14 @@ pub struct Status {
     pub threshold: usize,
     pub stale: bool,
     pub language_changed: bool,
+    pub tagging_ready: bool,
 }
 
 pub fn status(data: &UserData) -> AppResult<Status> {
     let conn = data.conn()?;
     let total = schema::total();
     let card = store::meta(&conn)?;
-    let mut status = Status { phase: Phase::Idle, done: 0, total, error: None, started_at: None, card: card.clone(), pending: 0, threshold: 0, stale: false, language_changed: false };
+    let mut status = Status { phase: Phase::Idle, done: 0, total, error: None, started_at: None, card: card.clone(), pending: 0, threshold: 0, stale: false, language_changed: false, tagging_ready: false };
     if let Some(job) = store::job(&conn)? {
         status.phase = match job.state {
             store::JobState::Running => Phase::Running,
@@ -79,7 +80,8 @@ pub fn status(data: &UserData) -> AppResult<Status> {
 }
 
 pub fn emit(app: &AppHandle, data: &UserData) {
-    if let Ok(status) = status(data) {
+    if let Ok(mut status) = status(data) {
+        status.tagging_ready = tauri::Manager::try_state::<AppState>(app).map(|s| crate::tagging::ready(&s.models_dir)).unwrap_or(false);
         crate::alerts::emit_shown(app, &data.profile_id, STATUS_EVENT, status);
     }
 }
@@ -394,9 +396,23 @@ async fn run(launch: &Launch, generation: u64, token: CancellationToken) {
     if !complete {
         return engraver.pause(generation, data, crate::t!("core.engrave.incomplete"));
     }
+    if let Err(err) = retag(launch, lang).await {
+        return engraver.pause(generation, data, err.to_string());
+    }
+    if token.is_cancelled() || !engraver.current(&data.profile_id, generation) {
+        return;
+    }
     if let Err(err) = engraver.publish(generation, data, provider.as_str(), &model) {
         engraver.pause(generation, data, err.to_string());
     }
+}
+
+async fn retag(launch: &Launch, lang: Lang) -> AppResult<()> {
+    let tagger = crate::tagging::shared(&launch.state.models_dir)?.ok_or_else(|| AppError::Validation(crate::t!("core.engrave.tagging_missing")))?;
+    let client = launch.state.search.client().ok_or_else(|| AppError::Model(crate::t!("core.engrave.search_unavailable")))?;
+    crate::i18n::scope(lang, crate::search::tags::retag_records(&client, &launch.data, &tagger)).await?;
+    launch.state.search.poke();
+    Ok(())
 }
 
 pub fn begin(data: &UserData, now: i64) -> AppResult<()> {

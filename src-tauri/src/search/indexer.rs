@@ -8,6 +8,8 @@ use sha2::{Digest, Sha256};
 
 use super::chunk;
 use super::schema::{self, SCHEMA_VERSION};
+use super::tags;
+use crate::tagging::{self, Tagger};
 use crate::db;
 use crate::error::{AppError, AppResult};
 use crate::i18n::Lang;
@@ -323,6 +325,10 @@ impl Client {
         self.ok(reqwest::Method::POST, &format!("/{index}/_search"), Some(body)).await
     }
 
+    pub async fn search_lenient(&self, indices: &str, body: Value) -> AppResult<Value> {
+        self.ok(reqwest::Method::POST, &format!("/{indices}/_search?ignore_unavailable=true&allow_no_indices=true"), Some(body)).await
+    }
+
     pub async fn bulk_checked(&self, lines: &str) -> AppResult<HashSet<String>> {
         let response = self.bulk(lines).await?;
         let mut bad = HashSet::new();
@@ -354,11 +360,14 @@ pub struct IndexStats {
     pub experiences: usize,
     pub chunks: usize,
     pub tokens: usize,
+    pub tagged: usize,
+    pub tagging: bool,
 }
 
 pub struct SyncOutcome {
     pub stats: IndexStats,
     pub failed: usize,
+    pub tag_error: Option<String>,
 }
 
 async fn ensure_index(client: &Client, data: &UserData, lang: Lang) -> AppResult<String> {
@@ -399,7 +408,8 @@ async fn settle_alias(client: &Client, data: &UserData, target: &str) -> AppResu
     Ok(())
 }
 
-pub async fn sync(client: &Client, data: &Arc<UserData>, progress: &(dyn Fn(usize, usize) + Sync)) -> AppResult<SyncOutcome> {
+pub async fn sync(client: &Client, data: &Arc<UserData>, tagger: Option<&Arc<Tagger>>, progress: &(dyn Fn(usize, usize) + Sync)) -> AppResult<SyncOutcome> {
+    let plain = tagger.map(|t| &**t);
     let lang = crate::i18n::current();
     let index = ensure_index(client, data, lang).await?;
     client.put_meta(&index, schema::text_meta(lang)).await?;
@@ -412,6 +422,10 @@ pub async fn sync(client: &Client, data: &Arc<UserData>, progress: &(dyn Fn(usiz
     .await
     .map_err(|e| AppError::Internal(e.to_string()))??;
     let live: HashSet<String> = records.iter().map(|r| r.key.clone()).collect();
+    let live_answers: HashSet<String> = records.iter().filter(|r| r.kind == "answer").map(|r| r.id.clone()).collect();
+    let mut fresh: HashMap<String, Vec<Vec<f32>>> = HashMap::new();
+    let mut examples: Option<tagging::Examples> = None;
+    let mut tag_error: Option<String> = None;
 
     let mut stats = IndexStats::default();
     let mut pending: Vec<(String, String, usize)> = Vec::new();
@@ -421,7 +435,7 @@ pub async fn sync(client: &Client, data: &Arc<UserData>, progress: &(dyn Fn(usiz
     let mut changed = 0usize;
     let mut chunk_counts: BTreeMap<String, usize> = BTreeMap::new();
     let removed_total = state.keys().filter(|k| !live.contains(k.as_str())).count();
-    let todo_total = records.iter().filter(|r| state.get(&r.key).map(|p| p.content_hash != r.hash).unwrap_or(true)).count();
+    let todo_total = records.iter().filter(|r| state.get(&r.key).map(|p| p.content_hash != tags::mixed(&r.hash, plain)).unwrap_or(true)).count();
     let total = todo_total + removed_total;
     let mut done = 0usize;
     progress(0, total);
@@ -434,19 +448,53 @@ pub async fn sync(client: &Client, data: &Arc<UserData>, progress: &(dyn Fn(usiz
             "writing" => stats.writings += 1,
             other => return Err(AppError::Internal(format!("unknown record kind {other}"))),
         }
-        let previous = state.get(&record.key).map(|p| (p.content_hash == record.hash, p.chunk_count as usize));
+        let mut hash = tags::mixed(&record.hash, plain);
+        let previous = state.get(&record.key).map(|p| (p.content_hash == hash, p.chunk_count as usize));
         if let Some((true, count)) = previous {
             chunk_counts.insert(record.key, count);
             continue;
         }
         let key = record.key.clone();
-        let hash = record.hash.clone();
-        let docs = tokio::task::spawn_blocking(move || documents(&record)).await.map_err(|e| AppError::Internal(e.to_string()))?;
-        done += 1;
-        progress(done, total);
+        let (kind, record_id) = (record.kind, record.id.clone());
+        let plain_hash = record.hash.clone();
+        let mut docs = tokio::task::spawn_blocking(move || documents(&record)).await.map_err(|e| AppError::Internal(e.to_string()))?;
         if docs.is_empty() {
+            done += 1;
+            progress(done, total);
             continue;
         }
+        if let Some(t) = tagger {
+            let texts: Vec<String> = docs.iter().map(|(_, d)| d.get("content").and_then(Value::as_str).unwrap_or_default().to_string()).collect();
+            let tagged = match tags::embed(t, texts).await {
+                Ok(vectors) if kind == "answer" => {
+                    fresh.insert(record_id.clone(), vectors.clone());
+                    Ok(vectors.into_iter().map(|v| (tags::answer_tags(&record_id), v)).collect::<Vec<_>>())
+                }
+                Ok(vectors) => {
+                    if examples.is_none() {
+                        examples = Some(tags::examples(client, t, &index, lang, fresh.clone(), Some(&live_answers)).await?);
+                    }
+                    let found = examples.as_ref().expect("examples");
+                    Ok(vectors.into_iter().map(|v| (found.tags(&v), v)).collect())
+                }
+                Err(e) => Err(e),
+            };
+            match tagged {
+                Ok(list) => {
+                    for ((_, doc), (chunk_tags, vector)) in docs.iter_mut().zip(list) {
+                        if let Some(map) = doc.as_object_mut() {
+                            tags::put(map, &chunk_tags, Some(&vector));
+                        }
+                    }
+                }
+                Err(e) => {
+                    tag_error.get_or_insert(e.to_string());
+                    hash = plain_hash;
+                }
+            }
+        }
+        done += 1;
+        progress(done, total);
         let count = docs.len();
         for (id, doc) in &docs {
             lines.push_str(&json!({ "index": { "_index": index, "_id": id } }).to_string());
@@ -497,7 +545,14 @@ pub async fn sync(client: &Client, data: &Arc<UserData>, progress: &(dyn Fn(usiz
     }
     stats.chunks = chunk_counts.values().sum();
     stats.tokens = token_total(client, &index).await.unwrap_or(0);
-    Ok(SyncOutcome { stats, failed })
+    stats.tagged = tagged_total(client, &index).await.unwrap_or(0);
+    stats.tagging = tagger.is_some();
+    Ok(SyncOutcome { stats, failed, tag_error })
+}
+
+async fn tagged_total(client: &Client, index: &str) -> AppResult<usize> {
+    let value = client.ok(reqwest::Method::POST, &format!("/{index}/_count"), Some(json!({ "query": { "exists": { "field": tags::TAGS } } }))).await?;
+    Ok(value.get("count").and_then(Value::as_u64).unwrap_or(0) as usize)
 }
 
 async fn token_total(client: &Client, index: &str) -> AppResult<usize> {

@@ -70,7 +70,7 @@ impl Service {
     }
 
     async fn sync_images(&self, client: &indexer::Client, data: &Arc<UserData>) -> AppResult<photos::PhotoStats> {
-        let stats = photos::sync(client, data).await?;
+        let stats = photos::sync(client, data, self.tagger().as_ref()).await?;
         crate::agent::images::sync(client, data).await?;
         crate::agent::drawings::sync(client, data).await?;
         Ok(stats)

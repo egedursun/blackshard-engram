@@ -27,6 +27,7 @@ pub async fn download_model(app: AppHandle, state: State<'_, AppState>) -> AppRe
     inner.speech_transfer.begin();
     let result = model::download(app, inner.models_dir.clone(), &inner.speech_transfer).await;
     finish_transfer(result, &inner.speech_transfer, || model::discard_partial(&inner.models_dir))?;
+    inner.search.poke();
     Ok(model::status(&inner.models_dir))
 }
 

@@ -48,7 +48,7 @@ fn live_service_lifecycle() {
     let root = std::env::temp_dir().join(format!("bs-lifecycle-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let state = root.join("search");
-    let paths = Paths { engine: engine.into(), resources: resources.into(), data: state.join("data"), logs: state.join("logs"), tmp: state.join("tmp"), state };
+    let paths = Paths { models: root.join("models"), engine: engine.into(), resources: resources.into(), data: state.join("data"), logs: state.join("logs"), tmp: state.join("tmp"), state };
     let users = root.join("users");
     let a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     let b = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -380,7 +380,7 @@ fn live_open_profiles_cannot_read_each_other() {
     let root = std::env::temp_dir().join(format!("bs-isolation-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let state = root.join("search");
-    let paths = Paths { engine: env[0].clone().into(), resources: env[1].clone().into(), data: state.join("data"), logs: state.join("logs"), tmp: state.join("tmp"), state };
+    let paths = Paths { models: root.join("models"), engine: env[0].clone().into(), resources: env[1].clone().into(), data: state.join("data"), logs: state.join("logs"), tmp: state.join("tmp"), state };
     let users = root.join("users");
     let a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     let b = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -460,7 +460,7 @@ fn live_agent_memory_end_to_end() {
     let root = std::env::temp_dir().join(format!("bs-agent-live-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let state = root.join("search");
-    let paths = Paths { engine: engine.into(), resources: resources.into(), data: state.join("data"), logs: state.join("logs"), tmp: state.join("tmp"), state };
+    let paths = Paths { models: root.join("models"), engine: engine.into(), resources: resources.into(), data: state.join("data"), logs: state.join("logs"), tmp: state.join("tmp"), state };
     let profile = "abababababababababababababababab";
     let data = Arc::new(UserData::open(&root.join("users"), profile, crate::vault::Vault::for_tests(profile)).unwrap());
     let (ayse, open) = {

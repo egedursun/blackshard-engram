@@ -771,7 +771,9 @@
     "section_failed": "\"{section}\" bölümü birkaç denemeye rağmen tamamlanamadı: {detail}",
     "incomplete": "Bazı bölümler tamamlanamadı.",
     "already_running": "Engrav zaten sürüyor.",
-    "nothing_to_resume": "Devam ettirilecek bir Engrav yok."
+    "nothing_to_resume": "Devam ettirilecek bir Engrav yok.",
+    "tagging_missing": "Engrav için önce Genel bakış'taki zorunlu modelleri indir; etiketleme modeli hazır değil.",
+    "search_unavailable": "Arama motoru hazır olmadığı için etiketler yeniden hesaplanamadı. Motor açılınca devam ettir."
   },
   "agent": {
     "not_saved": "Kayıt kaydedildi ama geri okunamadı.",
@@ -1149,5 +1151,9 @@
     "recovery_expired": "Kurtarma oturumunun süresi doldu. E-postanı yeniden girip yeni bir kod iste.",
     "recovery_key_unavailable": "Bu anahtar sunucuda okunabilir halde saklanmıyor; onun yerine Yenile'yi kullan.",
     "changed_during_download": "Kopya indirilirken Collective'de güncellendi. İndirmeyi yeniden başlat; yeni sürüm baştan iner."
+  },
+  "tagging": {
+    "run_failed": "Etiketleme modeli çalıştırılamadı: {error}",
+    "retag_failed": "{count} kaydın etiketleri güncellenemedi."
   }
 }

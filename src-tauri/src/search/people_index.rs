@@ -1,10 +1,12 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use super::indexer::Client;
-use super::{chunk, schema};
+use super::{chunk, schema, tags};
+use crate::tagging::{self, Tagger};
 use crate::db::{self, IndexState};
 use crate::error::AppResult;
 use crate::i18n::Lang;
@@ -12,7 +14,7 @@ use crate::memory::{self, Book};
 use crate::people::{self, PersonRow, Teller};
 use crate::user_data::UserData;
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 const INDEX_SETTING: &str = "search.people_index";
 const BULK_BYTES: usize = 4 * 1024 * 1024;
 
@@ -48,7 +50,8 @@ fn guide() -> Value {
             "event_date / event_end / event_precision / event_year": "anecdote: when it happened, as for memories in the text index. Anything but day precision means the teller did not give an exact date.",
             "content": "person: the person's name, nickname, relationship, title and description. anecdote: the teller's words.",
             "origin": "anecdote: typed, transcript or edited_transcript.",
-            "updated_at": "Last change (epoch milliseconds)."
+            "updated_at": "Last change (epoch milliseconds).",
+            "tags": schema::TAGS_GUIDE
         },
         "recipes": {
             "find_person": { "query": { "bool": { "filter": [{ "term": { "kind": "person" } }], "must": [{ "multi_match": { "query": "<name or relationship>", "fields": ["name^3", "name.prefix^2", "nickname^3", "relation^2", "title", "organization", "content"], "type": "most_fields" } }] } } },
@@ -61,7 +64,7 @@ fn guide() -> Value {
 
 fn body(lang: Lang, alias_name: Option<&str>) -> Value {
     let plain = json!({ "type": "text", "analyzer": "bs_plain", "fields": { "keyword": { "type": "keyword" }, "prefix": { "type": "text", "analyzer": "bs_prefix", "search_analyzer": "bs_plain" } } });
-    let mut body = json!({
+    let mut body = super::tags::with_mappings(json!({
         "settings": {
             "index": { "number_of_shards": 1, "number_of_replicas": 0, "refresh_interval": "1s", "max_ngram_diff": 16, "highlight": { "max_analyzed_offset": 2000000 } },
             "analysis": schema::analysis(lang)
@@ -100,7 +103,7 @@ fn body(lang: Lang, alias_name: Option<&str>) -> Value {
                 "updated_at": { "type": "date", "format": "epoch_millis" }
             }
         }
-    });
+    }));
     if let Some(a) = alias_name {
         body["aliases"] = json!({ a: {} });
     }
@@ -115,6 +118,7 @@ pub struct Item {
     pub key: String,
     pub fields: serde_json::Map<String, Value>,
     pub content: String,
+    pub spoken: bool,
 }
 
 impl Item {
@@ -191,7 +195,8 @@ fn person_item(p: &PersonRow, photos: &Photos) -> Item {
         .flatten()
         .collect::<Vec<_>>()
         .join("\n");
-    Item { key: format!("person:{}", p.id), fields: f, content }
+    let blank = |v: &Option<String>| v.as_deref().is_none_or(|t| t.trim().is_empty());
+    Item { key: format!("person:{}", p.id), fields: f, content, spoken: !(blank(&p.relation) && blank(&p.description)) }
 }
 
 fn anecdote_item(row: &memory::MemoryRow, teller: Option<&Teller>, photos: &Photos) -> Option<Item> {
@@ -220,7 +225,7 @@ fn anecdote_item(row: &memory::MemoryRow, teller: Option<&Teller>, photos: &Phot
     f.insert("origin".into(), json!(origin));
     add_photos(&mut f, photos.get(&format!("anecdote:{}", row.id)));
     f.insert("updated_at".into(), json!(row.updated_at));
-    Some(Item { key: format!("anecdote:{}", row.id), fields: f, content: text })
+    Some(Item { key: format!("anecdote:{}", row.id), fields: f, content: text, spoken: true })
 }
 
 pub fn collect(data: &UserData) -> AppResult<Vec<Item>> {
@@ -319,7 +324,7 @@ async fn flush(client: &Client, data: &UserData, batch: &mut Batch) -> AppResult
     Ok(failed)
 }
 
-pub async fn sync(client: &Client, data: &UserData) -> AppResult<usize> {
+pub async fn sync(client: &Client, data: &UserData, tagger: Option<&Arc<Tagger>>) -> AppResult<usize> {
     let lang = crate::i18n::current();
     let target = ensure_index(client, data, lang).await?;
     client.put_meta(&target, meta(lang)).await?;
@@ -332,13 +337,32 @@ pub async fn sync(client: &Client, data: &UserData) -> AppResult<usize> {
     let mut batch = Batch { lines: String::new(), pending: Vec::new(), removed: Vec::new() };
     let mut failed = 0usize;
     let mut changed = false;
+    let mut examples: Option<tagging::Examples> = None;
+    let text_index = schema::text_alias(&data.profile_id);
     for item in &items {
-        let hash = item.hash(lang);
+        let mut hash = tags::mixed(&item.hash(lang), tagger.map(|t| &**t));
         let previous = state.get(&item.key);
         if previous.is_some_and(|p| p.content_hash == hash) {
             continue;
         }
-        let docs = item.documents();
+        let mut docs = item.documents();
+        if let (Some(t), true, false) = (tagger, item.spoken, docs.is_empty()) {
+            let texts: Vec<String> = docs.iter().map(|(_, d)| d.get("content").and_then(Value::as_str).unwrap_or_default().to_string()).collect();
+            match tags::embed(t, texts).await {
+                Ok(vectors) => {
+                    if examples.is_none() {
+                        examples = Some(tags::examples(client, t, &text_index, lang, HashMap::new(), None).await?);
+                    }
+                    let found = examples.as_ref().expect("examples");
+                    for ((_, doc), vector) in docs.iter_mut().zip(vectors) {
+                        if let Some(map) = doc.as_object_mut() {
+                            tags::put(map, &found.tags(&vector), Some(&vector));
+                        }
+                    }
+                }
+                Err(_) => hash = item.hash(lang),
+            }
+        }
         changed = true;
         if docs.is_empty() {
             if let Some(old) = previous {

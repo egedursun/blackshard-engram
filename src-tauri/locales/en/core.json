@@ -771,7 +771,9 @@
     "section_failed": "The \"{section}\" section couldn't be completed after several attempts: {detail}",
     "incomplete": "Some sections couldn't be completed.",
     "already_running": "Engrave is already running.",
-    "nothing_to_resume": "There is no Engrave to resume."
+    "nothing_to_resume": "There is no Engrave to resume.",
+    "tagging_missing": "Download the required models on Overview first; Engrave needs the tagging model.",
+    "search_unavailable": "The search engine isn't ready, so the tags couldn't be recalculated. Resume once it's running."
   },
   "agent": {
     "not_saved": "The record was saved but couldn't be read back.",
@@ -1149,5 +1151,9 @@
     "recovery_expired": "Your recovery session expired. Enter your email again and ask for a new code.",
     "recovery_key_unavailable": "This key isn't stored in a readable form on the server; use Renew instead.",
     "changed_during_download": "The copy changed on Collective during the download. Start the download again; the new version downloads from the start."
+  },
+  "tagging": {
+    "run_failed": "Couldn't run the tagging model: {error}",
+    "retag_failed": "Couldn't update the tags of {count} records."
   }
 }

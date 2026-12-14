@@ -26,6 +26,8 @@ pub struct ModelStatus {
     pub downloading: bool,
     pub required_bytes: u64,
     pub free_bytes: Option<u64>,
+    pub tagging_ready: bool,
+    pub tagging_bytes: u64,
 }
 
 const PARTIAL_NAME: &str = "ggml-large-v3-turbo-q5_0";
@@ -63,6 +65,21 @@ pub const SPEECH_ASSETS: [SpeechAsset; 2] = [
     },
 ];
 
+pub const TAGGING_ASSETS: [SpeechAsset; 2] = [
+    SpeechAsset {
+        file: crate::tagging::MODEL_FILE,
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/9b2e199ecc6092bd3df054a3b813c3527a929663/tagging/multilingual-e5-small/model_quantized.onnx",
+        bytes: 118_308_185,
+        sha256: "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193",
+    },
+    SpeechAsset {
+        file: crate::tagging::TOKENIZER_FILE,
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/9b2e199ecc6092bd3df054a3b813c3527a929663/tagging/multilingual-e5-small/tokenizer.json",
+        bytes: 17_082_730,
+        sha256: "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+    },
+];
+
 static SPEECH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub fn speech_dir(models_dir: &Path) -> PathBuf {
@@ -81,8 +98,27 @@ pub fn speech_ready(models_dir: &Path) -> bool {
     SPEECH_ASSETS.iter().all(|a| speech_asset_ready(models_dir, a))
 }
 
+fn group_ready(dir: &Path, assets: &[SpeechAsset]) -> bool {
+    assets.iter().all(|a| fs::metadata(dir.join(a.file)).map(|m| m.len() == a.bytes).unwrap_or(false))
+}
+
+fn group_downloaded(dir: &Path, assets: &[SpeechAsset]) -> u64 {
+    assets
+        .iter()
+        .map(|a| if fs::metadata(dir.join(a.file)).map(|m| m.len() == a.bytes).unwrap_or(false) { a.bytes } else { crate::fetch::partial_len(&dir.join("downloads"), a.file).min(a.bytes) })
+        .sum()
+}
+
+pub fn tagging_ready(models_dir: &Path) -> bool {
+    group_ready(&crate::tagging::dir(models_dir), &TAGGING_ASSETS)
+}
+
+fn tagging_bytes() -> u64 {
+    TAGGING_ASSETS.iter().map(|a| a.bytes).sum()
+}
+
 fn expected_bytes() -> u64 {
-    MODEL_SIZE_BYTES + SPEECH_ASSETS.iter().map(|a| a.bytes).sum::<u64>()
+    MODEL_SIZE_BYTES + SPEECH_ASSETS.iter().map(|a| a.bytes).sum::<u64>() + tagging_bytes()
 }
 
 pub fn status(models_dir: &Path) -> ModelStatus {
@@ -93,7 +129,8 @@ pub fn status(models_dir: &Path) -> ModelStatus {
         .iter()
         .map(|a| if speech_asset_ready(models_dir, a) { a.bytes } else { crate::fetch::partial_len(&speech_downloads(models_dir), a.file).min(a.bytes) })
         .sum();
-    let downloaded = whisper + speech;
+    let tagging = group_downloaded(&crate::tagging::dir(models_dir), &TAGGING_ASSETS);
+    let downloaded = whisper + speech + tagging;
     let expected = expected_bytes();
     ModelStatus {
         ready,
@@ -103,7 +140,32 @@ pub fn status(models_dir: &Path) -> ModelStatus {
         downloading: false,
         required_bytes: expected - downloaded,
         free_bytes: crate::fetch::free_space(models_dir),
+        tagging_ready: tagging_ready(models_dir),
+        tagging_bytes: tagging_bytes(),
     }
+}
+
+static TAGGING_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+pub async fn download_tagging(client: &reqwest::Client, models_dir: &Path, progress: &(dyn Fn(u64) + Sync), transfer: Option<&Transfer>) -> AppResult<()> {
+    let _guard = TAGGING_LOCK.lock().await;
+    let dir = crate::tagging::dir(models_dir);
+    fs::create_dir_all(&dir)?;
+    let downloads = dir.join("downloads");
+    let mut base = 0u64;
+    for asset in &TAGGING_ASSETS {
+        if group_ready(&dir, std::slice::from_ref(asset)) {
+            base += asset.bytes;
+            progress(base);
+            continue;
+        }
+        let report = |received: u64| progress(base + received.min(asset.bytes));
+        let downloaded = crate::fetch::download_controlled(client, asset.url, asset.bytes, asset.sha256, &downloads, asset.file, &report, transfer).await?;
+        fs::rename(&downloaded, dir.join(asset.file))?;
+        base += asset.bytes;
+    }
+    let _ = fs::remove_dir_all(downloads);
+    Ok(())
 }
 
 pub async fn download_speech(client: &reqwest::Client, models_dir: &Path, progress: &(dyn Fn(u64) + Sync), transfer: Option<&Transfer>) -> AppResult<()> {
@@ -130,12 +192,13 @@ pub fn discard_partial(models_dir: &Path) {
     let _ = fs::remove_file(models_dir.join(format!("{PARTIAL_NAME}.part")));
     let _ = fs::remove_file(models_dir.join(format!("{MODEL_FILE_NAME}.part")));
     let _ = fs::remove_dir_all(speech_downloads(models_dir));
+    let _ = fs::remove_dir_all(crate::tagging::dir(models_dir).join("downloads"));
 }
 
 pub async fn download<R: tauri::Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfer: &Transfer) -> AppResult<()> {
     fs::create_dir_all(&models_dir)?;
     let current = status(&models_dir);
-    if current.complete {
+    if current.complete && current.tagging_ready {
         return Ok(());
     }
     let _ = fs::remove_file(models_dir.join(format!("{MODEL_FILE_NAME}.part")));
@@ -157,5 +220,8 @@ pub async fn download<R: tauri::Runtime>(app: AppHandle<R>, models_dir: PathBuf,
     }
     let speech = |received: u64| report(MODEL_SIZE_BYTES + received);
     download_speech(&client, &models_dir, &speech, Some(transfer)).await.map_err(unverified)?;
+    let speech_total = MODEL_SIZE_BYTES + SPEECH_ASSETS.iter().map(|a| a.bytes).sum::<u64>();
+    let tagging = |received: u64| report(speech_total + received);
+    download_tagging(&client, &models_dir, &tagging, Some(transfer)).await.map_err(unverified)?;
     Ok(())
 }

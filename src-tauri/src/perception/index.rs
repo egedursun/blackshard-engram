@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -7,9 +8,11 @@ use super::store::{self, Item, Scope, Segment};
 use crate::db;
 use crate::error::AppResult;
 use crate::search::indexer::Client;
+use crate::search::tags;
+use crate::tagging::{self, Tagger};
 use crate::user_data::UserData;
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 const BULK_BYTES: usize = 4 << 20;
 
 fn stem(scope: Scope) -> &'static str {
@@ -57,7 +60,8 @@ pub fn guide(scope: Scope) -> Value {
                 "name": "The file's original name.",
                 "path": "The file on this computer. Pass it to describe_video, describe_audio, search_video or search_audio to look closer.",
                 "event_date / event_end": "Day the file was recorded, if known (YYYY-MM-DD).",
-                "model / model_revision": "Model that wrote the caption and its pinned revision."
+                "model / model_revision": "Model that wrote the caption and its pinned revision.",
+                "tags": "Ids of the life-story fields this file is about: from the person's own description of the file and from the record it belongs to, never from the model captions. Used to decide what each Specter may see."
             },
             "recipes": {
                 "search": { "query": { "multi_match": { "query": "<English words>", "fields": ["content^2", "content.exact"], "type": "most_fields" } }, "size": 10 },
@@ -112,6 +116,9 @@ fn body(scope: Scope, alias_name: Option<&str>) -> Value {
             "properties": properties
         }
     });
+    if scope == Scope::Engram {
+        body = tags::with_mappings(body);
+    }
     if let Some(a) = alias_name {
         body["aliases"] = json!({ a: {} });
     }
@@ -141,10 +148,13 @@ async fn ensure_index(client: &Client, data: &UserData, scope: Scope) -> AppResu
     Ok(target)
 }
 
+type Own = (Vec<u16>, Option<Vec<f32>>);
+
 struct Owner {
     record_key: Option<String>,
     owner_kind: String,
     taken_on: Option<String>,
+    caption: Option<String>,
 }
 
 fn document(scope: Scope, segment: &Segment, item: &Item, owner: Option<&Owner>) -> Value {
@@ -193,19 +203,26 @@ fn owners(conn: &rusqlite::Connection) -> AppResult<HashMap<String, Owner>> {
         .into_iter()
         .map(|m| {
             let record_key = (m.owner_kind != "standalone").then(|| format!("{}:{}", m.owner_kind, m.owner_key));
-            (m.id, Owner { record_key, owner_kind: m.owner_kind, taken_on: m.taken_on })
+            let caption = m.caption.as_deref().map(str::trim).filter(|c| !c.is_empty()).map(str::to_string);
+            (m.id, Owner { record_key, owner_kind: m.owner_kind, taken_on: m.taken_on, caption })
         })
         .collect())
 }
 
-fn hash(doc: &Value) -> String {
+fn hash(doc: &Value, caption: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(VERSION.to_le_bytes());
     hasher.update(serde_json::to_vec(doc).unwrap_or_default());
+    hasher.update(caption.as_bytes());
     hex::encode(hasher.finalize())
 }
 
 pub async fn sync(client: &Client, data: &UserData, scope: Scope) -> AppResult<()> {
+    sync_tagged(client, data, scope, None).await
+}
+
+pub async fn sync_tagged(client: &Client, data: &UserData, scope: Scope, tagger: Option<&Arc<Tagger>>) -> AppResult<()> {
+    let tagger = tagger.filter(|_| scope == Scope::Engram);
     let target = ensure_index(client, data, scope).await?;
     let (segments, items, owners, state) = {
         let conn = data.conn()?;
@@ -216,6 +233,13 @@ pub async fn sync(client: &Client, data: &UserData, scope: Scope) -> AppResult<(
         }
         (store::indexed_segments(&conn, scope)?, items, owners, db::load_index_state(&conn, scope.index_state())?)
     };
+    let records = match tagger {
+        Some(_) => tags::record_tags(client, &tags::record_indices(&data.profile_id)).await?,
+        None => HashMap::new(),
+    };
+    let text_index = crate::search::schema::text_alias(&data.profile_id);
+    let mut examples: Option<tagging::Examples> = None;
+    let mut own: HashMap<String, Option<Own>> = HashMap::new();
     let mut live = HashSet::new();
     let mut lines = String::new();
     let mut pending: Vec<(String, String)> = Vec::new();
@@ -227,10 +251,40 @@ pub async fn sync(client: &Client, data: &UserData, scope: Scope) -> AppResult<(
         }
         let key = format!("segment:{}", segment.id);
         live.insert(key.clone());
-        let doc = document(scope, segment, item, owners.get(&segment.parent_id));
-        let digest = hash(&doc);
+        let owner = owners.get(&segment.parent_id);
+        let mut doc = document(scope, segment, item, owner);
+        let caption = owner.and_then(|o| o.caption.clone()).unwrap_or_default();
+        let plain = hash(&doc, &caption);
+        let mut digest = tags::mixed(&plain, tagger.map(|t| &**t));
         if state.get(&key).map(|s| s.content_hash == digest).unwrap_or(false) {
             continue;
+        }
+        if let Some(t) = tagger {
+            if !own.contains_key(&segment.parent_id) {
+                let found = match owner.and_then(|o| o.caption.clone()) {
+                    Some(text) => match tags::embed(t, vec![text]).await {
+                        Ok(mut v) => {
+                            if examples.is_none() {
+                                examples = Some(tags::examples(client, t, &text_index, crate::i18n::current(), HashMap::new(), None).await?);
+                            }
+                            let vector = v.pop();
+                            Some((vector.as_deref().map(|v| examples.as_ref().expect("examples").tags(v)).unwrap_or_default(), vector))
+                        }
+                        Err(_) => None,
+                    },
+                    None => Some((Vec::new(), None)),
+                };
+                own.insert(segment.parent_id.clone(), found);
+            }
+            match own.get(&segment.parent_id).cloned().flatten() {
+                Some((mine, vector)) => {
+                    let wanted = tagging::union(mine.into_iter().chain(tags::inherited(owner.and_then(|o| o.record_key.as_deref()), &records)));
+                    if let Some(map) = doc.as_object_mut() {
+                        tags::put(map, &wanted, vector.as_deref());
+                    }
+                }
+                None => digest = plain,
+            }
         }
         lines.push_str(&json!({ "index": { "_index": target, "_id": segment.id } }).to_string());
         lines.push('\n');
@@ -253,6 +307,10 @@ pub async fn sync(client: &Client, data: &UserData, scope: Scope) -> AppResult<(
     }
     if changed {
         client.refresh(&target).await?;
+    }
+    if let Some(t) = tagger {
+        let job = tags::Retag { index: target.clone(), query: json!({ "match_all": {} }), sort: json!([{ "segment_id": "asc" }]), records: Some(&records) };
+        tags::settle(client, data, t, job, "search.tags_settled.media").await?;
     }
     let alias_name = alias(scope, &data.profile_id);
     let pointed = client.alias_targets(&alias_name).await?;

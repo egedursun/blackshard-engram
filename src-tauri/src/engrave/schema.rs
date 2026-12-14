@@ -60,6 +60,7 @@ impl Localized {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Field {
+    pub id: u16,
     #[serde(rename = "type")]
     pub kind: Kind,
     pub questions: Vec<String>,
@@ -130,6 +131,35 @@ impl Section {
 pub struct Schema {
     pub version: u32,
     pub sections: Vec<Section>,
+    pub owners: HashMap<String, u16>,
+}
+
+#[cfg(test)]
+#[derive(Deserialize)]
+struct RawPresets {
+    expert: Vec<u16>,
+    bond: Vec<u16>,
+    probe: Vec<u16>,
+}
+
+#[cfg(test)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Preset {
+    Expert,
+    Bond,
+    Probe,
+}
+
+#[cfg(test)]
+static PRESETS: LazyLock<RawPresets> = LazyLock::new(|| serde_json::from_str(include_str!("../../engrave/specters.json")).expect("specter presets"));
+
+#[cfg(test)]
+pub fn preset(preset: Preset) -> &'static [u16] {
+    match preset {
+        Preset::Expert => &PRESETS.expert,
+        Preset::Bond => &PRESETS.bond,
+        Preset::Probe => &PRESETS.probe,
+    }
 }
 
 fn question_sets() -> [Vec<RawQuestion>; 2] {
@@ -175,8 +205,9 @@ fn build() -> Schema {
                 fields: section.fields,
             }
         })
-        .collect();
-    Schema { version: raw.version, sections }
+        .collect::<Vec<Section>>();
+    let owners = sections.iter().flat_map(|s| &s.fields).flat_map(|f| f.questions.iter().map(move |q| (q.clone(), f.id))).collect();
+    Schema { version: raw.version, sections, owners }
 }
 
 static SCHEMA: LazyLock<Schema> = LazyLock::new(build);
@@ -195,6 +226,20 @@ pub fn total() -> usize {
 
 pub fn find(key: &str) -> Option<&'static Section> {
     SCHEMA.sections.iter().find(|s| s.key == key)
+}
+
+#[cfg(test)]
+pub fn fields() -> impl Iterator<Item = (&'static Section, &'static Field)> {
+    SCHEMA.sections.iter().flat_map(|s| s.fields.iter().map(move |f| (s, f)))
+}
+
+#[cfg(test)]
+pub fn field(id: u16) -> Option<(&'static Section, &'static Field)> {
+    fields().find(|(_, f)| f.id == id)
+}
+
+pub fn field_of(question: &str) -> Option<u16> {
+    SCHEMA.owners.get(question).copied()
 }
 
 #[cfg(test)]
@@ -237,5 +282,38 @@ mod tests {
         assert_eq!(subgroups.len(), 231, "every subgroup of the question set is covered");
         assert_eq!(fed.len(), 1968, "every question feeds a field");
         assert_eq!(find("C05.01").map(|s| s.title(Lang::En)), Some("Emotional profile"));
+    }
+
+    #[test]
+    fn every_field_has_a_permanent_id_and_every_question_knows_its_field() {
+        let ids: Vec<u16> = fields().map(|(_, f)| f.id).collect();
+        assert_eq!(ids.len(), 205);
+        assert_eq!(ids.iter().collect::<HashSet<_>>().len(), 205, "an id names one field only");
+        assert_eq!(field(1).map(|(s, f)| (s.key.as_str(), f.label.get(Lang::Tr))), Some(("C01.01", "Adlar ve doğum")));
+        assert_eq!(field_of("C01-002"), Some(1));
+        for (_, f) in fields() {
+            for q in &f.questions {
+                assert_eq!(field_of(q), Some(f.id));
+            }
+        }
+        assert_eq!(field_of("C99-001"), None);
+    }
+
+    #[test]
+    fn the_preset_specters_open_exactly_the_fields_of_the_spec_table() {
+        let label = |id: u16| field(id).map(|(_, f)| f.label.get(Lang::Tr)).unwrap();
+        let named = |name: &str| fields().find(|(_, f)| f.label.get(Lang::Tr) == name).map(|(_, f)| f.id).unwrap();
+        assert_eq!((preset(Preset::Expert).len(), preset(Preset::Bond).len(), preset(Preset::Probe).len()), (99, 191, 55));
+        for p in [Preset::Expert, Preset::Bond, Preset::Probe] {
+            assert!(preset(p).iter().all(|&id| field(id).is_some()), "{p:?} names only real fields");
+            assert_eq!(preset(p).iter().collect::<HashSet<_>>().len(), preset(p).len());
+        }
+        let gender = named("Cinsiyet, yönelim ve sınıf");
+        assert!(preset(Preset::Bond).contains(&gender) && !preset(Preset::Probe).contains(&gender) && !preset(Preset::Expert).contains(&gender));
+        assert!(preset(Preset::Probe).contains(&named("Harcama ve tasarruf")), "the one sensitive field open in Probe");
+        assert!(!preset(Preset::Expert).contains(&named("Genel sağlık")) && !preset(Preset::Probe).contains(&named("Genel sağlık")));
+        assert!(preset(Preset::Expert).contains(&named("Şu anki iş")) && preset(Preset::Expert).contains(&named("Yurt dışı dönemleri")));
+        assert!(!preset(Preset::Bond).contains(&named("Kariyer geçmişi")), "Bond keeps only today's work");
+        assert_eq!(label(preset(Preset::Probe)[0]), "Adlar ve doğum");
     }
 }

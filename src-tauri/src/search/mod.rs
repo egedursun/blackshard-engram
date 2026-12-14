@@ -11,6 +11,7 @@ mod vision_setup;
 pub mod photos;
 pub mod schema;
 pub mod scopes;
+pub mod tags;
 pub mod secure;
 
 use std::collections::BTreeMap;
@@ -35,6 +36,7 @@ const RESTART_WINDOW: Duration = Duration::from_secs(600);
 
 #[derive(Clone, Debug)]
 pub struct Paths {
+    pub models: PathBuf,
     pub engine: PathBuf,
     pub resources: PathBuf,
     pub state: PathBuf,
@@ -47,6 +49,7 @@ impl Paths {
     pub fn new(models_dir: &std::path::Path, resources: PathBuf, data_dir: &std::path::Path) -> Self {
         let state = data_dir.join("search");
         Self {
+            models: models_dir.to_path_buf(),
             engine: models_dir.join("search"),
             resources,
             data: state.join("data"),
@@ -295,6 +298,17 @@ impl Service {
             (node.base_url(), node.credentials.clone())
         };
         indexer::Client::new(base, Some(creds)).ok()
+    }
+
+    pub fn tagger(&self) -> Option<Arc<crate::tagging::Tagger>> {
+        let paths = self.paths()?;
+        match crate::tagging::shared(&paths.models) {
+            Ok(tagger) => tagger,
+            Err(e) => {
+                self.update(|s| s.error = Some(e.to_string()));
+                None
+            }
+        }
     }
 
     pub fn embedder(&self) -> Option<Arc<crate::vision::Embedder>> {
@@ -581,6 +595,9 @@ impl Service {
             if let Some(embedder) = self.embedder() {
                 embedder.release_idle(IDLE_MODEL_RELEASE);
             }
+            if let Some(tagger) = self.tagger() {
+                tagger.release_idle(IDLE_MODEL_RELEASE);
+            }
             let Some(client) = self.client() else { return };
             let open = self.scopes();
             if let Err(e) = self.isolate(&client, open.iter().map(|s| s.profile_id().to_string()).collect()).await {
@@ -635,15 +652,16 @@ impl Service {
                 s.sync_total = total;
             });
         };
-        let outcome = indexer::sync(client, &data, &reporter).await;
+        let tagger = self.tagger();
+        let outcome = indexer::sync(client, &data, tagger.as_ref(), &reporter).await;
         let agent_outcome = {
             let _guard = self.0.agent_sync.lock().await;
             let outcome = crate::agent::index::sync(client, &data).await;
             let media = crate::perception::index::sync(client, &data, crate::perception::store::Scope::Agent).await;
             outcome.and_then(|n| media.map(|_| n))
         };
-        let people_outcome = people_index::sync(client, &data).await;
-        let media_outcome = crate::perception::index::sync(client, &data, crate::perception::store::Scope::Engram).await;
+        let people_outcome = people_index::sync(client, &data, tagger.as_ref()).await;
+        let media_outcome = crate::perception::index::sync_tagged(client, &data, crate::perception::store::Scope::Engram, tagger.as_ref()).await;
         let still_active = shown();
         if let (Err(e), true) = (&media_outcome, still_active) {
             self.update(|s| s.media.error = Some(e.to_string()));
@@ -653,7 +671,7 @@ impl Service {
         }
         match outcome {
             Ok(o) => {
-                let agent_error = agent_outcome.as_ref().err().or(people_outcome.as_ref().err()).map(|e| e.to_string());
+                let agent_error = agent_outcome.as_ref().err().or(people_outcome.as_ref().err()).map(|e| e.to_string()).or(o.tag_error.clone());
                 if still_active && o.failed == 0 {
                     if let Some(paths) = self.paths() {
                         secure::rebuilt_done(&paths);
@@ -713,3 +731,4 @@ impl Service {
 
 #[cfg(test)]
 mod lifecycle_tests;
+

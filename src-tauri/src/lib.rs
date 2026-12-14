@@ -39,6 +39,7 @@ mod tools;
 mod experience;
 mod brain;
 mod engrave;
+mod tagging;
 mod engram;
 mod onnx;
 mod serve;
