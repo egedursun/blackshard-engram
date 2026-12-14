@@ -2,6 +2,10 @@ export const account = {
   title: "Hesap",
   description: "Bu kullanıcının bilgileri, şifresi ve oturum yönetimi.",
   localData: "Kullanıcı verisi bu cihazda, ayrı bir veritabanında tutulur.",
+  identity: {
+    title: "Profil kimliği",
+    hint: "Bu profili tanıtan, hiç değişmeyen kimlik. Engramından içe aktarılan her yeni profil kendi kimliğini alır.",
+  },
   info: {
     title: "Bilgiler",
     birthDate: "Doğum tarihi",
@@ -13,7 +17,6 @@ export const account = {
     genderHint: "Dijital ikizin kendini buna göre tanır. Buradan değiştirebilirsin.",
     created: "Oluşturuldu",
     lastSignIn: "Son giriş",
-    userId: "Kullanıcı kimliği",
   },
   photo: {
     label: "Profil fotoğrafı",

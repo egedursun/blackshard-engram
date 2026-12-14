@@ -4,6 +4,10 @@ export const account: Messages["account"] = {
   title: "Account",
   description: "This user's details, password and session.",
   localData: "This user's data is stored on this device, in its own database.",
+  identity: {
+    title: "Profile ID",
+    hint: "The ID that identifies this profile and never changes. Every new profile imported from your engram gets its own.",
+  },
   info: {
     title: "Details",
     birthDate: "Date of birth",
@@ -15,7 +19,6 @@ export const account: Messages["account"] = {
     genderHint: "Your digital clone knows itself by it. You can change it here.",
     created: "Created",
     lastSignIn: "Last signed in",
-    userId: "User ID",
   },
   photo: {
     label: "Profile photo",

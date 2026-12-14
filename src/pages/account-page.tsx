@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ArrowLeftRight, Check, CheckCircle2, Copy, KeyRound, Loader2, Lock, Pencil, Power, Trash2, X } from "lucide-react";
+import { ArrowLeftRight, Check, CheckCircle2, Copy, Fingerprint, KeyRound, Loader2, Lock, Pencil, Power, Trash2, X } from "lucide-react";
 import { EngramSection } from "@/components/profile/engram";
 import { CleanupSection, MemorySection, useDataStats } from "@/components/profile/data-panel";
 import { NotificationsSection } from "@/components/profile/notifications-section";
@@ -41,23 +41,40 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function IdRow({ id }: { id: string }) {
+function IdentityCard({ profile, initial }: { profile: Profile; initial: string }) {
   const [copied, copy, failed] = useCopy();
   const label = failed ? t.common.copyFailed : copied ? t.common.copied : t.common.copy;
+  const groups = profile.id.match(/.{1,4}/g) ?? [profile.id];
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border/50 py-3 last:border-0">
-      <Text variant="label">{t.account.info.userId}</Text>
-      <div className="flex min-w-0 items-center gap-2">
-        <code className="min-w-0 font-mono text-[12.5px] break-all text-foreground select-all">{id}</code>
-        <button
-          type="button"
-          onClick={() => copy(id)}
-          aria-label={label}
-          title={label}
-          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {failed ? <X className="size-3.5 text-destructive" /> : copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-        </button>
+    <div className="rounded-2xl bg-gradient-to-r from-brand-violet/55 via-brand-cyan/35 to-brand-pink/40 p-px shadow-[0_18px_50px_-28px_var(--brand-violet)]">
+      <div className="rounded-[15px] bg-background/85 backdrop-blur-sm">
+        <div className="flex items-center gap-5 px-6 pt-6 pb-5 max-sm:px-4">
+          <ProfileAvatar seed={profile.id} initial={initial} className="size-16 rounded-2xl text-xl" />
+          <div className="min-w-0">
+            <Text variant="h2" className="truncate text-[20px]">{profile.displayName}</Text>
+            <Text variant="caption">{t.account.localData}</Text>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border/60 bg-gradient-to-r from-brand-violet/[0.07] via-transparent to-brand-cyan/[0.05] px-6 py-4 max-sm:px-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/20 to-brand-cyan/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+            <Fingerprint className="size-[18px]" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-[12.5px] font-medium text-muted-foreground">{t.account.identity.title}</p>
+            <p className="font-mono text-[15px] leading-6 tracking-wide text-foreground select-all" aria-label={profile.id}>
+              {groups.map((group, i) => (
+                <span key={i} className={i > 0 ? "ml-[0.55em]" : undefined}>
+                  {group}
+                </span>
+              ))}
+            </p>
+            <p className="text-[12px] leading-5 text-muted-foreground">{t.account.identity.hint}</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => copy(profile.id)} className={failed ? "shrink-0 text-destructive" : "shrink-0"}>
+            {failed ? <X /> : copied ? <Check className="text-success" /> : <Copy />}
+            <span role={failed ? "alert" : undefined}>{label}</span>
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -218,13 +235,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
       <Page scrollRef={scrollRef} title={t.account.title} description={t.account.description}>
         {error && <Alert tone="destructive" onDismiss={() => setError(null)}>{error}</Alert>}
 
-        <div className="flex items-center gap-5">
-          <ProfileAvatar seed={profile.id} initial={initial} className="size-16 rounded-2xl text-xl" />
-          <div className="min-w-0">
-            <Text variant="h2" className="truncate text-[20px]">{profile.displayName}</Text>
-            <Text variant="caption">{t.account.localData}</Text>
-          </div>
-        </div>
+        <IdentityCard profile={profile} initial={initial} />
 
         <Section title={t.account.info.title}>
           <ProfilePhotoRow profileId={profile.id} />
@@ -308,7 +319,6 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
           </div>
           <Row label={t.account.info.created} value={formatDateTime(profile.createdAt)} />
           <Row label={t.account.info.lastSignIn} value={profile.lastSignedInAt ? formatDateTime(profile.lastSignedInAt) : "—"} />
-          <IdRow id={profile.id} />
         </Section>
 
         <Section title={t.common.language} description={t.common.languageHint}>

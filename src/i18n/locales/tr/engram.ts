@@ -19,7 +19,7 @@ export const engram = {
     hours: (h: number) => `yaklaşık ${h} sa kaldı`,
     hoursMinutes: (h: number, m: number) => `yaklaşık ${h} sa ${m} dk kaldı`,
   },
-  fileName: (name: string, y: string, m: string, d: string) => `${name} – ${d}.${m}.${y}`,
+  fileName: (name: string, at: { y: string; m: string; d: string; h: string; min: string; s: string }) => `${name} – ${at.d}.${at.m}.${at.y} ${at.h}.${at.min}.${at.s}`,
   password: "Şifre",
   approx: (size: string) => `yaklaşık ${size}`,
   measuring: "Boyut hesaplanıyor",

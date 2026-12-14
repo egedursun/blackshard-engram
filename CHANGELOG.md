@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Several profiles can stay open at once. Switching profiles no longer closes the one you leave: its clone, tasks, triggers and API server keep running in the background until you lock it or quit. Each open profile has its own server on its own port, its own Claude and Codex sign-in and its own language. Notifications from a profile in the background are counted on its avatar instead of shown.
+- The avatar at the bottom left opens a menu with your account, the other open profiles, switching, locking and quitting. Closing the window keeps BlackShard running in the menu bar or system tray; quitting asks first when profiles are open.
+- The Account page shows your full profile ID at the top, with a copy button.
+- Every profile has its own Ed25519 identity key pair, kept only on this computer and never written to an engram. Profiles from before get theirs the next time they are unlocked.
+
+### Changed
+
+- Exporting an engram asks for your account password and a separate file password, which locks the file. Importing it always adds a new profile with a new profile ID, a new data key and a new identity key pair, which opens with the file password, so whoever holds the file cannot reach the profile it came from. The choice to replace an existing user on import is gone. The engram format is now 3; older engrams still import, with the account password of the day they were exported.
+- The suggested engram file name includes the time as well as the date.
+
 ## [0.5.0] - 2026-12-11
 
 ### Changed

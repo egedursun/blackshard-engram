@@ -1116,7 +1116,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "engram_verify":
       return null;
     case "engram_pick_save":
-      return "/Users/elif/Desktop/Elif Aksoy – 04.12.2026.blackshard";
+      return "/Users/elif/Desktop/Elif Aksoy – 04.12.2026 14.32.08.blackshard";
     case "engram_pick_open":
       return "/Users/elif/Desktop/Elif Aksoy – 04.12.2026.blackshard";
     case "engram_inspect":

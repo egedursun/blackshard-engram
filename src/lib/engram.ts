@@ -60,5 +60,5 @@ export function etaText(ms: number | null): string | null {
 export function suggestedEngramName(name: string): string {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
-  return t.engram.fileName(name, String(d.getFullYear()), pad(d.getMonth() + 1), pad(d.getDate()));
+  return t.engram.fileName(name, { y: String(d.getFullYear()), m: pad(d.getMonth() + 1), d: pad(d.getDate()), h: pad(d.getHours()), min: pad(d.getMinutes()), s: pad(d.getSeconds()) });
 }

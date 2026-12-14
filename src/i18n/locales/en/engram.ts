@@ -22,7 +22,7 @@ export const engram: Messages["engram"] = {
     hours: (h: number) => `about ${h} hr left`,
     hoursMinutes: (h: number, m: number) => `about ${h} hr ${m} min left`,
   },
-  fileName: (name: string, y: string, m: string, d: string) => `${name} – ${y}-${m}-${d}`,
+  fileName: (name: string, at: { y: string; m: string; d: string; h: string; min: string; s: string }) => `${name} – ${at.y}-${at.m}-${at.d} at ${at.h}.${at.min}.${at.s}`,
   password: "Password",
   approx: (size: string) => `about ${size}`,
   measuring: "Calculating size",

@@ -188,11 +188,11 @@ Under the hood, BlackShard is a [Tauri 2](https://tauri.app) desktop app with a 
 - **Local by default.** Recordings, transcripts, photos, writings, the memory index and the voice and face models live on your computer.
 - **What leaves your computer.** Only chat. When you use a cloud model provider, the question and the pieces of memory your clone finds relevant are sent to that provider. Choose a local model (Ollama, vLLM, SGLang or any OpenAI-compatible server) and nothing leaves your computer at all.
 - **Passwords.** Each user has a password. Secrets such as API keys are encrypted with a key derived from it (Argon2id), and the password itself is never stored.
-- **Engrams.** Exported engrams are encrypted with your password using Argon2id and XChaCha20-Poly1305, in authenticated chunks, so a single changed byte is detected.
+- **Engrams.** Exported engrams are encrypted with a file password you choose while exporting, using Argon2id and XChaCha20-Poly1305, in authenticated chunks, so a single changed byte is detected. Importing one always adds a new profile with its own id and keys, so the file password never opens the profile it came from.
 - **Verified downloads.** Every model and runtime the app downloads is checked against a pinned SHA-256 checksum. Models come from BlackShard's own copy on Hugging Face ([egedursun/blackshard-models](https://huggingface.co/egedursun/blackshard-models)), so features keep installing if an original source goes offline.
 - **No telemetry.** BlackShard does not collect usage data or phone home.
 
-> **Forgotten passwords cannot be recovered.** Nobody, including the developer, can open your data or your engrams without your password. Keep it somewhere safe.
+> **Forgotten passwords cannot be recovered.** Nobody, including the developer, can open your data without your password or an engram without its file password. Keep it somewhere safe.
 
 ## Installation
 
@@ -398,7 +398,7 @@ Install the body engine, then add a photo taken from each of eight sides: start 
 <details>
 <summary><b>Account</b></summary>
 
-Add a profile photo and crop it for your avatar, change your date of birth, language and password, export your engram, or sign out. Deleting a user removes all of their data from the computer.
+See and copy your profile ID, add a profile photo and crop it for your avatar, change your date of birth, language and password, export your engram, or sign out. Deleting a user removes all of their data from the computer.
 </details>
 
 ## Chat providers and tools
@@ -425,9 +425,9 @@ Both get the same tools as the chat in the app, except asking you a question on 
 
 An engram is your entire consciousness in a single `.blackshard` file: answers, memories, experiences, people and anecdotes, writings, photos, videos and recordings, your profile photo, recordings, your voice, face and body clones, chats, settings and API keys.
 
-- **Export** from the Account page. The file is encrypted with your account password and verified after writing.
-- **Import** from the welcome screen with **Import engram**. If the same user already exists, you can add it as a separate copy or replace the existing one.
-- Keep copies in more than one place, and make sure someone you trust will be able to find the password one day. The in-app guide has a **Prepare your legacy** section about this.
+- **Export** from the Account page. Confirm your account password and set a file password; the file is locked with it and verified after writing.
+- **Import** from the welcome screen with **Import engram** and the file password. The engram is always added as a new profile with its own profile ID, which opens with the file password; if the name is taken, (2) is added to it.
+- Keep copies in more than one place, and make sure someone you trust will be able to find the file password one day. The in-app guide has a **Prepare your legacy** section about this.
 
 ## Languages
 
