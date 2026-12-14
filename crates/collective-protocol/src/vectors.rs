@@ -1,7 +1,7 @@
 use ed25519_dalek::SigningKey;
 use serde::Deserialize;
 
-use crate::Request;
+use crate::{ErrorCode, Request};
 
 pub const SIGNING: &str = include_str!("../vectors/signing.json");
 
@@ -15,13 +15,17 @@ pub struct SigningVector {
     pub protocol: u32,
     pub app_version: String,
     pub timestamp: i64,
+    pub nonce: String,
     pub body: String,
+    pub content_sha256: String,
+    pub message_sha256: String,
     pub signature: String,
 }
 
 impl SigningVector {
-    pub fn request(&self) -> Request<'_> {
-        Request { method: &self.method, path: &self.path, id: &self.id, protocol: self.protocol, app_version: &self.app_version, timestamp: self.timestamp, body: self.body.as_bytes() }
+    pub fn request(&self) -> Result<Request, ErrorCode> {
+        let content_sha256 = hex::decode(&self.content_sha256).ok().and_then(|b| b.try_into().ok()).ok_or(ErrorCode::Malformed)?;
+        Ok(Request { method: self.method.clone(), path: self.path.clone(), id: self.id.clone(), protocol: self.protocol, app_version: self.app_version.clone(), timestamp: self.timestamp, nonce: self.nonce.clone(), content_sha256 })
     }
 
     pub fn signing_key(&self) -> Option<SigningKey> {
