@@ -118,7 +118,6 @@ pub struct Item {
     pub key: String,
     pub fields: serde_json::Map<String, Value>,
     pub content: String,
-    pub spoken: bool,
 }
 
 impl Item {
@@ -195,8 +194,7 @@ fn person_item(p: &PersonRow, photos: &Photos) -> Item {
         .flatten()
         .collect::<Vec<_>>()
         .join("\n");
-    let blank = |v: &Option<String>| v.as_deref().is_none_or(|t| t.trim().is_empty());
-    Item { key: format!("person:{}", p.id), fields: f, content, spoken: !(blank(&p.relation) && blank(&p.description)) }
+    Item { key: format!("person:{}", p.id), fields: f, content }
 }
 
 fn anecdote_item(row: &memory::MemoryRow, teller: Option<&Teller>, photos: &Photos) -> Option<Item> {
@@ -225,7 +223,7 @@ fn anecdote_item(row: &memory::MemoryRow, teller: Option<&Teller>, photos: &Phot
     f.insert("origin".into(), json!(origin));
     add_photos(&mut f, photos.get(&format!("anecdote:{}", row.id)));
     f.insert("updated_at".into(), json!(row.updated_at));
-    Some(Item { key: format!("anecdote:{}", row.id), fields: f, content: text, spoken: true })
+    Some(Item { key: format!("anecdote:{}", row.id), fields: f, content: text })
 }
 
 pub fn collect(data: &UserData) -> AppResult<Vec<Item>> {
@@ -346,7 +344,7 @@ pub async fn sync(client: &Client, data: &UserData, tagger: Option<&Arc<Tagger>>
             continue;
         }
         let mut docs = item.documents();
-        if let (Some(t), true, false) = (tagger, item.spoken, docs.is_empty()) {
+        if let (Some(t), false) = (tagger, docs.is_empty()) {
             let texts: Vec<String> = docs.iter().map(|(_, d)| d.get("content").and_then(Value::as_str).unwrap_or_default().to_string()).collect();
             match tags::embed(t, texts).await {
                 Ok(vectors) => {
