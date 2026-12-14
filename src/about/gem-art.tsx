@@ -86,7 +86,7 @@ function Defs({ id }: { id: (name: string) => string }) {
   );
 }
 
-function Gem({ id, x, y, size, opacity = 1, broken = 0, seed = 1, outline = true }: { id: (n: string) => string; x: number; y: number; size: number; opacity?: number; broken?: number; seed?: number; outline?: boolean }) {
+export function Gem({ id, x, y, size, opacity = 1, broken = 0, seed = 1, outline = true, lit }: { id: (n: string) => string; x: number; y: number; size: number; opacity?: number; broken?: number; seed?: number; outline?: boolean; lit?: (facet: number) => boolean }) {
   const s = size / 456;
   let r = seed * 9301;
   const rand = () => {
@@ -97,6 +97,7 @@ function Gem({ id, x, y, size, opacity = 1, broken = 0, seed = 1, outline = true
     <g transform={`translate(${x} ${y}) scale(${s}) translate(-256 -256)`} opacity={opacity}>
       {FACETS.map(([pts, fill], i) => {
         const gone = rand() < broken;
+        if (lit && !lit(i)) return <polygon key={i} points={pts} fill={`url(#${id(fill)})`} opacity={0.1} stroke="#c4b5fd" strokeOpacity={0.35} strokeWidth={2} strokeLinejoin="round" />;
         if (!gone) return <polygon key={i} points={pts} fill={`url(#${id(fill)})`} />;
         const [cx, cy] = CENTROIDS[i];
         const dx = (cx - 256) * (0.5 + broken * 1.6) + (rand() - 0.5) * 120 * broken;
@@ -117,17 +118,17 @@ function Gem({ id, x, y, size, opacity = 1, broken = 0, seed = 1, outline = true
   );
 }
 
-function Frame({ label, className, children }: { label: string; className?: string; children: (id: (n: string) => string) => ReactNode }) {
+export function Frame({ label, className, viewBox = "0 0 480 360", fill = false, children }: { label: string; className?: string; viewBox?: string; fill?: boolean; children: (id: (n: string) => string) => ReactNode }) {
   const id = useIds();
   return (
-    <svg viewBox="0 0 480 360" role="img" aria-label={label} className={cn("h-auto w-full overflow-visible", className)}>
+    <svg viewBox={viewBox} preserveAspectRatio={fill ? "xMidYMid slice" : undefined} role="img" aria-label={label} className={cn("h-auto w-full overflow-visible", className)}>
       <Defs id={id} />
       {children(id)}
     </svg>
   );
 }
 
-function Beam({ x1, y1, x2, y2, color, width = 2.4, opacity = 1 }: { x1: number; y1: number; x2: number; y2: number; color: string; width?: number; opacity?: number }) {
+export function Beam({ x1, y1, x2, y2, color, width = 2.4, opacity = 1 }: { x1: number; y1: number; x2: number; y2: number; color: string; width?: number; opacity?: number }) {
   return (
     <g opacity={opacity}>
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={width * 4} strokeOpacity="0.18" strokeLinecap="round" />
@@ -136,7 +137,7 @@ function Beam({ x1, y1, x2, y2, color, width = 2.4, opacity = 1 }: { x1: number;
   );
 }
 
-function Stars({ count = 40, seed = 3 }: { count?: number; seed?: number }) {
+export function Stars({ count = 40, seed = 3 }: { count?: number; seed?: number }) {
   let r = seed * 7919;
   const rand = () => {
     r = (r * 48271) % 2147483647;

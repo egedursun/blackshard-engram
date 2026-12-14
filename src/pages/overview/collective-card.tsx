@@ -13,10 +13,10 @@ import { SectionLink } from "./section-link";
 
 function Stat({ label, value, sub, muted }: { label: string; value: string; sub?: string; muted?: boolean }) {
   return (
-    <div className="min-w-0 rounded-lg bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/60">
+    <div className="flex min-w-0 flex-col justify-between gap-1 rounded-xl bg-background/40 px-4 py-3 ring-1 ring-inset ring-border/60">
       <dt className="truncate text-[11.5px] text-muted-foreground">{label}</dt>
-      <dd className={cn("truncate text-[17px] leading-6 font-semibold tabular-nums", muted ? "text-muted-foreground" : "text-foreground")}>{value}</dd>
-      {sub && <dd className="truncate text-[11px] text-muted-foreground tabular-nums">{sub}</dd>}
+      <dd className={cn("truncate text-[18px] leading-6 font-semibold tabular-nums", muted ? "text-muted-foreground" : "text-foreground")}>{value}</dd>
+      <dd className="truncate text-[11.5px] leading-4 text-muted-foreground tabular-nums">{sub ?? "\u00a0"}</dd>
     </div>
   );
 }
@@ -52,12 +52,12 @@ export function CollectiveCard({ onOpen }: { onOpen: () => void }) {
       <InlineError message={load.error} onRetry={refresh} className={status ? "mb-3" : undefined} />
       {status && book && (
         <div className="space-y-4">
-          <dl className="grid gap-2 sm:grid-cols-3">
+          <dl className="grid items-stretch gap-3 sm:grid-cols-3">
             <Stat label={C.sync.label} value={status.started ? C.sync.on : C.sync.off} muted={!status.started} sub={status.started ? (status.lastSyncAt ? C.sync.last(formatDateTime(status.lastSyncAt)) : C.sync.never) : C.sync.offSub} />
-            <Stat label={C.credits.label} value={!status.creditKey ? C.credits.noKey : credits ? t.collective.credits(formatCredits(credits.balance.availableMicro)) : "—"} muted={!status.creditKey} sub={!status.creditKey ? C.credits.noKeySub : undefined} />
+            <Stat label={C.credits.label} value={!status.creditKey ? C.credits.noKey : credits ? t.collective.credits(formatCredits(credits.balance.availableMicro)) : "—"} muted={!status.creditKey} sub={!status.creditKey ? C.credits.noKeySub : credits ? C.credits.reserved(formatCredits(credits.balance.reservedMicro)) : "—"} />
             <Stat label={C.specters.label} value={book.paused ? C.specters.paused : on.length > 0 ? C.specters.on(on.length) : C.specters.off} muted={book.paused || on.length === 0} sub={book.paused ? C.specters.pausedSub : C.specters.sub} />
           </dl>
-          <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border/50 pt-4">
             <p className="text-[11.5px] text-muted-foreground">{O.specters}</p>
             <ul className="flex flex-wrap gap-1.5">
               {book.specters.map((s) => (
@@ -72,7 +72,7 @@ export function CollectiveCard({ onOpen }: { onOpen: () => void }) {
                 </li>
               ))}
             </ul>
-            {book.paused && <p className="text-[12px] text-warning">{O.pausedNote}</p>}
+            {book.paused && <p className="basis-full text-[12px] text-warning">{O.pausedNote}</p>}
           </div>
         </div>
       )}

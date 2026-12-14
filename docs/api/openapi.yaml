@@ -15385,6 +15385,11 @@ components:
     SpecterPatch:
       type: object
       properties:
+        mode:
+          type: string
+          enum:
+            - soft
+            - hard
         priceMicro:
           type: number
         everyone:

@@ -73,7 +73,7 @@ export function CollectivePage({ profileId, onNavigate }: { profileId: string; o
         <CollectiveStates state={state} onBuy={() => setBuying(true)} />
       </div>
       <div role="tabpanel" id={`collective-panel-${tab}`} aria-labelledby={`collective-tab-${tab}`} className="mt-5">
-        <p className="mb-3 text-[13px] leading-5 text-muted-foreground">{L.hints[tab]}</p>
+        {tab !== "specters" && <p className="mb-3 text-[13px] leading-5 text-muted-foreground">{L.hints[tab]}</p>}
         {tab === "sync" && <SyncPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} onPause={goPause} />}
         {tab === "credits" && <CreditsPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} />}
         {tab === "specters" && <SpectersPanel state={state} specters={specters} onBuy={() => setBuying(true)} onNavigate={onNavigate} />}

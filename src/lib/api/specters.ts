@@ -32,6 +32,7 @@ export interface SpecterBook {
 }
 
 export interface SpecterPatch {
+  mode?: SpecterMode;
   priceMicro?: number;
   everyone?: boolean;
   people?: SpecterPerson[];
