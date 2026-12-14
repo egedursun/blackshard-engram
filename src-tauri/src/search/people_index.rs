@@ -14,7 +14,7 @@ use crate::memory::{self, Book};
 use crate::people::{self, PersonRow, Teller};
 use crate::user_data::UserData;
 
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 const INDEX_SETTING: &str = "search.people_index";
 const BULK_BYTES: usize = 4 * 1024 * 1024;
 
@@ -118,6 +118,7 @@ pub struct Item {
     pub key: String,
     pub fields: serde_json::Map<String, Value>,
     pub content: String,
+    pub captions: Vec<String>,
 }
 
 impl Item {
@@ -156,15 +157,22 @@ pub fn date_text(d: &people::PersonDate) -> String {
     }
 }
 
-type Photos = HashMap<String, Vec<(String, Option<String>)>>;
+struct Shot {
+    id: String,
+    caption: Option<String>,
+    own: Option<String>,
+}
 
-fn add_photos(f: &mut serde_json::Map<String, Value>, photos: Option<&Vec<(String, Option<String>)>>) {
+type Photos = HashMap<String, Vec<Shot>>;
+
+fn add_photos(f: &mut serde_json::Map<String, Value>, photos: Option<&Vec<Shot>>) -> Vec<String> {
     let photos = photos.map(Vec::as_slice).unwrap_or_default();
-    f.insert("photo_ids".into(), json!(photos.iter().map(|(id, _)| id).collect::<Vec<_>>()));
-    let captions: Vec<&String> = photos.iter().filter_map(|(_, c)| c.as_ref()).collect();
+    f.insert("photo_ids".into(), json!(photos.iter().map(|p| &p.id).collect::<Vec<_>>()));
+    let captions: Vec<&String> = photos.iter().filter_map(|p| p.caption.as_ref()).collect();
     if !captions.is_empty() {
         f.insert("photo_captions".into(), json!(captions));
     }
+    photos.iter().filter_map(|p| p.own.clone()).collect()
 }
 
 fn person_item(p: &PersonRow, photos: &Photos) -> Item {
@@ -187,14 +195,14 @@ fn person_item(p: &PersonRow, photos: &Photos) -> Item {
         f.insert("last_talked".into(), json!(day));
     }
     f.insert("anecdote_count".into(), json!(p.anecdotes));
-    add_photos(&mut f, photos.get(&format!("person:{}", p.id)));
+    let captions = add_photos(&mut f, photos.get(&format!("person:{}", p.id)));
     f.insert("updated_at".into(), json!(p.updated_at));
     let content = [Some(p.name.clone()), p.nickname.clone(), p.relation.clone(), p.title.clone(), p.organization.clone(), p.description.clone()]
         .into_iter()
         .flatten()
         .collect::<Vec<_>>()
         .join("\n");
-    Item { key: format!("person:{}", p.id), fields: f, content }
+    Item { key: format!("person:{}", p.id), fields: f, content, captions }
 }
 
 fn anecdote_item(row: &memory::MemoryRow, teller: Option<&Teller>, photos: &Photos) -> Option<Item> {
@@ -221,9 +229,9 @@ fn anecdote_item(row: &memory::MemoryRow, teller: Option<&Teller>, photos: &Phot
         (false, false) => "typed",
     };
     f.insert("origin".into(), json!(origin));
-    add_photos(&mut f, photos.get(&format!("anecdote:{}", row.id)));
+    let captions = add_photos(&mut f, photos.get(&format!("anecdote:{}", row.id)));
     f.insert("updated_at".into(), json!(row.updated_at));
-    Some(Item { key: format!("anecdote:{}", row.id), fields: f, content: text })
+    Some(Item { key: format!("anecdote:{}", row.id), fields: f, content: text, captions })
 }
 
 pub fn collect(data: &UserData) -> AppResult<Vec<Item>> {
@@ -232,8 +240,9 @@ pub fn collect(data: &UserData) -> AppResult<Vec<Item>> {
     let mut photos: Photos = HashMap::new();
     for photo in db::list_photos(&conn)?.into_iter().filter(|p| super::photos::is_people_photo(&p.owner_kind)) {
         let ai_caption = ai.get(&photo.id).filter(|a| a.caption_model.as_deref() == Some(crate::vision::CAPTION_MODEL)).and_then(|a| a.ai_caption.clone());
+        let own = photo.caption.as_deref().map(str::trim).filter(|c| !c.is_empty()).map(str::to_string);
         let caption = [photo.caption.clone(), ai_caption].into_iter().flatten().collect::<Vec<_>>().join(" — ");
-        photos.entry(format!("{}:{}", photo.owner_kind, photo.owner_key)).or_default().push((photo.id, (!caption.is_empty()).then_some(caption)));
+        photos.entry(format!("{}:{}", photo.owner_kind, photo.owner_key)).or_default().push(Shot { id: photo.id, caption: (!caption.is_empty()).then_some(caption), own });
     }
     let mut items: Vec<Item> = people::list(&conn)?.iter().map(|p| person_item(p, &photos)).collect();
     let tellers = people::tellers(&conn)?;
@@ -345,7 +354,8 @@ pub async fn sync(client: &Client, data: &UserData, tagger: Option<&Arc<Tagger>>
         }
         let mut docs = item.documents();
         if let (Some(t), false) = (tagger, docs.is_empty()) {
-            let texts: Vec<String> = docs.iter().map(|(_, d)| d.get("content").and_then(Value::as_str).unwrap_or_default().to_string()).collect();
+            let said = item.captions.join("\n");
+            let texts: Vec<String> = docs.iter().map(|(_, d)| [d.get("content").and_then(Value::as_str).unwrap_or_default(), said.as_str()].iter().filter(|t| !t.trim().is_empty()).copied().collect::<Vec<_>>().join("\n")).collect();
             match tags::embed(t, texts).await {
                 Ok(vectors) => {
                     if examples.is_none() {
