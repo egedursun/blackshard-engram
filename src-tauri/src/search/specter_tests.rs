@@ -137,12 +137,22 @@ fn specter_roles_show_each_specter_only_what_it_may_see() {
         assert_eq!(counted(vec!["legacy"]).await, archive(5), "Legacy counts every record");
         assert_eq!(counted(vec!["expert"]).await, archive(2), "the archive summary is counted through the Specter role");
 
-        for creds in [legacy, expert] {
+        for creds in [legacy, expert.clone()] {
             let person = post(&http, &base, &creds, &format!("/{people}/_search"), json!({ "query": { "match_all": {} } }).to_string(), false).await;
             let source = &person["hits"]["hits"][0]["_source"];
             assert_eq!(source["name"], "Cem");
             assert!(source.get("phones").is_none() && source.get("emails").is_none() && source.get("addresses").is_none(), "contact details are hidden from every Specter, Legacy included: {source}");
         }
+        let port = base.rsplit(':').next().unwrap().trim_end_matches('/').parse::<u16>().unwrap();
+        let bridge = node::start_bridge(&paths, port, &format!("bs-{profile}-as-test"), &expert).await.expect("a bridge starts with a Specter's credentials");
+        let args = json!({ "index": text, "query_dsl": { "query": { "match_all": {} }, "size": 50 } });
+        let params: rmcp::model::CallToolRequestParams = serde_json::from_value(json!({ "name": "SearchIndexTool", "arguments": args })).unwrap();
+        let found = bridge.call(params).await.expect("the bridge searches as the Specter");
+        let text_out = serde_json::to_string(&found.content).unwrap();
+        assert!(text_out.contains("adım") && text_out.contains("ikisi"), "the Specter's bridge sees what the role opens: {text_out}");
+        assert!(!text_out.contains("sağlık") && !text_out.contains("etiketsiz") && !text_out.contains("gizli"), "and nothing else: {text_out}");
+        drop(bridge);
+
         scopes::revoke(&admin, profile).await.unwrap();
         for kind in ["internalusers", "rolesmapping", "roles"] {
             let left: Vec<String> = admin.security_names(kind).await.unwrap().into_iter().filter(|n| n.starts_with(&format!("bs-{profile}"))).collect();
