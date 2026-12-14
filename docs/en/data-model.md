@@ -55,6 +55,8 @@ com.blackshard.desktop/
 | `kdf`, `kdf_salt`, `key_nonce`, `wrapped_key` | The user's data key, wrapped with a key derived from their password. See [Security](security.md#users-and-passwords). |
 | `password_change_required` | Set for users created before passwords were introduced. |
 | `failed_attempts`, `locked_until` | Sign-in throttling after repeated wrong passwords. |
+| `ancestors` | JSON array of the ids the profile descends from, its direct parent first. Empty for a profile created on this computer. Not shown in the interface. |
+| `identity_public`, `identity_nonce`, `identity_secret` | The profile's Ed25519 identity key pair: the public key, and the secret key encrypted with the data key. See [Security](security.md#users-and-passwords). |
 
 ## The user's database (`blackshard.db`)
 

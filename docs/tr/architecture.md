@@ -86,6 +86,7 @@ src-tauri/src/
 ├── state.rs            AppState: kullanıcılar, açık profiller, ekrandaki profil, motorlar ve arka plan işçileri
 ├── commands/           Özelliğe göre gruplanmış Tauri komutları ve ortak yardımcılar
 ├── profiles.rs         Kullanıcı kaydı (profiles.db)
+├── identity.rs         Her profilin Ed25519 kimlik anahtar çifti
 ├── vault.rs            Şifreden türetilen anahtarlar ve şifreli gizli bilgiler
 ├── user_data.rs        Giriş yapmış kullanıcının klasörleri ve veritabanı bağlantısı (kullanıcı başına bir tane; tutan iş parçacığı yeniden alabilir)
 ├── db.rs               Kullanıcı veritabanının şeması ve sorguları

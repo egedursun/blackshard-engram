@@ -71,8 +71,7 @@ pub fn validate_password(password: &str) -> AppResult<()> {
 }
 
 pub fn seal_new(profile_id: &str, password: &str) -> AppResult<Sealed> {
-    let data_key = Zeroizing::new(random::<32>());
-    seal(profile_id, password, &data_key)
+    Vault::generate(profile_id).reseal(password)
 }
 
 fn seal(profile_id: &str, password: &str, data_key: &[u8; 32]) -> AppResult<Sealed> {
@@ -105,17 +104,22 @@ pub fn open(profile_id: &str, password: &str, kdf: &str, sealed: &Sealed) -> App
 }
 
 impl Vault {
+    pub fn generate(profile_id: &str) -> Self {
+        Vault { profile_id: profile_id.to_string(), key: std::sync::Arc::new(Zeroizing::new(random::<32>())) }
+    }
+
     #[cfg(test)]
     pub fn for_tests(profile_id: &str) -> Self {
-        Vault { profile_id: profile_id.to_string(), key: std::sync::Arc::new(Zeroizing::new(random::<32>())) }
+        Self::generate(profile_id)
+    }
+
+    #[cfg(test)]
+    pub fn shares_key_with(&self, other: &Vault) -> bool {
+        self.key.as_ref() == other.key.as_ref()
     }
 
     pub fn reseal(&self, password: &str) -> AppResult<Sealed> {
         seal(&self.profile_id, password, &self.key)
-    }
-
-    pub fn rebind(&self, profile_id: &str) -> Vault {
-        Vault { profile_id: profile_id.to_string(), key: std::sync::Arc::clone(&self.key) }
     }
 
     pub fn move_secrets(&self, conn: &Connection, to: &Vault) -> AppResult<()> {

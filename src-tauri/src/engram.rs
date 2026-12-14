@@ -19,7 +19,7 @@ use crate::user_data::UserData;
 
 pub const EXTENSION: &str = "blackshard";
 const MAGIC: &[u8; 8] = b"BSENGRAM";
-const FORMAT: u16 = 2;
+const FORMAT: u16 = 3;
 const CHUNK: usize = 1 << 20;
 const TAG: usize = 16;
 const HEADER_LEN: usize = 8 + 2 + 12 + 16 + 19;
@@ -91,14 +91,8 @@ struct Manifest {
     language: Option<String>,
     #[serde(default)]
     gender: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Conflict {
-    pub profile_id: String,
-    pub name: String,
-    pub can_replace: bool,
+    #[serde(default)]
+    ancestors: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -110,7 +104,6 @@ pub struct Preview {
     pub app_version: String,
     pub stats: Stats,
     pub file_bytes: u64,
-    pub conflict: Option<Conflict>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -631,17 +624,26 @@ fn place_made(database: &Path, made_root: &Path) -> AppResult<()> {
     Ok(())
 }
 
-pub fn export(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Progress)) -> AppResult<()> {
+pub fn validate_file_password(password: &str) -> AppResult<()> {
+    crate::vault::validate_password(password)?;
+    if password == crate::vault::LEGACY_PASSWORD {
+        return Err(AppError::Validation(crate::t!("core.state.public_temp_password")));
+    }
+    Ok(())
+}
+
+pub fn export(state: &AppState, path: &Path, password: &str, file_password: &str, report: &dyn Fn(Progress)) -> AppResult<()> {
+    validate_file_password(file_password)?;
     let _busy = Busy::take()?;
     let data = state.active_data()?;
     let profile_id = data.profile_id.clone();
-    state.unlock(&profile_id, password, now_ms())?;
-    let (profile, creds) = {
+    let vault = state.unlock(&profile_id, password, now_ms())?;
+    let (profile, ancestors) = {
         let conn = state.registry_conn()?;
         let profile = profiles::get(&conn, &profile_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))?;
-        let creds = profiles::credentials(&conn, &profile_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.engram.key_missing")))?;
-        (profile, creds)
+        (profile, profiles::ancestors(&conn, &profile_id)?)
     };
+    let sealed = vault.reseal(file_password)?;
     report(Progress { op: "export", phase: "prepare", done: 0, total: 0 });
     let root = state.users_root.join(&profile_id);
     let work = temp_dir(&state.users_root, "export")?;
@@ -674,10 +676,11 @@ pub fn export(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Pro
             name: profile.display_name.clone(),
             birth_date: profile.birth_date.clone(),
             created_at: profile.created_at,
-            credentials: SealedHex { kdf: creds.kdf.clone(), salt: hex::encode(&creds.sealed.salt), nonce: hex::encode(&creds.sealed.nonce), wrapped: hex::encode(&creds.sealed.wrapped) },
+            credentials: SealedHex { kdf: crate::vault::KDF.to_string(), salt: hex::encode(&sealed.salt), nonce: hex::encode(&sealed.nonce), wrapped: hex::encode(&sealed.wrapped) },
             stats: stats.clone(),
             language: Some(profile.language.clone()),
             gender: Some(profile.gender.code().to_string()),
+            ancestors: ancestors.clone(),
         };
         if let Some(free) = path.parent().and_then(crate::fetch::free_space) {
             if free < stats.bytes + (64 << 20) {
@@ -687,7 +690,7 @@ pub fn export(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Pro
         let partial = path.with_extension(format!("{EXTENSION}.partial"));
         let written = (|| -> AppResult<()> {
             let file = BufWriter::with_capacity(1 << 20, File::create(&partial)?);
-            let sealer = Sealer::create(file, password)?;
+            let sealer = Sealer::create(file, file_password)?;
             let mut zip = zstd::stream::write::Encoder::new(sealer, 3).map_err(map_io)?;
             let total = stats.bytes;
             let tick = |done: u64, total: u64| report(Progress { op: "export", phase: "write", done, total });
@@ -757,7 +760,7 @@ fn read_manifest<R: Read>(entries: &mut tar::Entries<'_, R>) -> AppResult<Manife
     if manifest.format > FORMAT || manifest.db_version > crate::db::latest_version() {
         return Err(AppError::Validation(crate::t!("core.engram.too_new")));
     }
-    if !profiles::is_valid_id(&manifest.profile_id) {
+    if !profiles::is_valid_id(&manifest.profile_id) || !manifest.ancestors.iter().all(|id| profiles::is_valid_id(id)) {
         return Err(AppError::Validation(crate::t!("core.engram.corrupt")));
     }
     manifest.name = profiles::normalize_name(&manifest.name).map_err(|_| AppError::Validation(crate::t!("core.engram.corrupt")))?;
@@ -786,23 +789,12 @@ fn open_archive(path: &Path, password: &str) -> AppResult<Archive> {
     Ok(tar::Archive::new(decoder))
 }
 
-fn conflict_of(state: &AppState, m: &Manifest, password: &str) -> AppResult<Option<Conflict>> {
-    let conn = state.registry_conn()?;
-    let Some(local) = profiles::get(&conn, &m.profile_id)? else { return Ok(None) };
-    let can_replace = match profiles::credentials(&conn, &m.profile_id)? {
-        Some(c) => crate::vault::open(&m.profile_id, password, &c.kdf, &c.sealed)?.is_some(),
-        None => false,
-    };
-    Ok(Some(Conflict { profile_id: local.id, name: local.display_name, can_replace }))
-}
-
-pub fn inspect(state: &AppState, path: &Path, password: &str) -> AppResult<Preview> {
+pub fn inspect(path: &Path, password: &str) -> AppResult<Preview> {
     let file_bytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     let mut archive = open_archive(path, password)?;
     let mut entries = archive.entries().map_err(map_io)?;
     let manifest = read_manifest(&mut entries)?;
-    let conflict = conflict_of(state, &manifest, password)?;
-    Ok(Preview { name: manifest.name, birth_date: manifest.birth_date, exported_at: manifest.exported_at, app_version: manifest.app_version, stats: manifest.stats, file_bytes, conflict })
+    Ok(Preview { name: manifest.name, birth_date: manifest.birth_date, exported_at: manifest.exported_at, app_version: manifest.app_version, stats: manifest.stats, file_bytes })
 }
 
 fn safe_rel(path: &Path) -> Option<PathBuf> {
@@ -850,20 +842,14 @@ fn verify_database(path: &Path) -> AppResult<()> {
     Ok(())
 }
 
-pub fn import(state: &AppState, path: &Path, password: &str, mode: &str, report: &dyn Fn(Progress)) -> AppResult<Profile> {
+pub fn import(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Progress)) -> AppResult<Profile> {
     let _busy = Busy::take()?;
     report(Progress { op: "import", phase: "prepare", done: 0, total: 0 });
     let mut archive = open_archive(path, password)?;
     let mut entries = archive.entries().map_err(map_io)?;
     let manifest = read_manifest(&mut entries)?;
-    let conflict = conflict_of(state, &manifest, password)?;
-    let replace = match (&conflict, mode) {
-        (None, _) => false,
-        (Some(c), "replace") if c.can_replace => true,
-        (Some(_), "replace") => return Err(AppError::Validation(crate::t!("core.engram.replace_password_mismatch"))),
-        (Some(_), "copy") => false,
-        (Some(_), _) => return Err(AppError::Validation(crate::t!("core.engram.conflict_choose"))),
-    };
+    let source = crate::vault::open(&manifest.profile_id, password, &manifest.credentials.kdf, &sealed_of(&manifest)?)?
+        .ok_or_else(|| AppError::Validation(crate::t!("core.engram.wrong_password")))?;
     if let Some(free) = crate::fetch::free_space(&state.users_root) {
         if free < manifest.stats.bytes.saturating_add(IMPORT_HEADROOM) {
             return Err(AppError::Validation(crate::t!("core.engram.import_no_space")));
@@ -933,27 +919,15 @@ pub fn import(state: &AppState, path: &Path, password: &str, mode: &str, report:
             place_made(&database, &made_root)?;
         }
         report(Progress { op: "import", phase: "finish", done: manifest.stats.bytes, total: manifest.stats.bytes });
-        let sealed = sealed_of(&manifest)?;
-        let vault = crate::vault::open(&manifest.profile_id, password, &manifest.credentials.kdf, &sealed)?
-            .ok_or_else(|| AppError::Validation(crate::t!("core.engram.wrong_password")))?;
-        let keep_id = conflict.is_none() || replace;
-        let id = if keep_id { manifest.profile_id.clone() } else { hex::encode(random::<16>()) };
-        let (kdf, sealed) = if keep_id {
-            (manifest.credentials.kdf.clone(), sealed)
-        } else {
-            let moved = vault.rebind(&id);
-            {
-                let conn = Connection::open(&database)?;
-                vault.move_secrets(&conn, &moved)?;
-            }
-            (crate::vault::KDF.to_string(), moved.reseal(password)?)
-        };
-        if replace {
-            if state.active_profile_id()?.as_deref() == Some(id.as_str()) {
-                state.sign_out()?;
-            }
-            state.delete_profile(&id, password, now_ms())?;
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let vault = crate::vault::Vault::generate(&id);
+        {
+            let conn = Connection::open(&database)?;
+            source.move_secrets(&conn, &vault)?;
         }
+        let sealed = vault.reseal(password)?;
+        let identity = crate::identity::create(&vault)?;
+        let ancestors: Vec<String> = std::iter::once(manifest.profile_id.clone()).chain(manifest.ancestors.iter().cloned()).collect();
         let name = {
             let conn = state.registry_conn()?;
             unique_name(&conn, &manifest.name)?
@@ -972,10 +946,12 @@ pub fn import(state: &AppState, path: &Path, password: &str, mode: &str, report:
                     display_name: &name,
                     birth_date: manifest.birth_date.as_deref(),
                     created_at: manifest.created_at,
-                    kdf: &kdf,
+                    kdf: crate::vault::KDF,
                     sealed: &sealed,
                     language: manifest.language.as_deref().map(crate::i18n::parse_or_default).unwrap_or_else(crate::i18n::current),
                     gender: manifest.gender.as_deref().and_then(crate::profiles::Gender::parse).unwrap_or_default(),
+                    ancestors: &ancestors,
+                    identity: &identity,
                 },
             )
         };
@@ -1099,18 +1075,20 @@ mod tests {
             perception_fixture(&data);
         }
         let file = dir.join("elif.blackshard");
-        assert!(export(&state, &file, "yanlış-şifre-9", &|_| {}).is_err());
-        export(&state, &file, password, &|_| {}).unwrap();
-        let preview = inspect(&state, &file, password).unwrap();
+        let file_password = "dosya-şifresi-7";
+        assert!(export(&state, &file, "yanlış-şifre-9", file_password, &|_| {}).is_err());
+        assert!(export(&state, &file, password, "kısa", &|_| {}).is_err(), "a weak file password is refused");
+        export(&state, &file, password, file_password, &|_| {}).unwrap();
+        let preview = inspect(&file, file_password).unwrap();
         assert_eq!((preview.stats.answers, preview.stats.photos), (1, 1));
-        assert!(preview.conflict.as_ref().map(|c| c.can_replace).unwrap_or(false));
-        assert!(inspect(&state, &file, "yanlış-şifre-9").is_err());
-        assert!(import(&state, &file, password, "", &|_| {}).is_err());
-        let copy = import(&state, &file, password, "copy", &|_| {}).unwrap();
+        assert!(inspect(&file, password).is_err(), "the account password does not open the file");
+        assert!(import(&state, &file, password, &|_| {}).is_err());
+        let copy = import(&state, &file, file_password, &|_| {}).unwrap();
         assert_ne!(copy.id, profile.id);
         assert_eq!(copy.display_name, "Elif Aksoy (2)");
         assert_eq!(copy.gender, crate::profiles::Gender::Female, "the gender travels with the engram");
-        state.sign_in(&copy.id, password, 4).unwrap();
+        assert!(state.sign_in(&copy.id, password, 4).is_err(), "the new profile opens with the file password");
+        state.sign_in(&copy.id, file_password, 4).unwrap();
         let data = state.active_data().unwrap();
         assert_eq!(crate::profile_photo::get(&data).unwrap().map(|m| (m.width, m.crop.width)), Some((800, 0.75)), "the profile photo travels with the engram");
         assert_eq!(fs::read(crate::profile_photo::path(&data)).unwrap(), b"jpeg-bytes");
@@ -1125,6 +1103,53 @@ mod tests {
         assert_eq!(fs::read(crate::agent::songs::file_path(&data, &song)).unwrap(), b"mp3-bytes");
         drop(conn);
         perception_arrived(&data);
+        drop(data);
+        state.sign_out().unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn every_birth_gets_a_new_id_data_key_identity_and_lineage() {
+        let _serial = crate::state::lock(&SERIAL);
+        let dir = std::env::temp_dir().join(format!("bs-engram-birth-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let state = AppState::open(dir.join("app")).unwrap();
+        let password = "engram-şifre-3";
+        let file_password = "aile-şifresi-8";
+        let first = state.create_profile("Deniz Aksu", "1988-11-17", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, 1).unwrap();
+        state.sign_in(&first.id, password, 2).unwrap();
+        let data = state.active_data().unwrap();
+        data.vault.put(&data.conn().unwrap(), "openrouter", "sk-gizli").unwrap();
+        drop(data);
+        export(&state, &dir.join("1.blackshard"), password, file_password, &|_| {}).unwrap();
+        let second = import(&state, &dir.join("1.blackshard"), file_password, &|_| {}).unwrap();
+        state.sign_in(&second.id, file_password, 3).unwrap();
+        export(&state, &dir.join("2.blackshard"), file_password, file_password, &|_| {}).unwrap();
+        let third = import(&state, &dir.join("2.blackshard"), file_password, &|_| {}).unwrap();
+        state.sign_out().unwrap();
+        let conn = state.registry_conn().unwrap();
+        assert_eq!(profiles::ancestors(&conn, &first.id).unwrap(), Vec::<String>::new());
+        assert_eq!(profiles::ancestors(&conn, &second.id).unwrap(), std::slice::from_ref(&first.id));
+        assert_eq!(profiles::ancestors(&conn, &third.id).unwrap(), [second.id.clone(), first.id.clone()], "the chain runs from the parent to the oldest ancestor");
+        let vault = |id: &str, password: &str| {
+            let creds = profiles::credentials(&conn, id).unwrap().unwrap();
+            crate::vault::open(id, password, &creds.kdf, &creds.sealed).unwrap().unwrap()
+        };
+        let vaults = [(first.id.clone(), vault(&first.id, password)), (second.id.clone(), vault(&second.id, file_password)), (third.id.clone(), vault(&third.id, file_password))];
+        assert!(!vaults[0].1.shares_key_with(&vaults[1].1) && !vaults[1].1.shares_key_with(&vaults[2].1) && !vaults[0].1.shares_key_with(&vaults[2].1), "a copy never carries its ancestor's data key");
+        let mut publics = Vec::new();
+        for (id, vault) in &vaults {
+            let (public, nonce, secret): (Vec<u8>, Vec<u8>, Vec<u8>) = conn.query_row("SELECT identity_public, identity_nonce, identity_secret FROM profiles WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+            let seed: [u8; 32] = vault.decrypt(crate::identity::SECRET, &nonce, &secret).unwrap().as_slice().try_into().unwrap();
+            assert_eq!(collective_protocol::SigningKey::from_bytes(&seed).verifying_key().to_bytes().to_vec(), public, "the stored secret key belongs to the stored public key");
+            publics.push(public);
+        }
+        publics.dedup();
+        assert_eq!(publics.len(), 3, "every birth gets its own key pair");
+        drop(conn);
+        state.sign_in(&third.id, file_password, 4).unwrap();
+        let data = state.active_data().unwrap();
+        assert_eq!(data.vault.get(&data.conn().unwrap(), "openrouter").unwrap().unwrap().as_str(), "sk-gizli", "secrets move to the new data key");
         drop(data);
         state.sign_out().unwrap();
         let _ = fs::remove_dir_all(&dir);
@@ -1156,10 +1181,10 @@ mod tests {
             }
         }
         let file = dir.join("elif.blackshard");
-        export(&state, &file, password, &|_| {}).unwrap();
+        export(&state, &file, password, password, &|_| {}).unwrap();
         fs::remove_file(&note).unwrap();
         fs::remove_dir_all(&site).unwrap();
-        let copy = import(&state, &file, password, "copy", &|_| {}).unwrap();
+        let copy = import(&state, &file, password, &|_| {}).unwrap();
         state.sign_in(&copy.id, password, 3).unwrap();
         let data = state.active_data().unwrap();
         let conn = data.conn().unwrap();
@@ -1196,6 +1221,7 @@ mod tests {
             stats: Stats { answers: 0, memories: 0, writings: 0, experiences: 0, photos: 0, chats: 0, people: 0, anecdotes: 0, videos: 0, audios: 0, voice: false, face: false, body: false, dna: 0, bytes: 8, files: 1 },
             language: None,
             gender: None,
+            ancestors: Vec::new(),
         };
         let file = dir.join("evil.blackshard");
         {
@@ -1218,7 +1244,7 @@ mod tests {
             }
             zip.finish().unwrap().finish().unwrap();
         }
-        assert!(import(&state, &file, password, "", &|_| {}).is_err());
+        assert!(import(&state, &file, password, &|_| {}).is_err());
         assert!(!dir.join("app").join("evil.txt").exists() && !dir.join("evil.txt").exists());
         assert!(state.list_profiles().unwrap().is_empty());
         let _ = fs::remove_dir_all(&dir);

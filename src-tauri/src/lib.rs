@@ -7,6 +7,7 @@ mod media;
 mod external;
 mod vcard;
 mod error;
+mod identity;
 mod photo;
 mod profile_photo;
 mod model;

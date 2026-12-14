@@ -74,32 +74,32 @@ pub async fn engram_pick_open(app: AppHandle) -> AppResult<Option<String>> {
 }
 
 #[tauri::command]
-pub async fn engram_export(app: AppHandle, state: State<'_, AppState>, path: String, password: String) -> AppResult<()> {
-    let password = Zeroizing::new(password);
+pub async fn engram_export(app: AppHandle, state: State<'_, AppState>, path: String, password: String, file_password: String) -> AppResult<()> {
+    let (password, file_password) = (Zeroizing::new(password), Zeroizing::new(file_password));
     let target = export_target(&path)?;
     let state = state.inner().clone();
-    blocking(move || engram::export(&state, &target, &password, &emitter(app))).await
+    blocking(move || engram::export(&state, &target, &password, &file_password, &emitter(app))).await
 }
 
 #[tauri::command]
-pub async fn engram_inspect(state: State<'_, AppState>, path: String, password: String) -> AppResult<Preview> {
+pub async fn engram_inspect(path: String, password: String) -> AppResult<Preview> {
+    let password = Zeroizing::new(password);
+    let source = engram_file(&path)?;
+    blocking(move || engram::inspect(&source, &password)).await
+}
+
+#[tauri::command]
+pub async fn engram_import(app: AppHandle, state: State<'_, AppState>, path: String, password: String) -> AppResult<Profile> {
     let password = Zeroizing::new(password);
     let source = engram_file(&path)?;
     let state = state.inner().clone();
-    blocking(move || engram::inspect(&state, &source, &password)).await
+    blocking(move || engram::import(&state, &source, &password, &emitter(app))).await
 }
 
 #[tauri::command]
-pub async fn engram_import(app: AppHandle, state: State<'_, AppState>, path: String, password: String, mode: String) -> AppResult<Profile> {
-    let password = Zeroizing::new(password);
-    let source = engram_file(&path)?;
-    let state = state.inner().clone();
-    blocking(move || engram::import(&state, &source, &password, &mode, &emitter(app))).await
-}
-
-#[tauri::command]
-pub async fn engram_verify(state: State<'_, AppState>, password: String) -> AppResult<()> {
-    let password = Zeroizing::new(password);
+pub async fn engram_verify(state: State<'_, AppState>, password: String, file_password: String) -> AppResult<()> {
+    let (password, file_password) = (Zeroizing::new(password), Zeroizing::new(file_password));
+    engram::validate_file_password(&file_password)?;
     let state = state.inner().clone();
     blocking(move || {
         let id = state.active_profile_id()?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;

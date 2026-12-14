@@ -197,11 +197,13 @@ impl Inner {
             return Err(AppError::Validation(crate::t!("core.state.public_temp_password")));
         }
         let id = uuid::Uuid::new_v4().simple().to_string();
-        let sealed = crate::vault::seal_new(&id, password)?;
+        let vault = crate::vault::Vault::generate(&id);
+        let sealed = vault.reseal(password)?;
+        let identity = crate::identity::create(&vault)?;
         let conn = self.registry_conn()?;
         profiles::insert(
             &conn,
-            &profiles::NewProfile { id: &id, display_name: &name, birth_date: Some(birth_date), created_at: now_ms, kdf: crate::vault::KDF, sealed: &sealed, language, gender },
+            &profiles::NewProfile { id: &id, display_name: &name, birth_date: Some(birth_date), created_at: now_ms, kdf: crate::vault::KDF, sealed: &sealed, language, gender, ancestors: &[], identity: &identity },
         )
     }
 
@@ -219,6 +221,9 @@ impl Inner {
             Some(vault) => {
                 let conn = self.registry_conn()?;
                 profiles::clear_failures(&conn, profile_id)?;
+                if !profiles::has_identity(&conn, profile_id)? {
+                    profiles::store_identity(&conn, profile_id, &crate::identity::create(&vault)?)?;
+                }
                 if creds.kdf != crate::vault::KDF {
                     if let (Ok(sealed), Ok(Some(profile))) = (vault.reseal(password), profiles::get(&conn, profile_id)) {
                         profiles::store_credentials(&conn, profile_id, &sealed, profile.password_change_required)?;
@@ -574,6 +579,25 @@ impl AppState {
 mod tests {
     use super::*;
     use crate::db;
+
+    #[test]
+    fn a_profile_without_an_identity_gets_one_the_next_time_it_is_unlocked() {
+        let dir = std::env::temp_dir().join(format!("blackshard-identity-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let state = AppState::open(dir.clone()).unwrap();
+        let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let public = || state.registry_conn().unwrap().query_row("SELECT identity_public FROM profiles WHERE id = ?1", [&ali.id], |r| r.get::<_, Option<Vec<u8>>>(0)).unwrap();
+        let born = public().expect("a new profile is born with its key pair");
+        state.registry_conn().unwrap().execute("UPDATE profiles SET identity_public = NULL, identity_nonce = NULL, identity_secret = NULL WHERE id = ?1", [&ali.id]).unwrap();
+        assert!(state.unlock(&ali.id, "yanlis-sifre-9", 2).is_err());
+        assert!(public().is_none(), "a wrong password creates nothing");
+        state.unlock(&ali.id, "gizli-sifre-1", 3).unwrap();
+        let later = public().expect("the key pair is created at unlock");
+        assert_ne!(later, born);
+        state.unlock(&ali.id, "gizli-sifre-1", 4).unwrap();
+        assert_eq!(public(), Some(later), "an existing key pair is never replaced");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn users_are_isolated_and_deletion_removes_data() {

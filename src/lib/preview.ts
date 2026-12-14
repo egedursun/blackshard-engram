@@ -1120,7 +1120,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "engram_pick_open":
       return "/Users/elif/Desktop/Elif Aksoy – 04.12.2026.blackshard";
     case "engram_inspect":
-      return { name: "Elif Aksoy", birthDate: "1990-05-14", exportedAt: Date.now() - 86_400_000, appVersion: APP_VERSION, stats: { answers: 467, memories: 40, writings: 11, experiences: 4, photos: 12, chats: 2, voice: true, face: false, bytes: 1_283_000_000, files: 1240 }, fileBytes: 1_090_000_000, conflict: { profileId: "x", name: "Elif Aksoy", canReplace: true } };
+      return { name: "Elif Aksoy", birthDate: "1990-05-14", exportedAt: Date.now() - 86_400_000, appVersion: APP_VERSION, stats: { answers: 467, memories: 40, writings: 11, experiences: 4, photos: 12, chats: 2, voice: true, face: false, bytes: 1_283_000_000, files: 1240 }, fileBytes: 1_090_000_000 };
     case "engram_export":
     case "engram_import":
     case "engram_cancel":

@@ -25,6 +25,7 @@ BlackShard holds some of the most personal data a person can have: their voice, 
 - A random 32-byte **data key** is generated per user and stored wrapped: `Argon2id(password, salt; 64 MiB, 3 passes, 1 lane)` derives a key-encryption key, and XChaCha20-Poly1305 encrypts the data key with the user id as associated data. The wrapped key lives in `profiles.db`.
 - After five wrong passwords, sign-in is locked for 30 seconds, and the lock doubles with every further failure up to 15 minutes.
 - Changing the password re-wraps the data key; no data needs to be re-encrypted.
+- Each profile has an Ed25519 **identity key pair**, created when the profile is born (or, for profiles from before, at their next unlock). The public key and the secret key, encrypted with the data key, live in `profiles.db`; neither is written to an engram.
 - Deleting a user requires their password and removes their folder, their database and their remembered settings.
 
 **Limits.** The user's database, recordings and photos, the profile photo included, are not encrypted at rest; they rely on the operating system's account and disk encryption (FileVault, BitLocker, LUKS). The password protects secrets, engrams and access through the app.
@@ -35,7 +36,7 @@ API keys, MCP environment values and headers are stored in the `secrets` table, 
 
 ## Engrams
 
-Engrams are encrypted with the user's password (Argon2id with 256 MiB memory cost) and authenticated chunk by chunk with XChaCha20-Poly1305, with the header bound to every chunk. Import refuses tampered, truncated or reordered files, caps the key-derivation cost, validates every archive entry and checks the database before using it. Details are in [Engram format](engram-format.md).
+Engrams are encrypted with a file password the person chooses while exporting, after confirming their account password (Argon2id with 256 MiB memory cost) and authenticated chunk by chunk with XChaCha20-Poly1305, with the header bound to every chunk. Import refuses tampered, truncated or reordered files, caps the key-derivation cost, validates every archive entry and checks the database before using it. An imported engram always becomes a new profile with a new id, a new data key and a new identity key pair, so someone who knows only the file password cannot reach the source profile. Details are in [Engram format](engram-format.md).
 
 ## The IPC surface
 

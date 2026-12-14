@@ -25,6 +25,7 @@ BlackShard, bir insanın sahip olabileceği en kişisel verileri tutar: sesini, 
 - Her kullanıcı için rastgele 32 baytlık bir **veri anahtarı** üretilir ve sarılmış olarak saklanır: `Argon2id(şifre, tuz; 64 MiB, 3 geçiş, 1 şerit)` bir anahtar şifreleme anahtarı türetir, XChaCha20-Poly1305 de veri anahtarını, kullanıcı kimliğini ilişkili veri olarak kullanarak şifreler. Sarılmış anahtar `profiles.db` dosyasındadır.
 - Beş yanlış şifreden sonra giriş 30 saniye kilitlenir; sonraki her hatada süre iki katına çıkar, en fazla 15 dakikaya kadar.
 - Şifre değiştirmek yalnızca veri anahtarını yeniden sarar; hiçbir verinin yeniden şifrelenmesi gerekmez.
+- Her profilin bir Ed25519 **kimlik anahtar çifti** vardır; profil doğarken (daha önceki profiller için bir sonraki kilit açılışında) üretilir. Açık anahtar ve veri anahtarıyla şifrelenmiş gizli anahtar `profiles.db` içinde durur; ikisi de engrama yazılmaz.
 - Bir kullanıcıyı silmek o kullanıcının şifresini gerektirir ve klasörünü, veritabanını ve hatırlanan ayarlarını kaldırır.
 
 **Sınırlar.** Kullanıcının veritabanı, kayıtları ve profil fotoğrafı dahil fotoğrafları diskte şifrelenmez; işletim sistemi hesabına ve disk şifrelemesine (FileVault, BitLocker, LUKS) dayanır. Şifre; gizli bilgileri, engramları ve uygulama üzerinden erişimi korur.
@@ -35,7 +36,7 @@ API anahtarları, MCP ortam değişkenleri ve başlıkları `secrets` tablosunda
 
 ## Engramlar
 
-Engramlar kullanıcının şifresiyle (256 MiB bellek maliyetli Argon2id) şifrelenir ve XChaCha20-Poly1305 ile parça parça doğrulanır; başlık her parçaya bağlıdır. İçe aktarma kurcalanmış, kesilmiş ya da sırası değiştirilmiş dosyaları reddeder, anahtar türetme maliyetini sınırlar, her arşiv girdisini doğrular ve veritabanını kullanmadan önce denetler. Ayrıntılar [Engram formatı](engram-format.md) belgesindedir.
+Engramlar, kişinin hesap şifresini doğruladıktan sonra dışa aktarırken seçtiği bir dosya şifresiyle (256 MiB bellek maliyetli Argon2id) şifrelenir ve XChaCha20-Poly1305 ile parça parça doğrulanır; başlık her parçaya bağlıdır. İçe aktarma kurcalanmış, kesilmiş ya da sırası değiştirilmiş dosyaları reddeder, anahtar türetme maliyetini sınırlar, her arşiv girdisini doğrular ve veritabanını kullanmadan önce denetler. İçe aktarılan bir engram her zaman yeni bir kimlik, yeni bir veri anahtarı ve yeni bir kimlik anahtar çiftiyle yeni bir profil olur; bu yüzden yalnızca dosya şifresini bilen biri kaynak profile ulaşamaz. Ayrıntılar [Engram formatı](engram-format.md) belgesindedir.
 
 ## IPC yüzeyi
 

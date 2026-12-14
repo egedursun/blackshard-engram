@@ -50,7 +50,6 @@ export interface EngramPreview {
   appVersion: string;
   stats: EngramStats;
   fileBytes: number;
-  conflict: { profileId: string; name: string; canReplace: boolean } | null;
 }
 
 export interface EngramProgress {
@@ -76,12 +75,12 @@ export const engramApi = {
   onBrainChanged: (handler: () => void) => subscribe<null>("brain://changed", () => handler()),
   onExternalChange: (handler: () => void) => subscribe<null>("data://external", () => handler()),
   engramEstimate: () => call<EngramEstimate>("engram_estimate"),
-  engramVerify: (password: string) => call<void>("engram_verify", { password }),
+  engramVerify: (password: string, filePassword: string) => call<void>("engram_verify", { password, filePassword }),
   engramPickSave: (suggested: string) => call<string | null>("engram_pick_save", { suggested }),
   engramPickOpen: () => call<string | null>("engram_pick_open"),
-  engramExport: (path: string, password: string) => call<void>("engram_export", { path, password }),
+  engramExport: (path: string, password: string, filePassword: string) => call<void>("engram_export", { path, password, filePassword }),
   engramInspect: (path: string, password: string) => call<EngramPreview>("engram_inspect", { path, password }),
-  engramImport: (path: string, password: string, mode: "new" | "copy" | "replace") => call<Profile>("engram_import", { path, password, mode }),
+  engramImport: (path: string, password: string) => call<Profile>("engram_import", { path, password }),
   engramCancel: () => call<void>("engram_cancel"),
   engramReveal: (path: string) => call<void>("engram_reveal", { path }),
   onEngramProgress: (handler: (p: EngramProgress) => void) => subscribe<EngramProgress>("engram://progress", handler),

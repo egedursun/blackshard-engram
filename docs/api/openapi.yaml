@@ -8243,9 +8243,12 @@ paths:
                   type: string
                 password:
                   type: string
+                filePassword:
+                  type: string
               required:
                 - path
                 - password
+                - filePassword
       responses:
         "200":
           description: Done. The command returns no value (null).
@@ -8273,16 +8276,9 @@ paths:
                   type: string
                 password:
                   type: string
-                mode:
-                  type: string
-                  enum:
-                    - replace
-                    - new
-                    - copy
               required:
                 - path
                 - password
-                - mode
       responses:
         "200":
           description: Success.
@@ -8428,8 +8424,11 @@ paths:
               properties:
                 password:
                   type: string
+                filePassword:
+                  type: string
               required:
                 - password
+                - filePassword
       responses:
         "200":
           description: Done. The command returns no value (null).
@@ -11391,21 +11390,6 @@ components:
           $ref: "#/components/schemas/EngramStats"
         fileBytes:
           type: number
-        conflict:
-          type:
-            - object
-            - "null"
-          properties:
-            profileId:
-              type: string
-            name:
-              type: string
-            canReplace:
-              type: boolean
-          required:
-            - profileId
-            - name
-            - canReplace
       required:
         - name
         - birthDate
@@ -11413,7 +11397,6 @@ components:
         - appVersion
         - stats
         - fileBytes
-        - conflict
     EngramProgress:
       type: object
       properties:

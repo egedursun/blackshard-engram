@@ -124,6 +124,17 @@ const MIGRATIONS: &[(i64, &str)] = &[(
     "
     ALTER TABLE profiles ADD COLUMN gender TEXT NOT NULL DEFAULT 'other' CHECK (gender IN ('male', 'female', 'other'));
     ",
+),
+(
+    7,
+    "
+    ALTER TABLE profiles ADD COLUMN ancestors TEXT NOT NULL DEFAULT '[]'
+        CHECK (json_valid(ancestors) AND json_type(ancestors) = 'array');
+    ALTER TABLE profiles ADD COLUMN identity_public BLOB
+        CHECK (identity_public IS NULL OR length(identity_public) = 32);
+    ALTER TABLE profiles ADD COLUMN identity_nonce BLOB;
+    ALTER TABLE profiles ADD COLUMN identity_secret BLOB;
+    ",
 )];
 
 pub fn open(path: &Path) -> AppResult<Connection> {
@@ -266,13 +277,16 @@ pub struct NewProfile<'a> {
     pub sealed: &'a crate::vault::Sealed,
     pub language: crate::i18n::Lang,
     pub gender: Gender,
+    pub ancestors: &'a [String],
+    pub identity: &'a crate::identity::Sealed,
 }
 
 pub fn insert(conn: &Connection, p: &NewProfile<'_>) -> AppResult<Profile> {
+    let ancestors = serde_json::to_string(p.ancestors).map_err(|e| AppError::Internal(e.to_string()))?;
     let result = conn.execute(
-        "INSERT INTO profiles (id, display_name, created_at, birth_date, kdf, kdf_salt, key_nonce, wrapped_key, language, gender)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-        params![p.id, p.display_name, p.created_at, p.birth_date, p.kdf, p.sealed.salt, p.sealed.nonce, p.sealed.wrapped, p.language.code(), p.gender.code()],
+        "INSERT INTO profiles (id, display_name, created_at, birth_date, kdf, kdf_salt, key_nonce, wrapped_key, language, gender, ancestors, identity_public, identity_nonce, identity_secret)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+        params![p.id, p.display_name, p.created_at, p.birth_date, p.kdf, p.sealed.salt, p.sealed.nonce, p.sealed.wrapped, p.language.code(), p.gender.code(), ancestors, p.identity.public, p.identity.nonce, p.identity.secret],
     );
     match result {
         Ok(_) => Ok(Profile {
@@ -292,6 +306,23 @@ pub fn insert(conn: &Connection, p: &NewProfile<'_>) -> AppResult<Profile> {
         }
         Err(e) => Err(AppError::Db(e)),
     }
+}
+
+pub fn ancestors(conn: &Connection, id: &str) -> AppResult<Vec<String>> {
+    let raw: String = conn.query_row("SELECT ancestors FROM profiles WHERE id = ?1", params![id], |r| r.get(0))?;
+    serde_json::from_str(&raw).map_err(|e| AppError::Internal(e.to_string()))
+}
+
+pub fn has_identity(conn: &Connection, id: &str) -> AppResult<bool> {
+    Ok(conn.query_row("SELECT identity_public IS NOT NULL FROM profiles WHERE id = ?1", params![id], |r| r.get(0)).optional()?.unwrap_or(false))
+}
+
+pub fn store_identity(conn: &Connection, id: &str, identity: &crate::identity::Sealed) -> AppResult<()> {
+    conn.execute(
+        "UPDATE profiles SET identity_public = ?2, identity_nonce = ?3, identity_secret = ?4 WHERE id = ?1 AND identity_public IS NULL",
+        params![id, identity.public, identity.nonce, identity.secret],
+    )?;
+    Ok(())
 }
 
 pub fn name_taken(conn: &Connection, display_name: &str) -> AppResult<bool> {

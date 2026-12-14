@@ -7,7 +7,7 @@ import { formatBytes, formatRelative } from "@/lib/format";
 import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { PasswordInput } from "@/components/ui/password-input";
+import { NewPasswordFields, PasswordInput, newPasswordValid } from "@/components/ui/password-input";
 import { Section } from "@/components/ui/section";
 
 import { EngramDialogHeader, EngramTransferProgress, FieldMessage, baseName } from "./engram-shared";
@@ -19,6 +19,8 @@ type ExportStep = { kind: "password" } | { kind: "running"; path: string } | { k
 export function EngramExportDialog({ open, profile, estimate, onClose }: { open: boolean; profile: Profile; estimate: EngramEstimate | null; onClose: (exported: boolean) => void }) {
   const [step, setStep] = useState<ExportStep>({ kind: "password" });
   const [password, setPassword] = useState("");
+  const [filePassword, setFilePassword] = useState("");
+  const [fileConfirm, setFileConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -31,6 +33,8 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
     if (open) {
       setStep({ kind: "password" });
       setPassword("");
+      setFilePassword("");
+      setFileConfirm("");
       setError(null);
       setChecking(false);
       setCancelling(false);
@@ -38,15 +42,22 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
   }, [open]);
 
   const running = step.kind === "running" || checking;
+  const ready = password.length > 0 && newPasswordValid(filePassword, fileConfirm);
+
+  function forget() {
+    setPassword("");
+    setFilePassword("");
+    setFileConfirm("");
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!password || running) return;
+    if (!ready || running) return;
     setChecking(true);
     setError(null);
     let path: string | null;
     try {
-      await api.engramVerify(password);
+      await api.engramVerify(password, filePassword);
     } catch (err) {
       setError(toBackendError(err).message);
       setPassword("");
@@ -67,8 +78,8 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
     setCancelling(false);
     setStep({ kind: "running", path });
     try {
-      await api.engramExport(path, password);
-      setPassword("");
+      await api.engramExport(path, password, filePassword);
+      forget();
       setStep({ kind: "done", path });
     } catch (err) {
       const message = toBackendError(err).message;
@@ -162,14 +173,29 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
                   autoComplete="current-password"
                   className="h-11"
                 />
-                <FieldMessage error={error} hint={t.engram.export.lockHint} />
+                <FieldMessage error={error} hint={t.engram.export.passwordHint} />
+              </div>
+              <div className="space-y-2">
+                <NewPasswordFields
+                  idPrefix="engram-file-password"
+                  label={t.engram.export.filePasswordLabel}
+                  value={filePassword}
+                  confirm={fileConfirm}
+                  onChange={(next) => {
+                    setFilePassword(next);
+                    if (error) setError(null);
+                  }}
+                  onConfirmChange={setFileConfirm}
+                  disabled={checking}
+                />
+                <p className="text-[12px] leading-5 text-muted-foreground">{t.engram.export.lockHint}</p>
               </div>
               <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-4">
                 <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground tabular-nums">
                   <ShieldCheck className="size-3.5 shrink-0 text-success" aria-hidden="true" />
                   {estimate ? t.engram.export.estimate(formatBytes(estimate.bytes)) : t.engram.measuring}
                 </p>
-                <Button type="submit" disabled={!password || checking} className="shrink-0">
+                <Button type="submit" disabled={!ready || checking} className="shrink-0">
                   {checking ? <Loader2 className="animate-spin" /> : <LockKeyhole />} {t.engram.export.submit}
                 </Button>
               </div>

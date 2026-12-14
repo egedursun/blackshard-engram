@@ -86,6 +86,7 @@ src-tauri/src/
 ├── state.rs            AppState: users, open profiles, the profile on screen, engines and background workers
 ├── commands/           Tauri commands grouped by feature, plus shared helpers
 ├── profiles.rs         The users registry (profiles.db)
+├── identity.rs         Each profile's Ed25519 identity key pair
 ├── vault.rs            Password-derived keys and encrypted secrets
 ├── user_data.rs        A signed-in user's folders and database connection (one per user; a thread that holds it can take it again)
 ├── db.rs               The per-user database schema and queries

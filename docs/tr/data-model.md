@@ -55,6 +55,8 @@ com.blackshard.desktop/
 | `kdf`, `kdf_salt`, `key_nonce`, `wrapped_key` | Kullanıcının, şifresinden türetilen bir anahtarla sarılmış veri anahtarı. Bkz. [Güvenlik](security.md#kullanıcılar-ve-şifreler). |
 | `password_change_required` | Şifreler eklenmeden önce oluşturulmuş kullanıcılar için işaretlenir. |
 | `failed_attempts`, `locked_until` | Art arda yanlış şifre girildiğinde girişi yavaşlatma. |
+| `ancestors` | Profilin soyundan geldiği kimliklerin JSON dizisi; doğrudan ebeveyn ilk sırada. Bu bilgisayarda oluşturulan profilde boştur. Arayüzde gösterilmez. |
+| `identity_public`, `identity_nonce`, `identity_secret` | Profilin Ed25519 kimlik anahtar çifti: açık anahtar ve veri anahtarıyla şifrelenmiş gizli anahtar. Bkz. [Güvenlik](security.md#kullanıcılar-ve-şifreler). |
 
 ## Kullanıcının veritabanı (`blackshard.db`)
 

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ArrowLeftRight, CheckCircle2, KeyRound, Loader2, Lock, Pencil, Power, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Check, CheckCircle2, Copy, KeyRound, Loader2, Lock, Pencil, Power, Trash2, X } from "lucide-react";
 import { EngramSection } from "@/components/profile/engram";
 import { CleanupSection, MemorySection, useDataStats } from "@/components/profile/data-panel";
 import { NotificationsSection } from "@/components/profile/notifications-section";
@@ -24,6 +24,7 @@ import { GENDERS, type Gender } from "@/lib/api/profiles";
 import { useAction } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 import { LockProfileDialog } from "@/components/profile/lock-profile-dialog";
+import { useCopy } from "@/components/chat/use-copy";
 
 interface Props {
   profile: Profile;
@@ -36,6 +37,28 @@ function Row({ label, value }: { label: string; value: string }) {
     <div className="flex items-center justify-between gap-6 border-b border-border/50 py-3 last:border-0">
       <Text variant="label">{label}</Text>
       <Text variant="body" className="truncate text-right text-[14px]">{value}</Text>
+    </div>
+  );
+}
+
+function IdRow({ id }: { id: string }) {
+  const [copied, copy, failed] = useCopy();
+  const label = failed ? t.common.copyFailed : copied ? t.common.copied : t.common.copy;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border/50 py-3 last:border-0">
+      <Text variant="label">{t.account.info.userId}</Text>
+      <div className="flex min-w-0 items-center gap-2">
+        <code className="min-w-0 font-mono text-[12.5px] break-all text-foreground select-all">{id}</code>
+        <button
+          type="button"
+          onClick={() => copy(id)}
+          aria-label={label}
+          title={label}
+          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {failed ? <X className="size-3.5 text-destructive" /> : copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+        </button>
+      </div>
     </div>
   );
 }
@@ -285,7 +308,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
           </div>
           <Row label={t.account.info.created} value={formatDateTime(profile.createdAt)} />
           <Row label={t.account.info.lastSignIn} value={profile.lastSignedInAt ? formatDateTime(profile.lastSignedInAt) : "—"} />
-          <Row label={t.account.info.userId} value={`${profile.id.slice(0, 6)}···${profile.id.slice(-4)}`} />
+          <IdRow id={profile.id} />
         </Section>
 
         <Section title={t.common.language} description={t.common.languageHint}>

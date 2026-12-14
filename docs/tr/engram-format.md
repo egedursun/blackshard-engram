@@ -1,6 +1,6 @@
 # Engram formatı
 
-Engram, bir kullanıcının BlackShard'a kattığı her şeyi içeren `.blackshard` uzantılı tek bir dosyadır. Kullanıcının şifresiyle şifrelenir, sıkıştırılır ve parça parça doğrulanır; böylece her yerde saklanabilir ve bilgisayarlar arasında taşınabilir. Uygulaması `src-tauri/src/engram.rs` dosyasındadır.
+Engram, bir kullanıcının BlackShard'a kattığı her şeyi içeren `.blackshard` uzantılı tek bir dosyadır. Dışa aktarırken belirlenen bir dosya şifresiyle şifrelenir, sıkıştırılır ve parça parça doğrulanır; böylece her yerde saklanabilir ve bilgisayarlar arasında taşınabilir. Uygulaması `src-tauri/src/engram.rs` dosyasındadır.
 
 ## Katmanlar
 
@@ -23,7 +23,7 @@ Tüm tamsayılar little-endian'dır.
 | Konum | Boyut | Alan | Değer |
 |---|---|---|---|
 | 0 | 8 | Sihirli değer | ASCII olarak `BSENGRAM` |
-| 8 | 2 | Format sürümü | `1` |
+| 8 | 2 | Format sürümü | `3` |
 | 10 | 4 | Argon2id bellek maliyeti (KiB) | `262144` (256 MiB) |
 | 14 | 4 | Argon2id geçiş sayısı | `3` |
 | 18 | 4 | Argon2id şerit sayısı | `1` |
@@ -52,7 +52,7 @@ Bu yapı, çevrimiçi kimlik doğrulamalı şifreleme için STREAM kalıbını i
 
 ```json
 {
-  "format": 2,
+  "format": 3,
   "appVersion": "0.1.0",
   "dbVersion": 20,
   "exportedAt": 1764850000000,
@@ -63,33 +63,39 @@ Bu yapı, çevrimiçi kimlik doğrulamalı şifreleme için STREAM kalıbını i
   "language": "tr",
   "gender": "female",
   "credentials": { "kdf": "argon2id-v19-m65536-t3-p1", "salt": "…", "nonce": "…", "wrapped": "…" },
+  "ancestors": ["a1b2c3d4e5f60718293a4b5c6d7e8f90"],
   "stats": { "answers": 1400, "memories": 1000, "writings": 0, "experiences": 0, "photos": 0, "chats": 0, "voice": false, "face": false, "bytes": 14680064, "files": 0 }
 }
 ```
 
-`credentials`, kullanıcının `profiles.db` içindeki sarılmış veri anahtarıdır. Bunu taşımak, içe aktarılan kullanıcının şifresini ve API anahtarları gibi şifreli gizli bilgilerini hiçbir şeyi yeniden girmeden korumasını sağlar.
+`credentials`, kullanıcının veri anahtarının dışa aktarırken dosya şifresiyle yeniden sarılmış hâlidir. İçe aktarma, API anahtarları gibi şifreli gizli bilgileri bununla açar; böylece yeni profil hiçbir şeyi yeniden girmeden onları korur. Ardından yeni profil kendi veri anahtarını alır ve bu anahtarı hiçbir zaman taşımaz.
+
+`ancestors`, kaynak profilin ata zinciridir: doğrudan ebeveyninden en eski atasına kadar. İçe aktarılan profilin zinciri, kaynağın kimliği ve ardından bu listedir. Format 3'ten önceki engramlarda zincir yoktur ve boş sayılır.
+
+Profilin kimlik anahtar çifti hiçbir zaman engrama yazılmaz.
 
 ## Dışa aktarma
 
 1. Anlık görüntü al: kullanıcının dosyalarını geçici bir klasöre sabit bağlantıyla (ya da kopyalayarak) yerleştir ve veritabanını `VACUUM INTO` ile yaz; dışa aktarma uygulamayı asla kilitlemez.
-2. Hedefte tahmini boyut ve bir pay kadar boş alan olduğunu denetle.
-3. `manifest.json`, `profile.db`, `files/` ve `made/` girdilerini tar, zstd ve mühürleyiciden geçirerek hedefin yanındaki geçici bir dosyaya yaz, ardından yerine taşı.
-4. Bitmiş dosyayı yeniden aç ve baştan sona doğrula.
-5. Genel bakış sayfasının ve beynin gösterdiği dışa aktarma zamanını kaydet.
+2. Hesap şifresini doğrula, dosya şifresinin şifre kurallarına uyduğunu denetle ve veri anahtarını dosya şifresiyle yeniden sar.
+3. Hedefte tahmini boyut ve bir pay kadar boş alan olduğunu denetle.
+4. `manifest.json`, `profile.db`, `files/` ve `made/` girdilerini tar, zstd ve dosya şifresiyle anahtarlanan mühürleyiciden geçirerek hedefin yanındaki geçici bir dosyaya yaz, ardından yerine taşı.
+5. Bitmiş dosyayı yeniden aç ve baştan sona doğrula.
+6. Genel bakış sayfasının ve beynin gösterdiği dışa aktarma zamanını kaydet.
 
 İlerleme `engram://progress` olayıyla bildirilir ve dışa aktarma her an iptal edilebilir.
 
 ## İçe aktarma
 
-1. Şifreyi çöz ve `manifest.json` dosyasını oku. Dosya engram değilse, daha yeni bir format ya da veritabanı sürümüyle oluşturulduysa veya kimliği, adı ya da tarihleri geçersizse reddet.
-2. Aynı kimliğe sahip bir kullanıcı varsa, kişi engramı ayrı bir kopya olarak eklemeyi (yeni bir kimlikle ve gerekirse yeni bir adla) ya da o kullanıcının şifresiyle onaylayarak mevcut kullanıcının yerine koymayı seçer.
+1. Dosya şifresiyle şifreyi çöz ve `manifest.json` dosyasını oku. Dosya engram değilse, daha yeni bir format ya da veritabanı sürümüyle oluşturulduysa veya kimliği, ata kimlikleri, adı ya da tarihleri geçersizse reddet.
+2. `credentials` içindeki sarılmış veri anahtarını aynı şifreyle aç. Engram her zaman yeni bir profil olarak eklendiği için seçilecek bir şey yoktur; bu bilgisayarda kaynak profil varsa olduğu gibi kalır.
 3. Geçici bir klasöre çıkar. Yalnızca `files/` altındaki normal dosyalar, `made/<kimlik>/` altındaki dosya ve klasörler, `profile.db` ve manifest kabul edilir; mutlak yollar, `..` bileşenleri, bağlantılar ve yinelenen girdiler reddedilir; toplam boyut ve dosya sayısı, manifestte bildirilenden bir payı aşamaz.
 4. Veritabanını denetle: `PRAGMA integrity_check` başarılı olmalı, tetikleyici ya da görünüm içermemeli ve şema sürümü uygulamanınkinden yeni olmamalıdır. Ardından güncel sürüme geçir.
 5. Klonun oluşturduklarını geri koy. Kayıtlı dosyası hâlâ yerinde ve içeriği aynı olan öğeye (aynı bilgisayar) dokunulmaz. Diğerleri içe aktarılan kullanıcının çalışma klasörüne, ad doluysa boş bir adla konur ve kaydı yeni yere güncellenir.
-6. Kullanıcıyı kaydet ve klasörü yerine taşı. Kopya olarak eklenirse kasa ve tüm şifreli gizli bilgiler yeni kullanıcı kimliğine yeniden bağlanır.
+6. Yeni profile yeni bir kimlik, yeni bir veri anahtarı ve yeni bir kimlik anahtar çifti ver; her gizli bilgiyi yeni veri anahtarıyla yeniden şifrele ve anahtarı, yeni profilin şifresi olan dosya şifresiyle sar. Ata zinciri, kaynağın kimliği ve ardından manifestteki `ancestors` listesidir. Ad doluysa sonuna ` (2)` eklenir. Profili kaydet ve klasörü yerine taşı.
 
 Yarıda kalan bir dışa ya da içe aktarımdan kalan geçici klasörler bir sonraki açılışta silinir.
 
 ## Uyumluluk
 
-Format sürümü yalnızca yukarıdaki düzen değiştiğinde değişir. Format 2 `made/` girdilerini ekledi. Yeni uygulamalar eski engramları içe aktarır; eski uygulamalar ise daha yeni bir format ya da veritabanı sürümüyle oluşturulmuş engramları tahmin yürütmek yerine reddeder.
+Format sürümü yalnızca yukarıdaki düzen değiştiğinde değişir. Format 2 `made/` girdilerini ekledi. Format 3 dosyayı kendi dosya şifresiyle kilitler ve `ancestors` alanını ekler; eski engramlarda dosya şifresi, dışa aktarıldığı günkü hesap şifresidir. Yeni uygulamalar eski engramları içe aktarır; eski uygulamalar ise daha yeni bir format ya da veritabanı sürümüyle oluşturulmuş engramları tahmin yürütmek yerine reddeder.

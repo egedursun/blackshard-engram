@@ -1,6 +1,6 @@
 # Engram format
 
-An engram is a single file with the `.blackshard` extension that holds everything one user has put into BlackShard. It is encrypted with that user's password, compressed, and verified chunk by chunk, so it can be stored anywhere and moved between computers. The implementation is `src-tauri/src/engram.rs`.
+An engram is a single file with the `.blackshard` extension that holds everything one user has put into BlackShard. It is encrypted with a file password chosen while exporting, compressed, and verified chunk by chunk, so it can be stored anywhere and moved between computers. The implementation is `src-tauri/src/engram.rs`.
 
 ## Layers
 
@@ -23,7 +23,7 @@ All integers are little-endian.
 | Offset | Size | Field | Value |
 |---|---|---|---|
 | 0 | 8 | Magic | `BSENGRAM` in ASCII |
-| 8 | 2 | Format version | `1` |
+| 8 | 2 | Format version | `3` |
 | 10 | 4 | Argon2id memory cost (KiB) | `262144` (256 MiB) |
 | 14 | 4 | Argon2id passes | `3` |
 | 18 | 4 | Argon2id lanes | `1` |
@@ -52,7 +52,7 @@ This construction follows the STREAM pattern for online authenticated encryption
 
 ```json
 {
-  "format": 2,
+  "format": 3,
   "appVersion": "0.1.0",
   "dbVersion": 20,
   "exportedAt": 1764850000000,
@@ -63,33 +63,39 @@ This construction follows the STREAM pattern for online authenticated encryption
   "language": "tr",
   "gender": "female",
   "credentials": { "kdf": "argon2id-v19-m65536-t3-p1", "salt": "…", "nonce": "…", "wrapped": "…" },
+  "ancestors": ["a1b2c3d4e5f60718293a4b5c6d7e8f90"],
   "stats": { "answers": 1400, "memories": 1000, "writings": 0, "experiences": 0, "photos": 0, "chats": 0, "voice": false, "face": false, "bytes": 14680064, "files": 0 }
 }
 ```
 
-`credentials` is the user's wrapped data key from `profiles.db`. Carrying it lets the imported user keep their password and their encrypted secrets, such as API keys, without re-entering anything.
+`credentials` is the user's data key, wrapped again with the file password at export. It lets import open the encrypted secrets, such as API keys, so the new profile keeps them without re-entering anything; the new profile then gets a data key of its own and never carries this one.
+
+`ancestors` is the source profile's ancestor chain, from its direct parent to its oldest ancestor. The imported profile's chain is the source id followed by this list. Engrams made before format 3 have no chain and count as having an empty one.
+
+The profile's identity key pair is never written to an engram.
 
 ## Export
 
 1. Take a snapshot: hard-link (or copy) the user's files into a temporary folder and write the database with `VACUUM INTO`, so export never blocks the app.
-2. Check that the destination has room for the estimated size plus a margin.
-3. Stream `manifest.json`, `profile.db`, `files/` and `made/` through tar, zstd and the sealer into a temporary file next to the destination, then rename it into place.
-4. Re-open the finished file and verify it end to end.
-5. Record the export time, which the Overview page and the brain show.
+2. Confirm the account password, check that the file password meets the password rules, and wrap the data key again with the file password.
+3. Check that the destination has room for the estimated size plus a margin.
+4. Stream `manifest.json`, `profile.db`, `files/` and `made/` through tar, zstd and the sealer, keyed by the file password, into a temporary file next to the destination, then rename it into place.
+5. Re-open the finished file and verify it end to end.
+6. Record the export time, which the Overview page and the brain show.
 
 Progress is reported through the `engram://progress` event and the export can be cancelled at any time.
 
 ## Import
 
-1. Decrypt and read `manifest.json`. Refuse the file if it is not an engram, was made by a newer format or database version, or its id, name or dates are invalid.
-2. If a user with the same id exists, the person chooses to add the engram as a separate copy (with a new id and, if needed, a new name) or to replace the existing user after confirming with that user's password.
+1. Decrypt and read `manifest.json` with the file password. Refuse the file if it is not an engram, was made by a newer format or database version, or its id, ancestor ids, name or dates are invalid.
+2. Open the wrapped data key in `credentials` with the same password. An engram is always added as a new profile, so there is nothing to choose: the source profile on this computer, if there is one, stays as it is.
 3. Extract into a temporary folder. Only regular files under `files/`, files and folders under `made/<id>/`, `profile.db` and the manifest are accepted; absolute paths, `..` components, links and duplicate entries are rejected, and the total size and file count may not exceed what the manifest declares plus a margin.
 4. Check the database: `PRAGMA integrity_check` must pass, it may contain no triggers or views, and its schema version may not be newer than the app's. Then migrate it to the current version.
 5. Put back what the clone made. An item whose recorded file is still there with the same content (the same computer) is left as it is. Anything else goes into the imported user's workspace folder, under a free name if one is taken, and its record is updated to the new place.
-6. Register the user and move the folder into place. For a copy, the vault and every encrypted secret are re-bound to the new user id.
+6. Give the new profile a new id, a new data key and a new identity key pair, re-encrypt every secret with the new data key, and wrap it with the file password, which becomes the new profile's password. Its ancestor chain is the source id followed by the manifest's `ancestors`. If the name is taken, ` (2)` is added to it. Register the profile and move the folder into place.
 
 Temporary folders left by an interrupted export or import are removed at the next launch.
 
 ## Compatibility
 
-The format version changes only when the layout above changes. Format 2 added `made/`. Newer apps import older engrams; older apps refuse engrams made by a newer format or database version instead of guessing.
+The format version changes only when the layout above changes. Format 2 added `made/`. Format 3 locks the file with its own file password and adds `ancestors`; in older engrams the file password is the account password of the day it was exported. Newer apps import older engrams; older apps refuse engrams made by a newer format or database version instead of guessing.
