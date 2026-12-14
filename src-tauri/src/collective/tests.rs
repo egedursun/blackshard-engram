@@ -50,9 +50,9 @@ async fn a_profile_syncs_only_what_changed_and_comes_back_as_a_new_profile() {
     super::setup::new_credit_key(&profile.id, &email).await.unwrap();
     let code = code_from_mailpit(&email).await;
     let key = super::setup::verify_credit_key(&state, &data.vault, &code).await.unwrap();
-    assert!(key.starts_with("BSC-"));
-    assert_eq!(super::keys::load(&state, &data.vault).unwrap().as_deref(), Some(key.as_str()), "the key is kept for this profile");
-    super::setup::top_up(&state, &data.vault, 20).await.unwrap();
+    assert!(key.key.starts_with("BSC-") && !key.waiting, "before Cloud Sync a new key is simply the profile's key");
+    assert_eq!(super::keys::load(&state, &data.vault).unwrap().as_deref(), Some(key.key.as_str()), "the key is kept for this profile");
+    super::setup::top_up(&state, &data.vault, 20, None).await.unwrap();
     super::setup::register(&state, &data.vault, password).await.unwrap();
 
     let first = super::sync::run(&state, Arc::clone(&data), quiet()).await.unwrap();
@@ -64,6 +64,18 @@ async fn a_profile_syncs_only_what_changed_and_comes_back_as_a_new_profile() {
     add_photo(&data, &"cd".repeat(16), b"another-photo");
     let changed = super::sync::run(&state, Arc::clone(&data), quiet()).await.unwrap();
     assert!((1..=2).contains(&changed.uploaded), "one new photo, and maybe the database ({})", changed.uploaded);
+
+    let second = format!("e2e-second-{}@example.test", &profile.id[..8]);
+    super::setup::new_credit_key(&profile.id, &second).await.unwrap();
+    let moved = super::setup::verify_credit_key(&state, &data.vault, &code_from_mailpit(&second).await).await.unwrap();
+    assert!(moved.waiting, "an empty key can't take a copy that has a reservation");
+    assert_eq!(super::keys::load(&state, &data.vault).unwrap().as_deref(), Some(key.key.as_str()), "until it can, the copy stays on the old key");
+    super::setup::top_up(&state, &data.vault, 20, Some(&moved.key)).await.unwrap();
+    let finished = super::setup::finish_waiting_key(&state, &data.vault).await.unwrap();
+    assert_eq!((finished.waiting, super::keys::load(&state, &data.vault).unwrap()), (false, Some(moved.key.clone())));
+    let (now_paying, _) = super::setup::balance(&state, &data.vault, 0).await.unwrap().unwrap();
+    assert_eq!(now_paying.copies, 1, "the copy and its billing moved to the new key");
+    assert!(super::setup::waiting_key(&profile.id).is_none());
 
     let card = super::open::open(&profile.id, password).await.unwrap();
     assert_eq!((card.name.as_deref(), card.deleted), (Some("Deniz Aksu"), false));

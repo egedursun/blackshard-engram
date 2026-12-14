@@ -144,9 +144,9 @@ function Setup({ state, onBuy, onStarted }: { state: CollectiveState; onBuy: () 
               {(!hasKey || changingKey) && (
                 <KeyForm
                   onCancel={changingKey ? () => setChangingKey(false) : undefined}
-                  onDone={(created) => {
-                    setAdded(changingKey ? "changed" : created ? "created" : "used");
-                    setMade(created);
+                  onDone={(result) => {
+                    if (!result.waiting) setAdded(changingKey ? (status?.started ? "moved" : "changed") : result.created ? "created" : "used");
+                    setMade(result.created ? result.key : null);
                     setChangingKey(false);
                     void refresh();
                   }}

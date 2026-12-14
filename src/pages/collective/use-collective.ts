@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, type CollectiveCredits, type CollectivePrices, type CollectiveStatus, type CollectiveSyncProgress } from "@/lib/api";
+import { api, type CollectiveBalance, type CollectiveCredits, type CollectivePrices, type CollectiveStatus, type CollectiveSyncProgress } from "@/lib/api";
 import { errorText } from "@/lib/use-action";
 
 const GB = 1024 ** 3;
@@ -9,9 +9,16 @@ export function reservationMicro(prices: CollectivePrices, bytes: number): numbe
   return Math.ceil((bytes / GB) * prices.reservationMicroPerGb);
 }
 
-export function daysLeft(prices: CollectivePrices, availableMicro: number, bytes: number): number {
-  const daily = ((bytes / GB) * prices.storageMonthMicroPerGb + prices.serverShareMonthMicro) / 30;
-  return availableMicro > 0 && daily > 0 ? Math.floor(availableMicro / daily) : 0;
+export function dailyMicro(prices: CollectivePrices, paying: { copies: number; bytes: number }, joining: number | null): number {
+  const copies = paying.copies + (joining !== null ? 1 : 0);
+  const bytes = paying.bytes + (joining ?? 0);
+  return ((bytes / GB) * prices.storageMonthMicroPerGb + copies * prices.serverShareMonthMicro) / 30;
+}
+
+export function daysLeft(prices: CollectivePrices, balance: CollectiveBalance): number | null {
+  const daily = dailyMicro(prices, balance, null);
+  if (daily <= 0) return null;
+  return balance.availableMicro > 0 ? Math.floor(balance.availableMicro / daily) : 0;
 }
 
 export function useCollective() {

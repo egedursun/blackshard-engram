@@ -1,15 +1,18 @@
 import { useMemo, useState } from "react";
-import { ArrowLeftRight, CircleDot, CloudDownload, Coins, Eye, EyeOff, HardDrive, Loader2, Plus, ReceiptText, Server, Undo2, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CircleDot, CloudDownload, Coins, Eye, EyeOff, HardDrive, Loader2, Plus, ReceiptText, RotateCw, Server, Undo2, Users, type LucideIcon } from "lucide-react";
 
-import { type CollectiveBalance, type CollectiveLedgerItem, type CollectiveLedgerKind } from "@/lib/api";
+import { api, type CollectiveBalance, type CollectiveLedgerItem, type CollectiveLedgerKind } from "@/lib/api";
 import { locale, t } from "@/i18n";
 import { formatCredits, formatInteger } from "@/lib/format";
+import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { Section } from "@/components/ui/section";
 import { CopyableKey, KeyAddedNotice, KeyForm, maskKey, type KeyAdded } from "./key-form";
-import { daysLeft, type CollectiveState } from "./use-collective";
+import { CreditChip } from "./credit-chip";
+import { BuyCreditsDialog } from "./buy-credits-dialog";
+import { dailyMicro, daysLeft, reservationMicro, type CollectiveState } from "./use-collective";
 
 const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string }> = {
   purchase: { icon: Coins, tone: "bg-success/12 text-success ring-success/25" },
@@ -125,6 +128,62 @@ function Ledger({ state, profileId }: { state: CollectiveState; profileId: strin
   );
 }
 
+function WaitingKey({ state, creditKey, created, onMoved }: { state: CollectiveState; creditKey: string; created: boolean; onMoved: () => void }) {
+  const W = t.collective.key.waiting;
+  const { status, prices, refresh } = state;
+  const [buying, setBuying] = useState(false);
+  const action = useAction();
+  const need = prices && status ? reservationMicro(prices, status.bytes) : null;
+
+  async function finish() {
+    let moved = false;
+    if (await action.run(async () => void (moved = !(await api.collectiveCreditKeyFinish()).waiting))) {
+      await refresh();
+      if (moved) onMoved();
+    }
+  }
+
+  return (
+    <div className="animate-panel-in space-y-4 rounded-2xl bg-brand-violet/[0.06] px-5 py-4 ring-1 ring-inset ring-brand-violet/30">
+      <div className="flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/30">
+          <ArrowLeftRight className="size-4" />
+        </span>
+        <div className="min-w-0" role="status">
+          <p className="text-[14px] font-semibold text-foreground">{W.title}</p>
+          <p className="mt-1 text-[13px] leading-6 text-muted-foreground">{W.body(need !== null ? <CreditChip key="need" micro={need} tone="need" /> : "—")}</p>
+        </div>
+      </div>
+      {created && <p className="text-[12.5px] leading-5 text-muted-foreground">{t.collective.key.created}</p>}
+      <CopyableKey value={creditKey} />
+      {action.error && (
+        <p role="alert" className="text-[12.5px] leading-5 text-destructive">
+          {action.error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button variant="ghost" onClick={() => void action.run(async () => { await api.collectiveCreditKeyDrop(); await refresh(); })} disabled={action.busy}>
+          {W.drop}
+        </Button>
+        <Button variant="outline" onClick={() => void finish()} disabled={action.busy}>
+          {action.busy ? <Loader2 className="animate-spin" /> : <RotateCw />} {W.finish}
+        </Button>
+        <Button onClick={() => setBuying(true)} disabled={action.busy}>
+          <Plus /> {W.buy}
+        </Button>
+      </div>
+      <BuyCreditsDialog
+        open={buying}
+        target={{ start: (pkg, waive) => api.collectivePurchase(pkg, waive, creditKey), custom: (n) => api.collectiveTopUp(n, creditKey) }}
+        balance={null}
+        joining={false}
+        onClose={() => setBuying(false)}
+        onPaid={() => void finish()}
+      />
+    </div>
+  );
+}
+
 export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; state: CollectiveState; onBuy: () => void }) {
   const C = t.collective.credit;
   const { status, credits, prices, refresh } = state;
@@ -138,9 +197,9 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
     return (
       <Section title={C.keyTitle} description={key ? undefined : C.noKey}>
         <KeyForm
-          onDone={(created) => {
-            setAdded(changing ? "changed" : created ? "created" : "used");
-            setMade(created);
+          onDone={(result) => {
+            if (!result.waiting) setAdded(changing ? (status?.started ? "moved" : "changed") : result.created ? "created" : "used");
+            setMade(result.created ? result.key : null);
             setChanging(false);
             void refresh();
           }}
@@ -150,10 +209,12 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
     );
   }
 
-  const days = credits && prices && status?.started ? daysLeft(prices, credits.balance.availableMicro, status.bytes) : null;
+  const days = credits && prices ? daysLeft(prices, credits.balance) : null;
+  const daily = credits && prices ? dailyMicro(prices, credits.balance, null) : 0;
 
   return (
     <div className="space-y-6">
+      {status?.waitingKey && <WaitingKey state={state} creditKey={status.waitingKey} created={made === status.waitingKey} onMoved={() => setAdded("moved")} />}
       {added && <KeyAddedNotice kind={added} creditKey={key} created={made} onDismiss={() => setAdded(null)} />}
       <Section
         title={C.keyTitle}
@@ -179,7 +240,17 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
           </Button>
         }
       >
-        {credits ? <BalanceFigures balance={credits.balance} days={days} /> : <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+        {credits ? (
+          <div className="space-y-3">
+            <BalanceFigures balance={credits.balance} days={days} />
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] leading-6 text-muted-foreground">
+              <Users className="size-3.5" aria-hidden="true" />
+              {credits.balance.copies > 0 ? C.payingFor(credits.balance.copies, <CreditChip key="daily" micro={Math.ceil(daily)} tone="plain" />) : C.payingNone}
+            </p>
+          </div>
+        ) : (
+          <Loader2 className="size-4 animate-spin text-muted-foreground" />
+        )}
       </Section>
 
       <Section title={C.ledger}>

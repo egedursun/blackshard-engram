@@ -6,13 +6,18 @@ const MICRO = 1_000_000;
 const day = 86_400_000;
 const PREVIEW_KEY = "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC";
 
-const status: CollectiveStatus = { configured: true, started: false, running: false, lastSyncAt: null, bytes: 0, note: null, lastError: null, creditKey: null, passwordWaiting: false };
+const status: CollectiveStatus = { configured: true, started: false, running: false, lastSyncAt: null, bytes: 0, note: null, lastError: null, creditKey: null, passwordWaiting: false, waitingKey: null };
 let balanceMicro = 0;
 let reservedMicro = 0;
 let ledger: CollectiveLedgerItem[] = [];
 let openedPassword = "";
+let waitingMicro = 0;
 
-const balance = (): CollectiveBalance => ({ balanceMicro, reservedMicro, availableMicro: balanceMicro - reservedMicro });
+const balance = (): CollectiveBalance => {
+  const others = ledger.some((e) => e.copy === OTHER_COPY) ? 1 : 0;
+  const own = status.started ? 1 : 0;
+  return { balanceMicro, reservedMicro, availableMicro: balanceMicro - reservedMicro, copies: own + others, bytes: own * status.bytes + others * 2_400_000_000 };
+};
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const OTHER_COPY = "5e1f".repeat(8);
@@ -37,12 +42,12 @@ const PACKAGES = [
   { id: "credits-1000", credits: 1000, priceCents: 7990, currency: "USD" },
   { id: "credits-2000", credits: 2000, priceCents: 14990, currency: "USD" },
 ];
-const purchases = new Map<string, { package: (typeof PACKAGES)[number]; status: "pending" | "paid" | "failed" }>();
+const purchases = new Map<string, { package: (typeof PACKAGES)[number]; status: "pending" | "paid" | "failed"; key: string | null }>();
 
-function purchase(pkg: string) {
+function purchase(pkg: string, key: string | null) {
   const found = PACKAGES.find((p) => p.id === pkg) ?? PACKAGES[0];
   const id = Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32);
-  purchases.set(id, { package: found, status: "pending" });
+  purchases.set(id, { package: found, status: "pending", key });
   return { id, status: "pending", package: found, checkoutUrl: null };
 }
 
@@ -77,13 +82,33 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       return { storageMonthMicroPerGb: MICRO, serverShareMonthMicro: 30 * MICRO, trafficMicroPerGb: 4 * MICRO, reservationMicroPerGb: 3 * MICRO };
     case "collective_credit_key_new":
       return undefined;
-    case "collective_credit_key_verify":
-      status.creditKey = PREVIEW_KEY;
-      return PREVIEW_KEY;
+    case "collective_credit_key_verify": {
+      const key = status.creditKey ? "BSC-N3WK-EY2X-PREV-IEW0-MOVE-4K9Q" : PREVIEW_KEY;
+      if (status.started) {
+        status.waitingKey = key;
+        waitingMicro = 0;
+        return { key, waiting: true };
+      }
+      status.creditKey = key;
+      return { key, waiting: false };
+    }
     case "collective_credit_key_use":
       status.creditKey = String(args?.key).trim().toUpperCase();
+      status.waitingKey = null;
       if (ledger.length === 0) seedLedger(profileId());
-      return status.creditKey;
+      return { key: status.creditKey, waiting: false };
+    case "collective_credit_key_finish": {
+      const key = status.waitingKey ?? "";
+      if (waitingMicro < reservedMicro || waitingMicro <= 0) return { key, waiting: true };
+      status.creditKey = key;
+      status.waitingKey = null;
+      balanceMicro = waitingMicro;
+      ledger = [{ at: Date.now(), kind: "purchase", amountMicro: waitingMicro, copy: null }];
+      return { key, waiting: false };
+    }
+    case "collective_credit_key_drop":
+      status.waitingKey = null;
+      return undefined;
     case "collective_credits": {
       if (!status.creditKey) return null;
       const offset = Number(args?.offset ?? 0);
@@ -92,20 +117,25 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
     }
     case "collective_top_up":
     case "collective_open_top_up":
+      if (args?.key && args.key === status.waitingKey) {
+        waitingMicro += Number(args?.credits ?? 0) * MICRO;
+        return balance();
+      }
       credit(Number(args?.credits ?? 0) * MICRO);
       return balance();
     case "collective_packages":
       return { packages: PACKAGES, checkout: "simulated", customAmounts: true };
     case "collective_purchase":
     case "collective_open_purchase":
-      return purchase(String(args?.package));
+      return purchase(String(args?.package), args?.key ? String(args.key) : null);
     case "collective_purchase_status":
     case "collective_simulate_payment": {
       const found = purchases.get(String(args?.id));
       if (!found) return NOT_COLLECTIVE;
       if (cmd === "collective_simulate_payment" && found.status === "pending") {
         found.status = args?.approve ? "paid" : "failed";
-        if (found.status === "paid") credit(found.package.credits * MICRO);
+        if (found.status === "paid" && found.key && found.key === status.waitingKey) waitingMicro += found.package.credits * MICRO;
+        else if (found.status === "paid") credit(found.package.credits * MICRO);
       }
       return { id: args?.id, status: found.status, package: found.package, checkoutUrl: null };
     }

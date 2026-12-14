@@ -263,6 +263,8 @@ pub fn run() {
             commands::collective::collective_prices,
             commands::collective::collective_packages,
             commands::collective::collective_purchase,
+            commands::collective::collective_credit_key_finish,
+            commands::collective::collective_credit_key_drop,
             commands::collective::collective_open_purchase,
             commands::collective::collective_purchase_status,
             commands::collective::collective_simulate_payment,

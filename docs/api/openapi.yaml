@@ -8603,6 +8603,42 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_credit_key_drop":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_credit_key_drop
+      summary: Collective credit key drop
+      x-client-method: api.collectiveCreditKeyDrop
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_credit_key_finish":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_credit_key_finish
+      summary: Collective credit key finish
+      x-client-method: api.collectiveCreditKeyFinish
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveKeyOutcome"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_credit_key_new":
     post:
       tags:
@@ -8654,7 +8690,7 @@ paths:
           content:
             "application/json":
               schema:
-                type: string
+                $ref: "#/components/schemas/CollectiveKeyOutcome"
         default:
           description: The command failed.
           content:
@@ -8685,7 +8721,7 @@ paths:
           content:
             "application/json":
               schema:
-                type: string
+                $ref: "#/components/schemas/CollectiveKeyOutcome"
         default:
           description: The command failed.
           content:
@@ -9041,9 +9077,14 @@ paths:
                   type: string
                 waiveWithdrawal:
                   type: boolean
+                key:
+                  type:
+                    - string
+                    - "null"
               required:
                 - package
                 - waiveWithdrawal
+                - key
       responses:
         "200":
           description: Success.
@@ -9244,8 +9285,13 @@ paths:
               properties:
                 credits:
                   type: number
+                key:
+                  type:
+                    - string
+                    - "null"
               required:
                 - credits
+                - key
       responses:
         "200":
           description: Success.
@@ -11684,10 +11730,16 @@ components:
           type: number
         availableMicro:
           type: number
+        copies:
+          type: number
+        bytes:
+          type: number
       required:
         - balanceMicro
         - reservedMicro
         - availableMicro
+        - copies
+        - bytes
     CollectiveCard:
       type: object
       properties:
@@ -11757,6 +11809,16 @@ components:
         - id
         - done
         - total
+    CollectiveKeyOutcome:
+      type: object
+      properties:
+        key:
+          type: string
+        waiting:
+          type: boolean
+      required:
+        - key
+        - waiting
     CollectiveLedgerItem:
       type: object
       properties:
@@ -11891,6 +11953,10 @@ components:
             - "null"
         passwordWaiting:
           type: boolean
+        waitingKey:
+          type:
+            - string
+            - "null"
       required:
         - configured
         - started
@@ -11901,6 +11967,7 @@ components:
         - lastError
         - creditKey
         - passwordWaiting
+        - waitingKey
     CollectiveSyncProgress:
       type: object
       properties:

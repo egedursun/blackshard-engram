@@ -22,6 +22,7 @@ pub struct Status {
     pub last_error: Option<String>,
     pub credit_key: Option<String>,
     pub password_waiting: bool,
+    pub waiting_key: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -52,6 +53,7 @@ fn status_of(state: &AppState) -> AppResult<Status> {
         last_error: local.last_error,
         credit_key: collective::keys::load(state, &data.vault)?,
         password_waiting: collective::sync::password_waiting(state, &data.profile_id),
+        waiting_key: setup::waiting_key(&data.profile_id),
     })
 }
 
@@ -67,13 +69,13 @@ pub async fn collective_credit_key_new(state: State<'_, AppState>, email: String
 }
 
 #[tauri::command]
-pub async fn collective_credit_key_verify(state: State<'_, AppState>, code: String) -> AppResult<String> {
+pub async fn collective_credit_key_verify(state: State<'_, AppState>, code: String) -> AppResult<setup::KeyOutcome> {
     let data = state.active_data()?;
     setup::verify_credit_key(&state, &data.vault, &code).await
 }
 
 #[tauri::command]
-pub async fn collective_credit_key_use(state: State<'_, AppState>, key: String) -> AppResult<String> {
+pub async fn collective_credit_key_use(state: State<'_, AppState>, key: String) -> AppResult<setup::KeyOutcome> {
     let data = state.active_data()?;
     setup::use_credit_key(&state, &data.vault, &key).await
 }
@@ -85,9 +87,9 @@ pub async fn collective_credits(state: State<'_, AppState>, offset: Option<u64>)
 }
 
 #[tauri::command]
-pub async fn collective_top_up(state: State<'_, AppState>, credits: i64) -> AppResult<BalanceView> {
+pub async fn collective_top_up(state: State<'_, AppState>, credits: i64, key: Option<String>) -> AppResult<BalanceView> {
     let data = state.active_data()?;
-    Ok(setup::top_up(&state, &data.vault, credits).await?.into())
+    Ok(setup::top_up(&state, &data.vault, credits, key.as_deref()).await?.into())
 }
 
 #[tauri::command]
@@ -162,9 +164,22 @@ pub async fn collective_packages() -> AppResult<PackagesView> {
 }
 
 #[tauri::command]
-pub async fn collective_purchase(state: State<'_, AppState>, package: String, waive_withdrawal: bool) -> AppResult<PurchaseView> {
+pub async fn collective_purchase(state: State<'_, AppState>, package: String, waive_withdrawal: bool, key: Option<String>) -> AppResult<PurchaseView> {
     let data = state.active_data()?;
-    Ok(setup::purchase(&state, &data.vault, &package, waive_withdrawal).await?.into())
+    Ok(setup::purchase(&state, &data.vault, &package, waive_withdrawal, key.as_deref()).await?.into())
+}
+
+#[tauri::command]
+pub async fn collective_credit_key_finish(state: State<'_, AppState>) -> AppResult<setup::KeyOutcome> {
+    let data = state.active_data()?;
+    setup::finish_waiting_key(&state, &data.vault).await
+}
+
+#[tauri::command]
+pub async fn collective_credit_key_drop(state: State<'_, AppState>) -> AppResult<()> {
+    let data = state.active_data()?;
+    setup::drop_waiting_key(&data.profile_id);
+    Ok(())
 }
 
 #[tauri::command]

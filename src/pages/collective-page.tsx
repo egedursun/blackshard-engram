@@ -41,7 +41,7 @@ export function CollectivePage({ profileId }: { profileId: string }) {
   const syncSub = started ? (status?.lastSyncAt ? L.tiles.sync.last(keepTogether(formatDateTime(status.lastSyncAt))) : L.tiles.sync.never) : L.tiles.sync.offSub;
   const balance = credits?.balance;
   const creditValue = !status?.creditKey ? L.tiles.credits.noKey : balance ? L.credits(formatCredits(balance.availableMicro)) : "—";
-  const creditSub = !status?.creditKey ? L.tiles.credits.noKeySub : balance && prices && started ? L.tiles.credits.days(daysLeft(prices, balance.availableMicro, status.bytes)) : balance ? L.tiles.credits.reserved(formatCredits(balance.reservedMicro)) : "";
+  const creditSub = !status?.creditKey ? L.tiles.credits.noKeySub : balance && prices && daysLeft(prices, balance) !== null ? L.tiles.credits.days(daysLeft(prices, balance) ?? 0) : balance ? L.tiles.credits.reserved(formatCredits(balance.reservedMicro)) : "";
 
   return (
     <Page title={L.title} description={L.description}>
@@ -54,7 +54,7 @@ export function CollectivePage({ profileId }: { profileId: string }) {
         <p className="mb-3 text-[13px] leading-5 text-muted-foreground">{tab === "sync" ? L.hints.sync : L.hints.credits}</p>
         {tab === "sync" ? <SyncPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} /> : <CreditsPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} />}
       </div>
-      <BuyCreditsDialog open={buying} target={BUY_TARGET} bytes={started && status?.lastSyncAt ? status.bytes : undefined} onClose={() => setBuying(false)} onPaid={() => void refresh()} />
+      <BuyCreditsDialog open={buying} target={BUY_TARGET} balance={balance ?? null} joining={!started} onClose={() => setBuying(false)} onPaid={() => void refresh()} />
     </Page>
   );
 }

@@ -319,7 +319,8 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
         <>
           <BuyCreditsDialog
             open={buying}
-            bytes={step.card.bytes}
+            balance={step.card.balance}
+            joining={false}
             target={{ start: (pkg, waive) => api.collectiveOpenPurchase(step.card.id, pkg, waive), custom: (n) => api.collectiveOpenTopUp(step.card.id, n) }}
             onClose={() => setBuying(false)}
             onPaid={() => void refreshCard(step.card.id)}

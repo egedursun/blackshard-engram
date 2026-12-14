@@ -34,14 +34,14 @@ export function CopyableKey({ value, copyValue }: { value: string; copyValue?: s
   );
 }
 
-export type KeyAdded = "created" | "used" | "changed";
+export type KeyAdded = "created" | "used" | "changed" | "moved";
 
 export function KeyAddedNotice({ kind, creditKey, created, onDismiss }: { kind: KeyAdded; creditKey: string | null; created: string | null; onDismiss: () => void }) {
   return (
     <Alert tone="success" title={t.collective.key.added[kind]} onDismiss={onDismiss} className="animate-panel-in">
       {created ? (
         <div className="space-y-2.5 pt-0.5">
-          <p className="text-[12.5px] leading-5 text-muted-foreground">{t.collective.key.created}</p>
+          <p className="text-[12.5px] leading-5 text-muted-foreground">{kind === "created" ? t.collective.key.created : t.collective.key.saveHint}</p>
           <CopyableKey value={created} />
         </div>
       ) : (
@@ -84,7 +84,13 @@ function Choice({ icon: Icon, title, body, accent, onClick }: { icon: LucideIcon
   );
 }
 
-export function KeyForm({ onDone, onCancel }: { onDone: (created: string | null) => void; onCancel?: () => void }) {
+export interface KeyResult {
+  key: string;
+  created: boolean;
+  waiting: boolean;
+}
+
+export function KeyForm({ onDone, onCancel }: { onDone: (result: KeyResult) => void; onCancel?: () => void }) {
   const K = t.collective.key;
   const [mode, setMode] = useState<"have" | "create" | null>(null);
   const [key, setKey] = useState("");
@@ -106,7 +112,8 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: string | null)
   async function useKey(e: FormEvent) {
     e.preventDefault();
     if (!key.trim()) return document.getElementById("collective-key")?.focus();
-    if (await action.run(() => api.collectiveCreditKeyUse(key))) onDone(null);
+    let outcome: { key: string; waiting: boolean } | null = null;
+    if (await action.run(async () => void (outcome = await api.collectiveCreditKeyUse(key))) && outcome) onDone({ ...(outcome as { key: string; waiting: boolean }), created: false });
   }
 
   async function send(e?: FormEvent) {
@@ -123,8 +130,8 @@ export function KeyForm({ onDone, onCancel }: { onDone: (created: string | null)
 
   async function check(value: string) {
     if (value.length !== 6) return document.getElementById("collective-code")?.focus();
-    let made: string | null = null;
-    if (await action.run(async () => void (made = await api.collectiveCreditKeyVerify(value)))) onDone(made);
+    let outcome: { key: string; waiting: boolean } | null = null;
+    if (await action.run(async () => void (outcome = await api.collectiveCreditKeyVerify(value))) && outcome) onDone({ ...(outcome as { key: string; waiting: boolean }), created: true });
   }
 
   function verify(e: FormEvent) {

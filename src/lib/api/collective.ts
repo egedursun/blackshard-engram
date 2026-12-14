@@ -13,12 +13,20 @@ export interface CollectiveStatus {
   lastError: string | null;
   creditKey: string | null;
   passwordWaiting: boolean;
+  waitingKey: string | null;
+}
+
+export interface CollectiveKeyOutcome {
+  key: string;
+  waiting: boolean;
 }
 
 export interface CollectiveBalance {
   balanceMicro: number;
   reservedMicro: number;
   availableMicro: number;
+  copies: number;
+  bytes: number;
 }
 
 export type CollectiveLedgerKind = "purchase" | "storage" | "server_share" | "download" | "refund" | "unknown";
@@ -89,10 +97,12 @@ export const MICRO_PER_CREDIT = 1_000_000;
 export const collectiveApi = {
   collectiveStatus: () => call<CollectiveStatus>("collective_status"),
   collectiveCreditKeyNew: (email: string) => call<void>("collective_credit_key_new", { email }),
-  collectiveCreditKeyVerify: (code: string) => call<string>("collective_credit_key_verify", { code }),
-  collectiveCreditKeyUse: (key: string) => call<string>("collective_credit_key_use", { key }),
+  collectiveCreditKeyVerify: (code: string) => call<CollectiveKeyOutcome>("collective_credit_key_verify", { code }),
+  collectiveCreditKeyUse: (key: string) => call<CollectiveKeyOutcome>("collective_credit_key_use", { key }),
+  collectiveCreditKeyFinish: () => call<CollectiveKeyOutcome>("collective_credit_key_finish"),
+  collectiveCreditKeyDrop: () => call<void>("collective_credit_key_drop"),
   collectiveCredits: (offset = 0) => call<CollectiveCredits | null>("collective_credits", { offset }),
-  collectiveTopUp: (credits: number) => call<CollectiveBalance>("collective_top_up", { credits }),
+  collectiveTopUp: (credits: number, key?: string) => call<CollectiveBalance>("collective_top_up", { credits, key: key ?? null }),
   collectiveStart: (password: string) => call<CollectiveStatus>("collective_start", { password }),
   collectiveSyncNow: () => call<CollectiveStatus>("collective_sync_now"),
   collectiveCancelSync: () => call<void>("collective_cancel_sync"),
@@ -101,7 +111,7 @@ export const collectiveApi = {
   collectiveOpenDescendants: (id: string) => call<number>("collective_open_descendants", { id }),
   collectiveOpenDelete: (id: string) => call<number>("collective_open_delete", { id }),
   collectivePackages: () => call<CollectivePackages>("collective_packages"),
-  collectivePurchase: (pkg: string, waiveWithdrawal: boolean) => call<CollectivePurchase>("collective_purchase", { package: pkg, waiveWithdrawal }),
+  collectivePurchase: (pkg: string, waiveWithdrawal: boolean, key?: string) => call<CollectivePurchase>("collective_purchase", { package: pkg, waiveWithdrawal, key: key ?? null }),
   collectiveOpenPurchase: (id: string, pkg: string, waiveWithdrawal: boolean) => call<CollectivePurchase>("collective_open_purchase", { id, package: pkg, waiveWithdrawal }),
   collectivePurchaseStatus: (id: string) => call<CollectivePurchase>("collective_purchase_status", { id }),
   collectiveSimulatePayment: (id: string, approve: boolean) => call<CollectivePurchase>("collective_simulate_payment", { id, approve }),

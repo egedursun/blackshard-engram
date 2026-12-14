@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { BadgeCheck, Check, CircleX, Coins, CreditCard, ExternalLink, Loader2, LockKeyhole, Plus, ShieldCheck, Wrench } from "lucide-react";
 
-import { api, MICRO_PER_CREDIT, type CollectivePackage, type CollectivePackages, type CollectivePrices, type CollectivePurchase } from "@/lib/api";
+import { api, MICRO_PER_CREDIT, type CollectiveBalance, type CollectivePackage, type CollectivePackages, type CollectivePrices, type CollectivePurchase } from "@/lib/api";
 import { t } from "@/i18n";
 import { formatInteger } from "@/lib/format";
 import { errorText, useAction } from "@/lib/use-action";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CreditChip, Price, formatUsd } from "./credit-chip";
+import { dailyMicro } from "./use-collective";
 
 type Step = { kind: "choose" } | { kind: "checkout"; purchase: CollectivePurchase } | { kind: "paid"; credits: number } | { kind: "failed" };
 
@@ -18,8 +19,6 @@ export interface BuyTarget {
   start: (pkg: string, waive: boolean) => Promise<CollectivePurchase>;
   custom: (credits: number) => Promise<unknown>;
 }
-
-const GB = 1024 ** 3;
 
 const SELECTED_BORDER = {
   background: "linear-gradient(color-mix(in oklab, var(--card) 88%, var(--brand-violet)), var(--card)) padding-box, linear-gradient(135deg, var(--brand-violet), var(--brand-cyan) 55%, var(--brand-pink)) border-box",
@@ -136,7 +135,7 @@ function HostedCheckout({ purchase, onDone }: { purchase: CollectivePurchase; on
   );
 }
 
-export function BuyCreditsDialog({ open, target, bytes, onClose, onPaid }: { open: boolean; target: BuyTarget; bytes?: number | null; onClose: () => void; onPaid: () => void }) {
+export function BuyCreditsDialog({ open, target, balance, joining, onClose, onPaid }: { open: boolean; target: BuyTarget; balance: CollectiveBalance | null; joining: boolean; onClose: () => void; onPaid: () => void }) {
   const B = t.collective.buy;
   const [offer, setOffer] = useState<CollectivePackages | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -145,7 +144,7 @@ export function BuyCreditsDialog({ open, target, bytes, onClose, onPaid }: { ope
   const [amount, setAmount] = useState("100");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [prices, setPrices] = useState<CollectivePrices | null>(null);
-  const [size, setSize] = useState<number | null>(bytes ?? null);
+  const [size, setSize] = useState<number | null>(null);
   const action = useAction();
   const { clear } = action;
 
@@ -160,8 +159,7 @@ export function BuyCreditsDialog({ open, target, bytes, onClose, onPaid }: { ope
       (next) => !cancelled && setPrices(next),
       () => undefined,
     );
-    if (bytes !== undefined && bytes !== null) setSize(bytes);
-    else
+    if (joining)
       api.engramEstimate().then(
         (e) => !cancelled && setSize(e.bytes),
         () => undefined,
@@ -177,7 +175,7 @@ export function BuyCreditsDialog({ open, target, bytes, onClose, onPaid }: { ope
     return () => {
       cancelled = true;
     };
-  }, [open, clear, bytes]);
+  }, [open, clear, joining]);
 
   const best = useMemo(() => {
     if (!offer?.packages.length) return null;
@@ -187,8 +185,8 @@ export function BuyCreditsDialog({ open, target, bytes, onClose, onPaid }: { ope
   const priciest = offer?.packages.length ? Math.max(...offer.packages.map((p) => p.priceCents / p.credits)) : null;
   const savingOf = (pkg: CollectivePackage) => (priciest ? Math.round((1 - pkg.priceCents / pkg.credits / priciest) * 100) : null);
   const lastsOf = (pkg: CollectivePackage) => {
-    if (!prices || size === null) return null;
-    const monthly = (size / GB) * prices.storageMonthMicroPerGb + prices.serverShareMonthMicro;
+    if (!prices || (joining && size === null)) return null;
+    const monthly = dailyMicro(prices, balance ?? { copies: 0, bytes: 0 }, joining ? size : null) * 30;
     if (monthly <= 0) return null;
     const months = (pkg.credits * MICRO_PER_CREDIT) / monthly;
     return months >= 1 ? B.lasts(Math.floor(months)) : B.lastsDays(Math.floor(months * 30));
