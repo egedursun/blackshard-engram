@@ -130,6 +130,16 @@ Engrav; sohbetin, API'nin ve MCP sunucusunun sistem promptuna giren bir kimlik k
 - **Güncelleme.** Kart, oluşturulduğu her kaydın parmak izini tutar. Eklenen, değiştirilen ya da silinen kayıtlar bu sayının %10'una (en az 20) ulaştığında ya da uygulama dili değiştiğinde güncelleme önerilir; güncelleme bütün kartı yeniden oluşturur.
 - **Etiketler.** Engrav etiketleme modeline ihtiyaç duyar; model inene kadar Engrav düğmesi pasif kalır ve nedenini yazar. Bütün etiketlerin yeniden hesaplanması (bkz. Alan etiketleme), kart yayımlanmadan önceki son adımdır.
 
+## Specter promptları
+
+Bir Specter klonunun prompt'u yalnızca alanlarının açtıklarından kurulur (`chat/prompt.rs` `render_specter_prompt`, `specters::render_prompt`). Sohbet turları, yardımcılar, kendiliğinden yazma ve OpenAI uyumlu API aynı işlevden geçer; Specter seçilmemişse işlev olağan prompt'a döner.
+
+- **Ad, doğum tarihi ve yaş** yalnızca *Adlar ve doğum* alanı açıksa girer; değilse *Kimsin* ve *Temel bilgiler* bölümleri adın paylaşılmadığını söyleyen sürümleriyle değiştirilir ve adı taşıyan her şablon değeri (`recall_ref`, `identity_ref`, `people_section_ref`, `photo_tools_ref`) yerine yansız bir söz kullanır.
+- **Cinsiyet** yalnızca *Cinsiyet, yönelim ve sınıf* açıksa girer.
+- **Arşiv özeti** (kayıt sayıları ve yıl aralığı) SQLite'tan okunmaz, arama motorunda Specter'ın rolüyle sayılır.
+- **DNA** bölümleri yalnızca Legacy'de girer.
+- **Kartlar.** Seçilen bütün Specter'ların kartları birlikte verilir; Legacy'nin kartı ana karttır.
+
 ## Ajan hafızası
 
 Engram, kişinin sabit bir anlık görüntüsüdür. Klonun ondan sonra yaşadıkları, çoğunlukla konuşmaları, ajan hafızasıdır: ayrı tablolarda ve dizinlerde tutulur ([Veri modeli](data-model.md#ajan-hafızası)), engram'a asla karışmaz ve onu asla değiştirmez. **Sohbet ayarları → Araçlar** bölümünden kapatılabilir.

@@ -111,7 +111,7 @@ The status (installing, starting, syncing, ready, failed) and counts are shown o
 
 ## Field tagging
 
-Every chunk of the person's own words is tagged with the Engrave fields it is about (`src-tauri/src/tagging/`, `src-tauri/src/search/tags.rs`). The fields are the 205 fields of the Engrave schema; there is no separate category list. Specters, the Discovery Index and the search catalog use these tags.
+Every chunk of the person's own words is tagged with the Engrave fields it is about (`src-tauri/src/tagging/`, `src-tauri/src/search/tags.rs`). The fields are the 205 fields of the Engrave schema; there is no separate category list. Specters, the Discovery Index and the search catalog use these tags; see [Security](security.md#specters) for how Specter roles filter on them.
 
 - **Model.** multilingual-e5-small, int8 ONNX, runs in the core process through ONNX Runtime. It is part of the required download on the Overview, together with Whisper and the two speech models, for everyone, whether they use Collective or not. Engrave waits for it.
 - **Examples.** Every one of the 1,968 questions is one example of its field: the person's answer when there is one (an answer in several chunks is averaged into one vector), otherwise the question's own text. Question vectors are the same for everyone and are kept next to the model (`models/tagging/questions-<language>.bin`).
@@ -129,6 +129,16 @@ Engrave builds an identity card that enters the system prompt of every chat, the
 - **Assembly.** Finished sections are stored one by one. Only when all 45 are done are they joined, in schema order and without another model call, into the card; the previous card stays in use until then. Cancelling discards every finished section and leaves the prompt untouched. An Engrave interrupted by quitting the app or signing out resumes on the next sign-in.
 - **Updates.** The card keeps a fingerprint of every record it was built from. When added, changed or removed records reach 10% of that count (at least 20), or the app language changes, an update is recommended; an update rebuilds the whole card.
 - **Tags.** Engrave needs the tagging model; until it is downloaded the Engrave button is inactive and says why. Recalculating every tag (see Field tagging) is the last step before the card is published.
+
+## Specter prompts
+
+A Specter clone's prompt is built only from what its fields open (`chat/prompt.rs` `render_specter_prompt`, `specters::render_prompt`). Chat turns, helpers, reaching out and the OpenAI-compatible API all go through the same function, which falls back to the ordinary prompt when no Specter is selected.
+
+- **Name, date of birth and age** enter only when the *Names and birth* field is open; otherwise the *Who you are* and *Basic facts* sections are replaced by versions that say the name isn't shared, and every template value that carries the name (`recall_ref`, `identity_ref`, `people_section_ref`, `photo_tools_ref`) uses a neutral word instead.
+- **Gender** enters only when *Gender, orientation and class* is open.
+- **The archive summary** (record counts and year range) is counted through the Specter's role in the search engine, not read from SQLite.
+- **DNA** sections enter only in Legacy.
+- **Cards.** The cards of every selected Specter are given together; Legacy's card is the main card.
 
 ## Agent memory
 

@@ -2,13 +2,13 @@
 
 [Türkçe](../tr/collective.md) · English
 
-Obsidian Collective is BlackShard's optional shared infrastructure. BlackShard works fully without it. This document covers the part that exists today: Cloud Sync, credits and credit keys, opening a copy from Collective, recovery, and the terms the app asks you to accept. Specters, the Discovery Index, A2A and H2A conversations and the Managed mobile connection come later.
+Obsidian Collective is BlackShard's optional shared infrastructure. BlackShard works fully without it. This document covers the part that exists today: Cloud Sync, credits and credit keys, opening a copy from Collective, recovery, Specters and how what they see is enforced, and the terms the app asks you to accept. Conversations with Specters, the Discovery Index, A2A and H2A conversations and the Managed mobile connection come later.
 
 The pieces live in three places:
 
 | Piece | Where |
 |---|---|
-| The desktop side | `src-tauri/src/collective/` (client, sync, open, setup, keys, recovery) and `src-tauri/src/commands/collective.rs`; the interface is `src/pages/collective/` and `src/components/profile/collective-open-dialog.tsx` |
+| The desktop side | `src-tauri/src/collective/` (client, sync, open, setup, keys, recovery, presence), `src-tauri/src/specters/`, `src-tauri/src/commands/collective.rs` and `src-tauri/src/commands/specters.rs`; the interface is `src/pages/collective/` and `src/components/profile/collective-open-dialog.tsx` |
 | The contract | `crates/collective-protocol`: request signing, paths, request and response types, error codes. The server pins it by git revision |
 | The server | The separate `blackshard-obsidian-collective` repository (Rust, axum, Postgres, S3-compatible storage, SMTP) |
 
@@ -66,6 +66,18 @@ The Credits tab has **Lost or leaked key**. The recovery email and a code list t
 - **Renew**: makes a new key and moves everything to it: balance, reservations, pending purchases, the recovery email and the billing of copies. The old key is refused from then on. Profiles still using it stop syncing until the new key is entered; their copies aren't deleted, because they are billed to the new key.
 
 The recovery email is changed in the Credits tab with a code sent to the current address. Adding credits to a key gives no recovery rights over it. Code attempts are throttled like passwords.
+
+## Specters
+
+A Specter is a bounded projection of the identity: chosen fields of the engram, what falls in them, and the assets allowed. Every profile has four ready-made Specters (Legacy, Bond, Expert, Probe) and up to 16 Customs. Definitions are kept in the profile database (`src-tauri/src/specters/`, settings `specters` and `specters.hidden`) and travel with exports and copies; an imported or downloaded profile, and a profile whose copy is deleted, gets all of them turned off. Conversations with Specters come in a later stage; this stage defines them and enforces what each may see.
+
+- **Ready-made Specters** start off, can't be deleted, and keep the field lists written in `src-tauri/engrave/specters.json` by permanent field id (Legacy has every field). Their settings change.
+- **Customs** are made from a name (1 to 40 characters, unique ignoring case), fields chosen section by section from the 45 sections of the Engrave schema (optionally starting from a ready-made template) and a mode. These can't change later; a Custom can only be deleted, which takes its card with it.
+- **Settings.** On or off; mode Soft or Hard (none for Legacy); price per reply in hundredths of a credit (0 is free and the owner pays the model cost); an access table, *Everyone* or *People I choose*, with people added by ID and an optional price for each; the workspace switch, which is passive on Windows because Windows has no built-in sandbox. A Pause switch pauses every Specter at once.
+- **Turning one on** needs a credit key with a balance, Cloud Sync started, the tagging model, a working model connection and a written card; otherwise the setup wizard opens at the first missing step (`specters_readiness`).
+- **Settings reach Collective at once.** Every change, the pause and the profile card (profile name and a 256-pixel JPEG of the avatar) go in small signed requests (`PUT /v1/copies/{id}/specters`, `PUT /v1/copies/{id}/profile`) that don't wait for a sync or a balance; if one fails, a pending flag in the local Collective state sends it with the next sync. Changes that alter what an index shows (on, off, delete) also start a sync. The profile card is sent when Cloud Sync starts and whenever the name or photo changes; `GET /v1/profiles/{id}` resolves an ID to its name and photo for the access table.
+- **Enforcement** is in the search engine: each Specter has its own role with a document-level filter on the field tags, contact details are hidden by field-level security, and file tools check visibility through that role before opening a file. See [Security](security.md#specters).
+- **The prompt** of a Specter clone is built from its fields; see [AI pipeline](ai-pipeline.md#specter-prompts).
 
 ## Requests
 

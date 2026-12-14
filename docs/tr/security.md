@@ -107,6 +107,16 @@ Collective isteğe bağlıdır; kullanıcı Cloud Sync'i başlatmadan, bir kopya
 
 Ayrıntılar [Obsidian Collective](collective.md) belgesindedir.
 
+## Specter'lar
+
+Bir Specter'ın neyi görebileceğini prompt değil arama motoru zorlar (`src-tauri/src/search/scopes.rs`).
+
+- **Her Specter'ın bir rolü** vardır, adı `bs-{profil}-{specter}`'dır ve profilin kendi rolüyle aynı endeksleri kapsar. Belge düzeyindeki süzgeci Soft modda etiketlerinden en az biri açık olan parçayı, Hard modda yalnızca hiçbir etiketi kapalı olmayan parçayı gösterir. Etiketsiz parçalar ve *Specter'larda görünmesin* diye işaretlenen kayıtlar (`hidden` alanı; fotoğraf ve dosyalarına da yazılır) hiçbir zaman geçmez; Legacy'nin süzgeci yoktur. Birlikte seçilen Specter'lar her birinin gördüğünün birleşimini görür.
+- **İletişim bilgileri** (kişi endeksindeki `phones`, `emails`, `addresses`) alan düzeyinde güvenlikle Legacy dahil bütün Specter rollerinden gizlenir.
+- **Specter olarak arama**, arka uç rolleri seçilen Specter'ların rolleri olan `bs-{profil}-as-{özet}` adlı iç kullanıcıyla yapılır. Kimlik bilgileri her seçim için bir kez üretilir ve bellekte tutulur; profil kapanınca onun Specter rolleri ve kullanıcıları silinir, motor başlarken açık olmayan profillerinkiler silinir. Atlanan bir canlı test (`search/specter_tests.rs`) search, msearch, scroll, aggregation ve gizlenen iletişim alanlarını gerçek motorda denetler.
+- **Dosya araçları.** Algı araçları ve `listen_audio` bir dosyayı açmadan önce Specter'ın rolüyle görünür olduğunu denetler; profilin endekslenen dosyaları dışındaki bir yol Specter'a reddedilir.
+- **Ajan hafızası ve DNA.** Sahibin ajana anlattıkları (konuşmacısı boş kayıtlar) Specter konuşmasında görünmez; DNA araçları yalnızca seçimde Legacy varsa sunulur.
+
 ## Gizlilik
 
 BlackShard'da telemetri, çökme raporlama ya da analitik yoktur. Dışarıya giden bağlantılar yalnızca şunlardır: kullanıcının başlattığı model ve çalışma ortamı indirmeleri, kullanıcının bağladığı bulut sağlayıcıyla sohbet, kullanıcının açtığı web araçları, kullanıcının eklediği MCP sunucuları ve kullanıcı kullanmaya başladıktan sonra Obsidian Collective.

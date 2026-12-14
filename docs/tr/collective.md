@@ -2,13 +2,13 @@
 
 Türkçe · [English](../en/collective.md)
 
-Obsidian Collective, BlackShard'ın isteğe bağlı ortak altyapısıdır; BlackShard onsuz da eksiksiz çalışır. Bu belge bugün var olan kısmı anlatır: Cloud Sync, krediler ve kredi anahtarları, Collective'den kopya açmak, kurtarma ve uygulamanın kabul etmeni istediği koşullar. Specter'lar, Discovery Index, A2A ve H2A konuşmaları ve mobilde Managed bağlantı daha sonra gelecek.
+Obsidian Collective, BlackShard'ın isteğe bağlı ortak altyapısıdır; BlackShard onsuz da eksiksiz çalışır. Bu belge bugün var olan kısmı anlatır: Cloud Sync, krediler ve kredi anahtarları, Collective'den kopya açmak, kurtarma, Specter'lar ve gördüklerinin nasıl zorlandığı, uygulamanın kabul etmeni istediği koşullar. Specter'larla konuşmalar, Discovery Index, A2A ve H2A konuşmaları ve mobilde Managed bağlantı daha sonra gelecek.
 
 Parçalar üç yerde durur:
 
 | Parça | Yeri |
 |---|---|
-| Masaüstü tarafı | `src-tauri/src/collective/` (istemci, sync, açma, kurulum, anahtarlar, kurtarma) ve `src-tauri/src/commands/collective.rs`; arayüz `src/pages/collective/` ve `src/components/profile/collective-open-dialog.tsx` |
+| Masaüstü tarafı | `src-tauri/src/collective/` (istemci, sync, açma, kurulum, anahtarlar, kurtarma, presence), `src-tauri/src/specters/`, `src-tauri/src/commands/collective.rs` ve `src-tauri/src/commands/specters.rs`; arayüz `src/pages/collective/` ve `src/components/profile/collective-open-dialog.tsx` |
 | Sözleşme | `crates/collective-protocol`: istek imzalama, yollar, istek ve cevap türleri, hata kodları. Sunucu onu git revizyonuyla sabitler |
 | Sunucu | Ayrı `blackshard-obsidian-collective` deposu (Rust, axum, Postgres, S3 uyumlu depolama, SMTP) |
 
@@ -66,6 +66,18 @@ Krediler sekmesinde **Anahtar kaybı ya da sızıntısı** bölümü vardır. Ku
 - **Yenile**: Yeni bir anahtar üretir ve her şeyi ona taşır: bakiye, rezervasyonlar, bekleyen satın almalar, kurtarma e-postası ve kopyaların faturası. Eski anahtar bundan sonra reddedilir. Onu kullanmaya devam eden profiller yeni anahtar girilene kadar sync yapmaz; kopyaları silinmez, çünkü artık yeni anahtarda fatura edilirler.
 
 Kurtarma e-postası Krediler sekmesinde, şu anki adrese giden kodla değiştirilir. Bir anahtara kredi yüklemek, üzerinde kurtarma yetkisi vermez. Kod denemeleri şifreler gibi kısıtlanır.
+
+## Specter'lar
+
+Specter, kimliğin sınırlı bir projeksiyonudur: engramın seçilmiş alanları, o alanlara düşen içerik ve izin verilen varlıklar. Her profilin dört hazır Specter'ı (Legacy, Bond, Expert, Probe) ve en fazla 16 Custom'ı vardır. Tanımlar profil veritabanında durur (`src-tauri/src/specters/`, `specters` ve `specters.hidden` ayarları) ve dışa aktarım ile kopyalarla taşınır; içe aktarılan ya da indirilen profilde ve kopyası silinen profilde hepsi kapalı gelir. Specter'larla konuşmalar sonraki aşamada gelir; bu aşama onları tanımlar ve her birinin neyi görebileceğini zorlar.
+
+- **Hazır Specter'lar** kapalı başlar, silinemez ve `src-tauri/engrave/specters.json` dosyasında kalıcı alan id'leriyle yazılı alan listelerini korur (Legacy'de bütün alanlar vardır). Ayarları değişir.
+- **Custom'lar** bir ad (1–40 karakter, büyük küçük harf ayırt edilmeden tek), Engrav şemasının 45 bölümünden bölüm bölüm seçilen alanlar (istenirse hazır bir şablondan başlayarak) ve bir modla oluşturulur. Bunlar sonradan değişmez; Custom yalnızca silinebilir ve kartı da onunla gider.
+- **Ayarlar.** Açık ya da kapalı; mod Soft ya da Hard (Legacy'de yok); 0,01 kredi hassasiyetle cevap başına fiyat (0 ücretsizdir, model maliyetini sahip öder); *Herkes* ya da *Seçtiğim kişiler* erişim tablosu, kişiler ID ile eklenir ve her birine isteğe bağlı bir fiyat yazılabilir; Windows'ta hazır bir sandbox olmadığı için pasif kalan çalışma alanı switch'i. Duraklat switch'i bütün Specter'ları birden duraklatır.
+- **Açmak için** bakiyesi olan bir kredi anahtarı, başlatılmış Cloud Sync, etiketleme modeli, çalışan bir model bağlantısı ve yazılmış bir kart gerekir; biri eksikse kurulum sihirbazı ilk eksik adımdan açılır (`specters_readiness`).
+- **Ayarlar Collective'e anında gider.** Her değişiklik, duraklatma ve profil kartı (profil adı ve avatarın 256 piksellik JPEG'i) sync'i ve bakiyeyi beklemeyen küçük, imzalı isteklerle gider (`PUT /v1/copies/{id}/specters`, `PUT /v1/copies/{id}/profile`); biri başarısız olursa yerel Collective durumundaki bekleyen bayrağı onu sonraki sync'le gönderir. Bir endeksin gösterdiğini değiştiren değişiklikler (açma, kapama, silme) ayrıca bir sync başlatır. Profil kartı Cloud Sync başlatılınca ve ad ya da fotoğraf her değiştiğinde gider; `GET /v1/profiles/{id}` erişim tablosu için bir ID'yi adına ve fotoğrafına çözer.
+- **Zorlama** arama motorundadır: her Specter'ın alan etiketlerine göre belge düzeyinde süzgeci olan kendi rolü vardır, iletişim bilgileri alan düzeyinde gizlenir ve dosya araçları bir dosyayı açmadan önce görünürlüğü o rolle denetler. Bkz. [Güvenlik](security.md#specterlar).
+- **Prompt'u** Specter klonunun alanlarından kurulur; bkz. [Yapay zekâ hattı](ai-pipeline.md#specter-promptları).
 
 ## İstekler
 
