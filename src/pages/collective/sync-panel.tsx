@@ -68,7 +68,7 @@ function Shortfall({ missing, onBuy }: { missing: number; onBuy: () => void }) {
   );
 }
 
-function Setup({ state, onBuy }: { state: CollectiveState; onBuy: () => void }) {
+function Setup({ state, onBuy, onStarted }: { state: CollectiveState; onBuy: () => void; onStarted: () => void }) {
   const S = t.collective.setup;
   const { status, credits, prices, refresh } = state;
   const [size, setSize] = useState<number | null>(null);
@@ -100,6 +100,7 @@ function Setup({ state, onBuy }: { state: CollectiveState; onBuy: () => void }) 
     if (!funded || missing === null || missing > 0) return;
     if (await action.run(() => api.collectiveStart(password))) {
       setPassword("");
+      onStarted();
       void refresh();
     }
   }
@@ -255,6 +256,7 @@ export function SyncPanel({ profileId, state, onBuy }: { profileId: string; stat
   const Y = t.collective.sync;
   const { status, refresh } = state;
   const [removing, setRemoving] = useState(false);
+  const [done, setDone] = useState<"started" | "removed" | null>(null);
 
   if (!status) {
     return (
@@ -266,12 +268,17 @@ export function SyncPanel({ profileId, state, onBuy }: { profileId: string; stat
 
   return (
     <div className="space-y-6">
+      {done && (
+        <Alert tone="success" onDismiss={() => setDone(null)} className="animate-panel-in">
+          {done === "started" ? t.collective.setup.started : t.collective.remove.done}
+        </Alert>
+      )}
       {!status.configured && <Alert tone="warning">{Y.notConfigured}</Alert>}
       {status.note && <Alert tone={NOTE_TONE[status.note]}>{Y.notes[status.note]}</Alert>}
       {status.passwordWaiting && <Alert tone="info">{Y.passwordWaiting}</Alert>}
       {status.lastError && <Alert tone="destructive">{status.lastError}</Alert>}
 
-      {status.configured && (status.started ? <Running state={state} /> : status.note !== "removed" && <Setup state={state} onBuy={onBuy} />)}
+      {status.configured && (status.started ? <Running state={state} /> : status.note !== "removed" && <Setup state={state} onBuy={onBuy} onStarted={() => setDone("started")} />)}
 
       {status.started && (
         <Section title={Y.danger.title} description={Y.danger.description} className="border-t-destructive/50">
@@ -287,6 +294,7 @@ export function SyncPanel({ profileId, state, onBuy }: { profileId: string; stat
         onClose={() => setRemoving(false)}
         onRemoved={() => {
           setRemoving(false);
+          setDone("removed");
           void refresh();
         }}
       />
