@@ -135,14 +135,18 @@ export const overview: Messages["overview"] = {
     average: "Average",
   },
   model: {
-    title: "Speech recognition models required",
+    title: "Required models",
     body: (mb: number) =>
-      `To transcribe your recordings on this computer, Whisper large-v3-turbo is downloaded once, together with two small speech models that tell speakers apart in your experiences (${num(mb)} MB in total). Your recordings never leave your computer, and you can keep working on other pages while it downloads.`,
+      `Whisper large-v3-turbo to transcribe your recordings, two small speech models that tell speakers apart in your experiences and a multilingual model that tags your own words with the fields of your identity card are downloaded once (${num(mb)} MB in total). Engrave can't start until they're here. They all run on this computer, your records never leave it, and you can keep working on other pages while they download.`,
     speed: (value: string) => `${value}/s`,
     downloading: "Downloading",
     connecting: "Connecting…",
     resume: "Resume download",
     download: "Download models",
+    downloadOne: "Download model",
+    taggingTitle: "Tagging model required",
+    taggingBody: (mb: number) =>
+      `A multilingual model that tags your own words with the fields of your identity card is downloaded once (${num(mb)} MB); what each Specter can see rests on these tags. Engrave can't start until it's here. It runs on this computer, and your records never leave it.`,
   },
   models: {
     imageUnavailable: (detail: string) => `Couldn't get the generation models' status: ${detail}`,
@@ -155,6 +159,7 @@ export const overview: Messages["overview"] = {
     disk: (used: string, total: string) => `${used} of ${total} on disk`,
     rows: {
       speech: { name: "Speech recognition", models: "Whisper · Silero VAD · CAM++" },
+      tagging: { name: "Tagging", models: "multilingual-e5-small" },
       vision: { name: "Photo analysis", models: "Qwen3-VL · SigLIP 2" },
       voice: { name: "Voice clone", models: "VoxCPM2" },
       face: { name: "Face clone", models: "LAM · Ditto" },
@@ -194,6 +199,8 @@ export const overview: Messages["overview"] = {
     mediaStopped: (error: string) => `Video and sound perception stopped: ${error}`,
     summary: (chunks: number, tokens: number) =>
       `${plural(chunks, { one: "# text chunk", other: "# text chunks" })} · ${plural(tokens, { one: "# token", other: "# tokens" })}`,
+    tagged: (n: number) => `${plural(n, { one: "# chunk", other: "# chunks" })} tagged by field`,
+    taggingWaiting: "waiting for the tagging model",
     synced: (when: string) => `synced ${when}`,
     queued: "Your entries are queued for their first indexing.",
     failedRecords: (n: number) =>
@@ -211,6 +218,8 @@ export const overview: Messages["overview"] = {
     paused: "Engrave is paused. You can resume it from the chat page.",
     done: "Your digital twin keeps this card in mind in every conversation.",
     stale: "Your records have changed since the last Engrave; an update is recommended.",
+    idleNeedsModel: "Engrave researches all of your records and builds an identity card your digital twin keeps in mind in every conversation. To start it, first download the tagging model above.",
+    staleNeedsModel: "Your records have changed since the last Engrave. To update it, first download the tagging model above.",
     sections: "Sections",
     filled: "Filled fields",
     records: "Records",

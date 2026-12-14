@@ -45,6 +45,8 @@ export interface ModelStatus {
   downloading: boolean;
   requiredBytes: number;
   freeBytes: number | null;
+  taggingReady: boolean;
+  taggingBytes: number;
 }
 
 export interface DownloadProgress {

@@ -272,6 +272,7 @@ Models and runtimes are downloaded only when you turn the related feature on, an
 | Speech recognition (Whisper large-v3-turbo) | 574 MB |
 | Memory index (OpenSearch and a Java runtime) | about 300 MB |
 | Experiences (speech detection and speaker recognition) | about 30 MB |
+| Field tagging (multilingual-e5-small), needed by Engrave | 135 MB |
 | Photo understanding (Qwen3-VL 2B, SigLIP 2, llama.cpp) | about 2.5 GB |
 | Voice clone (VoxCPM2 and Python components) | 5 GB plus about 1 GB |
 | Face clone (LAM, the talking face and Python components) | 4.4 GB plus about 2 GB |
@@ -282,7 +283,7 @@ Models and runtimes are downloaded only when you turn the related feature on, an
 ## Quick start
 
 1. **Create your user.** Open BlackShard, pick your language at the top right, and create a user with your name, date of birth and a password.
-2. **Download speech recognition.** On the Overview page, download the speech recognition model once (574 MB). From then on, everything you say is transcribed on your computer.
+2. **Download the required models.** On the Overview page, download the required models once: speech recognition, the two small speech models and the tagging model (about 740 MB). From then on, everything you say is transcribed on your computer, and your own words are tagged with the fields of your identity card.
 3. **Answer a few questions.** Go to **Questions**, pick any question, press record and talk, then transcribe. Each answer fills a region of the brain.
 4. **Add your life.** Record a memory for a day that matters, import a conversation in **Experiences**, import your contacts and add an anecdote someone tells about you in **People**, add a letter or a poem in **Writings**, and attach photos.
 5. **Create your voice clone.** In **Voice**, set up the voice engine and choose a clean recording of yourself, or read the script aloud.

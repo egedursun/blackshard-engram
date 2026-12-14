@@ -114,7 +114,8 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
     );
   }
 
-  const blocked = disabledReason !== null || busy;
+  const why = disabledReason ?? (status.taggingReady ? null : E.taggingMissing);
+  const blocked = why !== null || busy;
   const { done, total, percent } = counts(status);
   const stale = status.phase === "done" && status.stale;
   const staleText = status.languageChanged ? E.staleLanguage : E.staleChanges(status.pending);
@@ -135,7 +136,7 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
     );
   } else if (status.phase === "paused") {
     main = (
-      <Tip content={<><span className="block font-medium">{E.pausedTitle}</span>{status.error && <span className="mt-0.5 block text-muted-foreground [overflow-wrap:anywhere]">{status.error}</span>}{disabledReason && <span className="mt-0.5 block text-warning">{disabledReason}</span>}</>}>
+      <Tip content={<><span className="block font-medium">{E.pausedTitle}</span>{status.error && <span className="mt-0.5 block text-muted-foreground [overflow-wrap:anywhere]">{status.error}</span>}{why && <span className="mt-0.5 block text-warning">{why}</span>}</>}>
         <button
           type="button"
           disabled={blocked}
@@ -154,9 +155,9 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
   } else if (status.phase === "done") {
     const when = status.card ? E.doneHint(formatDateTime(status.card.createdAt)) : null;
     const title = stale ? E.stale : E.done;
-    const action = disabledReason ?? (stale ? E.update : E.rebuildHint);
+    const action = why ?? (stale ? E.update : E.rebuildHint);
     main = (
-      <Tip content={<><span className="block font-medium">{title}</span>{stale && <span className="mt-0.5 block text-muted-foreground">{staleText}</span>}{when && <span className="mt-0.5 block text-muted-foreground">{when}</span>}<span className={cn("mt-0.5 block text-muted-foreground", disabledReason && "text-warning")}>{action}</span></>}>
+      <Tip content={<><span className="block font-medium">{title}</span>{stale && <span className="mt-0.5 block text-muted-foreground">{staleText}</span>}{when && <span className="mt-0.5 block text-muted-foreground">{when}</span>}<span className={cn("mt-0.5 block text-muted-foreground", why && "text-warning")}>{action}</span></>}>
         <button
           type="button"
           disabled={blocked}
@@ -176,8 +177,8 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
   } else {
     const label = E.start;
     main = (
-      <Tip content={disabledReason ?? E.startHint}>
-        <button type="button" disabled={blocked} onClick={() => setConfirming(true)} aria-label={disabledReason ? `${label}. ${disabledReason}` : label} className={cn(BASE, blocked ? INERT : ACTIVE)}>
+      <Tip content={why ?? E.startHint}>
+        <button type="button" disabled={blocked} onClick={() => setConfirming(true)} aria-label={why ? `${label}. ${why}` : label} className={cn(BASE, blocked ? INERT : ACTIVE)}>
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Gem className="size-4" aria-hidden="true" />}
           {label}
         </button>
@@ -211,7 +212,7 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{E.confirm.privacy}</span>
           </div>
-          {status.card && <p className="text-[12.5px] text-muted-foreground">{E.confirm.rebuild}</p>}
+          <p className="text-[12.5px] text-muted-foreground">{status.card ? `${E.confirm.rebuild} ${E.confirm.tags}` : E.confirm.tags}</p>
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction className={buttonVariants({ variant: "default" })} onClick={() => void engrave.start()}>

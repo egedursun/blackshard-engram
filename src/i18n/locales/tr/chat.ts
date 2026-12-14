@@ -1415,12 +1415,14 @@ export const chat = {
     stale: "Güncelleme önerilir",
     staleChanges: (n: number) => plural(n, { one: "Son Engrav'dan bu yana # kayıt değişti.", other: "Son Engrav'dan bu yana # kayıt değişti." }),
     staleLanguage: "Uygulama dili değişti; kimlik kartı önceki dilde.",
+    taggingMissing: "Önce Genel bakış'taki zorunlu modelleri indir; Engrav etiketleme modeline ihtiyaç duyar.",
     confirm: {
       title: "Engrav başlatılsın mı?",
       body: (total: string) =>
         `Engrav, bağlı modelle bütün kayıtlarını (soru cevapları, anılar, yazıtlar, yaşantılar ve fotoğraflar) ${total} bölüm hâlinde tek tek araştırır ve dijital ikizinin her konuşmada aklında tuttuğu bir kimlik kartı oluşturur. Bu uzun sürebilir; bu sırada sohbet etmeye devam edebilirsin. Kart yalnızca tamamen bittiğinde sohbete girer.`,
       privacy: "Kimlik kartı; sağlık, ruh sağlığı, cinsellik ve para dahil kayıtlarındaki her şeyi içerir.",
       rebuild: "Şu anki kart, yenisi tamamlanana kadar kullanılmaya devam eder.",
+      tags: "Sonunda kayıtlarının kartın hangi alanlarına ait olduğunu gösteren etiketler de yeniden hesaplanır.",
       action: "Başlat",
     },
     cancel: {

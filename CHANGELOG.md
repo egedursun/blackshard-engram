@@ -19,11 +19,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Open from Collective** on the welcome screen opens a copy with its ID and password, shows its name, last sync, size and balance, and downloads it as a new profile, adds credits to it or deletes it with the copies that came from it. **I don't know my ID** finds your copies with your recovery email. An interrupted download resumes without being charged again, and after downloading you can delete the old copy from the same card.
 - The Sync tab says why sync stopped or ended: the balance ran out, the balance doesn't cover the reservation, the copy was deleted from somewhere else, it was deleted because the balance ran out, the key was renewed, or it was removed from Collective.
 - Terms of use and Privacy notice: the first time the app opens it asks you to confirm that you are over 18, accept the Terms of use and have read the Privacy notice. Both texts open in the app, in Turkish and English, with the license notices of every bundled component, and stay reachable from the About pages. After an update, changes to them are shown once.
+- Field tagging: a small multilingual model (multilingual-e5-small) joins the required download on the Overview and tags every piece of your own words with the fields of your identity card it is about. Answers take their question's field; photos and files take their own caption's fields and those of the record they belong to; what the photo and video models wrote is never tagged. Everything you have is tagged once when the model arrives, then each record as it changes, and Engrave recalculates every tag from the stored vectors. The Overview shows how many pieces are tagged, and the Models card lists the tagging model. These tags are what Specters will use.
+- Every field of the identity card has a permanent id, and the fields of the preset Specters (Expert, Bond, Probe) are written down by those ids.
 
 ### Changed
 
 - Exporting an engram asks for your account password and a separate file password, which locks the file. Importing it always adds a new profile with a new profile ID, a new data key and a new identity key pair, which opens with the file password, so whoever holds the file cannot reach the profile it came from. The choice to replace an existing user on import is gone. The engram format is now 3; older engrams still import, with the account password of the day they were exported.
 - The suggested engram file name includes the time as well as the date.
+- Engrave waits for the tagging model: until it is downloaded the Engrave button is inactive and says why, and the Overview's identity card points to the download.
 
 ## [0.5.0] - 2026-12-11
 

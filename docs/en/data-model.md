@@ -37,6 +37,7 @@ com.blackshard.desktop/
 │   ├── body/                  Body engine models and Python environment
 │   ├── dna/                   DNA data pack (reference panels, genetic maps, Haplogrep, tables) and the DNA engine's Python environment
 │   ├── speech/                Speech detection and speaker recognition
+│   ├── tagging/               Field tagging model (multilingual-e5-small) and the question vectors of each language
 │   ├── vision/                Photo captioning and image embedding models
 │   ├── perception/            Video and sound perception models and the perception engine's Python environment
 │   ├── search/                OpenSearch, its plugins, the Java runtime and the MCP bridge
@@ -147,7 +148,7 @@ A record tied to a person is visible only when the clone is talking with that pe
 
 | Table | Contents |
 |---|---|
-| `settings` | Key-value settings, such as chat settings, tool servers and the API server (`computer`: the workspace folder, permission mode and network access of the shell and file tools; `computer.rules`: lasting permission rules for commands, file paths and apps; `computer.apps`: apps blocked from screen control; `proactive`: whether the clone writes first and how often (a number with a unit: minutes, hours, days, weeks or months), its quiet hours, the conversations it writes first in (one for the unnamed user and one for each person) and the state of its check-ins; `notifications`: which notifications the person wants; `serve.config`: on or off, port, local network access, which services run and the MCP mode; `serve.keys`: key names, hints, SHA-256 fingerprints, active periods and request limits, never the keys themselves; `engrave.*`: the published identity card, its record fingerprints and an Engrave in progress with its finished sections; `profile_photo`: the profile photo's size, its square avatar crop as fractions of the photo, its light and sharpness readings, whether it came from the camera or a file, and when it last changed). |
+| `settings` | Key-value settings, such as chat settings, tool servers and the API server (`computer`: the workspace folder, permission mode and network access of the shell and file tools; `computer.rules`: lasting permission rules for commands, file paths and apps; `computer.apps`: apps blocked from screen control; `proactive`: whether the clone writes first and how often (a number with a unit: minutes, hours, days, weeks or months), its quiet hours, the conversations it writes first in (one for the unnamed user and one for each person) and the state of its check-ins; `notifications`: which notifications the person wants; `serve.config`: on or off, port, local network access, which services run and the MCP mode; `serve.keys`: key names, hints, SHA-256 fingerprints, active periods and request limits, never the keys themselves; `engrave.*`: the published identity card, its record fingerprints and an Engrave in progress with its finished sections; `tagging.generation`: changes every time Engrave recalculates the tags; `search.tags_settled.photos` and `search.tags_settled.media`: which record tags the photo and file documents last took; `profile_photo`: the profile photo's size, its square avatar crop as fractions of the photo, its light and sharpness readings, whether it came from the camera or a file, and when it last changed). |
 | `secrets` | API keys and other secrets, each encrypted with the user's data key (`nonce`, `ciphertext`). |
 | `search_index_state` | For each record in the memory index: its content hash, chunk count and when it was indexed. Lets the index sync only what changed. |
 | `people_index_state` | The same for the people index. |
@@ -198,19 +199,21 @@ Each user has five OpenSearch indices, reached through aliases so they can be re
 | Media | `bs-media-<user-id>-v<schema>`, alias `bs-media-<user-id>` | One document per caption of the person's own videos and recordings. Part of the engram. |
 | Agent media | `bs-agentmedia-<user-id>-v<schema>`, alias `bs-agentmedia-<user-id>` | One document per caption of recordings people sent the clone. Searched through `memory_search`. |
 
-**Text fields:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (with `content.exact` and `content.prefix` sub-fields), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
+**Text fields:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (with `content.exact` and `content.prefix` sub-fields), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`, `tags`, `tag_vector`.
 
-**Photo fields:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`).
+**Photo fields:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`), `tags`, `tag_vector`.
 
-**People fields:** `kind` (`person`, `anecdote`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `name`, `nickname`, `relation`, `title`, `organization`, `dates`, `phones`, `emails`, `addresses`, `experience_count`, `last_talked`, `anecdote_count`, `photo_ids`, `photo_captions`, `teller_id`, `teller_name`, `event_date`, `event_end`, `event_precision`, `event_year`, `origin`, `content`, `updated_at`.
+**People fields:** `kind` (`person`, `anecdote`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `name`, `nickname`, `relation`, `title`, `organization`, `dates`, `phones`, `emails`, `addresses`, `experience_count`, `last_talked`, `anecdote_count`, `photo_ids`, `photo_captions`, `teller_id`, `teller_name`, `event_date`, `event_end`, `event_precision`, `event_year`, `origin`, `content`, `updated_at`, `tags`, `tag_vector`.
 
 **Agent memory fields:** `kind` (`summary`, `note`, `document`, `artifact`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (the chunk's character offset in its document), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
 
-**Media fields:** `segment_id`, `media_id`, `record_key`, `owner_kind`, `modality`, `window_start_ms`, `window_end_ms`, `content` (English, with `content.exact`), `name`, `path`, `event_date`, `event_end`, `model`, `model_revision`.
+**Media fields:** `segment_id`, `media_id`, `record_key`, `owner_kind`, `modality`, `window_start_ms`, `window_end_ms`, `content` (English, with `content.exact`), `name`, `path`, `event_date`, `event_end`, `model`, `model_revision`, `tags`, `tag_vector`.
 
 **Agent media fields:** `segment_id`, `record_id`, `kind` (`audio`, `video`), `modality`, `window_start_ms`, `window_end_ms`, `title`, `content`, `speaker`, `speaker_name`, `path`, `when`, `model`, `model_revision`.
 
 **Agent image fields:** `image_id`, `name`, `ai_caption`, `speaker`, `speaker_name`, `session_id`, `when`, `embedding` (`knn_vector`).
+
+In the engram's indices `tags` holds the ids of the Engrave fields a document is about and `tag_vector` the vector they were found with: a stored binary field (384 little-endian floats in base64) that is left out of `_source`, so search results never carry it (see [AI pipeline](ai-pipeline.md#field-tagging)).
 
 The engram's search tools work only on its own indices, and on the people index only while the People permission is on; the agent memory is reached through its own tools.
 

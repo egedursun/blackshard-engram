@@ -9,6 +9,7 @@ This document explains how BlackShard turns recordings, texts and photos into a 
 | Speech recognition | Whisper large-v3-turbo (q5_0) through whisper.cpp | The core process | Metal on Apple Silicon; CPU elsewhere, optional Vulkan or CUDA builds |
 | Speech detection | Silero VAD (ONNX) | The core process | CPU |
 | Speaker recognition | 3D-Speaker CAM++ (ONNX) | The core process | CPU |
+| Field tagging | multilingual-e5-small (int8 ONNX) | The core process | CPU |
 | Voice clone | VoxCPM2 | Voice engine (Python) | GPU on Apple Silicon and with an NVIDIA card (CUDA build), CPU elsewhere |
 | Face clone | LAM-20K | Face engine (Python) | CPU only |
 | Talking face | ampixa-talkinghead (Ditto) and multilingual-basic-emotions-base | Talking-face engine (Python) | Core ML on Apple Silicon; ONNX Runtime with CUDA on NVIDIA under Linux, DirectML on Windows, CPU elsewhere |
@@ -108,14 +109,26 @@ The search service (`src-tauri/src/search/`) keeps each user's OpenSearch indice
 
 The status (installing, starting, syncing, ready, failed) and counts are shown on the Overview page and in the navigation.
 
+## Field tagging
+
+Every chunk of the person's own words is tagged with the Engrave fields it is about (`src-tauri/src/tagging/`, `src-tauri/src/search/tags.rs`). The fields are the 205 fields of the Engrave schema; there is no separate category list. Specters, the Discovery Index and the search catalog use these tags.
+
+- **Model.** multilingual-e5-small, int8 ONNX, runs in the core process through ONNX Runtime. It is part of the required download on the Overview, together with Whisper and the two speech models, for everyone, whether they use Collective or not. Engrave waits for it.
+- **Examples.** Every one of the 1,968 questions is one example of its field: the person's answer when there is one (an answer in several chunks is averaged into one vector), otherwise the question's own text. Question vectors are the same for everyone and are kept next to the model (`models/tagging/questions-<language>.bin`).
+- **Tags.** A chunk takes the fields of its five nearest examples (cosine similarity), so it gets one to five tags. Answers take their question's field directly; the model only embeds them so that they can stand for their questions.
+- **Only the person's words.** Memories, writings, experiences (transcripts), anecdotes, people the person described (a relation or a description; a bare contact has no tags) and the person's own captions of photos and files are tagged. Model-written photo captions and video and sound captions never are. A photo or file of a record also takes the record's tags. Anything with none of the person's words stays untagged.
+- **When.** Changed records are tagged while they are indexed. When the model arrives, every existing chunk is tagged once (the model is part of each record's index fingerprint). Engrave recalculates every tag from the vectors stored in the index, without embedding again, before it publishes the card; photos and files then take the new record tags.
+- **Where.** Tags are stored on each document as `tags`; the vector as `tag_vector`, a stored binary field left out of `_source` so search results never carry it.
+
 ## The identity card (Engrave)
 
 Engrave builds an identity card that enters the system prompt of every chat, the API and the MCP server, so the clone always knows who it is before it searches for details. It is started from the Engrave button next to the chat settings, with the connected model.
 
-- **Schema.** `src-tauri/engrave/schema.json` splits the card into 45 thematic sections with 205 typed fields (text, list, people, timeline, rules, range, distribution). Each section draws on one or more question subgroups of a single category, and each field brings several questions together. Every one of the 231 subgroups belongs to exactly one section and every one of the 1,968 questions feeds exactly one field; a test checks this in both languages.
+- **Schema.** `src-tauri/engrave/schema.json` splits the card into 45 thematic sections with 205 typed fields, each with a permanent `id` that is never reused (`src-tauri/engrave/specters.json` lists the fields of the preset Specters by these ids) (text, list, people, timeline, rules, range, distribution). Each section draws on one or more question subgroups of a single category, and each field brings several questions together. Every one of the 231 subgroups belongs to exactly one section and every one of the 1,968 questions feeds exactly one field; a test checks this in both languages.
 - **Agents.** Each section is researched by its own agent (`src-tauri/prompts/engrave.<lang>.md`) with only the read-only memory and photo tools. The agent receives the person's answers to that section's questions and searches memories, writings, experiences and photos to fill the fields, then returns a JSON object: `text` fields a single sentence, people and timelines at most six items and other list types at most three, each a single short sentence (a distribution keeps all of its shares); ages and durations are never worked out, the date is written instead. A section whose fields run longer is sent back once to be condensed without new research, and the shorter version is kept only if it drops no field. Agents run in parallel (four for subscriptions, eight for API models). A section that fails or returns unreadable output is retried three times; after that, or when the model can't be reached, Engrave pauses and can be resumed.
 - **Assembly.** Finished sections are stored one by one. Only when all 45 are done are they joined, in schema order and without another model call, into the card; the previous card stays in use until then. Cancelling discards every finished section and leaves the prompt untouched. An Engrave interrupted by quitting the app or signing out resumes on the next sign-in.
 - **Updates.** The card keeps a fingerprint of every record it was built from. When added, changed or removed records reach 10% of that count (at least 20), or the app language changes, an update is recommended; an update rebuilds the whole card.
+- **Tags.** Engrave needs the tagging model; until it is downloaded the Engrave button is inactive and says why. Recalculating every tag (see Field tagging) is the last step before the card is published.
 
 ## Agent memory
 

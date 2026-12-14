@@ -132,14 +132,18 @@ export const overview = {
     average: "Ortalama",
   },
   model: {
-    title: "Ses tanıma modelleri gerekli",
+    title: "Zorunlu modeller gerekli",
     body: (mb: number) =>
-      `Ses kayıtlarını bu bilgisayarda metne dökmek için Whisper large-v3-turbo, yaşantılarında kimin konuştuğunu ayırt etmek için iki küçük konuşma modeli (toplam ${num(mb)} MB) bir kez indirilir. Ses kayıtların bilgisayarından çıkmaz; indirme sırasında diğer sayfalarda çalışmaya devam edebilirsin.`,
+      `Ses kayıtlarını metne dökmek için Whisper large-v3-turbo, yaşantılarında kimin konuştuğunu ayırt etmek için iki küçük konuşma modeli ve kendi sözlerini kimlik kartının alanlarına göre etiketleyen çok dilli bir model (toplam ${num(mb)} MB) bir kez indirilir. Engrav bu modeller inmeden başlamaz. Hepsi bu bilgisayarda çalışır, kayıtların bilgisayarından çıkmaz; indirme sırasında diğer sayfalarda çalışmaya devam edebilirsin.`,
     speed: (value: string) => `${value}/sn`,
     downloading: "İndiriliyor",
     connecting: "Bağlanılıyor…",
     resume: "İndirmeye devam et",
     download: "Modelleri indir",
+    downloadOne: "Modeli indir",
+    taggingTitle: "Etiketleme modeli gerekli",
+    taggingBody: (mb: number) =>
+      `Kendi sözlerini kimlik kartının alanlarına göre etiketleyen çok dilli bir model (${num(mb)} MB) bir kez indirilir; Specter'ların neyi görebileceği bu etiketlere dayanır. Engrav bu model inmeden başlamaz. Model bu bilgisayarda çalışır, kayıtların bilgisayarından çıkmaz.`,
   },
   models: {
     imageUnavailable: (detail: string) => `Üretim modellerinin durumu alınamadı: ${detail}`,
@@ -152,6 +156,7 @@ export const overview = {
     disk: (used: string, total: string) => `Diskte ${used} / ${total}`,
     rows: {
       speech: { name: "Ses tanıma", models: "Whisper · Silero VAD · CAM++" },
+      tagging: { name: "Etiketleme", models: "multilingual-e5-small" },
       vision: { name: "Fotoğraf analizi", models: "Qwen3-VL · SigLIP 2" },
       voice: { name: "Ses klonu", models: "VoxCPM2" },
       face: { name: "Yüz klonu", models: "LAM · Ditto" },
@@ -190,6 +195,8 @@ export const overview = {
     described: (n: number) => `${num(n)} işlendi`,
     mediaStopped: (error: string) => `Video ve ses algısı durdu: ${error}`,
     summary: (chunks: number, tokens: number) => `${num(chunks)} metin parçası · ${num(tokens)} token`,
+    tagged: (n: number) => `${num(n)} parça alanlarına göre etiketli`,
+    taggingWaiting: "etiketleme modeli bekleniyor",
     synced: (when: string) => `${when} eşitlendi`,
     queued: "Kayıtların ilk kez dizinlenmek üzere sıraya alındı.",
     failedRecords: (n: number) => `${num(n)} kayıt dizinlenemedi; bir sonraki eşitlemede yeniden denenecek.`,
@@ -206,6 +213,8 @@ export const overview = {
     paused: "Engrav duraklatıldı. Sohbet sayfasından devam ettirebilirsin.",
     done: "Dijital ikizin bu kartı her konuşmada aklında tutar.",
     stale: "Kayıtların son Engrav'dan bu yana değişti; güncelleme önerilir.",
+    idleNeedsModel: "Engrav, bütün kayıtlarını araştırıp dijital ikizinin her konuşmada aklında tuttuğu bir kimlik kartı oluşturur. Başlatmak için önce yukarıdaki etiketleme modelini indir.",
+    staleNeedsModel: "Kayıtların son Engrav'dan bu yana değişti. Güncellemek için önce yukarıdaki etiketleme modelini indir.",
     sections: "Bölüm",
     filled: "Dolu alan",
     records: "Kayıt",

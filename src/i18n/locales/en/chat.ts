@@ -1417,12 +1417,14 @@ export const chat: Messages["chat"] = {
     stale: "An update is recommended",
     staleChanges: (n: number) => plural(n, { one: "# record has changed since the last Engrave.", other: "# records have changed since the last Engrave." }),
     staleLanguage: "The app language has changed; the identity card is in the previous language.",
+    taggingMissing: "Download the required models on Overview first; Engrave needs the tagging model.",
     confirm: {
       title: "Start Engrave?",
       body: (total: string) =>
         `Engrave uses your connected model to research all of your records (answers, memories, writings, experiences and photos) one by one in ${total} sections and builds an identity card your digital twin keeps in mind in every conversation. This can take a long time; you can keep chatting meanwhile. The card enters your chats only once it is completely finished.`,
       privacy: "The identity card includes everything in your records, including health, mental health, sexuality and money.",
       rebuild: "Your current card stays in use until the new one is finished.",
+      tags: "At the end, the tags that say which fields of the card each of your records belongs to are recalculated too.",
       action: "Start",
     },
     cancel: {

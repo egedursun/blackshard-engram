@@ -37,6 +37,7 @@ com.blackshard.desktop/
 │   ├── body/                  Beden motoru modelleri ve Python ortamı
 │   ├── dna/                   DNA veri paketi (başvuru panelleri, genetik haritalar, Haplogrep, tablolar) ve DNA motorunun Python ortamı
 │   ├── speech/                Konuşma algılama ve konuşmacı tanıma
+│   ├── tagging/               Alan etiketleme modeli (multilingual-e5-small) ve her dilin soru vektörleri
 │   ├── vision/                Fotoğraf açıklama ve görüntü gömme modelleri
 │   ├── perception/            Görüntü ve ses algısı modelleri ve algı motorunun Python ortamı
 │   ├── search/                OpenSearch, eklentileri, Java çalışma ortamı ve MCP köprüsü
@@ -147,7 +148,7 @@ Bir kişiye bağlı kayıt yalnızca klon o kişiyle konuşurken görünür; ano
 
 | Tablo | İçerik |
 |---|---|
-| `settings` | Sohbet ayarları, araç sunucuları ve API sunucusu gibi anahtar-değer ayarları (`computer`: kabuk ve dosya araçlarının çalışma klasörü, izin modu ve ağ erişimi; `computer.rules`: komutlar, dosya yolları ve uygulamalar için kalıcı izin kuralları; `computer.apps`: ekran kontrolünde engellenen uygulamalar; `proactive`: klonun önce yazıp yazmayacağı, ne sıklıkla düşüneceği (bir sayı ve birimi: dakika, saat, gün, hafta ya da ay), sessiz saatleri, kendiliğinden yazdığı konuşmalar (anonim kullanıcı için bir tane, her kişi için ayrı bir tane) ve kontrollerinin durumu; `notifications`: kişinin hangi bildirimleri istediği; `serve.config`: açık mı, bağlantı noktası, yerel ağ erişimi, hangi hizmetlerin çalıştığı ve MCP modu; `serve.keys`: anahtar adları, ipuçları, SHA-256 parmak izleri, geçerlilik süreleri ve istek sınırları; anahtarların kendisi asla saklanmaz; `engrave.*`: yayımlanmış kimlik kartı, kayıt parmak izleri ve sürmekte olan bir Engrav ile tamamlanan bölümleri; `profile_photo`: profil fotoğrafının boyutu, avatar için kare kırpma alanı (fotoğrafın oranı olarak), ışık ve netlik ölçümleri, kameradan mı dosyadan mı geldiği ve son değişme zamanı). |
+| `settings` | Sohbet ayarları, araç sunucuları ve API sunucusu gibi anahtar-değer ayarları (`computer`: kabuk ve dosya araçlarının çalışma klasörü, izin modu ve ağ erişimi; `computer.rules`: komutlar, dosya yolları ve uygulamalar için kalıcı izin kuralları; `computer.apps`: ekran kontrolünde engellenen uygulamalar; `proactive`: klonun önce yazıp yazmayacağı, ne sıklıkla düşüneceği (bir sayı ve birimi: dakika, saat, gün, hafta ya da ay), sessiz saatleri, kendiliğinden yazdığı konuşmalar (anonim kullanıcı için bir tane, her kişi için ayrı bir tane) ve kontrollerinin durumu; `notifications`: kişinin hangi bildirimleri istediği; `serve.config`: açık mı, bağlantı noktası, yerel ağ erişimi, hangi hizmetlerin çalıştığı ve MCP modu; `serve.keys`: anahtar adları, ipuçları, SHA-256 parmak izleri, geçerlilik süreleri ve istek sınırları; anahtarların kendisi asla saklanmaz; `engrave.*`: yayımlanmış kimlik kartı, kayıt parmak izleri ve sürmekte olan bir Engrav ile tamamlanan bölümleri; `tagging.generation`: Engrav etiketleri her yeniden hesapladığında değişir; `search.tags_settled.photos` ve `search.tags_settled.media`: fotoğraf ve dosya belgelerinin en son hangi kayıt etiketlerini aldığı; `profile_photo`: profil fotoğrafının boyutu, avatar için kare kırpma alanı (fotoğrafın oranı olarak), ışık ve netlik ölçümleri, kameradan mı dosyadan mı geldiği ve son değişme zamanı). |
 | `secrets` | API anahtarları ve diğer gizli bilgiler; her biri kullanıcının veri anahtarıyla şifrelenmiş (`nonce`, `ciphertext`). |
 | `search_index_state` | Hafıza dizinindeki her kayıt için içerik özeti, parça sayısı ve dizinlenme zamanı. Dizinin yalnızca değişenleri eşitlemesini sağlar. |
 | `people_index_state` | Aynısı, kişiler dizini için. |
@@ -198,19 +199,21 @@ Her kullanıcının beş OpenSearch dizini vardır; kesinti olmadan yeniden kuru
 | Medya | `bs-media-<kullanıcı-kimliği>-v<şema>`, takma adı `bs-media-<kullanıcı-kimliği>` | Kişinin kendi videolarının ve kayıtlarının her açıklaması için bir belge. Engramın parçasıdır. |
 | Ajan medyası | `bs-agentmedia-<kullanıcı-kimliği>-v<şema>`, takma adı `bs-agentmedia-<kullanıcı-kimliği>` | İnsanların klona gönderdiği kayıtların her açıklaması için bir belge. `memory_search` ile aranır. |
 
-**Metin alanları:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (`content.exact` ve `content.prefix` alt alanlarıyla), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`.
+**Metin alanları:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (`content.exact` ve `content.prefix` alt alanlarıyla), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`, `tags`, `tag_vector`.
 
-**Fotoğraf alanları:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`).
+**Fotoğraf alanları:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`), `tags`, `tag_vector`.
 
-**Kişi alanları:** `kind` (`person`, `anecdote`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `name`, `nickname`, `relation`, `title`, `organization`, `dates`, `phones`, `emails`, `addresses`, `experience_count`, `last_talked`, `anecdote_count`, `photo_ids`, `photo_captions`, `teller_id`, `teller_name`, `event_date`, `event_end`, `event_precision`, `event_year`, `origin`, `content`, `updated_at`.
+**Kişi alanları:** `kind` (`person`, `anecdote`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `name`, `nickname`, `relation`, `title`, `organization`, `dates`, `phones`, `emails`, `addresses`, `experience_count`, `last_talked`, `anecdote_count`, `photo_ids`, `photo_captions`, `teller_id`, `teller_name`, `event_date`, `event_end`, `event_precision`, `event_year`, `origin`, `content`, `updated_at`, `tags`, `tag_vector`.
 
 **Ajan hafızası alanları:** `kind` (`summary`, `note`, `document`, `artifact`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (parçanın belgesindeki karakter konumu), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
 
-**Medya alanları:** `segment_id`, `media_id`, `record_key`, `owner_kind`, `modality`, `window_start_ms`, `window_end_ms`, `content` (İngilizce, `content.exact` ile), `name`, `path`, `event_date`, `event_end`, `model`, `model_revision`.
+**Medya alanları:** `segment_id`, `media_id`, `record_key`, `owner_kind`, `modality`, `window_start_ms`, `window_end_ms`, `content` (İngilizce, `content.exact` ile), `name`, `path`, `event_date`, `event_end`, `model`, `model_revision`, `tags`, `tag_vector`.
 
 **Ajan medyası alanları:** `segment_id`, `record_id`, `kind` (`audio`, `video`), `modality`, `window_start_ms`, `window_end_ms`, `title`, `content`, `speaker`, `speaker_name`, `path`, `when`, `model`, `model_revision`.
 
 **Ajan görseli alanları:** `image_id`, `name`, `ai_caption`, `speaker`, `speaker_name`, `session_id`, `when`, `embedding` (`knn_vector`).
+
+Engram dizinlerinde `tags`, bir belgenin ait olduğu Engrav alanlarının id'lerini, `tag_vector` da bunların bulunduğu vektörü tutar: saklanan ama `_source` dışında bırakılan ikili bir alan (base64'te 384 little-endian float); bu yüzden arama sonuçlarına hiç girmez (bkz. [Yapay zekâ hattı](ai-pipeline.md#alan-etiketleme)).
 
 Engram'ın arama araçları yalnızca kendi dizinlerinde, kişiler dizininde de yalnızca Kişiler izni açıkken çalışır; ajan hafızasına kendi araçlarıyla ulaşılır.
 

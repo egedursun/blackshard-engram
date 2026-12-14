@@ -24,7 +24,7 @@ export function EngraveOverviewCard({ onOpen }: { onOpen: () => void }) {
   const { status, loadError, refresh } = useEngrave();
   const phase = status?.phase ?? null;
   const stale = phase === "done" && Boolean(status?.stale);
-  const description = !status ? "" : phase === "running" ? L.running : phase === "paused" ? L.paused : phase === "done" ? (stale ? L.stale : L.done) : L.idle;
+  const description = !status ? "" : phase === "running" ? L.running : phase === "paused" ? L.paused : phase === "done" ? (stale ? (status.taggingReady ? L.stale : L.staleNeedsModel) : L.done) : status.taggingReady ? L.idle : L.idleNeedsModel;
   const percent = status ? engravePercent(status) : 0;
   const card = status?.card ?? null;
 

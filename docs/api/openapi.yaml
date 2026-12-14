@@ -8793,6 +8793,37 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_email_change_confirm":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_email_change_confirm
+      summary: Collective email change confirm
+      x-client-method: api.collectiveEmailChangeConfirm
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+              required:
+                - code
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_email_change_start":
     post:
       tags:
@@ -9202,6 +9233,28 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_recovery_email":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_recovery_email
+      summary: Collective recovery email
+      x-client-method: api.collectiveRecoveryEmail
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_recovery_finish":
     post:
       tags:
@@ -9234,6 +9287,39 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/CollectiveRecoveredKey"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_recovery_reveal":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_recovery_reveal
+      summary: Collective recovery reveal
+      x-client-method: api.collectiveRecoveryReveal
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+              required:
+                - password
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CollectiveRevealed"
         default:
           description: The command failed.
           content:
@@ -12237,6 +12323,23 @@ components:
         - key
         - adopted
         - balance
+    CollectiveRevealed:
+      type: object
+      properties:
+        id:
+          type: string
+        card:
+          oneOf:
+            - $ref: "#/components/schemas/CollectiveCard"
+            - type: "null"
+        error:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - card
+        - error
     CollectiveStatus:
       type: object
       properties:
@@ -12258,6 +12361,7 @@ components:
             - "null"
           enum:
             - remoteDeleted
+            - ancestorDeleted
             - expired
             - removed
             - balanceOut
@@ -12960,6 +13064,8 @@ components:
           type: boolean
         languageChanged:
           type: boolean
+        taggingReady:
+          type: boolean
       required:
         - phase
         - done
@@ -12971,6 +13077,7 @@ components:
         - threshold
         - stale
         - languageChanged
+        - taggingReady
     Experience:
       type: object
       properties:
@@ -13744,6 +13851,10 @@ components:
           type:
             - number
             - "null"
+        taggingReady:
+          type: boolean
+        taggingBytes:
+          type: number
       required:
         - ready
         - complete
@@ -13752,6 +13863,8 @@ components:
         - downloading
         - requiredBytes
         - freeBytes
+        - taggingReady
+        - taggingBytes
     MusicStatus:
       type: object
       properties:
@@ -14519,12 +14632,18 @@ components:
           type: number
         tokens:
           type: number
+        tagged:
+          type: number
+        tagging:
+          type: boolean
       required:
         - answers
         - memories
         - writings
         - chunks
         - tokens
+        - tagged
+        - tagging
     SearchStatus:
       type: object
       properties:

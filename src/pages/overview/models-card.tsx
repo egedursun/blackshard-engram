@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AudioLines, Brush, Captions, ChevronRight, Clapperboard, Dna, Music, PersonStanding, ScanEye, ScanFace } from "lucide-react";
+import { AudioLines, Brush, Captions, ChevronRight, Clapperboard, Dna, Music, PersonStanding, ScanEye, ScanFace, Tags } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { BodyStatus, DnaStatus, FaceStatus, ImageStatus, ModelStatus, MusicStatus, PerceptionEngineStatus, VisionStatus, VoiceModelStatus } from "@/lib/api";
@@ -14,7 +14,7 @@ import { InlineError } from "@/components/ui/inline-error";
 type RowState = "ready" | "downloading" | "paused" | "missing" | "unsupported" | "off";
 
 interface Row {
-  key: "speech" | "vision" | "voice" | "face" | "body" | "dna" | "image" | "music" | "perception";
+  key: "speech" | "tagging" | "vision" | "voice" | "face" | "body" | "dna" | "image" | "music" | "perception";
   page: PageKey;
   open?: () => void;
   label?: string;
@@ -60,6 +60,13 @@ function rowOf(key: Row["key"], page: PageKey, icon: ReactNode, source: Source |
             ? "off"
             : "missing";
   return { key, page, icon, state, percent, done, total };
+}
+
+type Task = InstallTask<{ downloadedBytes: number; totalBytes: number }>;
+
+function slice(task: Task, from: number, size: number): Task {
+  const done = task.progress ? task.progress.downloadedBytes - from : null;
+  return { ...task, active: task.active && done !== null && done >= 0 && done < size, progress: done === null ? task.progress : { downloadedBytes: Math.min(size, Math.max(0, done)), totalBytes: size } };
 }
 
 function StatePill({ row }: { row: Row }) {
@@ -124,8 +131,10 @@ export function ModelsCard({
   onNavigate: (page: PageKey) => void;
 }) {
   const m = t.overview.models;
+  const speechBytes = speech ? speech.expectedBytes - speech.taggingBytes : 0;
   const rows = [
-    rowOf("speech", "experiences", <Captions className="size-[18px]" />, speech && { ready: speech.complete, supported: true, downloadedBytes: speech.downloadedBytes, expectedBytes: speech.expectedBytes }, speechTask),
+    rowOf("speech", "experiences", <Captions className="size-[18px]" />, speech && { ready: speech.complete, supported: true, downloadedBytes: Math.min(speech.downloadedBytes, speechBytes), expectedBytes: speechBytes }, slice(speechTask, 0, speechBytes)),
+    rowOf("tagging", "chat", <Tags className="size-[18px]" />, speech && { ready: speech.taggingReady, supported: true, downloadedBytes: speech.taggingReady ? speech.taggingBytes : Math.max(0, speech.downloadedBytes - speechBytes), expectedBytes: speech.taggingBytes }, slice(speechTask, speechBytes, speech?.taggingBytes ?? 0)),
     rowOf("vision", "gallery", <ScanEye className="size-[18px]" />, vision && { ready: vision.ready, supported: vision.supported, downloadedBytes: vision.downloadedBytes, expectedBytes: vision.expectedBytes, paused: vision.paused }, visionTask),
     rowOf("voice", "voice", <AudioLines className="size-[18px]" />, voice && { ready: voice.ready, supported: voice.engineAvailable, downloadedBytes: voice.downloadedBytes, expectedBytes: voice.expectedBytes }, voiceTask),
     rowOf("face", "face", <ScanFace className="size-[18px]" />, face && { ready: face.ready, supported: face.engineAvailable, downloadedBytes: face.downloadedBytes, expectedBytes: face.expectedBytes }, faceTask),

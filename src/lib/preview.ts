@@ -275,13 +275,26 @@ let voiceSamples: VoiceSample[] = Array.from({ length: 57 }, (_, i) => ({
 }));
 
 const SPEECH_BYTES = 604_565_382;
+const TAGGING_BYTES = 135_390_915;
+const REQUIRED_BYTES = SPEECH_BYTES + TAGGING_BYTES;
 const VISION_BYTES = 2_540_746_474;
 
 function modelPreview(): ModelStatus {
   const tr = mockTransfers.speech;
-  const missing = new URLSearchParams(window.location.search).get("speechmodel") === "missing" && tr.done < SPEECH_BYTES;
-  if (!missing) return { ready: true, complete: true, downloadedBytes: SPEECH_BYTES, expectedBytes: SPEECH_BYTES, downloading: false, requiredBytes: 0, freeBytes: 182_000_000_000 };
-  return { ready: true, complete: false, downloadedBytes: tr.done, expectedBytes: SPEECH_BYTES, downloading: tr.running, requiredBytes: SPEECH_BYTES - tr.done, freeBytes: 182_000_000_000 };
+  const params = new URLSearchParams(window.location.search);
+  const from = params.get("speechmodel") === "missing" ? 0 : params.get("tagging") === "missing" ? SPEECH_BYTES : REQUIRED_BYTES;
+  const done = Math.min(REQUIRED_BYTES, Math.max(from, tr.done));
+  return {
+    ready: done >= SPEECH_BYTES,
+    complete: done >= SPEECH_BYTES,
+    downloadedBytes: done,
+    expectedBytes: REQUIRED_BYTES,
+    downloading: tr.running,
+    requiredBytes: REQUIRED_BYTES - done,
+    freeBytes: 182_000_000_000,
+    taggingReady: done >= REQUIRED_BYTES,
+    taggingBytes: TAGGING_BYTES,
+  };
 }
 
 function visionPreview() {
@@ -396,12 +409,13 @@ function engraveStatus(): EngraveStatus {
       engraveCard = engraveCardOf(Date.now());
       engraveJob = null;
     } else {
-      return { phase: engraveJob.paused ? "paused" : "running", done, total: ENGRAVE_TOTAL, error: engraveJob.error, startedAt: engraveJob.startedAt, card: engraveCard, pending: 0, threshold: 0, stale: false, languageChanged: false };
+      return { phase: engraveJob.paused ? "paused" : "running", done, total: ENGRAVE_TOTAL, error: engraveJob.error, startedAt: engraveJob.startedAt, card: engraveCard, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady: true };
     }
   }
-  if (!engraveCard) return { phase: "idle", done: 0, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: null, pending: 0, threshold: 0, stale: false, languageChanged: false };
+  const taggingReady = modelPreview().taggingReady;
+  if (!engraveCard) return { phase: "idle", done: 0, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: null, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady };
   const pending = engraveDemo === "stale" ? 312 : 4;
-  return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false };
+  return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false, taggingReady };
 }
 
 const manySessions: ChatSession[] = Array.from({ length: Number(new URLSearchParams(window.location.search).get("chats") ?? "0") }, (_, i) => ({ id: (i + 1).toString(16).padStart(32, "a"), title: `Deneme sohbeti ${i + 1}`, createdAt: Date.now() - (i + 30) * 86_400_000, updatedAt: Date.now() - (i + 30) * 86_400_000, messageCount: 2, preview: `Önizleme ${i + 1}`, speaker: null, speakerSource: null, proactive: false, connection: false, unread: false }));
@@ -1051,7 +1065,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "model_status":
       return modelPreview();
     case "download_model":
-      await mockTransfer("speech", SPEECH_BYTES);
+      if (mockTransfers.speech.done < SPEECH_BYTES && new URLSearchParams(window.location.search).get("tagging") === "missing") mockTransfers.speech.done = SPEECH_BYTES;
+      await mockTransfer("speech", REQUIRED_BYTES);
       return modelPreview();
     case "vision_status":
       return visionPreview();
@@ -1677,7 +1692,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         downloadedBytes: 223518885,
         totalBytes: 223518885,
         error: null,
-        stats: { answers: 467, memories: 40, writings: 11, chunks: 541, tokens: 168400 },
+        stats: { answers: 467, memories: 40, writings: 11, chunks: 541, tokens: 168400, tagged: new URLSearchParams(window.location.search).get("tagging") === "missing" ? 0 : 538, tagging: new URLSearchParams(window.location.search).get("tagging") !== "missing" },
         syncing: false,
         syncDone: 0,
         syncTotal: 0,

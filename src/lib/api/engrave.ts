@@ -26,6 +26,7 @@ export interface EngraveStatus {
   threshold: number;
   stale: boolean;
   languageChanged: boolean;
+  taggingReady: boolean;
 }
 
 export const engraveApi = {

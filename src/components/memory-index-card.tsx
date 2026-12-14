@@ -117,7 +117,13 @@ export function MemoryIndexCard({ status, onRetry, retryError, loadError, onRelo
         {settled && (
           <Text variant="caption" className="tabular-nums">
             {stats
-              ? [t.overview.memoryIndex.summary(stats.chunks, stats.tokens), status?.lastSyncAt ? t.overview.memoryIndex.synced(formatRelative(status.lastSyncAt)) : null].filter(Boolean).join(" · ")
+              ? [
+                  t.overview.memoryIndex.summary(stats.chunks, stats.tokens),
+                  stats.tagging ? t.overview.memoryIndex.tagged(stats.tagged) : t.overview.memoryIndex.taggingWaiting,
+                  status?.lastSyncAt ? t.overview.memoryIndex.synced(formatRelative(status.lastSyncAt)) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               : t.overview.memoryIndex.queued}
           </Text>
         )}

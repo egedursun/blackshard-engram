@@ -9,6 +9,7 @@ Bu belge, BlackShard'ın kayıtları, metinleri ve fotoğrafları nasıl dijital
 | Konuşma tanıma | whisper.cpp üzerinden Whisper large-v3-turbo (q5_0) | Çekirdek süreç | Apple Silicon'da Metal; diğerlerinde CPU, isteğe bağlı Vulkan ya da CUDA derlemeleri |
 | Konuşma algılama | Silero VAD (ONNX) | Çekirdek süreç | CPU |
 | Konuşmacı tanıma | 3D-Speaker CAM++ (ONNX) | Çekirdek süreç | CPU |
+| Alan etiketleme | multilingual-e5-small (int8 ONNX) | Çekirdek süreç | CPU |
 | Ses klonu | VoxCPM2 | Ses motoru (Python) | Apple Silicon'da ve NVIDIA kartlı bilgisayarlarda (CUDA derlemesi) GPU, diğerlerinde CPU |
 | Yüz klonu | LAM-20K | Yüz motoru (Python) | Yalnızca CPU |
 | Konuşan yüz | ampixa-talkinghead (Ditto) ve multilingual-basic-emotions-base | Konuşan yüz motoru (Python) | Apple Silicon'da Core ML; Linux'ta NVIDIA ile CUDA, Windows'ta DirectML üzerinden ONNX Runtime; diğerlerinde CPU |
@@ -108,14 +109,26 @@ Arama servisi (`src-tauri/src/search/`) her kullanıcının OpenSearch dizinleri
 
 Durum (kuruluyor, başlıyor, eşitleniyor, hazır, başarısız) ve sayılar Genel bakış sayfasında ve gezinme çubuğunda gösterilir.
 
+## Alan etiketleme
+
+Kişinin kendi sözlerinden oluşan her parça, ait olduğu Engrav alanlarıyla etiketlenir (`src-tauri/src/tagging/`, `src-tauri/src/search/tags.rs`). Alanlar Engrav şemasının 205 alanıdır; ayrı bir kategori listesi yoktur. Specter'lar, Discovery Index ve arama kataloğu bu etiketleri kullanır.
+
+- **Model.** multilingual-e5-small, int8 ONNX; ONNX Runtime ile çekirdek süreçte çalışır. Genel bakıştaki zorunlu indirmenin parçasıdır; Whisper ve iki konuşma modeliyle birlikte, Collective kullansın kullanmasın herkes için iner. Engrav onu bekler.
+- **Örnekler.** 1.968 sorunun her biri kendi alanının bir örneğidir: cevap varsa kişinin cevabı (birden çok parçalı bir cevabın vektörleri tek vektörde ortalanır), yoksa sorunun kendi metni. Soru vektörleri herkes için aynıdır ve modelin yanında tutulur (`models/tagging/questions-<dil>.bin`).
+- **Etiketler.** Bir parça, kendisine en yakın beş örneğin (kosinüs benzerliği) alanlarını alır; yani bir ile beş arası etiket. Cevaplar sorularının alanını doğrudan alır; model onları yalnızca sorularının yerine geçebilmeleri için vektöre çevirir.
+- **Yalnızca kişinin sözü.** Anılar, yazıtlar, yaşantılar (dökümler), anekdotlar, kişinin anlattığı kişiler (bir ilişki ya da açıklama; çıplak bir rehber kaydının etiketi olmaz) ve kişinin fotoğraf ve dosyalarına yazdığı açıklamalar etiketlenir. Modelin yazdığı fotoğraf açıklamaları ile görüntü ve ses açıklamaları hiçbir zaman etiketlenmez. Bir kayda bağlı fotoğraf ya da dosya o kaydın etiketlerini de alır. Kişinin hiçbir sözünü taşımayan öğe etiketsiz kalır.
+- **Ne zaman.** Değişen kayıtlar dizinlenirken etiketlenir. Model indiğinde mevcut bütün parçalar bir kez etiketlenir (model, her kaydın dizin parmak izinin parçasıdır). Engrav, kartı yayımlamadan önce bütün etiketleri dizinde saklanan vektörlerden, yeniden vektöre çevirmeden hesaplar; fotoğraflar ve dosyalar sonra yeni kayıt etiketlerini alır.
+- **Nerede.** Etiketler her belgede `tags` olarak durur; vektör `tag_vector` adlı, saklanan ama `_source` dışında tutulan ikili bir alandadır, bu yüzden arama sonuçlarına hiç girmez.
+
 ## Kimlik kartı (Engrav)
 
 Engrav; sohbetin, API'nin ve MCP sunucusunun sistem promptuna giren bir kimlik kartı oluşturur. Böylece klon, ayrıntıları aramadan önce kim olduğunu bilir. Sohbet ayarlarının yanındaki Engrav düğmesinden, bağlı modelle başlatılır.
 
-- **Şema.** `src-tauri/engrave/schema.json` kartı 45 tematik bölüme ve 205 tipli alana (metin, liste, kişiler, çizelge, kural, aralık, dağılım) ayırır. Her bölüm tek bir kategorinin bir ya da birkaç soru alt grubundan beslenir; her alan birkaç soruyu bir araya getirir. 231 alt grubun her biri tam olarak bir bölüme aittir ve 1.968 sorunun her biri tam olarak bir alanı besler; bunu iki dilde bir test denetler.
+- **Şema.** `src-tauri/engrave/schema.json` kartı 45 tematik bölüme ve 205 tipli alana (metin, liste, kişiler, çizelge, kural, aralık, dağılım) ayırır; her alanın hiçbir zaman başka bir alana verilmeyen kalıcı bir `id`'si vardır (`src-tauri/engrave/specters.json` hazır Specter'ların alanlarını bu id'lerle sayar). Her bölüm tek bir kategorinin bir ya da birkaç soru alt grubundan beslenir; her alan birkaç soruyu bir araya getirir. 231 alt grubun her biri tam olarak bir bölüme aittir ve 1.968 sorunun her biri tam olarak bir alanı besler; bunu iki dilde bir test denetler.
 - **Ajanlar.** Her bölümü yalnızca salt okunur hafıza ve fotoğraf araçlarına sahip kendi ajanı araştırır (`src-tauri/prompts/engrave.<dil>.md`). Ajan, kişinin o bölümün sorularına verdiği cevapları alır; alanları doldurmak için anıları, yazıtları, yaşantıları ve fotoğrafları arar ve bir JSON nesnesi döndürür: `metin` alanları tek cümle, kişiler ve çizelgeler en fazla altı, diğer liste türleri en fazla üç öğe, her öğe tek kısa cümle (dağılım bütün paylarını korur); yaş ve süre hesaplanmaz, tarih yazılır. Alanları uzun kalan bir bölüm, yeni araştırma yapılmadan bir kez yoğunlaştırılmak üzere geri gönderilir; kısa hâli yalnızca hiçbir alanı düşürmüyorsa kullanılır. Ajanlar paralel çalışır (aboneliklerde dört, API modellerinde sekiz). Başarısız olan ya da okunamayan çıktı veren bir bölüm üç kez yeniden denenir; bundan sonra ya da modele ulaşılamadığında Engrav duraklar ve devam ettirilebilir.
 - **Birleştirme.** Tamamlanan bölümler tek tek saklanır. Ancak 45 bölümün hepsi bittiğinde, şema sırasıyla ve başka bir model çağrısı olmadan karta birleştirilir; o zamana kadar önceki kart kullanılmaya devam eder. İptal etmek tamamlanan her bölümü siler ve promptu değiştirmez. Uygulamadan çıkılarak ya da oturum kapatılarak yarıda kalan bir Engrav, bir sonraki girişte kaldığı yerden devam eder.
 - **Güncelleme.** Kart, oluşturulduğu her kaydın parmak izini tutar. Eklenen, değiştirilen ya da silinen kayıtlar bu sayının %10'una (en az 20) ulaştığında ya da uygulama dili değiştiğinde güncelleme önerilir; güncelleme bütün kartı yeniden oluşturur.
+- **Etiketler.** Engrav etiketleme modeline ihtiyaç duyar; model inene kadar Engrav düğmesi pasif kalır ve nedenini yazar. Bütün etiketlerin yeniden hesaplanması (bkz. Alan etiketleme), kart yayımlanmadan önceki son adımdır.
 
 ## Ajan hafızası
 

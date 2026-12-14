@@ -10,6 +10,8 @@ export interface SearchIndexStats {
   experiences?: number;
   chunks: number;
   tokens: number;
+  tagged: number;
+  tagging: boolean;
 }
 
 export type PhotoPhase = "idle" | "unsupported" | "installing" | "embedding" | "captioning" | "ready" | "failed";

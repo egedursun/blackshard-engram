@@ -148,7 +148,7 @@ export function OverviewPage({
 
   return (
     <Page scrollRef={scrollRef} title={t.overview.page.title} description={t.overview.page.description}>
-      {model && !model.ready && <ModelBanner status={model} download={modelDownload} />}
+      {model && (!model.complete || !model.taggingReady) && <ModelBanner status={model} download={modelDownload} />}
 
       <OverviewHero
         totals={totals}
