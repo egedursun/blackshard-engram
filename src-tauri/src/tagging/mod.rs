@@ -5,10 +5,11 @@ use std::time::{Duration, Instant};
 
 use base64::Engine;
 use ndarray::Array2;
+use ort::session::builder::GraphOptimizationLevel;
 use ort::session::Session;
 use ort::value::Tensor;
 use sha2::{Digest, Sha256};
-use tokenizers::{PaddingParams, PaddingStrategy, Tokenizer, TruncationParams};
+use tokenizers::{Tokenizer, TruncationParams};
 
 use crate::engrave::schema;
 use crate::error::{AppError, AppResult};
@@ -18,7 +19,6 @@ pub const DIM: usize = 384;
 pub const NEAREST: usize = 5;
 pub const STAMP: &str = "multilingual-e5-small-int8";
 const MAX_TOKENS: usize = 512;
-const BATCH: usize = 8;
 const PREFIX: &str = "query: ";
 pub const MODEL_FILE: &str = "model_quantized.onnx";
 pub const TOKENIZER_FILE: &str = "tokenizer.json";
@@ -100,8 +100,7 @@ impl Tagger {
     pub fn load(dir: &Path) -> AppResult<Self> {
         let mut tokenizer = Tokenizer::from_file(dir.join(TOKENIZER_FILE)).map_err(model_error)?;
         tokenizer.with_truncation(Some(TruncationParams { max_length: MAX_TOKENS, ..Default::default() })).map_err(model_error)?;
-        let pad = tokenizer.token_to_id("<pad>").unwrap_or(1);
-        tokenizer.with_padding(Some(PaddingParams { strategy: PaddingStrategy::BatchLongest, pad_id: pad, pad_token: "<pad>".into(), ..Default::default() }));
+        tokenizer.with_padding(None);
         Ok(Self { dir: dir.to_path_buf(), env: crate::onnx::env()?, tokenizer, session: Mutex::new(None), questions: Mutex::new(HashMap::new()) })
     }
 
@@ -114,30 +113,21 @@ impl Tagger {
     }
 
     pub fn embed(&self, texts: &[String]) -> AppResult<Vec<Vec<f32>>> {
-        let mut out = Vec::with_capacity(texts.len());
-        for batch in texts.chunks(BATCH) {
-            out.extend(self.embed_batch(batch)?);
-        }
-        Ok(out)
+        texts.iter().map(|t| self.embed_one(t)).collect()
     }
 
-    fn embed_batch(&self, texts: &[String]) -> AppResult<Vec<Vec<f32>>> {
-        let inputs: Vec<String> = texts.iter().map(|t| format!("{PREFIX}{}", t.trim())).collect();
-        let encodings = self.tokenizer.encode_batch(inputs, true).map_err(model_error)?;
-        let rows = encodings.len();
-        let width = encodings.first().map(|e| e.get_ids().len()).unwrap_or(0);
-        let mut ids = Vec::with_capacity(rows * width);
-        let mut mask = Vec::with_capacity(rows * width);
-        for e in &encodings {
-            ids.extend(e.get_ids().iter().map(|&i| i as i64));
-            mask.extend(e.get_attention_mask().iter().map(|&m| m as i64));
-        }
+    fn embed_one(&self, text: &str) -> AppResult<Vec<f32>> {
+        let encoding = self.tokenizer.encode(format!("{PREFIX}{}", text.trim()), true).map_err(model_error)?;
+        let (rows, width) = (1, encoding.get_ids().len());
+        let ids: Vec<i64> = encoding.get_ids().iter().map(|&i| i as i64).collect();
         let ids = Tensor::from_array(Array2::from_shape_vec((rows, width), ids).map_err(model_error)?).map_err(model_error)?;
-        let attention = Array2::from_shape_vec((rows, width), mask.clone()).map_err(model_error)?;
+        let attention = Array2::<i64>::ones((rows, width));
         let types = Tensor::from_array(Array2::<i64>::zeros((rows, width))).map_err(model_error)?;
         let mut guard = self.session.lock().map_err(|_| AppError::Internal("tagger lock poisoned".into()))?;
         if guard.is_none() {
             let session = Session::builder(&self.env)
+                .map_err(model_error)?
+                .with_optimization_level(GraphOptimizationLevel::Level3)
                 .map_err(model_error)?
                 .with_intra_threads(threads())
                 .map_err(model_error)?
@@ -159,26 +149,16 @@ impl Tagger {
         if dim != DIM || data.len() != rows * width * DIM {
             return Err(model_error(format!("unexpected output shape {shape:?}")));
         }
-        let mut vectors = Vec::with_capacity(rows);
-        for r in 0..rows {
-            let mut sum = vec![0f32; DIM];
-            let mut count = 0f32;
-            for t in 0..width {
-                if mask[r * width + t] == 0 {
-                    continue;
-                }
-                count += 1.0;
-                let at = (r * width + t) * DIM;
-                for (s, x) in sum.iter_mut().zip(&data[at..at + DIM]) {
-                    *s += x;
-                }
+        let mut sum = vec![0f32; DIM];
+        for token in data.chunks(DIM) {
+            for (s, x) in sum.iter_mut().zip(token) {
+                *s += x;
             }
-            if count == 0.0 || sum.iter().any(|x| !x.is_finite()) {
-                return Err(model_error("empty or invalid output"));
-            }
-            vectors.push(normalize(sum.into_iter().map(|x| x / count).collect()));
         }
-        Ok(vectors)
+        if width == 0 || sum.iter().any(|x| !x.is_finite()) {
+            return Err(model_error("empty or invalid output"));
+        }
+        Ok(normalize(sum.into_iter().map(|x| x / width as f32).collect()))
     }
 
     pub fn questions(&self, lang: Lang) -> AppResult<Arc<Vec<Vec<f32>>>> {

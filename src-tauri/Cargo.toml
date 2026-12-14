@@ -133,6 +133,15 @@ opt-level = 3
 [profile.dev.package.tiktoken-rs]
 opt-level = 3
 
+[profile.dev.package.tokenizers]
+opt-level = 3
+
+[profile.dev.package.spm_precompiled]
+opt-level = 3
+
+[profile.dev.package.unicode-normalization-alignments]
+opt-level = 3
+
 [profile.dev.package.fancy-regex]
 opt-level = 3
 

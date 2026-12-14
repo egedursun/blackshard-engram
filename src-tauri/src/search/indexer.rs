@@ -472,10 +472,15 @@ pub async fn sync(client: &Client, data: &Arc<UserData>, tagger: Option<&Arc<Tag
                 }
                 Ok(vectors) => {
                     if examples.is_none() {
-                        examples = Some(tags::examples(client, t, &index, lang, fresh.clone(), Some(&live_answers)).await?);
+                        examples = tags::examples(client, t, &index, lang, fresh.clone(), Some(&live_answers)).await.map(Some).unwrap_or_else(|e| {
+                            tag_error.get_or_insert(e.to_string());
+                            None
+                        });
                     }
-                    let found = examples.as_ref().expect("examples");
-                    Ok(vectors.into_iter().map(|v| (found.tags(&v), v)).collect())
+                    match examples.as_ref() {
+                        Some(found) => Ok(vectors.into_iter().map(|v| (found.tags(&v), v)).collect()),
+                        None => Err(AppError::Model(tag_error.clone().unwrap_or_default())),
+                    }
                 }
                 Err(e) => Err(e),
             };
