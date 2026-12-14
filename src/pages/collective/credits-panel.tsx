@@ -42,8 +42,8 @@ export function BalanceFigures({ balance, days }: { balance: CollectiveBalance; 
   return (
     <div className="grid gap-2.5 sm:grid-cols-3">
       <Figure label={C.available} value={formatCredits(balance.availableMicro)} sub={days !== undefined && days !== null ? t.collective.tiles.credits.days(days) : undefined} tone="accent" />
-      <Figure label={C.reserved} value={formatCredits(balance.reservedMicro)} tone="muted" />
-      <Figure label={C.balance} value={formatCredits(balance.balanceMicro)} />
+      <Figure label={C.reserved} value={formatCredits(balance.reservedMicro)} sub={C.reservedSub} tone="muted" />
+      <Figure label={C.balance} value={formatCredits(balance.balanceMicro)} sub={C.balanceSub} />
     </div>
   );
 }
@@ -222,6 +222,8 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
     );
   }
 
+  if (status?.note === "keyRotated") return null;
+
   const days = credits && prices ? daysLeft(prices, credits.balance) : null;
   const daily = credits && prices ? dailyMicro(prices, credits.balance, null) : 0;
 
@@ -271,8 +273,6 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
         }}
       />
 
-      {status?.note !== "keyRotated" && (
-      <>
       <Section
         title={C.balance}
         actions={
@@ -297,8 +297,6 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
       <Section title={C.ledger}>
         <Ledger state={state} profileId={profileId} />
       </Section>
-      </>
-      )}
 
     </div>
   );
