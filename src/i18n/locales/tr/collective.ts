@@ -28,7 +28,7 @@ export const collective = {
       reserved: (n: string) => `${n} kredi rezervde`,
       noKeySub: "Collective kredilerle çalışır",
       renewed: "Anahtar yenilendi",
-      renewedSub: "Yeni anahtarı bu profile gir",
+      renewedSub: "Yeni anahtarı bu profile bağla",
     },
   },
   hints: {

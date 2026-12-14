@@ -29,7 +29,7 @@ export const collective: Messages["collective"] = {
       reserved: (n: string) => `${n} credits reserved`,
       noKeySub: "Collective runs on credits",
       renewed: "Key renewed",
-      renewedSub: "Enter the new key in this profile",
+      renewedSub: "Link the new key to this profile",
     },
   },
   hints: {
