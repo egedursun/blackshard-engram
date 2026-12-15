@@ -27,6 +27,7 @@ export interface CollectiveBalance {
   availableMicro: number;
   copies: number;
   bytes: number;
+  indexBytes: number;
 }
 
 export type CollectiveLedgerKind = "purchase" | "storage" | "server_share" | "download" | "refund" | "reservation" | "transfer" | "unknown";
@@ -75,6 +76,9 @@ export interface CollectivePrices {
   serverShareMonthMicro: number;
   trafficMicroPerGb: number;
   reservationMicroPerGb: number;
+  indexMonthMicroPerGb: number;
+  indexReservationMicroPerGb: number;
+  indexDiskPpm: number;
 }
 
 export interface CollectiveCard {

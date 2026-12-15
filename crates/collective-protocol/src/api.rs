@@ -173,6 +173,8 @@ pub struct Balance {
     pub copies: u64,
     #[serde(default)]
     pub bytes: u64,
+    #[serde(default)]
+    pub index_bytes: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

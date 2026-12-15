@@ -106,11 +106,12 @@ pub struct BalanceView {
     pub available_micro: i64,
     pub copies: u64,
     pub bytes: u64,
+    pub index_bytes: u64,
 }
 
 impl From<collective_protocol::api::Balance> for BalanceView {
     fn from(b: collective_protocol::api::Balance) -> Self {
-        Self { balance_micro: b.balance_micro, reserved_micro: b.reserved_micro, available_micro: b.available_micro, copies: b.copies, bytes: b.bytes }
+        Self { balance_micro: b.balance_micro, reserved_micro: b.reserved_micro, available_micro: b.available_micro, copies: b.copies, bytes: b.bytes, index_bytes: b.index_bytes }
     }
 }
 
@@ -121,11 +122,22 @@ pub struct PricesView {
     pub server_share_month_micro: i64,
     pub traffic_micro_per_gb: i64,
     pub reservation_micro_per_gb: i64,
+    pub index_month_micro_per_gb: i64,
+    pub index_reservation_micro_per_gb: i64,
+    pub index_disk_ppm: i64,
 }
 
 impl From<collective_protocol::api::Prices> for PricesView {
     fn from(p: collective_protocol::api::Prices) -> Self {
-        Self { storage_month_micro_per_gb: p.storage_month_micro_per_gb, server_share_month_micro: p.server_share_month_micro, traffic_micro_per_gb: p.traffic_micro_per_gb, reservation_micro_per_gb: p.reservation_micro_per_gb }
+        Self {
+            storage_month_micro_per_gb: p.storage_month_micro_per_gb,
+            server_share_month_micro: p.server_share_month_micro,
+            traffic_micro_per_gb: p.traffic_micro_per_gb,
+            reservation_micro_per_gb: p.reservation_micro_per_gb,
+            index_month_micro_per_gb: p.index_month_micro_per_gb,
+            index_reservation_micro_per_gb: p.index_reservation_micro_per_gb,
+            index_disk_ppm: p.index_disk_ppm,
+        }
     }
 }
 

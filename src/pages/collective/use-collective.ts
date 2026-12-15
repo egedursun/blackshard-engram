@@ -9,10 +9,15 @@ export function reservationMicro(prices: CollectivePrices, bytes: number): numbe
   return Math.ceil((bytes / GB) * prices.reservationMicroPerGb);
 }
 
-export function dailyMicro(prices: CollectivePrices, paying: { copies: number; bytes: number }, joining: number | null): number {
+export function indexDisk(prices: CollectivePrices, indexBytes: number): number {
+  return indexBytes * ((prices.indexDiskPpm || 1_000_000) / 1_000_000);
+}
+
+export function dailyMicro(prices: CollectivePrices, paying: { copies: number; bytes: number; indexBytes?: number }, joining: number | null): number {
   const copies = paying.copies + (joining !== null ? 1 : 0);
   const bytes = paying.bytes + (joining ?? 0);
-  return ((bytes / GB) * prices.storageMonthMicroPerGb + copies * prices.serverShareMonthMicro) / 30;
+  const index = indexDisk(prices, paying.indexBytes ?? 0);
+  return ((bytes / GB) * prices.storageMonthMicroPerGb + (index / GB) * prices.indexMonthMicroPerGb + copies * prices.serverShareMonthMicro) / 30;
 }
 
 export function daysLeft(prices: CollectivePrices, balance: CollectiveBalance): number | null {

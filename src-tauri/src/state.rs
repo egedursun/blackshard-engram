@@ -423,6 +423,7 @@ impl Inner {
 
     fn release_profile_work(&self, profile_id: &str) {
         crate::collective::cancel(profile_id);
+        crate::collective::online::stop(profile_id);
         self.serve.stop_profile(profile_id);
         self.chat.stop_profile(profile_id);
         let chat = Arc::clone(&self.chat);

@@ -154,6 +154,7 @@ fn reset(state: &AppState, data: &UserData, note: Note) -> crate::error::AppResu
     let local = Local { note: Some(note), specters_off: true, ..Local::default() };
     super::save(state, profile, &local)?;
     let _ = fs::remove_file(super::local_dir(state, profile).join("cache.json"));
+    super::online::stop(profile);
     super::presence::apply_off(state, data)?;
     Ok(())
 }

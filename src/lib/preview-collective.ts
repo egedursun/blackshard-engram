@@ -19,7 +19,7 @@ let waitingMicro = 0;
 const balance = (): CollectiveBalance => {
   const others = ledger.some((e) => e.copy === OTHER_COPY) ? 1 : 0;
   const own = status.started ? 1 : 0;
-  return { balanceMicro, reservedMicro, availableMicro: balanceMicro - reservedMicro, copies: own + others, bytes: own * status.bytes + others * 2_400_000_000 };
+  return { balanceMicro, reservedMicro, availableMicro: balanceMicro - reservedMicro, copies: own + others, bytes: own * status.bytes + others * 2_400_000_000, indexBytes: own * 12_000_000 };
 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -176,7 +176,7 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
     case "collective_status":
       return { ...status };
     case "collective_prices":
-      return { storageMonthMicroPerGb: MICRO, serverShareMonthMicro: 30 * MICRO, trafficMicroPerGb: 4 * MICRO, reservationMicroPerGb: 3 * MICRO };
+      return { storageMonthMicroPerGb: MICRO, serverShareMonthMicro: 30 * MICRO, trafficMicroPerGb: 4 * MICRO, reservationMicroPerGb: 3 * MICRO, indexMonthMicroPerGb: 4 * MICRO, indexReservationMicroPerGb: 12 * MICRO, indexDiskPpm: 1_400_000 };
     case "collective_credit_key_new":
       return undefined;
     case "collective_credit_key_verify": {
@@ -301,7 +301,7 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
     case "collective_recovery_keys":
       return [
         { keyId: "a1".repeat(32), creditKey: status.creditKey ?? PREVIEW_KEY, balance: balance(), inThisProfile: status.creditKey !== null },
-        { keyId: "b2".repeat(32), creditKey: "BSC-R8QW-2LMX-T5ZD-K7NB-9VHC-4EYP", balance: { balanceMicro: 42 * MICRO, reservedMicro: 0, availableMicro: 42 * MICRO, copies: 0, bytes: 0 }, inThisProfile: false },
+        { keyId: "b2".repeat(32), creditKey: "BSC-R8QW-2LMX-T5ZD-K7NB-9VHC-4EYP", balance: { balanceMicro: 42 * MICRO, reservedMicro: 0, availableMicro: 42 * MICRO, copies: 0, bytes: 0, indexBytes: 0 }, inThisProfile: false },
       ];
     case "collective_recovery_use":
       status.creditKey = PREVIEW_KEY;

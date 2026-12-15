@@ -94,6 +94,14 @@ pub struct Meta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub teller_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub teller_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub photo_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub photo_captions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner_kind: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taken_on: Option<String>,

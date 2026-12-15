@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -17,9 +17,15 @@ const REPORT_EVERY: Duration = Duration::from_secs(60);
 const RETRY_MIN: Duration = Duration::from_secs(5);
 const RETRY_MAX: Duration = Duration::from_secs(120);
 
-fn held() -> &'static Mutex<HashSet<String>> {
-    static HELD: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    HELD.get_or_init(|| Mutex::new(HashSet::new()))
+fn held() -> &'static Mutex<HashMap<String, tokio_util::sync::CancellationToken>> {
+    static HELD: OnceLock<Mutex<HashMap<String, tokio_util::sync::CancellationToken>>> = OnceLock::new();
+    HELD.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub fn stop(profile: &str) {
+    if let Some(token) = held().lock().ok().and_then(|mut h| h.remove(profile)) {
+        token.cancel();
+    }
 }
 
 pub fn socket_url(base: &str) -> String {
@@ -48,7 +54,7 @@ fn live(state: &AppState, profile: &str) -> Option<std::sync::Arc<UserData>> {
     super::load(state, profile).started.then(|| std::sync::Arc::clone(&runtime.data))
 }
 
-async fn session(state: &AppState, data: &UserData) -> Result<(), String> {
+async fn session(state: &AppState, data: &UserData, stop: &tokio_util::sync::CancellationToken) -> Result<(), String> {
     let key = super::sync::signing_key(state, &data.vault).map_err(|e| e.to_string())?;
     let base = super::client::server_url().map_err(|e| e.to_string())?;
     let request = Request {
@@ -68,9 +74,14 @@ async fn session(state: &AppState, data: &UserData) -> Result<(), String> {
         upgrade.headers_mut().insert(header, HeaderValue::from_str(value.as_str()).map_err(|e| e.to_string())?);
     }
     let (mut socket, _) = tokio_tungstenite::connect_async(upgrade).await.map_err(|e| e.to_string())?;
+    super::discovery::refresh_languages(state, data).await;
     let mut tick = tokio::time::interval(REPORT_EVERY);
     loop {
         tokio::select! {
+            _ = stop.cancelled() => {
+                let _ = socket.close(None).await;
+                return Ok(());
+            }
             _ = tick.tick() => {
                 if !super::load(state, &data.profile_id).started || state.runtime(&data.profile_id).is_none() {
                     let _ = socket.close(None).await;
@@ -92,32 +103,39 @@ pub fn ensure(app: &tauri::AppHandle, profile: &str) {
     if super::client::server_url().is_err() {
         return;
     }
+    let stop = tokio_util::sync::CancellationToken::new();
     {
         let Ok(mut held) = held().lock() else { return };
-        if !held.insert(profile.to_string()) {
+        if held.contains_key(profile) {
             return;
         }
+        held.insert(profile.to_string(), stop.clone());
     }
     let app = app.clone();
     let profile = profile.to_string();
     tauri::async_runtime::spawn(async move {
         let mut wait = RETRY_MIN;
         while let Some(state) = app.try_state::<AppState>() {
-            let Some(data) = live(&state, &profile) else { break };
+            let Some(data) = live(&state, &profile).filter(|_| !stop.is_cancelled()) else { break };
             let began = std::time::Instant::now();
-            match session(&state, &data).await {
+            match session(&state, &data, &stop).await {
                 Ok(()) => break,
                 Err(_) => {
                     if began.elapsed() > RETRY_MAX {
                         wait = RETRY_MIN;
                     }
-                    tokio::time::sleep(wait).await;
+                    tokio::select! {
+                        _ = stop.cancelled() => break,
+                        _ = tokio::time::sleep(wait) => {}
+                    }
                     wait = (wait * 2).min(RETRY_MAX);
                 }
             }
         }
-        if let Ok(mut held) = held().lock() {
-            held.remove(&profile);
+        if !stop.is_cancelled() {
+            if let Ok(mut held) = held().lock() {
+                held.remove(&profile);
+            }
         }
     });
 }

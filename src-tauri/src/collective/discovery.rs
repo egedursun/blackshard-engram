@@ -103,6 +103,10 @@ fn record_meta(source: &Map<String, Value>) -> Meta {
         participants: names(source, "participants"),
         origin: text(source, "origin"),
         teller_name: text(source, "teller_name"),
+        teller_id: text(source, "teller_id"),
+        photo_id: text(source, "photo_id"),
+        photo_ids: names(source, "photo_ids"),
+        photo_captions: names(source, "photo_captions"),
         owner_kind: text(source, "owner_kind"),
         taken_on: text(source, "taken_on"),
         mime: text(source, "mime"),
@@ -268,14 +272,18 @@ pub fn check(request: &collective_protocol::discovery::SearchRequest) -> Result<
     Ok(())
 }
 
-pub async fn search(state: &AppState, data: &UserData, request: &collective_protocol::discovery::SearchRequest) -> AppResult<collective_protocol::discovery::SearchResult> {
-    check(request).map_err(crate::error::AppError::Validation)?;
-    let result: collective_protocol::discovery::SearchResult = signed(state, data, reqwest::Method::POST, collective_protocol::discovery::paths::SEARCH, Some(request)).await?;
+pub async fn refresh_languages(state: &AppState, data: &UserData) {
     if let Ok(catalog) = signed::<(), collective_protocol::discovery::Catalog>(state, data, reqwest::Method::GET, collective_protocol::discovery::paths::CATALOG, None).await {
         if let Ok(mut known) = languages().lock() {
             *known = catalog.languages;
         }
     }
+}
+
+pub async fn search(state: &AppState, data: &UserData, request: &collective_protocol::discovery::SearchRequest) -> AppResult<collective_protocol::discovery::SearchResult> {
+    check(request).map_err(crate::error::AppError::Validation)?;
+    let result: collective_protocol::discovery::SearchResult = signed(state, data, reqwest::Method::POST, collective_protocol::discovery::paths::SEARCH, Some(request)).await?;
+    refresh_languages(state, data).await;
     Ok(result)
 }
 
@@ -298,7 +306,7 @@ mod tests {
     }
 
     fn source(tags: &[u16], hidden: bool) -> Map<String, Value> {
-        let mut map = json!({ "kind": "memory", "record_key": "memory:x", "content": "bahçe", "event_year": [2019, 2020], "participants": ["Ali"] }).as_object().unwrap().clone();
+        let mut map = json!({ "kind": "memory", "record_key": "memory:x", "content": "bahçe", "event_year": [2019, 2020], "participants": ["Ali"], "teller_id": "t1", "photo_ids": ["p1", "p2"], "photo_captions": ["Annemle"] }).as_object().unwrap().clone();
         if !tags.is_empty() {
             map.insert(tags::TAGS.into(), json!(tags));
         }
@@ -323,6 +331,7 @@ mod tests {
         assert_eq!(record_doc(Source::Text, "tr", &source(&[3], false), &seers_of(&[&soft])), None, "a record no open Specter sees never leaves");
         let built = record_doc(Source::Text, "tr", &source(&[1], false), &seers).unwrap();
         assert_eq!((built.meta.event_year.clone(), built.meta.participants.clone(), built.meta.record_key.as_deref()), (vec![2019, 2020], vec!["Ali".to_string()], Some("memory:x")), "metadata travels as it is");
+        assert_eq!((built.meta.teller_id.as_deref(), built.meta.photo_ids.clone(), built.meta.photo_captions.clone()), (Some("t1"), vec!["p1".to_string(), "p2".to_string()], vec!["Annemle".to_string()]));
         assert!(built.is_sound());
         assert_eq!(lang_of("bs-text-0123456789abcdef0123456789abcdef-v4-tr"), "tr");
     }
@@ -332,7 +341,7 @@ mod tests {
         let legacy = specter("legacy", Kind::Legacy, vec![], None);
         let mut photo = json!({ "photo_id": "p", "user_caption": "Annemle deniz", "ai_caption": "Two people on a beach", "embedding": [0.1] }).as_object().unwrap().clone();
         let doc = record_doc(Source::Photo, "tr", &photo, &seers_of(&[&legacy])).unwrap();
-        assert_eq!((doc.content.as_str(), doc.caption.as_deref(), doc.meta.kind.as_deref()), ("Annemle deniz", Some("Two people on a beach"), Some("photo")));
+        assert_eq!((doc.content.as_str(), doc.caption.as_deref(), doc.meta.kind.as_deref(), doc.meta.photo_id.as_deref()), ("Annemle deniz", Some("Two people on a beach"), Some("photo"), Some("p")));
         photo.remove("user_caption");
         photo.remove("ai_caption");
         assert!(record_doc(Source::Photo, "tr", &photo, &seers_of(&[&legacy])).is_none(), "a photo with no words has nothing to search");
