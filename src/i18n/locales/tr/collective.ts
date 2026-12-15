@@ -269,7 +269,9 @@ export const collective = {
       paused: "Duraklatıldı: şimdilik kimse ulaşamaz",
       noCard: "Kartı yazılmadı: açmak için kartı gerekir",
       writing: "Kartı yazılıyor",
+      unreachable: "Açık ama kimse ulaşamıyor",
     },
+    nobody: { body: "Erişim listesi boş olduğu için kimse bu Specter'ı bulamaz ve onunla konuşamaz. Herkese aç ya da listeye kişi ekle.", action: "Erişimi ayarla" },
     facts: { fields: "Alanlar", mode: "Görünürlük", price: "Fiyat", access: "Erişim", everyone: "Herkes", people: (n: number) => (n === 0 ? "Kimse" : `${n} kişi`), all: "Tümü", unfiltered: "Süzgeçsiz" },
     open: (name: string) => `${name} ayarları`,
     sections: {

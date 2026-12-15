@@ -270,7 +270,9 @@ export const collective: Messages["collective"] = {
       paused: "Paused: no one can reach it for now",
       noCard: "No card yet: it needs its card to turn on",
       writing: "Writing its card",
+      unreachable: "On, but no one can reach it",
     },
+    nobody: { body: "The access list is empty, so no one can find this Specter or talk to it. Open it to everyone or add people to the list.", action: "Set access" },
     facts: { fields: "Fields", mode: "Visibility", price: "Price", access: "Access", everyone: "Everyone", people: (n: number) => (n === 0 ? "No one" : `${n} ${n === 1 ? "person" : "people"}`), all: "All", unfiltered: "Unfiltered" },
     open: (name: string) => `${name} settings`,
     sections: {

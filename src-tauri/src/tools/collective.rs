@@ -107,7 +107,7 @@ fn person(card: &PersonCard, lang: Lang) -> Value {
         "id": card.id,
         "name": card.name,
         "prestige": prestige(card.prestige),
-        "specters": card.specters,
+        "specters": if card.labels.is_empty() { card.specters.iter().map(|id| json!({ "id": id, "kind": id })).collect::<Vec<_>>() } else { card.labels.iter().map(|l| json!({ "id": l.id, "kind": l.kind, "name": l.name })).collect::<Vec<_>>() },
         "matched_fields": card.fields.iter().map(|f| json!({ "id": f, "name": field_name(*f, lang) })).collect::<Vec<_>>(),
         "card_quotes": card.quotes.iter().map(|q| json!({ "specter": q.specter, "field": field_name(q.field, lang), "text": q.text })).collect::<Vec<_>>(),
         "criteria_met": card.matched,

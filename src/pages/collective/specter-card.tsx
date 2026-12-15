@@ -1,4 +1,4 @@
-import { Loader2, Plus, Settings2 } from "lucide-react";
+import { Loader2, Plus, Settings2, UserX } from "lucide-react";
 
 import type { Specter, SpecterBook } from "@/lib/api";
 import { t } from "@/i18n";
@@ -8,19 +8,19 @@ import { Toggle } from "@/components/chat/toggle";
 import { SpecterArt } from "./specter-art";
 import { specterName } from "./use-specters";
 
-export function specterState(specter: Specter, book: SpecterBook, writing = false): "on" | "off" | "paused" | "noCard" | "writing" {
-  if (specter.on) return book.paused ? "paused" : "on";
+export function specterState(specter: Specter, book: SpecterBook, writing = false): "on" | "off" | "paused" | "noCard" | "writing" | "unreachable" {
+  if (specter.on) return book.paused ? "paused" : !specter.everyone && specter.people.length === 0 ? "unreachable" : "on";
   if (writing && !specter.card) return "writing";
   return specter.card ? "off" : "noCard";
 }
 
-const DOT = { on: "bg-success shadow-[0_0_10px] shadow-success/70", paused: "bg-warning", off: "bg-muted-foreground/50", noCard: "bg-muted-foreground/30", writing: "bg-brand-cyan animate-pulse motion-reduce:animate-none" };
+const DOT = { on: "bg-success shadow-[0_0_10px] shadow-success/70", paused: "bg-warning", unreachable: "bg-warning shadow-[0_0_10px] shadow-warning/60", off: "bg-muted-foreground/50", noCard: "bg-muted-foreground/30", writing: "bg-brand-cyan animate-pulse motion-reduce:animate-none" };
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value, warn = false }: { label: string; value: string; warn?: boolean }) {
   return (
     <div className="min-w-0">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className="truncate text-[13px] font-medium text-foreground tabular-nums">{value}</dd>
+      <dd className={cn("truncate text-[13px] font-medium tabular-nums", warn ? "text-warning" : "text-foreground")}>{value}</dd>
     </div>
   );
 }
@@ -29,7 +29,7 @@ export function SpecterCard({ specter, book, busy, turning, writing = false, siz
   const L = t.collective.specters;
   const name = specterName(specter);
   const state = specterState(specter, book, writing);
-  const lit = state === "on";
+  const lit = state === "on" || state === "unreachable";
   const total = book.specters.find((s) => s.kind === "legacy")?.fields.length ?? specter.fields.length;
 
   return (
@@ -60,8 +60,19 @@ export function SpecterCard({ specter, book, busy, turning, writing = false, siz
           <Fact label={L.facts.fields} value={specter.kind === "legacy" ? L.facts.all : `${specter.fields.length}/${total}`} />
           <Fact label={L.facts.mode} value={specter.mode ? L.mode[specter.mode] : L.facts.unfiltered} />
           <Fact label={L.facts.price} value={specter.priceMicro === 0 ? L.price.free : t.collective.credits(formatCredits(specter.priceMicro))} />
-          <Fact label={L.facts.access} value={specter.everyone ? L.facts.everyone : L.facts.people(specter.people.length)} />
+          <Fact label={L.facts.access} value={specter.everyone ? L.facts.everyone : L.facts.people(specter.people.length)} warn={state === "unreachable"} />
         </dl>
+        {state === "unreachable" && (
+          <div role="status" className="flex items-start gap-2.5 rounded-xl bg-warning/[0.07] px-3 py-2.5 ring-1 ring-inset ring-warning/25">
+            <UserX className="mt-0.5 size-4 shrink-0 text-warning" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[12px] leading-[1.45] text-foreground/85">{L.nobody.body}</p>
+              <button type="button" onClick={onOpen} className="mt-1 cursor-pointer rounded text-[12px] font-medium text-warning underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                {L.nobody.action}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="mt-auto flex items-center justify-between gap-3">
           <button type="button" onClick={onOpen} className="flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 -ml-1.5 text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
             <Settings2 className="size-3.5" /> {L.settings}

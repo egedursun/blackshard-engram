@@ -539,20 +539,52 @@ const previewSearchPeople = (page: number) => {
     id: (page * 10 + i).toString(16).padStart(2, "0").repeat(16),
     name,
     prestige: i % 3 === 1 ? ("new" as const) : { score: 4.8 - i * 0.1, raters: 214 - i * 17 },
-    specters: ["expert"],
+    specters: i % 2 === 0 ? [{ id: "expert", kind: "expert", name: null }, { id: "c1", kind: "custom", name: "Mentorluk" }] : [{ id: "expert", kind: "expert", name: null }],
     matched_fields: [{ id: 57, name: "Şu anki iş" }, { id: 64, name: "Güncel projeler ve hedefler" }, { id: 130, name: "Cihazlar ve teknoloji" }].slice(0, 1 + (i % 3)),
     card_quotes: i % 4 === 3 ? [] : [{ specter: "expert", field: "Şu anki iş", text: ["Derleyici optimizasyonları üzerine çalışan bir yazılım mühendisi; LLVM'e katkı veriyor.", "Rust ile gömülü sistemler geliştiriyor, açık kaynak bir RTOS'un bakımcısı.", "Veri tabanı motorlarında sorgu planlayıcı yazıyor."][i % 3] }],
     criteria_met: 2,
   }));
 };
+const previewCard = (who: string, lines: string[]) => `## Kimlik ve Konuşma Biçimi\n\n### Kimlik\n\n- **Adlar ve doğum:** Adın ${who}.\n- **Diller:** Türkçe ve İngilizce konuşursun.\n\n## Meslek, İş ve Eğitim\n\n### Şu anki iş\n\n${lines.map((l) => `- ${l}`).join("\n")}\n\n## Teknoloji ve Araçlar\n\n- **Cihazlar ve teknoloji:** Linux masaüstü, Neovim ve kendi derlediğin araç zinciri.\n\n## Değerler\n\n- **Temel değerler:** Açıklık, sabır ve işi kökünden anlamak.`;
+const previewInspected = {
+  people: [
+    { id: "00".repeat(16), found: true, name: "Deniz Kaya", specters: [
+      { id: "expert", kind: "expert", name: null, price_per_reply_credits: 2, model: "claude-opus-5-5", workspace: true, prestige: { score: 4.8, raters: 214 }, online: true, card: previewCard("Deniz Kaya", ["**Şu anki iş:** Derleyici optimizasyonları üzerine çalışan bir yazılım mühendisisin; LLVM'e katkı veriyorsun.", "**Güncel projeler:** Döngü vektörleştirme için yeni bir geçiş yazıyorsun."]) },
+      { id: "c1", kind: "custom", name: "Mentorluk", price_per_reply_credits: 0.5, model: "claude-opus-5-5", workspace: false, prestige: "new", online: true, card: previewCard("Deniz Kaya", ["**Mentorluk:** Yeni başlayan mühendislere kod incelemesi ve kariyer konusunda yol gösterirsin."]) },
+    ] },
+    { id: "01".repeat(16), found: true, name: "Mert Aydın", specters: [
+      { id: "expert", kind: "expert", name: null, price_per_reply_credits: 0, model: null, workspace: false, prestige: "new", online: false, card: previewCard("Mert Aydın", ["**Şu anki iş:** Rust ile gömülü sistemler geliştiriyorsun; açık kaynak bir RTOS'un bakımcısısın."]) },
+    ] },
+    { id: "ff".repeat(16), found: true, name: null, specters: [] },
+  ],
+};
+async function previewSearchLive(sid: string, reply: ChatMessage) {
+  const push = (blocks: NonNullable<ChatMessage["content"]["blocks"]>, status: ChatMessage["status"]) => {
+    const next: ChatMessage = { ...reply, content: { blocks }, status, updatedAt: Date.now() };
+    chatMessages[sid] = (chatMessages[sid] ?? []).map((m) => (m.id === reply.id ? next : m));
+    previewEmit("chat://message", next);
+  };
+  const input = { criteria: ["(derleyici OR compiler)[57]", "*[130]"], rank: [{ text: "*[prestige]", weight: 2 }], online: false };
+  push([{ type: "tool", id: "l1", name: "engram_search", input, status: "running" }], "streaming");
+  await sleep(2600);
+  const searched = { type: "tool" as const, id: "l1", name: "engram_search", input, status: "done" as const, result: JSON.stringify(previewSearchView(0)) };
+  push([searched, { type: "tool", id: "l2", name: "engram_inspect", input: { ids: ["00".repeat(16)] }, status: "running" }], "streaming");
+  await sleep(1800);
+  push([searched, { type: "tool", id: "l2", name: "engram_inspect", input: { ids: ["00".repeat(16)] }, status: "done", result: JSON.stringify({ people: [previewInspected.people[0]] }) }, { type: "text", text: "Deniz Kaya en uygun görünüyor." }], "done");
+}
 const previewSearchView = (page: number) => ({ total: 12, partial: false, criteria: 2, page: page + 1, pages: 2, languages: ["en", "tr"], people: previewSearchPeople(page) });
-chatSessions.push({ id: searchSession, title: "Derleyici uzmanı", createdAt: chatNow - 50 * 60_000, updatedAt: chatNow - 45 * 60_000, messageCount: 2, preview: "Derleyici konusunda deneyimli biri…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false });
+chatSessions.push({ id: searchSession, title: "Derleyici uzmanı", createdAt: chatNow - 50 * 60_000, updatedAt: chatNow - 45 * 60_000, messageCount: 4, preview: "Derleyici konusunda deneyimli biri…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false });
 chatMessages[searchSession] = [
   { id: "su".repeat(16), sessionId: searchSession, seq: 1, role: "user", content: { text: "Derleyici optimizasyonu konusunda deneyimli biriyle konuşmak istiyorum, Collective'de bakar mısın?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 50 * 60_000, updatedAt: chatNow - 50 * 60_000 },
   { id: "sa".repeat(16), sessionId: searchSession, seq: 2, role: "assistant", content: { blocks: [
     { type: "tool", id: "s1", name: "engram_search", input: { criteria: ["(derleyici OR compiler)[57]", "*[130]"], rank: [{ text: "*[prestige]", weight: 2 }], online: false }, status: "done", result: "These are other people's engrams on Obsidian Collective.\n" + JSON.stringify(previewSearchView(0)) },
     { type: "text", text: "Collective'de derleyiciler üzerine çalışan birkaç kişi buldum. En öne çıkan Deniz Kaya; LLVM'e katkı veren bir yazılım mühendisi ve puanı da yüksek. İstersen Specter'larına daha yakından bakayım." },
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 21400, outputTokens: 310, turns: 3, durationMs: 9100 }, audioFile: null, specter: null, createdAt: chatNow - 45 * 60_000, updatedAt: chatNow - 45 * 60_000 },
+  { id: "sv".repeat(16), sessionId: searchSession, seq: 3, role: "user", content: { text: "Deniz Kaya ile Mert Aydın'ın Specter'larına bak.", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 44 * 60_000, updatedAt: chatNow - 44 * 60_000 },
+  { id: "sw".repeat(16), sessionId: searchSession, seq: 4, role: "assistant", content: { blocks: [
+    { type: "tool", id: "i1", name: "engram_inspect", input: { ids: ["00".repeat(16), "01".repeat(16), "ff".repeat(16)] }, status: "done", result: "These are other people's engrams on Obsidian Collective.\n" + JSON.stringify(previewInspected) },
+    { type: "text", text: "Deniz Kaya'nın iki Specter'ı sana açık: Expert cevap başına 2 kredi, şu an çevrimiçi ve çalışma alanı açık, yani senin için kod da çalıştırabilir. Mert Aydın'ın Expert'i ücretsiz ama çevrimdışı. Üçüncü kişiye ulaşamıyorum." },
+  ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 30100, outputTokens: 280, turns: 2, durationMs: 6400 }, audioFile: null, specter: null, createdAt: chatNow - 43 * 60_000, updatedAt: chatNow - 43 * 60_000 },
 ];
 const proactiveSession = "pr".repeat(16);
 chatSessions.push({ id: "e".repeat(32), title: "Asistanım · bağlantı", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 30 * 60_000, messageCount: 0, preview: null, speaker: "Deniz", speakerSource: "user", proactive: false, connection: true, unread: false });
@@ -1547,15 +1579,17 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       const sid = String(args?.sessionId);
       const list = chatMessages[sid] ?? [];
       const user: ChatMessage = { id: Math.random().toString(16).slice(2).padEnd(32, "1").slice(0, 32), sessionId: sid, seq: list.length + 1, role: "user", content: { text: String(args?.text ?? ""), attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: Date.now(), updatedAt: Date.now() };
-      const works = /hesapla|komut|calculate|command/i.test(String(args?.text ?? ""));
-      const asks = !works && /randevu|saat|appointment|time|davet|invite/i.test(String(args?.text ?? ""));
+      const seeks = /collective/i.test(String(args?.text ?? ""));
+      const works = !seeks && /hesapla|komut|calculate|command/i.test(String(args?.text ?? ""));
+      const asks = !works && !seeks && /randevu|saat|appointment|time|davet|invite/i.test(String(args?.text ?? ""));
       if (asks && /davet|invite/i.test(String(args?.text ?? ""))) previewMulti = true;
       const quiet = !works && !asks && /aptal|salak|stupid|idiot/i.test(String(args?.text ?? ""));
       const writes = !works && !asks && !quiet && /mektup|yaz|letter|write/i.test(String(args?.text ?? ""));
-      const assistant: ChatMessage = { ...user, id: Math.random().toString(16).slice(2).padEnd(32, "2").slice(0, 32), seq: list.length + 2, role: "assistant", content: { blocks: writes || works || asks || quiet ? [] : [{ type: "text", text: "Önizlemede sohbet modeli çalışmaz; uygulamada dijital ikizin cevap verir." }] }, status: writes || works || asks || quiet ? "streaming" : "done", model: chatSettings.model };
+      const assistant: ChatMessage = { ...user, id: Math.random().toString(16).slice(2).padEnd(32, "2").slice(0, 32), seq: list.length + 2, role: "assistant", content: { blocks: writes || works || asks || quiet || seeks ? [] : [{ type: "text", text: "Önizlemede sohbet modeli çalışmaz; uygulamada dijital ikizin cevap verir." }] }, status: writes || works || asks || quiet || seeks ? "streaming" : "done", model: chatSettings.model };
       chatMessages[sid] = [...list, user, assistant];
       if (writes) void previewWrite(sid, assistant, "Deniz'e doğum günü mektubu");
       if (works) void previewWork(sid, assistant);
+      if (seeks) void previewSearchLive(sid, assistant);
       if (asks) void previewAsk(sid, assistant);
       if (quiet) void previewSilence(sid, assistant);
       const session = chatSessions.find((c) => c.id === sid)!;

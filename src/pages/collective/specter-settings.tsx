@@ -112,7 +112,7 @@ export function SpecterSettings({
                   <DialogDescription className="mt-1 text-[13px] text-foreground/75">{L.kinds[specter.kind].who}</DialogDescription>
                 </div>
                 <div className="flex shrink-0 items-center gap-3 rounded-full bg-background/70 py-1.5 pr-2 pl-3.5 ring-1 ring-inset ring-border/70 backdrop-blur">
-                  <span className="text-[12px] text-foreground/85">{L.state[state]}</span>
+                  <span className={cn("text-[12px]", state === "unreachable" ? "font-medium text-warning" : "text-foreground/85")}>{L.state[state]}</span>
                   {turning ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <Toggle hideLabel checked={specter.on} disabled={busy} onChange={onToggle} label={specter.on ? L.turnOff(name) : L.turnOn(name)} />}
                 </div>
               </div>

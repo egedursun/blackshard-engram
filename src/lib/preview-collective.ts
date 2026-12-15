@@ -80,7 +80,7 @@ async function runSync(emit: (event: string, payload: unknown) => void, profileI
 
 const previewEngraved = ["done", "stale"].includes(new URLSearchParams(window.location.search).get("engrave") ?? "");
 const preset = (kind: Specter["kind"]): Specter => ({ id: kind, kind, name: null, fields: [], mode: kind === "legacy" ? null : "soft", on: false, priceMicro: 0, everyone: false, people: [], workspace: false, card: kind === "legacy" || previewEngraved });
-const book: SpecterBook = { paused: false, specters: (["legacy", "bond", "expert", "probe"] as const).map(preset), maxCustom: 16, maxNameChars: 40, priceStepMicro: 10_000, workspaceSupported: true };
+const book: SpecterBook = { paused: false, specters: (["legacy", "bond", "expert", "probe"] as const).map(preset).map((x) => (x.kind === "bond" && new URLSearchParams(window.location.search).get("specters") === "nobody" ? { ...x, on: true, card: true } : x)), maxCustom: 16, maxNameChars: 40, priceStepMicro: 10_000, workspaceSupported: true };
 const hidden = new Set<string>();
 let schema: SpecterSchema | null = null;
 

@@ -129,7 +129,7 @@ export interface SearchPerson {
   id: string;
   name: string;
   prestige: SearchPrestige;
-  specters: string[];
+  specters: (string | { id: string; kind: string; name: string | null })[];
   matched_fields: { id: number; name: string | null }[];
   card_quotes: { specter: string; field: string | null; text: string }[];
   criteria_met: number;
