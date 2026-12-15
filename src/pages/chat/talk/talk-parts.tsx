@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, File, FileText, Film, FolderOpen, Loader2, Package, Star, Tag, UserX, X } from "lucide-react";
+import { Download, ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, File, FileText, Film, FolderOpen, Loader2, Package, Star, Tag, UserX, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, fileUrl, type ChatAttachmentRef, type MediaItem, type ChatMessage, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
 import { formatCredits, formatDecimal, formatInteger } from "@/lib/format";
 import { initialOf } from "@/lib/people";
 import { cn } from "@/lib/utils";
+import { useAction } from "@/lib/use-action";
 import { ShardAvatar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -317,6 +318,37 @@ export function DeliveryNote({ message, onCancel }: { message: TalkMessage; onCa
   );
 }
 
+function FileCard({ item }: { item: ChatAttachmentRef }) {
+  const L = t.chat.composer;
+  const saving = useAction();
+  const Icon = item.kind === "package" ? Package : item.kind === "file" ? File : FileText;
+  const ext = item.name.includes(".") ? item.name.split(".").pop()?.toUpperCase() : null;
+  const meta = [ext, item.kind === "document" && item.chars ? L.chars(item.chars) : item.kind === "package" ? L.package : null].filter(Boolean).join(" · ");
+  return (
+    <div className="flex w-full max-w-md items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/70">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+        <Icon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13.5px] font-medium text-foreground/90" title={item.name}>
+          {item.name}
+        </span>
+        {meta && <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">{meta}</span>}
+      </span>
+      <Tip content={t.archive.detail.saveCopy}>
+        <button type="button" disabled={saving.busy} onClick={() => void saving.run(() => api.archiveSaveCopy(item.id))} aria-label={t.archive.detail.saveCopy} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+          {saving.busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+        </button>
+      </Tip>
+      <Tip content={t.chat.talk.reveal}>
+        <button type="button" onClick={() => void api.archiveReveal(item.id).catch(() => undefined)} aria-label={t.chat.talk.reveal} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <FolderOpen className="size-4" />
+        </button>
+      </Tip>
+    </div>
+  );
+}
+
 function asVideo(a: ChatAttachmentRef): MediaItem {
   return { id: a.id, kind: "video", ownerKind: "standalone", ownerKey: "", path: a.path, originalName: a.name, mime: "video/mp4", byteSize: 0, caption: null, position: 0, takenOn: null, createdAt: 0, updatedAt: 0 };
 }
@@ -362,10 +394,7 @@ export function ReceivedFiles({ items, autoPlay = false }: { items: ChatAttachme
             <VideoThumb item={asVideo(a)} onOpen={() => setVideo(asVideo(a))} label={a.name} className="aspect-video w-72" />
           </div>
         ) : (
-          <button key={a.id} type="button" onClick={() => reveal(a.id)} title={t.chat.talk.reveal} className="flex w-fit max-w-[260px] cursor-pointer items-center gap-2 rounded-xl bg-background/60 px-2.5 py-2 text-[12.5px] text-foreground/85 ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring">
-            {a.kind === "package" ? <Package className="size-4 shrink-0 text-brand-lavender" /> : a.kind === "file" ? <File className="size-4 shrink-0 text-brand-lavender" /> : <FileText className="size-4 shrink-0 text-brand-lavender" />}
-            <span className="truncate">{a.name}</span>
-          </button>
+          <FileCard key={a.id} item={a} />
         ),
       )}
       <VideoDialog item={video} onClose={() => setVideo(null)} />
