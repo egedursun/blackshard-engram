@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlarmClock, AlertTriangle, AudioLines, BookHeart, Brush, CheckCircle2, Clapperboard, ChevronDown, Contact, Dna, ExternalLink, FileText, Ghost, Globe, Images, ListChecks, Loader2, LogIn, LogOut, MessagesSquare, MonitorSmartphone, Music, Pencil, PenLine, Plug, RefreshCw, ShieldAlert, SquareTerminal, Trash2, Users, X } from "lucide-react";
 
 import { t } from "@/i18n";
-import { toBackendError, type ToolInfo, type ToolServer } from "@/lib/api";
+import { toBackendError, type SpecterReason, type ToolInfo, type ToolServer } from "@/lib/api";
 import { serverName, type ToolsState } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -72,13 +72,29 @@ function StatusChip({ server }: { server: ToolServer }) {
   }
 }
 
+function offLabel(reason: SpecterReason | null | undefined, name: string) {
+  const O = t.chat.settings.specter.off;
+  switch (reason) {
+    case "workspace":
+      return O.workspace(name);
+    case "screen":
+      return O.screen;
+    case "legacy":
+      return O.legacy;
+    case "speaker":
+      return O.speaker;
+    default:
+      return t.chat.settings.specter.toolOff(name);
+  }
+}
+
 function ToolRow({ tool, title, note, disabled, specterName, onToggle }: { tool: ToolInfo; title: string; note: string; disabled: boolean; specterName: string | null; onToggle: (on: boolean) => void }) {
   const L = t.chat.tools;
   const off = specterName !== null && tool.specterOff;
   return (
     <li className={cn("flex items-start gap-3 px-3.5 py-2.5", tool.destructive && tool.enabled && !off && "bg-warning/[0.03]", off && "[&>*]:opacity-50")}>
       <div className="min-w-0 flex-1">
-        {off && <p className="mb-0.5 flex items-center gap-1 text-[10.5px] font-medium text-brand-lavender"><Ghost className="size-3" /> {t.chat.settings.specter.toolOff(specterName)}</p>}
+        {off && <p className="mb-0.5 flex items-center gap-1 text-[10.5px] font-medium text-brand-lavender"><Ghost className="size-3" /> {offLabel(tool.specterReason, specterName)}</p>}
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="min-w-0 text-[13px] font-medium text-foreground/90 [overflow-wrap:anywhere]">{title}</span>
           {tool.destructive && (
@@ -161,7 +177,7 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
             <StatusChip server={server} />
             {specterOff && (
               <span className={cn(CHIP, "bg-brand-violet/10 text-brand-lavender ring-brand-violet/30")}>
-                <Ghost className="size-3" /> {t.chat.settings.specter.toolOff(specterName)}
+                <Ghost className="size-3" /> {offLabel(server.specterReason, specterName)}
               </span>
             )}
             {server.enabled && risky > 0 && (
@@ -274,6 +290,7 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
           <div className="min-w-0 flex-1">
             <p className="text-[12.5px] font-medium text-foreground/90">{L.inSpecters.label}</p>
             <p className="mt-0.5 text-[11.5px] leading-4 text-muted-foreground">{L.inSpecters.body}</p>
+            {specterName && server.specterReason === "workspace" && <p className="mt-1.5 text-[11.5px] leading-4 font-medium text-brand-lavender">{t.chat.settings.specter.workspaceHint(specterName)}</p>}
           </div>
           <Toggle checked={server.inSpecters} onChange={(on) => void run("specters", () => tools.setInSpecters(server.id, on))} label={L.inSpecters.label} hideLabel disabled={busy !== null} className="mt-0.5" />
         </div>

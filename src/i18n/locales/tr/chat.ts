@@ -263,6 +263,13 @@ export const chat = {
       answeredBy: (name: string) => `Bu cevap ${name} Specter'ından geldi.`,
       deleted: "Silinmiş Specter",
       toolOff: (name: string) => `${name} seçiliyken kapalı`,
+      off: {
+        workspace: (name: string) => `${name} için çalışma alanı kapalı`,
+        screen: "Specter'larda ekran hep kapalı",
+        legacy: "Yalnızca Legacy'de açık",
+        speaker: "Specter'larda kapalı",
+      },
+      workspaceHint: (name: string) => `Şu an etkisi yok, çünkü ${name} için çalışma alanı kapalı. Collective → Specter'lar → ${name} → Ayarlar'dan açabilirsin.`,
     },
     claudeNotes: {
       haiku: "Hızlı ve hafif; günlük sohbet için ideal.",

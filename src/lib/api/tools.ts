@@ -12,7 +12,10 @@ export interface ToolInfo {
   enabled: boolean;
   destructive: boolean;
   specterOff: boolean;
+  specterReason?: SpecterReason | null;
 }
+
+export type SpecterReason = "workspace" | "screen" | "legacy" | "switch" | "speaker";
 
 export interface ToolServer {
   id: string;
@@ -28,6 +31,7 @@ export interface ToolServer {
   signedIn: boolean;
   inSpecters: boolean;
   specterOff: boolean;
+  specterReason?: SpecterReason | null;
 }
 
 export interface ToolSecretField {

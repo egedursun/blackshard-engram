@@ -72,6 +72,7 @@ pub struct ToolView {
     pub enabled: bool,
     pub destructive: bool,
     pub specter_off: bool,
+    pub specter_reason: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -90,6 +91,7 @@ pub struct ServerView {
     pub signed_in: bool,
     pub in_specters: bool,
     pub specter_off: bool,
+    pub specter_reason: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -145,23 +147,32 @@ impl SpecterGate {
         Ok(Self { legacy: chosen.iter().any(|s| s.is_legacy()), workspace })
     }
 
-    pub fn server_open(&self, id: &str, builtin: bool, in_specters: bool) -> bool {
+    pub fn server_reason(&self, id: &str, builtin: bool, in_specters: bool) -> Option<&'static str> {
         match id {
-            SCREEN => false,
-            SYSTEM | TASKS | TRIGGERS | AGENTS | AUDIO => self.workspace,
-            DNA => self.legacy,
-            _ if builtin => true,
-            _ => self.workspace && in_specters,
+            SCREEN => Some("screen"),
+            SYSTEM | TASKS | TRIGGERS | AGENTS | AUDIO => (!self.workspace).then_some("workspace"),
+            DNA => (!self.legacy).then_some("legacy"),
+            _ if builtin => None,
+            _ if !self.workspace => Some("workspace"),
+            _ => (!in_specters).then_some("switch"),
+        }
+    }
+
+    pub fn server_open(&self, id: &str, builtin: bool, in_specters: bool) -> bool {
+        self.server_reason(id, builtin, in_specters).is_none()
+    }
+
+    pub fn tool_reason(&self, server: &str, tool: &str) -> Option<&'static str> {
+        use crate::agent::conversation::{PROACTIVE, REACH, SENT};
+        match server {
+            MEMORY => (tool == crate::agent::tools::SPEAKER).then_some("speaker"),
+            CONVERSATION => (!self.workspace && [REACH, SENT, PROACTIVE].contains(&tool)).then_some("workspace"),
+            _ => None,
         }
     }
 
     pub fn tool_open(&self, server: &str, tool: &str) -> bool {
-        use crate::agent::conversation::{PROACTIVE, REACH, SENT};
-        match server {
-            MEMORY => tool != crate::agent::tools::SPEAKER,
-            CONVERSATION => self.workspace || ![REACH, SENT, PROACTIVE].contains(&tool),
-            _ => true,
-        }
+        self.tool_reason(server, tool).is_none()
     }
 
     fn allows(&self, exposed: &Exposed, in_specters: &[String]) -> bool {
@@ -229,6 +240,7 @@ fn tool_view(tool: &Tool, exposed: String, enabled: bool) -> ToolView {
         enabled,
         destructive: destructive(tool),
         specter_off: false,
+        specter_reason: None,
     }
 }
 
@@ -473,13 +485,15 @@ impl Hub {
             };
             if let Some(gate) = gate {
                 for tool in tools.iter_mut() {
-                    tool.specter_off = !gate.tool_open(&entry.id, &tool.name);
+                    tool.specter_reason = gate.tool_reason(&entry.id, &tool.name);
+                    tool.specter_off = tool.specter_reason.is_some();
                 }
             }
             views.push(ServerView {
                 signed_in: matches!(entry.transport, Transport::Http { .. }) && registry::has_oauth(data, &entry.id),
                 in_specters: entry.in_specters,
                 specter_off: gate.is_some_and(|g| !g.server_open(&entry.id, entry.builtin(), entry.in_specters)),
+                specter_reason: gate.and_then(|g| g.server_reason(&entry.id, entry.builtin(), entry.in_specters)),
                 id: entry.id,
                 name: entry.name,
                 builtin: matches!(entry.transport, Transport::Builtin),

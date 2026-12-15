@@ -265,6 +265,13 @@ export const chat: Messages["chat"] = {
       answeredBy: (name: string) => `This answer came from the ${name} Specter.`,
       deleted: "Deleted Specter",
       toolOff: (name: string) => `Closed while ${name} is picked`,
+      off: {
+        workspace: (name: string) => `Workspace is off for ${name}`,
+        screen: "The screen stays closed for Specters",
+        legacy: "Only open in Legacy",
+        speaker: "Closed for Specters",
+      },
+      workspaceHint: (name: string) => `No effect right now: the workspace is off for ${name}. Turn it on in Collective → Specters → ${name} → Settings.`,
     },
     claudeNotes: {
       haiku: "Fast and light; ideal for everyday chat.",

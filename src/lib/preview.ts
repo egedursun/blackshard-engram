@@ -13,7 +13,7 @@ import { NOT_ARCHIVE, archivePreview, clearSentPreview } from "./preview-archive
 import { NOT_DNA, dnaPreview } from "./preview-dna";
 import { NOT_COLLECTIVE, collectivePreview, previewSpecterGate } from "./preview-collective";
 import { APP_VERSION } from "@/lib/version";
-import type { AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
+import type { AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, SpecterReason, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
 import { ALL_QUESTIONS } from "@/lib/questions";
 import { compareMemories, parseWhen, resolveWhen } from "@/lib/memory-when";
 
@@ -1251,9 +1251,9 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "tools_list": {
       const gate = chatSettings.specter ? previewSpecterGate(chatSettings.specter) : null;
       if (!gate) return toolServers.map((x) => ({ ...x, specterOff: false, tools: x.tools.map((tool) => ({ ...tool, specterOff: false })) }));
-      const serverOpen = (x: ToolServer) => (x.id === "screen" ? false : ["system", "tasks", "triggers", "agents", "audio"].includes(x.id) ? gate.workspace : x.id === "dna" ? gate.legacy : x.builtin ? true : gate.workspace && x.inSpecters);
-      const toolOpen = (server: string, tool: string) => (server === "memory" ? tool !== "speaker_set" : server === "conversation" ? gate.workspace || !["reach_out", "reach_out_list", "proactive_update"].includes(tool) : true);
-      return toolServers.map((x) => ({ ...x, specterOff: !serverOpen(x), tools: x.tools.map((tool) => ({ ...tool, specterOff: !toolOpen(x.id, tool.name) })) }));
+      const serverReason = (x: ToolServer): SpecterReason | null => (x.id === "screen" ? "screen" : ["system", "tasks", "triggers", "agents", "audio"].includes(x.id) ? (gate.workspace ? null : "workspace") : x.id === "dna" ? (gate.legacy ? null : "legacy") : x.builtin ? null : !gate.workspace ? "workspace" : x.inSpecters ? null : "switch");
+      const toolReason = (server: string, tool: string): SpecterReason | null => (server === "memory" && tool === "speaker_set" ? "speaker" : server === "conversation" && !gate.workspace && ["reach_out", "reach_out_list", "proactive_update"].includes(tool) ? "workspace" : null);
+      return toolServers.map((x) => ({ ...x, specterOff: serverReason(x) !== null, specterReason: serverReason(x), tools: x.tools.map((tool) => ({ ...tool, specterOff: toolReason(x.id, tool.name) !== null, specterReason: toolReason(x.id, tool.name) })) }));
     }
     case "tools_test":
       await new Promise((r) => setTimeout(r, 900));

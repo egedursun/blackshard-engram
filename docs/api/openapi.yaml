@@ -15873,6 +15873,16 @@ components:
           type: boolean
         specterOff:
           type: boolean
+        specterReason:
+          type:
+            - string
+            - "null"
+          enum:
+            - speaker
+            - screen
+            - workspace
+            - legacy
+            - switch
       required:
         - name
         - exposed
@@ -15976,6 +15986,16 @@ components:
           type: boolean
         specterOff:
           type: boolean
+        specterReason:
+          type:
+            - string
+            - "null"
+          enum:
+            - speaker
+            - screen
+            - workspace
+            - legacy
+            - switch
       required:
         - id
         - name
