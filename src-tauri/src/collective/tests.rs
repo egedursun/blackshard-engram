@@ -244,3 +244,60 @@ async fn a_deleted_lineage_stays_off_collective_until_its_ancestor_returns() {
     state.sign_out().unwrap();
     let _ = fs::remove_dir_all(&dir);
 }
+
+async fn joined(state: &AppState, name: &str, password: &str, at: i64) -> Arc<crate::user_data::UserData> {
+    let profile = state.create_profile(name, "1990-01-01", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, at).unwrap();
+    let data = enter(state, &profile.id, password, at + 1);
+    let email = format!("talk-{}@example.test", &profile.id[..8]);
+    super::setup::new_credit_key(&profile.id, &email).await.unwrap();
+    super::setup::verify_credit_key(state, &data.vault, &code_from_mailpit(&email).await).await.unwrap();
+    super::setup::top_up(state, &data.vault, 50, None).await.unwrap();
+    super::setup::register(state, &data.vault, password).await.unwrap();
+    super::sync::run(state, Arc::clone(&data), quiet()).await.unwrap();
+    data
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the Collective server and Mailpit from blackshard-obsidian-collective; run with --ignored"]
+async fn a_sealed_letter_reaches_a_specter_and_its_reply_comes_back() {
+    use collective_protocol::api::{SpecterSetting, SpecterSettings};
+    use collective_protocol::conversations::Happened;
+    let (dir, state) = fresh("talk");
+    let password = "konuşma-şifresi-1";
+    let owner = joined(&state, "Selin Uzman", password, 1).await;
+    let caller = joined(&state, "Mert Arayan", password, 3).await;
+    let owner_me = super::talk::Me::of(&state, &owner).unwrap();
+    let caller_me = super::talk::Me::of(&state, &caller).unwrap();
+    let bond = SpecterSetting { id: "bond".into(), kind: "bond".into(), name: None, on: true, price_micro: 1_000_000, everyone: true, people: vec![], workspace: false };
+    let signer = super::client::Signer { id: &owner.profile_id, key: &owner_me.key };
+    let _: () = super::client::Client::new().unwrap().signed(&signer, reqwest::Method::PUT, &collective_protocol::api::paths::specters(&owner.profile_id), Some(&SpecterSettings { paused: false, specters: vec![bond], model: None })).await.unwrap();
+
+    let profile = super::talk::profile(&caller_me, &owner.profile_id).await.unwrap();
+    assert_eq!(profile.name, "Selin Uzman");
+    let letter = super::letters::Letter::text("Merhaba, bir sorum var.");
+    let id = super::talk::new_id();
+    let conversation = super::talk::new_id();
+    let specters = vec!["bond".to_string()];
+    let low = super::talk::send(&caller_me, super::talk::Outgoing { id: &super::talk::new_id(), to: &owner.profile_id, to_key: &profile.public_key, conversation: &conversation, specters: &specters, price_micro: 0, letter: &letter }).await;
+    assert_eq!(low.err().and_then(|f| super::talk::code_of(&f)), Some(collective_protocol::ErrorCode::PriceChanged), "a price the caller didn't see is refused");
+    let sent = super::talk::send(&caller_me, super::talk::Outgoing { id: &id, to: &owner.profile_id, to_key: &profile.public_key, conversation: &conversation, specters: &specters, price_micro: 1_000_000, letter: &letter }).await.unwrap();
+    assert!(sent.held_micro > 1_000_000);
+
+    let inbox = super::talk::inbox(&owner_me).await.unwrap();
+    let incoming = inbox.iter().find(|m| m.id == id).expect("the message waits in the owner's queue");
+    assert_eq!(incoming.name, "Mert Arayan");
+    assert_eq!(super::talk::read(&owner_me, incoming).await.unwrap(), letter, "the owner opens exactly what was sealed");
+    super::talk::claim(&owner_me, &id).await.unwrap();
+    super::talk::reply(&owner_me, &id, &incoming.from_key, &super::letters::Letter::text("Sor bakalım.")).await.unwrap();
+    super::talk::finish(&owner_me, &id, true).await.unwrap();
+
+    let events = super::talk::outbox(&caller_me).await.unwrap().events;
+    let (reply, parts, from_key) = events.iter().find_map(|e| match &e.happened { Happened::Reply { reply, parts, from_key, .. } => Some((reply.clone(), *parts, from_key.clone())), _ => None }).expect("the reply waits in the caller's outbox");
+    assert_eq!(super::talk::read_reply(&caller_me, &id, &reply, parts, &from_key).await.unwrap().head.text, "Sor bakalım.");
+    for event in events {
+        super::talk::ack(&caller_me, event.id).await.unwrap();
+    }
+    assert!(super::talk::outbox(&caller_me).await.unwrap().events.is_empty());
+    drop((owner, caller));
+    let _ = fs::remove_dir_all(dir);
+}
