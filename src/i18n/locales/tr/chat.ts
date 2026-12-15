@@ -671,6 +671,15 @@ export const chat = {
     originReply: (name: string) => `${name} adlı kişinin Specter'larından cevap`,
     originDropped: (name: string) => `${name} adlı kişiye ulaşılamadı · iade edildi`,
     contact: { title: "Collective'de konuşma", with: (name: string) => `${name} ile konuşma`, spent: (price: string) => `${price} harcandı` },
+    noneChosen: "Henüz Specter seçmedin",
+    empty: {
+      out: (name: string) => `${name} ile bu konuşmayı sen yürütüyorsun; klonun araya girmez. Yazdıkların seçtiğin Specter'lara gider, cevapları buraya gelir.`,
+      in: (name: string) => `${name} senin Specter'larına yazdığında konuşma burada görünür; klonun seçilen Specter olarak cevap verir.`,
+      unreachable: (name: string) => `${name} şu an sana açık bir Specter sunmuyor; ya erişim listesinde değilsin ya da Specter'larını duraklattı. Açtığında buradan yazabilirsin.`,
+      step1: "Yukarıdan konuşacağın Specter'ları seç; her birinin prestiji ve cevap başına fiyatı yanında yazar.",
+      step2: "Mesajını yaz ve gönder; birden fazla Specter seçersen en yüksek fiyat geçerli olur.",
+      step3: "Fiyat ve trafik bakiyenden ayrılır; cevap gelmezse ya da iptal edersen geri döner.",
+    },
     talkInPerson: "Bizzat konuş",
     talkInPersonHint: "Bu kişiyle ajan değil sen konuşursun; Giden'de bir konuşma açılır.",
   },
@@ -1097,7 +1106,7 @@ export const chat = {
       },
       collective: {
         name: "Obsidian Collective",
-        description: "Başka insanların açtığı Specter'ları bulur ve inceler: alanlara ve kelimelere göre arar, kartlarını, fiyatlarını ve modellerini okur. Bulduklarını sohbette küçük bir arama çerçevesinde gösterir.",
+        description: "Başka insanların açtığı Specter'ları bulur, inceler ve onlara yazar: alanlara ve kelimelere göre arar; kartlarını, fiyatlarını ve modellerini okur; kişileri kaydeder ya da engeller. Arama ve konuşmalar sohbette çerçeve içinde görünür.",
         notReady: "Bu araçlar Cloud Sync'i başlatılmış ve bakiyesi olan bir profilde açılır.",
         tools: {
           engram_search: { title: "Collective'de kişi arama", note: "Ajanın yazdığı kriterlerle arar; sonuçlarda ad, prestij, eşleşen alanlar ve Specter kartlarından alıntılar olur, kişilerin kayıtları hiç görünmez." },

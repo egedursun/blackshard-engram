@@ -36,8 +36,9 @@ const SESSION_COLUMNS: &str = concat!(
     COALESCE((SELECT CASE WHEN json_valid(m.content) THEN json_extract(m.content, '$.origin.kind') END FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq LIMIT 1) = 'proactive', 0),
     EXISTS (SELECT 1 FROM settings w WHERE w.key LIKE 'serve.work.%' AND w.value = s.id),
     ",
+    "(NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'in') AND ",
     unread_sql!(),
-    ",
+    "),
     (SELECT t.kind FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in')),
     (SELECT t.peer FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in'))"
 );
@@ -135,7 +136,7 @@ pub fn sessions_page(conn: &Connection, query: Option<&str>, offset: usize, limi
 
 fn tab_clause(tab: Option<&str>) -> &'static str {
     match tab {
-        Some("out") => "EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'h2a')",
+        Some("out") => "EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'h2a' AND (EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id) OR EXISTS (SELECT 1 FROM collective_people p WHERE p.peer = t.peer AND p.saved = 1)))",
         Some("in") => "EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'in')",
         Some(_) => "NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in'))",
         None => "1 = 1",

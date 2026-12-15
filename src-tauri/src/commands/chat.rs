@@ -362,6 +362,13 @@ pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, ses
     state.active_tools()?.end_session(&session_id);
     let tenant = state.active_data()?;
     let _ = crate::collective::outgoing::forget_session(&state, &tenant, &session_id).await;
+    if let Ok(conn) = tenant.conn() {
+        if let Ok(Some(thread)) = crate::collective::threads::thread_of_session(&conn, &session_id) {
+            if thread.kind == "h2a" {
+                let _ = crate::collective::threads::set_saved(&conn, &thread.peer, false, now_ms());
+            }
+        }
+    }
     blocking(move || remove_session(&tenant, &session_id)).await?;
     state.search.agent_changed();
     let _ = app.emit(crate::agent::CHANGED_EVENT, ());

@@ -76,13 +76,13 @@ export function IncomingSection({ activity, onLimits }: { activity: TalkActivity
     <>
       <Field title={I.title} description={I.hint}>
         {activity ? (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="space-y-2">
             <Stepper label={I.engramTokens} hint={I.engramTokensHint} value={activity.limits.engramTokens} min={10_000} max={100_000_000} step={10_000} onChange={(engramTokens) => change({ engramTokens })} />
             <Stepper label={I.totalTokens} hint={I.totalTokensHint} value={activity.limits.totalTokens} min={10_000} max={500_000_000} step={10_000} onChange={(totalTokens) => change({ totalTokens })} />
             <Stepper label={I.perEngram} hint={I.perEngramHint} value={activity.limits.perEngram} min={1} max={1000} onChange={(perEngram) => change({ perEngram })} />
             <Stepper label={I.total} hint={I.totalHint} value={activity.limits.total} min={1} max={1000} onChange={(total) => change({ total })} />
             <Stepper label={I.ttl} hint={I.ttlHint} value={activity.limits.ttlHours} min={1} max={720} onChange={(ttlHours) => change({ ttlHours })} />
-            <div className="rounded-xl bg-background/40 p-3.5 text-[12px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/60">{I.fixed}</div>
+            <p className="px-1 pt-1 text-[12px] leading-5 text-muted-foreground">{I.fixed}</p>
           </div>
         ) : (
           <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.common.loading} />

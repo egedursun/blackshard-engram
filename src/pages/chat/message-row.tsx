@@ -212,6 +212,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   message,
   isLast,
   canRegenerate,
+  fixed = false,
   speech,
   canSpeak,
   profileId,
@@ -231,6 +232,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   message: ChatMessage;
   isLast: boolean;
   canRegenerate: boolean;
+  fixed?: boolean;
   speech: SpeechPhase | null;
   canSpeak: boolean;
   profileId: string;
@@ -349,7 +351,7 @@ export const AssistantMessage = memo(function AssistantMessage({
         {!streaming && (
           <div className={cn("-ml-1 flex items-center gap-0.5 transition-opacity", speaking || isLast ? "opacity-100" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100")}>
             {text && <CopyButton text={text} />}
-            {isLast && message.status !== "error" && (
+            {isLast && !fixed && message.status !== "error" && (
               <IconButton label={P.regenerate} onClick={() => onRetry(message)} disabled={!canRegenerate}>
                 <RotateCcw className="size-3.5" />
               </IconButton>

@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowUp, Ban, CircleCheck, CircleSlash, Clock3, Loader2, Plus, Tag, UserX, X } from "lucide-react";
+import { ArrowUp, Ban, CircleCheck, CircleSlash, Clock3, Loader2, Plus, Star, Tag, UserX, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
-import { formatCredits } from "@/lib/format";
+import { formatCredits, formatDecimal, formatInteger } from "@/lib/format";
 import { initialOf } from "@/lib/people";
 import { cn } from "@/lib/utils";
 import { ShardAvatar } from "@/components/icons";
@@ -34,7 +34,7 @@ export function ChatTabs({ value, onChange }: { value: ChatTab; onChange: (tab: 
   );
 }
 
-export function NewThread({ onOpen }: { onOpen: (peer: string) => Promise<void> }) {
+export function NewThread({ known, onOpen }: { known: Set<string>; onOpen: (peer: string) => Promise<void> }) {
   const T = t.chat.talk;
   const [open, setOpen] = useState(false);
   const [id, setId] = useState("");
@@ -44,7 +44,7 @@ export function NewThread({ onOpen }: { onOpen: (peer: string) => Promise<void> 
   useEffect(() => {
     if (!open) return;
     api.collectivePeople().then(
-      (list) => setPeople(list.filter((p) => !p.blocked)),
+      (list) => setPeople(list.filter((p) => !p.blocked && (p.saved || known.has(p.peer)))),
       () => setPeople([]),
     );
   }, [open]);
@@ -200,6 +200,16 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
             className={cn("inline-flex h-6 cursor-pointer items-stretch overflow-hidden rounded-md text-[11.5px] outline-none ring-1 ring-inset transition-colors focus-visible:ring-2 focus-visible:ring-ring", on ? "bg-brand-violet/12 ring-brand-violet/45" : "ring-border/60 hover:ring-border")}
           >
             <span className={cn("flex items-center px-2 font-medium", on ? "text-foreground" : "text-foreground/75")}>{specterTitle(s.kind, s.name)}</span>
+            <span className={cn("flex items-center gap-1 border-l px-2 tabular-nums", on ? "border-brand-violet/30" : "border-border/60")} title={s.prestige ? t.chat.collective.prestigeHint(formatInteger(s.prestige.raters)) : undefined}>
+              {s.prestige ? (
+                <>
+                  <Star className="size-3 fill-warning text-warning" />
+                  <span className="text-muted-foreground">{formatDecimal(s.prestige.score)}</span>
+                </>
+              ) : (
+                <span className="text-brand-cyan">{t.chat.collective.isNew}</span>
+              )}
+            </span>
             <span className={cn("flex items-center border-l px-2 tabular-nums", on ? "border-brand-violet/30" : "border-border/60", free ? "text-success" : "text-muted-foreground")}>{priceText(s.price_micro)}</span>
           </button>
         );
@@ -282,4 +292,28 @@ export function ThreadComposer({ name, price, ready, onSend }: { name: string; p
 
 export function ReadOnlyNote() {
   return <p className="rounded-xl bg-muted/30 px-4 py-3 text-center text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/50">{t.chat.talk.readOnly}</p>;
+}
+
+export function ThreadEmpty({ kind, person, peer, specters }: { kind: "h2a" | "in"; person: TalkPerson | null; peer: string; specters: InspectedSpecter[] | null }) {
+  const T = t.chat.talk.empty;
+  const name = person?.name || peer;
+  const unreachable = kind === "h2a" && specters !== null && specters.length === 0;
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center py-16 text-center">
+      {person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-20 rounded-2xl object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={peer} initial={initialOf(name)} className="size-20 rounded-2xl text-[24px]" />}
+      <h2 className="mt-4 text-[19px] font-semibold tracking-tight text-foreground">{name}</h2>
+      <p className="mt-1 font-mono text-[11.5px] text-muted-foreground">{peer}</p>
+      <p className="mt-4 text-[13.5px] leading-6 text-muted-foreground">{unreachable ? T.unreachable(name) : kind === "h2a" ? T.out(name) : T.in(name)}</p>
+      {kind === "h2a" && !unreachable && (
+        <ol className="mt-5 w-full space-y-2 text-left">
+          {[T.step1, T.step2, T.step3].map((step, i) => (
+            <li key={i} className="flex gap-3 rounded-xl bg-background/40 px-3.5 py-2.5 text-[12.5px] leading-5 text-foreground/85 ring-1 ring-inset ring-border/60">
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-violet/15 text-[11px] font-semibold text-brand-lavender">{i + 1}</span>
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
 }

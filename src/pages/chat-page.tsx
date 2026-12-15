@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, Settings2, Volume2, VolumeOff, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
-import { api, type ChatMessage, type ChatSession, type ChatTab, type FaceStatus, type Photo, type RewindMode, type RewindPreview, type ShellJob, type VoiceClone } from "@/lib/api";
+import { api, type ChatMessage, type ChatSession, type ChatTab, type TalkPerson, type FaceStatus, type Photo, type RewindMode, type RewindPreview, type ShellJob, type VoiceClone } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { PROVIDER_LABEL, sessionTitle, shortModelName, useChatConnections } from "@/lib/use-connections";
 import { useTools } from "@/lib/use-tools";
@@ -51,7 +51,7 @@ import { useStickToBottom } from "./chat/use-stick-to-bottom";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { useThread } from "./chat/talk/use-thread";
 import { OPEN_THREAD_EVENT } from "@/components/chat/collective/search-frame";
-import { BlockButton, ChatTabs, DeliveryNote, NewThread, ReadOnlyNote, SpecterPicker, ThreadComposer, ThreadTitle, priceText } from "./chat/talk/talk-parts";
+import { BlockButton, ChatTabs, DeliveryNote, NewThread, ReadOnlyNote, SpecterPicker, ThreadComposer, ThreadEmpty, ThreadTitle, priceText } from "./chat/talk/talk-parts";
 import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
 import { takeSettingsRequest } from "@/lib/settings-request";
 import { useAction } from "@/lib/use-action";
@@ -203,6 +203,14 @@ export function ChatPage({
   const connected = connections.isConnected(provider);
   const activeSession = chat.activeSession;
   const thread = useThread(activeSession);
+  const [talkPeople, setTalkPeople] = useState<Map<string, TalkPerson>>(new Map());
+  useEffect(() => {
+    if (tab === "own") return;
+    const load = () => api.collectivePeople().then((list) => setTalkPeople(new Map(list.map((p) => [p.peer, p]))), () => undefined);
+    void load();
+    const off = api.onCollectiveThreads(() => void load());
+    return () => void off.then((f) => f());
+  }, [tab]);
   useEffect(() => {
     const open = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
@@ -250,7 +258,7 @@ export function ChatPage({
             ? { label: P.twin.thinking, tone: "busy" }
             : { label: P.twin.ready, tone: "ready" };
 
-  const showConnect = connections.ready && !connections.anyConnected;
+  const showConnect = connections.ready && !connections.anyConnected && threadKind !== "h2a";
   const fallback = connections.firstConnected;
   const notice = chat.error ?? voice.error;
 
@@ -289,13 +297,14 @@ export function ChatPage({
       <ChatTabs value={tab} onChange={setTab} />
       {tab === "out" && (
         <NewThread
+          known={new Set(chat.sessions.filter((s) => s.thread === "h2a" && s.peer).map((s) => s.peer as string))}
           onOpen={async (peer) => {
             const opened = await api.collectiveOpenThread(peer);
             chat.setActiveId(opened.id);
           }}
         />
       )}
-      <SessionList emptyText={tab === "out" ? t.chat.talk.emptyOut : tab === "in" ? t.chat.talk.emptyIn : undefined} sessions={chat.sessions} hasMore={chat.hasMoreSessions} onMore={() => void chat.moreSessions()} query={query} activeId={activeId} isRunning={isRunning} isWaiting={isWaiting} onSelect={chat.setActiveId} onRename={chat.rename} onSpeaker={(id, speaker) => void chat.setSpeaker(id, speaker)} onDelete={setDeleting} />
+      <SessionList people={talkPeople} emptyText={tab === "out" ? t.chat.talk.emptyOut : tab === "in" ? t.chat.talk.emptyIn : undefined} sessions={chat.sessions} hasMore={chat.hasMoreSessions} onMore={() => void chat.moreSessions()} query={query} activeId={activeId} isRunning={isRunning} isWaiting={isWaiting} onSelect={chat.setActiveId} onRename={chat.rename} onSpeaker={(id, speaker) => void chat.setSpeaker(id, speaker)} onDelete={setDeleting} />
     </>
   );
 
@@ -312,7 +321,7 @@ export function ChatPage({
                     person={threadPerson}
                     peer={activeSession.peer}
                     online={thread?.online}
-                    sub={threadKind === "in" ? [t.chat.talk.incoming, (thread?.view?.thread.specters ?? []).map((id) => chatSpecters.nameOf(id) ?? id).join(", ")].filter(Boolean).join(" · ") : thread && thread.chosen.length > 0 ? t.chat.talk.perReply(priceText(thread.price)) : t.chat.talk.chooseSpecters}
+                    sub={threadKind === "in" ? [t.chat.talk.incoming, (thread?.view?.thread.specters ?? []).map((id) => chatSpecters.nameOf(id) ?? id).join(", ")].filter(Boolean).join(" · ") : thread && thread.chosen.length > 0 ? t.chat.talk.perReply(priceText(thread.price)) : thread?.specters && thread.specters.length === 0 ? t.chat.talk.noSpecter : t.chat.talk.noneChosen}
                   />
                   <BlockButton
                     name={threadName}
@@ -335,6 +344,7 @@ export function ChatPage({
                   <EngraveControl engrave={engrave} disabledReason={disabledReason} />
                 </>
               )}
+              {!threadKind && (
               <Tip content={t.chat.artifacts.open}>
               <button
                 type="button"
@@ -349,7 +359,8 @@ export function ChatPage({
                 <Library className="size-4" />
               </button>
               </Tip>
-              {voiceClone && settings && (
+              )}
+              {!threadKind && voiceClone && settings && (
                 <Tip content={<><span className="block font-medium">{P.autoSpeakShort}</span><span className="mt-0.5 block text-muted-foreground">{P.autoSpeakState(settings.autoSpeak)}</span></>}>
                   <button
                     type="button"
@@ -365,6 +376,7 @@ export function ChatPage({
                   </button>
                 </Tip>
               )}
+              {threadKind !== "h2a" && (
               <Tip content={<><span className="block font-medium">{P.settings}</span><span className="mt-0.5 block text-muted-foreground">{modelChip}</span></>} align="end">
               <button
                 type="button"
@@ -378,7 +390,13 @@ export function ChatPage({
                 <Settings2 className="size-4" />
               </button>
               </Tip>
+              )}
             </header>
+            {threadKind === "h2a" && thread && thread.specters?.length !== 0 && (
+              <div className="shrink-0 border-b border-border/60 bg-background/30 px-5 py-2">
+                <SpecterPicker specters={thread.specters} chosen={thread.chosen} onChoose={thread.choose} />
+              </div>
+            )}
 
             <div ref={scroll.scrollRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
               <div ref={scroll.contentRef} className="mx-auto w-full max-w-[760px] px-6 py-6">
@@ -388,6 +406,8 @@ export function ChatPage({
                   <div className="flex justify-center py-24" role="status" aria-label={P.loading}>
                     <Loader2 className="size-5 animate-spin text-muted-foreground" />
                   </div>
+                ) : messages.length === 0 && threadKind && activeSession?.peer ? (
+                  <ThreadEmpty kind={threadKind} person={threadPerson} peer={activeSession.peer} specters={thread?.specters ?? null} />
                 ) : messages.length === 0 && activeSession?.connection ? (
                   <ConnectionState />
                 ) : messages.length === 0 ? (
@@ -417,6 +437,7 @@ export function ChatPage({
                           message={m}
                           isLast={m.id === lastAssistantId}
                           canRegenerate={!threadKind && !running && !sending}
+                          fixed={threadKind !== null}
                           speech={speech?.messageId === m.id ? speech.phase : null}
                           canSpeak={Boolean(voiceClone)}
                           profileId={profileId}
@@ -440,7 +461,7 @@ export function ChatPage({
               </div>
             </div>
 
-            <div className="relative shrink-0 border-t border-border/60 bg-background/20 px-6 pt-4 pb-5">
+            <div className={cn("relative shrink-0 border-t border-border/60 bg-background/20 px-6 pt-4 pb-5", threadKind === "h2a" && thread?.specters?.length === 0 && !approvals.pending[0] && !questions.pending[0] && "hidden")}>
               {!scroll.atBottom && messages.length > 0 && (
                 <button
                   type="button"
@@ -517,19 +538,19 @@ export function ChatPage({
                 )}
                 {threadKind === "in" ? (
                   <ReadOnlyNote />
-                ) : threadKind === "h2a" && thread ? (
-                  <div className="space-y-2">
-                    <SpecterPicker specters={thread.specters} chosen={thread.chosen} onChoose={thread.choose} />
-                    <ThreadComposer
-                      name={threadName}
-                      price={thread.price}
-                      ready={thread.chosen.length > 0}
-                      onSend={async (text) => {
+                ) : threadKind === "h2a" && thread && thread.specters?.length === 0 ? null : threadKind === "h2a" && thread ? (
+                  <ThreadComposer
+                    name={threadName}
+                    price={thread.price}
+                    ready={thread.chosen.length > 0}
+                    onSend={async (text) => {
+                      try {
                         await api.collectiveSend(activeSession?.id as string, text, thread.price);
+                      } finally {
                         thread.reload();
-                      }}
-                    />
-                  </div>
+                      }
+                    }}
+                  />
                 ) : (
                 <Composer
                   sessionId={activeId}

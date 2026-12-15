@@ -775,6 +775,9 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let reply = message.content.get("blocks").and_then(Value::as_array).and_then(|b| b.iter().rev().find(|x| x.get("type") == Some(&json!("text")))).and_then(|x| x.get("text")).and_then(Value::as_str).unwrap_or("").to_string();
         crate::agent::triggers::after_turn(&ctx.app, &ctx.data, &session, status, &reply);
         crate::collective::incoming::after_turn(&ctx.app, &ctx.data, &message);
+        if ctx.data.conn().ok().and_then(|c| crate::collective::threads::agent_threads(&c, &session).ok()).is_some_and(|t| !t.is_empty()) {
+            crate::collective::outgoing::kick(&ctx.app, Arc::clone(&ctx.data));
+        }
     }));
 }
 

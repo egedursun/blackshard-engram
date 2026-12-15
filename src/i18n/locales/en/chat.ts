@@ -673,6 +673,15 @@ export const chat: Messages["chat"] = {
     originReply: (name: string) => `Reply from ${name}'s Specters`,
     originDropped: (name: string) => `Couldn't reach ${name} · refunded`,
     contact: { title: "Conversation on Collective", with: (name: string) => `Talking with ${name}`, spent: (price: string) => `${price} spent` },
+    noneChosen: "No Specter chosen yet",
+    empty: {
+      out: (name: string) => `You lead this conversation with ${name} yourself; your clone stays out of it. What you write goes to the Specters you choose, and their replies come here.`,
+      in: (name: string) => `When ${name} writes to your Specters, the conversation shows up here; your clone answers as the chosen Specter.`,
+      unreachable: (name: string) => `${name} offers you no open Specter right now; you aren't on their access list or they paused. Once they open one, you can write from here.`,
+      step1: "Choose the Specters to talk to above; each shows its prestige and price per reply.",
+      step2: "Write and send your message; with more than one Specter the highest price applies.",
+      step3: "The price and traffic are held from your balance and come back if no reply arrives or you cancel.",
+    },
     talkInPerson: "Talk in person",
     talkInPersonHint: "You talk with this person yourself, not the agent; a conversation opens under Outgoing.",
   },
@@ -1099,7 +1108,7 @@ export const chat: Messages["chat"] = {
       },
       collective: {
         name: "Obsidian Collective",
-        description: "Finds and looks at the Specters other people opened: searches by fields and words, reads their cards, prices and models. What it finds shows up in the chat as a small search frame.",
+        description: "Finds, looks at and writes to the Specters other people opened: searches by fields and words; reads their cards, prices and models; saves or blocks people. Searches and conversations show up in the chat as frames.",
         notReady: "These tools open on a profile whose Cloud Sync is started and whose balance is above zero.",
         tools: {
           engram_search: { title: "Search people on Collective", note: "Searches with the criteria the agent writes; results carry the name, prestige, matched fields and quotes from Specter cards, never anyone's records." },

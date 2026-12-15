@@ -9,7 +9,9 @@ import { cn } from "@/lib/utils";
 import { parseJson } from "@/components/chat/trace/tool-results";
 import { ShardAvatar } from "@/components/icons";
 import { DeliveryNote } from "@/pages/chat/talk/talk-parts";
-import { shortId } from "./shared";
+import { shortId, specterTitle } from "./shared";
+
+const PRESETS = new Set(["legacy", "bond", "expert", "probe"]);
 
 type Input = { to?: unknown; specters?: unknown; message?: unknown; price?: unknown };
 type Result = { message_id?: string; conversation?: string };
@@ -36,6 +38,19 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
       void off.then((f) => f());
     };
   }, [sessionId]);
+  const [names, setNames] = useState<Map<string, string>>(new Map());
+  const custom = specters.some((s) => !PRESETS.has(s));
+  useEffect(() => {
+    if (!custom || !to) return;
+    let live = true;
+    api.collectiveInspect([to]).then(
+      (r) => live && setNames(new Map((r.people[0]?.specters ?? []).map((s) => [s.id, specterTitle(s.kind, s.name)]))),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [custom, to]);
   const conversation = conversations.find((c) => c.thread.conversation === result.conversation && c.thread.peer === to);
   const tracked = conversation?.messages.find((m) => m.id === result.message_id) ?? null;
   const person = conversation?.person ?? null;
@@ -51,7 +66,7 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
             <MessagesSquare className="size-3.5 shrink-0 text-brand-lavender" />
             {C.with(name)}
           </p>
-          <p className="truncate text-[11px] text-muted-foreground">{specters.join(", ")}</p>
+          <p className="truncate text-[11px] text-muted-foreground">{specters.map((s) => names.get(s) ?? (PRESETS.has(s) ? specterTitle(s) : "…")).join(", ")}</p>
         </div>
         {spent > 0 && <span className="shrink-0 text-[11.5px] text-muted-foreground tabular-nums">{C.spent(t.collective.credits(formatCredits(spent)))}</span>}
       </div>

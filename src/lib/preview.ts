@@ -600,16 +600,32 @@ chatMessages[inSession] = [
   { id: "iu".repeat(16), sessionId: inSession, seq: 1, role: "user", content: { text: "Merhaba, seramiğe yeni başladım; çamuru merkezlemekte zorlanıyorum. Senin bir yöntemin var mı?", attachments: [], origin: { kind: "collective", from: "04".repeat(16), name: "Ayşe Demir", message: "m1".repeat(16), specters: ["bond"] } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 5 * 3_600_000, updatedAt: chatNow - 5 * 3_600_000 },
   { id: "ia".repeat(16), sessionId: inSession, seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Elbette! Ben dirseklerimi dizime dayayıp çamuru avuç içimle aşağı doğru bastırırım; hız yüksekken su az olsun. İlk haftalarda herkes zorlanır." }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: "bond", createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
 ];
+const emptySession = "o2".repeat(16);
+const closedSession = "o3".repeat(16);
+chatSessions.push({ id: emptySession, title: "Can Öztürk", createdAt: chatNow - 26 * 3_600_000, updatedAt: chatNow - 26 * 3_600_000, messageCount: 0, preview: null, speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: "h2a", peer: "03".repeat(16) });
+chatSessions.push({ id: closedSession, title: "Kerem Polat", createdAt: chatNow - 30 * 3_600_000, updatedAt: chatNow - 30 * 3_600_000, messageCount: 0, preview: null, speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: "h2a", peer: "09".repeat(16) });
+const contactSession = "ct".repeat(16);
+chatSessions.push({ id: contactSession, title: "Derleyici sorusu", createdAt: chatNow - 40 * 60_000, updatedAt: chatNow - 35 * 60_000, messageCount: 2, preview: "Deniz Kaya'ya sordum…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: null, peer: null });
+chatMessages[contactSession] = [
+  { id: "cu".repeat(16), sessionId: contactSession, seq: 1, role: "user", content: { text: "Deniz Kaya'nın Expert'ine döngü vektörleştirme için iyi bir kaynak sor.", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 40 * 60_000, updatedAt: chatNow - 40 * 60_000 },
+  { id: "ca".repeat(16), sessionId: contactSession, seq: 2, role: "assistant", content: { blocks: [
+    { type: "tool", id: "k1", name: "engram_contact", input: { to: "00".repeat(16), specters: ["expert"], message: "Merhaba Deniz, LLVM'de döngü vektörleştirmeye yeni başlayan biri için hangi kaynağı önerirsin?", price: 2 }, status: "done", result: JSON.stringify({ status: "sent", message_id: "t3".repeat(16), conversation: "c2".repeat(16), held_credits: 3 }) },
+    { type: "text", text: "Deniz Kaya'nın Expert'ine yazdım; cevabı gelince burada göreceksin." },
+  ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 35 * 60_000, updatedAt: chatNow - 35 * 60_000 },
+];
 const previewTalk = {
   people: [
     { peer: "00".repeat(16), name: "Deniz Kaya", photo: null, saved: true, blocked: false, updatedAt: chatNow },
     { peer: "04".repeat(16), name: "Ayşe Demir", photo: null, saved: false, blocked: false, updatedAt: chatNow },
     { peer: "0b".repeat(16), name: "Tolga Erdem", photo: null, saved: false, blocked: true, updatedAt: chatNow - 86_400_000 },
+    { peer: "03".repeat(16), name: "Can Öztürk", photo: null, saved: true, blocked: false, updatedAt: chatNow - 26 * 3_600_000 },
+    { peer: "09".repeat(16), name: "Kerem Polat", photo: null, saved: true, blocked: false, updatedAt: chatNow - 30 * 3_600_000 },
   ],
   outSpecters: ["expert"],
   messages: [
     { id: "t1".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c1".repeat(16), sessionId: outSession, chatMessage: "ou".repeat(16), specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: 2_000_002, state: "answered", reason: null, createdAt: chatNow - 3 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
     { id: "t2".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c1".repeat(16), sessionId: outSession, chatMessage: "ov".repeat(16), specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: null, state: "queued", reason: null, createdAt: chatNow - 20 * 60_000, updatedAt: chatNow - 20 * 60_000 },
+    { id: "t3".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c2".repeat(16), sessionId: contactSession, chatMessage: null, specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: null, state: "processing", reason: null, createdAt: chatNow - 36 * 60_000, updatedAt: chatNow - 36 * 60_000 },
   ],
   limits: { engramTokens: 1_000_000, totalTokens: 3_000_000, perEngram: 10, total: 100, ttlHours: 24 },
   paid: false,
@@ -938,6 +954,11 @@ let toolServers: ToolServer[] = [
   { id: "collective", name: "Obsidian Collective", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: [
     { name: "engram_search", exposed: "engram_search", title: "Collective'de kişi arama", description: "Finds people on Obsidian Collective.", enabled: true, destructive: false, specterOff: false },
     { name: "engram_inspect", exposed: "engram_inspect", title: "Collective'de Specter inceleme", description: "Looks closely at people on Obsidian Collective.", enabled: true, destructive: false, specterOff: false },
+    { name: "engram_contact", exposed: "engram_contact", title: "Collective'de Specter'a yaz", description: "Writes to a person's chosen Specters.", enabled: true, destructive: false, specterOff: false },
+    { name: "engram_save", exposed: "engram_save", title: "Kişiyi kaydet", description: "Saves a person from Collective.", enabled: true, destructive: false, specterOff: false },
+    { name: "engram_list", exposed: "engram_list", title: "Kayıtlı kişileri listele", description: "Lists saved people.", enabled: true, destructive: false, specterOff: false },
+    { name: "engram_delete", exposed: "engram_delete", title: "Kişiyi kayıttan çıkar", description: "Removes a saved person.", enabled: true, destructive: true, specterOff: false },
+    { name: "engram_block", exposed: "engram_block", title: "Kişiyi engelle", description: "Blocks a person.", enabled: true, destructive: true, specterOff: false },
   ], signedIn: false, inSpecters: false, specterOff: false },
   { id: "memory", name: "Ajan hafızası", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.memory, signedIn: false, inSpecters: false, specterOff: false },
   { id: "photos", name: "Fotoğraflar ve görünüş", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.photos, signedIn: false, inSpecters: false, specterOff: false },
@@ -1443,12 +1464,13 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       const session = chatSessions.find((x) => x.id === args?.sessionId);
       if (!session?.thread || !session.peer) return null;
       return {
-        thread: { direction: session.thread === "in" ? "in" : "out", peer: session.peer, conversation: "c1".repeat(16), kind: session.thread, sessionId: session.id, specters: session.thread === "in" ? ["bond"] : previewTalk.outSpecters, createdAt: session.createdAt },
+        thread: { direction: session.thread === "in" ? "in" : "out", peer: session.peer, conversation: "c1".repeat(16), kind: session.thread, sessionId: session.id, specters: session.thread === "in" ? ["bond"] : session.id === outSession ? previewTalk.outSpecters : [], createdAt: session.createdAt },
         person: previewTalk.people.find((p) => p.peer === session.peer) ?? null,
         messages: previewTalk.messages.filter((m) => m.sessionId === session.id),
       };
     }
     case "collective_inspect":
+      if ((args?.ids as string[] | undefined)?.includes("09".repeat(16))) return { people: [{ id: "09".repeat(16), found: true, name: "Kerem Polat", photo: null, specters: [] }] };
       return { people: previewInspected.people.filter((p) => (args?.ids as string[] | undefined)?.includes(p.id)).map((p) => ({ ...p, photo: null, specters: p.specters.map((s) => ({ ...s, price_micro: Math.round(s.price_per_reply_credits * 1_000_000), prestige: typeof s.prestige === "string" ? null : s.prestige })) })) };
     case "collective_thread_specters":
       previewTalk.outSpecters = (args?.specters as string[]) ?? [];
@@ -1467,7 +1489,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       previewTalk.limits = args?.limits as typeof previewTalk.limits;
       return previewTalk.limits;
     case "collective_agent_conversations":
-      return [];
+      return args?.sessionId === contactSession ? [{ thread: { direction: "out", peer: "00".repeat(16), conversation: "c2".repeat(16), kind: "a2a", sessionId: contactSession, specters: ["expert"], createdAt: chatNow }, person: previewTalk.people[0], messages: [previewTalk.messages[2]] }] : [];
     case "collective_paid_rule":
       return previewTalk.paid;
     case "collective_set_paid_rule":
@@ -1568,6 +1590,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "pick_folder":
       return "/Users/elif/Documents/Yeni klasör";
     case "tools_approvals":
+      if (new URLSearchParams(window.location.search).get("approval") === "pay") return [{ id: "ap".repeat(16), sessionId: contactSession, scope: "pay", tool: "engram_contact", detail: "Deniz Kaya adlı kişinin Specter'larına yazmak: cevap başına 2 kredi", cwd: null, agent: null, suggestion: "paid", createdAt: Date.now(), status: "pending" }];
       return previewApprovals;
     case "tools_approval_decide":
       previewDecide?.(String(args?.choice));
