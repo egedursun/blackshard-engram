@@ -86,7 +86,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev libpipewire-0.3-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev rpm gstreamer1.0-plugins-base gstreamer1.0-plugins-good nasm zlib1g-dev
+          sudo apt-get install -y build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev libpipewire-0.3-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev rpm gstreamer1.0-plugins-base gstreamer1.0-plugins-good nasm zlib1g-dev meson ninja-build libcap-dev
 
       - name: Install Windows dependencies
         if: runner.os == 'Windows'
@@ -131,6 +131,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           C:\msys64\usr\bin\bash.exe -lc "bash scripts/build-ffmpeg.sh"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build the workspace sandbox (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          SANDBOX_TARGET: ${{ matrix.target }}
+        run: bash scripts/build-sandbox.sh
 
       - name: Prepare the face engine and uv
         shell: bash
@@ -241,6 +248,8 @@ jobs:
               cp "src-tauri/binaries/uv-$TRIPLE" "$DIR/bin/uv"
               cp "src-tauri/binaries/ffmpeg-$TRIPLE" "$DIR/bin/ffmpeg"
               cp "src-tauri/binaries/ffprobe-$TRIPLE" "$DIR/bin/ffprobe"
+              cp "src-tauri/binaries/blackshard-bwrap-$TRIPLE" "$DIR/bin/blackshard-bwrap"
+              cp "src-tauri/binaries/blackshard-relay-$TRIPLE" "$DIR/bin/blackshard-relay"
               chmod 755 "$DIR/bin/"*
               cp -R src-tauri/resources/face-engine "$DIR/lib/BlackShard/face-engine"
               cp -R src-tauri/resources/body-engine "$DIR/lib/BlackShard/body-engine"

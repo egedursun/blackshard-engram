@@ -180,6 +180,36 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
     }
 }
 
+fn into_room(data: &UserData, session: &str, specter: Option<&str>, stored: &serde_json::Value) -> Option<String> {
+    let conn = data.conn().ok()?;
+    let selection = vec![specter?.to_string()];
+    if !crate::tools::SpecterGate::of(&conn, &selection).ok()?.workspace {
+        return None;
+    }
+    let folder = crate::tools::computer::room::folder(data, session)?.join("files");
+    let mut names = Vec::new();
+    for item in stored.get("attachments")?.as_array()? {
+        let Some(id) = item.get("id").and_then(serde_json::Value::as_str) else { continue };
+        let Some(from) = crate::agent::get_any(&conn, id).ok().flatten().and_then(|r| crate::agent::file_path(data, &r)) else { continue };
+        let name = item.get("name").and_then(serde_json::Value::as_str).map(|n| n.rsplit(['/', '\\']).next().unwrap_or(n).to_string()).filter(|n| !n.is_empty() && n != "." && n != "..").or_else(|| from.file_name().map(|n| n.to_string_lossy().into_owned()))?;
+        if fs::create_dir_all(&folder).is_err() {
+            return None;
+        }
+        let mut target = folder.join(&name);
+        let mut n = 2;
+        while target.exists() {
+            let stem = std::path::Path::new(&name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let ext = std::path::Path::new(&name).extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+            target = folder.join(format!("{stem} ({n}){ext}"));
+            n += 1;
+        }
+        if fs::copy(&from, &target).is_ok() {
+            names.push(target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+        }
+    }
+    (!names.is_empty()).then(|| crate::t!("ai.workspace.attached", names = names.join(", "), folder = folder.display()))
+}
+
 fn choose_specter(tenant: &UserData, settings: &ChatSettings, session_id: &str) -> AppResult<Option<String>> {
     let conn = tenant.conn()?;
     let choice = crate::specters::chat_choice(&conn, settings)?.map(|s| s.id);
@@ -411,6 +441,9 @@ pub(crate) async fn send_as(app: &AppHandle, state: &AppState, tenant: Arc<UserD
     let attached = !attachments.is_empty();
     let (session, user, assistant, input, history, provisional) = blocking(move || {
         let (mut stored, mut input) = chat::prepare_turn(&data, &sid, &text, &attachments, artifact.as_ref())?;
+        if let Some(note) = into_room(&data, &sid, choice.as_deref(), &stored) {
+            input.text = format!("{}\n\n{note}", input.text);
+        }
         if let Some(origin) = origin {
             input.text = format!("{}\n\n{}", chat::origin_note(&origin), input.text);
             stored["origin"] = origin;

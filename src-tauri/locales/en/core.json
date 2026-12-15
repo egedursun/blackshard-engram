@@ -1181,6 +1181,8 @@
     "chat_no_card": "{name} has no card yet; run Engrave first or switch back to Default.",
     "limits": {
       "work_disk": "The work folders' disk limit must be between 1 and 2000 GB."
-    }
+    },
+    "workspace_denied": "The workspace couldn't be turned on because administrator permission wasn't given. This distribution needs permission for user namespaces to isolate it; turning the switch on again asks again.",
+    "workspace_unavailable": "The workspace can't be isolated on this computer, so the switch can't be turned on."
   }
 }

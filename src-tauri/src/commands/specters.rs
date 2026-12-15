@@ -152,6 +152,9 @@ pub async fn specters_delete(app: AppHandle, state: State<'_, AppState>, id: Str
 pub async fn specters_update(app: AppHandle, state: State<'_, AppState>, id: String, patch: Patch) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     let reindex = patch.mode.is_some();
+    if patch.workspace == Some(true) && specters::workspace_supported() && !crate::tools::computer::room::available() {
+        blocking(prepare_workspace).await?;
+    }
     change(&app, &state, tenant, reindex, move |conn, own| specters::update(conn, own, &id, patch)).await
 }
 
@@ -371,4 +374,11 @@ pub async fn specters_set_limits(state: State<'_, AppState>, limits: crate::tool
         work_limits(&tenant)
     })
     .await
+}
+
+fn prepare_workspace() -> AppResult<()> {
+    if cfg!(target_os = "linux") && crate::tools::computer::room::linux::userns_restricted() {
+        return crate::tools::computer::room::linux::allow_userns().map_err(AppError::Validation);
+    }
+    Err(AppError::Validation(crate::t!("core.specters.workspace_unavailable")))
 }

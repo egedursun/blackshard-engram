@@ -316,6 +316,7 @@
     "stopped_full": "Çalışma klasörleri disk sınırına ulaştığı için komut durduruldu ({limit} GB).",
     "unavailable": "Bu bilgisayarda çalışma alanının yalıtımı kurulamadı, bu yüzden kod çalıştırılamıyor.",
     "note": "Bu sohbetin çalışma klasörü {folder}. Komutlar ve dosya araçları yalnızca orada çalışır; internete çıkabilirsin ama ev ağına ve bilgisayardaki yerel servislere ulaşamazsın. Onay istenmez.",
-    "no_webhook": "Webhook tetikleyicisi burada kurulamaz: adresi sahibin yerel sunucusundadır. Zamanlı ya da izleyen bir tetikleyici kur."
+    "no_webhook": "Webhook tetikleyicisi burada kurulamaz: adresi sahibin yerel sunucusundadır. Zamanlı ya da izleyen bir tetikleyici kur.",
+    "attached": "Gönderilen dosyalar bu sohbetin çalışma klasörüne de kopyalandı ({folder}): {names}"
   }
 }

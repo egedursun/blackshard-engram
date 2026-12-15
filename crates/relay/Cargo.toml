@@ -1,0 +1,18 @@
+[package]
+name = "blackshard-relay"
+version = "0.1.0"
+description = "Carries a sandboxed conversation's network traffic to BlackShard's filtering proxy."
+authors = ["Ege Dogan Dursun"]
+license = "Apache-2.0"
+repository = "https://github.com/egedursun/blackshard-engram"
+edition = "2021"
+
+[[bin]]
+name = "blackshard-relay"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+panic = "abort"

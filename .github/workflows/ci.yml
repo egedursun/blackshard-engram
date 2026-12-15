@@ -100,6 +100,13 @@ jobs:
       - name: Clippy
         working-directory: src-tauri
         run: cargo clippy --all-targets ${{ runner.os == 'macOS' && '-- -D warnings' || '' }}
+      - name: Prepare the workspace sandbox (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          cargo build --release --locked --manifest-path crates/relay/Cargo.toml
+          echo "$PWD/crates/relay/target/release" >> "$GITHUB_PATH"
       - name: Tests
         working-directory: src-tauri
         run: cargo test --lib

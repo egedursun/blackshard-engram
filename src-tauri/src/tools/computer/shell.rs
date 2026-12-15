@@ -515,6 +515,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    #[cfg(target_os = "linux")]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn on_linux_a_specter_room_reads_and_writes_only_its_own_folders_and_reaches_out_only_through_the_proxy() {
+        let root = std::env::temp_dir().join(format!("bs-room-{}", std::process::id()));
+        let (work, tmp, other) = (root.join("a/files"), root.join("a/tmp"), root.join("b/files"));
+        for dir in [&work, &tmp, &other] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(other.join("secret.txt"), "gizli").unwrap();
+        assert!(super::super::room::available(), "bubblewrap and the relay must be available on Linux");
+        let socket = super::super::proxy::socket().await.unwrap();
+        let room = super::super::room::Room { work: super::super::real_path(&work), tmp: super::super::real_path(&tmp), proxy: super::super::room::RELAY_PORT, socket: Some(socket), full: false, limit_gb: 20 };
+        let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
+        let mut shell = spawn(&shape, &room.tmp.join(".shell"), "room").unwrap();
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let wait = Duration::from_secs(30);
+        let own = run(&mut shell, "echo merhaba > mine.txt && cat mine.txt && echo x > /tmp/t && cat /tmp/t", wait, &cancel).await.unwrap();
+        assert_eq!((own.exit, own.output.as_str()), (Some(0), "merhaba\nx"), "its own folders work");
+        let sibling = run(&mut shell, &format!("cat '{}'", super::super::real_path(&other.join("secret.txt")).display()), wait, &cancel).await.unwrap();
+        assert_ne!(sibling.exit, Some(0), "another conversation's folder is invisible: {}", sibling.output);
+        let home = dirs::home_dir().unwrap();
+        let listing = run(&mut shell, &format!("ls '{}'", home.display()), wait, &cancel).await.unwrap();
+        assert_ne!(listing.exit, Some(0), "the owner's home is invisible: {}", listing.output);
+        let outside = run(&mut shell, &format!("echo x > '{}'", super::super::real_path(&other).join("new.txt").display()), wait, &cancel).await.unwrap();
+        assert!(outside.exit != Some(0) && !other.join("new.txt").exists(), "nothing is written outside");
+        let local = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://192.168.1.1/", wait, &cancel).await.unwrap();
+        assert_eq!(local.output.trim(), "403", "the proxy refuses the local network");
+        let through = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 --noproxy '' --proxy $HTTP_PROXY http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+        assert_eq!(through.output.trim(), "403", "the proxy refuses the owner's localhost");
+        let around = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+        assert_eq!(around.output.trim(), "000", "localhost inside the room is the room's own, not the owner's");
+        let direct = run(&mut shell, "curl -s --noproxy '*' --max-time 5 https://1.1.1.1/ >/dev/null; echo $?", wait, &cancel).await.unwrap();
+        assert_ne!(direct.output.trim(), "0", "nothing goes out except through the proxy");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[cfg(target_os = "macos")]
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "reaches the internet"]

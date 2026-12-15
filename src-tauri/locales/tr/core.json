@@ -1181,6 +1181,8 @@
     "chat_no_card": "{name} için henüz kart yazılmadı; önce Engrav'ı çalıştır ya da Varsayılan'a dön.",
     "limits": {
       "work_disk": "Çalışma klasörlerinin disk sınırı 1 ile 2000 GB arasında olmalı."
-    }
+    },
+    "workspace_denied": "Yönetici izni verilmediği için çalışma alanı açılamadı. Bu dağıtımda yalıtım için kullanıcı ad alanlarına izin gerekiyor; anahtarı yeniden açınca izin tekrar istenir.",
+    "workspace_unavailable": "Bu bilgisayarda çalışma alanının yalıtımı kurulamadı; anahtar açılamaz."
   }
 }

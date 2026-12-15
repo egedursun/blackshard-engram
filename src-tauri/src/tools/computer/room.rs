@@ -171,21 +171,74 @@ pub mod linux {
     }
 
     pub fn relay() -> Option<PathBuf> {
-        super::super::bundled_program("blackshard-relay")
+        super::super::bundled_program("blackshard-relay").or_else(|| std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|p| p.join("blackshard-relay")).find(|p| p.is_file())))
     }
 
+    static READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    fn works(bwrap: &Path) -> bool {
+        std::process::Command::new(bwrap)
+            .args(["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-all", "--die-with-parent", "/bin/sh", "-c", "exit 0"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
+    }
+
+    static CHECKED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
     pub fn ready() -> bool {
-        static WORKS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        *WORKS.get_or_init(|| {
-            let (Some(bwrap), Some(_)) = (bwrap(), relay()) else { return false };
-            std::process::Command::new(bwrap)
-                .args(["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-all", "--die-with-parent", "/bin/sh", "-c", "exit 0"])
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .is_ok_and(|s| s.success())
-        })
+        if READY.load(std::sync::atomic::Ordering::Relaxed) {
+            return true;
+        }
+        let mut checked = CHECKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if checked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(60)) {
+            return false;
+        }
+        *checked = Some(std::time::Instant::now());
+        let ok = matches!((bwrap(), relay()), (Some(b), Some(_)) if works(&b));
+        if ok {
+            READY.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        ok
+    }
+
+    pub fn recheck() {
+        *CHECKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    }
+
+    pub fn userns_restricted() -> bool {
+        std::fs::read_to_string("/proc/sys/kernel/apparmor_restrict_unprivileged_userns").is_ok_and(|v| v.trim() == "1")
+    }
+
+    pub fn apparmor_profile(bwrap: &Path) -> String {
+        format!(
+            "abi <abi/4.0>,\ninclude <tunables/global>\n\nprofile blackshard-bwrap \"{}\" flags=(unconfined) {{\n  userns,\n  include if exists <local/blackshard-bwrap>\n}}\n",
+            bwrap.display()
+        )
+    }
+
+    pub fn allow_userns() -> Result<(), String> {
+        use std::io::Write;
+        let bwrap = bwrap().ok_or_else(|| crate::i18n::t("ai.workspace.unavailable"))?;
+        let mut child = std::process::Command::new("pkexec")
+            .args(["/bin/sh", "-c", "cat > /etc/apparmor.d/blackshard-bwrap && apparmor_parser -r /etc/apparmor.d/blackshard-bwrap"])
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(apparmor_profile(&bwrap).as_bytes()).map_err(|e| e.to_string())?;
+        }
+        let status = child.wait().map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err(crate::i18n::t("core.specters.workspace_denied"));
+        }
+        recheck();
+        if !ready() {
+            return Err(crate::i18n::t("core.specters.workspace_denied"));
+        }
+        Ok(())
     }
 
     pub fn args(room: &super::Room, socket: &Path, relay: &Path) -> Vec<std::ffi::OsString> {

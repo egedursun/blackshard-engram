@@ -141,7 +141,8 @@ impl SpecterGate {
     pub fn of(conn: &rusqlite::Connection, selection: &[String]) -> AppResult<Self> {
         let book = crate::specters::load(conn)?;
         let chosen: Vec<&crate::specters::Specter> = book.specters.iter().filter(|s| selection.contains(&s.id)).collect();
-        Ok(Self { legacy: chosen.iter().any(|s| s.is_legacy()), workspace: crate::specters::workspace_supported() && chosen.iter().any(|s| s.workspace) })
+        let workspace = chosen.iter().any(|s| s.workspace) && crate::specters::workspace_supported() && computer::room::available();
+        Ok(Self { legacy: chosen.iter().any(|s| s.is_legacy()), workspace })
     }
 
     pub fn server_open(&self, id: &str, builtin: bool, in_specters: bool) -> bool {

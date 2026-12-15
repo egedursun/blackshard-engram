@@ -316,6 +316,7 @@
     "stopped_full": "The command was stopped because the work folders reached their disk limit ({limit} GB).",
     "unavailable": "The workspace can't be isolated on this computer, so code can't be run here.",
     "note": "This conversation's work folder is {folder}. Commands and file tools work only there; you can reach the internet but not the home network or local services on this computer. Nothing needs approval.",
-    "no_webhook": "A webhook trigger can't be set up here: its address is on the owner's local server. Set up a timed or watching trigger instead."
+    "no_webhook": "A webhook trigger can't be set up here: its address is on the owner's local server. Set up a timed or watching trigger instead.",
+    "attached": "The files sent were also copied into this conversation's work folder ({folder}): {names}"
   }
 }
