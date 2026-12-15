@@ -17,6 +17,7 @@ function sent(id: string, partial: Partial<ArchiveItem> & Pick<ArchiveItem, "kin
     heard: null,
     speaker: "Deniz",
     speakerName: null,
+    sentByYou: false,
     source: "chat",
     sessionId: "c".repeat(32),
     sessionTitle: "Kapadokya planı",
@@ -48,6 +49,8 @@ const TRANSCRIPT = "Length: 1:28 · loudness: average -20 dBFS, peak -3 dBFS · 
 let items: ArchiveItem[] = [
   sent("a1", { kind: "audio", category: "audio", title: "sesli-not-kapadokya.m4a", mime: "audio/mp4", bytes: 1_840_000, durationMs: 88_000, heard: "ready", excerpt: "Balon turu sabah altıyı çeyrek geçe Göreme'den kalkıyormuş. O zaman beşte otelden çıkmamız lazım, değil mi?", createdAt: now - 20 * 60_000 }),
   sent("b2", { kind: "video", category: "videos", title: "doğum günü.mp4", mime: "video/mp4", bytes: 48_200_000, heard: "pending", speaker: null, sessionTitle: "Yeni sohbet", createdAt: now - 40 * 60_000 }),
+  sent("a7", { kind: "document", category: "documents", title: "Mimari Hizmet Teklifi Şablon.md", mime: "text/markdown", bytes: 3_100, chars: 2_884, speaker: "a1".repeat(16), speakerName: "Deniz Leyla Aksu", sessionTitle: "Deniz Leyla Aksu", createdAt: now - 18 * 60_000 }),
+  sent("b8", { kind: "document", category: "documents", title: "Proje notları.md", mime: "text/markdown", bytes: 1_200, chars: 1_120, speaker: "a1".repeat(16), speakerName: "Deniz Leyla Aksu", sentByYou: true, sessionTitle: "Deniz Leyla Aksu", createdAt: now - 25 * 60_000 }),
   sent("c3", { kind: "document", category: "documents", title: "Kira sözleşmesi.pdf", mime: "application/pdf", bytes: 412_000, chars: 18_340, createdAt: now - 3 * hour }),
   sent("d4", { kind: "package", category: "packages", title: "tatil-fotograflari.zip", mime: "application/zip", bytes: 92_500_000, files: 3, createdAt: now - day }),
   sent("e5", { kind: "file", category: "other", title: "ev-plani.psd", mime: "image/vnd.adobe.photoshop", bytes: 27_400_000, speaker: "Mehmet", sessionId: null, sessionTitle: null, createdAt: now - 2 * day }),
@@ -103,6 +106,7 @@ function made(a: Artifact, content: string): ArchiveItem {
   return {
     id: a.id,
     speakerName: null,
+    sentByYou: false,
     side: "made",
     category: a.kind === "document" || a.kind === "slides" || a.kind === "sheet" ? "documents" : a.kind === "svg" ? "images" : "code",
     kind: a.kind,

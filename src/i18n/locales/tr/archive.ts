@@ -47,6 +47,7 @@ export const archive = {
   },
   card: {
     unknownPerson: "Kim olduğu bilinmiyor",
+    toPerson: (name: string) => `Sen → ${name}`,
     deletedChat: "Silinmiş sohbet",
     noChat: "Sohbet dışından",
     pending: "Dinleniyor",
@@ -81,6 +82,7 @@ export const archive = {
   } as Record<string, string>,
   detail: {
     from: "Gönderen",
+    to: "Alıcı",
     by: "Kimin için",
     chat: "Sohbet",
     source: "Kaynak",

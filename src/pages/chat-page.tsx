@@ -350,7 +350,7 @@ export function ChatPage({
                     online={thread?.online}
                     sub={threadKind === "in" ? [t.chat.talk.incoming, (thread?.view?.thread.specters ?? []).map((id) => chatSpecters.nameOf(id) ?? id).join(", ")].filter(Boolean).join(" · ") : thread && thread.chosen.length > 0 ? t.chat.talk.perReply(priceText(thread.price)) : thread?.specters && thread.specters.length === 0 ? t.chat.talk.noSpecter : t.chat.talk.noneChosen}
                   />
-                  {threadKind === "h2a" && settings && thread?.specters?.length !== 0 && <ClipSwitches name={threadName} voice={settings.autoSpeak} face={settings.talkingFace ?? talk?.recommended ?? false} onChange={(patch) => void update(patch)} />}
+                  {threadKind === "h2a" && settings && thread?.specters?.length !== 0 && <ClipSwitches name={threadName} voice={settings.autoSpeak} face={settings.talkingFace ?? false} onChange={(patch) => void update(patch)} />}
                   <BlockButton
                     name={threadName}
                     blocked={threadPerson?.blocked ?? false}
@@ -581,7 +581,7 @@ export function ChatPage({
                     onSend={async (text, attachments) => {
                       chat.setError(null);
                       try {
-                        await api.collectiveSend(activeSession?.id as string, text, attachments, thread.price, settings?.autoSpeak ?? false, settings?.talkingFace ?? talk?.recommended ?? false);
+                        await api.collectiveSend(activeSession?.id as string, text, attachments, thread.price, settings?.autoSpeak ?? false, settings?.talkingFace ?? false);
                         return true;
                       } catch (err) {
                         chat.setError(toBackendError(err).message);

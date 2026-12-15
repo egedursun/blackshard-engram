@@ -383,3 +383,50 @@ fn a_reply_names_what_it_made_once() {
     ] });
     assert_eq!(super::cards::made_in(&content), vec!["d1", "s1", "a1"]);
 }
+
+#[test]
+fn the_archive_names_who_each_collective_file_came_from() {
+    use super::threads::{self, Thread};
+    use crate::chat::store::{self, NewMessage};
+    let (dir, state) = fresh("archive-people");
+    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "arsiv-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+    let data = enter(&state, &profile.id, "arsiv-sifresi-1", 2);
+    let (deniz, ali, ayse) = ("a1".repeat(16), "b2".repeat(16), "c3".repeat(16));
+    let conn = data.conn().unwrap();
+    for (peer, name) in [(&deniz, "Deniz Leyla Aksu"), (&ali, "Ali Veli"), (&ayse, "Ayşe Demir")] {
+        threads::remember(&conn, peer, name, None, 3).unwrap();
+    }
+    let message = |session: &str, role: &'static str, content: serde_json::Value| {
+        store::insert_message(&conn, NewMessage { session_id: session, role, content: &content, status: "done", parent_session: None, model: None, provider: None, now: 4 }).unwrap();
+    };
+    let staged = |session: &str, name: &str| crate::chat::attach(&data, session, name, "text/plain", name.as_bytes()).unwrap().id;
+    let kept = |session: &str, ids: &[String]| crate::chat::prepare_turn(&data, session, "", ids, None).unwrap().0["attachments"].clone();
+
+    let outgoing = store::create_session(&conn, "Deniz", 3).unwrap().id;
+    threads::add_thread(&conn, &Thread { direction: "out".into(), peer: deniz.clone(), conversation: "d4".repeat(16), kind: "h2a".into(), session_id: outgoing.clone(), specters: vec!["bond".into()], created_at: 3 }).unwrap();
+    let mine = kept(&outgoing, &[staged(&outgoing, "benim-gonderdigim.txt")]);
+    message(&outgoing, "user", serde_json::json!({ "text": "al", "attachments": mine }));
+    let reply = kept(&outgoing, &[staged(&outgoing, "denizin-cevabi.txt")]);
+    message(&outgoing, "assistant", serde_json::json!({ "blocks": [], "attachments": reply }));
+
+    let own = store::create_session(&conn, "Ajan", 3).unwrap().id;
+    let a2a = kept(&own, &[staged(&own, "alinin-cevabi.txt")]);
+    message(&own, "user", serde_json::json!({ "text": "cevap", "attachments": a2a, "origin": { "kind": "collective_reply", "peer": ali, "name": "Ali Veli", "conversation": "e5".repeat(16), "message": "f6".repeat(16) } }));
+
+    let incoming = store::create_session(&conn, "Ayşe", 3).unwrap().id;
+    crate::agent::set_session_speaker(&conn, &incoming, Some(&ayse), true, 3).unwrap();
+    let theirs = kept(&incoming, &[staged(&incoming, "aysenin-dosyasi.txt")]);
+    message(&incoming, "user", serde_json::json!({ "text": "bak", "attachments": theirs }));
+    drop(conn);
+
+    let query = crate::commands::archive::ArchiveQuery { side: "sent".into(), category: None, query: None, sort: None, speaker: None, unnamed: None, source: None, offset: 0, limit: 50 };
+    let page = crate::commands::archive::page(&data, &query).unwrap();
+    let who = |title: &str| page.items.iter().find(|i| i.title == title).map(|i| (i.speaker.clone(), i.speaker_name.clone(), i.sent_by_you)).expect(title);
+    assert_eq!(who("benim-gonderdigim.txt"), (Some(deniz.clone()), Some("Deniz Leyla Aksu".into()), true), "what you sent from Outgoing names who it went to");
+    assert_eq!(who("denizin-cevabi.txt"), (Some(deniz.clone()), Some("Deniz Leyla Aksu".into()), false), "a reply's file names who sent it");
+    assert_eq!(who("alinin-cevabi.txt"), (Some(ali.clone()), Some("Ali Veli".into()), false), "a reply to the agent names who sent it");
+    assert_eq!(who("aysenin-dosyasi.txt"), (Some(ayse.clone()), Some("Ayşe Demir".into()), false), "a caller's file names the caller");
+    let filtered = crate::commands::archive::page(&data, &crate::commands::archive::ArchiveQuery { speaker: Some(deniz.clone()), ..query }).unwrap();
+    assert_eq!(filtered.items.len(), 2, "the person filter finds everything exchanged with them");
+    let _ = fs::remove_dir_all(dir);
+}

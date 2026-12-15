@@ -49,6 +49,7 @@ export const archive: Messages["archive"] = {
   },
   card: {
     unknownPerson: "Person not known",
+    toPerson: (name: string) => `You → ${name}`,
     deletedChat: "Deleted chat",
     noChat: "From outside the app",
     pending: "Listening",
@@ -83,6 +84,7 @@ export const archive: Messages["archive"] = {
   },
   detail: {
     from: "From",
+    to: "To",
     by: "Made for",
     chat: "Chat",
     source: "Source",

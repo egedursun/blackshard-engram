@@ -9,6 +9,7 @@ export type ArchiveMadeKind = "document" | "code" | "html" | "svg" | "slides" | 
 
 export interface ArchiveItem {
   speakerName: string | null;
+  sentByYou: boolean;
   id: string;
   side: ArchiveSide;
   category: Exclude<ArchiveCategory, "all">;

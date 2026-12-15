@@ -19,6 +19,7 @@ const CATEGORIES: [&str; 7] = ["documents", "code", "images", "audio", "videos",
 pub struct ArchiveItem {
     pub id: String,
     pub speaker_name: Option<String>,
+    pub sent_by_you: bool,
     pub side: String,
     pub category: String,
     pub kind: String,
@@ -136,6 +137,14 @@ fn transcript_text(content: &str) -> String {
     content.lines().filter_map(|l| l.split_once("]: ").map(|(_, said)| said).or_else(|| l.split_once(": ").filter(|(head, _)| head.starts_with('[')).map(|(_, said)| said))).collect::<Vec<_>>().join(" ")
 }
 
+fn received_from(conn: &Connection) -> HashMap<String, (String, bool)> {
+    let sql = "SELECT json_extract(a.value, '$.id'), t.peer, m.role = 'user' FROM chat_messages m JOIN collective_threads t ON t.session_id = m.session_id AND t.kind = 'h2a' JOIN json_each(m.content, '$.attachments') a
+               UNION SELECT json_extract(a.value, '$.id'), json_extract(m.content, '$.origin.peer'), 0 FROM chat_messages m JOIN json_each(m.content, '$.attachments') a WHERE m.role = 'user' AND json_extract(m.content, '$.origin.kind') = 'collective_reply'";
+    let Ok(mut stmt) = conn.prepare(sql) else { return HashMap::new() };
+    let Ok(rows) = stmt.query_map([], |r| Ok((r.get::<_, Option<String>>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, bool>(2)?))) else { return HashMap::new() };
+    rows.flatten().filter_map(|(id, peer, mine)| Some((id?, (peer?, mine)))).collect()
+}
+
 fn sent_items(data: &UserData, conn: &Connection, titles: &HashMap<String, String>) -> AppResult<Vec<ArchiveItem>> {
     let records = agent::all(conn, &Kind::FILES)?;
     Ok(records
@@ -153,6 +162,7 @@ fn sent_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
             let search = fold(&[r.title.as_deref().unwrap_or(""), r.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or(""), r.mime.as_deref().unwrap_or(""), &body].join("\n"));
             ArchiveItem {
                 speaker_name: None,
+                sent_by_you: false,
                 id: r.id.clone(),
                 side: "sent".into(),
                 category: sent_category(r.kind, r.original_name.as_deref().or(r.title.as_deref()).unwrap_or("")).into(),
@@ -201,6 +211,7 @@ fn drawing_items(data: &UserData, conn: &Connection, titles: &HashMap<String, St
             let search = fold(&[d.title.as_str(), d.depicts.as_deref().unwrap_or(""), &d.prompt, d.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or("")].join("\n"));
             ArchiveItem {
                 speaker_name: None,
+                sent_by_you: false,
                 id: d.id.clone(),
                 side: "made".into(),
                 category: made_category("drawing").into(),
@@ -250,6 +261,7 @@ fn song_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
             let search = fold(&[s.title.as_str(), s.about.as_deref().unwrap_or(""), s.lyrics.as_deref().unwrap_or(""), &s.style, s.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or("")].join("\n"));
             ArchiveItem {
                 speaker_name: None,
+                sent_by_you: false,
                 id: s.id.clone(),
                 side: "made".into(),
                 category: made_category("song").into(),
@@ -299,6 +311,7 @@ fn made_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
             let search = fold(&[a.title.as_str(), a.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or(""), a.language.as_deref().unwrap_or(""), &body].join("\n"));
             Ok(ArchiveItem {
                 speaker_name: None,
+                sent_by_you: false,
                 id: a.id.clone(),
                 side: "made".into(),
                 category: made_category(&a.kind).into(),
@@ -461,6 +474,7 @@ fn file_items(conn: &Connection, titles: &HashMap<String, String>, deep: bool) -
             let search = fold(&[title.as_str(), f.path.as_str(), f.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or(""), &body].join("\n"));
             ArchiveItem {
                 speaker_name: None,
+                sent_by_you: false,
                 id: f.id.clone(),
                 side: "made".into(),
                 category: if kind == "folder" { "other".into() } else { sent_category(sort, &title).into() },
@@ -525,6 +539,13 @@ pub fn page(data: &UserData, q: &ArchiveQuery) -> AppResult<ArchivePage> {
     let needle = fold(q.query.as_deref().unwrap_or("").trim());
     let deep = !needle.is_empty();
     let mut sent = sent_items(data, &conn, &titles)?;
+    let senders = received_from(&conn);
+    for item in sent.iter_mut().filter(|i| i.speaker.is_none()) {
+        if let Some((peer, mine)) = senders.get(&item.id) {
+            item.speaker = Some(peer.clone());
+            item.sent_by_you = *mine;
+        }
+    }
     let made = made_items(data, &conn, &titles, deep)?;
     drop(conn);
     if deep && q.side != "made" {

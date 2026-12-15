@@ -475,7 +475,7 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: Ar
         </DialogHeader>
         <DialogBody className="space-y-6">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl bg-background/40 px-4 py-3.5 ring-1 ring-inset ring-border/60 sm:grid-cols-4">
-            <Fact label={sent ? D.from : D.by}>{personName(item)}</Fact>
+            <Fact label={item.sentByYou ? D.to : sent ? D.from : D.by}>{item.sentByYou ? (item.speakerName ?? item.speaker) : personName(item)}</Fact>
             <Fact label={D.chat}>{chatName(item)}</Fact>
             <Fact label={D.source}>{t.archive.source[item.source] ?? item.source}</Fact>
             <Fact label={file ? D.date : drawing ? D.drawn : song ? D.composed : D.updated}>{formatDateTime(file || made ? item.createdAt : item.updatedAt)}</Fact>
