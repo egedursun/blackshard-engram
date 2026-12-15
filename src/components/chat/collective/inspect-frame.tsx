@@ -126,8 +126,11 @@ function PersonView({ person, photo, order, animate, open, onToggle }: { person:
           </span>
         )}
         <div className="min-w-0 flex-1 leading-tight">
-          <p className={cn("truncate text-[13.5px]", named ? "font-semibold text-foreground" : "font-mono text-foreground/70")} title={person.id}>
-            {named ?? shortId(person.id)}
+          <p className="flex min-w-0 items-center gap-1.5">
+            <span className={cn("truncate text-[13.5px]", named ? "font-semibold text-foreground" : "font-mono text-foreground/70")} title={person.id}>
+              {named ?? shortId(person.id)}
+            </span>
+            {reachable && <span role="img" aria-label={online ? I.online : I.offline} title={online ? I.online : I.offline} className={cn("size-2 shrink-0 rounded-full", online ? "bg-success shadow-[0_0_8px] shadow-success/70" : "bg-destructive/80")} />}
           </p>
           <p className="truncate text-[11px] text-muted-foreground" title={reachable ? person.id : I.unreachableBody}>
             {named && <span className="font-mono">{shortId(person.id)}</span>}
@@ -135,12 +138,6 @@ function PersonView({ person, photo, order, animate, open, onToggle }: { person:
             {!reachable ? I.unreachable : !open && I.summary(person.specters.length, person.specters.map((x) => `${specterTitle(x.kind, x.name)} (${price(x.price_per_reply_credits)})`).join(", "))}
           </p>
         </div>
-        {reachable && (
-          <span className={cn("flex shrink-0 items-center gap-1.5 text-[11.5px]", online ? "text-success" : "text-muted-foreground")}>
-            <span className={cn("size-1.5 rounded-full", online ? "bg-success shadow-[0_0_8px] shadow-success/70" : "bg-muted-foreground/50")} aria-hidden="true" />
-            {online ? I.online : I.offline}
-          </span>
-        )}
         {reachable && <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />}
       </Header>
       {reachable && open ? (
