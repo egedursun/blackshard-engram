@@ -1,0 +1,108 @@
+import { call, subscribe } from "./core";
+import type { ChatSession } from "./chat";
+
+export type ChatTab = "own" | "out" | "in";
+
+export interface TalkThread {
+  direction: "in" | "out";
+  peer: string;
+  conversation: string;
+  kind: "h2a" | "a2a" | "in";
+  sessionId: string;
+  specters: string[];
+  createdAt: number;
+}
+
+export interface TalkPerson {
+  peer: string;
+  name: string;
+  photo: string | null;
+  saved: boolean;
+  blocked: boolean;
+  updatedAt: number;
+}
+
+export type TalkState = "sending" | "queued" | "processing" | "answered" | "dropped" | "cancelled";
+
+export interface TalkMessage {
+  id: string;
+  direction: "in" | "out";
+  peer: string;
+  conversation: string;
+  sessionId: string;
+  chatMessage: string | null;
+  specters: string[];
+  priceMicro: number;
+  heldMicro: number;
+  chargedMicro: number | null;
+  state: TalkState;
+  reason: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface TalkThreadView {
+  thread: TalkThread;
+  person: TalkPerson | null;
+  messages: TalkMessage[];
+}
+
+export interface TalkLimits {
+  engramTokens: number;
+  totalTokens: number;
+  perEngram: number;
+  total: number;
+  ttlHours: number;
+}
+
+export interface TalkActivity {
+  limits: TalkLimits;
+  working: number;
+  concurrent: number;
+  queued: number | null;
+  tokens: number;
+}
+
+export interface AgentConversation {
+  thread: TalkThread;
+  person: TalkPerson | null;
+  messages: TalkMessage[];
+}
+
+export interface InspectedSpecter {
+  id: string;
+  kind: string;
+  name: string | null;
+  card: string;
+  price_micro: number;
+  model: string | null;
+  workspace: boolean;
+  prestige: { score: number; raters: number } | null;
+  online: boolean;
+}
+
+export interface InspectedPerson {
+  id: string;
+  found: boolean;
+  name: string | null;
+  photo: string | null;
+  specters: InspectedSpecter[];
+}
+
+export const talkApi = {
+  collectivePaidRule: () => call<boolean>("collective_paid_rule"),
+  collectiveSetPaidRule: (on: boolean) => call<boolean>("collective_set_paid_rule", { on }),
+  collectiveInspect: (ids: string[]) => call<{ people: InspectedPerson[] }>("collective_inspect", { ids }),
+  collectiveOpenThread: (peer: string) => call<ChatSession>("collective_open_thread", { peer }),
+  collectiveThread: (sessionId: string) => call<TalkThreadView | null>("collective_thread", { sessionId }),
+  collectiveThreadSpecters: (sessionId: string, specters: string[]) => call<void>("collective_thread_specters", { sessionId, specters }),
+  collectiveSend: (sessionId: string, text: string, priceMicro: number) => call<TalkMessage>("collective_send", { sessionId, text, priceMicro }),
+  collectiveCancel: (messageId: string) => call<void>("collective_cancel", { messageId }),
+  collectivePeople: () => call<TalkPerson[]>("collective_people"),
+  collectiveBlock: (peer: string, blocked: boolean) => call<void>("collective_block", { peer, blocked }),
+  collectiveSavePerson: (peer: string, saved: boolean) => call<void>("collective_save_person", { peer, saved }),
+  collectiveActivity: () => call<TalkActivity>("collective_activity"),
+  collectiveSetLimits: (limits: TalkLimits) => call<TalkLimits>("collective_set_limits", { limits }),
+  collectiveAgentConversations: (sessionId: string) => call<AgentConversation[]>("collective_agent_conversations", { sessionId }),
+  onCollectiveThreads: (handler: () => void) => subscribe<null>("collective://threads", () => handler()),
+};

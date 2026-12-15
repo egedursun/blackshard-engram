@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Radar, Search } from "lucide-react";
+import { ChevronDown, Loader2, MessageCircle, Radar, Search } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, type ChatToolBlock, type SearchPerson, type SearchView } from "@/lib/api";
@@ -56,6 +56,30 @@ function QueryBar({ query, typing, running, count }: { query: string; typing: bo
   );
 }
 
+export const OPEN_THREAD_EVENT = "blackshard:open-thread";
+
+function TalkInPerson({ peer }: { peer: string }) {
+  const T = t.chat.talk;
+  const opening = useAction();
+  return (
+    <button
+      type="button"
+      title={T.talkInPersonHint}
+      disabled={opening.busy}
+      onClick={() =>
+        void opening.run(async () => {
+          const session = await api.collectiveOpenThread(peer);
+          window.dispatchEvent(new CustomEvent(OPEN_THREAD_EVENT, { detail: session.id }));
+        })
+      }
+      className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-brand-lavender outline-none ring-1 ring-inset ring-brand-violet/30 transition-colors hover:bg-brand-violet/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+    >
+      {opening.busy ? <Loader2 className="size-3 animate-spin" /> : <MessageCircle className="size-3" />}
+      {T.talkInPerson}
+    </button>
+  );
+}
+
 function Result({ person, photo, terms, partialOf, order, animate }: { person: SearchPerson; photo: string | null; terms: string[]; partialOf: number | null; order: number; animate: boolean }) {
   const P = t.chat.collective;
   const name = person.name.trim() || shortId(person.id);
@@ -79,6 +103,7 @@ function Result({ person, photo, terms, partialOf, order, animate }: { person: S
           </p>
         </div>
         <PrestigeBadge prestige={person.prestige} className="shrink-0" />
+        <TalkInPerson peer={person.id} />
         {partialOf !== null && <span className="shrink-0 rounded-md bg-warning/10 px-1.5 py-px text-[10.5px] font-medium text-warning ring-1 ring-inset ring-warning/25 tabular-nums">{P.met(person.criteria_met, partialOf)}</span>}
       </div>
       <div className="mt-1.5 space-y-0.5">

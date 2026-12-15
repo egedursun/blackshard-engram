@@ -419,10 +419,10 @@ function engraveStatus(): EngraveStatus {
   return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false, taggingReady, main: false, specters: [], missingCards: [] };
 }
 
-const manySessions: ChatSession[] = Array.from({ length: Number(new URLSearchParams(window.location.search).get("chats") ?? "0") }, (_, i) => ({ id: (i + 1).toString(16).padStart(32, "a"), title: `Deneme sohbeti ${i + 1}`, createdAt: Date.now() - (i + 30) * 86_400_000, updatedAt: Date.now() - (i + 30) * 86_400_000, messageCount: 2, preview: `Önizleme ${i + 1}`, speaker: null, speakerSource: null, proactive: false, connection: false, unread: false }));
+const manySessions: ChatSession[] = Array.from({ length: Number(new URLSearchParams(window.location.search).get("chats") ?? "0") }, (_, i) => ({ id: (i + 1).toString(16).padStart(32, "a"), title: `Deneme sohbeti ${i + 1}`, createdAt: Date.now() - (i + 30) * 86_400_000, updatedAt: Date.now() - (i + 30) * 86_400_000, messageCount: 2, preview: `Önizleme ${i + 1}`, speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: null, peer: null }));
 let chatSessions: ChatSession[] = [
-  { id: "c".repeat(32), title: "Babamın dükkânı", createdAt: chatNow - 3_600_000, updatedAt: chatNow - 60_000, messageCount: 2, preview: "Dükkânın kapandığı gün…", speaker: "Deniz", speakerSource: "user", proactive: false, connection: false, unread: false },
-  { id: "d".repeat(32), title: "Bodrum tatili", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 80_000_000, messageCount: 4, preview: "O akşam gün batımını…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false },
+  { id: "c".repeat(32), title: "Babamın dükkânı", createdAt: chatNow - 3_600_000, updatedAt: chatNow - 60_000, messageCount: 2, preview: "Dükkânın kapandığı gün…", speaker: "Deniz", speakerSource: "user", proactive: false, connection: false, unread: false, thread: null, peer: null },
+  { id: "d".repeat(32), title: "Bodrum tatili", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 80_000_000, messageCount: 4, preview: "O akşam gün batımını…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: null, peer: null },
 ];
 const searchResult = JSON.stringify({
   took: 4,
@@ -521,9 +521,9 @@ let previewTriggers: AgentTrigger[] = [
   { id: "g5".repeat(16), name: "Derleme bitince", kind: "watch", spec: { command: "npm run build" }, prompt: "Derleme bitince sonucunu bana söyle.", enabled: false, sessionId: workSession, speaker: null, nextRunAt: null, lastRunAt: chatNow - 5 * 3_600_000, lastStatus: "ended", lastError: null, runs: 1, createdAt: chatNow - 6 * 3_600_000, updatedAt: chatNow - 5 * 3_600_000, url: null },
 ];
 let computerSettings: ComputerSettings = { workspace: "/Users/elif/Documents/BlackShard", mode: "workspace", network: false };
-chatSessions.push({ id: workSession, title: "Sabah özeti", createdAt: chatNow - 20 * 86_400_000, updatedAt: chatNow - 10 * 3_600_000, messageCount: 2, preview: "Bugün üç işin var…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: true });
+chatSessions.push({ id: workSession, title: "Sabah özeti", createdAt: chatNow - 20 * 86_400_000, updatedAt: chatNow - 10 * 3_600_000, messageCount: 2, preview: "Bugün üç işin var…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: true, thread: null, peer: null });
 const webSession = "wb".repeat(16);
-chatSessions.push({ id: webSession, title: "Kapadokya gezisi", createdAt: chatNow - 4 * 3_600_000, updatedAt: chatNow - 4 * 3_600_000, messageCount: 2, preview: "Balon turları sabah…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false });
+chatSessions.push({ id: webSession, title: "Kapadokya gezisi", createdAt: chatNow - 4 * 3_600_000, updatedAt: chatNow - 4 * 3_600_000, messageCount: 2, preview: "Balon turları sabah…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: null, peer: null });
 chatMessages[webSession] = [
   { id: "wu".repeat(16), sessionId: webSession, seq: 1, role: "user", content: { text: "Kapadokya'da balon turları ne zaman yapılıyor?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 4 * 3_600_000, updatedAt: chatNow - 4 * 3_600_000 },
   { id: "wa".repeat(16), sessionId: webSession, seq: 2, role: "assistant", content: { blocks: [
@@ -574,7 +574,7 @@ async function previewSearchLive(sid: string, reply: ChatMessage) {
   push([searched, { type: "tool", id: "l2", name: "engram_inspect", input: { ids: ["00".repeat(16)] }, status: "done", result: JSON.stringify({ people: [previewInspected.people[0]] }) }, { type: "text", text: "Deniz Kaya en uygun görünüyor." }], "done");
 }
 const previewSearchView = (page: number) => ({ total: 12, partial: false, criteria: 2, page: page + 1, pages: 2, languages: ["en", "tr"], people: previewSearchPeople(page) });
-chatSessions.push({ id: searchSession, title: "Derleyici uzmanı", createdAt: chatNow - 50 * 60_000, updatedAt: chatNow - 45 * 60_000, messageCount: 4, preview: "Derleyici konusunda deneyimli biri…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false });
+chatSessions.push({ id: searchSession, title: "Derleyici uzmanı", createdAt: chatNow - 50 * 60_000, updatedAt: chatNow - 45 * 60_000, messageCount: 4, preview: "Derleyici konusunda deneyimli biri…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: null, peer: null });
 chatMessages[searchSession] = [
   { id: "su".repeat(16), sessionId: searchSession, seq: 1, role: "user", content: { text: "Derleyici optimizasyonu konusunda deneyimli biriyle konuşmak istiyorum, Collective'de bakar mısın?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 50 * 60_000, updatedAt: chatNow - 50 * 60_000 },
   { id: "sa".repeat(16), sessionId: searchSession, seq: 2, role: "assistant", content: { blocks: [
@@ -588,8 +588,8 @@ chatMessages[searchSession] = [
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 30100, outputTokens: 280, turns: 2, durationMs: 6400 }, audioFile: null, specter: null, createdAt: chatNow - 43 * 60_000, updatedAt: chatNow - 43 * 60_000 },
 ];
 const proactiveSession = "pr".repeat(16);
-chatSessions.push({ id: "e".repeat(32), title: "Asistanım · bağlantı", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 30 * 60_000, messageCount: 0, preview: null, speaker: "Deniz", speakerSource: "user", proactive: false, connection: true, unread: false });
-chatSessions.push({ id: proactiveSession, title: "Kendiliğinden", createdAt: chatNow - 2 * 86_400_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 1, preview: "Deniz'in doğum günü yarın…", speaker: null, speakerSource: null, proactive: true, connection: false, unread: true });
+chatSessions.push({ id: "e".repeat(32), title: "Asistanım · bağlantı", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 30 * 60_000, messageCount: 0, preview: null, speaker: "Deniz", speakerSource: "user", proactive: false, connection: true, unread: false, thread: null, peer: null });
+chatSessions.push({ id: proactiveSession, title: "Kendiliğinden", createdAt: chatNow - 2 * 86_400_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 1, preview: "Deniz'in doğum günü yarın…", speaker: null, speakerSource: null, proactive: true, connection: false, unread: true, thread: null, peer: null });
 chatMessages[proactiveSession] = [
   { id: "pm".repeat(16), sessionId: proactiveSession, seq: 1, role: "assistant", content: { blocks: [{ type: "text", text: "Deniz'in doğum günü yarın, unutmadın değil mi? Mektubu bitirdiysen bir okuyalım istersen. Ben de ona küçük bir şarkı yaptım." }, { type: "tool", id: "compose-preview", name: "compose", input: { title: "Sabah çayı" }, status: "done", result: JSON.stringify({ song_id: "dc".repeat(16), title: "Sabah çayı" }) }], origin: { kind: "proactive" } }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
 ];
@@ -1421,7 +1421,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "chat_empty_session":
       return chatSessions.find((s) => s.messageCount === 0 && !s.speaker) ?? null;
     case "chat_create_session": {
-      const session: ChatSession = { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), title: "Yeni sohbet", createdAt: Date.now(), updatedAt: Date.now(), messageCount: 0, preview: null, speaker: null, speakerSource: null, proactive: false, connection: false, unread: false };
+      const session: ChatSession = { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), title: "Yeni sohbet", createdAt: Date.now(), updatedAt: Date.now(), messageCount: 0, preview: null, speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: null, peer: null };
       chatSessions = [session, ...chatSessions];
       chatMessages[session.id] = [];
       return session;

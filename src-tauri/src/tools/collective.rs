@@ -334,7 +334,7 @@ async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResul
         let Ok(hub) = state.tools_for(&ctx.data.profile_id) else { return fail(crate::t!("core.collective.search.needs_sync")) };
         let name = ctx.data.conn().ok().and_then(|c| crate::collective::threads::name_of(&c, &to)).unwrap_or_else(|| to.clone());
         let detail = crate::t!("core.collective.tools.contact_ask", name = name, price = crate::collective::format_credits(price_micro));
-        let asking = crate::tools::approval::Asking { session: &session, scope: crate::tools::approval::Scope::Pay, tool: CONTACT, detail: &detail, cwd: None, agent: None, suggestion: None, remote: false };
+        let asking = crate::tools::approval::Asking { session: &session, scope: crate::tools::approval::Scope::Pay, tool: CONTACT, detail: &detail, cwd: None, agent: None, suggestion: Some("paid".into()), remote: false };
         match hub.approvals().ask(ctx.app, asking, None).await {
             crate::tools::approval::Outcome::Allowed => {}
             _ => return fail(crate::t!("core.collective.tools.contact_denied")),

@@ -238,7 +238,7 @@ export interface DataStats {
 
 export type DataScope = "memory" | "sent" | "chats" | "artifacts" | "tasks" | "triggers" | "all";
 
-export type ApprovalScope = "shell" | "read" | "write" | "screen" | "app";
+export type ApprovalScope = "shell" | "read" | "write" | "screen" | "app" | "pay";
 
 export interface ToolApproval {
   id: string;

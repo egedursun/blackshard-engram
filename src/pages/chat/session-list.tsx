@@ -193,7 +193,9 @@ export function SessionList({
   onRename,
   onSpeaker,
   onDelete,
+  emptyText,
 }: {
+  emptyText?: string;
   sessions: ChatSession[];
   hasMore: boolean;
   onMore: () => void;
@@ -225,7 +227,7 @@ export function SessionList({
     <div ref={box} className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 scrollbar-thin">
       {grouped.length === 0 ? (
         <Text variant="caption" className="px-2 py-6 text-center">
-          {query.trim() ? P.noMatch : P.emptyList}
+          {query.trim() ? P.noMatch : (emptyText ?? P.emptyList)}
         </Text>
       ) : (
         <div className="space-y-4 pb-2">

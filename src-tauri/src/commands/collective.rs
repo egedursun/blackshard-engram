@@ -321,3 +321,14 @@ pub async fn collective_search(state: State<'_, AppState>, request: collective_p
     let result = crate::collective::discovery::search(&state, &tenant, &request).await?;
     Ok(crate::tools::collective::for_agent(&result, crate::i18n::current()))
 }
+
+#[tauri::command]
+pub async fn collective_inspect(state: State<'_, AppState>, ids: Vec<String>) -> AppResult<collective_protocol::discovery::Inspected> {
+    let tenant = state.active_data()?;
+    let mut ids: Vec<String> = ids.into_iter().map(|i| i.trim().to_lowercase()).filter(|i| crate::profiles::is_valid_id(i)).collect();
+    ids.dedup();
+    if ids.is_empty() || ids.len() > collective_protocol::discovery::MAX_INSPECT {
+        return Err(crate::error::AppError::Validation(crate::t!("core.collective.search.bad_ids", max = collective_protocol::discovery::MAX_INSPECT)));
+    }
+    crate::collective::discovery::inspect(&state, &tenant, ids).await
+}

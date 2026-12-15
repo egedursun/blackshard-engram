@@ -11,7 +11,7 @@ import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 import { ErrorNote, Monogram } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
 import { ScreenAccess, SystemSettings } from "@/components/chat/tools/computer-settings";
-import { AppRules, CommandRules } from "@/components/chat/tools/permission-rules";
+import { AppRules, CommandRules, PaidContactRule } from "@/components/chat/tools/permission-rules";
 
 type BuiltinMeta = { icon: typeof FileText; description: string; notReady: string | null; tools: Record<string, { title: string; note: string }> };
 
@@ -217,6 +217,12 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
       {server.enabled && server.error && (
         <div className="px-3.5 pb-3">
           {server.builtin ? <p className="rounded-lg bg-warning/[0.07] px-3 py-2 text-[12px] leading-5 text-warning ring-1 ring-inset ring-warning/25">{(server.state === "error" && meta?.notReady) || server.error}</p> : <ErrorNote>{server.error}</ErrorNote>}
+        </div>
+      )}
+
+      {server.builtin && server.enabled && server.id === "collective" && (
+        <div className="px-3.5 pb-3">
+          <PaidContactRule />
         </div>
       )}
 

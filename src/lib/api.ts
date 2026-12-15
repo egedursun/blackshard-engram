@@ -4,6 +4,7 @@ import { artifactApi } from "./api/artifacts";
 import { automationApi } from "./api/automation";
 import { chatApi } from "./api/chat";
 import { collectiveApi } from "./api/collective";
+import { talkApi } from "./api/talk";
 import { legalApi } from "./api/legal";
 import { engramApi } from "./api/engram";
 import { engraveApi } from "./api/engrave";
@@ -32,6 +33,7 @@ export type * from "./api/artifacts";
 export type * from "./api/automation";
 export type * from "./api/chat";
 export type * from "./api/collective";
+export type * from "./api/talk";
 export type * from "./api/legal";
 export { MICRO_PER_CREDIT } from "./api/collective";
 export type * from "./api/engram";
@@ -79,6 +81,7 @@ export const api = {
   ...searchApi,
   ...serveApi,
   ...collectiveApi,
+  ...talkApi,
   ...legalApi,
   ...engramApi,
   ...engraveApi,

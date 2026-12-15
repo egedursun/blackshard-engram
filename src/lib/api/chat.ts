@@ -122,6 +122,8 @@ export interface ChatSession {
   proactive: boolean;
   connection: boolean;
   unread: boolean;
+  thread: "h2a" | "in" | null;
+  peer: string | null;
 }
 
 export type AgentMemoryKind = "summary" | "note" | "document" | "image" | "audio" | "video" | "package" | "file";
@@ -216,7 +218,7 @@ export interface ChatMessage {
   sessionId: string;
   seq: number;
   role: "user" | "assistant";
-  content: { text?: string; attachments?: ChatAttachmentRef[]; blocks?: ChatBlock[]; artifact?: { id: string; title: string; version: number; selection: string }; origin?: { kind: "trigger"; id: string; name: string; trigger: string; event: string | null } | { kind: "proactive" } | { kind: "helpers"; runId: string; titles: string[] }; silent?: boolean };
+  content: { text?: string; attachments?: ChatAttachmentRef[]; blocks?: ChatBlock[]; artifact?: { id: string; title: string; version: number; selection: string }; origin?: { kind: "trigger"; id: string; name: string; trigger: string; event: string | null } | { kind: "proactive" } | { kind: "helpers"; runId: string; titles: string[] } | { kind: "collective"; from: string; name: string; message: string; specters: string[] } | { kind: "collective_reply"; peer: string; name: string; conversation: string; message: string } | { kind: "collective_dropped"; peer: string; name: string; reason: string }; silent?: boolean };
   status: "done" | "streaming" | "stopped" | "error";
   error: string | null;
   model: string | null;
@@ -264,7 +266,7 @@ export const chatApi = {
   apiGatewayStatus: () => call<GatewayStatus>("api_gateway_status"),
 
   chatSessions: () => call<ChatSession[]>("chat_list_sessions"),
-  chatSessionsPage: (query: string | null, offset: number, limit: number) => call<ChatSessionPage>("chat_sessions_page", { query, offset, limit }),
+  chatSessionsPage: (query: string | null, offset: number, limit: number, tab: "own" | "out" | "in" = "own") => call<ChatSessionPage>("chat_sessions_page", { query, offset, limit, tab }),
   chatGetSession: (sessionId: string) => call<ChatSession | null>("chat_get_session", { sessionId }),
   chatMarkRead: (sessionId: string) => call<number>("chat_mark_read", { sessionId }),
   chatUnreadCount: () => call<number>("chat_unread_count"),

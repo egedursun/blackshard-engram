@@ -16,6 +16,7 @@ import { Toggle } from "@/components/chat/toggle";
 import { useCopy } from "@/components/chat/use-copy";
 import { Choice, Field, Stepper } from "./fields";
 import { useAction } from "@/lib/use-action";
+import { IncomingActivity, IncomingSection, useTalkActivity } from "./incoming-section";
 import { InlineError } from "@/components/ui/inline-error";
 
 const DEFAULT_PORT = 7731;
@@ -423,6 +424,7 @@ function SpecterWork() {
 }
 
 export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChooseModel: () => void }) {
+  const talk = useTalkActivity();
   const L = t.chat.settings.server;
   const { status } = serve;
   const [busy, setBusy] = useState(false);
@@ -666,6 +668,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
               {status.active > 0 && <span className="text-brand-cyan"> · {L.activeRequests(status.active)}</span>}
             </>
           )}
+          <IncomingActivity activity={talk.activity} />
         </p>
       </Field>
 
@@ -689,6 +692,8 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
           {!serviceOn && <p className="text-[12px] text-warning">{L.serviceOff[usage]}</p>}
         </div>
       </Field>
+
+      <IncomingSection activity={talk.activity} onLimits={(limits) => talk.setActivity((a) => (a ? { ...a, limits } : a))} />
 
       <SpecterWork />
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppWindow, FilePen, FileSearch, Infinity as Always, Loader2, MonitorSmartphone, ShieldCheck, SquareTerminal, Users } from "lucide-react";
+import { AppWindow, Coins, FilePen, FileSearch, Infinity as Always, Loader2, MonitorSmartphone, ShieldCheck, SquareTerminal, Users } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, type ApprovalChoice, type ToolApproval } from "@/lib/api";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
 import { useAction } from "@/lib/use-action";
 
-const ICONS = { shell: SquareTerminal, read: FileSearch, write: FilePen, screen: MonitorSmartphone, app: AppWindow };
+const ICONS = { shell: SquareTerminal, read: FileSearch, write: FilePen, screen: MonitorSmartphone, app: AppWindow, pay: Coins };
 
 export function useApprovals(sessionId: string | null) {
   const [all, setAll] = useState<ToolApproval[]>([]);
@@ -85,8 +85,8 @@ export function ApprovalBar({ approval, waiting, name, onDecide }: { approval: T
         </div>
       </div>
       <div className="px-3.5 pt-2.5">
-        {approval.scope === "screen" || approval.scope === "app" ? (
-          <p className="text-[12.5px] leading-5 text-foreground/80">{approval.scope === "app" ? L.appNote(approval.detail) : L.screenNote}</p>
+        {approval.scope === "screen" || approval.scope === "app" || approval.scope === "pay" ? (
+          <p className="text-[12.5px] leading-5 text-foreground/80">{approval.scope === "pay" ? L.payNote(approval.detail) : approval.scope === "app" ? L.appNote(approval.detail) : L.screenNote}</p>
         ) : (
           <pre className={cn("max-h-48 overflow-auto rounded-lg bg-background/70 px-3 py-2 font-mono text-[12.5px] leading-5 whitespace-pre-wrap text-foreground/90 ring-1 ring-inset ring-border/60 scrollbar-thin [overflow-wrap:anywhere]")}>
             <code>{approval.scope === "shell" ? <HighlightedCode code={approval.detail} lang="bash" /> : approval.detail}</code>
@@ -101,11 +101,15 @@ export function ApprovalBar({ approval, waiting, name, onDecide }: { approval: T
       <InlineError message={action.error} className="px-3.5 pt-2.5" />
       <div className="flex flex-wrap items-center justify-end gap-2 px-3.5 py-3">
         {approval.suggestion && (
-          <Button size="sm" variant="ghost" className="mr-auto max-w-full min-w-0 text-muted-foreground" onClick={() => choose("always")} disabled={busy !== null} title={L.alwaysHint(approval.suggestion)}>
+          <Button size="sm" variant="ghost" className="mr-auto max-w-full min-w-0 text-muted-foreground" onClick={() => choose("always")} disabled={busy !== null} title={approval.scope === "pay" ? L.payAlwaysHint : L.alwaysHint(approval.suggestion)}>
             {busy === "always" ? <Loader2 className="animate-spin" /> : <Always />}
-            <span className="truncate">
-              {L.always}: <span className="font-mono text-foreground/85">{approval.suggestion}</span>
-            </span>
+            {approval.scope === "pay" ? (
+              <span className="truncate">{L.payAlways}</span>
+            ) : (
+              <span className="truncate">
+                {L.always}: <span className="font-mono text-foreground/85">{approval.suggestion}</span>
+              </span>
+            )}
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={() => choose("deny")} disabled={busy !== null}>

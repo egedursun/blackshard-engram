@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchField } from "@/components/ui/search-field";
 import { Fold } from "@/components/chat/tools/fold";
+import { Toggle } from "@/components/chat/toggle";
 
 const PAGE = 8;
 const KIND_ICON: Record<RuleKind, LucideIcon> = { shell: SquareTerminal, read: FileSearch, write: FilePen, app: ShieldCheck };
@@ -221,6 +222,33 @@ export function AppRules() {
             </button>
           ) : undefined
         }
+      />
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </div>
+  );
+}
+
+export function PaidContactRule() {
+  const L = t.chat.tools.paidRule;
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.collectivePaidRule().then(setOn, (err) => setError(toBackendError(err).message));
+  }, []);
+  if (on === null) return error ? <ErrorNote>{error}</ErrorNote> : null;
+  return (
+    <div className="space-y-1.5 rounded-xl bg-background/40 px-3.5 py-3 ring-1 ring-inset ring-border/60">
+      <Toggle
+        checked={on}
+        label={L.title}
+        description={on ? L.on : L.off}
+        onChange={(next) => {
+          setOn(next);
+          api.collectiveSetPaidRule(next).catch((err) => {
+            setOn(!next);
+            setError(toBackendError(err).message);
+          });
+        }}
       />
       {error && <ErrorNote>{error}</ErrorNote>}
     </div>

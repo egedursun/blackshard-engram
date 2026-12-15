@@ -106,6 +106,7 @@ pub async fn collective_send(app: AppHandle, state: State<'_, AppState>, session
         Ok((thread, user))
     })
     .await?;
+    crate::chat::emit(&app, &data.profile_id, &user);
     let letter = Letter::text(user.content.get("text").and_then(serde_json::Value::as_str).unwrap_or_default());
     let sent = outgoing::send(&state, &data, outgoing::Message { peer: &thread.peer, conversation: &thread.conversation, session: &session_id, kind: "h2a", specters: &thread.specters, price_micro, letter: &letter, chat_message: Some(&user.id) }).await;
     changed(&app);
@@ -223,4 +224,16 @@ pub async fn collective_agent_conversations(state: State<'_, AppState>, session_
             .collect()
     })
     .await
+}
+
+#[tauri::command]
+pub async fn collective_paid_rule(state: State<'_, AppState>) -> AppResult<bool> {
+    let data = state.active_data()?;
+    blocking(move || Ok(outgoing::paid_without_asking(&data))).await
+}
+
+#[tauri::command]
+pub async fn collective_set_paid_rule(state: State<'_, AppState>, on: bool) -> AppResult<bool> {
+    let data = state.active_data()?;
+    blocking(move || outgoing::set_paid_without_asking(&data, on).map(|_| on)).await
 }

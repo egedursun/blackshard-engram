@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from "react";
-import { AlarmClock, AlertCircle, AudioLines, ChevronDown, File, FileText, Film, Ghost, Globe, Link2, Loader2, MessageSquareOff, Package, Pause, PenLine, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
+import { AlarmClock, AlertCircle, AudioLines, ChevronDown, File, FileText, Film, Ghost, Globe, Link2, Loader2, MessageSquareOff, Package, Pause, PenLine, Radar, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { fileUrl, type ChatMessage, type ChatNoteBlock, type ChatToolBlock, type HelperView, type Photo } from "@/lib/api";
@@ -14,6 +14,7 @@ import { ResearchTrace } from "@/components/chat/trace/research-trace";
 import { ArtifactCard } from "@/components/chat/artifacts/artifact-card";
 import { AgentRunCard } from "@/components/chat/agent-run";
 import { InspectFrame } from "@/components/chat/collective/inspect-frame";
+import { ContactFrame } from "@/components/chat/collective/contact-frame";
 import { SearchFrame } from "@/components/chat/collective/search-frame";
 import { DrawingCard } from "@/components/chat/drawing-card";
 import { SongCard } from "@/components/chat/song-card";
@@ -68,6 +69,12 @@ export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, 
   }
   return (
     <li className="group flex flex-col items-end gap-1.5">
+      {(origin?.kind === "collective" || origin?.kind === "collective_reply" || origin?.kind === "collective_dropped") && (
+        <span className={cn("flex max-w-[80%] items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset", origin.kind === "collective_dropped" ? "bg-warning/10 text-warning ring-warning/25" : "bg-brand-violet/10 text-brand-lavender ring-brand-violet/25")}>
+          <Radar className="size-3.5 shrink-0" />
+          <span className="truncate">{origin.kind === "collective" ? t.chat.talk.originFrom(origin.name) : origin.kind === "collective_reply" ? t.chat.talk.originReply(origin.name) : t.chat.talk.originDropped(origin.name)}</span>
+        </span>
+      )}
       {origin?.kind === "trigger" && (
         <span className="flex max-w-[80%] items-center gap-1.5 rounded-full bg-brand-pink/10 px-2.5 py-1 text-[11.5px] font-medium text-brand-pink ring-1 ring-inset ring-brand-pink/25">
           <AlarmClock className="size-3.5 shrink-0" />
@@ -298,6 +305,8 @@ export const AssistantMessage = memo(function AssistantMessage({
                   <SearchFrame key={b.id} block={b} />
                 ) : b.type === "tool" && b.name === "engram_inspect" && b.status !== "error" ? (
                   <InspectFrame key={b.id} block={b} />
+                ) : b.type === "tool" && b.name === "engram_contact" && b.status !== "error" ? (
+                  <ContactFrame key={b.id} block={b} sessionId={message.sessionId} />
                 ) : null,
               )}
               {written[i].map((a) => (

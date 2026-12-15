@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, toBackendError, type ArtifactFocus, type ChatMessage, type ChatSession, type RewindMode, type Rewound } from "@/lib/api";
+import { api, toBackendError, type ArtifactFocus, type ChatMessage, type ChatSession, type ChatTab, type RewindMode, type Rewound } from "@/lib/api";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { mergeMessages, upsertMessage } from "./helpers";
 import { forgetDraft } from "@/components/chat/composer-drafts";
@@ -8,7 +8,7 @@ import { markChatRead } from "@/lib/chat-unread";
 
 const SESSION_PAGE = 40;
 
-export function useChat({ profileId, query, onTurnDone, onReveal }: { profileId: string; query: string; onTurnDone: (message: ChatMessage) => void; onReveal: () => void }) {
+export function useChat({ profileId, query, tab, onTurnDone, onReveal }: { profileId: string; query: string; tab: ChatTab; onTurnDone: (message: ChatMessage) => void; onReveal: () => void }) {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [nextSessions, setNextSessions] = useState<number | null>(null);
   const [sessionTotal, setSessionTotal] = useState(0);
@@ -17,6 +17,8 @@ export function useChat({ profileId, query, onTurnDone, onReveal }: { profileId:
   const loadedSessions = useRef(0);
   const queryRef = useRef(query);
   queryRef.current = query;
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
   const loadingMore = useRef(false);
   const [activeId, setActiveId] = usePersistentState<string | null>(`blackshard.chat.${profileId}`, null, (v): v is string | null => v === null || typeof v === "string");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -50,8 +52,9 @@ export function useChat({ profileId, query, onTurnDone, onReveal }: { profileId:
   const refreshSessions = useCallback(async () => {
     const asked = queryRef.current;
     try {
-      const page = await api.chatSessionsPage(asked.trim() || null, 0, Math.max(SESSION_PAGE, loadedSessions.current));
-      if (queryRef.current !== asked) return;
+      const shown = tabRef.current;
+      const page = await api.chatSessionsPage(asked.trim() || null, 0, Math.max(SESSION_PAGE, loadedSessions.current), shown);
+      if (queryRef.current !== asked || tabRef.current !== shown) return;
       loadedSessions.current = page.items.length;
       setSessions(page.items);
       setNextSessions(page.nextOffset);
@@ -67,8 +70,9 @@ export function useChat({ profileId, query, onTurnDone, onReveal }: { profileId:
     loadingMore.current = true;
     const asked = queryRef.current;
     try {
-      const page = await api.chatSessionsPage(asked.trim() || null, nextSessions, SESSION_PAGE);
-      if (queryRef.current !== asked) return;
+      const shown = tabRef.current;
+      const page = await api.chatSessionsPage(asked.trim() || null, nextSessions, SESSION_PAGE, shown);
+      if (queryRef.current !== asked || tabRef.current !== shown) return;
       setSessions((list) => {
         const merged = [...list, ...page.items.filter((s) => !list.some((o) => o.id === s.id))];
         loadedSessions.current = merged.length;
@@ -86,7 +90,12 @@ export function useChat({ profileId, query, onTurnDone, onReveal }: { profileId:
     loadedSessions.current = 0;
     const timer = window.setTimeout(() => void refreshSessions(), query ? 180 : 0);
     return () => window.clearTimeout(timer);
-  }, [refreshSessions, query]);
+  }, [refreshSessions, query, tab]);
+
+  useEffect(() => {
+    const off = api.onCollectiveThreads(() => void refreshSessions());
+    return () => void off.then((f) => f());
+  }, [refreshSessions]);
 
   useEffect(() => {
     let cancelled = false;
