@@ -2,6 +2,7 @@ pub mod chunks;
 pub mod discovery;
 pub mod client;
 pub mod keys;
+pub mod online;
 pub mod open;
 pub mod presence;
 pub mod recovery;
@@ -198,6 +199,11 @@ pub fn local_dir(state: &AppState, profile: &str) -> PathBuf {
     state.users_root.join(profile).join(LOCAL_DIR)
 }
 
+pub fn load_for(data: &crate::user_data::UserData) -> Local {
+    let Some(root) = data.profile_dir.parent() else { return Local::default() };
+    std::fs::read(root.join(LOCAL_DIR).join("state.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
 pub fn load(state: &AppState, profile: &str) -> Local {
     std::fs::read(local_dir(state, profile).join("state.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
@@ -297,6 +303,9 @@ pub fn spawn_scheduler(app: tauri::AppHandle) {
             for runtime in state.open_runtimes() {
                 let profile = runtime.data.profile_id.clone();
                 let local = load(&state, &profile);
+                if local.started {
+                    online::ensure(&app, &profile);
+                }
                 let due = local.started && (local.interrupted || local.last_sync_at.is_none_or(|at| now - at >= SYNC_EVERY_MS));
                 if (due || sync::password_waiting(&state, &profile)) && !running(&profile) {
                     request(&app, &profile);

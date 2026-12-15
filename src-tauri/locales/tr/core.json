@@ -581,7 +581,8 @@
     "drawings_name": "Çizimler",
     "songs_name": "Şarkılar",
     "perception_name": "Görüntü ve ses algısı",
-    "dna_name": "DNA"
+    "dna_name": "DNA",
+    "collective_name": "Obsidian Collective"
   },
   "remote": {
     "credentials_unreadable": "Kayıtlı giriş bilgisi okunamadı. Yeniden giriş yap.",
@@ -1154,7 +1155,23 @@
     "insecure_url": "Collective adresi https:// ile başlamalı; şifresiz bağlantıya izin verilmez.",
     "recovery_expired": "Kurtarma oturumunun süresi doldu. E-postanı yeniden girip yeni bir kod iste.",
     "recovery_key_unavailable": "Bu anahtar sunucuda okunabilir halde saklanmıyor; onun yerine Yenile'yi kullan.",
-    "changed_during_download": "Kopya indirilirken Collective'de güncellendi. İndirmeyi yeniden başlat; yeni sürüm baştan iner."
+    "changed_during_download": "Kopya indirilirken Collective'de güncellendi. İndirmeyi yeniden başlat; yeni sürüm baştan iner.",
+    "search": {
+      "rate_limited": "Collective'de arama sınırına ulaşıldı (dakikada 100 arama ve inceleme). {seconds} saniye sonra yeniden dene.",
+      "balance_out": "Bakiye bittiği için Collective'de arama yapılamıyor. Kredi yükleyince yeniden açılır.",
+      "needs_sync": "Collective'de arama için bu profilin Cloud Sync'i başlatılmış olmalı.",
+      "criteria_count": "En az 1, en fazla {max} kriter yaz.",
+      "rank_count": "En fazla {max} sıralama terimi yazabilirsin.",
+      "bad_criterion": "{n}. kriter okunamadı: {problem}",
+      "bad_rank": "{n}. sıralama terimi okunamadı: {problem}",
+      "bad_ids": "1 ile {max} arasında geçerli engram ID'si ver (32 karakterlik ID'ler)."
+    },
+    "tools": {
+      "search": "Collective'de kişi arama",
+      "inspect": "Collective'de Specter inceleme",
+      "needs_sync": "Cloud Sync gerekli",
+      "balance_out": "Bakiye bitti"
+    }
   },
   "tagging": {
     "run_failed": "Etiketleme modeli çalıştırılamadı: {error}",

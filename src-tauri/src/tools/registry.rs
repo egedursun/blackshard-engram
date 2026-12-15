@@ -24,7 +24,8 @@ pub const TRIGGERS: &str = "triggers";
 pub const AGENTS: &str = "agents";
 pub const WEB: &str = "web";
 pub const CONVERSATION: &str = "conversation";
-pub const BUILTINS: [&str; 17] = [MEMORY, PHOTOS, PEOPLE, DOCUMENTS, AUDIO, PERCEPTION, DNA, DRAWINGS, SONGS, ARTIFACTS, CONVERSATION, TASKS, TRIGGERS, AGENTS, SYSTEM, SCREEN, WEB];
+pub const COLLECTIVE: &str = "collective";
+pub const BUILTINS: [&str; 18] = [MEMORY, PHOTOS, PEOPLE, DOCUMENTS, AUDIO, PERCEPTION, DNA, DRAWINGS, SONGS, ARTIFACTS, CONVERSATION, TASKS, TRIGGERS, AGENTS, SYSTEM, SCREEN, WEB, COLLECTIVE];
 const MAX_SERVERS: usize = 40;
 const MAX_PAIRS: usize = 32;
 
@@ -121,6 +122,7 @@ fn builtin_entry(id: &str) -> ServerEntry {
             AGENTS => crate::t!("core.registry.agents_name"),
             PEOPLE => crate::t!("core.registry.people_name"),
             WEB => "Web".into(),
+            COLLECTIVE => crate::t!("core.registry.collective_name"),
             other => other.to_string(),
         },
         enabled: !matches!(id, SYSTEM | SCREEN),

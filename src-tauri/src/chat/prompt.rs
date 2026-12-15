@@ -110,10 +110,15 @@ pub fn archive_text(lang: Lang, a: &Archive) -> String {
     summary
 }
 
-pub(crate) fn extra_tools(data: &UserData) -> String {
+pub(crate) fn extra_tools(data: &UserData, specter: bool) -> String {
     let entries = crate::tools::registry::load(data).unwrap_or_default();
     let on = |id: &str| entries.iter().find(|e| e.id == id).filter(|e| e.enabled);
     let mut parts: Vec<String> = Vec::new();
+    if let Some(collective) = on(crate::tools::registry::COLLECTIVE).filter(|_| !specter && crate::collective::discovery::unavailable_for(data).is_none()) {
+        if collective.tool_enabled(crate::tools::collective::SEARCH) || collective.tool_enabled(crate::tools::collective::INSPECT) {
+            parts.push(crate::t!("ai.chat.tools.collective"));
+        }
+    }
     if let Some(web) = on(crate::tools::registry::WEB) {
         let search = web.tool_enabled("web_search");
         let fetch = web.tool_enabled("web_fetch");
@@ -247,7 +252,7 @@ fn prompt_values_in(lang: Lang, data: &UserData, persona: &Persona, settings: &C
         .unwrap_or_else(|| crate::i18n::t_in(lang, "ai.chat.unknown"));
     let timezone = timezone_name(&now);
     let mut values: Values = vec![
-        ("extra_tools", if extra { extra_tools(data) } else { String::new() }),
+        ("extra_tools", if extra { extra_tools(data, viewer.is_some_and(|v| v.specters.is_some())) } else { String::new() }),
         ("name", persona.name.clone()),
         ("birth_date", birth.map(|b| long_date_in(lang, b)).unwrap_or_else(|| crate::i18n::t_in(lang, "ai.chat.unknown"))),
         ("age", age),

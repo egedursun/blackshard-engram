@@ -1,4 +1,5 @@
 pub mod approval;
+pub mod collective;
 pub mod computer;
 pub mod dna;
 pub mod documents;
@@ -29,7 +30,7 @@ use crate::agent::Caller;
 use crate::error::{AppError, AppResult};
 use crate::search::photo_mcp::PhotoTools;
 use crate::user_data::UserData;
-use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, CONVERSATION, DNA, DOCUMENTS, DRAWINGS, MEMORY, PEOPLE, PERCEPTION, PHOTOS, SCREEN, SONGS, SYSTEM, TASKS, TRIGGERS, WEB};
+use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, COLLECTIVE, CONVERSATION, DNA, DOCUMENTS, DRAWINGS, MEMORY, PEOPLE, PERCEPTION, PHOTOS, SCREEN, SONGS, SYSTEM, TASKS, TRIGGERS, WEB};
 use remote::{Failure, Remote};
 
 pub const CHANGED_EVENT: &str = "tools://changed";
@@ -123,6 +124,7 @@ enum Owner {
     Agents,
     Web,
     Pages,
+    Collective,
     Remote(String),
 }
 
@@ -150,6 +152,7 @@ impl SpecterGate {
     pub fn server_reason(&self, id: &str, builtin: bool, in_specters: bool) -> Option<&'static str> {
         match id {
             SCREEN => Some("screen"),
+            COLLECTIVE => Some("trial"),
             SYSTEM | TASKS | TRIGGERS | AGENTS | AUDIO => (!self.workspace).then_some("workspace"),
             DNA => (!self.legacy).then_some("legacy"),
             _ if builtin => None,
@@ -186,6 +189,7 @@ impl SpecterGate {
             Owner::Dna => DNA,
             Owner::Memory => MEMORY,
             Owner::Conversation => CONVERSATION,
+            Owner::Collective => COLLECTIVE,
             Owner::Remote(id) => return self.workspace && in_specters.contains(id),
             _ => return true,
         };
@@ -450,6 +454,13 @@ impl Hub {
                         _ => (State::Error, Some(crate::t!("core.perception.tools_unavailable")), tools),
                     }
                 }
+                COLLECTIVE => {
+                    let tools = collective::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect();
+                    match collective::unavailable(self.0.app.get(), &data.profile_id) {
+                        None => (State::Ready, None, tools),
+                        Some(reason) => (State::Error, Some(reason), tools),
+                    }
+                }
                 DNA => {
                     let tools = dna::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect();
                     if dna::available(data) {
@@ -535,6 +546,13 @@ impl Hub {
                     if self.0.app.get().is_some_and(|app| crate::perception::on(app, data)) {
                         for tool in perceive::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
                             out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Perception });
+                        }
+                    }
+                }
+                COLLECTIVE => {
+                    if collective::unavailable(self.0.app.get(), &data.profile_id).is_none() {
+                        for tool in collective::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
+                            out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Collective });
                         }
                     }
                 }
@@ -736,6 +754,7 @@ impl Hub {
             Owner::Audio => listen::call(&ctx, &arguments).await,
             Owner::Perception => perceive::call(&ctx, &exposed.original, &arguments).await,
             Owner::Dna => dna::call(&ctx, &exposed.original, &arguments).await,
+            Owner::Collective => collective::call(&ctx, &exposed.original, &arguments).await,
             Owner::Drawings | Owner::Draw => draw::call(&ctx, &exposed.original, &arguments).await,
             Owner::Songs | Owner::Compose => compose::call(&ctx, &exposed.original, &arguments).await,
             Owner::Artifacts => crate::agent::artifact_tools::call(&ctx, &exposed.original, &arguments).await,
@@ -1308,7 +1327,7 @@ mod tests {
             hub.0.web.set_engine(PathBuf::from(engine));
         }
         let url = hub.endpoint(&data, &session).await.unwrap().unwrap();
-        let prompt = format!("Sen Elif Aksoy'sun, gerçek bir insansın. Kısa, doğal ve sıcak bir Türkçeyle konuş.\n{}", crate::chat::extra_tools(&data));
+        let prompt = format!("Sen Elif Aksoy'sun, gerçek bir insansın. Kısa, doğal ve sıcak bir Türkçeyle konuş.\n{}", crate::chat::extra_tools(&data, false));
         let root = std::env::temp_dir().join(format!("bs-live-tools-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let prompt_path = root.join("system.md");

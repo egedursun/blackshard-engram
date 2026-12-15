@@ -581,7 +581,8 @@
     "drawings_name": "Drawings",
     "songs_name": "Songs",
     "perception_name": "Video and sound perception",
-    "dna_name": "DNA"
+    "dna_name": "DNA",
+    "collective_name": "Obsidian Collective"
   },
   "remote": {
     "credentials_unreadable": "The saved sign-in couldn't be read. Sign in again.",
@@ -1154,7 +1155,23 @@
     "insecure_url": "The Collective address must start with https://; unencrypted connections aren't allowed.",
     "recovery_expired": "Your recovery session expired. Enter your email again and ask for a new code.",
     "recovery_key_unavailable": "This key isn't stored in a readable form on the server; use Renew instead.",
-    "changed_during_download": "The copy changed on Collective during the download. Start the download again; the new version downloads from the start."
+    "changed_during_download": "The copy changed on Collective during the download. Start the download again; the new version downloads from the start.",
+    "search": {
+      "rate_limited": "The Collective search limit is reached (100 searches and inspections a minute). Try again in {seconds} seconds.",
+      "balance_out": "Collective can't be searched because the balance ran out. It opens again once credits are added.",
+      "needs_sync": "Searching Collective needs this profile's Cloud Sync to be started.",
+      "criteria_count": "Write at least 1 and at most {max} criteria.",
+      "rank_count": "Write at most {max} ranking terms.",
+      "bad_criterion": "Criterion {n} can't be read: {problem}",
+      "bad_rank": "Ranking term {n} can't be read: {problem}",
+      "bad_ids": "Give between 1 and {max} valid engram IDs (32-character IDs)."
+    },
+    "tools": {
+      "search": "Search people on Collective",
+      "inspect": "Inspect Specters on Collective",
+      "needs_sync": "Cloud Sync needed",
+      "balance_out": "Balance ran out"
+    }
   },
   "tagging": {
     "run_failed": "Couldn't run the tagging model: {error}",

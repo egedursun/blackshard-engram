@@ -314,3 +314,9 @@ pub async fn collective_open_download(app: AppHandle, state: State<'_, AppState>
         other => other,
     })
 }
+
+#[tauri::command]
+pub async fn collective_search(state: State<'_, AppState>, request: collective_protocol::discovery::SearchRequest) -> AppResult<collective_protocol::discovery::SearchResult> {
+    let tenant = state.active_data()?;
+    crate::collective::discovery::search(&state, &tenant, &request).await
+}

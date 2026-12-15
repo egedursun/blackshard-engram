@@ -276,6 +276,7 @@ pub fn run() {
             commands::collective::collective_open_download,
             commands::collective::collective_open_top_up,
             commands::collective::collective_prices,
+            commands::collective::collective_search,
             commands::collective::collective_packages,
             commands::collective::collective_purchase,
             commands::collective::collective_credit_key_finish,

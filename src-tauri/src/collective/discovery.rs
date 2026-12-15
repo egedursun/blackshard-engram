@@ -198,6 +198,92 @@ pub async fn build(state: &AppState, data: &UserData) -> AppResult<Option<Built>
     Ok(Some(Built { docs, cards: cards.into_iter().map(|c| SpecterCard { id: c.id, text: c.text }).collect() }))
 }
 
+pub enum Unavailable {
+    NeedsSync,
+    BalanceOut,
+}
+
+pub fn unavailable(state: &AppState, profile: &str) -> Option<Unavailable> {
+    unavailable_in(&super::load(state, profile))
+}
+
+pub fn unavailable_for(data: &UserData) -> Option<Unavailable> {
+    unavailable_in(&super::load_for(data))
+}
+
+fn unavailable_in(local: &super::Local) -> Option<Unavailable> {
+    if super::client::server_url().is_err() {
+        return Some(Unavailable::NeedsSync);
+    }
+    if !local.started {
+        return Some(Unavailable::NeedsSync);
+    }
+    matches!(local.note, Some(super::Note::BalanceOut | super::Note::KeyRotated)).then_some(Unavailable::BalanceOut)
+}
+
+fn languages() -> &'static std::sync::Mutex<Vec<String>> {
+    static LANGUAGES: std::sync::OnceLock<std::sync::Mutex<Vec<String>>> = std::sync::OnceLock::new();
+    LANGUAGES.get_or_init(|| std::sync::Mutex::new(Vec::new()))
+}
+
+pub fn known_languages() -> Vec<String> {
+    languages().lock().map(|l| l.clone()).unwrap_or_default()
+}
+
+fn failure(fail: super::client::Fail) -> crate::error::AppError {
+    use collective_protocol::ErrorCode;
+    match fail {
+        super::client::Fail::Api(body) if body.code == ErrorCode::RateLimited => crate::error::AppError::Validation(crate::t!("core.collective.search.rate_limited", seconds = body.retry_after_secs.unwrap_or(60))),
+        super::client::Fail::Api(body) if body.code == ErrorCode::InsufficientBalance || body.code == ErrorCode::CreditKeyRotated => crate::error::AppError::Validation(crate::t!("core.collective.search.balance_out")),
+        super::client::Fail::Api(body) if matches!(body.code, ErrorCode::CopyDeleted | ErrorCode::CopyRemoved | ErrorCode::UnknownId) => crate::error::AppError::Validation(crate::t!("core.collective.search.needs_sync")),
+        other => crate::error::AppError::from(other),
+    }
+}
+
+async fn signed<B: serde::Serialize, R: serde::de::DeserializeOwned>(state: &AppState, data: &UserData, method: reqwest::Method, path: &str, body: Option<&B>) -> AppResult<R> {
+    match unavailable(state, &data.profile_id) {
+        Some(Unavailable::NeedsSync) => return Err(crate::error::AppError::Validation(crate::t!("core.collective.search.needs_sync"))),
+        Some(Unavailable::BalanceOut) => return Err(crate::error::AppError::Validation(crate::t!("core.collective.search.balance_out"))),
+        None => {}
+    }
+    let key = super::sync::signing_key(state, &data.vault)?;
+    let signer = super::client::Signer { id: &data.profile_id, key: &key };
+    super::client::Client::new()?.signed(&signer, method, path, body).await.map_err(failure)
+}
+
+pub fn check(request: &collective_protocol::discovery::SearchRequest) -> Result<(), String> {
+    use collective_protocol::discovery::{MAX_CRITERIA, MAX_RANK_TERMS};
+    if request.criteria.is_empty() || request.criteria.len() > MAX_CRITERIA {
+        return Err(crate::t!("core.collective.search.criteria_count", max = MAX_CRITERIA));
+    }
+    if request.rank.len() > MAX_RANK_TERMS {
+        return Err(crate::t!("core.collective.search.rank_count", max = MAX_RANK_TERMS));
+    }
+    for (n, text) in request.criteria.iter().enumerate() {
+        collective_protocol::expr::parse(text).map_err(|e| crate::t!("core.collective.search.bad_criterion", n = n + 1, problem = e))?;
+    }
+    for (n, term) in request.rank.iter().enumerate() {
+        collective_protocol::expr::parse(&term.text).map_err(|e| crate::t!("core.collective.search.bad_rank", n = n + 1, problem = e))?;
+    }
+    Ok(())
+}
+
+pub async fn search(state: &AppState, data: &UserData, request: &collective_protocol::discovery::SearchRequest) -> AppResult<collective_protocol::discovery::SearchResult> {
+    check(request).map_err(crate::error::AppError::Validation)?;
+    let result: collective_protocol::discovery::SearchResult = signed(state, data, reqwest::Method::POST, collective_protocol::discovery::paths::SEARCH, Some(request)).await?;
+    if let Ok(catalog) = signed::<(), collective_protocol::discovery::Catalog>(state, data, reqwest::Method::GET, collective_protocol::discovery::paths::CATALOG, None).await {
+        if let Ok(mut known) = languages().lock() {
+            *known = catalog.languages;
+        }
+    }
+    Ok(result)
+}
+
+pub async fn inspect(state: &AppState, data: &UserData, ids: Vec<String>) -> AppResult<collective_protocol::discovery::Inspected> {
+    let request = collective_protocol::discovery::InspectRequest { ids };
+    signed(state, data, reqwest::Method::POST, collective_protocol::discovery::paths::INSPECT, Some(&request)).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
