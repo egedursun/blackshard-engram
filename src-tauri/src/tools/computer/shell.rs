@@ -502,6 +502,8 @@ mod tests {
         let home = dirs::home_dir().unwrap();
         let listing = run(&mut shell, &format!("ls '{}'", home.display()), wait, &cancel).await.unwrap();
         assert_ne!(listing.exit, Some(0), "the owner's home is invisible: {}", listing.output);
+        let elsewhere = run(&mut shell, "ls '/Library/Application Support' >/dev/null 2>&1 && echo seen || echo hidden; ls /usr/bin >/dev/null && echo system", wait, &cancel).await.unwrap();
+        assert_eq!(elsewhere.output, "hidden\nsystem", "only the system folders and the room can be read");
         let outside = run(&mut shell, &format!("echo x > '{}'", super::super::real_path(&other).join("new.txt").display()), wait, &cancel).await.unwrap();
         assert!(outside.exit != Some(0) && !other.join("new.txt").exists(), "nothing is written outside");
         let local = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://192.168.1.1/", wait, &cancel).await.unwrap();

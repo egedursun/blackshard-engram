@@ -133,11 +133,15 @@ fn ancestors(path: &Path) -> Vec<PathBuf> {
     path.ancestors().skip(1).filter(|p| p.parent().is_some()).map(Path::to_path_buf).collect()
 }
 
+const MAC_READ: [&str; 11] = ["/usr", "/bin", "/sbin", "/System", "/opt", "/private/etc", "/private/var/db/timezone", "/private/var/select", "/Library/Developer", "/Library/Frameworks", "/Applications/Xcode.app"];
+const MAC_ROOTS: [&str; 7] = ["/", "/etc", "/var", "/tmp", "/private", "/private/var", "/Library"];
+
 pub fn seatbelt(room: &Room) -> String {
     let writable = |p: &Path| if room.full { String::new() } else { format!(" (subpath {})", quote(p)) };
-    let meta: String = ancestors(&room.work).iter().chain(ancestors(&room.tmp).iter()).map(|p| format!(" (literal {})", quote(p))).collect();
+    let meta: String = ancestors(&room.work).iter().chain(ancestors(&room.tmp).iter()).map(|p| format!(" (literal {})", quote(p))).chain(MAC_ROOTS.iter().map(|p| format!(" (literal {})", quote(Path::new(p))))).collect();
+    let system: String = MAC_READ.iter().map(|p| format!(" (subpath {})", quote(Path::new(p)))).collect();
     format!(
-        "(version 1)\n(allow default)\n(deny file-read* (subpath \"/Users\") (subpath \"/Volumes\") (subpath \"/private/var/folders\") (subpath \"/private/tmp\") (subpath \"/private/var/root\") (subpath \"/Library/Keychains\"))\n(allow file-read* (subpath {work}) (subpath {tmp}))\n(allow file-read-metadata{meta})\n(deny file-write*)\n(allow file-write*{w_work}{w_tmp} (literal \"/dev/null\") (literal \"/dev/zero\") (literal \"/dev/tty\") (literal \"/dev/dtracehelper\") (regex #\"^/dev/fd/\") (regex #\"^/dev/ttys\"))\n(allow file-read* file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db\"))\n(deny network-outbound)\n(allow network-outbound (remote ip \"localhost:{port}\"))\n(deny appleevent-send)\n(deny lsopen)\n",
+        "(version 1)\n(allow default)\n(deny file-read*)\n(allow file-read*{system} (literal \"/\") (subpath \"/dev\") (subpath {work}) (subpath {tmp}))\n(allow file-read-metadata{meta})\n(deny file-write*)\n(allow file-write*{w_work}{w_tmp} (literal \"/dev/null\") (literal \"/dev/zero\") (literal \"/dev/tty\") (literal \"/dev/dtracehelper\") (regex #\"^/dev/fd/\") (regex #\"^/dev/ttys\"))\n(allow file-read* file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db\"))\n(deny network-outbound)\n(allow network-outbound (remote ip \"localhost:{port}\"))\n(deny appleevent-send)\n(deny lsopen)\n",
         work = quote(&room.work),
         tmp = quote(&room.tmp),
         w_work = writable(&room.work),
