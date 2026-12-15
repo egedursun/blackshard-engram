@@ -466,6 +466,7 @@ export function ChatPage({
                           isLast={m.id === lastAssistantId}
                           canRegenerate={!threadKind && !running && !sending}
                           fixed={threadKind !== null}
+                          mine={threadKind === "in"}
                           speech={speech?.messageId === m.id ? speech.phase : null}
                           canSpeak={Boolean(voiceClone) && threadKind !== "h2a"}
                           playFiles={threadKind === "h2a" && (settings?.autoSpeak ?? false)}

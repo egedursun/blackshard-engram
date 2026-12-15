@@ -227,6 +227,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   fixed = false,
   playFiles = false,
   author,
+  mine = false,
   speech,
   canSpeak,
   profileId,
@@ -249,6 +250,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   fixed?: boolean;
   playFiles?: boolean;
   author?: { name: string; photo: string | null; seed: string };
+  mine?: boolean;
   speech: SpeechPhase | null;
   canSpeak: boolean;
   profileId: string;
@@ -288,8 +290,8 @@ export const AssistantMessage = memo(function AssistantMessage({
   const proactive = message.content.origin?.kind === "proactive";
 
   return (
-    <li className="group">
-      <div className="mb-2 flex items-center gap-2">
+    <li className={cn("group", mine && "flex flex-col items-end")}>
+      <div className={cn("mb-2 flex items-center gap-2", mine && "flex-row-reverse")}>
         {author ? author.photo ? <img src={`data:image/jpeg;base64,${author.photo}`} alt="" className="size-6 shrink-0 rounded-full object-cover" /> : <ShardAvatar seed={author.seed} initial={initialOf(author.name)} className="size-6 rounded-full text-[10.5px]" /> : <ProfileAvatar seed={profileId} initial={initial} className="size-6" />}
         <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{author?.name ?? name}</span>
         <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{clock(message.createdAt)}</span>
@@ -300,7 +302,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           </span>
         )}
       </div>
-      <div className="space-y-3 pl-8" aria-busy={streaming || undefined}>
+      <div className={mine ? "flex w-full flex-col items-end gap-3" : "space-y-3 pl-8"} aria-busy={streaming || undefined}>
         {silent && (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
             <MessageSquareOff className="size-4 shrink-0" /> {t.chat.silent(name)}
@@ -308,7 +310,7 @@ export const AssistantMessage = memo(function AssistantMessage({
         )}
         {!silent && segments.map((seg, i) =>
           seg.kind === "tools" ? (
-            <div key={`t${i}`} className="space-y-2">
+            <div key={`t${i}`} className={cn("space-y-2", mine && "w-full max-w-[85%]")}>
               {traced(seg.blocks).length > 0 && <ResearchTrace blocks={traced(seg.blocks)} photos={photos} live={streaming && i === segments.length - 1} labelFor={labelFor} />}
               {seg.blocks.map((b) =>
                 b.type === "tool" && b.name === "agent_run" ? (
@@ -332,7 +334,13 @@ export const AssistantMessage = memo(function AssistantMessage({
               ))}
             </div>
           ) : (
-            <Markdown key={`x${i}`} text={seg.text} sources={sources.cite} />
+            mine ? (
+              <div key={`x${i}`} className="max-w-[85%] rounded-2xl rounded-tr-md bg-gradient-to-br from-brand-violet/[0.2] to-brand-violet/[0.1] px-4 py-2.5 ring-1 ring-inset ring-brand-violet/25">
+                <Markdown text={seg.text} sources={sources.cite} />
+              </div>
+            ) : (
+              <Markdown key={`x${i}`} text={seg.text} sources={sources.cite} />
+            )
           ),
         )}
         {!silent && (message.content.attachments ?? []).length > 0 && <ReceivedFiles items={message.content.attachments ?? []} autoPlay={playFiles && isLast && Date.now() - message.createdAt < 30_000} />}
