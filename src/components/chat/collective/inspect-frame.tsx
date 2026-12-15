@@ -10,7 +10,7 @@ import { parseJson } from "@/components/chat/trace/tool-results";
 import { ShardAvatar } from "@/components/icons";
 import { SpecterArt } from "@/pages/collective/specter-art";
 import { useProfiles } from "@/pages/collective/use-specters";
-import { PrestigeBadge, shortId, specterTitle, useLive } from "./shared";
+import { CopyId, PrestigeBadge, shortId, specterTitle, useLive } from "./shared";
 
 interface Seen {
   id: string;
@@ -130,10 +130,9 @@ function PersonView({ person, photo, order, animate, open, onToggle }: { person:
   const online = person.specters.some((s) => s.online);
   const current = person.specters[Math.min(active, person.specters.length - 1)];
   const hidden = person.specters.length - SHOWN;
-  const Header = reachable ? "button" : "div";
   return (
     <li className={cn("space-y-2 py-2.5", animate && "animate-result-in motion-reduce:animate-none")} style={animate ? { animationDelay: `${order * 90}ms` } : undefined}>
-      <Header {...(reachable ? { type: "button" as const, "aria-expanded": open, onClick: onToggle } : {})} className={cn("flex w-full items-center gap-2.5 rounded-lg text-left", reachable && "-mx-1.5 w-[calc(100%+0.75rem)] cursor-pointer px-1.5 py-1 outline-none transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring")}>
+      <div onClick={reachable ? onToggle : undefined} className={cn("flex w-full items-center gap-2.5 rounded-lg text-left", reachable && "-mx-1.5 w-[calc(100%+0.75rem)] cursor-pointer px-1.5 py-1 transition-colors hover:bg-muted/30")}>
         <span className="relative shrink-0">
           {photo ? (
             <img src={photo} alt="" className="size-8 rounded-lg object-cover ring-1 ring-inset ring-white/10" />
@@ -151,7 +150,7 @@ function PersonView({ person, photo, order, animate, open, onToggle }: { person:
             {named ?? shortId(person.id)}
           </p>
           <p className="truncate text-[11px] text-muted-foreground" title={reachable ? person.id : I.unreachableBody}>
-            {reachable ? <span className="font-mono">{shortId(person.id)}</span> : I.unreachable}
+            {reachable ? <CopyId id={person.id} /> : I.unreachable}
           </p>
         </div>
         {reachable && !open && (
@@ -162,8 +161,21 @@ function PersonView({ person, photo, order, animate, open, onToggle }: { person:
             {hidden > 0 && <span className="px-1 text-[11.5px] text-muted-foreground tabular-nums">+{hidden}</span>}
           </span>
         )}
-        {reachable && <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />}
-      </Header>
+        {reachable && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={named ?? person.id}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle();
+            }}
+            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+          </button>
+        )}
+      </div>
       {reachable && open ? (
         <div className="space-y-2">
           {person.specters.length > 1 && (

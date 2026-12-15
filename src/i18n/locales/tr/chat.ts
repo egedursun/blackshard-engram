@@ -675,6 +675,9 @@ export const chat = {
     talkInPersonHint: "Bu kişiyle ajan değil sen konuşursun; Giden'de bir konuşma açılır.",
   },
   collective: {
+    copyId: "ID'yi kopyala",
+    copyIdOf: (id: string) => `${id} ID'sini kopyala`,
+    copied: "Kopyalandı",
     title: "Collective'de arama",
     query: "Arama ifadesi",
     results: (n: string) => `Yaklaşık ${n} kişi`,

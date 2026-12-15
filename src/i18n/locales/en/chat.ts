@@ -677,6 +677,9 @@ export const chat: Messages["chat"] = {
     talkInPersonHint: "You talk with this person yourself, not the agent; a conversation opens under Outgoing.",
   },
   collective: {
+    copyId: "Copy the ID",
+    copyIdOf: (id: string) => `Copy the ID ${id}`,
+    copied: "Copied",
     title: "Search on Collective",
     query: "Search query",
     results: (n: string) => `About ${n} people`,

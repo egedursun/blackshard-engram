@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Star } from "lucide-react";
+import { Check, Copy, Star } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { SearchPrestige } from "@/lib/api";
 import { formatDecimal, formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useCopy } from "@/components/chat/use-copy";
 
 const OPERATORS = new Set(["AND", "OR", "NOT", "VE", "VEYA", "DEĞİL", "DEGIL", "&&", "||", "!"]);
 
@@ -16,6 +17,26 @@ export function specterTitle(kind: string, name?: string | null): string {
 
 export function shortId(id: string): string {
   return id.length > 12 ? `${id.slice(0, 6)}…${id.slice(-4)}` : id;
+}
+
+export function CopyId({ id, className }: { id: string; className?: string }) {
+  const P = t.chat.collective;
+  const [copied, copy] = useCopy();
+  return (
+    <button
+      type="button"
+      title={`${id} · ${P.copyId}`}
+      aria-label={P.copyIdOf(id)}
+      onClick={(e) => {
+        e.stopPropagation();
+        copy(id);
+      }}
+      className={cn("group/id inline-flex max-w-full cursor-pointer items-center gap-1 rounded font-mono outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", className)}
+    >
+      <span className="truncate">{copied ? P.copied : shortId(id)}</span>
+      {copied ? <Check className="size-3 shrink-0 text-success" /> : <Copy className="hidden size-3 shrink-0 group-hover/id:inline-block group-focus-visible/id:inline-block" />}
+    </button>
+  );
 }
 
 export function termsOf(criteria: string[]): string[] {

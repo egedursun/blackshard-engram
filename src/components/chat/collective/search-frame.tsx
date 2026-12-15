@@ -11,7 +11,7 @@ import { ShardAvatar } from "@/components/icons";
 import { InlineError } from "@/components/ui/inline-error";
 import { Pagination } from "@/components/ui/pagination";
 import { useProfiles } from "@/pages/collective/use-specters";
-import { Highlighted, PrestigeBadge, shortId, specterTitle, termsOf, useLive, useTypewriter } from "./shared";
+import { CopyId, Highlighted, PrestigeBadge, shortId, specterTitle, termsOf, useLive, useTypewriter } from "./shared";
 
 type Input = { criteria?: unknown; rank?: unknown; online?: unknown };
 
@@ -93,7 +93,7 @@ function Result({ person, photo, terms, partialOf, order, animate }: { person: S
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-[13.5px] font-semibold text-[color-mix(in_oklab,var(--brand-violet),white_45%)]">{name}</p>
           <p className="truncate font-mono text-[11px] text-brand-cyan/80">
-            <span title={person.id}>{shortId(person.id)}</span>
+            <CopyId id={person.id} />
             {specters.map((s) => (
               <span key={s.id}>
                 <span className="px-1 text-muted-foreground/50">›</span>
