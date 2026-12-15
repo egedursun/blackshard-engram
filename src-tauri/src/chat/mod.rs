@@ -278,8 +278,11 @@ pub fn chat_dir(data: &UserData) -> PathBuf {
 
 pub fn origin_note(origin: &Value) -> String {
     let name = origin.get("name").and_then(Value::as_str).unwrap_or("");
-    if origin.get("kind").and_then(Value::as_str) == Some("collective") {
-        return crate::t!("ai.chat.collective_from", name = name);
+    match origin.get("kind").and_then(Value::as_str) {
+        Some("collective") => return crate::t!("ai.chat.collective_from", name = name),
+        Some("collective_reply") => return crate::t!("ai.chat.collective_reply", name = name, conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or("")),
+        Some("collective_dropped") => return crate::t!("ai.chat.collective_dropped_note", name = name, conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or("")),
+        _ => {}
     }
     let event = origin.get("event").and_then(Value::as_str).map(str::trim).filter(|e| !e.is_empty());
     match event {
@@ -556,7 +559,7 @@ fn now_ms() -> i64 {
     crate::commands::now_ms()
 }
 
-fn emit(app: &AppHandle, profile: &str, message: &store::Message) {
+pub(crate) fn emit(app: &AppHandle, profile: &str, message: &store::Message) {
     crate::alerts::emit_shown(app, profile, MESSAGE_EVENT, message);
 }
 

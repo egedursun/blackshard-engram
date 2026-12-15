@@ -63,12 +63,6 @@ pub fn thread_of_session(conn: &Connection, session: &str) -> AppResult<Option<T
     Ok(conn.query_row(&format!("{THREAD} WHERE session_id = ?1 AND kind IN ('h2a', 'in')"), params![session], thread_row).optional()?)
 }
 
-pub fn threads(conn: &Connection, kind: &str) -> AppResult<Vec<Thread>> {
-    let mut stmt = conn.prepare(&format!("{THREAD} WHERE kind = ?1 ORDER BY created_at DESC"))?;
-    let rows = stmt.query_map(params![kind], thread_row)?;
-    Ok(rows.collect::<Result<_, _>>()?)
-}
-
 pub fn agent_threads(conn: &Connection, session: &str) -> AppResult<Vec<Thread>> {
     let mut stmt = conn.prepare(&format!("{THREAD} WHERE session_id = ?1 AND kind = 'a2a' ORDER BY created_at"))?;
     let rows = stmt.query_map(params![session], thread_row)?;

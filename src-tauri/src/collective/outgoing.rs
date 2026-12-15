@@ -1,0 +1,232 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+
+use collective_protocol::conversations::{DropReason, Event, Happened};
+use collective_protocol::ErrorCode;
+use serde_json::json;
+use tauri::{AppHandle, Manager};
+
+use super::letters::Letter;
+use super::talk::{self, Me, Outgoing};
+use super::threads::{self, NewTracked, Thread};
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+use crate::user_data::UserData;
+
+#[derive(Default)]
+struct Pull {
+    pulling: bool,
+    again: bool,
+}
+
+fn pulls() -> &'static Mutex<HashMap<String, Pull>> {
+    static PULLS: OnceLock<Mutex<HashMap<String, Pull>>> = OnceLock::new();
+    PULLS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn with_pull<R>(profile: &str, f: impl FnOnce(&mut Pull) -> R) -> R {
+    let mut pulls = pulls().lock().unwrap_or_else(|e| e.into_inner());
+    f(pulls.entry(profile.to_string()).or_default())
+}
+
+pub fn kick(app: &AppHandle, data: Arc<UserData>) {
+    let start = with_pull(&data.profile_id, |p| {
+        if p.pulling {
+            p.again = true;
+            false
+        } else {
+            p.pulling = true;
+            true
+        }
+    });
+    if !start {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            pull(&app, &data).await;
+            let again = with_pull(&data.profile_id, |p| {
+                if p.again {
+                    p.again = false;
+                    true
+                } else {
+                    p.pulling = false;
+                    false
+                }
+            });
+            if !again {
+                break;
+            }
+        }
+    });
+}
+
+pub fn reason_name(reason: DropReason) -> &'static str {
+    match reason {
+        DropReason::Expired => "expired",
+        DropReason::QueueFull => "queue_full",
+        DropReason::Unreachable => "unreachable",
+        DropReason::PriceChanged => "price_changed",
+        DropReason::Cancelled => "cancelled",
+        DropReason::Silent => "silent",
+        DropReason::Unknown => "unknown",
+    }
+}
+
+fn emit(app: &AppHandle) {
+    let _ = tauri::Emitter::emit(app, super::incoming::CHANGED_EVENT, ());
+}
+
+async fn pull(app: &AppHandle, data: &Arc<UserData>) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let Ok(me) = Me::of(&state, data) else { return };
+    let Ok(outbox) = talk::outbox(&me).await else { return };
+    for event in outbox.events {
+        if handle(app, &state, data, &me, &event).await.is_ok() {
+            let _ = talk::ack(&me, event.id).await;
+        }
+    }
+    emit(app);
+}
+
+async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me, event: &Event) -> AppResult<()> {
+    let now = crate::commands::now_ms();
+    let tracked = threads::tracked(&*data.conn()?, &event.message)?;
+    let Some(tracked) = tracked else { return Ok(()) };
+    let thread = threads::thread(&*data.conn()?, "out", &tracked.peer, &tracked.conversation)?;
+    match &event.happened {
+        Happened::Started => threads::set_state(&*data.conn()?, &tracked.id, "processing", None, now)?,
+        Happened::Reply { reply, parts, from_key, .. } => {
+            let letter = talk::read_reply(me, &tracked.id, reply, *parts, from_key).await.map_err(talk::failure)?;
+            if let Some(thread) = thread.filter(|t| t.session_id == tracked.session_id) {
+                arrive(app, state, data, &thread, &tracked, &letter).await?;
+            }
+        }
+        Happened::Finished { charged_micro, .. } => {
+            let conn = data.conn()?;
+            threads::set_money(&conn, &tracked.id, None, Some(*charged_micro), now)?;
+            threads::set_state(&conn, &tracked.id, "answered", (*charged_micro == 0).then_some("silent"), now)?;
+        }
+        Happened::Dropped { reason, .. } => {
+            let state_name = if *reason == DropReason::Cancelled { "cancelled" } else { "dropped" };
+            threads::set_state(&*data.conn()?, &tracked.id, state_name, Some(reason_name(*reason)), now)?;
+            if let Some(thread) = thread.filter(|t| t.kind == "a2a" && *reason != DropReason::Cancelled) {
+                let name = threads::name_of(&*data.conn()?, &tracked.peer).unwrap_or_default();
+                let origin = json!({ "kind": "collective_dropped", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "reason": reason_name(*reason) });
+                let _ = crate::commands::chat::send_as(app, state, Arc::clone(data), thread.session_id.clone(), crate::t!("ai.chat.collective_dropped", name = name), Vec::new(), None, Some(origin)).await;
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn arrive(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, letter: &Letter) -> AppResult<()> {
+    let name = threads::name_of(&*data.conn()?, &tracked.peer).unwrap_or_default();
+    let text = letter.head.text.clone();
+    if thread.kind == "a2a" {
+        let origin = json!({ "kind": "collective_reply", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "specters": tracked.specters });
+        crate::commands::chat::send_as(app, state, Arc::clone(data), thread.session_id.clone(), if text.trim().is_empty() { "…".into() } else { text }, Vec::new(), None, Some(origin)).await?;
+        return Ok(());
+    }
+    let conn = data.conn()?;
+    let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": "collective_reply", "peer": tracked.peer, "message": tracked.id } });
+    let now = crate::commands::now_ms();
+    let stored = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &thread.session_id, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
+    crate::chat::store::set_message_specter(&conn, &stored.id, tracked.specters.first().map(String::as_str))?;
+    crate::chat::store::touch_session(&conn, &thread.session_id, now)?;
+    conn.execute("UPDATE chat_sessions SET read_at = NULL WHERE id = ?1 AND read_at IS NOT NULL AND read_at < ?2", rusqlite::params![thread.session_id, now])?;
+    crate::chat::emit(app, &data.profile_id, &stored);
+    Ok(())
+}
+
+pub struct Message<'a> {
+    pub peer: &'a str,
+    pub conversation: &'a str,
+    pub session: &'a str,
+    pub kind: &'a str,
+    pub specters: &'a [String],
+    pub price_micro: i64,
+    pub letter: &'a Letter,
+    pub chat_message: Option<&'a str>,
+}
+
+pub struct Delivered {
+    pub id: String,
+    pub held_micro: i64,
+}
+
+pub async fn send(state: &AppState, data: &UserData, message: Message<'_>) -> AppResult<Delivered> {
+    let me = Me::of(state, data)?;
+    let profile = talk::profile(&me, message.peer).await.map_err(talk::failure)?;
+    let now = crate::commands::now_ms();
+    let id = talk::new_id();
+    {
+        let conn = data.conn()?;
+        threads::remember(&conn, message.peer, &profile.name, profile.photo.as_deref(), now)?;
+        if threads::thread(&conn, "out", message.peer, message.conversation)?.is_none() {
+            threads::add_thread(&conn, &Thread { direction: "out".into(), peer: message.peer.into(), conversation: message.conversation.into(), kind: message.kind.into(), session_id: message.session.into(), specters: message.specters.to_vec(), created_at: now })?;
+        }
+        threads::track(&conn, NewTracked { id: &id, direction: "out", peer: message.peer, conversation: message.conversation, session_id: message.session, chat_message: message.chat_message, specters: message.specters, price_micro: message.price_micro, state: "sending" }, now)?;
+    }
+    let out = Outgoing { id: &id, to: message.peer, to_key: &profile.public_key, conversation: message.conversation, specters: message.specters, price_micro: message.price_micro, letter: message.letter };
+    match talk::send(&me, out).await {
+        Ok(sent) => {
+            let conn = data.conn()?;
+            threads::set_money(&conn, &id, Some(sent.held_micro), None, now)?;
+            threads::set_state(&conn, &id, "queued", None, now)?;
+            Ok(Delivered { id, held_micro: sent.held_micro })
+        }
+        Err(fail) => {
+            let code = talk::code_of(&fail);
+            let (state_name, reason) = match code {
+                Some(ErrorCode::PriceChanged) => ("dropped", "price_changed"),
+                Some(ErrorCode::QueueFull) => ("dropped", "queue_full"),
+                Some(ErrorCode::InsufficientBalance) => ("dropped", "balance"),
+                _ => ("dropped", "unreachable"),
+            };
+            if let Ok(conn) = data.conn() {
+                let _ = threads::set_state(&conn, &id, state_name, Some(reason), now);
+            }
+            let _ = talk::cancel(&me, &id).await;
+            Err(talk::failure(fail))
+        }
+    }
+}
+
+pub async fn cancel(state: &AppState, data: &UserData, id: &str) -> AppResult<()> {
+    let me = Me::of(state, data)?;
+    talk::cancel(&me, id).await.map_err(talk::failure)?;
+    threads::set_state(&*data.conn()?, id, "cancelled", Some("cancelled"), crate::commands::now_ms())
+}
+
+pub async fn forget_session(state: &AppState, data: &UserData, session: &str) -> AppResult<()> {
+    let conversations: Vec<(String, String)> = {
+        let conn = data.conn()?;
+        let mut stmt = conn.prepare("SELECT DISTINCT peer, conversation FROM collective_threads WHERE session_id = ?1 AND direction = 'out'")?;
+        let rows = stmt.query_map([session], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    if conversations.is_empty() {
+        return Ok(());
+    }
+    let me = Me::of(state, data)?;
+    for (_, conversation) in conversations {
+        talk::cancel_conversation(&me, &conversation).await.map_err(talk::failure)?;
+    }
+    Ok(())
+}
+
+pub fn not_found() -> AppError {
+    AppError::Validation(crate::i18n::t("core.collective.talk.unreachable"))
+}
+
+const PAID_WITHOUT_ASKING: &str = "collective.paid_contact";
+
+pub fn paid_without_asking(data: &UserData) -> bool {
+    data.conn().ok().and_then(|c| crate::db::get_setting(&c, PAID_WITHOUT_ASKING).ok().flatten()).as_deref() == Some("1")
+}
+
+pub fn set_paid_without_asking(data: &UserData, on: bool) -> AppResult<()> {
+    crate::db::set_setting(&*data.conn()?, PAID_WITHOUT_ASKING, if on { "1" } else { "0" })
+}

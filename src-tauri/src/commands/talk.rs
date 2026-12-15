@@ -1,0 +1,226 @@
+use std::sync::Arc;
+
+use serde::Serialize;
+use serde_json::json;
+use tauri::{AppHandle, Emitter, State};
+
+use crate::chat::store;
+use crate::collective::incoming::{self, Limits};
+use crate::collective::letters::Letter;
+use crate::collective::outgoing;
+use crate::collective::talk::{self, Me};
+use crate::collective::threads::{self, Person, Thread, Tracked};
+use crate::commands::{blocking, now_ms};
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+
+fn valid_peer(peer: &str) -> AppResult<String> {
+    let peer = peer.trim().to_lowercase();
+    if !crate::profiles::is_valid_id(&peer) {
+        return Err(AppError::Validation(crate::t!("core.specters.bad_person")));
+    }
+    Ok(peer)
+}
+
+fn changed(app: &AppHandle) {
+    let _ = app.emit(incoming::CHANGED_EVENT, ());
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadView {
+    pub thread: Thread,
+    pub person: Option<Person>,
+    pub messages: Vec<Tracked>,
+}
+
+#[tauri::command]
+pub async fn collective_open_thread(app: AppHandle, state: State<'_, AppState>, peer: String) -> AppResult<store::Session> {
+    let peer = valid_peer(&peer)?;
+    let data = state.active_data()?;
+    if peer == data.profile_id {
+        return Err(AppError::Validation(crate::t!("core.collective.talk.self")));
+    }
+    let me = Me::of(&state, &data)?;
+    let profile = talk::profile(&me, &peer).await.map_err(talk::failure)?;
+    let session = blocking(move || {
+        let conn = data.conn()?;
+        let now = now_ms();
+        threads::remember(&conn, &peer, &profile.name, profile.photo.as_deref(), now)?;
+        let existing: Option<String> = conn
+            .query_row("SELECT session_id FROM collective_threads WHERE direction = 'out' AND kind = 'h2a' AND peer = ?1 ORDER BY created_at DESC LIMIT 1", [&peer], |r| r.get(0))
+            .ok();
+        if let Some(id) = existing {
+            if let Some(found) = store::get_session(&conn, &id)? {
+                return Ok(found);
+            }
+        }
+        let title: String = profile.name.chars().take(200).collect();
+        let session = store::create_session(&conn, if title.trim().is_empty() { &peer } else { &title }, now)?;
+        threads::add_thread(&conn, &Thread { direction: "out".into(), peer: peer.clone(), conversation: store::new_id(), kind: "h2a".into(), session_id: session.id.clone(), specters: Vec::new(), created_at: now })?;
+        store::get_session(&conn, &session.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.commands.chat.session_unreadable")))
+    })
+    .await?;
+    changed(&app);
+    Ok(session)
+}
+
+#[tauri::command]
+pub async fn collective_thread(state: State<'_, AppState>, session_id: String) -> AppResult<Option<ThreadView>> {
+    let data = state.active_data()?;
+    blocking(move || {
+        let conn = data.conn()?;
+        let Some(thread) = threads::thread_of_session(&conn, &session_id)? else { return Ok(None) };
+        let person = threads::person(&conn, &thread.peer)?;
+        let messages = threads::tracked_in(&conn, &session_id)?;
+        Ok(Some(ThreadView { thread, person, messages }))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn collective_thread_specters(state: State<'_, AppState>, session_id: String, specters: Vec<String>) -> AppResult<()> {
+    let data = state.active_data()?;
+    blocking(move || threads::set_specters(&*data.conn()?, &session_id, &specters)).await
+}
+
+#[tauri::command]
+pub async fn collective_send(app: AppHandle, state: State<'_, AppState>, session_id: String, text: String, price_micro: i64) -> AppResult<Tracked> {
+    let data = state.active_data()?;
+    let text = text.trim().to_string();
+    if text.is_empty() {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.empty_message")));
+    }
+    let lookup = Arc::clone(&data);
+    let sid = session_id.clone();
+    let (thread, user) = blocking(move || {
+        let conn = lookup.conn()?;
+        let thread = threads::thread_of_session(&conn, &sid)?.filter(|t| t.kind == "h2a").ok_or_else(outgoing::not_found)?;
+        if thread.specters.is_empty() {
+            return Err(AppError::Validation(crate::t!("core.collective.talk.choose_specter")));
+        }
+        let now = now_ms();
+        let user = store::insert_message(&conn, store::NewMessage { session_id: &sid, role: "user", content: &json!({ "text": text, "attachments": [] }), status: "done", parent_session: None, model: None, provider: None, now })?;
+        store::touch_session(&conn, &sid, now)?;
+        store::mark_read(&conn, &sid, now)?;
+        Ok((thread, user))
+    })
+    .await?;
+    let letter = Letter::text(user.content.get("text").and_then(serde_json::Value::as_str).unwrap_or_default());
+    let sent = outgoing::send(&state, &data, outgoing::Message { peer: &thread.peer, conversation: &thread.conversation, session: &session_id, kind: "h2a", specters: &thread.specters, price_micro, letter: &letter, chat_message: Some(&user.id) }).await;
+    changed(&app);
+    let tracked = threads::tracked_by_chat(&*data.conn()?, &user.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.commands.chat.session_unreadable")))?;
+    sent.map(|_| tracked)
+}
+
+#[tauri::command]
+pub async fn collective_cancel(app: AppHandle, state: State<'_, AppState>, message_id: String) -> AppResult<()> {
+    let data = state.active_data()?;
+    outgoing::cancel(&state, &data, &message_id).await?;
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn collective_people(state: State<'_, AppState>) -> AppResult<Vec<Person>> {
+    let data = state.active_data()?;
+    blocking(move || threads::people(&*data.conn()?)).await
+}
+
+pub async fn push_blocks(state: &AppState, data: &crate::user_data::UserData) -> AppResult<()> {
+    let me = Me::of(state, data)?;
+    let ids = threads::blocked(&*data.conn()?)?;
+    talk::set_blocks(&me, ids).await.map_err(talk::failure)
+}
+
+pub async fn block(state: &AppState, data: &crate::user_data::UserData, peer: &str, blocked: bool) -> AppResult<()> {
+    let peer = valid_peer(peer)?;
+    let now = now_ms();
+    let known = threads::person(&*data.conn()?, &peer)?.is_some();
+    if !known {
+        let name = match Me::of(state, data) {
+            Ok(me) => talk::profile(&me, &peer).await.map(|p| p.name).unwrap_or_default(),
+            Err(_) => String::new(),
+        };
+        threads::remember(&*data.conn()?, &peer, &name, None, now)?;
+    }
+    threads::set_blocked(&*data.conn()?, &peer, blocked, now)?;
+    push_blocks(state, data).await
+}
+
+#[tauri::command]
+pub async fn collective_block(app: AppHandle, state: State<'_, AppState>, peer: String, blocked: bool) -> AppResult<()> {
+    let data = state.active_data()?;
+    block(&state, &data, &peer, blocked).await?;
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn collective_save_person(app: AppHandle, state: State<'_, AppState>, peer: String, saved: bool) -> AppResult<()> {
+    let data = state.active_data()?;
+    let peer = valid_peer(&peer)?;
+    blocking(move || threads::set_saved(&*data.conn()?, &peer, saved, now_ms())).await?;
+    changed(&app);
+    Ok(())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Activity {
+    pub limits: Limits,
+    pub working: usize,
+    pub concurrent: usize,
+    pub queued: Option<usize>,
+    pub tokens: i64,
+}
+
+#[tauri::command]
+pub async fn collective_activity(state: State<'_, AppState>) -> AppResult<Activity> {
+    let data = state.active_data()?;
+    let limits = incoming::limits(&data);
+    let tokens = threads::tokens_this_hour(&*data.conn()?, None, now_ms())?;
+    let queued = match Me::of(&state, &data) {
+        Ok(me) => talk::inbox(&me).await.ok().map(|l| l.len()),
+        Err(_) => None,
+    };
+    Ok(Activity { limits, working: incoming::busy(&data.profile_id), concurrent: incoming::CONCURRENT, queued, tokens })
+}
+
+#[tauri::command]
+pub async fn collective_set_limits(state: State<'_, AppState>, limits: Limits) -> AppResult<Limits> {
+    if !limits.is_sound() {
+        return Err(AppError::Validation(crate::t!("core.collective.talk.bad_limits")));
+    }
+    let data = state.active_data()?;
+    if let Ok(me) = Me::of(&state, &data) {
+        talk::set_limits(&me, &limits.queue()).await.map_err(talk::failure)?;
+    }
+    incoming::save_limits(&data, &limits)?;
+    Ok(limits)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentConversation {
+    pub thread: Thread,
+    pub person: Option<Person>,
+    pub messages: Vec<Tracked>,
+}
+
+#[tauri::command]
+pub async fn collective_agent_conversations(state: State<'_, AppState>, session_id: String) -> AppResult<Vec<AgentConversation>> {
+    let data = state.active_data()?;
+    blocking(move || {
+        let conn = data.conn()?;
+        threads::agent_threads(&conn, &session_id)?
+            .into_iter()
+            .map(|thread| {
+                let person = threads::person(&conn, &thread.peer)?;
+                let messages = threads::tracked_conversation(&conn, &thread.peer, &thread.conversation)?;
+                Ok(AgentConversation { thread, person, messages })
+            })
+            .collect()
+    })
+    .await
+}

@@ -18,6 +18,8 @@ pub struct Session {
     pub proactive: bool,
     pub connection: bool,
     pub unread: bool,
+    pub thread: Option<String>,
+    pub peer: Option<String>,
 }
 
 macro_rules! unread_sql {
@@ -34,7 +36,10 @@ const SESSION_COLUMNS: &str = concat!(
     COALESCE((SELECT CASE WHEN json_valid(m.content) THEN json_extract(m.content, '$.origin.kind') END FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.seq LIMIT 1) = 'proactive', 0),
     EXISTS (SELECT 1 FROM settings w WHERE w.key LIKE 'serve.work.%' AND w.value = s.id),
     ",
-    unread_sql!()
+    unread_sql!(),
+    ",
+    (SELECT t.kind FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in')),
+    (SELECT t.peer FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in'))"
 );
 
 fn map_session(r: &rusqlite::Row<'_>) -> rusqlite::Result<Session> {
@@ -51,6 +56,8 @@ fn map_session(r: &rusqlite::Row<'_>) -> rusqlite::Result<Session> {
         proactive: r.get(8)?,
         connection: r.get(9)?,
         unread: r.get(10)?,
+        thread: r.get(11)?,
+        peer: r.get(12)?,
     })
 }
 
@@ -121,18 +128,35 @@ fn folded(text: &str) -> String {
     text.chars().map(crate::agent::fold).collect()
 }
 
+#[cfg(test)]
 pub fn sessions_page(conn: &Connection, query: Option<&str>, offset: usize, limit: usize) -> AppResult<SessionPage> {
+    sessions_page_in(conn, None, query, offset, limit)
+}
+
+fn tab_clause(tab: Option<&str>) -> &'static str {
+    match tab {
+        Some("out") => "EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'h2a')",
+        Some("in") => "EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'in')",
+        Some(_) => "NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in'))",
+        None => "1 = 1",
+    }
+}
+
+pub fn sessions_page_in(conn: &Connection, tab: Option<&str>, query: Option<&str>, offset: usize, limit: usize) -> AppResult<SessionPage> {
     let limit = limit.max(1);
     let wanted = query.map(folded).map(|q| q.trim().to_string()).filter(|q| !q.is_empty());
+    let clause = tab_clause(tab);
     let (items, total) = match wanted {
         None => {
-            let total: i64 = conn.query_row("SELECT COUNT(*) FROM chat_sessions", [], |r| r.get(0))?;
-            let mut stmt = conn.prepare(&format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s ORDER BY s.updated_at DESC, s.id LIMIT ?1 OFFSET ?2"))?;
+            let total: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM chat_sessions s WHERE {clause}"), [], |r| r.get(0))?;
+            let mut stmt = conn.prepare(&format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s WHERE {clause} ORDER BY s.updated_at DESC, s.id LIMIT ?1 OFFSET ?2"))?;
             let rows = stmt.query_map(params![limit as i64, offset as i64], map_session)?.collect::<Result<Vec<_>, _>>()?;
             (rows, total as usize)
         }
         Some(q) => {
-            let found: Vec<Session> = list_sessions(conn)?
+            let mut stmt = conn.prepare(&format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s WHERE {clause} ORDER BY s.updated_at DESC"))?;
+            let all = stmt.query_map([], map_session)?.collect::<Result<Vec<_>, _>>()?;
+            let found: Vec<Session> = all
                 .into_iter()
                 .filter(|s| [Some(s.title.as_str()), s.preview.as_deref(), s.speaker.as_deref()].into_iter().flatten().any(|f| folded(f).contains(&q)))
                 .collect();
@@ -160,7 +184,7 @@ pub fn mark_read(conn: &Connection, session_id: &str, now: i64) -> AppResult<()>
 }
 
 pub fn unread_count(conn: &Connection) -> AppResult<i64> {
-    Ok(conn.query_row(concat!("SELECT COUNT(*) FROM chat_sessions s WHERE ", unread_sql!()), [], |r| r.get(0))?)
+    Ok(conn.query_row(concat!("SELECT COUNT(*) FROM chat_sessions s WHERE NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'in') AND ", unread_sql!()), [], |r| r.get(0))?)
 }
 
 pub fn list_sessions(conn: &Connection) -> AppResult<Vec<Session>> {
@@ -193,7 +217,7 @@ pub fn get_session(conn: &Connection, id: &str) -> AppResult<Option<Session>> {
 pub fn create_session(conn: &Connection, title: &str, now: i64) -> AppResult<Session> {
     let id = new_id();
     conn.execute("INSERT INTO chat_sessions (id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)", params![id, title, now])?;
-    Ok(Session { id, title: title.into(), created_at: now, updated_at: now, message_count: 0, preview: None, speaker: None, speaker_source: None, proactive: false, connection: false, unread: false })
+    Ok(Session { id, title: title.into(), created_at: now, updated_at: now, message_count: 0, preview: None, speaker: None, speaker_source: None, proactive: false, connection: false, unread: false, thread: None, peer: None })
 }
 
 pub fn rename_session(conn: &Connection, id: &str, title: &str, now: i64) -> AppResult<()> {

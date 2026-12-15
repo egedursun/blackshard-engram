@@ -24,6 +24,7 @@ fn held() -> &'static Mutex<HashMap<String, tokio_util::sync::CancellationToken>
 }
 
 pub fn stop(profile: &str) {
+    super::incoming::forget(profile);
     if let Some(token) = held().lock().ok().and_then(|mut h| h.remove(profile)) {
         token.cancel();
     }
@@ -106,6 +107,9 @@ async fn session(app: &tauri::AppHandle, state: &AppState, data: &std::sync::Arc
                     if let Ok(waiting) = serde_json::from_str::<collective_protocol::conversations::Waiting>(&text) {
                         if waiting.inbox > 0 {
                             super::incoming::kick(app, std::sync::Arc::clone(data));
+                        }
+                        if waiting.outbox > 0 {
+                            super::outgoing::kick(app, std::sync::Arc::clone(data));
                         }
                     }
                 }

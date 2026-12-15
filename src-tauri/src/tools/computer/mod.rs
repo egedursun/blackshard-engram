@@ -215,7 +215,7 @@ impl Ctx<'_> {
             Scope::Read => Some(rules::Kind::Read),
             Scope::Write => Some(rules::Kind::Write),
             Scope::App => Some(rules::Kind::App),
-            Scope::Screen => None,
+            Scope::Screen | Scope::Pay => None,
         };
         if let Some(kind) = kind {
             if rules::load(self.data).map(|r| rules::allows(&r, kind, detail)).unwrap_or(false) {

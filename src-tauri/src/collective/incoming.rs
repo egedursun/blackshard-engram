@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use collective_protocol::conversations::{Incoming, InboxLimits};
@@ -158,9 +158,7 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) {
             let Ok(conn) = data.conn() else { return };
             if threads::tokens_this_hour(&conn, None, now).unwrap_or(0) >= limits.total_tokens {
                 Some(true)
-            } else if threads::tokens_this_hour(&conn, Some(&incoming.from), now).unwrap_or(0) >= limits.engram_tokens {
-                Some(false)
-            } else if threads::thread(&conn, "in", &incoming.from, &incoming.conversation).ok().flatten().is_some_and(|t| state.chat.is_running(&t.session_id)) {
+            } else if threads::tokens_this_hour(&conn, Some(&incoming.from), now).unwrap_or(0) >= limits.engram_tokens || threads::thread(&conn, "in", &incoming.from, &incoming.conversation).ok().flatten().is_some_and(|t| state.chat.is_running(&t.session_id)) {
                 Some(false)
             } else {
                 None
@@ -310,6 +308,3 @@ async fn deliver(app: &AppHandle, data: &Arc<UserData>, tracked: &threads::Track
     }
 }
 
-pub fn blocked_set(data: &UserData) -> HashSet<String> {
-    data.conn().ok().and_then(|c| threads::blocked(&c).ok()).unwrap_or_default().into_iter().collect()
-}

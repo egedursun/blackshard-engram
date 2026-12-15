@@ -1170,7 +1170,16 @@
       "search": "Search people on Collective",
       "inspect": "Inspect Specters on Collective",
       "needs_sync": "Cloud Sync needed",
-      "balance_out": "Balance ran out"
+      "balance_out": "Balance ran out",
+      "contact": "Write to Specters on Collective",
+      "save": "Save a person",
+      "list": "List saved people",
+      "delete": "Remove a saved person",
+      "block": "Block a person",
+      "contact_needs_chat": "This tool only works inside a chat.",
+      "contact_incomplete": "Say who to write to, which Specters, what to write and the price you saw when inspecting.",
+      "contact_ask": "Write to {name}'s Specters: {price} credits per reply",
+      "contact_denied": "Your owner didn't allow this paid message; it wasn't sent."
     },
     "talk": {
       "unreachable": "This person can't be reached right now; the Specters you chose aren't open to you or they paused.",
@@ -1178,7 +1187,10 @@
       "queue_full": "This person's queue is full; try again a little later.",
       "too_large": "A message, attachments included, can be at most 250 MB.",
       "already_started": "The message is being worked on; it can't be cancelled anymore.",
-      "rate_limited": "Too many requests; wait a moment and try again."
+      "rate_limited": "Too many requests; wait a moment and try again.",
+      "self": "You can't write to yourself.",
+      "choose_specter": "Choose at least one Specter to send.",
+      "bad_limits": "Those limits don't work: a per-person value can't exceed the total."
     }
   },
   "tagging": {

@@ -253,9 +253,9 @@ pub async fn chat_list_sessions(state: State<'_, AppState>) -> AppResult<Vec<sto
 }
 
 #[tauri::command]
-pub async fn chat_sessions_page(state: State<'_, AppState>, query: Option<String>, offset: usize, limit: usize) -> AppResult<store::SessionPage> {
+pub async fn chat_sessions_page(state: State<'_, AppState>, query: Option<String>, offset: usize, limit: usize, tab: Option<String>) -> AppResult<store::SessionPage> {
     let tenant = state.active_data()?;
-    blocking(move || store::sessions_page(&*tenant.conn()?, query.as_deref(), offset, limit)).await
+    blocking(move || store::sessions_page_in(&*tenant.conn()?, Some(tab.as_deref().unwrap_or("own")), query.as_deref(), offset, limit)).await
 }
 
 #[tauri::command]
@@ -361,6 +361,7 @@ pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, ses
     state.chat.stop(&session_id);
     state.active_tools()?.end_session(&session_id);
     let tenant = state.active_data()?;
+    let _ = crate::collective::outgoing::forget_session(&state, &tenant, &session_id).await;
     blocking(move || remove_session(&tenant, &session_id)).await?;
     state.search.agent_changed();
     let _ = app.emit(crate::agent::CHANGED_EVENT, ());

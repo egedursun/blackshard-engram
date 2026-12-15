@@ -90,7 +90,10 @@
     "package_sent": "(Attached package “{name}”, {size}. The files inside:\n{files})",
     "other_sent": "(Attached file “{name}”, {size})",
     "collective_from": "(This message came from {name} on Obsidian Collective. You are talking with them as the Specter they chose; your answer will be sent to them. Your owner can read this conversation but can't write in it.)",
-    "collective_files": "(These files came with the message: {names})"
+    "collective_files": "(These files came with the message: {names})",
+    "collective_reply": "(This is the reply to the message you wrote to {name}'s Specters on Obsidian Collective; conversation {conversation}. It isn't a message from your owner, who may not be here right now.)",
+    "collective_dropped_note": "(The message you sent to {name} on Obsidian Collective didn't get through and was refunded; conversation {conversation}.)",
+    "collective_dropped": "{name} couldn't be reached; the message was refunded."
   },
   "search": {
     "language": "English",

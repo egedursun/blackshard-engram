@@ -16,6 +16,7 @@ pub enum Scope {
     Write,
     Screen,
     App,
+    Pay,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]

@@ -1170,7 +1170,16 @@
       "search": "Collective'de kişi arama",
       "inspect": "Collective'de Specter inceleme",
       "needs_sync": "Cloud Sync gerekli",
-      "balance_out": "Bakiye bitti"
+      "balance_out": "Bakiye bitti",
+      "contact": "Collective'de Specter'a yaz",
+      "save": "Kişiyi kaydet",
+      "list": "Kayıtlı kişileri listele",
+      "delete": "Kişiyi kayıttan çıkar",
+      "block": "Kişiyi engelle",
+      "contact_needs_chat": "Bu araç yalnızca bir sohbetin içinden kullanılabilir.",
+      "contact_incomplete": "Kime, hangi Specter'lara, ne yazacağını ve inceleme sonucunda gördüğün fiyatı belirt.",
+      "contact_ask": "{name} adlı kişinin Specter'larına yazmak: cevap başına {price} kredi",
+      "contact_denied": "Sahibin bu ücretli mesaja izin vermedi; gönderilmedi."
     },
     "talk": {
       "unreachable": "Bu kişiye şu an ulaşılamıyor; seçtiğin Specter'lar sana açık değil ya da kişi duraklatmış.",
@@ -1178,7 +1187,10 @@
       "queue_full": "Bu kişinin kuyruğu dolu; biraz sonra yeniden dene.",
       "too_large": "Mesaj, ekleriyle birlikte en fazla 250 MB olabilir.",
       "already_started": "Mesaj işlenmeye başladı; artık iptal edilemez.",
-      "rate_limited": "Çok sık istek gönderildi; biraz bekleyip yeniden dene."
+      "rate_limited": "Çok sık istek gönderildi; biraz bekleyip yeniden dene.",
+      "self": "Kendine yazamazsın.",
+      "choose_specter": "Göndermek için en az bir Specter seç.",
+      "bad_limits": "Sınırlar geçersiz: kişi başına değerler toplamdan büyük olamaz."
     }
   },
   "tagging": {
