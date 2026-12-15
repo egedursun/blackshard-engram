@@ -60,6 +60,7 @@ export const chat: Messages["chat"] = {
     listen: "Listen in their voice",
     usage: (input: string, output: string) => `${input} input · ${output} output tokens`,
     seconds: (s: string) => `${s}s`,
+    tokens: (n: string) => `${n} tokens`,
     scrollToBottom: "Jump to latest",
     providerNotConnected: (provider: string) => `${provider} isn't connected`,
     continueWith: (provider: string) => `Continue with ${provider}`,

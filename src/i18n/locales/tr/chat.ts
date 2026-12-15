@@ -58,6 +58,7 @@ export const chat = {
     listen: "Kendi sesiyle dinle",
     usage: (input: string, output: string) => `${input} girdi · ${output} çıktı token`,
     seconds: (s: string) => `${s} sn`,
+    tokens: (n: string) => `${n} token`,
     scrollToBottom: "En sona git",
     providerNotConnected: (provider: string) => `${provider} bağlı değil`,
     continueWith: (provider: string) => `${provider} ile devam et`,

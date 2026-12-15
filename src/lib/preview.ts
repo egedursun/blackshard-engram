@@ -458,7 +458,7 @@ let chatMessages: Record<string, ChatMessage[]> = {
         { type: "tool", id: "t6", name: "notion__search", input: { query: "babamın dükkânı" }, status: "error", result: "The tool failed: rate limited" },
         { type: "text", text: "Hatırlıyorum tabii. **12 Mart 2015**'ti; babamla akşam kasayı birlikte saydık, sonra kepengi beraber indirdik.\n\nO gün pek konuşmadık aslında. Babam kapıyı kilitledikten sonra bir süre camdan içeri baktı, sonra omzuma vurup \"hadi kızım\" dedi. O anı hâlâ çok net görüyorum." },
       ] },
-      status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 18400, outputTokens: 220, turns: 4, durationMs: 8200 }, audioFile: null, specter: null, createdAt: chatNow - 110_000, updatedAt: chatNow - 60_000,
+      status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 18400, outputTokens: 220, turns: 4, durationMs: 8200 }, audioFile: null, specter: new URLSearchParams(window.location.search).get("specter"), createdAt: chatNow - 110_000, updatedAt: chatNow - 60_000,
     },
   ],
   ["d".repeat(32)]: [

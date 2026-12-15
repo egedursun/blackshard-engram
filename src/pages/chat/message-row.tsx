@@ -266,13 +266,6 @@ export const AssistantMessage = memo(function AssistantMessage({
         <ProfileAvatar seed={profileId} initial={initial} className="size-6" />
         <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{name}</span>
         <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{clock(message.createdAt)}</span>
-        {specterName && (
-          <Tip content={t.chat.settings.specter.answeredBy(specterName)}>
-            <span className="flex min-w-0 shrink items-center gap-1 rounded-full bg-brand-violet/[0.1] px-2 py-px text-[10.5px] font-medium text-[color-mix(in_oklab,var(--brand-violet),white_40%)] ring-1 ring-inset ring-brand-violet/30">
-              <Ghost className="size-3 shrink-0" /> <span className="truncate">{specterName}</span>
-            </span>
-          </Tip>
-        )}
         {message.status === "stopped" && <span className="shrink-0 rounded-md bg-accent px-1.5 py-px text-[10.5px] text-muted-foreground">{P.stopped}</span>}
         {proactive && (
           <span className="flex shrink-0 items-center gap-1 rounded-full bg-brand-pink/10 px-2 py-px text-[10.5px] font-medium text-brand-pink ring-1 ring-inset ring-brand-pink/25">
@@ -351,9 +344,25 @@ export const AssistantMessage = memo(function AssistantMessage({
                 {speech === "play" ? <Pause className="size-3.5" /> : speaking ? <Loader2 className="size-3.5 animate-spin" /> : <Volume2 className="size-3.5" />}
               </IconButton>
             )}
-            {message.usage && (
-              <span className="ml-2 text-[11px] text-muted-foreground/80 tabular-nums" title={P.usage(formatInteger(message.usage.inputTokens), formatInteger(message.usage.outputTokens))}>
-                {P.seconds((message.usage.durationMs / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}
+            {(message.usage || specterName) && (
+              <span className="ml-2 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground/80 tabular-nums">
+                {message.usage && (
+                  <Tip content={P.usage(formatInteger(message.usage.inputTokens), formatInteger(message.usage.outputTokens))}>
+                    <span className="shrink-0 cursor-default">
+                      {P.seconds((message.usage.durationMs / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}
+                      <span className="mx-1.5 text-muted-foreground/40">·</span>
+                      {P.tokens(formatInteger(message.usage.inputTokens + message.usage.outputTokens))}
+                    </span>
+                  </Tip>
+                )}
+                {specterName && (
+                  <Tip content={t.chat.settings.specter.answeredBy(specterName)}>
+                    <span className="flex min-w-0 cursor-default items-center gap-1 rounded-md bg-brand-violet/[0.1] px-1.5 py-0.5 font-medium text-[color-mix(in_oklab,var(--brand-violet),white_40%)]">
+                      <Ghost className="size-3 shrink-0" />
+                      <span className="truncate">{specterName}</span>
+                    </span>
+                  </Tip>
+                )}
               </span>
             )}
           </div>
