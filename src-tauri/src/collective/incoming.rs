@@ -58,6 +58,7 @@ pub fn save_limits(data: &UserData, limits: &Limits) -> AppResult<()> {
 #[derive(Default)]
 struct Desk {
     running: HashMap<String, Incoming>,
+    asked: HashMap<String, (bool, bool)>,
     pulling: bool,
     again: bool,
     recovered: bool,
@@ -184,7 +185,10 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) {
                         let _ = talk::requeue(&me, &incoming.id).await;
                     }
                 }
-                with_desk(&data.profile_id, |d| d.running.remove(&incoming.id));
+                with_desk(&data.profile_id, |d| {
+                    d.asked.remove(&incoming.id);
+                    d.running.remove(&incoming.id)
+                });
             }
         });
     }
@@ -205,16 +209,6 @@ fn session_for(data: &UserData, incoming: &Incoming, now: i64) -> AppResult<Thre
     Ok(thread)
 }
 
-fn text_of(letter: &Letter) -> String {
-    let names: Vec<&str> = letter.head.files.iter().map(|f| f.name.as_str()).collect();
-    match (letter.head.text.trim().is_empty(), names.is_empty()) {
-        (false, true) => letter.head.text.clone(),
-        (false, false) => format!("{}\n\n{}", letter.head.text, crate::t!("ai.chat.collective_files", names = names.join(", "))),
-        (true, false) => crate::t!("ai.chat.collective_files", names = names.join(", ")),
-        (true, true) => String::new(),
-    }
-}
-
 async fn begin(app: &AppHandle, data: &Arc<UserData>, incoming: &Incoming) -> AppResult<()> {
     let state = app.state::<AppState>();
     let me = Me::of(&state, data)?;
@@ -222,7 +216,10 @@ async fn begin(app: &AppHandle, data: &Arc<UserData>, incoming: &Incoming) -> Ap
         Ok(letter) => letter,
         Err(_) => {
             let _ = talk::finish(&me, &incoming.id, false).await;
-            with_desk(&data.profile_id, |d| d.running.remove(&incoming.id));
+            with_desk(&data.profile_id, |d| {
+                    d.asked.remove(&incoming.id);
+                    d.running.remove(&incoming.id)
+                });
             return Ok(());
         }
     };
@@ -234,12 +231,14 @@ async fn begin(app: &AppHandle, data: &Arc<UserData>, incoming: &Incoming) -> Ap
         threads::set_state(&conn, &incoming.id, "processing", None, now)?;
     }
     emit(app);
-    let mut text = text_of(&letter);
-    if text.trim().is_empty() {
+    let files = super::cards::stage(data, &thread.session_id, &letter);
+    with_desk(&data.profile_id, |d| d.asked.insert(incoming.id.clone(), (letter.head.voice, letter.head.face)));
+    let mut text = letter.head.text.clone();
+    if text.trim().is_empty() && files.is_empty() {
         text = "…".into();
     }
     let origin = json!({ "kind": "collective", "from": incoming.from, "name": incoming.name, "message": incoming.id, "specters": incoming.specters, "price_micro": incoming.price_micro });
-    let sent = crate::commands::chat::send_as(app, &state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), None, Some(origin)).await?;
+    let sent = crate::commands::chat::send_as(app, &state, Arc::clone(data), thread.session_id.clone(), text, files, None, Some(origin)).await?;
     threads::set_chat_message(&*data.conn()?, &incoming.id, &sent.assistant.id, crate::commands::now_ms())?;
     Ok(())
 }
@@ -291,8 +290,22 @@ async fn deliver(app: &AppHandle, data: &Arc<UserData>, tracked: &threads::Track
         return;
     }
     let caller_key = with_desk(&data.profile_id, |d| d.running.get(&tracked.id).map(|i| i.from_key.clone()));
-    let letter = reply_letter(&message.content);
-    let silent = crate::chat::is_silent(&message.content) || letter.head.text.trim().is_empty();
+    let mut letter = reply_letter(&message.content);
+    let left_out = super::cards::pack(data, &message.session_id, &super::cards::made_in(&message.content), &mut letter).unwrap_or_default();
+    if !left_out.is_empty() {
+        letter.head.text = format!("{}\n\n{}", letter.head.text, crate::t!("ai.chat.collective_left_out", names = left_out.join(", "))).trim().to_string();
+    }
+    let silent = crate::chat::is_silent(&message.content) || (letter.head.text.trim().is_empty() && letter.files.is_empty());
+    let (voice, face) = with_desk(&data.profile_id, |d| d.asked.remove(&tracked.id)).unwrap_or((false, false));
+    if !silent && !letter.head.text.trim().is_empty() && (voice || face) {
+        let name = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
+        let (shared, id) = (Arc::clone(data), message.id.clone());
+        let app = app.clone();
+        let made = tauri::async_runtime::spawn_blocking(move || super::cards::clip(&app, &shared, &id, &name, voice, face)).await.ok().flatten();
+        if let Some(clip) = made {
+            let _ = super::cards::pack_clip(&mut letter, &clip);
+        }
+    }
     let sent = if silent {
         false
     } else {

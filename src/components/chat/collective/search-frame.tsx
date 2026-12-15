@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Loader2, MessageCircle, Radar, Search } from "lucide-react";
+import { ChevronDown, Radar, Search } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, type ChatToolBlock, type SearchPerson, type SearchView } from "@/lib/api";
@@ -11,7 +11,7 @@ import { ShardAvatar } from "@/components/icons";
 import { InlineError } from "@/components/ui/inline-error";
 import { Pagination } from "@/components/ui/pagination";
 import { useProfiles } from "@/pages/collective/use-specters";
-import { CopyId, Highlighted, PrestigeBadge, shortId, specterTitle, termsOf, useLive, useTypewriter } from "./shared";
+import { CopyId, TalkInPerson, Highlighted, PrestigeBadge, shortId, specterTitle, termsOf, useLive, useTypewriter } from "./shared";
 
 type Input = { criteria?: unknown; rank?: unknown; online?: unknown };
 
@@ -53,30 +53,6 @@ function QueryBar({ query, typing, running, count }: { query: string; typing: bo
       </p>
       <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{count ?? P.running}</span>
     </div>
-  );
-}
-
-export const OPEN_THREAD_EVENT = "blackshard:open-thread";
-
-function TalkInPerson({ peer }: { peer: string }) {
-  const T = t.chat.talk;
-  const opening = useAction();
-  return (
-    <button
-      type="button"
-      title={T.talkInPersonHint}
-      disabled={opening.busy}
-      onClick={() =>
-        void opening.run(async () => {
-          const session = await api.collectiveOpenThread(peer);
-          window.dispatchEvent(new CustomEvent(OPEN_THREAD_EVENT, { detail: session.id }));
-        })
-      }
-      className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-brand-lavender outline-none ring-1 ring-inset ring-brand-violet/30 transition-colors hover:bg-brand-violet/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-    >
-      {opening.busy ? <Loader2 className="size-3 animate-spin" /> : <MessageCircle className="size-3" />}
-      {T.talkInPerson}
-    </button>
   );
 }
 

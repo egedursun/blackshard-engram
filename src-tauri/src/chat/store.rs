@@ -188,6 +188,10 @@ pub fn unread_count(conn: &Connection) -> AppResult<i64> {
     Ok(conn.query_row(concat!("SELECT COUNT(*) FROM chat_sessions s WHERE NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'in') AND ", unread_sql!()), [], |r| r.get(0))?)
 }
 
+pub fn unread_outgoing(conn: &Connection) -> AppResult<i64> {
+    Ok(conn.query_row(concat!("SELECT COUNT(*) FROM chat_sessions s WHERE EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'h2a') AND ", unread_sql!()), [], |r| r.get(0))?)
+}
+
 pub fn list_sessions(conn: &Connection) -> AppResult<Vec<Session>> {
     let mut stmt = conn.prepare(&format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s ORDER BY s.updated_at DESC"))?;
     let rows = stmt.query_map([], map_session)?;

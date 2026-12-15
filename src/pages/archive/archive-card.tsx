@@ -25,7 +25,7 @@ export function kindName(item: ArchiveItem): string {
 }
 
 export function personName(item: ArchiveItem): string {
-  return item.speaker ?? t.archive.card.unknownPerson;
+  return item.speakerName ?? item.speaker ?? t.archive.card.unknownPerson;
 }
 
 export function chatName(item: ArchiveItem): string {

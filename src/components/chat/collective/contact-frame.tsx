@@ -1,29 +1,59 @@
-import { useEffect, useMemo, useState } from "react";
-import { MessagesSquare } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChevronRight, Loader2, MessagesSquare, Paperclip } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api, type AgentConversation, type ChatToolBlock } from "@/lib/api";
+import { api, type AgentConversation, type ChatAttachmentRef, type ChatMessage, type ChatToolBlock, type TalkMessage } from "@/lib/api";
 import { formatCredits } from "@/lib/format";
 import { initialOf } from "@/lib/people";
-import { cn } from "@/lib/utils";
 import { parseJson } from "@/components/chat/trace/tool-results";
 import { ShardAvatar } from "@/components/icons";
-import { DeliveryNote } from "@/pages/chat/talk/talk-parts";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { DeliveryNote, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
+import { clock } from "@/pages/chat/helpers";
 import { shortId, specterTitle } from "./shared";
 
 const PRESETS = new Set(["legacy", "bond", "expert", "probe"]);
 
-type Input = { to?: unknown; specters?: unknown; message?: unknown; price?: unknown };
+type Input = { to?: unknown; specters?: unknown; message?: unknown; files?: unknown };
 type Result = { message_id?: string; conversation?: string };
+type Entry = { key: string; side: "sent" | "reply" | "dropped"; text: string; at: number; tracked: TalkMessage | null; files: ChatAttachmentRef[]; fileNames: string[] };
+
+function entriesOf(messages: ChatMessage[], conversation: string, tracked: TalkMessage[]): Entry[] {
+  const out: Entry[] = [];
+  for (const m of messages) {
+    const origin = m.content.origin;
+    if (m.role === "user" && origin?.kind === "collective_reply" && origin.conversation === conversation) {
+      out.push({ key: m.id, side: "reply", text: typeof m.content.text === "string" ? m.content.text : "", at: m.createdAt, tracked: null, files: m.content.attachments ?? [], fileNames: [] });
+      continue;
+    }
+    if (m.role === "user" && origin?.kind === "collective_dropped" && origin.conversation === conversation) {
+      out.push({ key: m.id, side: "dropped", text: "", at: m.createdAt, tracked: null, files: [], fileNames: [] });
+      continue;
+    }
+    if (m.role !== "assistant") continue;
+    for (const b of m.content.blocks ?? []) {
+      if (b.type !== "tool" || b.name !== "engram_contact" || b.status === "error") continue;
+      const result = (parseJson(b.result) ?? {}) as Result;
+      if (result.conversation !== conversation) continue;
+      const input = (b.input ?? {}) as Input;
+      const names = Array.isArray(input.files) ? input.files.filter((f): f is string => typeof f === "string") : [];
+      out.push({ key: `${m.id}:${b.id}`, side: "sent", text: typeof input.message === "string" ? input.message : "", at: m.createdAt, tracked: tracked.find((x) => x.id === result.message_id) ?? null, files: [], fileNames: names });
+    }
+  }
+  return out;
+}
 
 export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessionId: string }) {
   const C = t.chat.talk.contact;
   const input = (block.input ?? {}) as Input;
   const to = typeof input.to === "string" ? input.to : "";
   const text = typeof input.message === "string" ? input.message : "";
+  const fileCount = Array.isArray(input.files) ? input.files.length : 0;
   const specters = Array.isArray(input.specters) ? input.specters.filter((s): s is string => typeof s === "string") : [];
   const result = useMemo(() => (parseJson(block.result) ?? {}) as Result, [block.result]);
   const [conversations, setConversations] = useState<AgentConversation[]>([]);
+  const [open, setOpen] = useState(false);
+  const [names, setNames] = useState<Map<string, string>>(new Map());
   useEffect(() => {
     let live = true;
     const load = () =>
@@ -38,7 +68,6 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
       void off.then((f) => f());
     };
   }, [sessionId]);
-  const [names, setNames] = useState<Map<string, string>>(new Map());
   const custom = specters.some((s) => !PRESETS.has(s));
   useEffect(() => {
     if (!custom || !to) return;
@@ -56,22 +85,109 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
   const person = conversation?.person ?? null;
   const name = person?.name || shortId(to);
   const spent = (conversation?.messages ?? []).reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
+  const specterText = specters.map((s) => names.get(s) ?? (PRESETS.has(s) ? specterTitle(s) : "…")).join(", ");
   if (block.status === "error") return null;
+  const avatar = (size: string) => (person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className={`${size} shrink-0 rounded-lg object-cover`} /> : <ShardAvatar seed={to || "?"} initial={initialOf(name)} className={`${size} rounded-lg text-[11.5px]`} />);
   return (
-    <section aria-label={C.title} className="max-w-2xl rounded-2xl bg-background/30 p-3 ring-1 ring-inset ring-border/60">
-      <div className="flex items-center gap-2.5">
-        {person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-8 shrink-0 rounded-lg object-cover" /> : <ShardAvatar seed={to || "?"} initial={initialOf(name)} className="size-8 rounded-lg text-[11.5px]" />}
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="flex items-center gap-1.5 truncate text-[13px] font-semibold text-foreground">
-            <MessagesSquare className="size-3.5 shrink-0 text-brand-lavender" />
-            {C.with(name)}
-          </p>
-          <p className="truncate text-[11px] text-muted-foreground">{specters.map((s) => names.get(s) ?? (PRESETS.has(s) ? specterTitle(s) : "…")).join(", ")}</p>
+    <>
+      <section aria-label={C.title} className="max-w-2xl overflow-hidden rounded-2xl bg-background/30 ring-1 ring-inset ring-border/60">
+        <button type="button" onClick={() => setOpen(true)} disabled={!result.conversation} className="block w-full cursor-pointer p-3 text-left outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-default">
+          <span className="flex items-center gap-2.5">
+            {avatar("size-8")}
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="flex items-center gap-1.5 truncate text-[13px] font-semibold text-foreground">
+                <MessagesSquare className="size-3.5 shrink-0 text-brand-lavender" />
+                {C.with(name)}
+              </span>
+              <span className="block truncate text-[11px] text-muted-foreground">{[specterText, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</span>
+            </span>
+            {result.conversation && (
+              <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-brand-lavender">
+                {C.open}
+                <ChevronRight className="size-3.5" />
+              </span>
+            )}
+          </span>
+          {text && <span className="mt-2 line-clamp-2 block rounded-xl bg-brand-violet/[0.08] px-3 py-2 text-[13px] leading-[1.55] whitespace-pre-wrap text-foreground/90 ring-1 ring-inset ring-brand-violet/20 [overflow-wrap:anywhere]">{text}</span>}
+          {fileCount > 0 && (
+            <span className="mt-1.5 flex items-center gap-1 text-[11.5px] text-muted-foreground">
+              <Paperclip className="size-3" /> {C.files(fileCount)}
+            </span>
+          )}
+        </button>
+        <div className="border-t border-border/50 px-3 py-1.5">{tracked ? <DeliveryNote message={tracked} onCancel={(id) => void api.collectiveCancel(id)} /> : block.status === "running" ? <p className="text-right text-[11px] text-muted-foreground">{t.chat.talk.status.sending}</p> : null}</div>
+      </section>
+      {result.conversation && <ContactDialog open={open} onClose={() => setOpen(false)} sessionId={sessionId} conversation={result.conversation} name={name} specters={specterText} spent={spent} tracked={conversation?.messages ?? []} avatar={avatar("size-8")} />}
+    </>
+  );
+}
+
+function ContactDialog({ open, onClose, sessionId, conversation, name, specters, spent, tracked, avatar }: { open: boolean; onClose: () => void; sessionId: string; conversation: string; name: string; specters: string; spent: number; tracked: TalkMessage[]; avatar: ReactNode }) {
+  const C = t.chat.talk.contact;
+  const [messages, setMessages] = useState<ChatMessage[] | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    const load = () =>
+      api.chatMessages(sessionId).then(
+        (list) => live && setMessages(list),
+        () => live && setMessages([]),
+      );
+    void load();
+    const off = api.onCollectiveThreads(() => void load());
+    return () => {
+      live = false;
+      void off.then((f) => f());
+    };
+  }, [open, sessionId]);
+  const entries = useMemo(() => (messages ? entriesOf(messages, conversation, tracked) : []), [messages, conversation, tracked]);
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-[720px]">
+        <div className="flex h-[min(640px,calc(100vh-6rem))] flex-col">
+          <div className="flex shrink-0 items-center gap-3 border-b border-border/70 px-6 py-4 pr-14">
+            {avatar}
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="truncate">{C.with(name)}</DialogTitle>
+              <DialogDescription className="mt-0.5 truncate text-[12px]">{[specters, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</DialogDescription>
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
+            {messages === null ? (
+              <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" aria-label={t.common.loading} />
+            ) : (
+              entries.map((e) =>
+                e.side === "sent" ? (
+                  <div key={e.key} className="ml-auto max-w-[85%] space-y-1">
+                    <p className="text-right text-[11px] text-muted-foreground">
+                      {C.agent} · {clock(e.at)}
+                    </p>
+                    <div className="rounded-2xl rounded-br-md bg-brand-violet/[0.12] px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">{e.text}</div>
+                    {e.fileNames.length > 0 && (
+                      <p className="flex items-center justify-end gap-1 text-[11.5px] text-muted-foreground">
+                        <Paperclip className="size-3" /> {C.files(e.fileNames.length)}
+                      </p>
+                    )}
+                    {e.tracked && <DeliveryNote message={e.tracked} onCancel={(id) => void api.collectiveCancel(id)} />}
+                  </div>
+                ) : e.side === "reply" ? (
+                  <div key={e.key} className="max-w-[85%] space-y-1">
+                    <p className="text-[11px] text-muted-foreground">
+                      {name} · {clock(e.at)}
+                    </p>
+                    {e.files.length > 0 && <ReceivedFiles items={e.files} />}
+                    {e.text && e.text !== "…" && <div className="rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{e.text}</div>}
+                  </div>
+                ) : (
+                  <p key={e.key} className="text-center text-[11.5px] text-warning">
+                    {t.chat.talk.originDropped(name)}
+                  </p>
+                ),
+              )
+            )}
+          </div>
         </div>
-        {spent > 0 && <span className="shrink-0 text-[11.5px] text-muted-foreground tabular-nums">{C.spent(t.collective.credits(formatCredits(spent)))}</span>}
-      </div>
-      {text && <p className={cn("mt-2 line-clamp-4 rounded-xl bg-brand-violet/[0.08] px-3 py-2 text-[13px] leading-[1.55] whitespace-pre-wrap text-foreground/90 ring-1 ring-inset ring-brand-violet/20 [overflow-wrap:anywhere]")}>{text}</p>}
-      <div className="mt-1.5">{tracked ? <DeliveryNote message={tracked} onCancel={(id) => void api.collectiveCancel(id)} /> : block.status === "running" ? <p className="text-right text-[11px] text-muted-foreground">{t.chat.talk.status.sending}</p> : null}</div>
-    </section>
+      </DialogContent>
+    </Dialog>
   );
 }

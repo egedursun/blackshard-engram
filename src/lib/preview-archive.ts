@@ -16,6 +16,7 @@ function sent(id: string, partial: Partial<ArchiveItem> & Pick<ArchiveItem, "kin
     durationMs: null,
     heard: null,
     speaker: "Deniz",
+    speakerName: null,
     source: "chat",
     sessionId: "c".repeat(32),
     sessionTitle: "Kapadokya planı",
@@ -101,6 +102,7 @@ const TEXTS: Record<string, string> = {
 function made(a: Artifact, content: string): ArchiveItem {
   return {
     id: a.id,
+    speakerName: null,
     side: "made",
     category: a.kind === "document" || a.kind === "slides" || a.kind === "sheet" ? "documents" : a.kind === "svg" ? "images" : "code",
     kind: a.kind,

@@ -1,42 +1,72 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowUp, Ban, CircleCheck, CircleSlash, Clock3, Loader2, Plus, Star, Tag, UserX, X } from "lucide-react";
+import { Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, File, FileText, Film, FolderOpen, Loader2, Package, Star, Tag, UserX, X } from "lucide-react";
 
-import { t } from "@/i18n";
-import { api, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
+import { locale, t } from "@/i18n";
+import { api, fileUrl, type ChatAttachmentRef, type ChatMessage, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
 import { formatCredits, formatDecimal, formatInteger } from "@/lib/format";
 import { initialOf } from "@/lib/people";
 import { cn } from "@/lib/utils";
 import { ShardAvatar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Segmented } from "@/components/ui/segmented";
+import { Tip } from "@/components/ui/tip";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { specterTitle } from "@/components/chat/collective/shared";
+import { CopyId, specterTitle } from "@/components/chat/collective/shared";
+import { SpecterPanel } from "@/components/chat/collective/inspect-frame";
+import { ProfileAvatar } from "@/components/profile-avatar";
 
 export function priceText(micro: number): string {
   return micro <= 0 ? t.chat.talk.free : t.collective.credits(formatCredits(micro));
 }
 
-export function ChatTabs({ value, onChange }: { value: ChatTab; onChange: (tab: ChatTab) => void }) {
+const TABS: { value: ChatTab; icon: typeof MessagesSquare }[] = [
+  { value: "own", icon: MessagesSquare },
+  { value: "out", icon: ArrowUpRight },
+  { value: "in", icon: ArrowDownLeft },
+];
+
+export function ChatTabs({ value, onChange, waiting = 0 }: { value: ChatTab; onChange: (tab: ChatTab) => void; waiting?: number }) {
   const T = t.chat.talk;
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const index = (TABS.findIndex((tab) => tab.value === value) + step + TABS.length) % TABS.length;
+    onChange(TABS[index].value);
+    e.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")[index]?.focus();
+  };
   return (
-    <Segmented<ChatTab>
-      label={T.tabsLabel}
-      value={value}
-      onChange={onChange}
-      className="flex w-full [&>button]:flex-1 [&>button]:justify-center"
-      options={[
-        { value: "own", label: T.tabs.own },
-        { value: "out", label: T.tabs.out },
-        { value: "in", label: T.tabs.in },
-      ]}
-    />
+    <div role="tablist" aria-label={T.tabsLabel} onKeyDown={keys} className="grid grid-cols-3 gap-0.5 rounded-lg bg-input p-0.5 ring-1 ring-inset ring-border">
+      {TABS.map(({ value: tab, icon: Icon }) => {
+        const on = tab === value;
+        return (
+          <Tip key={tab} content={T.tabHints[tab]}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={on}
+              tabIndex={on ? 0 : -1}
+              onClick={() => onChange(tab)}
+              className={cn(
+                "flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                on ? "bg-background text-foreground shadow-sm ring-1 ring-inset ring-border/80" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className={cn("size-3.5", on && (tab === "out" ? "text-brand-cyan" : tab === "in" ? "text-brand-pink" : "text-brand-lavender"))} />
+              {T.tabs[tab]}
+              {tab === "out" && waiting > 0 && !on && <span role="img" aria-label={T.unreadOut(waiting)} className="size-1.5 rounded-full bg-brand-pink shadow-[0_0_6px_color-mix(in_oklab,var(--color-brand-pink)_70%,transparent)]" />}
+            </button>
+          </Tip>
+        );
+      })}
+    </div>
   );
 }
 
-export function NewThread({ known, onOpen }: { known: Set<string>; onOpen: (peer: string) => Promise<void> }) {
+export function NewThread({ known, onOpen, onClose }: { known: Set<string>; onOpen: (peer: string) => Promise<void>; onClose: () => void }) {
   const T = t.chat.talk;
-  const [open, setOpen] = useState(false);
+  const open = true;
+  const setOpen = (value: boolean) => !value && onClose();
   const [id, setId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,13 +96,6 @@ export function NewThread({ known, onOpen }: { known: Set<string>; onOpen: (peer
     e.preventDefault();
     void go(id.trim().toLowerCase());
   };
-  if (!open) {
-    return (
-      <Button type="button" variant="outline" onClick={() => setOpen(true)} className="h-9 w-full justify-center gap-1.5 text-[12.5px]">
-        <Plus className="size-3.5" /> {T.newThread}
-      </Button>
-    );
-  }
   return (
     <form onSubmit={submit} className="space-y-1.5 rounded-xl bg-background/40 p-2.5 ring-1 ring-inset ring-border/60">
       <div className="flex items-center justify-between">
@@ -243,50 +266,95 @@ export function DeliveryNote({ message, onCancel }: { message: TalkMessage; onCa
   );
 }
 
-export function ThreadComposer({ name, price, ready, onSend }: { name: string; price: number; ready: boolean; onSend: (text: string) => Promise<void> }) {
-  const T = t.chat.talk;
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const send = async () => {
-    const clean = text.trim();
-    if (!clean || busy) return;
-    if (!ready) {
-      setError(T.pickFirst);
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await onSend(clean);
-      setText("");
-    } catch (err) {
-      setError(String((err as { message?: string })?.message ?? err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      void send();
-    }
-  };
+export function ReceivedFiles({ items, autoPlay = false }: { items: ChatAttachmentRef[]; autoPlay?: boolean }) {
+  const reveal = (id: string) => void api.archiveReveal(id).catch(() => undefined);
+  const media = items.filter((a) => a.kind === "image" || a.kind === "audio" || a.kind === "video");
+  const other = items.filter((a) => !media.includes(a));
   return (
-    <div className="space-y-1.5">
-      {error && (
-        <p role="alert" className="px-1 text-[12px] text-destructive">
-          {error}
-        </p>
+    <div className="space-y-2">
+      {media.map((a) =>
+        a.kind === "image" ? (
+          <button key={a.id} type="button" onClick={() => reveal(a.id)} title={t.chat.talk.reveal} className="block cursor-pointer overflow-hidden rounded-xl ring-1 ring-inset ring-border/70 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <img src={fileUrl(a.path)} alt={a.name} loading="lazy" className="max-h-80 max-w-full object-contain" />
+          </button>
+        ) : (
+          <figure key={a.id} className="max-w-md space-y-1.5 rounded-xl bg-background/40 p-2.5 ring-1 ring-inset ring-border/60">
+            <figcaption className="flex items-center gap-2 px-1 text-[12.5px] text-foreground/85">
+              {a.kind === "video" ? <Film className="size-4 shrink-0 text-brand-lavender" /> : <AudioLines className="size-4 shrink-0 text-brand-lavender" />}
+              <span className="min-w-0 flex-1 truncate">{a.name}</span>
+              <button type="button" onClick={() => reveal(a.id)} aria-label={t.chat.talk.reveal} title={t.chat.talk.reveal} className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                <FolderOpen className="size-3.5" />
+              </button>
+            </figcaption>
+            {a.kind === "video" ? <video src={fileUrl(a.path)} controls autoPlay={autoPlay && a === media[0]} preload="metadata" className="w-full rounded-lg" /> : <audio src={fileUrl(a.path)} controls autoPlay={autoPlay && a === media[0]} preload="metadata" className="w-full" />}
+          </figure>
+        ),
       )}
-      <div className="flex items-end gap-2 rounded-2xl bg-background/60 p-2 ring-1 ring-inset ring-border/70 focus-within:ring-brand-violet/50">
-        <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={keys} rows={1} placeholder={T.placeholder(name)} aria-label={T.placeholder(name)} className="max-h-40 min-h-9 flex-1 resize-none bg-transparent px-2 py-2 text-[14px] text-foreground outline-none placeholder:text-muted-foreground [field-sizing:content]" />
-        <Button type="button" onClick={() => void send()} disabled={busy || !text.trim()} className="h-9 shrink-0 gap-1.5 rounded-xl px-3 text-[12.5px]">
-          {busy ? <Loader2 className="animate-spin" /> : <ArrowUp />}
-          {ready ? T.sendPrice(priceText(price)) : T.send}
-        </Button>
-      </div>
+      {other.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {other.map((a) => (
+            <button key={a.id} type="button" onClick={() => reveal(a.id)} title={t.chat.talk.reveal} className="flex max-w-[260px] cursor-pointer items-center gap-2 rounded-xl bg-background/60 px-2.5 py-2 text-[12.5px] text-foreground/85 ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring">
+              {a.kind === "package" ? <Package className="size-4 shrink-0 text-brand-lavender" /> : a.kind === "file" ? <File className="size-4 shrink-0 text-brand-lavender" /> : <FileText className="size-4 shrink-0 text-brand-lavender" />}
+              <span className="truncate">{a.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
+  );
+}
+
+function Switch({ on, label, hint, icon: Icon, onToggle }: { on: boolean; label: string; hint: string; icon: typeof AudioLines; onToggle: () => void }) {
+  return (
+    <Tip content={<><span className="block font-medium">{label}</span><span className="mt-0.5 block max-w-64 text-muted-foreground">{hint}</span></>}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-pressed={on}
+        aria-label={label}
+        className={cn(
+          "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+          on ? "bg-brand-violet/[0.14] text-brand-lavender ring-brand-violet/40 hover:bg-brand-violet/[0.22]" : "text-muted-foreground ring-border/80 hover:bg-accent/60 hover:text-foreground",
+        )}
+      >
+        <Icon className="size-4" />
+      </button>
+    </Tip>
+  );
+}
+
+export function ClipSwitches({ name, voice, face, onChange }: { name: string; voice: boolean; face: boolean; onChange: (patch: { autoSpeak?: boolean; talkingFace?: boolean }) => void }) {
+  const C = t.chat.talk.clips;
+  return (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <Switch on={voice} label={C.voice} hint={C.voiceHint(voice, name)} icon={voice ? Volume2 : VolumeOff} onToggle={() => onChange({ autoSpeak: !voice })} />
+      <Switch on={face} label={C.face} hint={C.faceHint(face, name)} icon={ScanFace} onToggle={() => onChange({ talkingFace: !face })} />
+    </div>
+  );
+}
+
+export function PeerMessage({ message, peer, name, person, specters }: { message: ChatMessage; peer: string; name: string; person?: TalkPerson; specters: string[] }) {
+  const shown = person?.name || name || peer.slice(0, 12);
+  const text = typeof message.content.text === "string" ? message.content.text.trim() : "";
+  const files = message.content.attachments ?? [];
+  return (
+    <li className="group flex gap-3">
+      {person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="mt-0.5 size-7 shrink-0 rounded-full object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={peer} initial={initialOf(shown)} className="mt-0.5 size-7 rounded-full text-[11px]" />}
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[13px] font-semibold text-foreground/90">{shown}</span>
+          {specters.map((s) => (
+            <span key={s} className="flex shrink-0 items-center gap-1 rounded-md bg-brand-violet/10 px-1.5 py-px text-[10.5px] font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/20">
+              <Ghost className="size-3" />
+              {s}
+            </span>
+          ))}
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{new Date(message.createdAt).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</span>
+        </div>
+        {files.length > 0 && <ReceivedFiles items={files} />}
+        {text && text !== "…" && <div className="w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14.5px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{text}</div>}
+      </div>
+    </li>
   );
 }
 
@@ -294,25 +362,58 @@ export function ReadOnlyNote() {
   return <p className="rounded-xl bg-muted/30 px-4 py-3 text-center text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/50">{t.chat.talk.readOnly}</p>;
 }
 
-export function ThreadEmpty({ kind, person, peer, specters }: { kind: "h2a" | "in"; person: TalkPerson | null; peer: string; specters: InspectedSpecter[] | null }) {
+export function ThreadEmpty({ kind, person, peer, specters, me }: { kind: "h2a" | "in"; person: TalkPerson | null; peer: string; specters: InspectedSpecter[] | null; me: { name: string; seed: string } }) {
   const T = t.chat.talk.empty;
   const name = person?.name || peer;
   const unreachable = kind === "h2a" && specters !== null && specters.length === 0;
+  const online = (specters ?? []).some((s) => s.online);
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center py-16 text-center">
-      {person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-20 rounded-2xl object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={peer} initial={initialOf(name)} className="size-20 rounded-2xl text-[24px]" />}
-      <h2 className="mt-4 text-[19px] font-semibold tracking-tight text-foreground">{name}</h2>
-      <p className="mt-1 font-mono text-[11.5px] text-muted-foreground">{peer}</p>
-      <p className="mt-4 text-[13.5px] leading-6 text-muted-foreground">{unreachable ? T.unreachable(name) : kind === "h2a" ? T.out(name) : T.in(name)}</p>
-      {kind === "h2a" && !unreachable && (
-        <ol className="mt-5 w-full space-y-2 text-left">
-          {[T.step1, T.step2, T.step3].map((step, i) => (
-            <li key={i} className="flex gap-3 rounded-xl bg-background/40 px-3.5 py-2.5 text-[12.5px] leading-5 text-foreground/85 ring-1 ring-inset ring-border/60">
-              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-violet/15 text-[11px] font-semibold text-brand-lavender">{i + 1}</span>
-              <span>{step}</span>
-            </li>
-          ))}
-        </ol>
+    <div className="mx-auto w-full max-w-2xl space-y-4 py-6">
+      <div className="flex items-center gap-3.5">
+        <span className="relative shrink-0">
+          {person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-14 rounded-2xl object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={peer} initial={initialOf(name)} className="size-14 rounded-2xl text-[19px]" />}
+          {kind === "h2a" && specters !== null && <span role="img" aria-label={online ? t.chat.collective.inspect.online : t.chat.collective.inspect.offline} title={online ? t.chat.collective.inspect.online : t.chat.collective.inspect.offline} className={cn("absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-background", online ? "bg-success" : "bg-destructive")} />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[18px] font-semibold tracking-tight text-foreground">{name}</h2>
+          <p className="text-[11.5px] text-muted-foreground">
+            <CopyId id={peer} />
+          </p>
+        </div>
+      </div>
+      {unreachable ? (
+        <p className="rounded-xl bg-background/40 px-4 py-3 text-[13px] leading-6 text-muted-foreground ring-1 ring-inset ring-border/60">{T.unreachable(name)}</p>
+      ) : kind === "in" ? (
+        <p className="text-[13px] leading-6 text-muted-foreground">{T.in(name)}</p>
+      ) : (
+        <>
+          {specters === null ? (
+            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.common.loading} />
+          ) : (
+            <section className="space-y-2" aria-label={T.specters}>
+              <h3 className="text-[12px] font-medium text-muted-foreground">{T.specters}</h3>
+              {specters.map((s) => (
+                <SpecterPanel key={s.id} seed={peer} specter={{ ...s, price_per_reply_credits: s.price_micro / 1_000_000, prestige: s.prestige ?? "new" }} />
+              ))}
+            </section>
+          )}
+          <dl className="grid gap-2 sm:grid-cols-2">
+            <div className="flex items-center gap-2.5 rounded-xl bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/60">
+              <ProfileAvatar seed={me.seed} initial={initialOf(me.name)} className="size-7 shrink-0 rounded-full" />
+              <div className="min-w-0 leading-tight">
+                <dt className="text-[11px] text-muted-foreground">{T.seenAs(name)}</dt>
+                <dd className="truncate text-[12.5px] font-medium text-foreground">{me.name}</dd>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 rounded-xl bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/60">
+              <Wallet className="size-4 shrink-0 text-brand-lavender" />
+              <div className="min-w-0 leading-tight">
+                <dt className="text-[11px] text-muted-foreground">{T.moneyTitle}</dt>
+                <dd className="text-[12px] text-foreground/85">{T.money}</dd>
+              </div>
+            </div>
+          </dl>
+        </>
       )}
     </div>
   );

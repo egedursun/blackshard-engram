@@ -105,7 +105,7 @@ export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOp
     <div className="flex h-full flex-col">
       <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-12")}>
         <PageHeader title={A.title} description={A.description} />
-        <ArchiveToolbar view={view} sideCounts={sideCounts} counts={chips} speakers={page?.speakers ?? []} sources={page?.sources ?? []} onChange={patch} />
+        <ArchiveToolbar view={view} sideCounts={sideCounts} counts={chips} speakers={page?.speakers ?? []} names={page?.names ?? {}} sources={page?.sources ?? []} onChange={patch} />
         <InlineError message={openError} className="mb-2" />
         {unmoved && view.side === "sent" && (
           <p role="status" className="mb-2 flex items-start gap-2 rounded-lg bg-warning/[0.07] px-3 py-2 text-[12.5px] leading-5 text-warning ring-1 ring-inset ring-warning/25">

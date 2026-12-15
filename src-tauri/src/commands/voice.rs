@@ -123,7 +123,7 @@ fn duration_ms(samples: usize, rate: u32) -> i64 {
     (samples as i64 * 1000) / rate.max(1) as i64
 }
 
-pub(super) fn synthesize(app: &AppHandle, inner: &Inner, tenant: &UserData, text: &str, output: &Path, no_clone: impl FnOnce() -> String, mut on_part: impl FnMut(&tts_engine::Segment)) -> AppResult<i64> {
+pub(super) fn synthesize<R: tauri::Runtime>(app: &AppHandle<R>, inner: &Inner, tenant: &UserData, text: &str, output: &Path, no_clone: impl FnOnce() -> String, mut on_part: impl FnMut(&tts_engine::Segment)) -> AppResult<i64> {
     if !voice::ready(app, &inner.models_dir) {
         return Err(AppError::Model(crate::t!("core.commands.voice.download_model_first")));
     }

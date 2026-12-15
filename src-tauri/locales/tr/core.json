@@ -1179,7 +1179,9 @@
       "contact_needs_chat": "Bu araç yalnızca bir sohbetin içinden kullanılabilir.",
       "contact_incomplete": "Kime, hangi Specter'lara, ne yazacağını ve inceleme sonucunda gördüğün fiyatı belirt.",
       "contact_ask": "{name} adlı kişinin Specter'larına yazmak: cevap başına {price} kredi",
-      "contact_denied": "Sahibin bu ücretli mesaja izin vermedi; gönderilmedi."
+      "contact_denied": "Sahibin bu ücretli mesaja izin vermedi; gönderilmedi.",
+      "contact_too_large": "Bu dosyalar mesaja sığmadı: {names}. Mesaj ekleriyle en fazla 250 MB olabilir; büyük şeyleri bağlantı olarak gönder.",
+      "contact_missing_files": "files içindeki kimliklerin bazıları bu sohbette bulunamadı; engram_contact'ı yalnızca bu sohbetteki dosya, çizim, şarkı ve artifact kimlikleriyle çağır."
     },
     "talk": {
       "unreachable": "Bu kişiye şu an ulaşılamıyor; seçtiğin Specter'lar sana açık değil ya da kişi duraklatmış.",

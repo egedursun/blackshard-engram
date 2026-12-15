@@ -8,6 +8,7 @@ export type ArchiveSentKind = "document" | "image" | "audio" | "video" | "packag
 export type ArchiveMadeKind = "document" | "code" | "html" | "svg" | "slides" | "sheet" | "drawing" | "song" | "folder";
 
 export interface ArchiveItem {
+  speakerName: string | null;
   id: string;
   side: ArchiveSide;
   category: Exclude<ArchiveCategory, "all">;
@@ -76,6 +77,7 @@ export interface ArchivePage {
   offset: number;
   counts: { sent: Record<string, number>; made: Record<string, number>; shown: Record<string, number> };
   speakers: string[];
+  names: Record<string, string>;
   sources: string[];
   listening: number;
 }

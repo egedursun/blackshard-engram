@@ -1179,7 +1179,9 @@
       "contact_needs_chat": "This tool only works inside a chat.",
       "contact_incomplete": "Say who to write to, which Specters, what to write and the price you saw when inspecting.",
       "contact_ask": "Write to {name}'s Specters: {price} credits per reply",
-      "contact_denied": "Your owner didn't allow this paid message; it wasn't sent."
+      "contact_denied": "Your owner didn't allow this paid message; it wasn't sent.",
+      "contact_too_large": "These files don't fit in the message: {names}. A message with its files can be at most 250 MB; send larger things as links.",
+      "contact_missing_files": "Some ids in files weren't found in this chat; call engram_contact only with ids of files, drawings, songs and artifacts from this chat."
     },
     "talk": {
       "unreachable": "This person can't be reached right now; the Specters you chose aren't open to you or they paused.",

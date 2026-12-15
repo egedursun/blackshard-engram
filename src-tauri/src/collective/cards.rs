@@ -1,0 +1,176 @@
+use std::path::{Path, PathBuf};
+
+use collective_protocol::conversations::MAX_MESSAGE_BYTES;
+use serde_json::Value;
+
+use super::letters::{FileHead, Letter};
+use crate::agent::{artifacts, drawings, songs};
+use crate::error::AppResult;
+use crate::user_data::UserData;
+
+pub const MAX_FILES: usize = 10;
+const ROOM: u64 = MAX_MESSAGE_BYTES - 1024 * 1024;
+const FILE_OVERHEAD: u64 = 512;
+const ARTIFACT_WRITES: [&str; 3] = ["artifact_create", "artifact_str_replace", "artifact_insert"];
+
+struct Source {
+    name: String,
+    mime: String,
+    kind: Option<&'static str>,
+    path: PathBuf,
+}
+
+fn titled(title: &str, path: &Path, fallback: &str) -> String {
+    let clean: String = title.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { ' ' }).collect();
+    let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+    let base: String = if clean.is_empty() { fallback.to_string() } else { clean.chars().take(80).collect() };
+    match path.extension().and_then(|e| e.to_str()) {
+        Some(ext) => format!("{base}.{ext}"),
+        None => base,
+    }
+}
+
+fn source(data: &UserData, session: &str, id: &str) -> AppResult<Option<Source>> {
+    {
+        let conn = data.conn()?;
+        if let Some(drawing) = drawings::get_any(&conn, id)? {
+            let path = drawings::file_path(data, &drawing);
+            let name = titled(&drawing.title, &path, "drawing");
+            return Ok(Some(Source { mime: crate::chat::files::mime_of(&name).into(), name, kind: Some("drawing"), path }));
+        }
+        if let Some(song) = songs::get_any(&conn, id)? {
+            let path = songs::file_path(data, &song);
+            let name = titled(&song.title, &path, "song");
+            return Ok(Some(Source { mime: crate::chat::files::mime_of(&name).into(), name, kind: Some("song"), path }));
+        }
+        if let Some(artifact) = artifacts::get_any(&conn, id)? {
+            artifacts::mirror(data, &conn, id)?;
+            let path = artifacts::file_of(data, &artifact);
+            let name = format!("{}.{}", artifacts::base_name(&artifact), artifacts::extension(&artifact));
+            return Ok(Some(Source { mime: crate::chat::files::mime_of(&name).into(), name, kind: Some("artifact"), path }));
+        }
+    }
+    Ok(crate::chat::source_of(data, session, id).ok().map(|(name, mime, path)| Source { name, mime, kind: None, path }))
+}
+
+fn results(block: &Value) -> Vec<Value> {
+    let Some(text) = block.get("result").and_then(Value::as_str) else { return Vec::new() };
+    if let Ok(whole) = serde_json::from_str::<Value>(text) {
+        return vec![whole];
+    }
+    text.lines().filter_map(|line| serde_json::from_str::<Value>(line.trim()).ok()).collect()
+}
+
+pub fn made_in(content: &Value) -> Vec<String> {
+    let mut ids: Vec<String> = Vec::new();
+    for block in content.get("blocks").and_then(Value::as_array).into_iter().flatten() {
+        if block.get("type").and_then(Value::as_str) != Some("tool") || block.get("status").and_then(Value::as_str) != Some("done") {
+            continue;
+        }
+        let name = block.get("name").and_then(Value::as_str).unwrap_or("");
+        for result in results(block) {
+            let id = match name {
+                "draw" => result.get("drawing_id").and_then(Value::as_str),
+                "compose" => result.get("song_id").and_then(Value::as_str),
+                n if ARTIFACT_WRITES.iter().any(|w| n.ends_with(w)) => result.get("artifact").and_then(|a| a.get("id")).and_then(Value::as_str),
+                _ => None,
+            };
+            if let Some(id) = id.filter(|id| !ids.iter().any(|known| known == id)) {
+                ids.push(id.to_string());
+            }
+        }
+    }
+    ids
+}
+
+fn used(letter: &Letter) -> u64 {
+    letter.head.text.len() as u64 + FILE_OVERHEAD + letter.files.iter().map(|f| f.len() as u64 + FILE_OVERHEAD).sum::<u64>()
+}
+
+fn put(letter: &mut Letter, found: Source) -> AppResult<Result<(), String>> {
+    let size = std::fs::metadata(&found.path).map(|m| m.len()).unwrap_or(0);
+    if size == 0 {
+        return Ok(Ok(()));
+    }
+    if letter.files.len() >= MAX_FILES || used(letter) + size + FILE_OVERHEAD > ROOM {
+        return Ok(Err(found.name));
+    }
+    let bytes = std::fs::read(&found.path)?;
+    letter.head.files.push(FileHead { name: found.name, mime: found.mime, size: bytes.len() as u64, kind: found.kind.map(str::to_string) });
+    letter.files.push(bytes);
+    Ok(Ok(()))
+}
+
+pub fn pack(data: &UserData, session: &str, ids: &[String], letter: &mut Letter) -> AppResult<Vec<String>> {
+    let mut left_out = Vec::new();
+    for id in ids {
+        let Some(found) = source(data, session, id)? else { continue };
+        if let Err(name) = put(letter, found)? {
+            left_out.push(name);
+        }
+    }
+    Ok(left_out)
+}
+
+pub fn pack_clip(letter: &mut Letter, clip: &Clip) -> AppResult<Vec<String>> {
+    let found = Source { name: clip.name.clone(), mime: clip.mime.into(), kind: Some(clip.kind), path: clip.path.clone() };
+    Ok(put(letter, found)?.err().into_iter().collect())
+}
+
+pub struct Clip {
+    pub name: String,
+    pub mime: &'static str,
+    pub kind: &'static str,
+    pub path: PathBuf,
+}
+
+fn joined(models_dir: &Path, parts: &[PathBuf], out: &Path) -> Option<PathBuf> {
+    if parts.len() == 1 {
+        return parts.first().cloned();
+    }
+    let ffmpeg = crate::talk::ffmpeg(models_dir)?;
+    let list = out.with_extension("txt");
+    let lines: String = parts.iter().map(|p| format!("file '{}'\n", p.to_string_lossy().replace('\'', "'\\''"))).collect();
+    std::fs::write(&list, lines).ok()?;
+    let done = std::process::Command::new(ffmpeg)
+        .args(["-v", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i"])
+        .arg(&list)
+        .args(["-c", "copy"])
+        .arg(out)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .ok()?;
+    let _ = std::fs::remove_file(&list);
+    (done.success() && out.is_file()).then(|| out.to_path_buf())
+}
+
+pub fn clip<R: tauri::Runtime>(app: &tauri::AppHandle<R>, data: &std::sync::Arc<UserData>, message: &str, name: &str, voice: bool, face: bool) -> Option<Clip> {
+    use tauri::Manager;
+    if !voice && !face {
+        return None;
+    }
+    let state = app.try_state::<crate::state::AppState>()?;
+    let inner = state.clone_inner();
+    let settings = crate::chat::load_settings(data).ok()?;
+    if face {
+        let status = crate::talk::status(app, &inner.models_dir);
+        if status.ready && settings.talking_face.unwrap_or(status.recommended.unwrap_or(false)) {
+            let run = inner.talk_run.load(std::sync::atomic::Ordering::SeqCst);
+            if let Ok(talk) = crate::commands::chat::talk_reply(app, &inner, data, message, run) {
+                let parts: Vec<PathBuf> = talk.parts.iter().map(|p| PathBuf::from(&p.path)).collect();
+                let out = parts.first().and_then(|p| p.parent()).map(|d| d.join(format!("{message}.face.mp4")));
+                if let Some(path) = out.and_then(|out| joined(&inner.models_dir, &parts, &out)) {
+                    return Some(Clip { name: format!("{name}.mp4"), mime: "video/mp4", kind: "face", path });
+                }
+            }
+        }
+    }
+    let speech = crate::commands::chat::speak_reply(app, &inner, data, message).ok()?;
+    Some(Clip { name: format!("{name}.wav"), mime: "audio/wav", kind: "voice", path: PathBuf::from(speech.path) })
+}
+
+pub fn stage(data: &UserData, session: &str, letter: &Letter) -> Vec<String> {
+    letter.head.files.iter().zip(&letter.files).take(MAX_FILES).filter_map(|(head, bytes)| crate::chat::attach(data, session, &head.name, &head.mime, bytes).ok().map(|a| a.id)).collect()
+}

@@ -124,13 +124,15 @@ async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me
 async fn arrive(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, letter: &Letter) -> AppResult<()> {
     let name = threads::name_of(&*data.conn()?, &tracked.peer).unwrap_or_default();
     let text = letter.head.text.clone();
+    let files = super::cards::stage(data, &thread.session_id, letter);
     if thread.kind == "a2a" {
         let origin = json!({ "kind": "collective_reply", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "specters": tracked.specters });
-        crate::commands::chat::send_as(app, state, Arc::clone(data), thread.session_id.clone(), if text.trim().is_empty() { "…".into() } else { text }, Vec::new(), None, Some(origin)).await?;
+        crate::commands::chat::send_as(app, state, Arc::clone(data), thread.session_id.clone(), if text.trim().is_empty() && files.is_empty() { "…".into() } else { text }, files, None, Some(origin)).await?;
         return Ok(());
     }
+    let attachments = if files.is_empty() { json!([]) } else { crate::chat::prepare_turn(data, &thread.session_id, "", &files, None)?.0["attachments"].take() };
     let conn = data.conn()?;
-    let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": "collective_reply", "peer": tracked.peer, "message": tracked.id } });
+    let content = json!({ "blocks": [{ "type": "text", "text": text }], "attachments": attachments, "origin": { "kind": "collective_reply", "peer": tracked.peer, "message": tracked.id } });
     let now = crate::commands::now_ms();
     let stored = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &thread.session_id, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
     crate::chat::store::set_message_specter(&conn, &stored.id, tracked.specters.first().map(String::as_str))?;

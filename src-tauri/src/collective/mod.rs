@@ -1,3 +1,4 @@
+pub mod cards;
 pub mod chunks;
 pub mod discovery;
 pub mod client;

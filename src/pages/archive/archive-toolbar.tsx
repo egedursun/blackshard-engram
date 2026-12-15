@@ -14,6 +14,7 @@ interface Props {
   sideCounts: Record<ArchiveSide, number>;
   counts: Record<string, number>;
   speakers: string[];
+  names: Record<string, string>;
   sources: string[];
   onChange: (patch: Partial<ArchiveView>) => void;
 }
@@ -28,7 +29,7 @@ function step(e: KeyboardEvent<HTMLButtonElement>, index: number, length: number
   return null;
 }
 
-export function ArchiveToolbar({ view, sideCounts, counts, speakers, sources, onChange }: Props) {
+export function ArchiveToolbar({ view, sideCounts, counts, speakers, names, sources, onChange }: Props) {
   const A = t.archive;
   const sideRefs = useRef<Partial<Record<ArchiveSide, HTMLButtonElement | null>>>({});
   const categoryRefs = useRef<Partial<Record<ArchiveCategory, HTMLButtonElement | null>>>({});
@@ -122,10 +123,10 @@ export function ArchiveToolbar({ view, sideCounts, counts, speakers, sources, on
         <Select aria-label={A.person.label} value={view.person} onChange={(e) => onChange({ person: e.target.value })}>
           <option value="">{A.person.all}</option>
           <option value={UNNAMED}>{A.person.unnamed}</option>
-          {view.person && view.person !== UNNAMED && !speakers.includes(view.person) && <option value={view.person}>{view.person}</option>}
+          {view.person && view.person !== UNNAMED && !speakers.includes(view.person) && <option value={view.person}>{names[view.person] ?? view.person}</option>}
           {speakers.map((s) => (
             <option key={s} value={s}>
-              {s}
+              {names[s] ?? s}
             </option>
           ))}
         </Select>

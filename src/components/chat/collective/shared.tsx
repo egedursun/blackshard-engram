@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, Star } from "lucide-react";
+import { Check, Copy, Loader2, MessageCircle, Star } from "lucide-react";
 
 import { t } from "@/i18n";
-import type { SearchPrestige } from "@/lib/api";
+import { api, type SearchPrestige } from "@/lib/api";
+import { useAction } from "@/lib/use-action";
 import { formatDecimal, formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useCopy } from "@/components/chat/use-copy";
@@ -123,4 +124,29 @@ export function useLive(running: boolean): boolean {
   const seen = useRef(running);
   if (running) seen.current = true;
   return seen.current;
+}
+
+export const OPEN_THREAD_EVENT = "blackshard:open-thread";
+
+export function TalkInPerson({ peer }: { peer: string }) {
+  const T = t.chat.talk;
+  const opening = useAction();
+  return (
+    <button
+      type="button"
+      title={T.talkInPersonHint}
+      disabled={opening.busy}
+      onClick={(e) => {
+        e.stopPropagation();
+        void opening.run(async () => {
+          const session = await api.collectiveOpenThread(peer);
+          window.dispatchEvent(new CustomEvent(OPEN_THREAD_EVENT, { detail: session.id }));
+        });
+      }}
+      className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-brand-lavender outline-none ring-1 ring-inset ring-brand-violet/30 transition-colors hover:bg-brand-violet/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+    >
+      {opening.busy ? <Loader2 className="size-3 animate-spin" /> : <MessageCircle className="size-3" />}
+      {T.talkInPerson}
+    </button>
+  );
 }

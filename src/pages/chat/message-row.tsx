@@ -1,8 +1,8 @@
 import { memo, useMemo, useState } from "react";
-import { AlarmClock, AlertCircle, AudioLines, ChevronDown, File, FileText, Film, Ghost, Globe, Link2, Loader2, MessageSquareOff, Package, Pause, PenLine, Radar, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
+import { AlarmClock, AlertCircle, AudioLines, ChevronDown, File, FileText, Film, Ghost, Globe, Link2, Loader2, MessageSquareOff, Package, Pause, PenLine, CircleSlash, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
 
 import { locale, t } from "@/i18n";
-import { fileUrl, type ChatMessage, type ChatNoteBlock, type ChatToolBlock, type HelperView, type Photo } from "@/lib/api";
+import { fileUrl, type ChatMessage, type TalkPerson, type ChatNoteBlock, type ChatToolBlock, type HelperView, type Photo } from "@/lib/api";
 import { formatInteger } from "@/lib/format";
 import type { ToolLabel } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
@@ -18,8 +18,11 @@ import { ContactFrame } from "@/components/chat/collective/contact-frame";
 import { SearchFrame } from "@/components/chat/collective/search-frame";
 import { DrawingCard } from "@/components/chat/drawing-card";
 import { SongCard } from "@/components/chat/song-card";
+import { PeerMessage, ReceivedFiles } from "./talk/talk-parts";
 import { AskedCard } from "@/components/chat/question-bar";
 import { ProfileAvatar } from "@/components/profile-avatar";
+import { ShardAvatar } from "@/components/icons";
+import { initialOf } from "@/lib/people";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { CopyButton, IconButton } from "./controls";
@@ -55,11 +58,26 @@ function HelpersOrigin({ count, text }: { count: number; text: string }) {
   );
 }
 
-export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, canRewind, onRewind }: { message: ChatMessage; onOpenArtifact: (id: string) => void; canRewind: boolean; onRewind: (message: ChatMessage) => void }) {
+export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, canRewind, onRewind, people, specterName }: { message: ChatMessage; onOpenArtifact: (id: string) => void; canRewind: boolean; onRewind: (message: ChatMessage) => void; people?: Map<string, TalkPerson>; specterName?: (id: string) => string | null }) {
   const text = messageText(message);
   const attachments = message.content.attachments ?? [];
   const focus = message.content.artifact;
   const origin = message.content.origin;
+  if (origin?.kind === "collective" || origin?.kind === "collective_reply") {
+    const peer = origin.kind === "collective" ? origin.from : origin.peer;
+    const ids = origin.kind === "collective" ? origin.specters : (origin.specters ?? []);
+    return <PeerMessage message={message} peer={peer} name={origin.name} person={people?.get(peer)} specters={ids.map((id) => specterName?.(id) ?? null).filter((n): n is string => Boolean(n))} />;
+  }
+  if (origin?.kind === "collective_dropped") {
+    return (
+      <li className="flex justify-center">
+        <span className="flex max-w-[90%] items-center gap-1.5 rounded-full bg-warning/10 px-3 py-1 text-[11.5px] font-medium text-warning ring-1 ring-inset ring-warning/25">
+          <CircleSlash className="size-3.5 shrink-0" />
+          <span className="truncate">{t.chat.talk.originDropped(origin.name)}</span>
+        </span>
+      </li>
+    );
+  }
   if (origin?.kind === "helpers") {
     return (
       <li className="group flex flex-col items-end gap-1.5">
@@ -69,12 +87,6 @@ export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, 
   }
   return (
     <li className="group flex flex-col items-end gap-1.5">
-      {(origin?.kind === "collective" || origin?.kind === "collective_reply" || origin?.kind === "collective_dropped") && (
-        <span className={cn("flex max-w-[80%] items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset", origin.kind === "collective_dropped" ? "bg-warning/10 text-warning ring-warning/25" : "bg-brand-violet/10 text-brand-lavender ring-brand-violet/25")}>
-          <Radar className="size-3.5 shrink-0" />
-          <span className="truncate">{origin.kind === "collective" ? t.chat.talk.originFrom(origin.name) : origin.kind === "collective_reply" ? t.chat.talk.originReply(origin.name) : t.chat.talk.originDropped(origin.name)}</span>
-        </span>
-      )}
       {origin?.kind === "trigger" && (
         <span className="flex max-w-[80%] items-center gap-1.5 rounded-full bg-brand-pink/10 px-2.5 py-1 text-[11.5px] font-medium text-brand-pink ring-1 ring-inset ring-brand-pink/25">
           <AlarmClock className="size-3.5 shrink-0" />
@@ -213,6 +225,8 @@ export const AssistantMessage = memo(function AssistantMessage({
   isLast,
   canRegenerate,
   fixed = false,
+  playFiles = false,
+  author,
   speech,
   canSpeak,
   profileId,
@@ -233,6 +247,8 @@ export const AssistantMessage = memo(function AssistantMessage({
   isLast: boolean;
   canRegenerate: boolean;
   fixed?: boolean;
+  playFiles?: boolean;
+  author?: { name: string; photo: string | null; seed: string };
   speech: SpeechPhase | null;
   canSpeak: boolean;
   profileId: string;
@@ -274,8 +290,8 @@ export const AssistantMessage = memo(function AssistantMessage({
   return (
     <li className="group">
       <div className="mb-2 flex items-center gap-2">
-        <ProfileAvatar seed={profileId} initial={initial} className="size-6" />
-        <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{name}</span>
+        {author ? author.photo ? <img src={`data:image/jpeg;base64,${author.photo}`} alt="" className="size-6 shrink-0 rounded-full object-cover" /> : <ShardAvatar seed={author.seed} initial={initialOf(author.name)} className="size-6 rounded-full text-[10.5px]" /> : <ProfileAvatar seed={profileId} initial={initial} className="size-6" />}
+        <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{author?.name ?? name}</span>
         <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{clock(message.createdAt)}</span>
         {message.status === "stopped" && <span className="shrink-0 rounded-md bg-accent px-1.5 py-px text-[10.5px] text-muted-foreground">{P.stopped}</span>}
         {proactive && (
@@ -319,6 +335,7 @@ export const AssistantMessage = memo(function AssistantMessage({
             <Markdown key={`x${i}`} text={seg.text} sources={sources.cite} />
           ),
         )}
+        {!silent && (message.content.attachments ?? []).length > 0 && <ReceivedFiles items={message.content.attachments ?? []} autoPlay={playFiles && isLast && Date.now() - message.createdAt < 30_000} />}
         {streaming && !silent && segments.length === 0 && <Thinking />}
         {!silent && !streaming && sources.list.length > 0 && <Sources list={sources.list} />}
         {message.status === "error" && message.error && (

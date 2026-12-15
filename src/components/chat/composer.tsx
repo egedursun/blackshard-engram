@@ -59,6 +59,8 @@ export function Composer({
   documentsEnabled = true,
   onOpenTools,
   prefill,
+  placeholder,
+  sendLabel,
 }: {
   sessionId: string | null;
   running: boolean;
@@ -73,6 +75,8 @@ export function Composer({
   documentsEnabled?: boolean;
   onOpenTools?: () => void;
   prefill?: { text: string; seq: number } | null;
+  placeholder?: string;
+  sendLabel?: string;
 }) {
   const L = t.chat.composer;
   const hintId = useId();
@@ -362,8 +366,8 @@ export function Composer({
                 onStop();
               }
             }}
-            placeholder={transcribing ? L.transcribing : (disabledReason ?? L.placeholder)}
-            aria-label={L.placeholder}
+            placeholder={transcribing ? L.transcribing : (disabledReason ?? placeholder ?? L.placeholder)}
+            aria-label={placeholder ?? L.placeholder}
             aria-describedby={hintId}
             disabled={disabled || transcribing}
             className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground/80 disabled:cursor-not-allowed"
@@ -387,11 +391,12 @@ export function Composer({
               type="button"
               onClick={() => void submit()}
               disabled={!canSend}
-              aria-label={L.send}
-              title={L.send}
-              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-gradient-to-br from-brand-violet to-brand-cyan text-white outline-none transition-all hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground disabled:hover:brightness-100"
+              aria-label={sendLabel ?? L.send}
+              title={sendLabel ?? L.send}
+              className={cn("h-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-gradient-to-br from-brand-violet to-brand-cyan text-white outline-none transition-all hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground disabled:hover:brightness-100", sendLabel ? "flex items-center gap-1.5 px-3 text-[12.5px] font-medium" : "grid w-9")}
             >
               {sending ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-[18px]" />}
+              {sendLabel && <span>{sendLabel}</span>}
             </button>
           )}
         </div>

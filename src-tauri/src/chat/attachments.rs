@@ -211,6 +211,12 @@ fn load_attachment(data: &UserData, session: &str, id: &str) -> AppResult<Attach
     staged(data, session, id).ok_or_else(|| AppError::Validation(crate::t!("core.chat.attachment_missing")))
 }
 
+pub fn source_of(data: &UserData, session: &str, id: &str) -> AppResult<(String, String, PathBuf)> {
+    let a = load_attachment(data, session, id)?;
+    let path = a.original.as_deref().map(PathBuf::from).filter(|p| p.is_file()).unwrap_or_else(|| PathBuf::from(&a.path));
+    Ok((a.name, a.mime, path))
+}
+
 fn is_kept(a: &Attachment) -> bool {
     matches!(a.kind.as_str(), "video" | "audio" | "package" | "file")
 }

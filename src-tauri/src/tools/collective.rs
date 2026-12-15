@@ -88,7 +88,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(read_only()),
         Tool::new(
             CONTACT,
-            "Writes to a person's chosen Specters on Obsidian Collective. It doesn't wait: it returns as soon as the message is on its way, and the reply arrives later in this chat as a new turn, marked as coming from Collective. Without conversation it continues your latest conversation with that person from this chat; new: true starts a fresh one. price is the price per reply you saw in engram_inspect (the highest price among the chosen Specters); if it rose since, the message is refused with \"price changed\" and you can inspect again. The price and the traffic are held from the owner's balance and come back if nobody answers. Writing to a paid Specter asks the owner first unless they allowed it. A message can be at most 250 MB.",
+            "Writes to a person's chosen Specters on Obsidian Collective. It doesn't wait: it returns as soon as the message is on its way, and the reply arrives later in this chat as a new turn, marked as coming from Collective. Without conversation it continues your latest conversation with that person from this chat; new: true starts a fresh one. price is the price per reply you saw in engram_inspect (the highest price among the chosen Specters); if it rose since, the message is refused with \"price changed\" and you can inspect again. The price and the traffic are held from the owner's balance and come back if nobody answers. Writing to a paid Specter asks the owner first unless they allowed it. files sends up to 10 things from this chat along with the message: files the owner sent you, your drawings, songs and artifacts, by their ids. A message with its files can be at most 250 MB; larger things go as links. Replies can bring files back; they arrive attached to the reply turn.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -96,6 +96,7 @@ pub fn tools() -> Vec<Tool> {
                     "specters": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Ids of the Specters to talk to, from engram_inspect." },
                     "message": { "type": "string", "description": "What you write to them." },
                     "price": { "type": "number", "minimum": 0, "description": "Price per reply in credits as engram_inspect showed it." },
+                    "files": { "type": "array", "items": { "type": "string" }, "maxItems": 10, "description": "Optional: ids of files, drawings (drawing_id), songs (song_id) or artifacts (artifact_id) to send along." },
                     "conversation": { "type": "string", "description": "Optional: the conversation to continue, from an earlier engram_contact result." },
                     "new": { "type": "boolean", "description": "Start a new conversation instead of continuing the latest one." }
                 },
@@ -340,7 +341,19 @@ async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResul
             _ => return fail(crate::t!("core.collective.tools.contact_denied")),
         }
     }
-    let letter = crate::collective::letters::Letter::text(message);
+    let files: Vec<String> = args.get("files").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(|s| s.trim().to_lowercase()).collect()).unwrap_or_default();
+    if files.len() > crate::collective::cards::MAX_FILES {
+        return fail(crate::t!("core.commands.chat.too_many_attachments"));
+    }
+    let mut letter = crate::collective::letters::Letter::text(message);
+    match crate::collective::cards::pack(ctx.data, &session, &files, &mut letter) {
+        Ok(left_out) if !left_out.is_empty() => return fail(crate::t!("core.collective.tools.contact_too_large", names = left_out.join(", "))),
+        Ok(_) => {}
+        Err(e) => return fail(e.to_string()),
+    }
+    if letter.files.len() < files.len() {
+        return fail(crate::t!("core.collective.tools.contact_missing_files"));
+    }
     let sent = crate::collective::outgoing::send(state, ctx.data, crate::collective::outgoing::Message { peer: &to, conversation: &conversation, session: &session, kind: "a2a", specters: &specters, price_micro, letter: &letter, chat_message: None }).await;
     if let Some(app) = ctx.app {
         let _ = tauri::Emitter::emit(app, crate::collective::incoming::CHANGED_EVENT, ());

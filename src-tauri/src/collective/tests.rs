@@ -301,3 +301,85 @@ async fn a_sealed_letter_reaches_a_specter_and_its_reply_comes_back() {
     drop((owner, caller));
     let _ = fs::remove_dir_all(dir);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the Collective server and Mailpit from blackshard-obsidian-collective; run with --ignored"]
+async fn files_travel_both_ways_and_land_in_the_callers_memory() {
+    use collective_protocol::api::{SpecterSetting, SpecterSettings};
+    use collective_protocol::conversations::Happened;
+    let (dir, state) = fresh("files");
+    let password = "dosya-şifresi-1";
+    let owner = joined(&state, "Selin Uzman", password, 1).await;
+    let caller = joined(&state, "Mert Arayan", password, 3).await;
+    let owner_me = super::talk::Me::of(&state, &owner).unwrap();
+    let caller_me = super::talk::Me::of(&state, &caller).unwrap();
+    let bond = SpecterSetting { id: "bond".into(), kind: "bond".into(), name: None, on: true, price_micro: 0, everyone: true, people: vec![], workspace: false };
+    let signer = super::client::Signer { id: &owner.profile_id, key: &owner_me.key };
+    let _: () = super::client::Client::new().unwrap().signed(&signer, reqwest::Method::PUT, &collective_protocol::api::paths::specters(&owner.profile_id), Some(&SpecterSettings { paused: false, specters: vec![bond], model: None })).await.unwrap();
+    let now = crate::commands::now_ms();
+
+    let notes = "# Notlar\nDöngü vektörleştirme.".as_bytes().to_vec();
+    let big: Vec<u8> = (0..9 * 1024 * 1024).map(|i| (i % 251) as u8).collect();
+    let caller_session = crate::chat::store::create_session(&caller.conn().unwrap(), "Selin", now).unwrap().id;
+    let staged = vec![crate::chat::attach(&caller, &caller_session, "notlar.md", "text/markdown", &notes).unwrap().id, crate::chat::attach(&caller, &caller_session, "veri.bin", "application/octet-stream", &big).unwrap().id];
+    let (content, _) = crate::chat::prepare_turn(&caller, &caller_session, "Dosyalara bakar mısın?", &staged, None).unwrap();
+    let kept: Vec<String> = content["attachments"].as_array().unwrap().iter().map(|a| a["id"].as_str().unwrap().to_string()).collect();
+    let mut letter = super::letters::Letter::text("Dosyalara bakar mısın?");
+    assert!(super::cards::pack(&caller, &caller_session, &kept, &mut letter).unwrap().is_empty(), "both files fit");
+    assert_eq!(letter.files, vec![notes.clone(), big.clone()], "the caller sends the original bytes");
+
+    let profile = super::talk::profile(&caller_me, &owner.profile_id).await.unwrap();
+    let id = super::talk::new_id();
+    let specters = vec!["bond".to_string()];
+    let sent = super::talk::send(&caller_me, super::talk::Outgoing { id: &id, to: &owner.profile_id, to_key: &profile.public_key, conversation: &super::talk::new_id(), specters: &specters, price_micro: 0, letter: &letter }).await.unwrap();
+    assert!(sent.parts >= 2, "a message over 8 MiB travels in parts");
+
+    let incoming = super::talk::inbox(&owner_me).await.unwrap().into_iter().find(|m| m.id == id).unwrap();
+    let opened = super::talk::read(&owner_me, &incoming).await.unwrap();
+    let owner_session = crate::chat::store::create_session(&owner.conn().unwrap(), "Mert", now).unwrap().id;
+    crate::agent::set_session_speaker(&owner.conn().unwrap(), &owner_session, Some(&incoming.from), true, now).unwrap();
+    let ids = super::cards::stage(&owner, &owner_session, &opened);
+    assert_eq!(ids.len(), 2);
+    let (stored, _) = crate::chat::prepare_turn(&owner, &owner_session, &opened.head.text, &ids, None).unwrap();
+    for (a, original) in stored["attachments"].as_array().unwrap().iter().zip([&notes, &big]) {
+        let record = crate::agent::get_any(&owner.conn().unwrap(), a["id"].as_str().unwrap()).unwrap().expect("the file is kept in the owner's agent memory");
+        assert_eq!(record.speaker.as_deref(), Some(caller.profile_id.as_str()), "kept under the caller's speaker key");
+        let (_, _, path) = crate::chat::source_of(&owner, &owner_session, &record.id).unwrap();
+        assert_eq!(&fs::read(path).unwrap(), original);
+    }
+
+    let answer = b"cevap dosyasi".to_vec();
+    let made = crate::chat::attach(&owner, &owner_session, "cevap.txt", "text/plain", &answer).unwrap().id;
+    let mut reply = super::letters::Letter::text("İşte cevabım.");
+    assert!(super::cards::pack(&owner, &owner_session, &[made], &mut reply).unwrap().is_empty());
+    super::talk::claim(&owner_me, &id).await.unwrap();
+    super::talk::reply(&owner_me, &id, &incoming.from_key, &reply).await.unwrap();
+    super::talk::finish(&owner_me, &id, true).await.unwrap();
+
+    let events = super::talk::outbox(&caller_me).await.unwrap().events;
+    let (reply_id, parts, from_key) = events.iter().find_map(|e| match &e.happened { Happened::Reply { reply, parts, from_key, .. } => Some((reply.clone(), *parts, from_key.clone())), _ => None }).unwrap();
+    let back = super::talk::read_reply(&caller_me, &id, &reply_id, parts, &from_key).await.unwrap();
+    assert_eq!(back.head.files[0].name, "cevap.txt");
+    assert_eq!(back.files, vec![answer.clone()]);
+    let landed = super::cards::stage(&caller, &caller_session, &back);
+    let (_, _, path) = crate::chat::source_of(&caller, &caller_session, &landed[0]).unwrap();
+    assert_eq!(fs::read(path).unwrap(), answer, "the caller opens the reply's file as it was made");
+    for event in events {
+        super::talk::ack(&caller_me, event.id).await.unwrap();
+    }
+    drop((owner, caller));
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_reply_names_what_it_made_once() {
+    let content = serde_json::json!({ "blocks": [
+        { "type": "tool", "name": "draw", "status": "done", "result": "{\"drawing_id\":\"d1\",\"title\":\"x\"}" },
+        { "type": "tool", "name": "compose", "status": "done", "result": "{\"song_id\":\"s1\"}" },
+        { "type": "tool", "name": "artifact_create", "status": "done", "result": "{\"artifact\":{\"id\":\"a1\"}}" },
+        { "type": "tool", "name": "artifact_str_replace", "status": "done", "result": "{\"artifact\":{\"id\":\"a1\"}}" },
+        { "type": "tool", "name": "draw", "status": "error", "result": "{\"drawing_id\":\"d2\"}" },
+        { "type": "text", "text": "drawing_id d3" }
+    ] });
+    assert_eq!(super::cards::made_in(&content), vec!["d1", "s1", "a1"]);
+}

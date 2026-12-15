@@ -308,6 +308,15 @@ fn asset_done(l: &Layout, asset: &Asset) -> bool {
     fs::metadata(model_path(l, asset)).map(|m| m.is_file() && m.len() == asset.bytes).unwrap_or(false)
 }
 
+pub fn ffmpeg(models_dir: &Path) -> Option<PathBuf> {
+    let env = layout(models_dir).env;
+    let libs: Vec<PathBuf> = if cfg!(windows) { vec![env.join("Lib")] } else { fs::read_dir(env.join("lib")).ok()?.flatten().map(|e| e.path()).collect() };
+    libs.into_iter()
+        .filter_map(|lib| fs::read_dir(lib.join("site-packages").join("imageio_ffmpeg").join("binaries")).ok())
+        .flat_map(|dir| dir.flatten().map(|e| e.path()))
+        .find(|p| p.is_file() && p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("ffmpeg")))
+}
+
 pub fn engine_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     let dir = app.path().resource_dir().ok()?.join("talk-engine");
     (dir.join("engine").join("worker.py").is_file() && dir.join("ampixa_talkinghead").join("avatar.py").is_file()).then_some(dir)

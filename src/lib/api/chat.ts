@@ -218,7 +218,7 @@ export interface ChatMessage {
   sessionId: string;
   seq: number;
   role: "user" | "assistant";
-  content: { text?: string; attachments?: ChatAttachmentRef[]; blocks?: ChatBlock[]; artifact?: { id: string; title: string; version: number; selection: string }; origin?: { kind: "trigger"; id: string; name: string; trigger: string; event: string | null } | { kind: "proactive" } | { kind: "helpers"; runId: string; titles: string[] } | { kind: "collective"; from: string; name: string; message: string; specters: string[] } | { kind: "collective_reply"; peer: string; name: string; conversation: string; message: string } | { kind: "collective_dropped"; peer: string; name: string; reason: string }; silent?: boolean };
+  content: { text?: string; attachments?: ChatAttachmentRef[]; blocks?: ChatBlock[]; artifact?: { id: string; title: string; version: number; selection: string }; origin?: { kind: "trigger"; id: string; name: string; trigger: string; event: string | null } | { kind: "proactive" } | { kind: "helpers"; runId: string; titles: string[] } | { kind: "collective"; from: string; name: string; message: string; specters: string[] } | { kind: "collective_reply"; peer: string; name: string; conversation: string; message: string; specters?: string[] } | { kind: "collective_dropped"; peer: string; name: string; reason: string; conversation?: string }; silent?: boolean };
   status: "done" | "streaming" | "stopped" | "error";
   error: string | null;
   model: string | null;
@@ -270,6 +270,7 @@ export const chatApi = {
   chatGetSession: (sessionId: string) => call<ChatSession | null>("chat_get_session", { sessionId }),
   chatMarkRead: (sessionId: string) => call<number>("chat_mark_read", { sessionId }),
   chatUnreadCount: () => call<number>("chat_unread_count"),
+  chatUnreadOutgoing: () => call<number>("chat_unread_outgoing"),
   chatEmptySession: () => call<ChatSession | null>("chat_empty_session"),
   chatRunning: () => call<string[]>("chat_running"),
   createChatSession: () => call<ChatSession>("chat_create_session"),

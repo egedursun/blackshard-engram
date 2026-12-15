@@ -270,6 +270,12 @@ pub async fn chat_mark_read(state: State<'_, AppState>, session_id: String) -> A
 }
 
 #[tauri::command]
+pub async fn chat_unread_outgoing(state: State<'_, AppState>) -> AppResult<i64> {
+    let tenant = state.active_data()?;
+    blocking(move || store::unread_outgoing(&*tenant.conn()?)).await
+}
+
+#[tauri::command]
 pub async fn chat_unread_count(state: State<'_, AppState>) -> AppResult<i64> {
     let tenant = state.active_data()?;
     blocking(move || store::unread_count(&*tenant.conn()?)).await
@@ -679,40 +685,41 @@ pub async fn chat_speak(app: AppHandle, state: State<'_, AppState>, message_id: 
     valid_message(&message_id)?;
     let tenant = state.active_data()?;
     let inner = state.clone_inner();
-    blocking(move || {
-        let _job = inner.talk_job.lock().unwrap_or_else(|e| e.into_inner());
-        let message = finished_reply(&tenant, &message_id)?;
-        let dir = audio_dir(&tenant, &message.session_id)?;
-        fs::create_dir_all(&dir)?;
-        let file_name = format!("{}.wav", message.id);
-        let output = dir.join(&file_name);
-        if message.audio_file.is_some() && output.is_file() {
-            return Ok(ChatSpeech { path: path_string(&output), duration_ms: wav_duration_ms(&output)? });
+    blocking(move || speak_reply(&app, &inner, &tenant, &message_id)).await
+}
+
+pub(crate) fn speak_reply<R: tauri::Runtime>(app: &AppHandle<R>, inner: &Arc<crate::state::Inner>, tenant: &Arc<UserData>, message_id: &str) -> AppResult<ChatSpeech> {
+    let _job = inner.talk_job.lock().unwrap_or_else(|e| e.into_inner());
+    let message = finished_reply(tenant, message_id)?;
+    let dir = audio_dir(tenant, &message.session_id)?;
+    fs::create_dir_all(&dir)?;
+    let file_name = format!("{}.wav", message.id);
+    let output = dir.join(&file_name);
+    if message.audio_file.is_some() && output.is_file() {
+        return Ok(ChatSpeech { path: path_string(&output), duration_ms: wav_duration_ms(&output)? });
+    }
+    let text = chat::speech_text(&message.content);
+    if text.is_empty() {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.speak_no_text")));
+    }
+    let staging = dir.join(format!("{}.{}.part.wav", message.id, store::new_id()));
+    let parts_dir = talk_dir(&dir, &message.id).join("parts");
+    let _ = fs::remove_dir_all(&parts_dir);
+    fs::create_dir_all(&parts_dir)?;
+    let keep_part = |segment: &crate::tts_engine::Segment| {
+        let _ = fs::copy(&segment.path, parts_dir.join(format!("{:04}.wav", segment.index)));
+    };
+    let duration_ms = match synthesize(app, inner, tenant, &text, &staging, || crate::t!("core.commands.chat.speak_no_clone"), keep_part) {
+        Ok(duration) => duration,
+        Err(err) => {
+            let _ = fs::remove_file(&staging);
+            return Err(err);
         }
-        let text = chat::speech_text(&message.content);
-        if text.is_empty() {
-            return Err(AppError::Validation(crate::t!("core.commands.chat.speak_no_text")));
-        }
-        let staging = dir.join(format!("{}.{}.part.wav", message.id, store::new_id()));
-        let parts_dir = talk_dir(&dir, &message.id).join("parts");
-        let _ = fs::remove_dir_all(&parts_dir);
-        fs::create_dir_all(&parts_dir)?;
-        let keep_part = |segment: &crate::tts_engine::Segment| {
-            let _ = fs::copy(&segment.path, parts_dir.join(format!("{:04}.wav", segment.index)));
-        };
-        let duration_ms = match synthesize(&app, &inner, &tenant, &text, &staging, || crate::t!("core.commands.chat.speak_no_clone"), keep_part) {
-            Ok(duration) => duration,
-            Err(err) => {
-                let _ = fs::remove_file(&staging);
-                return Err(err);
-            }
-        };
-        fs::rename(&staging, &output)?;
-        let _ = fs::remove_file(output.with_extension("json"));
-        store::set_audio(&*tenant.conn()?, &message.id, &file_name)?;
-        Ok(ChatSpeech { path: path_string(&output), duration_ms })
-    })
-    .await
+    };
+    fs::rename(&staging, &output)?;
+    let _ = fs::remove_file(output.with_extension("json"));
+    store::set_audio(&*tenant.conn()?, &message.id, &file_name)?;
+    Ok(ChatSpeech { path: path_string(&output), duration_ms })
 }
 
 #[derive(Serialize, Clone)]
@@ -806,98 +813,99 @@ pub async fn chat_talk(app: AppHandle, state: State<'_, AppState>, message_id: S
     let tenant = state.active_data()?;
     let inner = state.clone_inner();
     let run = inner.talk_run.load(std::sync::atomic::Ordering::SeqCst);
-    blocking(move || {
-        let _job = inner.talk_job.lock().unwrap_or_else(|e| e.into_inner());
-        if inner.talk_run.load(std::sync::atomic::Ordering::SeqCst) != run {
-            return Err(AppError::Cancelled(crate::t!("core.talk.cancelled")));
+    blocking(move || talk_reply(&app, &inner, &tenant, &message_id, run)).await
+}
+
+pub(crate) fn talk_reply<R: tauri::Runtime>(app: &AppHandle<R>, inner: &Arc<crate::state::Inner>, tenant: &Arc<UserData>, message_id: &str, run: u64) -> AppResult<ChatTalk> {
+    let _job = inner.talk_job.lock().unwrap_or_else(|e| e.into_inner());
+    if inner.talk_run.load(std::sync::atomic::Ordering::SeqCst) != run {
+        return Err(AppError::Cancelled(crate::t!("core.talk.cancelled")));
+    }
+    let message = finished_reply(tenant, message_id)?;
+    let (photo, stamp) = crate::profile_photo::talk_face(tenant)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile_photo.missing")))?;
+    let dir = audio_dir(tenant, &message.session_id)?;
+    let talk = talk_dir(&dir, &message.id);
+    let videos = talk.join(&stamp);
+    let full = dir.join(format!("{}.wav", message.id));
+    let audio_path = |m: &store::Message| (m.audio_file.is_some() && full.is_file()).then(|| path_string(&full));
+    if let Some(parts) = cached_talk(&videos, &message.id) {
+        for part in &parts {
+            let _ = app.emit(chat::TALK_PART_EVENT, part);
         }
-        let message = finished_reply(&tenant, &message_id)?;
-        let (photo, stamp) = crate::profile_photo::talk_face(&tenant)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile_photo.missing")))?;
-        let dir = audio_dir(&tenant, &message.session_id)?;
-        let talk = talk_dir(&dir, &message.id);
-        let videos = talk.join(&stamp);
-        let full = dir.join(format!("{}.wav", message.id));
-        let audio_path = |m: &store::Message| (m.audio_file.is_some() && full.is_file()).then(|| path_string(&full));
-        if let Some(parts) = cached_talk(&videos, &message.id) {
-            for part in &parts {
-                let _ = app.emit(chat::TALK_PART_EVENT, part);
+        return Ok(ChatTalk { parts, audio_path: audio_path(&message) });
+    }
+    let text = chat::speech_text(&message.content);
+    if text.is_empty() {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.speak_no_text")));
+    }
+    if let Ok(entries) = fs::read_dir(&talk) {
+        for entry in entries.flatten() {
+            if entry.path().is_dir() && entry.file_name() != "parts" {
+                let _ = fs::remove_dir_all(entry.path());
             }
-            return Ok(ChatTalk { parts, audio_path: audio_path(&message) });
         }
-        let text = chat::speech_text(&message.content);
-        if text.is_empty() {
-            return Err(AppError::Validation(crate::t!("core.commands.chat.speak_no_text")));
-        }
-        if let Ok(entries) = fs::read_dir(&talk) {
-            for entry in entries.flatten() {
-                if entry.path().is_dir() && entry.file_name() != "parts" {
-                    let _ = fs::remove_dir_all(entry.path());
-                }
+    }
+    fs::create_dir_all(&videos)?;
+    let parts_dir = talk.join("parts");
+    let chunks = crate::voice::split_text(&text, crate::tts_engine::CHUNK_CHARS);
+    let part_wav = |i: usize| parts_dir.join(format!("{i:04}.wav"));
+    let saved = !chunks.is_empty() && (1..=chunks.len()).all(|i| part_wav(i).is_file());
+    let render = {
+        let app = app.clone();
+        let inner = Arc::clone(inner);
+        let message_id = message.id.clone();
+        move |job: &TalkJob, output: &std::path::Path| -> AppResult<TalkPart> {
+            if inner.talk_run.load(std::sync::atomic::Ordering::SeqCst) != run {
+                return Err(AppError::Cancelled(crate::t!("core.talk.cancelled")));
             }
+            let (index, total, wav, words) = job;
+            let stage = TalkStage { message_id: message_id.clone(), index: *index, total: *total, stage: "face", chars: words.chars().count(), audio_ms: wav_duration_ms(wav).ok() };
+            let _ = app.emit(chat::TALK_STAGE_EVENT, &stage);
+            let chain = crate::talk::Chain { key: &message_id, index: *index };
+            let spoken = crate::talk::speak(&app, &inner.talk_engine, &inner.models_dir, &photo, wav, words, output, Some(chain))?;
+            let part = TalkPart { message_id: message_id.clone(), index: *index, total: *total, path: path_string(output), duration_ms: spoken.duration_ms, emotion: spoken.emotion };
+            let _ = app.emit(chat::TALK_PART_EVENT, &part);
+            Ok(part)
         }
-        fs::create_dir_all(&videos)?;
-        let parts_dir = talk.join("parts");
-        let chunks = crate::voice::split_text(&text, crate::tts_engine::CHUNK_CHARS);
-        let part_wav = |i: usize| parts_dir.join(format!("{i:04}.wav"));
-        let saved = !chunks.is_empty() && (1..=chunks.len()).all(|i| part_wav(i).is_file());
-        let render = {
-            let app = app.clone();
-            let inner = Arc::clone(&inner);
-            let message_id = message.id.clone();
-            move |job: &TalkJob, output: &std::path::Path| -> AppResult<TalkPart> {
-                if inner.talk_run.load(std::sync::atomic::Ordering::SeqCst) != run {
-                    return Err(AppError::Cancelled(crate::t!("core.talk.cancelled")));
-                }
-                let (index, total, wav, words) = job;
-                let stage = TalkStage { message_id: message_id.clone(), index: *index, total: *total, stage: "face", chars: words.chars().count(), audio_ms: wav_duration_ms(wav).ok() };
+    };
+    let rendered = talk_pipeline(videos.clone(), render, |send| {
+        if saved {
+            for (i, words) in chunks.iter().enumerate() {
+                send((i + 1, chunks.len(), part_wav(i + 1), words.clone()));
+            }
+            return Ok(());
+        }
+        let _ = fs::remove_dir_all(&parts_dir);
+        fs::create_dir_all(&parts_dir)?;
+        let staging = dir.join(format!("{}.{}.part.wav", message.id, store::new_id()));
+        let voicing = |index: usize| {
+            if let Some(words) = chunks.get(index - 1) {
+                let stage = TalkStage { message_id: message.id.clone(), index, total: chunks.len(), stage: "voice", chars: words.chars().count(), audio_ms: None };
                 let _ = app.emit(chat::TALK_STAGE_EVENT, &stage);
-                let chain = crate::talk::Chain { key: &message_id, index: *index };
-                let spoken = crate::talk::speak(&app, &inner.talk_engine, &inner.models_dir, &photo, wav, words, output, Some(chain))?;
-                let part = TalkPart { message_id: message_id.clone(), index: *index, total: *total, path: path_string(output), duration_ms: spoken.duration_ms, emotion: spoken.emotion };
-                let _ = app.emit(chat::TALK_PART_EVENT, &part);
-                Ok(part)
             }
         };
-        let rendered = talk_pipeline(videos.clone(), render, |send| {
-            if saved {
-                for (i, words) in chunks.iter().enumerate() {
-                    send((i + 1, chunks.len(), part_wav(i + 1), words.clone()));
-                }
-                return Ok(());
+        voicing(1);
+        let result = synthesize(app, inner, tenant, &text, &staging, || crate::t!("core.commands.chat.speak_no_clone"), |segment| {
+            let target = part_wav(segment.index);
+            if fs::copy(&segment.path, &target).is_ok() {
+                let words = chunks.get(segment.index - 1).cloned().unwrap_or_default();
+                send((segment.index, segment.total, target, words));
             }
-            let _ = fs::remove_dir_all(&parts_dir);
-            fs::create_dir_all(&parts_dir)?;
-            let staging = dir.join(format!("{}.{}.part.wav", message.id, store::new_id()));
-            let voicing = |index: usize| {
-                if let Some(words) = chunks.get(index - 1) {
-                    let stage = TalkStage { message_id: message.id.clone(), index, total: chunks.len(), stage: "voice", chars: words.chars().count(), audio_ms: None };
-                    let _ = app.emit(chat::TALK_STAGE_EVENT, &stage);
-                }
-            };
-            voicing(1);
-            let result = synthesize(&app, &inner, &tenant, &text, &staging, || crate::t!("core.commands.chat.speak_no_clone"), |segment| {
-                let target = part_wav(segment.index);
-                if fs::copy(&segment.path, &target).is_ok() {
-                    let words = chunks.get(segment.index - 1).cloned().unwrap_or_default();
-                    send((segment.index, segment.total, target, words));
-                }
-                if segment.index < segment.total {
-                    voicing(segment.index + 1);
-                }
-            });
-            if let Err(err) = result {
-                let _ = fs::remove_file(&staging);
-                return Err(err);
+            if segment.index < segment.total {
+                voicing(segment.index + 1);
             }
-            fs::rename(&staging, &full)?;
-            store::set_audio(&*tenant.conn()?, &message.id, &format!("{}.wav", message.id))?;
-            Ok(())
         });
-        let parts = rendered?;
-        let audio_path = full.is_file().then(|| path_string(&full));
-        Ok(ChatTalk { parts, audio_path })
-    })
-    .await
+        if let Err(err) = result {
+            let _ = fs::remove_file(&staging);
+            return Err(err);
+        }
+        fs::rename(&staging, &full)?;
+        store::set_audio(&*tenant.conn()?, &message.id, &format!("{}.wav", message.id))?;
+        Ok(())
+    });
+    let parts = rendered?;
+    let audio_path = full.is_file().then(|| path_string(&full));
+    Ok(ChatTalk { parts, audio_path })
 }
 
 #[tauri::command]

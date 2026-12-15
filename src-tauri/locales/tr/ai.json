@@ -90,7 +90,7 @@
     "package_sent": "(Ekli paket «{name}», {size}. İçindeki dosyalar:\n{files})",
     "other_sent": "(Ekli dosya «{name}», {size})",
     "collective_from": "(Bu mesaj Obsidian Collective'den {name} adlı kişiden geldi. Onunla, seçtiği Specter olarak konuşuyorsun; cevabın ona gönderilecek. Sahibin bu konuşmayı okuyabilir ama yazamaz.)",
-    "collective_files": "(Mesajla birlikte şu dosyalar geldi: {names})",
+    "collective_left_out": "(Şu dosyalar cevaba sığmadığı için gönderilmedi: {names})",
     "collective_reply": "(Bu, Obsidian Collective'de {name} adlı kişinin Specter'larına yazdığın mesajın cevabı; konuşma {conversation}. Bu bir kullanıcı mesajı değil; sahibin şu an burada olmayabilir.)",
     "collective_dropped_note": "(Obsidian Collective'de {name} adlı kişiye gönderdiğin mesaj ulaşmadı ve ücreti iade edildi; konuşma {conversation}.)",
     "collective_dropped": "{name} adlı kişiye ulaşılamadı; mesajın ücreti iade edildi."

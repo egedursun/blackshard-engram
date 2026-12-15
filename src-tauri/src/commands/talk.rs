@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use serde::Serialize;
-use serde_json::json;
 use tauri::{AppHandle, Emitter, State};
 
 use crate::chat::store;
@@ -97,29 +96,40 @@ pub async fn collective_thread_specters(state: State<'_, AppState>, session_id: 
 }
 
 #[tauri::command]
-pub async fn collective_send(app: AppHandle, state: State<'_, AppState>, session_id: String, text: String, price_micro: i64) -> AppResult<Tracked> {
+#[allow(clippy::too_many_arguments)]
+pub async fn collective_send(app: AppHandle, state: State<'_, AppState>, session_id: String, text: String, attachments: Vec<String>, price_micro: i64, voice: bool, face: bool) -> AppResult<Tracked> {
     let data = state.active_data()?;
     let text = text.trim().to_string();
-    if text.is_empty() {
+    if text.is_empty() && attachments.is_empty() {
         return Err(AppError::Validation(crate::t!("core.commands.chat.empty_message")));
+    }
+    if attachments.len() > crate::collective::cards::MAX_FILES {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.too_many_attachments")));
     }
     let lookup = Arc::clone(&data);
     let sid = session_id.clone();
-    let (thread, user) = blocking(move || {
-        let conn = lookup.conn()?;
-        let thread = threads::thread_of_session(&conn, &sid)?.filter(|t| t.kind == "h2a").ok_or_else(outgoing::not_found)?;
+    let (thread, user, letter) = blocking(move || {
+        let thread = threads::thread_of_session(&*lookup.conn()?, &sid)?.filter(|t| t.kind == "h2a").ok_or_else(outgoing::not_found)?;
         if thread.specters.is_empty() {
             return Err(AppError::Validation(crate::t!("core.collective.talk.choose_specter")));
         }
+        let (content, _) = crate::chat::prepare_turn(&lookup, &sid, &text, &attachments, None)?;
+        let kept: Vec<String> = content["attachments"].as_array().into_iter().flatten().filter_map(|a| a.get("id").and_then(serde_json::Value::as_str).map(str::to_string)).collect();
+        let mut letter = Letter::text(text.as_str());
+        letter.head.voice = voice || face;
+        letter.head.face = face;
+        if !crate::collective::cards::pack(&lookup, &sid, &kept, &mut letter)?.is_empty() {
+            return Err(AppError::Validation(crate::t!("core.collective.talk.too_large")));
+        }
+        let conn = lookup.conn()?;
         let now = now_ms();
-        let user = store::insert_message(&conn, store::NewMessage { session_id: &sid, role: "user", content: &json!({ "text": text, "attachments": [] }), status: "done", parent_session: None, model: None, provider: None, now })?;
+        let user = store::insert_message(&conn, store::NewMessage { session_id: &sid, role: "user", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
         store::touch_session(&conn, &sid, now)?;
         store::mark_read(&conn, &sid, now)?;
-        Ok((thread, user))
+        Ok((thread, user, letter))
     })
     .await?;
     crate::chat::emit(&app, &data.profile_id, &user);
-    let letter = Letter::text(user.content.get("text").and_then(serde_json::Value::as_str).unwrap_or_default());
     let sent = outgoing::send(&state, &data, outgoing::Message { peer: &thread.peer, conversation: &thread.conversation, session: &session_id, kind: "h2a", specters: &thread.specters, price_micro, letter: &letter, chat_message: Some(&user.id) }).await;
     changed(&app);
     let tracked = threads::tracked_by_chat(&*data.conn()?, &user.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.commands.chat.session_unreadable")))?;

@@ -18,6 +18,7 @@ const CATEGORIES: [&str; 7] = ["documents", "code", "images", "audio", "videos",
 #[serde(rename_all = "camelCase")]
 pub struct ArchiveItem {
     pub id: String,
+    pub speaker_name: Option<String>,
     pub side: String,
     pub category: String,
     pub kind: String,
@@ -88,6 +89,7 @@ pub struct ArchivePage {
     pub offset: usize,
     pub counts: BTreeMap<String, BTreeMap<String, usize>>,
     pub speakers: Vec<String>,
+    pub names: BTreeMap<String, String>,
     pub sources: Vec<String>,
     pub listening: usize,
 }
@@ -150,6 +152,7 @@ fn sent_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
             let session_title = r.session_id.as_ref().and_then(|s| titles.get(s)).cloned();
             let search = fold(&[r.title.as_deref().unwrap_or(""), r.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or(""), r.mime.as_deref().unwrap_or(""), &body].join("\n"));
             ArchiveItem {
+                speaker_name: None,
                 id: r.id.clone(),
                 side: "sent".into(),
                 category: sent_category(r.kind, r.original_name.as_deref().or(r.title.as_deref()).unwrap_or("")).into(),
@@ -197,6 +200,7 @@ fn drawing_items(data: &UserData, conn: &Connection, titles: &HashMap<String, St
             let path = agent::drawings::file_path(data, &d).to_string_lossy().into_owned();
             let search = fold(&[d.title.as_str(), d.depicts.as_deref().unwrap_or(""), &d.prompt, d.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or("")].join("\n"));
             ArchiveItem {
+                speaker_name: None,
                 id: d.id.clone(),
                 side: "made".into(),
                 category: made_category("drawing").into(),
@@ -245,6 +249,7 @@ fn song_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
             let missing = !path.is_file();
             let search = fold(&[s.title.as_str(), s.about.as_deref().unwrap_or(""), s.lyrics.as_deref().unwrap_or(""), &s.style, s.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or("")].join("\n"));
             ArchiveItem {
+                speaker_name: None,
                 id: s.id.clone(),
                 side: "made".into(),
                 category: made_category("song").into(),
@@ -293,6 +298,7 @@ fn made_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
             let session_title = a.session_id.as_ref().and_then(|s| titles.get(s)).cloned();
             let search = fold(&[a.title.as_str(), a.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or(""), a.language.as_deref().unwrap_or(""), &body].join("\n"));
             Ok(ArchiveItem {
+                speaker_name: None,
                 id: a.id.clone(),
                 side: "made".into(),
                 category: made_category(&a.kind).into(),
@@ -454,6 +460,7 @@ fn file_items(conn: &Connection, titles: &HashMap<String, String>, deep: bool) -
             let body = if deep && kind == "document" && meta.is_some() { written_text(&path).unwrap_or_default() } else { String::new() };
             let search = fold(&[title.as_str(), f.path.as_str(), f.speaker.as_deref().unwrap_or(""), session_title.as_deref().unwrap_or(""), &body].join("\n"));
             ArchiveItem {
+                speaker_name: None,
                 id: f.id.clone(),
                 side: "made".into(),
                 category: if kind == "folder" { "other".into() } else { sent_category(sort, &title).into() },
@@ -533,7 +540,8 @@ pub fn page(data: &UserData, q: &ArchiveQuery) -> AppResult<ArchivePage> {
     let side = if q.side == "made" { "made" } else { "sent" };
     let mut pool = if side == "made" { made.clone() } else { sent.clone() };
     let mut speakers: Vec<String> = pool.iter().filter_map(|i| i.speaker.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
-    speakers.sort_by_key(|s| fold(s));
+    let names: BTreeMap<String, String> = data.conn().map(|conn| speakers.iter().filter(|s| crate::profiles::is_valid_id(s)).filter_map(|s| crate::collective::threads::name_of(&conn, s).filter(|n| !n.trim().is_empty()).map(|n| (s.clone(), n))).collect()).unwrap_or_default();
+    speakers.sort_by_key(|s| fold(names.get(s).unwrap_or(s)));
     let sources: Vec<String> = pool.iter().map(|i| i.source.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
     if q.unnamed == Some(true) {
         pool.retain(|i| i.speaker.is_none());
@@ -559,8 +567,11 @@ pub fn page(data: &UserData, q: &ArchiveQuery) -> AppResult<ArchivePage> {
     let total = pool.len();
     let limit = q.limit.clamp(1, 200);
     let offset = if total > 0 && q.offset >= total { (total - 1) / limit * limit } else { q.offset };
-    let items = pool.into_iter().skip(offset).take(limit).collect();
-    Ok(ArchivePage { items, total, offset, counts, speakers, sources, listening })
+    let items = pool.into_iter().skip(offset).take(limit).map(|mut i: ArchiveItem| {
+        i.speaker_name = i.speaker.as_ref().and_then(|s| names.get(s).cloned());
+        i
+    }).collect();
+    Ok(ArchivePage { items, total, offset, counts, speakers, names, sources, listening })
 }
 
 pub fn item(data: &UserData, id: &str) -> AppResult<Option<ArchiveItem>> {

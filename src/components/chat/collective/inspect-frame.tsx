@@ -10,9 +10,9 @@ import { parseJson } from "@/components/chat/trace/tool-results";
 import { ShardAvatar } from "@/components/icons";
 import { SpecterArt } from "@/pages/collective/specter-art";
 import { useProfiles } from "@/pages/collective/use-specters";
-import { CopyId, PrestigeBadge, shortId, specterTitle, useLive } from "./shared";
+import { CopyId, TalkInPerson, PrestigeBadge, shortId, specterTitle, useLive } from "./shared";
 
-interface Seen {
+export interface Seen {
   id: string;
   kind: string;
   name: string | null;
@@ -63,7 +63,7 @@ function Stat({ label, value, hint, muted = false }: { label: string; value: str
   );
 }
 
-function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
+export function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
   const I = t.chat.collective.inspect;
   const [reading, setReading] = useState(false);
   const kind: SpecterKind = KINDS.has(specter.kind as SpecterKind) ? (specter.kind as SpecterKind) : "custom";
@@ -161,6 +161,7 @@ function PersonView({ person, photo, order, animate, open, onToggle }: { person:
             {hidden > 0 && <span className="px-1 text-[11.5px] text-muted-foreground tabular-nums">+{hidden}</span>}
           </span>
         )}
+        {reachable && <TalkInPerson peer={person.id} />}
         {reachable && (
           <button
             type="button"

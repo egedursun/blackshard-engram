@@ -315,6 +315,7 @@ pub fn run() {
             commands::collective::collective_email_change_confirm,
             commands::collective::collective_recovery_email,
             commands::chat::chat_unread_count,
+            commands::chat::chat_unread_outgoing,
             commands::chat::chat_empty_session,
             commands::chat::chat_create_session,
             commands::chat::chat_rename_session,

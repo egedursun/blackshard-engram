@@ -90,7 +90,7 @@ export function MadeView({ id, panel }: { id: string; panel: ArtifactPanel }) {
         {item && <MadeIcon item={item} className="size-8" />}
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14px] font-semibold text-foreground">{item?.title ?? ""}</p>
-          {item && <p className="truncate text-[11.5px] text-muted-foreground tabular-nums">{[kindName(item), formatRelative(item.updatedAt), item.speaker, item.source !== "chat" ? L.fromApi : null].filter(Boolean).join(" · ")}</p>}
+          {item && <p className="truncate text-[11.5px] text-muted-foreground tabular-nums">{[kindName(item), formatRelative(item.updatedAt), item.speakerName ?? item.speaker, item.source !== "chat" ? L.fromApi : null].filter(Boolean).join(" · ")}</p>}
         </div>
         <IconButton label={L.close} onClick={panel.close}>
           <X className="size-4" />
