@@ -65,6 +65,8 @@ pub struct Head {
     pub voice: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub face: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<serde_json::Value>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]

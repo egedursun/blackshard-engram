@@ -134,7 +134,11 @@ async fn arrive(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread:
     let conn = data.conn()?;
     let content = json!({ "blocks": [{ "type": "text", "text": text }], "attachments": attachments, "origin": { "kind": "collective_reply", "peer": tracked.peer, "message": tracked.id } });
     let now = crate::commands::now_ms();
-    let stored = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &thread.session_id, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
+    let mut stored = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &thread.session_id, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
+    if let Some(usage) = letter.head.usage.as_ref().filter(|u| u.is_object()) {
+        conn.execute("UPDATE chat_messages SET usage = ?2 WHERE id = ?1", rusqlite::params![stored.id, usage.to_string()])?;
+        stored.usage = Some(usage.clone());
+    }
     crate::chat::store::set_message_specter(&conn, &stored.id, tracked.specters.first().map(String::as_str))?;
     crate::chat::store::touch_session(&conn, &thread.session_id, now)?;
     conn.execute("UPDATE chat_sessions SET read_at = NULL WHERE id = ?1 AND read_at IS NOT NULL AND read_at < ?2", rusqlite::params![thread.session_id, now])?;

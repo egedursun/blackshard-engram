@@ -430,3 +430,23 @@ fn the_archive_names_who_each_collective_file_came_from() {
     assert_eq!(filtered.items.len(), 2, "the person filter finds everything exchanged with them");
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn clips_are_named_by_what_they_say_and_when() {
+    let at = 1_765_843_920_000;
+    let one = super::cards::clip_name("Deniz Leyla Aksu", "Selam, iyiyim, teşekkür ederim. Biraz yorgunum aslında, gece yarısını geçmiş.", at);
+    let two = super::cards::clip_name("Deniz Leyla Aksu", "Teklifin taslağını ekledim: kapsam/fiyat?", at + 60_000);
+    assert!(one.starts_with("Deniz Leyla Aksu · Selam, iyiyim, teşekkür ederim. Biraz yorgunum · "), "{one}");
+    assert!(two.contains("Teklifin taslağını ekledim kapsam fiyat · "), "{two}");
+    assert_ne!(one, two);
+    assert!(!one.chars().chain(two.chars()).any(|c| "/\\:*?\"<>|".contains(c)), "names are safe file names on every system");
+}
+
+#[test]
+fn a_reply_letter_carries_the_owners_time_and_tokens() {
+    let mut letter = super::letters::Letter::text("Cevap");
+    letter.head.usage = Some(serde_json::json!({ "inputTokens": 21_400, "outputTokens": 380, "durationMs": 6_400 }));
+    let back = super::letters::Letter::decode(&letter.encode().unwrap()).unwrap();
+    assert_eq!(back.head.usage, letter.head.usage);
+    assert_eq!(super::letters::Letter::decode(&super::letters::Letter::text("x").encode().unwrap()).unwrap().head.usage, None);
+}

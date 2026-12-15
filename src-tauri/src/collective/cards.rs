@@ -117,6 +117,25 @@ pub fn pack_clip(letter: &mut Letter, clip: &Clip) -> AppResult<Vec<String>> {
     Ok(put(letter, found)?.err().into_iter().collect())
 }
 
+const CLIP_WORDS: usize = 48;
+
+pub fn clip_name(owner: &str, text: &str, now: i64) -> String {
+    let clean = |s: &str| s.chars().map(|c| if c.is_control() || "/\\:*?\"<>|".contains(c) { ' ' } else { c }).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut opening = String::new();
+    for word in clean(text).split(' ') {
+        if !opening.is_empty() && opening.chars().count() + 1 + word.chars().count() > CLIP_WORDS {
+            break;
+        }
+        if !opening.is_empty() {
+            opening.push(' ');
+        }
+        opening.extend(word.chars().take(CLIP_WORDS));
+    }
+    let opening = opening.trim_end_matches(|c: char| c.is_ascii_punctuation() || c == '…').to_string();
+    let when = crate::chat::iso_time(now).replace(':', ".");
+    [clean(owner), opening, when].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ")
+}
+
 pub struct Clip {
     pub name: String,
     pub mime: &'static str,

@@ -291,6 +291,7 @@ async fn deliver(app: &AppHandle, data: &Arc<UserData>, tracked: &threads::Track
     }
     let caller_key = with_desk(&data.profile_id, |d| d.running.get(&tracked.id).map(|i| i.from_key.clone()));
     let mut letter = reply_letter(&message.content);
+    letter.head.usage = message.usage.clone();
     let left_out = super::cards::pack(data, &message.session_id, &super::cards::made_in(&message.content), &mut letter).unwrap_or_default();
     if !left_out.is_empty() {
         letter.head.text = format!("{}\n\n{}", letter.head.text, crate::t!("ai.chat.collective_left_out", names = left_out.join(", "))).trim().to_string();
@@ -298,7 +299,8 @@ async fn deliver(app: &AppHandle, data: &Arc<UserData>, tracked: &threads::Track
     let silent = crate::chat::is_silent(&message.content) || (letter.head.text.trim().is_empty() && letter.files.is_empty());
     let (voice, face) = with_desk(&data.profile_id, |d| d.asked.remove(&tracked.id)).unwrap_or((false, false));
     if !silent && !letter.head.text.trim().is_empty() && (voice || face) {
-        let name = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
+        let owner = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
+        let name = super::cards::clip_name(&owner, &letter.head.text, crate::commands::now_ms());
         let (shared, id) = (Arc::clone(data), message.id.clone());
         let app = app.clone();
         let made = tauri::async_runtime::spawn_blocking(move || super::cards::clip(&app, &shared, &id, &name, voice, face)).await.ok().flatten();
