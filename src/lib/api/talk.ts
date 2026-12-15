@@ -96,6 +96,7 @@ export const talkApi = {
   collectiveOpenThread: (peer: string) => call<ChatSession>("collective_open_thread", { peer }),
   collectiveThread: (sessionId: string) => call<TalkThreadView | null>("collective_thread", { sessionId }),
   collectiveThreadSpecters: (sessionId: string, specters: string[]) => call<void>("collective_thread_specters", { sessionId, specters }),
+  collectiveFilePeaks: (id: string, bins: number) => call<number[]>("collective_file_peaks", { id, bins }),
   collectiveSend: (sessionId: string, text: string, attachments: string[], priceMicro: number, voice: boolean, face: boolean) => call<TalkMessage>("collective_send", { sessionId, text, attachments, priceMicro, voice, face }),
   collectiveCancel: (messageId: string) => call<void>("collective_cancel", { messageId }),
   collectivePeople: () => call<TalkPerson[]>("collective_people"),

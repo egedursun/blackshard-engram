@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, File, FileText, Film, FolderOpen, Loader2, Package, Star, Tag, UserX, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
@@ -10,7 +10,8 @@ import { ShardAvatar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tip";
-import { AudioPlayer, VideoDialog, VideoThumb } from "@/components/media-player";
+import { VideoDialog, VideoThumb } from "@/components/media-player";
+import { RecordingPlayer } from "@/components/recording-player";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CopyId, specterTitle } from "@/components/chat/collective/shared";
 import { SpecterPanel } from "@/components/chat/collective/inspect-frame";
@@ -284,14 +285,11 @@ function FileName({ item, icon: Icon }: { item: ChatAttachmentRef; icon: typeof 
 }
 
 function ReceivedAudio({ item, autoPlay }: { item: ChatAttachmentRef; autoPlay: boolean }) {
-  const media = useRef<HTMLMediaElement | null>(null);
-  useEffect(() => {
-    if (autoPlay) void media.current?.play().catch(() => undefined);
-  }, [autoPlay]);
+  const adapter = useMemo(() => ({ recordingFile: async () => item.path || null, peaks: (bins: number) => api.collectiveFilePeaks(item.id, bins) }), [item.id, item.path]);
   return (
-    <div className="w-full max-w-md space-y-1">
+    <div className="w-full max-w-lg space-y-1">
       <FileName item={item} icon={AudioLines} />
-      <AudioPlayer item={item} mediaRef={media} />
+      <RecordingPlayer adapter={adapter} version={0} autoPlay={autoPlay} />
     </div>
   );
 }

@@ -18,9 +18,10 @@ const WAVE_BINS = 160;
 interface Props {
   adapter: Pick<EntryAdapter<never>, "recordingFile" | "peaks">;
   version: number;
+  autoPlay?: boolean;
 }
 
-export function RecordingPlayer({ adapter, version }: Props) {
+export function RecordingPlayer({ adapter, version, autoPlay = false }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [peaks, setPeaks] = useState<number[]>([]);
@@ -68,6 +69,10 @@ export function RecordingPlayer({ adapter, version }: Props) {
   useEffect(() => {
     if (audioRef.current) audioRef.current.playbackRate = SPEEDS[speedIndex];
   }, [speedIndex, src]);
+
+  useEffect(() => {
+    if (autoPlay && src) void audioRef.current?.play().catch(() => undefined);
+  }, [autoPlay, src]);
 
   function toggle() {
     const el = audioRef.current;

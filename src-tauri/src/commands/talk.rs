@@ -270,3 +270,19 @@ pub async fn collective_set_paid_rule(state: State<'_, AppState>, on: bool) -> A
     let data = state.active_data()?;
     blocking(move || outgoing::set_paid_without_asking(&data, on).map(|_| on)).await
 }
+
+#[tauri::command]
+pub async fn collective_file_peaks(state: State<'_, AppState>, id: String, bins: u32) -> AppResult<Vec<f32>> {
+    let data = state.active_data()?;
+    if !store::is_id(&id) {
+        return Err(AppError::Validation(crate::t!("core.agent.not_found")));
+    }
+    let bins = crate::commands::common::peak_bins(bins);
+    blocking(move || {
+        let record = crate::agent::get_any(&*data.conn()?, &id)?.ok_or_else(|| AppError::Validation(crate::t!("core.agent.not_found")))?;
+        let path = crate::agent::original_path(&data, &record).filter(|p| p.is_file()).or_else(|| crate::agent::file_path(&data, &record)).ok_or_else(|| AppError::Validation(crate::t!("core.archive.file_missing")))?;
+        let samples = crate::experience::audio_in::read_all(&path, usize::MAX).or_else(|_| crate::audio::read_wav_any(&path).map(|(s, _)| s))?;
+        Ok(crate::audio::peaks(&samples, bins))
+    })
+    .await
+}

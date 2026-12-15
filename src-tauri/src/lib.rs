@@ -284,6 +284,7 @@ pub fn run() {
             commands::talk::collective_send,
             commands::talk::collective_cancel,
             commands::talk::collective_people,
+            commands::talk::collective_file_peaks,
             commands::talk::collective_block,
             commands::talk::collective_save_person,
             commands::talk::collective_activity,
