@@ -184,6 +184,8 @@ Each profile keeps its Cloud Sync state in `users/<user-id>/sync/`, which never 
 
 `state.json` also holds `specters_pending` and `profile_pending`, set when the Specter settings or the profile card couldn't reach Collective yet and sent with the next sync, and `specters_off`, set when the copy was deleted so every Specter is turned off the next time the profile's data is open.
 
+Discovery Index records aren't kept on disk: every sync makes them again from the memory index and the Specter cards and sends only those Collective doesn't hold yet (see [Obsidian Collective](collective.md#discovery-index-and-search)).
+
 A download from Collective works in `users/.collective-download-<copy-id>/` until it becomes a profile: `download.json` names the download and the copy version it belongs to, so it can resume without a second charge. The data folder's `terms.json` records the app version whose terms were accepted. See [Obsidian Collective](collective.md).
 
 ## The memory index

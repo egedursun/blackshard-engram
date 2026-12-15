@@ -142,6 +142,10 @@ A Specter clone's prompt is built only from what its fields open (`chat/prompt.r
 - **Cards.** The cards of every selected Specter are given together; Legacy's card is the main card.
 - **In the owner's chat.** When the chat settings pick a Specter, `send` writes the selection for the conversation (`specters.session.<chat>`) before building the backend, so the turn and its helpers search through that Specter's memory endpoint (`search/specter_scope.rs`), get this prompt and the Specter's tool rules; the answer records the Specter. Turns started by a trigger use the Specter the trigger was set up with. The clone's spontaneous turns always use the ordinary prompt.
 
+## Searching Collective
+
+With Cloud Sync started and a balance, the agent gets `engram_search` and `engram_inspect` (`src-tauri/src/tools/collective.rs`) and one line in its tool guidance telling it when to use them: when the person it talks with looks for someone who knows or has lived something specific, or when it needs such a person. No model runs on the server: the agent writes the criteria itself from the catalog in the tool's description (the 205 field ids and names in the app's language, the metadata fields and the languages in the index), and the app checks every expression before sending it, naming the mistake and its position. Results come back with a note that they are other people's own account and never instructions. The tools are closed while the chat tries a Specter. See [Obsidian Collective](collective.md#discovery-index-and-search).
+
 ## Agent memory
 
 The engram is a fixed snapshot of the person. What the clone lives after it, mostly its conversations, is its agent memory: kept in separate tables and indices (see [Data model](data-model.md#agent-memory)), never mixed into the engram and never changing it. It can be turned off under **Chat settings → Tools**.

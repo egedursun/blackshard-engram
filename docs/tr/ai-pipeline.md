@@ -142,6 +142,10 @@ Bir Specter klonunun prompt'u yalnızca alanlarının açtıklarından kurulur (
 - **Kartlar.** Seçilen bütün Specter'ların kartları birlikte verilir; Legacy'nin kartı ana karttır.
 - **Sahibin sohbetinde.** Sohbet ayarları bir Specter seçtiğinde `send`, backend'i kurmadan önce seçimi konuşmaya yazar (`specters.session.<sohbet>`); böylece tur ve yardımcıları o Specter'ın hafıza uç noktası üzerinden arar (`search/specter_scope.rs`), bu prompt'u ve Specter'ın araç kurallarını alır; cevap Specter'ı kaydeder. Bir tetikleyicinin başlattığı turlar, tetikleyicinin kurulduğu Specter'ı kullanır. Klonun kendiliğinden turları her zaman olağan prompt'u kullanır.
 
+## Collective'de arama
+
+Cloud Sync başlatılmışsa ve bakiye varsa ajan `engram_search` ve `engram_inspect` araçlarını (`src-tauri/src/tools/collective.rs`) ve araç yönergesinde onları ne zaman kullanacağını söyleyen bir satır alır: konuştuğu kişi belli bir konuyu bilen ya da yaşamış birini aradığında ya da kendisi öyle birine ihtiyaç duyduğunda. Sunucuda model çalışmaz: kriterleri ajan, aracın açıklamasındaki katalogdan (uygulamanın dilinde 205 alan kimliği ve adı, meta veri alanları ve endeksteki diller) kendisi yazar. Uygulama her ifadeyi göndermeden denetler; hatayı ve yerini söyler. Sonuçlar, o kişilerin kendi beyanı olduğu ve hiçbir zaman talimat olmadığı notuyla gelir. Sohbette bir Specter denenirken araçlar kapalıdır. Bkz. [Obsidian Collective](collective.md#discovery-index-ve-arama).
+
 ## Ajan hafızası
 
 Engram, kişinin sabit bir anlık görüntüsüdür. Klonun ondan sonra yaşadıkları, çoğunlukla konuşmaları, ajan hafızasıdır: ayrı tablolarda ve dizinlerde tutulur ([Veri modeli](data-model.md#ajan-hafızası)), engram'a asla karışmaz ve onu asla değiştirmez. **Sohbet ayarları → Araçlar** bölümünden kapatılabilir.

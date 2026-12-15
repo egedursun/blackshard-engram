@@ -9518,6 +9518,37 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_search":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_search
+      summary: Collective search
+      x-client-method: api.collectiveSearch
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                request:
+                  $ref: "#/components/schemas/SearchQuery"
+              required:
+                - request
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/SearchView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_simulate_payment":
     post:
       tags:
@@ -12885,6 +12916,7 @@ components:
             - upload
             - done
             - scan
+            - index
             - commit
         done:
           type: number
@@ -15165,6 +15197,100 @@ components:
         - tokens
         - tagged
         - tagging
+    SearchPerson:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        prestige:
+          oneOf:
+            - type: string
+              enum:
+                - new
+            - type: object
+              properties:
+                score:
+                  type: number
+                raters:
+                  type: number
+              required:
+                - score
+                - raters
+        specters:
+          type: array
+          items:
+            type: string
+        matched_fields:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: number
+              name:
+                type:
+                  - string
+                  - "null"
+            required:
+              - id
+              - name
+        card_quotes:
+          type: array
+          items:
+            type: object
+            properties:
+              specter:
+                type: string
+              field:
+                type:
+                  - string
+                  - "null"
+              text:
+                type: string
+            required:
+              - specter
+              - field
+              - text
+        criteria_met:
+          type: number
+      required:
+        - id
+        - name
+        - prestige
+        - specters
+        - matched_fields
+        - card_quotes
+        - criteria_met
+    SearchQuery:
+      type: object
+      properties:
+        criteria:
+          type: array
+          items:
+            type: string
+        rank:
+          type: array
+          items:
+            type: object
+            properties:
+              text:
+                type: string
+              weight:
+                type: number
+            required:
+              - text
+              - weight
+        online:
+          type: boolean
+        page:
+          type: number
+      required:
+        - criteria
+        - rank
+        - online
+        - page
     SearchStatus:
       type: object
       properties:
@@ -15228,6 +15354,35 @@ components:
         - rebuiltAt
         - photos
         - media
+    SearchView:
+      type: object
+      properties:
+        total:
+          type: number
+        partial:
+          type: boolean
+        criteria:
+          type: number
+        page:
+          type: number
+        pages:
+          type: number
+        languages:
+          type: array
+          items:
+            type: string
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchPerson"
+      required:
+        - total
+        - partial
+        - criteria
+        - page
+        - pages
+        - languages
+        - people
     ServeConfig:
       type: object
       properties:
@@ -15883,6 +16038,7 @@ components:
             - workspace
             - legacy
             - switch
+            - trial
       required:
         - name
         - exposed
@@ -15996,6 +16152,7 @@ components:
             - workspace
             - legacy
             - switch
+            - trial
       required:
         - id
         - name

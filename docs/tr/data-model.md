@@ -184,6 +184,8 @@ Her profil Cloud Sync durumunu `users/<kullanıcı-id>/sync/` içinde tutar; bu 
 
 `state.json` ayrıca şunları tutar: Specter ayarları ya da profil kartı Collective'e henüz ulaşamadığında konan ve sonraki sync'le gönderilen `specters_pending` ile `profile_pending`; kopya silindiğinde konan ve profilin verisi bir sonraki açılışta bütün Specter'ları kapatan `specters_off`.
 
+Discovery Index kayıtları diskte tutulmaz: her sync onları hafıza dizininden ve Specter kartlarından yeniden üretir ve yalnızca Collective'de olmayanları gönderir (bkz. [Obsidian Collective](collective.md#discovery-index-ve-arama)).
+
 Collective'den bir indirme, profil olana kadar `users/.collective-download-<kopya-id>/` içinde çalışır: `download.json` indirmeyi ve ait olduğu kopya sürümünü adlandırır; böylece indirme ikinci kez ücretlendirilmeden devam edebilir. Veri klasöründeki `terms.json`, koşulları kabul edilen uygulama sürümünü tutar. Bkz. [Obsidian Collective](collective.md).
 
 ## Hafıza dizini
