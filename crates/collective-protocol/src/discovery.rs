@@ -226,6 +226,14 @@ pub struct Quote {
     pub text: String,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SpecterLabel {
+    pub id: String,
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct PersonCard {
     pub id: String,
@@ -233,6 +241,8 @@ pub struct PersonCard {
     pub photo: Option<String>,
     pub prestige: Option<Prestige>,
     pub specters: Vec<String>,
+    #[serde(default)]
+    pub labels: Vec<SpecterLabel>,
     pub fields: Vec<u16>,
     pub quotes: Vec<Quote>,
     pub matched: u32,
