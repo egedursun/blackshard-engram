@@ -43,26 +43,38 @@ pub async fn collective_open_thread(app: AppHandle, state: State<'_, AppState>, 
     }
     let me = Me::of(&state, &data)?;
     let profile = talk::profile(&me, &peer).await.map_err(talk::failure)?;
-    let session = blocking(move || {
-        let conn = data.conn()?;
-        let now = now_ms();
-        threads::remember(&conn, &peer, &profile.name, profile.photo.as_deref(), now)?;
-        let existing: Option<String> = conn
-            .query_row("SELECT session_id FROM collective_threads WHERE direction = 'out' AND kind = 'h2a' AND peer = ?1 ORDER BY created_at DESC LIMIT 1", [&peer], |r| r.get(0))
-            .ok();
-        if let Some(id) = existing {
-            if let Some(found) = store::get_session(&conn, &id)? {
-                return Ok(found);
-            }
-        }
-        let title: String = profile.name.chars().take(200).collect();
-        let session = store::create_session(&conn, if title.trim().is_empty() { &peer } else { &title }, now)?;
-        threads::add_thread(&conn, &Thread { direction: "out".into(), peer: peer.clone(), conversation: store::new_id(), kind: "h2a".into(), session_id: session.id.clone(), specters: Vec::new(), created_at: now })?;
-        store::get_session(&conn, &session.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.commands.chat.session_unreadable")))
-    })
-    .await?;
+    let session = blocking(move || ensure_thread(&*data.conn()?, &peer, &profile.name, profile.photo.as_deref(), now_ms())).await?;
     changed(&app);
     Ok(session)
+}
+
+pub fn ensure_thread(conn: &rusqlite::Connection, peer: &str, name: &str, photo: Option<&str>, now: i64) -> AppResult<store::Session> {
+    threads::remember(conn, peer, name, photo, now)?;
+    let existing: Option<String> = conn
+        .query_row("SELECT session_id FROM collective_threads WHERE direction = 'out' AND kind = 'h2a' AND peer = ?1 ORDER BY created_at DESC LIMIT 1", [peer], |r| r.get(0))
+        .ok();
+    if let Some(id) = existing {
+        if let Some(found) = store::get_session(conn, &id)? {
+            return Ok(found);
+        }
+    }
+    let title: String = name.chars().take(200).collect();
+    let session = store::create_session(conn, if title.trim().is_empty() { peer } else { &title }, now)?;
+    threads::add_thread(conn, &Thread { direction: "out".into(), peer: peer.into(), conversation: store::new_id(), kind: "h2a".into(), session_id: session.id.clone(), specters: Vec::new(), created_at: now })?;
+    store::get_session(conn, &session.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.commands.chat.session_unreadable")))
+}
+
+pub fn unsave(conn: &rusqlite::Connection, peer: &str, now: i64) -> AppResult<()> {
+    threads::set_saved(conn, peer, false, now)?;
+    let empty: Vec<String> = {
+        let mut stmt = conn.prepare("SELECT t.session_id FROM collective_threads t WHERE t.peer = ?1 AND t.kind = 'h2a' AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = t.session_id)")?;
+        let rows = stmt.query_map([peer], |r| r.get(0))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    for session in empty {
+        store::delete_session(conn, &session)?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -161,7 +173,18 @@ pub async fn collective_block(app: AppHandle, state: State<'_, AppState>, peer: 
 pub async fn collective_save_person(app: AppHandle, state: State<'_, AppState>, peer: String, saved: bool) -> AppResult<()> {
     let data = state.active_data()?;
     let peer = valid_peer(&peer)?;
-    blocking(move || threads::set_saved(&*data.conn()?, &peer, saved, now_ms())).await?;
+    blocking(move || {
+        let conn = data.conn()?;
+        let now = now_ms();
+        if saved {
+            let name = threads::name_of(&conn, &peer).unwrap_or_default();
+            ensure_thread(&conn, &peer, &name, None, now)?;
+            threads::set_saved(&conn, &peer, true, now).map(|_| ())
+        } else {
+            unsave(&conn, &peer, now)
+        }
+    })
+    .await?;
     changed(&app);
     Ok(())
 }

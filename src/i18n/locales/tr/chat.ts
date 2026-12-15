@@ -640,6 +640,8 @@ export const chat = {
     tabsLabel: "Sohbet türü",
     newThread: "Yeni",
     newTitle: "Biriyle konuşmayı aç",
+    peopleTitle: "Kişilerin",
+    orPaste: "ya da bir ID yapıştır",
     idLabel: "Kişinin BlackShard ID'si",
     idPlaceholder: "32 karakterlik ID'yi yapıştır",
     open: "Aç",

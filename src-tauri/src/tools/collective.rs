@@ -237,7 +237,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
             let now = crate::commands::now_ms();
             let done = match name {
                 SAVE => save(&state, ctx.data, &id, now).await,
-                DELETE => ctx.data.conn().and_then(|c| crate::collective::threads::set_saved(&c, &id, false, now)).map(|_| json!({ "removed": id })),
+                DELETE => ctx.data.conn().and_then(|c| crate::commands::talk::unsave(&c, &id, now)).map(|_| json!({ "removed": id })),
                 _ => {
                     let blocked = args.get("blocked").and_then(Value::as_bool).unwrap_or(true);
                     crate::commands::talk::block(&state, ctx.data, &id, blocked).await.map(|_| json!({ "id": id, "blocked": blocked }))
@@ -260,7 +260,7 @@ async fn save(state: &AppState, data: &crate::user_data::UserData, id: &str, now
     let me = crate::collective::talk::Me::of(state, data)?;
     let profile = crate::collective::talk::profile(&me, id).await.map_err(crate::collective::talk::failure)?;
     let conn = data.conn()?;
-    crate::collective::threads::remember(&conn, id, &profile.name, profile.photo.as_deref(), now)?;
+    crate::commands::talk::ensure_thread(&conn, id, &profile.name, profile.photo.as_deref(), now)?;
     crate::collective::threads::set_saved(&conn, id, true, now)?;
     Ok(json!({ "saved": id, "name": profile.name }))
 }

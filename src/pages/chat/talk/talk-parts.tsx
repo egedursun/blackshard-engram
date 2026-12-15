@@ -1,8 +1,8 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowUp, Ban, CircleCheck, CircleSlash, Clock3, Loader2, Plus, Tag, UserX, X } from "lucide-react";
 
 import { t } from "@/i18n";
-import type { ChatTab, InspectedSpecter, TalkMessage, TalkPerson } from "@/lib/api";
+import { api, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
 import { formatCredits } from "@/lib/format";
 import { initialOf } from "@/lib/people";
 import { cn } from "@/lib/utils";
@@ -40,9 +40,15 @@ export function NewThread({ onOpen }: { onOpen: (peer: string) => Promise<void> 
   const [id, setId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const peer = id.trim().toLowerCase();
+  const [people, setPeople] = useState<TalkPerson[] | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    api.collectivePeople().then(
+      (list) => setPeople(list.filter((p) => !p.blocked)),
+      () => setPeople([]),
+    );
+  }, [open]);
+  const go = async (peer: string) => {
     if (!peer) return;
     setBusy(true);
     setError(null);
@@ -55,6 +61,10 @@ export function NewThread({ onOpen }: { onOpen: (peer: string) => Promise<void> 
     } finally {
       setBusy(false);
     }
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void go(id.trim().toLowerCase());
   };
   if (!open) {
     return (
@@ -73,6 +83,19 @@ export function NewThread({ onOpen }: { onOpen: (peer: string) => Promise<void> 
           <X className="size-3.5" />
         </button>
       </div>
+      {people && people.length > 0 && (
+        <ul aria-label={T.peopleTitle} className="max-h-44 space-y-0.5 overflow-y-auto scrollbar-thin">
+          {people.map((p) => (
+            <li key={p.peer}>
+              <button type="button" disabled={busy} onClick={() => void go(p.peer)} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+                <PersonAvatar person={p} peer={p.peer} />
+                <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/90">{p.name || p.peer}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {people && people.length > 0 && <p className="pt-0.5 text-[11px] text-muted-foreground">{T.orPaste}</p>}
       <div className="flex gap-1.5">
         <Input id="talk-new-id" autoFocus value={id} onChange={(e) => setId(e.target.value)} placeholder={T.idPlaceholder} aria-label={T.idLabel} spellCheck={false} autoComplete="off" className="h-8 flex-1 font-mono text-[12px]" />
         <Button type="submit" size="sm" disabled={busy || !id.trim()} className="h-8 shrink-0">

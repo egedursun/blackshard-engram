@@ -642,6 +642,8 @@ export const chat: Messages["chat"] = {
     tabsLabel: "Chat type",
     newThread: "New",
     newTitle: "Open a conversation with someone",
+    peopleTitle: "Your people",
+    orPaste: "or paste an ID",
     idLabel: "Their BlackShard ID",
     idPlaceholder: "Paste the 32-character ID",
     open: "Open",
