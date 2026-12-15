@@ -1,0 +1,315 @@
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use collective_protocol::conversations::{Incoming, InboxLimits};
+use collective_protocol::ErrorCode;
+use rusqlite::params;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter, Manager};
+
+use super::letters::Letter;
+use super::talk::{self, Me};
+use super::threads::{self, NewTracked, Thread};
+use crate::error::AppResult;
+use crate::state::AppState;
+use crate::user_data::UserData;
+
+pub const CONCURRENT: usize = 4;
+pub const CHANGED_EVENT: &str = "collective://threads";
+const LIMITS: &str = "collective.incoming";
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Limits {
+    pub engram_tokens: i64,
+    pub total_tokens: i64,
+    pub per_engram: u32,
+    pub total: u32,
+    pub ttl_hours: u32,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        let queue = InboxLimits::default();
+        Self { engram_tokens: 1_000_000, total_tokens: 3_000_000, per_engram: queue.per_engram, total: queue.total, ttl_hours: queue.ttl_hours }
+    }
+}
+
+impl Limits {
+    pub fn queue(&self) -> InboxLimits {
+        InboxLimits { per_engram: self.per_engram, total: self.total, ttl_hours: self.ttl_hours }
+    }
+
+    pub fn is_sound(&self) -> bool {
+        self.engram_tokens > 0 && self.total_tokens >= self.engram_tokens && self.queue().is_sound()
+    }
+}
+
+pub fn limits(data: &UserData) -> Limits {
+    let raw = data.conn().ok().and_then(|c| crate::db::get_setting(&c, LIMITS).ok().flatten());
+    crate::lenient::over(Limits::default(), raw.as_deref(), Limits::is_sound)
+}
+
+pub fn save_limits(data: &UserData, limits: &Limits) -> AppResult<()> {
+    crate::db::set_setting(&*data.conn()?, LIMITS, &serde_json::to_string(limits).unwrap_or_default())
+}
+
+#[derive(Default)]
+struct Desk {
+    running: HashMap<String, Incoming>,
+    pulling: bool,
+    again: bool,
+    recovered: bool,
+}
+
+fn desks() -> &'static Mutex<HashMap<String, Desk>> {
+    static DESKS: OnceLock<Mutex<HashMap<String, Desk>>> = OnceLock::new();
+    DESKS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn with_desk<R>(profile: &str, f: impl FnOnce(&mut Desk) -> R) -> R {
+    let mut desks = desks().lock().unwrap_or_else(|e| e.into_inner());
+    f(desks.entry(profile.to_string()).or_default())
+}
+
+pub fn busy(profile: &str) -> usize {
+    with_desk(profile, |d| d.running.len())
+}
+
+pub fn forget(profile: &str) {
+    if let Ok(mut desks) = desks().lock() {
+        desks.remove(profile);
+    }
+}
+
+pub fn kick(app: &AppHandle, data: Arc<UserData>) {
+    let start = with_desk(&data.profile_id, |d| {
+        if d.pulling {
+            d.again = true;
+            false
+        } else {
+            d.pulling = true;
+            true
+        }
+    });
+    if !start {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            pull(&app, &data).await;
+            let again = with_desk(&data.profile_id, |d| {
+                if d.again {
+                    d.again = false;
+                    true
+                } else {
+                    d.pulling = false;
+                    false
+                }
+            });
+            if !again {
+                break;
+            }
+        }
+    });
+}
+
+fn emit(app: &AppHandle) {
+    let _ = app.emit(CHANGED_EVENT, ());
+}
+
+async fn recover(me: &Me, data: &UserData) {
+    let stale: Vec<String> = data
+        .conn()
+        .ok()
+        .and_then(|c| {
+            let mut stmt = c.prepare("SELECT id FROM collective_messages WHERE direction = 'in' AND state = 'processing'").ok()?;
+            let rows = stmt.query_map([], |r| r.get::<_, String>(0)).ok()?;
+            Some(rows.filter_map(Result::ok).collect())
+        })
+        .unwrap_or_default();
+    for id in stale {
+        let _ = talk::requeue(me, &id).await;
+        if let Ok(conn) = data.conn() {
+            let _ = threads::set_state(&conn, &id, "queued", None, crate::commands::now_ms());
+        }
+    }
+}
+
+async fn pull(app: &AppHandle, data: &Arc<UserData>) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let Ok(me) = Me::of(&state, data) else { return };
+    if !with_desk(&data.profile_id, |d| std::mem::replace(&mut d.recovered, true)) {
+        recover(&me, data).await;
+    }
+    let Ok(waiting) = talk::inbox(&me).await else { return };
+    let limits = limits(data);
+    let now = crate::commands::now_ms();
+    for incoming in waiting {
+        if busy(&data.profile_id) >= CONCURRENT {
+            break;
+        }
+        if with_desk(&data.profile_id, |d| d.running.contains_key(&incoming.id)) {
+            continue;
+        }
+        let verdict = {
+            let Ok(conn) = data.conn() else { return };
+            if threads::tokens_this_hour(&conn, None, now).unwrap_or(0) >= limits.total_tokens {
+                Some(true)
+            } else if threads::tokens_this_hour(&conn, Some(&incoming.from), now).unwrap_or(0) >= limits.engram_tokens {
+                Some(false)
+            } else if threads::thread(&conn, "in", &incoming.from, &incoming.conversation).ok().flatten().is_some_and(|t| state.chat.is_running(&t.session_id)) {
+                Some(false)
+            } else {
+                None
+            }
+        };
+        match verdict {
+            Some(true) => break,
+            Some(false) => continue,
+            None => {}
+        }
+        match talk::claim(&me, &incoming.id).await {
+            Ok(()) => {}
+            Err(_) => continue,
+        }
+        with_desk(&data.profile_id, |d| d.running.insert(incoming.id.clone(), incoming.clone()));
+        let app = app.clone();
+        let data = Arc::clone(data);
+        tauri::async_runtime::spawn(async move {
+            if let Err(e) = begin(&app, &data, &incoming).await {
+                eprintln!("collective incoming {}: {e}", incoming.id);
+                if let Some(state) = app.try_state::<AppState>() {
+                    if let Ok(me) = Me::of(&state, &data) {
+                        let _ = talk::requeue(&me, &incoming.id).await;
+                    }
+                }
+                with_desk(&data.profile_id, |d| d.running.remove(&incoming.id));
+            }
+        });
+    }
+}
+
+fn session_for(data: &UserData, incoming: &Incoming, now: i64) -> AppResult<Thread> {
+    let conn = data.conn()?;
+    threads::remember(&conn, &incoming.from, &incoming.name, incoming.photo.as_deref(), now)?;
+    if let Some(thread) = threads::thread(&conn, "in", &incoming.from, &incoming.conversation)? {
+        threads::set_specters(&conn, &thread.session_id, &incoming.specters)?;
+        return Ok(Thread { specters: incoming.specters.clone(), ..thread });
+    }
+    let title: String = if incoming.name.trim().is_empty() { incoming.from.chars().take(12).collect() } else { incoming.name.chars().take(200).collect() };
+    let session = crate::chat::store::create_session(&conn, &title, now)?;
+    crate::agent::set_session_speaker(&conn, &session.id, Some(&incoming.from), true, now)?;
+    let thread = Thread { direction: "in".into(), peer: incoming.from.clone(), conversation: incoming.conversation.clone(), kind: "in".into(), session_id: session.id, specters: incoming.specters.clone(), created_at: now };
+    threads::add_thread(&conn, &thread)?;
+    Ok(thread)
+}
+
+fn text_of(letter: &Letter) -> String {
+    let names: Vec<&str> = letter.head.files.iter().map(|f| f.name.as_str()).collect();
+    match (letter.head.text.trim().is_empty(), names.is_empty()) {
+        (false, true) => letter.head.text.clone(),
+        (false, false) => format!("{}\n\n{}", letter.head.text, crate::t!("ai.chat.collective_files", names = names.join(", "))),
+        (true, false) => crate::t!("ai.chat.collective_files", names = names.join(", ")),
+        (true, true) => String::new(),
+    }
+}
+
+async fn begin(app: &AppHandle, data: &Arc<UserData>, incoming: &Incoming) -> AppResult<()> {
+    let state = app.state::<AppState>();
+    let me = Me::of(&state, data)?;
+    let letter = match talk::read(&me, incoming).await {
+        Ok(letter) => letter,
+        Err(_) => {
+            let _ = talk::finish(&me, &incoming.id, false).await;
+            with_desk(&data.profile_id, |d| d.running.remove(&incoming.id));
+            return Ok(());
+        }
+    };
+    let now = crate::commands::now_ms();
+    let thread = session_for(data, incoming, now)?;
+    {
+        let conn = data.conn()?;
+        threads::track(&conn, NewTracked { id: &incoming.id, direction: "in", peer: &incoming.from, conversation: &incoming.conversation, session_id: &thread.session_id, chat_message: None, specters: &incoming.specters, price_micro: incoming.price_micro, state: "processing" }, now)?;
+        threads::set_state(&conn, &incoming.id, "processing", None, now)?;
+    }
+    emit(app);
+    let mut text = text_of(&letter);
+    if text.trim().is_empty() {
+        text = "…".into();
+    }
+    let origin = json!({ "kind": "collective", "from": incoming.from, "name": incoming.name, "message": incoming.id, "specters": incoming.specters, "price_micro": incoming.price_micro });
+    let sent = crate::commands::chat::send_as(app, &state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), None, Some(origin)).await?;
+    threads::set_chat_message(&*data.conn()?, &incoming.id, &sent.assistant.id, crate::commands::now_ms())?;
+    Ok(())
+}
+
+fn reply_letter(content: &Value) -> Letter {
+    let text = content
+        .get("blocks")
+        .and_then(Value::as_array)
+        .map(|blocks| blocks.iter().filter(|b| b.get("type") == Some(&json!("text"))).filter_map(|b| b.get("text").and_then(Value::as_str)).map(str::trim).filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n\n"))
+        .unwrap_or_default();
+    Letter::text(text)
+}
+
+fn tokens_of(usage: Option<&Value>) -> i64 {
+    let Some(usage) = usage else { return 0 };
+    ["inputTokens", "outputTokens", "input_tokens", "output_tokens"].iter().filter_map(|k| usage.get(*k).and_then(Value::as_i64)).sum()
+}
+
+pub fn after_turn(app: &AppHandle, data: &Arc<UserData>, message: &crate::chat::store::Message) {
+    let Ok(conn) = data.conn() else { return };
+    let Ok(Some(tracked)) = threads::tracked_by_chat(&conn, &message.id) else { return };
+    if tracked.direction != "in" || tracked.state != "processing" {
+        return;
+    }
+    let now = crate::commands::now_ms();
+    let _ = threads::add_tokens(&conn, &tracked.peer, tokens_of(message.usage.as_ref()), now);
+    drop(conn);
+    let app = app.clone();
+    let data = Arc::clone(data);
+    let message = message.clone();
+    tauri::async_runtime::spawn(async move {
+        deliver(&app, &data, &tracked, &message).await;
+        with_desk(&data.profile_id, |d| d.running.remove(&tracked.id));
+        emit(&app);
+        kick(&app, data);
+    });
+}
+
+async fn deliver(app: &AppHandle, data: &Arc<UserData>, tracked: &threads::Tracked, message: &crate::chat::store::Message) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let Ok(me) = Me::of(&state, data) else { return };
+    let now = crate::commands::now_ms();
+    if message.status == "error" {
+        let _ = talk::requeue(&me, &tracked.id).await;
+        if let Ok(conn) = data.conn() {
+            let _ = conn.execute("DELETE FROM chat_messages WHERE session_id = ?1 AND seq IN (?2, ?2 - 1)", params![message.session_id, message.seq]);
+            let _ = threads::set_state(&conn, &tracked.id, "queued", None, now);
+        }
+        return;
+    }
+    let caller_key = with_desk(&data.profile_id, |d| d.running.get(&tracked.id).map(|i| i.from_key.clone()));
+    let letter = reply_letter(&message.content);
+    let silent = crate::chat::is_silent(&message.content) || letter.head.text.trim().is_empty();
+    let sent = if silent {
+        false
+    } else {
+        match caller_key {
+            Some(key) => talk::reply(&me, &tracked.id, &key, &letter).await.is_ok(),
+            None => false,
+        }
+    };
+    let finished = talk::finish(&me, &tracked.id, sent).await;
+    if let Ok(conn) = data.conn() {
+        let state = if finished.as_ref().is_err_and(|e| talk::code_of(e) != Some(ErrorCode::NotPermitted)) { "processing" } else { "answered" };
+        let _ = threads::set_state(&conn, &tracked.id, state, (!sent).then_some("silent"), now);
+    }
+}
+
+pub fn blocked_set(data: &UserData) -> HashSet<String> {
+    data.conn().ok().and_then(|c| threads::blocked(&c).ok()).unwrap_or_default().into_iter().collect()
+}

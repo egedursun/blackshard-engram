@@ -88,7 +88,9 @@
     "video_sent": "(Ekli video «{name}», {size})",
     "audio_sent": "(Ekli ses «{name}», {size})",
     "package_sent": "(Ekli paket «{name}», {size}. İçindeki dosyalar:\n{files})",
-    "other_sent": "(Ekli dosya «{name}», {size})"
+    "other_sent": "(Ekli dosya «{name}», {size})",
+    "collective_from": "(Bu mesaj Obsidian Collective'den {name} adlı kişiden geldi. Onunla, seçtiği Specter olarak konuşuyorsun; cevabın ona gönderilecek. Sahibin bu konuşmayı okuyabilir ama yazamaz.)",
+    "collective_files": "(Mesajla birlikte şu dosyalar geldi: {names})"
   },
   "search": {
     "language": "Turkish",

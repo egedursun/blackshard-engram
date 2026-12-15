@@ -55,7 +55,7 @@ fn live(state: &AppState, profile: &str) -> Option<std::sync::Arc<UserData>> {
     super::load(state, profile).started.then(|| std::sync::Arc::clone(&runtime.data))
 }
 
-async fn session(state: &AppState, data: &UserData, stop: &tokio_util::sync::CancellationToken) -> Result<(), String> {
+async fn session(app: &tauri::AppHandle, state: &AppState, data: &std::sync::Arc<UserData>, stop: &tokio_util::sync::CancellationToken) -> Result<(), String> {
     let key = super::sync::signing_key(state, &data.vault).map_err(|e| e.to_string())?;
     let base = super::client::server_url().map_err(|e| e.to_string())?;
     let request = Request {
@@ -102,6 +102,13 @@ async fn session(state: &AppState, data: &UserData, stop: &tokio_util::sync::Can
             message = socket.next() => match message {
                 Some(Ok(Message::Close(_))) | None => return Err("closed".into()),
                 Some(Err(e)) => return Err(e.to_string()),
+                Some(Ok(Message::Text(text))) => {
+                    if let Ok(waiting) = serde_json::from_str::<collective_protocol::conversations::Waiting>(&text) {
+                        if waiting.inbox > 0 {
+                            super::incoming::kick(app, std::sync::Arc::clone(data));
+                        }
+                    }
+                }
                 Some(Ok(_)) => {}
             }
         }
@@ -127,7 +134,7 @@ pub fn ensure(app: &tauri::AppHandle, profile: &str) {
         while let Some(state) = app.try_state::<AppState>() {
             let Some(data) = live(&state, &profile).filter(|_| !stop.is_cancelled()) else { break };
             let began = std::time::Instant::now();
-            match session(&state, &data, &stop).await {
+            match session(&app, &state, &data, &stop).await {
                 Ok(()) => break,
                 Err(_) => {
                     if began.elapsed() > RETRY_MAX {

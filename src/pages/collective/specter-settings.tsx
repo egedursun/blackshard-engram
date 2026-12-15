@@ -180,9 +180,13 @@ export function SpecterSettings({
                 ) : (
                   <div className="space-y-2.5">
                     {stale && <p className="text-[12px] text-warning">{L.card.stale}</p>}
-                    <Button variant="outline" size="sm" onClick={() => setShowCard((v) => !v)} aria-expanded={showCard} disabled={card === undefined}>
-                      {card === undefined ? <Loader2 className="animate-spin" /> : null} {showCard ? L.card.hide : L.card.show}
-                    </Button>
+                    {card === "" ? (
+                      <p className="text-[12.5px] text-muted-foreground">{L.card.blank}</p>
+                    ) : (
+                      <Button variant="outline" size="sm" onClick={() => setShowCard((v) => !v)} aria-expanded={showCard} disabled={card === undefined}>
+                        {card === undefined ? <Loader2 className="animate-spin" /> : null} {showCard ? L.card.hide : L.card.show}
+                      </Button>
+                    )}
                     {showCard && card && (
                       <div className="max-h-[360px] overflow-y-auto rounded-xl bg-background/50 px-4 py-3 ring-1 ring-inset ring-border/60 scrollbar-thin">
                         <Markdown text={card} className="text-[13px]" />

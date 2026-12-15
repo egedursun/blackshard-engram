@@ -252,9 +252,12 @@ pub fn publish(conn: &Connection, publish: Publish<'_>) -> AppResult<Option<Meta
 
 pub fn specter_card(conn: &Connection, specter: &crate::specters::Specter) -> AppResult<Option<String>> {
     if specter.is_legacy() {
-        return Ok(body(conn)?.map(|(_, text)| text));
+        if meta(conn)?.is_none() {
+            return Ok(None);
+        }
+        return Ok(Some(db::get_setting(conn, BODY)?.unwrap_or_default()));
     }
-    Ok(db::get_setting(conn, &specter_card_key(&specter.id))?.filter(|t| !t.trim().is_empty()))
+    db::get_setting(conn, &specter_card_key(&specter.id))
 }
 
 pub fn card_rows(conn: &Connection, specter: &crate::specters::Specter) -> AppResult<Option<(Lang, card::Rows)>> {
@@ -295,6 +298,25 @@ mod tests {
             values[0] = json!("x");
             stage(conn, &section.key, &values).unwrap();
         }
+    }
+
+    #[test]
+    fn an_empty_card_written_by_engrave_still_counts_as_the_specters_card() {
+        let (dir, conn) = conn();
+        let bond = crate::specters::Specter::preset(crate::specters::Kind::Bond);
+        let legacy = crate::specters::Specter::preset(crate::specters::Kind::Legacy);
+        assert!(!has_card(&conn, &bond).unwrap() && specter_card(&conn, &bond).unwrap().is_none());
+        assert!(!has_card(&conn, &legacy).unwrap() && specter_card(&conn, &legacy).unwrap().is_none());
+        write(&conn, META, &Meta { version: 2, lang: "tr".into(), created_at: 1, started_at: 1, provider: String::new(), model: String::new(), records: 0, sections: 0, fields: 0, filled: 0 }).unwrap();
+        db::set_setting(&conn, BODY, "").unwrap();
+        db::set_setting(&conn, &specter_card_key(&bond.id), "").unwrap();
+        for specter in [&bond, &legacy] {
+            assert!(has_card(&conn, specter).unwrap());
+            assert_eq!(specter_card(&conn, specter).unwrap().as_deref(), Some(""));
+        }
+        assert!(card_rows(&conn, &bond).unwrap().is_some_and(|(_, rows)| rows.is_empty()), "an empty card is indexed with no rows instead of dropping the Specter");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

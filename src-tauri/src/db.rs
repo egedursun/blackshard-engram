@@ -1294,6 +1294,54 @@ const MIGRATIONS: &[(i64, &str)] = &[
     "
     ALTER TABLE agent_triggers ADD COLUMN specters TEXT;
     ",
+),(
+    45,
+    "
+    CREATE TABLE collective_threads (
+        direction    TEXT    NOT NULL CHECK (direction IN ('in', 'out')),
+        peer         TEXT    NOT NULL CHECK (length(peer) = 32),
+        conversation TEXT    NOT NULL CHECK (length(conversation) = 32),
+        kind         TEXT    NOT NULL CHECK (kind IN ('h2a', 'a2a', 'in')),
+        session_id   TEXT    NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+        specters     TEXT,
+        created_at   INTEGER NOT NULL,
+        PRIMARY KEY (direction, peer, conversation)
+    );
+    CREATE UNIQUE INDEX collective_threads_session ON collective_threads(session_id) WHERE kind IN ('h2a', 'in');
+    CREATE TABLE collective_people (
+        peer       TEXT    PRIMARY KEY CHECK (length(peer) = 32),
+        name       TEXT    NOT NULL,
+        photo      TEXT,
+        saved      INTEGER NOT NULL DEFAULT 0,
+        blocked_at INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE collective_messages (
+        id            TEXT    PRIMARY KEY CHECK (length(id) = 32),
+        direction     TEXT    NOT NULL CHECK (direction IN ('in', 'out')),
+        peer          TEXT    NOT NULL,
+        conversation  TEXT    NOT NULL,
+        session_id    TEXT    NOT NULL,
+        chat_message  TEXT,
+        specters      TEXT    NOT NULL,
+        price_micro   INTEGER NOT NULL,
+        held_micro    INTEGER NOT NULL DEFAULT 0,
+        charged_micro INTEGER,
+        state         TEXT    NOT NULL,
+        reason        TEXT,
+        created_at    INTEGER NOT NULL,
+        updated_at    INTEGER NOT NULL
+    );
+    CREATE INDEX collective_messages_session ON collective_messages(session_id, created_at);
+    CREATE INDEX collective_messages_conversation ON collective_messages(peer, conversation);
+    CREATE TABLE collective_tokens (
+        peer   TEXT    NOT NULL,
+        hour   INTEGER NOT NULL,
+        tokens INTEGER NOT NULL,
+        PRIMARY KEY (peer, hour)
+    );
+    ",
 ),
 ];
 pub fn latest_version() -> i64 {

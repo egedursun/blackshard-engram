@@ -279,7 +279,7 @@ pub async fn specters_readiness(state: State<'_, AppState>, id: String) -> AppRe
         let conn = data.conn()?;
         let book = specters::load(&conn)?;
         let specter = book.get(&id).ok_or_else(|| AppError::Validation(crate::t!("core.specters.unknown")))?;
-        let engraved = crate::engrave::store::body(&conn)?.is_some();
+        let engraved = crate::engrave::store::meta(&conn)?.is_some();
         let mut all = engraved && crate::engrave::store::has_card(&conn, specter)?;
         for other in book.specters.iter() {
             all = all && crate::engrave::store::has_card(&conn, other)?;

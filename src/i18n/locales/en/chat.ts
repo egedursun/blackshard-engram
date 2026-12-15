@@ -651,6 +651,7 @@ export const chat: Messages["chat"] = {
       online: "Online",
       offline: "Offline",
       knows: "What its card holds",
+      blank: "Its card is empty for now",
       read: "Read the card",
       hide: "Hide the card",
       cardNote: "The card sums up what the Specter knows about its owner. In a conversation it also answers from the records its owner opened to it (memories, writings, photos).",

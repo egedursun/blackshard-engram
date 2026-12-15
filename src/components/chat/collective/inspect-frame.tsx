@@ -68,6 +68,7 @@ function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
   const [reading, setReading] = useState(false);
   const kind: SpecterKind = KINDS.has(specter.kind as SpecterKind) ? (specter.kind as SpecterKind) : "custom";
   const parts = useMemo(() => outline(specter.card), [specter.card]);
+  const blank = specter.card.trim() === "";
   return (
     <div className="rounded-xl bg-background/40 ring-1 ring-inset ring-border/50">
       <div className="flex gap-3 p-2.5">
@@ -85,15 +86,19 @@ function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
         </div>
       </div>
       <div className="flex items-center gap-2 border-t border-border/40 py-1.5 pr-1.5 pl-3">
-        <p className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground" title={parts.join(" · ")}>
-          <span className="text-foreground/80">{I.knows}:</span> {parts.length > 0 ? parts.join(" · ") : "—"}
-        </p>
-        <button type="button" aria-expanded={reading} onClick={() => setReading((r) => !r)} className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-brand-lavender outline-none transition-colors hover:bg-brand-violet/10 focus-visible:ring-2 focus-visible:ring-ring">
+        {blank ? (
+          <p className="min-w-0 flex-1 truncate py-1 text-[12px] text-muted-foreground">{I.blank}</p>
+        ) : (
+          <p className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground" title={parts.join(" · ")}>
+            <span className="text-foreground/80">{I.knows}:</span> {parts.length > 0 ? parts.join(" · ") : "—"}
+          </p>
+        )}
+        {!blank && <button type="button" aria-expanded={reading} onClick={() => setReading((r) => !r)} className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-brand-lavender outline-none transition-colors hover:bg-brand-violet/10 focus-visible:ring-2 focus-visible:ring-ring">
           {reading ? I.hide : I.read}
           <ChevronDown className={cn("size-3.5 transition-transform", reading && "rotate-180")} />
-        </button>
+        </button>}
       </div>
-      {reading && (
+      {reading && !blank && (
         <div className="border-t border-border/40 px-3 pt-2 pb-3">
           <p className="mb-2 text-[11.5px] leading-4 text-muted-foreground">{I.cardNote}</p>
           <div className="max-h-[26rem] overflow-y-auto pr-1 scrollbar-thin">

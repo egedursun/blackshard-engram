@@ -649,6 +649,7 @@ export const chat = {
       online: "Çevrimiçi",
       offline: "Çevrimdışı",
       knows: "Kartında neler var",
+      blank: "Kartı henüz boş",
       read: "Kartı oku",
       hide: "Kartı gizle",
       cardNote: "Kart, Specter'ın sahibi hakkında bildiklerinin özeti. Konuşurken ayrıca sahibinin ona açtığı kayıtlara (anılar, yazılar, fotoğraflar) bakarak cevap verir.",

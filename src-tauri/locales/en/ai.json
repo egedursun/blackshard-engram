@@ -88,7 +88,9 @@
     "video_sent": "(Attached video “{name}”, {size})",
     "audio_sent": "(Attached audio “{name}”, {size})",
     "package_sent": "(Attached package “{name}”, {size}. The files inside:\n{files})",
-    "other_sent": "(Attached file “{name}”, {size})"
+    "other_sent": "(Attached file “{name}”, {size})",
+    "collective_from": "(This message came from {name} on Obsidian Collective. You are talking with them as the Specter they chose; your answer will be sent to them. Your owner can read this conversation but can't write in it.)",
+    "collective_files": "(These files came with the message: {names})"
   },
   "search": {
     "language": "English",

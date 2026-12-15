@@ -1171,6 +1171,14 @@
       "inspect": "Inspect Specters on Collective",
       "needs_sync": "Cloud Sync needed",
       "balance_out": "Balance ran out"
+    },
+    "talk": {
+      "unreachable": "This person can't be reached right now; the Specters you chose aren't open to you or they paused.",
+      "price_changed": "The price changed; look at the new price and send again.",
+      "queue_full": "This person's queue is full; try again a little later.",
+      "too_large": "A message, attachments included, can be at most 250 MB.",
+      "already_started": "The message is being worked on; it can't be cancelled anymore.",
+      "rate_limited": "Too many requests; wait a moment and try again."
     }
   },
   "tagging": {

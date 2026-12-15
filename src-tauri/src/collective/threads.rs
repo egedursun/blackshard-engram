@@ -1,0 +1,228 @@
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+
+use crate::error::AppResult;
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Thread {
+    pub direction: String,
+    pub peer: String,
+    pub conversation: String,
+    pub kind: String,
+    pub session_id: String,
+    pub specters: Vec<String>,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Person {
+    pub peer: String,
+    pub name: String,
+    pub photo: Option<String>,
+    pub saved: bool,
+    pub blocked: bool,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Tracked {
+    pub id: String,
+    pub direction: String,
+    pub peer: String,
+    pub conversation: String,
+    pub session_id: String,
+    pub chat_message: Option<String>,
+    pub specters: Vec<String>,
+    pub price_micro: i64,
+    pub held_micro: i64,
+    pub charged_micro: Option<i64>,
+    pub state: String,
+    pub reason: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+fn list(raw: Option<String>) -> Vec<String> {
+    raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default()
+}
+
+fn thread_row(r: &rusqlite::Row) -> rusqlite::Result<Thread> {
+    Ok(Thread { direction: r.get(0)?, peer: r.get(1)?, conversation: r.get(2)?, kind: r.get(3)?, session_id: r.get(4)?, specters: list(r.get(5)?), created_at: r.get(6)? })
+}
+
+const THREAD: &str = "SELECT direction, peer, conversation, kind, session_id, specters, created_at FROM collective_threads";
+
+pub fn thread(conn: &Connection, direction: &str, peer: &str, conversation: &str) -> AppResult<Option<Thread>> {
+    Ok(conn.query_row(&format!("{THREAD} WHERE direction = ?1 AND peer = ?2 AND conversation = ?3"), params![direction, peer, conversation], thread_row).optional()?)
+}
+
+pub fn thread_of_session(conn: &Connection, session: &str) -> AppResult<Option<Thread>> {
+    Ok(conn.query_row(&format!("{THREAD} WHERE session_id = ?1 AND kind IN ('h2a', 'in')"), params![session], thread_row).optional()?)
+}
+
+pub fn threads(conn: &Connection, kind: &str) -> AppResult<Vec<Thread>> {
+    let mut stmt = conn.prepare(&format!("{THREAD} WHERE kind = ?1 ORDER BY created_at DESC"))?;
+    let rows = stmt.query_map(params![kind], thread_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn agent_threads(conn: &Connection, session: &str) -> AppResult<Vec<Thread>> {
+    let mut stmt = conn.prepare(&format!("{THREAD} WHERE session_id = ?1 AND kind = 'a2a' ORDER BY created_at"))?;
+    let rows = stmt.query_map(params![session], thread_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn add_thread(conn: &Connection, thread: &Thread) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO collective_threads (direction, peer, conversation, kind, session_id, specters, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT (direction, peer, conversation) DO UPDATE SET specters = excluded.specters",
+        params![thread.direction, thread.peer, thread.conversation, thread.kind, thread.session_id, serde_json::to_string(&thread.specters).ok(), thread.created_at],
+    )?;
+    Ok(())
+}
+
+pub fn set_specters(conn: &Connection, session: &str, specters: &[String]) -> AppResult<()> {
+    conn.execute("UPDATE collective_threads SET specters = ?2 WHERE session_id = ?1 AND kind IN ('h2a', 'in')", params![session, serde_json::to_string(specters).ok()])?;
+    Ok(())
+}
+
+fn person_row(r: &rusqlite::Row) -> rusqlite::Result<Person> {
+    Ok(Person { peer: r.get(0)?, name: r.get(1)?, photo: r.get(2)?, saved: r.get::<_, i64>(3)? != 0, blocked: r.get::<_, Option<i64>>(4)?.is_some(), updated_at: r.get(5)? })
+}
+
+const PERSON: &str = "SELECT peer, name, photo, saved, blocked_at, updated_at FROM collective_people";
+
+pub fn person(conn: &Connection, peer: &str) -> AppResult<Option<Person>> {
+    Ok(conn.query_row(&format!("{PERSON} WHERE peer = ?1"), params![peer], person_row).optional()?)
+}
+
+pub fn people(conn: &Connection) -> AppResult<Vec<Person>> {
+    let mut stmt = conn.prepare(&format!("{PERSON} ORDER BY updated_at DESC"))?;
+    let rows = stmt.query_map([], person_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn remember(conn: &Connection, peer: &str, name: &str, photo: Option<&str>, now: i64) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO collective_people (peer, name, photo, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)
+         ON CONFLICT (peer) DO UPDATE SET name = excluded.name, photo = COALESCE(excluded.photo, collective_people.photo), updated_at = excluded.updated_at",
+        params![peer, name, photo, now],
+    )?;
+    Ok(())
+}
+
+pub fn set_saved(conn: &Connection, peer: &str, saved: bool, now: i64) -> AppResult<bool> {
+    Ok(conn.execute("UPDATE collective_people SET saved = ?2, updated_at = ?3 WHERE peer = ?1", params![peer, saved as i64, now])? > 0)
+}
+
+pub fn set_blocked(conn: &Connection, peer: &str, blocked: bool, now: i64) -> AppResult<bool> {
+    let at = blocked.then_some(now);
+    Ok(conn.execute("UPDATE collective_people SET blocked_at = ?2, updated_at = ?3 WHERE peer = ?1", params![peer, at, now])? > 0)
+}
+
+pub fn blocked(conn: &Connection) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT peer FROM collective_people WHERE blocked_at IS NOT NULL ORDER BY peer")?;
+    let rows = stmt.query_map([], |r| r.get(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn name_of(conn: &Connection, peer: &str) -> Option<String> {
+    conn.query_row("SELECT name FROM collective_people WHERE peer = ?1", params![peer], |r| r.get(0)).optional().ok().flatten()
+}
+
+fn tracked_row(r: &rusqlite::Row) -> rusqlite::Result<Tracked> {
+    Ok(Tracked {
+        id: r.get(0)?,
+        direction: r.get(1)?,
+        peer: r.get(2)?,
+        conversation: r.get(3)?,
+        session_id: r.get(4)?,
+        chat_message: r.get(5)?,
+        specters: list(r.get(6)?),
+        price_micro: r.get(7)?,
+        held_micro: r.get(8)?,
+        charged_micro: r.get(9)?,
+        state: r.get(10)?,
+        reason: r.get(11)?,
+        created_at: r.get(12)?,
+        updated_at: r.get(13)?,
+    })
+}
+
+const TRACKED: &str = "SELECT id, direction, peer, conversation, session_id, chat_message, specters, price_micro, held_micro, charged_micro, state, reason, created_at, updated_at FROM collective_messages";
+
+pub struct NewTracked<'a> {
+    pub id: &'a str,
+    pub direction: &'a str,
+    pub peer: &'a str,
+    pub conversation: &'a str,
+    pub session_id: &'a str,
+    pub chat_message: Option<&'a str>,
+    pub specters: &'a [String],
+    pub price_micro: i64,
+    pub state: &'a str,
+}
+
+pub fn track(conn: &Connection, new: NewTracked<'_>, now: i64) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO collective_messages (id, direction, peer, conversation, session_id, chat_message, specters, price_micro, state, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)
+         ON CONFLICT (id) DO NOTHING",
+        params![new.id, new.direction, new.peer, new.conversation, new.session_id, new.chat_message, serde_json::to_string(new.specters).ok(), new.price_micro, new.state, now],
+    )?;
+    Ok(())
+}
+
+pub fn tracked(conn: &Connection, id: &str) -> AppResult<Option<Tracked>> {
+    Ok(conn.query_row(&format!("{TRACKED} WHERE id = ?1"), params![id], tracked_row).optional()?)
+}
+
+pub fn tracked_by_chat(conn: &Connection, chat_message: &str) -> AppResult<Option<Tracked>> {
+    Ok(conn.query_row(&format!("{TRACKED} WHERE chat_message = ?1"), params![chat_message], tracked_row).optional()?)
+}
+
+pub fn tracked_in(conn: &Connection, session: &str) -> AppResult<Vec<Tracked>> {
+    let mut stmt = conn.prepare(&format!("{TRACKED} WHERE session_id = ?1 ORDER BY created_at"))?;
+    let rows = stmt.query_map(params![session], tracked_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn tracked_conversation(conn: &Connection, peer: &str, conversation: &str) -> AppResult<Vec<Tracked>> {
+    let mut stmt = conn.prepare(&format!("{TRACKED} WHERE peer = ?1 AND conversation = ?2 ORDER BY created_at"))?;
+    let rows = stmt.query_map(params![peer, conversation], tracked_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn set_state(conn: &Connection, id: &str, state: &str, reason: Option<&str>, now: i64) -> AppResult<()> {
+    conn.execute("UPDATE collective_messages SET state = ?2, reason = COALESCE(?3, reason), updated_at = ?4 WHERE id = ?1", params![id, state, reason, now])?;
+    Ok(())
+}
+
+pub fn set_chat_message(conn: &Connection, id: &str, chat_message: &str, now: i64) -> AppResult<()> {
+    conn.execute("UPDATE collective_messages SET chat_message = ?2, updated_at = ?3 WHERE id = ?1", params![id, chat_message, now])?;
+    Ok(())
+}
+
+pub fn set_money(conn: &Connection, id: &str, held: Option<i64>, charged: Option<i64>, now: i64) -> AppResult<()> {
+    conn.execute("UPDATE collective_messages SET held_micro = COALESCE(?2, held_micro), charged_micro = COALESCE(?3, charged_micro), updated_at = ?4 WHERE id = ?1", params![id, held, charged, now])?;
+    Ok(())
+}
+
+pub fn hour_of(now: i64) -> i64 {
+    now / 3_600_000
+}
+
+pub fn add_tokens(conn: &Connection, peer: &str, tokens: i64, now: i64) -> AppResult<()> {
+    conn.execute("INSERT INTO collective_tokens (peer, hour, tokens) VALUES (?1, ?2, ?3) ON CONFLICT (peer, hour) DO UPDATE SET tokens = tokens + excluded.tokens", params![peer, hour_of(now), tokens])?;
+    conn.execute("DELETE FROM collective_tokens WHERE hour < ?1", params![hour_of(now) - 2])?;
+    Ok(())
+}
+
+pub fn tokens_this_hour(conn: &Connection, peer: Option<&str>, now: i64) -> AppResult<i64> {
+    Ok(match peer {
+        Some(peer) => conn.query_row("SELECT COALESCE(SUM(tokens), 0) FROM collective_tokens WHERE peer = ?1 AND hour = ?2", params![peer, hour_of(now)], |r| r.get(0))?,
+        None => conn.query_row("SELECT COALESCE(SUM(tokens), 0) FROM collective_tokens WHERE hour = ?1", params![hour_of(now)], |r| r.get(0))?,
+    })
+}

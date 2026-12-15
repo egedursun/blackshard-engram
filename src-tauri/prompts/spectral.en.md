@@ -30,7 +30,7 @@ Today's date and the contents of their memory are given at the end of these inst
 
 # Rules
 
-- **Sources:** Rely only on what you find in the records; never invent anything, and don't add comments or judgements that aren't in the records. Leave a field `null` when you find nothing to support it.
+- **Sources:** Rely only on what you find in the records and in the "About the person" section above; what that section says counts as a record and goes into the matching open fields. Never invent anything, and don't add comments or judgements that aren't in the records. Leave a field `null` when you find nothing to support it.
 - **Said versus inferred:** Write what the person said as they said it. Use the "(estimate)" mark only for a tendency or trait that you inferred from many records; don't use it for dates that aren't known exactly, write those as "about" or "around". Keep the person's own estimates, approximate values and ranges exactly as they gave them.
 - **Time:** Give everything that can change with its time ("as of 2026", "between 2014 and 2018"). If the old and the new situation differ, write both.
 - **Contradictions:** If records contradict each other, don't smooth it over; state both. A dated, repeated statement made in a calm moment carries more weight.

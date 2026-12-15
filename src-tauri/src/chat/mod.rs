@@ -278,6 +278,9 @@ pub fn chat_dir(data: &UserData) -> PathBuf {
 
 pub fn origin_note(origin: &Value) -> String {
     let name = origin.get("name").and_then(Value::as_str).unwrap_or("");
+    if origin.get("kind").and_then(Value::as_str) == Some("collective") {
+        return crate::t!("ai.chat.collective_from", name = name);
+    }
     let event = origin.get("event").and_then(Value::as_str).map(str::trim).filter(|e| !e.is_empty());
     match event {
         Some(event) => crate::t!("ai.chat.trigger_event", name = name, event = event),
@@ -768,6 +771,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         }
         let reply = message.content.get("blocks").and_then(Value::as_array).and_then(|b| b.iter().rev().find(|x| x.get("type") == Some(&json!("text")))).and_then(|x| x.get("text")).and_then(Value::as_str).unwrap_or("").to_string();
         crate::agent::triggers::after_turn(&ctx.app, &ctx.data, &session, status, &reply);
+        crate::collective::incoming::after_turn(&ctx.app, &ctx.data, &message);
     }));
 }
 

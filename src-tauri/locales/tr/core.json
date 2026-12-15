@@ -1171,6 +1171,14 @@
       "inspect": "Collective'de Specter inceleme",
       "needs_sync": "Cloud Sync gerekli",
       "balance_out": "Bakiye bitti"
+    },
+    "talk": {
+      "unreachable": "Bu kişiye şu an ulaşılamıyor; seçtiğin Specter'lar sana açık değil ya da kişi duraklatmış.",
+      "price_changed": "Fiyat değişti; yeni fiyatı görüp yeniden gönder.",
+      "queue_full": "Bu kişinin kuyruğu dolu; biraz sonra yeniden dene.",
+      "too_large": "Mesaj, ekleriyle birlikte en fazla 250 MB olabilir.",
+      "already_started": "Mesaj işlenmeye başladı; artık iptal edilemez.",
+      "rate_limited": "Çok sık istek gönderildi; biraz bekleyip yeniden dene."
     }
   },
   "tagging": {

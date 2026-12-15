@@ -322,6 +322,7 @@ export const collective: Messages["collective"] = {
       body: "People talking to this Specter see this card in full; the Specter speaks from it.",
       legacy: "Legacy's card is the main identity card itself.",
       empty: "This Specter's card hasn't been written yet.",
+      blank: "The card is empty: nothing is known yet in this Specter's fields. It fills in with Update as you add to your engram.",
       stale: "This card is out of date; the Specter keeps working with it.",
       show: "Show the card",
       hide: "Hide the card",

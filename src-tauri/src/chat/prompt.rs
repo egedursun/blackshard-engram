@@ -206,7 +206,7 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
         Some(viewer) => {
             let digest = if memory { crate::agent::digest(&*data.conn()?, viewer)? } else { String::new() };
             let speaker = match (viewer.session.as_deref(), viewer.speaker.as_deref()) {
-                (_, Some(name)) => crate::t!("ai.agent.prompt.talking_with", name = name),
+                (_, Some(name)) => crate::t!("ai.agent.prompt.talking_with", name = data.conn().ok().and_then(|c| crate::collective::threads::name_of(&c, name)).unwrap_or_else(|| name.to_string())),
                 (Some(_), None) if memory => crate::t!("ai.agent.prompt.talking_unknown_tool"),
                 (Some(_), None) => crate::t!("ai.agent.prompt.talking_unknown"),
                 (None, None) => String::new(),

@@ -321,6 +321,7 @@ export const collective = {
       body: "Bu Specter'la konuşanlar bu kartı tam olarak görür; Specter onunla konuşur.",
       legacy: "Legacy'nin kartı, ana kimlik kartının kendisidir.",
       empty: "Bu Specter'ın kartı henüz yazılmadı.",
+      blank: "Kart boş: bu Specter'ın alanlarında henüz bilgi yok. Engramına ekledikçe Güncelle ile dolar.",
       stale: "Bu kart eski; Specter onunla çalışmaya devam eder.",
       show: "Kartı göster",
       hide: "Kartı gizle",

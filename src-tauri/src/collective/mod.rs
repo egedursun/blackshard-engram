@@ -9,6 +9,9 @@ pub mod presence;
 pub mod recovery;
 pub mod setup;
 pub mod sync;
+pub mod talk;
+pub mod threads;
+pub mod incoming;
 #[cfg(test)]
 mod tests;
 

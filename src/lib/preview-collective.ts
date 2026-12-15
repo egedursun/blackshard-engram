@@ -155,6 +155,7 @@ async function spectersPreview(cmd: string, args: Record<string, unknown> | unde
     case "specters_card": {
       const target = find(args?.id);
       if (!target?.card) return null;
+      if (new URLSearchParams(window.location.search).get("card") === "blank") return "";
       const name = target.kind === "custom" ? target.name : target.kind[0].toUpperCase() + target.kind.slice(1);
       return `## Kimlik, Aile Kökeni ve Yaşam Öyküsü\n\n### Kimlik ve aidiyet\n\n- **Diller:** Türkçe ana dilin; İngilizceyi iş için akıcı konuşursun.\n\n## İş ve Kariyer\n\n### İş ve kariyer\n\n- **Şu anki iş:** 2024'ten beri bir yazılım şirketinde ekip lideri olarak çalışıyorsun.\n- **Çalışma biçimi:**\n  - Sabahları derin işe, öğleden sonraları toplantılara ayırırsın.\n  - Yazılı ve kısa iletişimi seversin.\n\n_${name}_`;
     }

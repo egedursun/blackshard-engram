@@ -30,7 +30,7 @@ Bugünün tarihi ve hafızasının içeriği bu talimatların sonunda yazar.
 
 # Kurallar
 
-- **Kaynak:** Yalnızca kayıtlarda bulduğuna dayan; hiçbir şey uydurma, kayıtlarda olmayan yorum ya da değerlendirme ekleme. Hiçbir dayanak bulamadığın alanı `null` bırak.
+- **Kaynak:** Yalnızca kayıtlarda ve yukarıdaki "Kişi hakkında" bölümünde bulduğuna dayan; o bölümdeki bilgiler de kayıt sayılır ve ilgili açık alanlara yazılır. Hiçbir şey uydurma, kayıtlarda olmayan yorum ya da değerlendirme ekleme. Hiçbir dayanak bulamadığın alanı `null` bırak.
 - **Söylenen ve çıkarılan:** Kişinin kendi söylediğini olduğu gibi yaz. "(tahmin)" işaretini yalnızca birçok kayıttan senin çıkardığın bir eğilim ya da özellik için kullan; kesin bilinmeyen tarihler için kullanma, onları "yaklaşık" ya da "civarında" diye yaz. Kişinin kendi tahminlerini, yaklaşık değerlerini ve aralıklarını aynen koru.
 - **Zaman:** Değişebilecek her bilgiyi zamanıyla ver ("2026 itibarıyla", "2014–2018 arası"). Eski ve yeni durum farklıysa ikisini de yaz.
 - **Çelişkiler:** Kayıtlar birbiriyle çelişiyorsa düzleştirme; ikisini de belirt. Tarihli, tekrar eden ve sakin bir anda söylenen ifade daha güçlüdür.

@@ -372,19 +372,12 @@ pub fn label(specter: &Specter) -> String {
     }
 }
 
-pub fn has_card(conn: &Connection, specter: &Specter) -> AppResult<bool> {
-    if specter.is_legacy() {
-        return Ok(crate::engrave::store::body(conn)?.is_some());
-    }
-    Ok(crate::db::get_setting(conn, &crate::engrave::store::specter_card_key(&specter.id))?.is_some())
-}
-
 pub fn chat_choice(conn: &Connection, settings: &crate::chat::ChatSettings) -> AppResult<Option<Specter>> {
     if settings.specter.is_empty() {
         return Ok(None);
     }
     let Some(specter) = load(conn)?.get(&settings.specter).cloned() else { return Ok(None) };
-    if !has_card(conn, &specter)? {
+    if !crate::engrave::store::has_card(conn, &specter)? {
         return Err(AppError::Validation(crate::t!("core.specters.chat_no_card", name = label(&specter))));
     }
     Ok(Some(specter))

@@ -433,9 +433,17 @@ pub(crate) async fn send_as(app: &AppHandle, state: &AppState, tenant: Arc<UserD
     let persona = crate::commands::common::persona_of(state, &tenant.profile_id)?;
     let settings = load_settings(&tenant).await?;
     let bound = origin.as_ref().filter(|o| o.get("kind").and_then(serde_json::Value::as_str) == Some("trigger")).map(|o| o.get("specters").and_then(serde_json::Value::as_array).and_then(|l| l.first()).and_then(serde_json::Value::as_str).unwrap_or("").to_string());
-    let choice = match bound {
-        Some(specter) => choose_specter(&tenant, &ChatSettings { specter, ..settings.clone() }, &session_id)?,
-        None => choose_specter(&tenant, &settings, &session_id)?,
+    let collective: Option<Vec<String>> = origin
+        .as_ref()
+        .filter(|o| o.get("kind").and_then(serde_json::Value::as_str) == Some("collective"))
+        .map(|o| o.get("specters").and_then(serde_json::Value::as_array).map(|l| l.iter().filter_map(serde_json::Value::as_str).map(str::to_string).collect()).unwrap_or_default());
+    let choice = match (collective, bound) {
+        (Some(list), _) => {
+            crate::specters::set_session_selection(&*tenant.conn()?, &session_id, Some(&list))?;
+            list.first().cloned()
+        }
+        (None, Some(specter)) => choose_specter(&tenant, &ChatSettings { specter, ..settings.clone() }, &session_id)?,
+        (None, None) => choose_specter(&tenant, &settings, &session_id)?,
     };
     let backend = backend_for(state, &tenant, &settings, crate::agent::Caller::Chat(session_id.clone())).await?;
     let provider = backend.provider();
