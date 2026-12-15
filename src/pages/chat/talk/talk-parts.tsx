@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, File, FileText, Film, FolderOpen, Loader2, Package, Star, Tag, UserX, X } from "lucide-react";
+import { ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, File, FileText, Film, FolderOpen, Loader2, Package, Star, Tag, UserX, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, fileUrl, type ChatAttachmentRef, type MediaItem, type ChatMessage, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
@@ -10,6 +10,8 @@ import { ShardAvatar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tip";
+import { useFloatingContainer } from "@/components/ui/floating-layer";
+import * as Menu from "@radix-ui/react-dropdown-menu";
 import { VideoDialog, VideoThumb } from "@/components/media-player";
 import { RecordingPlayer } from "@/components/recording-player";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -193,61 +195,99 @@ export function BlockButton({ name, blocked, onBlock }: { name: string; blocked:
   );
 }
 
+function SpecterMeta({ specter }: { specter: InspectedSpecter }) {
+  const free = specter.price_micro <= 0;
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums" title={specter.prestige ? t.chat.collective.prestigeHint(formatInteger(specter.prestige.raters)) : undefined}>
+      {specter.prestige ? (
+        <>
+          <Star className="size-3 fill-warning text-warning" />
+          {formatDecimal(specter.prestige.score)}
+        </>
+      ) : (
+        <span className="text-brand-cyan">{t.chat.collective.isNew}</span>
+      )}
+      <span aria-hidden="true">·</span>
+      <span className={free ? "text-success" : undefined}>{priceText(specter.price_micro)}</span>
+    </span>
+  );
+}
+
 export function SpecterPicker({ specters, chosen, onChoose }: { specters: InspectedSpecter[] | null; chosen: string[]; onChoose: (ids: string[]) => void }) {
   const T = t.chat.talk;
+  const container = useFloatingContainer();
   if (specters === null) {
     return (
-      <p className="flex items-center gap-2 text-[12px] text-muted-foreground">
+      <p className="flex h-8 items-center gap-2 text-[12px] text-muted-foreground">
         <Loader2 className="size-3.5 animate-spin" /> {T.loadingSpecters}
       </p>
     );
   }
   if (specters.length === 0) {
     return (
-      <p className="flex items-center gap-2 text-[12px] text-muted-foreground">
+      <p className="flex h-8 items-center gap-2 text-[12px] text-muted-foreground">
         <UserX className="size-3.5" /> {T.noSpecter}
       </p>
     );
   }
   const none = chosen.length === 0;
+  const picked = specters.filter((s) => chosen.includes(s.id));
+  const toggle = (id: string) => onChoose(chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id]);
   return (
-    <div role="group" aria-label={T.chooseSpecters} className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 py-0.5 whitespace-nowrap scrollbar-thin">
-      <span className={cn("mr-1 flex shrink-0 items-center gap-1.5 text-[12px]", none ? "font-medium text-brand-lavender" : "text-muted-foreground")}>
-        {none && <MousePointerClick className="size-3.5" />}
-        {none ? T.pickPrompt : T.chooseSpecters}
-      </span>
-      {specters.map((s) => {
-        const on = chosen.includes(s.id);
-        const free = s.price_micro <= 0;
-        return (
-          <button
-            key={s.id}
-            type="button"
-            role="checkbox"
-            aria-checked={on}
-            onClick={() => onChoose(on ? chosen.filter((c) => c !== s.id) : [...chosen, s.id])}
-            className={cn(
-              "inline-flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-lg pr-2.5 pl-2 text-[12px] outline-none ring-1 ring-inset transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-              on ? "bg-brand-violet/15 ring-brand-violet/60" : none ? "bg-background/70 ring-brand-violet/35 hover:bg-brand-violet/10 hover:ring-brand-violet/60" : "bg-background/50 ring-border/70 hover:bg-accent/50 hover:ring-border",
-            )}
-          >
-            <span className={cn("grid size-3.5 shrink-0 place-items-center rounded-[4px] ring-1 ring-inset transition-colors", on ? "bg-brand-violet text-white ring-brand-violet" : "ring-foreground/40")}>{on && <Check className="size-2.5" strokeWidth={3.5} />}</span>
-            <span className={cn("font-medium", on ? "text-foreground" : "text-foreground/85")}>{specterTitle(s.kind, s.name)}</span>
-            <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums" title={s.prestige ? t.chat.collective.prestigeHint(formatInteger(s.prestige.raters)) : undefined}>
-              {s.prestige ? (
-                <>
-                  <Star className="size-3 fill-warning text-warning" />
-                  {formatDecimal(s.prestige.score)}
-                </>
-              ) : (
-                <span className="text-brand-cyan">{t.chat.collective.isNew}</span>
-              )}
-              <span aria-hidden="true">·</span>
-              <span className={free ? "text-success" : undefined}>{priceText(s.price_micro)}</span>
+    <div className="flex min-w-0 items-center gap-2">
+      {none ? (
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[12.5px] font-medium text-brand-lavender">
+          <MousePointerClick className="size-3.5 shrink-0" />
+          <span className="truncate">{T.pickPrompt}</span>
+        </span>
+      ) : (
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+          <span className="shrink-0 text-[12px] text-muted-foreground">{T.chooseSpecters}</span>
+          {picked.slice(0, 2).map((s) => (
+            <span key={s.id} className="flex min-w-0 items-center gap-1.5 rounded-lg bg-brand-violet/12 px-2 py-0.5 ring-1 ring-inset ring-brand-violet/40">
+              <span className="truncate text-[12px] font-medium text-foreground">{specterTitle(s.kind, s.name)}</span>
+              <SpecterMeta specter={s} />
             </span>
-          </button>
-        );
-      })}
+          ))}
+          {picked.length > 2 && <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums">+{picked.length - 2}</span>}
+        </span>
+      )}
+      <Menu.Root modal={false}>
+        <Menu.Trigger asChild>
+          <Button type="button" size="sm" variant={none ? "default" : "outline"} className="h-8 shrink-0 gap-1.5 px-3 text-[12.5px]">
+            {none ? T.pickButton(specters.length) : T.changeButton}
+            <ChevronDown className="size-3.5" />
+          </Button>
+        </Menu.Trigger>
+        <Menu.Portal container={container}>
+          <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[150] w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-1.5 shadow-lg ring-1 ring-border/70 outline-none">
+            <p className="px-2 pt-1 pb-1.5 text-[11.5px] leading-4 text-muted-foreground">{T.pickHint}</p>
+            {specters.map((s) => {
+              const on = chosen.includes(s.id);
+              return (
+                <Menu.CheckboxItem
+                  key={s.id}
+                  checked={on}
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    toggle(s.id);
+                  }}
+                  className={cn("flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 outline-none select-none data-[highlighted]:bg-accent/70", on && "bg-brand-violet/[0.08]")}
+                >
+                  <span className={cn("grid size-4 shrink-0 place-items-center rounded-[5px] ring-1 ring-inset transition-colors", on ? "bg-brand-violet text-white ring-brand-violet" : "ring-foreground/40")}>{on && <Check className="size-3" strokeWidth={3} />}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="truncate text-[13px] font-medium text-foreground">{specterTitle(s.kind, s.name)}</span>
+                      <SpecterMeta specter={s} />
+                    </span>
+                    <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{[s.workspace ? T.workspaceOn : T.workspaceOff, s.online ? t.chat.collective.inspect.online : t.chat.collective.inspect.offline].join(" · ")}</span>
+                  </span>
+                </Menu.CheckboxItem>
+              );
+            })}
+          </Menu.Content>
+        </Menu.Portal>
+      </Menu.Root>
     </div>
   );
 }

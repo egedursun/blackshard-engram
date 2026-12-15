@@ -421,7 +421,7 @@ export function ChatPage({
               )}
             </header>
             {threadKind === "h2a" && thread && thread.specters?.length !== 0 && (
-              <div className={cn("shrink-0 border-b px-5 py-1.5 transition-colors", thread.chosen.length === 0 && thread.specters ? "border-brand-violet/30 bg-brand-violet/[0.07]" : "border-border/60 bg-background/30")}>
+              <div className={cn("shrink-0 border-b px-5 py-2 transition-colors", thread.chosen.length === 0 && thread.specters ? "border-brand-violet/30 bg-brand-violet/[0.07]" : "border-border/60 bg-background/30")}>
                 <SpecterPicker specters={thread.specters} chosen={thread.chosen} onChoose={thread.choose} />
               </div>
             )}
