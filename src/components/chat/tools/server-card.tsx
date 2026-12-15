@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlarmClock, AlertTriangle, AudioLines, BookHeart, Brush, CheckCircle2, Clapperboard, ChevronDown, Contact, Dna, ExternalLink, FileText, Ghost, Globe, Images, ListChecks, Loader2, LogIn, LogOut, MessagesSquare, MonitorSmartphone, Music, Pencil, PenLine, Plug, RefreshCw, ShieldAlert, SquareTerminal, Trash2, Users, X } from "lucide-react";
+import { AlarmClock, AlertTriangle, AudioLines, BookHeart, Brush, CheckCircle2, Clapperboard, ChevronDown, Contact, Dna, ExternalLink, FileText, Ghost, Globe, Images, ListChecks, Loader2, LogIn, LogOut, MessagesSquare, MonitorSmartphone, Music, Pencil, PenLine, Plug, Radar, RefreshCw, ShieldAlert, SquareTerminal, Trash2, Users, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { toBackendError, type SpecterReason, type ToolInfo, type ToolServer } from "@/lib/api";
@@ -34,6 +34,7 @@ function builtinMeta(id: string): BuiltinMeta | null {
   if (id === "triggers") return { icon: AlarmClock, description: B.triggers.description, notReady: null, tools: B.triggers.tools };
   if (id === "agents") return { icon: Users, description: B.agents.description, notReady: null, tools: B.agents.tools };
   if (id === "web") return { icon: Globe, description: B.web.description, notReady: B.web.notReady, tools: B.web.tools };
+  if (id === "collective") return { icon: Radar, description: B.collective.description, notReady: B.collective.notReady, tools: B.collective.tools };
   return null;
 }
 
@@ -83,6 +84,8 @@ function offLabel(reason: SpecterReason | null | undefined, name: string) {
       return O.legacy;
     case "speaker":
       return O.speaker;
+    case "trial":
+      return O.trial;
     default:
       return t.chat.settings.specter.toolOff(name);
   }

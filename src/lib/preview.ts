@@ -532,6 +532,28 @@ chatMessages[webSession] = [
     { type: "text", text: "Balonlar gün doğarken, sabah 05:30 gibi havalanıyor; rüzgâr sertse uçuşlar iptal ediliyor. [Göreme'nin sayfasında](https://www.goreme.gov.tr/balon) en sakin ayların nisan ile ekim arası olduğunu okudum. Bir de [Vikipedi'de](https://tr.wikipedia.org/wiki/Kapadokya) bölgenin peri bacalarıyla ünlü olduğu yazıyor." },
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 4 * 3_600_000 + 30_000, updatedAt: chatNow - 4 * 3_600_000 + 30_000 },
 ];
+const searchSession = "sr".repeat(16);
+const previewSearchPeople = (page: number) => {
+  const names = ["Deniz Kaya", "Mert Aydın", "Selin Arslan", "Can Öztürk", "Ayşe Demir", "Emre Şahin", "Zeynep Çelik", "Burak Yıldız", "Elif Koç", "Kerem Polat", "Ece Aksoy", "Tolga Erdem"];
+  return names.slice(page * 10, page * 10 + 10).map((name, i) => ({
+    id: (page * 10 + i).toString(16).padStart(2, "0").repeat(16),
+    name,
+    prestige: i % 3 === 1 ? ("new" as const) : { score: 4.8 - i * 0.1, raters: 214 - i * 17 },
+    specters: ["expert"],
+    matched_fields: [{ id: 57, name: "Şu anki iş" }, { id: 64, name: "Güncel projeler ve hedefler" }, { id: 130, name: "Cihazlar ve teknoloji" }].slice(0, 1 + (i % 3)),
+    card_quotes: i % 4 === 3 ? [] : [{ specter: "expert", field: "Şu anki iş", text: ["Derleyici optimizasyonları üzerine çalışan bir yazılım mühendisi; LLVM'e katkı veriyor.", "Rust ile gömülü sistemler geliştiriyor, açık kaynak bir RTOS'un bakımcısı.", "Veri tabanı motorlarında sorgu planlayıcı yazıyor."][i % 3] }],
+    criteria_met: 2,
+  }));
+};
+const previewSearchView = (page: number) => ({ total: 12, partial: false, criteria: 2, page: page + 1, pages: 2, languages: ["en", "tr"], people: previewSearchPeople(page) });
+chatSessions.push({ id: searchSession, title: "Derleyici uzmanı", createdAt: chatNow - 50 * 60_000, updatedAt: chatNow - 45 * 60_000, messageCount: 2, preview: "Derleyici konusunda deneyimli biri…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false });
+chatMessages[searchSession] = [
+  { id: "su".repeat(16), sessionId: searchSession, seq: 1, role: "user", content: { text: "Derleyici optimizasyonu konusunda deneyimli biriyle konuşmak istiyorum, Collective'de bakar mısın?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 50 * 60_000, updatedAt: chatNow - 50 * 60_000 },
+  { id: "sa".repeat(16), sessionId: searchSession, seq: 2, role: "assistant", content: { blocks: [
+    { type: "tool", id: "s1", name: "engram_search", input: { criteria: ["(derleyici OR compiler)[57]", "*[130]"], rank: [{ text: "*[prestige]", weight: 2 }], online: false }, status: "done", result: "These are other people's engrams on Obsidian Collective.\n" + JSON.stringify(previewSearchView(0)) },
+    { type: "text", text: "Collective'de derleyiciler üzerine çalışan birkaç kişi buldum. En öne çıkan Deniz Kaya; LLVM'e katkı veren bir yazılım mühendisi ve puanı da yüksek. İstersen Specter'larına daha yakından bakayım." },
+  ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 21400, outputTokens: 310, turns: 3, durationMs: 9100 }, audioFile: null, specter: null, createdAt: chatNow - 45 * 60_000, updatedAt: chatNow - 45 * 60_000 },
+];
 const proactiveSession = "pr".repeat(16);
 chatSessions.push({ id: "e".repeat(32), title: "Asistanım · bağlantı", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 30 * 60_000, messageCount: 0, preview: null, speaker: "Deniz", speakerSource: "user", proactive: false, connection: true, unread: false });
 chatSessions.push({ id: proactiveSession, title: "Kendiliğinden", createdAt: chatNow - 2 * 86_400_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 1, preview: "Deniz'in doğum günü yarın…", speaker: null, speakerSource: null, proactive: true, connection: false, unread: true });
@@ -853,6 +875,10 @@ function serveStatus(): ServeStatus {
 }
 
 let toolServers: ToolServer[] = [
+  { id: "collective", name: "Obsidian Collective", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: [
+    { name: "engram_search", exposed: "engram_search", title: "Collective'de kişi arama", description: "Finds people on Obsidian Collective.", enabled: true, destructive: false, specterOff: false },
+    { name: "engram_inspect", exposed: "engram_inspect", title: "Collective'de Specter inceleme", description: "Looks closely at people on Obsidian Collective.", enabled: true, destructive: false, specterOff: false },
+  ], signedIn: false, inSpecters: false, specterOff: false },
   { id: "memory", name: "Ajan hafızası", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.memory, signedIn: false, inSpecters: false, specterOff: false },
   { id: "photos", name: "Fotoğraflar ve görünüş", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.photos, signedIn: false, inSpecters: false, specterOff: false },
   { id: "people", name: "Kişiler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.people, signedIn: false, inSpecters: false, specterOff: false },
@@ -1248,10 +1274,13 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "specters_set_limits":
       previewWorkLimit = Number((args?.limits as { workDiskGb: number }).workDiskGb);
       return { limits: { workDiskGb: previewWorkLimit }, usedBytes: Number(new URLSearchParams(window.location.search).get("workused") ?? 1_284_000_000) };
+    case "collective_search":
+      await new Promise((r) => setTimeout(r, 500));
+      return previewSearchView(Number((args?.request as { page?: number } | undefined)?.page ?? 0));
     case "tools_list": {
       const gate = chatSettings.specter ? previewSpecterGate(chatSettings.specter) : null;
       if (!gate) return toolServers.map((x) => ({ ...x, specterOff: false, tools: x.tools.map((tool) => ({ ...tool, specterOff: false })) }));
-      const serverReason = (x: ToolServer): SpecterReason | null => (x.id === "screen" ? "screen" : ["system", "tasks", "triggers", "agents", "audio"].includes(x.id) ? (gate.workspace ? null : "workspace") : x.id === "dna" ? (gate.legacy ? null : "legacy") : x.builtin ? null : !gate.workspace ? "workspace" : x.inSpecters ? null : "switch");
+      const serverReason = (x: ToolServer): SpecterReason | null => (x.id === "screen" ? "screen" : x.id === "collective" ? "trial" : ["system", "tasks", "triggers", "agents", "audio"].includes(x.id) ? (gate.workspace ? null : "workspace") : x.id === "dna" ? (gate.legacy ? null : "legacy") : x.builtin ? null : !gate.workspace ? "workspace" : x.inSpecters ? null : "switch");
       const toolReason = (server: string, tool: string): SpecterReason | null => (server === "memory" && tool === "speaker_set" ? "speaker" : server === "conversation" && !gate.workspace && ["reach_out", "reach_out_list", "proactive_update"].includes(tool) ? "workspace" : null);
       return toolServers.map((x) => ({ ...x, specterOff: serverReason(x) !== null, specterReason: serverReason(x), tools: x.tools.map((tool) => ({ ...tool, specterOff: toolReason(x.id, tool.name) !== null, specterReason: toolReason(x.id, tool.name) })) }));
     }

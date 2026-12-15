@@ -119,6 +119,35 @@ export interface CollectiveRenewed {
 
 export const MICRO_PER_CREDIT = 1_000_000;
 
+export type SearchPrestige = "new" | { score: number; raters: number };
+
+export interface SearchPerson {
+  id: string;
+  name: string;
+  prestige: SearchPrestige;
+  specters: string[];
+  matched_fields: { id: number; name: string | null }[];
+  card_quotes: { specter: string; field: string | null; text: string }[];
+  criteria_met: number;
+}
+
+export interface SearchView {
+  total: number;
+  partial: boolean;
+  criteria: number;
+  page: number;
+  pages: number;
+  languages: string[];
+  people: SearchPerson[];
+}
+
+export interface SearchQuery {
+  criteria: string[];
+  rank: { text: string; weight: number }[];
+  online: boolean;
+  page: number;
+}
+
 export const collectiveApi = {
   collectiveStatus: () => call<CollectiveStatus>("collective_status"),
   collectiveCreditKeyNew: (email: string) => call<void>("collective_credit_key_new", { email }),
@@ -153,6 +182,7 @@ export const collectiveApi = {
   collectivePurchaseStatus: (id: string) => call<CollectivePurchase>("collective_purchase_status", { id }),
   collectiveSimulatePayment: (id: string, approve: boolean) => call<CollectivePurchase>("collective_simulate_payment", { id, approve }),
   collectivePrices: () => call<CollectivePrices>("collective_prices"),
+  collectiveSearch: (request: SearchQuery) => call<SearchView>("collective_search", { request }),
   collectiveOpenTopUp: (id: string, credits: number) => call<CollectiveBalance>("collective_open_top_up", { id, credits }),
   collectiveOpenDownload: (id: string) => call<Profile>("collective_open_download", { id }),
   collectiveLeaveSync: (all: boolean) => call<string[]>("collective_leave_sync", { all }),

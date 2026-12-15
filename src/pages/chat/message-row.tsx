@@ -13,6 +13,7 @@ import { fetched, webHits } from "@/components/chat/trace/tool-results";
 import { ResearchTrace } from "@/components/chat/trace/research-trace";
 import { ArtifactCard } from "@/components/chat/artifacts/artifact-card";
 import { AgentRunCard } from "@/components/chat/agent-run";
+import { CollectiveSearchCard } from "@/components/chat/collective-search";
 import { DrawingCard } from "@/components/chat/drawing-card";
 import { SongCard } from "@/components/chat/song-card";
 import { AskedCard } from "@/components/chat/question-bar";
@@ -292,6 +293,8 @@ export const AssistantMessage = memo(function AssistantMessage({
                   <DrawingCard key={b.id} block={b} />
                 ) : b.type === "tool" && b.name === "compose" && b.status !== "error" ? (
                   <SongCard key={b.id} block={b} />
+                ) : b.type === "tool" && b.name === "engram_search" && b.status !== "error" ? (
+                  <CollectiveSearchCard key={b.id} block={b} />
                 ) : null,
               )}
               {written[i].map((a) => (
