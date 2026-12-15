@@ -59,6 +59,10 @@ pub mod paths {
         format!("/v1/conversations/{id}")
     }
 
+    pub fn inbox_conversation(sender: &str, conversation: &str) -> String {
+        format!("{INBOX}/{sender}/{conversation}")
+    }
+
     pub fn ack(event: i64) -> String {
         format!("{OUTBOX}/{event}/ack")
     }
