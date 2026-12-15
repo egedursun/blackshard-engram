@@ -7430,6 +7430,42 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/tools_set_in_specters":
+    post:
+      tags:
+        - Tools
+      operationId: tools_set_in_specters
+      summary: Tools set in specters
+      x-client-method: api.toolsSetInSpecters
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                on:
+                  type: boolean
+              required:
+                - id
+                - "on"
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ToolServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/tools_set_tool":
     post:
       tags:
@@ -9771,6 +9807,26 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/specters_limits":
+    post:
+      tags:
+        - Specters
+      operationId: specters_limits
+      summary: Specters limits
+      x-client-method: api.spectersLimits
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/WorkLimits"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/specters_lookup":
     post:
       tags:
@@ -9883,6 +9939,42 @@ paths:
                 type: array
                 items:
                   type: string
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/specters_set_limits":
+    post:
+      tags:
+        - Specters
+      operationId: specters_set_limits
+      summary: Specters set limits
+      x-client-method: api.spectersSetLimits
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                limits:
+                  type: object
+                  properties:
+                    workDiskGb:
+                      type: number
+                  required:
+                    - workDiskGb
+              required:
+                - limits
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/WorkLimits"
         default:
           description: The command failed.
           content:
@@ -10209,6 +10301,21 @@ webhooks:
       operationId: event_chat_sessions
       summary: Chat sessions
       x-client-method: api.onChatSessions
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              type: "null"
+      responses:
+        "200":
+          description: Events need no response.
+  "chat://settings":
+    post:
+      tags:
+        - Chat
+      operationId: event_chat_settings
+      summary: Chat settings
+      x-client-method: api.onChatSettings
       requestBody:
         content:
           "application/json":
@@ -12115,6 +12222,10 @@ components:
           type:
             - string
             - "null"
+        specter:
+          type:
+            - string
+            - "null"
         createdAt:
           type: number
         updatedAt:
@@ -12130,6 +12241,7 @@ components:
         - model
         - usage
         - audioFile
+        - specter
         - createdAt
         - updatedAt
     ChatNoteBlock:
@@ -12299,6 +12411,8 @@ components:
             - "null"
         summaryEvery:
           type: number
+        specter:
+          type: string
       required:
         - provider
         - model
@@ -12312,6 +12426,7 @@ components:
         - autoSpeak
         - talkingFace
         - summaryEvery
+        - specter
     ChatTalk:
       type: object
       properties:
@@ -15756,6 +15871,8 @@ components:
           type: boolean
         destructive:
           type: boolean
+        specterOff:
+          type: boolean
       required:
         - name
         - exposed
@@ -15763,6 +15880,7 @@ components:
         - description
         - enabled
         - destructive
+        - specterOff
     ToolSecretField:
       type: object
       properties:
@@ -15854,6 +15972,10 @@ components:
             $ref: "#/components/schemas/ToolInfo"
         signedIn:
           type: boolean
+        inSpecters:
+          type: boolean
+        specterOff:
+          type: boolean
       required:
         - id
         - name
@@ -15866,6 +15988,8 @@ components:
         - error
         - tools
         - signedIn
+        - inSpecters
+        - specterOff
     ToolServerInput:
       type: object
       properties:
@@ -16247,6 +16371,21 @@ components:
         - durationMs
         - createdAt
         - path
+    WorkLimits:
+      type: object
+      properties:
+        limits:
+          type: object
+          properties:
+            workDiskGb:
+              type: number
+          required:
+            - workDiskGb
+        usedBytes:
+          type: number
+      required:
+        - limits
+        - usedBytes
     WritingDto:
       type: object
       properties:

@@ -87,6 +87,7 @@ The DNA engine runs Beagle, FLARE, PharmCAT and Haplogrep with the Java runtime 
 |---|---|---|
 | `uv` | [astral-sh/uv](https://github.com/astral-sh/uv) | Apache-2.0 or MIT |
 | `ffmpeg` and `ffprobe`, built from the FFmpeg 9.1 release by `scripts/build-ffmpeg.sh`, with no GPL or non-free components; the script lists the exact configuration | [FFmpeg](https://ffmpeg.org), source: [ffmpeg-9.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz) | LGPL-2.1-or-later |
+| `blackshard-bwrap` (Linux only), built from the bubblewrap 0.11.0 release by `scripts/build-sandbox.sh` to isolate Specter workspaces | [containers/bubblewrap](https://github.com/containers/bubblewrap), source: [bubblewrap-0.11.0.tar.xz](https://github.com/containers/bubblewrap/releases/download/v0.11.0/bubblewrap-0.11.0.tar.xz) | LGPL-2.0-or-later |
 | Face engine sources from LAM (`src-tauri/resources/face-engine`) | [aigc3d/LAM](https://github.com/aigc3d/LAM) | Apache-2.0 (code); license files are kept next to the sources |
 | Talking-face engine sources from ampixa-talkinghead (`src-tauri/resources/talk-engine/ampixa_talkinghead`) at a pinned commit by `scripts/build-talk-engine.sh` | [Ampixa/talkinghead](https://github.com/Ampixa/talkinghead) | Apache-2.0; the license and notice files are kept next to the sources |
 | PyTorch3D compatibility code (`src-tauri/resources/face-engine/compat/pytorch3d`) | [facebookresearch/pytorch3d](https://github.com/facebookresearch/pytorch3d) | BSD-3-Clause |
