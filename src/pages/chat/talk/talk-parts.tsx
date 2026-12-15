@@ -24,7 +24,7 @@ export function ChatTabs({ value, onChange }: { value: ChatTab; onChange: (tab: 
       label={T.tabsLabel}
       value={value}
       onChange={onChange}
-      className="w-full [&>button]:flex-1"
+      className="flex w-full [&>button]:flex-1 [&>button]:justify-center"
       options={[
         { value: "own", label: T.tabs.own },
         { value: "out", label: T.tabs.out },

@@ -587,6 +587,33 @@ chatMessages[searchSession] = [
     { type: "text", text: "Deniz Kaya'nın iki Specter'ı sana açık: Expert cevap başına 2 kredi, şu an çevrimiçi ve çalışma alanı açık, yani senin için kod da çalıştırabilir. Mert Aydın'ın Expert'i ücretsiz ama çevrimdışı. Üçüncü kişiye ulaşamıyorum." },
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 30100, outputTokens: 280, turns: 2, durationMs: 6400 }, audioFile: null, specter: null, createdAt: chatNow - 43 * 60_000, updatedAt: chatNow - 43 * 60_000 },
 ];
+const outSession = "o1".repeat(16);
+const inSession = "i1".repeat(16);
+chatSessions.push({ id: outSession, title: "Deniz Kaya", createdAt: chatNow - 3 * 3_600_000, updatedAt: chatNow - 20 * 60_000, messageCount: 3, preview: "Döngü vektörleştirmede nereden başlamalıyım?", speaker: null, speakerSource: null, proactive: false, connection: false, unread: true, thread: "h2a", peer: "00".repeat(16) });
+chatSessions.push({ id: inSession, title: "Ayşe Demir", createdAt: chatNow - 5 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 2, preview: "Elbette, ilk adım veri bağımlılıklarını görmek.", speaker: "04".repeat(16), speakerSource: "user", proactive: false, connection: false, unread: false, thread: "in", peer: "04".repeat(16) });
+chatMessages[outSession] = [
+  { id: "ou".repeat(16), sessionId: outSession, seq: 1, role: "user", content: { text: "Merhaba Deniz, LLVM'de döngü vektörleştirme üzerine çalışıyorum. Nereden başlamamı önerirsin?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 3 * 3_600_000, updatedAt: chatNow - 3 * 3_600_000 },
+  { id: "oa".repeat(16), sessionId: outSession, seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Önce LoopVectorize geçişinin maliyet modelini oku; sonra küçük bir döngüyle -Rpass=loop-vectorize çıktısına bak. Neden vektörleşmediğini çoğu zaman orada görürsün." }] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: "expert", createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
+  { id: "ov".repeat(16), sessionId: outSession, seq: 3, role: "user", content: { text: "Teşekkürler! Bağımlılık analizi için de bir kaynak önerir misin?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 20 * 60_000, updatedAt: chatNow - 20 * 60_000 },
+];
+chatMessages[inSession] = [
+  { id: "iu".repeat(16), sessionId: inSession, seq: 1, role: "user", content: { text: "Merhaba, seramiğe yeni başladım; çamuru merkezlemekte zorlanıyorum. Senin bir yöntemin var mı?", attachments: [], origin: { kind: "collective", from: "04".repeat(16), name: "Ayşe Demir", message: "m1".repeat(16), specters: ["bond"] } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 5 * 3_600_000, updatedAt: chatNow - 5 * 3_600_000 },
+  { id: "ia".repeat(16), sessionId: inSession, seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Elbette! Ben dirseklerimi dizime dayayıp çamuru avuç içimle aşağı doğru bastırırım; hız yüksekken su az olsun. İlk haftalarda herkes zorlanır." }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: "bond", createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
+];
+const previewTalk = {
+  people: [
+    { peer: "00".repeat(16), name: "Deniz Kaya", photo: null, saved: true, blocked: false, updatedAt: chatNow },
+    { peer: "04".repeat(16), name: "Ayşe Demir", photo: null, saved: false, blocked: false, updatedAt: chatNow },
+    { peer: "0b".repeat(16), name: "Tolga Erdem", photo: null, saved: false, blocked: true, updatedAt: chatNow - 86_400_000 },
+  ],
+  outSpecters: ["expert"],
+  messages: [
+    { id: "t1".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c1".repeat(16), sessionId: outSession, chatMessage: "ou".repeat(16), specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: 2_000_002, state: "answered", reason: null, createdAt: chatNow - 3 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
+    { id: "t2".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c1".repeat(16), sessionId: outSession, chatMessage: "ov".repeat(16), specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: null, state: "queued", reason: null, createdAt: chatNow - 20 * 60_000, updatedAt: chatNow - 20 * 60_000 },
+  ],
+  limits: { engramTokens: 1_000_000, totalTokens: 3_000_000, perEngram: 10, total: 100, ttlHours: 24 },
+  paid: false,
+};
 const proactiveSession = "pr".repeat(16);
 chatSessions.push({ id: "e".repeat(32), title: "Asistanım · bağlantı", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 30 * 60_000, messageCount: 0, preview: null, speaker: "Deniz", speakerSource: "user", proactive: false, connection: true, unread: false, thread: null, peer: null });
 chatSessions.push({ id: proactiveSession, title: "Kendiliğinden", createdAt: chatNow - 2 * 86_400_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 1, preview: "Deniz'in doğum günü yarın…", speaker: null, speakerSource: null, proactive: true, connection: false, unread: true, thread: null, peer: null });
@@ -1404,13 +1431,50 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "chat_sessions_page": {
       const fold = (v: string) => v.toLocaleLowerCase("tr");
       const q = fold(String(args?.query ?? "").trim());
-      const ordered = [...chatSessions, ...manySessions].sort((a, b) => b.updatedAt - a.updatedAt);
+      const tab = String(args?.tab ?? "own");
+      const ordered = [...chatSessions, ...manySessions].filter((s) => (tab === "out" ? s.thread === "h2a" : tab === "in" ? s.thread === "in" : !s.thread)).sort((a, b) => b.updatedAt - a.updatedAt);
       const found = q ? ordered.filter((s) => [s.title, s.preview ?? "", s.speaker ?? ""].some((f) => fold(f).includes(q))) : ordered;
       const offset = Number(args?.offset ?? 0);
       const items = found.slice(offset, offset + Number(args?.limit ?? 40));
       const shown = offset + items.length;
       return { items, total: found.length, nextOffset: shown < found.length ? shown : null };
     }
+    case "collective_thread": {
+      const session = chatSessions.find((x) => x.id === args?.sessionId);
+      if (!session?.thread || !session.peer) return null;
+      return {
+        thread: { direction: session.thread === "in" ? "in" : "out", peer: session.peer, conversation: "c1".repeat(16), kind: session.thread, sessionId: session.id, specters: session.thread === "in" ? ["bond"] : previewTalk.outSpecters, createdAt: session.createdAt },
+        person: previewTalk.people.find((p) => p.peer === session.peer) ?? null,
+        messages: previewTalk.messages.filter((m) => m.sessionId === session.id),
+      };
+    }
+    case "collective_inspect":
+      return { people: previewInspected.people.filter((p) => (args?.ids as string[] | undefined)?.includes(p.id)).map((p) => ({ ...p, photo: null, specters: p.specters.map((s) => ({ ...s, price_micro: Math.round(s.price_per_reply_credits * 1_000_000), prestige: typeof s.prestige === "string" ? null : s.prestige })) })) };
+    case "collective_thread_specters":
+      previewTalk.outSpecters = (args?.specters as string[]) ?? [];
+      return null;
+    case "collective_send":
+      return previewTalk.messages[1];
+    case "collective_cancel":
+    case "collective_block":
+    case "collective_save_person":
+      return null;
+    case "collective_people":
+      return previewTalk.people;
+    case "collective_activity":
+      return { limits: previewTalk.limits, working: 1, concurrent: 4, queued: 3, tokens: 412_000 };
+    case "collective_set_limits":
+      previewTalk.limits = args?.limits as typeof previewTalk.limits;
+      return previewTalk.limits;
+    case "collective_agent_conversations":
+      return [];
+    case "collective_paid_rule":
+      return previewTalk.paid;
+    case "collective_set_paid_rule":
+      previewTalk.paid = Boolean(args?.on);
+      return previewTalk.paid;
+    case "collective_open_thread":
+      return chatSessions.find((x) => x.id === outSession);
     case "chat_get_session":
       return [...chatSessions, ...manySessions].find((s) => s.id === args?.sessionId) ?? null;
     case "chat_mark_read":

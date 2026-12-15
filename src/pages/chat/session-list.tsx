@@ -134,7 +134,7 @@ const SessionItem = memo(function SessionItem({
             <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{session.preview ?? (session.connection ? P.connectionTitle : P.noMessagesYet)}</span>
             <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground/80 tabular-nums">
               <span className="shrink-0">{formatRelative(session.updatedAt)}</span>
-              {session.speaker && (
+              {session.speaker && !session.thread && (
                 <span className="flex min-w-0 items-center gap-1" title={speakerNote ?? undefined}>
                   <span aria-hidden="true">·</span>
                   <UserRound className={cn("size-3 shrink-0", session.speakerSource === "agent" ? "text-muted-foreground/70" : "text-brand-lavender")} />
@@ -167,7 +167,7 @@ const SessionItem = memo(function SessionItem({
                   }}
                   className="z-[150] min-w-[12rem] max-w-[18rem] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none"
                 >
-                  <MenuItem icon={UserRound} label={speakerNote ?? S.button} onSelect={() => { chose.current = true; start("speaker"); }} />
+                  {!session.thread && <MenuItem icon={UserRound} label={speakerNote ?? S.button} onSelect={() => { chose.current = true; start("speaker"); }} />}
                   <MenuItem icon={Pencil} label={P.rename} onSelect={() => { chose.current = true; start("title"); }} />
                   <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
                   <MenuItem icon={Trash2} label={t.common.delete} danger onSelect={() => { chose.current = true; onDelete(session); }} />
