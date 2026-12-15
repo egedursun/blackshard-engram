@@ -236,6 +236,7 @@ pub fn delete(conn: &Connection, id: &str) -> AppResult<Book> {
     book.specters.retain(|s| s.id != id);
     save(conn, &book)?;
     crate::db::delete_setting(conn, &crate::engrave::store::specter_card_key(id))?;
+    crate::agent::triggers::forget_specter(conn, id)?;
     let chat = crate::chat::load_settings_from(conn)?;
     if chat.specter == id {
         crate::chat::store_settings(conn, crate::chat::ChatSettings { specter: String::new(), ..chat })?;

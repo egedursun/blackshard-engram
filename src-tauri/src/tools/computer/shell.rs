@@ -39,6 +39,16 @@ struct Shape {
     workspace: PathBuf,
     sandbox: bool,
     network: bool,
+    room: Option<super::room::Room>,
+}
+
+impl Shape {
+    fn of(settings: &Settings) -> Shape {
+        match &settings.room {
+            Some(room) => Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) },
+            None => Shape { workspace: super::real_path(&settings.workspace()), sandbox: settings.mode == Mode::Workspace && super::sandbox_available(), network: settings.network, room: None },
+        }
+    }
 }
 
 struct Shell {
@@ -110,6 +120,9 @@ fn command_for(shape: &Shape) -> tokio::process::Command {
     #[cfg(not(windows))]
     {
         let shell = ["/bin/bash", "--noprofile", "--norc"];
+        if let Some(room) = &shape.room {
+            return confined(room, &shell);
+        }
         if !shape.sandbox {
             let mut cmd = tokio::process::Command::new(shell[0]);
             cmd.args(&shell[1..]);
@@ -130,6 +143,30 @@ fn command_for(shape: &Shape) -> tokio::process::Command {
             cmd
         }
     }
+}
+
+#[cfg(not(windows))]
+fn confined(room: &super::room::Room, shell: &[&str]) -> tokio::process::Command {
+    let mut cmd = if cfg!(target_os = "macos") {
+        let mut cmd = tokio::process::Command::new("/usr/bin/sandbox-exec");
+        cmd.arg("-p").arg(super::room::seatbelt(room)).args(shell);
+        cmd
+    } else {
+        let bwrap = super::room::linux::bwrap().unwrap_or_else(|| PathBuf::from("bwrap"));
+        let relay = super::room::linux::relay().unwrap_or_default();
+        let socket = room.socket.clone().unwrap_or_default();
+        let mut cmd = tokio::process::Command::new(bwrap);
+        cmd.args(super::room::linux::args(room, &socket, &relay)).args(shell);
+        cmd
+    };
+    cmd.env_clear();
+    for key in ["PATH", "LANG", "LC_ALL", "USER", "LOGNAME", "SHELL"] {
+        if let Some(value) = std::env::var_os(key) {
+            cmd.env(key, value);
+        }
+    }
+    cmd.envs(super::room::env(room));
+    cmd
 }
 
 fn spawn(shape: &Shape, script_dir: &Path, key: &str) -> Result<Shell, String> {
@@ -265,9 +302,8 @@ pub struct Background {
 }
 
 pub fn background(settings: &Settings) -> Background {
-    let sandboxed = settings.mode == Mode::Workspace && super::sandbox_available();
-    let shape = Shape { workspace: super::real_path(&settings.workspace()), sandbox: sandboxed, network: settings.network };
-    Background { command: command_for(&shape), workspace: shape.workspace, sandboxed }
+    let shape = Shape::of(settings);
+    Background { command: command_for(&shape), workspace: shape.workspace.clone(), sandboxed: shape.sandbox }
 }
 
 pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolResult {
@@ -277,8 +313,11 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
         return fail("command is required.");
     }
     let timeout = Duration::from_secs(args.get("timeout").and_then(Value::as_u64).unwrap_or(DEFAULT_TIMEOUT).clamp(1, MAX_TIMEOUT));
-    let sandbox = settings.mode == Mode::Workspace && super::sandbox_available();
-    let shape = Shape { workspace: super::real_path(&settings.workspace()), sandbox, network: settings.network };
+    let shape = Shape::of(settings);
+    let sandbox = shape.sandbox;
+    if let Some(room) = settings.room.as_ref().filter(|r| r.full) {
+        return fail(crate::tf_in!(crate::i18n::current(), "ai.workspace.full", limit = room.limit_gb));
+    }
     let Some(session) = ctx.session() else { return fail("This tool only works in a conversation in the app.") };
     if args.get("background").and_then(Value::as_bool).unwrap_or(false) {
         if command.trim().is_empty() {
@@ -303,7 +342,22 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
             super::made::note(&data, app.as_ref(), &origin, &found, "shell");
         });
         return match ctx.machine.jobs.start(ctx.app, &ctx.data.profile_id, &session, &command, command_for(&shape), shape.workspace.clone(), dir, Some(done)) {
-            Ok(job) => ok(json!({ "job_id": job.id, "status": job.status, "cwd": job.cwd, "sandboxed": sandbox, "note": "Running in the background. Read its output with shell_output (use wait to wait for it) and stop it with shell_stop." })),
+            Ok(job) => {
+                if let (Some(room), Some(handle)) = (settings.room.clone(), ctx.machine.jobs.handle(&job.id)) {
+                    let data = Arc::clone(ctx.data);
+                    tokio::spawn(async move {
+                        while handle.running() {
+                            tokio::time::sleep(Duration::from_secs(15)).await;
+                            let data = Arc::clone(&data);
+                            if tokio::task::spawn_blocking(move || super::room::over(&data, room.limit_gb)).await.unwrap_or(false) {
+                                handle.kill();
+                                return;
+                            }
+                        }
+                    });
+                }
+                ok(json!({ "job_id": job.id, "status": job.status, "cwd": job.cwd, "sandboxed": sandbox, "note": "Running in the background. Read its output with shell_output (use wait to wait for it) and stop it with shell_stop." }))
+            }
             Err(e) => fail(e),
         };
     }
@@ -318,7 +372,10 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
     }
     if restart || guard.as_ref().map(|s| s.shape != shape).unwrap_or(true) {
         *guard = None;
-        let dir = crate::chat::chat_dir(ctx.data).join("shell");
+        let dir = match &shape.room {
+            Some(room) => room.tmp.join(".shell"),
+            None => crate::chat::chat_dir(ctx.data).join("shell"),
+        };
         match spawn(&shape, &dir, &key) {
             Ok(s) => *guard = Some(s),
             Err(e) => return fail(e),
@@ -328,7 +385,29 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
         }
     }
     let Some(shell) = guard.as_mut() else { return fail("The shell could not start.") };
-    let cancel = ctx.cancel();
+    let outer = ctx.cancel();
+    let cancel = tokio_util::sync::CancellationToken::new();
+    let filled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let watcher = {
+        let (cancel, filled, room, data) = (cancel.clone(), Arc::clone(&filled), settings.room.clone(), Arc::clone(ctx.data));
+        tokio::spawn(async move {
+            let full = async {
+                let Some(room) = room else { return std::future::pending::<()>().await };
+                loop {
+                    tokio::time::sleep(Duration::from_secs(15)).await;
+                    let data = Arc::clone(&data);
+                    if tokio::task::spawn_blocking(move || super::room::over(&data, room.limit_gb)).await.unwrap_or(false) {
+                        return;
+                    }
+                }
+            };
+            tokio::select! {
+                _ = outer.cancelled() => {}
+                _ = full => filled.store(true, std::sync::atomic::Ordering::SeqCst),
+            }
+            cancel.cancel();
+        })
+    };
     let root = shape.workspace.clone();
     let before = tokio::task::spawn_blocking({
         let root = root.clone();
@@ -336,7 +415,9 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
     })
     .await
     .unwrap_or_default();
-    let ran = match run(shell, &command, timeout, &cancel).await {
+    let ran = run(shell, &command, timeout, &cancel).await;
+    watcher.abort();
+    let ran = match ran {
         Ok(r) => r,
         Err(e) => {
             *guard = None;
@@ -353,6 +434,10 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
     let mut result = json!({ "exit_code": ran.exit, "output": ran.output, "cwd": ran.cwd, "sandboxed": sandbox });
     if ran.timed_out {
         result["note"] = json!(format!("Stopped after {} seconds. The shell was restarted in the workspace folder, so earlier directory changes and variables are gone. Give a longer timeout or run it with background: true.", timeout.as_secs()));
+    }
+    if ran.stopped && filled.load(std::sync::atomic::Ordering::SeqCst) {
+        let limit = settings.room.as_ref().map(|r| r.limit_gb).unwrap_or_default();
+        return fail(crate::tf_in!(crate::i18n::current(), "ai.workspace.stopped_full", limit = limit));
     }
     if ran.stopped {
         return fail("The person stopped the conversation; the command was stopped.");
@@ -372,7 +457,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("bs-shell-{}", std::process::id()));
         let workspace = root.join("ws");
         std::fs::create_dir_all(&workspace).unwrap();
-        let shape = Shape { workspace: super::super::real_path(&workspace), sandbox: super::super::sandbox_available(), network: false };
+        let shape = Shape { workspace: super::super::real_path(&workspace), sandbox: super::super::sandbox_available(), network: false, room: None };
         let mut shell = spawn(&shape, &root.join("scripts"), "k").unwrap();
         let cancel = tokio_util::sync::CancellationToken::new();
         let wait = Duration::from_secs(20);
@@ -391,6 +476,68 @@ mod tests {
             let denied = run(&mut fresh, &format!("echo x > '{}'", outside.display()), wait, &cancel).await.unwrap();
             assert_ne!(denied.exit, Some(0));
             assert!(!outside.exists(), "the sandbox keeps writes inside the workspace");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_specter_room_reads_and_writes_only_its_own_folders_and_reaches_out_only_through_the_proxy() {
+        let root = std::env::temp_dir().join(format!("bs-room-{}", std::process::id()));
+        let (work, tmp, other) = (root.join("a/files"), root.join("a/tmp"), root.join("b/files"));
+        for dir in [&work, &tmp, &other] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(other.join("secret.txt"), "gizli").unwrap();
+        let port = super::super::proxy::port().await.unwrap();
+        let room = super::super::room::Room { work: super::super::real_path(&work), tmp: super::super::real_path(&tmp), proxy: port, socket: None, full: false, limit_gb: 20 };
+        let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
+        let mut shell = spawn(&shape, &room.tmp.join(".shell"), "room").unwrap();
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let wait = Duration::from_secs(30);
+        let own = run(&mut shell, "echo merhaba > mine.txt && cat mine.txt && echo x > $TMPDIR/t && cat $TMPDIR/t", wait, &cancel).await.unwrap();
+        assert_eq!((own.exit, own.output.as_str()), (Some(0), "merhaba\nx"), "its own folders work");
+        let sibling = run(&mut shell, &format!("cat '{}'", super::super::real_path(&other.join("secret.txt")).display()), wait, &cancel).await.unwrap();
+        assert_ne!(sibling.exit, Some(0), "another conversation's folder is invisible: {}", sibling.output);
+        let home = dirs::home_dir().unwrap();
+        let listing = run(&mut shell, &format!("ls '{}'", home.display()), wait, &cancel).await.unwrap();
+        assert_ne!(listing.exit, Some(0), "the owner's home is invisible: {}", listing.output);
+        let outside = run(&mut shell, &format!("echo x > '{}'", super::super::real_path(&other).join("new.txt").display()), wait, &cancel).await.unwrap();
+        assert!(outside.exit != Some(0) && !other.join("new.txt").exists(), "nothing is written outside");
+        let local = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://192.168.1.1/", wait, &cancel).await.unwrap();
+        assert_eq!(local.output.trim(), "403", "the proxy refuses the local network");
+        let through = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 --noproxy '' --proxy $HTTP_PROXY http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+        assert_eq!(through.output.trim(), "403", "the proxy refuses the owner's localhost");
+        let around = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+        assert_eq!(around.output.trim(), "000", "and localhost can't be reached around it");
+        let direct = run(&mut shell, "curl -s --noproxy '*' --max-time 5 https://1.1.1.1/ >/dev/null; echo $?", wait, &cancel).await.unwrap();
+        assert_ne!(direct.output.trim(), "0", "nothing goes out except through the proxy");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "reaches the internet"]
+    async fn a_specter_room_reaches_the_internet_and_package_registries_through_the_proxy() {
+        let root = std::env::temp_dir().join(format!("bs-room-net-{}", std::process::id()));
+        let (work, tmp) = (root.join("files"), root.join("tmp"));
+        for dir in [&work, &tmp] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let port = super::super::proxy::port().await.unwrap();
+        let room = super::super::room::Room { work: super::super::real_path(&work), tmp: super::super::real_path(&tmp), proxy: port, socket: None, full: false, limit_gb: 20 };
+        let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
+        let mut shell = spawn(&shape, &room.tmp.join(".shell"), "net").unwrap();
+        let cancel = tokio_util::sync::CancellationToken::new();
+        for (cmd, expect) in [
+            ("curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://example.com/", "200"),
+            ("curl -s -o /dev/null -w '%{http_code}' --max-time 20 http://example.com/", "200"),
+            ("git ls-remote https://github.com/octocat/Hello-World.git HEAD >/dev/null && echo ok", "ok"),
+            ("python3 -m pip download --no-deps --quiet -d dl six==1.16.0 >/dev/null 2>&1 && echo ok", "ok"),
+            ("npm view left-pad version --silent >/dev/null 2>&1 && echo ok", "ok"),
+        ] {
+            let ran = run(&mut shell, cmd, Duration::from_secs(120), &cancel).await.unwrap();
+            assert_eq!(ran.output.trim(), expect, "{cmd}: {}", ran.output);
         }
         let _ = std::fs::remove_dir_all(&root);
     }

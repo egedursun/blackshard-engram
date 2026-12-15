@@ -394,6 +394,12 @@ export const chat: Messages["chat"] = {
       talkingFaceMissing: "Install the face clone package on the Face page first.",
     },
     server: {
+      work: {
+        title: "Specter workspaces",
+        hint: "Specters with their workspace on run code on this computer, in an isolated folder set aside for each conversation. Once the folders add up to this limit, commands can't write to disk.",
+        label: "Total disk limit (GB)",
+        used: (size: string) => `${size} in use right now.`,
+      },
       title: "API & MCP",
       intro: "Open your digital clone to other apps. With the OpenAI-compatible API, the clone answers itself using the model you chose here. With MCP, an AI tool such as Claude, Cursor or VS Code connects to its memory and personality. Both use the same address and the same keys.",
       enable: "Turn on the server",

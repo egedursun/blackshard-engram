@@ -849,7 +849,8 @@
       "history": "Tetikleyici geçmişi"
     },
     "closed": "Bu saatte BlackShard kapalıydı.",
-    "skipped_note": "Atlandı: {detail}"
+    "skipped_note": "Atlandı: {detail}",
+    "workspace_closed": "Çalışma alanı kapalı olduğu için tetiklenmedi; yeniden açılınca devam eder."
   },
   "subagents": {
     "tools": {
@@ -1177,6 +1178,9 @@
     "unknown_record": "Bu kayıt Specter'larda gizlenemez.",
     "legacy_mode": "Legacy'de alan süzgeci olmadığı için modu yoktur.",
     "not_connected": "Sohbet modeli bağlı değil: {provider} bağlantısı yok ya da oturum açılmamış. Sohbet ayarlarının Bağlantı sekmesinden bağla.",
-    "chat_no_card": "{name} için henüz kart yazılmadı; önce Engrav'ı çalıştır ya da Varsayılan'a dön."
+    "chat_no_card": "{name} için henüz kart yazılmadı; önce Engrav'ı çalıştır ya da Varsayılan'a dön.",
+    "limits": {
+      "work_disk": "Çalışma klasörlerinin disk sınırı 1 ile 2000 GB arasında olmalı."
+    }
   }
 }

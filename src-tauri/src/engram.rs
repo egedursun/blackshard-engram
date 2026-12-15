@@ -385,7 +385,7 @@ pub(crate) fn skip(rel: &Path, path: &Path) -> bool {
     if second.is_none() && SKIP_ROOT.contains(&first.as_str()) {
         return true;
     }
-    if first == "bifrost" || first == "engines" || first == crate::collective::LOCAL_DIR {
+    if first == "bifrost" || first == "engines" || first == crate::collective::LOCAL_DIR || first == crate::tools::computer::room::DIR {
         return true;
     }
     if first == "dna" && matches!(second.as_deref(), Some("work" | "incoming")) {

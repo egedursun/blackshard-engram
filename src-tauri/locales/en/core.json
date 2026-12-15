@@ -849,7 +849,8 @@
       "history": "Trigger history"
     },
     "closed": "BlackShard was closed at this time.",
-    "skipped_note": "Skipped: {detail}"
+    "skipped_note": "Skipped: {detail}",
+    "workspace_closed": "Not fired because the workspace is off; it carries on when it's turned back on."
   },
   "subagents": {
     "tools": {
@@ -1177,6 +1178,9 @@
     "unknown_record": "This record can't be hidden from Specters.",
     "legacy_mode": "Legacy has no field filter, so it has no mode.",
     "not_connected": "The chat model isn't connected: {provider} isn't set up or signed in. Connect it in the Connection tab of the chat settings.",
-    "chat_no_card": "{name} has no card yet; run Engrave first or switch back to Default."
+    "chat_no_card": "{name} has no card yet; run Engrave first or switch back to Default.",
+    "limits": {
+      "work_disk": "The work folders' disk limit must be between 1 and 2000 GB."
+    }
   }
 }

@@ -47,9 +47,10 @@ pub struct Trigger {
     pub runs: i64,
     pub created_at: i64,
     pub updated_at: i64,
+    pub specters: Option<Vec<String>>,
 }
 
-const COLUMNS: &str = "id, name, kind, spec, prompt, enabled, token, session_id, speaker, next_run_at, last_run_at, last_status, last_error, runs, created_at, updated_at";
+const COLUMNS: &str = "id, name, kind, spec, prompt, enabled, token, session_id, speaker, next_run_at, last_run_at, last_status, last_error, runs, created_at, updated_at, specters";
 
 fn map(r: &rusqlite::Row<'_>) -> rusqlite::Result<Trigger> {
     let spec: String = r.get(3)?;
@@ -72,7 +73,25 @@ fn map(r: &rusqlite::Row<'_>) -> rusqlite::Result<Trigger> {
         runs: r.get(13)?,
         created_at: r.get(14)?,
         updated_at: r.get(15)?,
+        specters: r.get::<_, Option<String>>(16)?.and_then(|raw| serde_json::from_str(&raw).ok()),
     })
+}
+
+pub fn bind_to_specters(conn: &Connection, id: &str, selection: &[String], session: &str) -> AppResult<()> {
+    let list = serde_json::to_string(selection).map_err(|e| AppError::Internal(e.to_string()))?;
+    conn.execute("UPDATE agent_triggers SET specters = ?2, session_id = ?3 WHERE id = ?1", params![id, list, session])?;
+    Ok(())
+}
+
+pub fn forget_specter(conn: &Connection, specter_id: &str) -> AppResult<usize> {
+    Ok(conn.execute("DELETE FROM agent_triggers WHERE specters LIKE ?1", params![format!("%\"{specter_id}\"%")])?)
+}
+
+pub fn workspace_open(conn: &Connection, trigger: &Trigger) -> bool {
+    match trigger.specters.as_deref() {
+        None => true,
+        Some(selection) => crate::tools::SpecterGate::of(conn, selection).is_ok_and(|g| g.workspace),
+    }
 }
 
 fn local_ms(naive: NaiveDateTime) -> Option<i64> {
@@ -122,6 +141,11 @@ pub fn spec_of(kind: &str, args: &Value, settings: Option<&crate::tools::compute
             let raw = args.get("folder").and_then(Value::as_str).filter(|p| !p.trim().is_empty()).ok_or("folder is required: the folder to watch.")?;
             let base = settings.map(|s| s.workspace()).or_else(dirs::home_dir).unwrap_or_default();
             let path = crate::tools::computer::expand(raw, &base);
+            if let Some(room) = settings.and_then(|s| s.room.as_ref()) {
+                if !crate::tools::computer::inside(&room.work, &path) {
+                    return Err(crate::tf_in!(crate::i18n::current(), "ai.workspace.outside", folder = room.work.display()));
+                }
+            }
             if !path.is_dir() {
                 return Err(format!("{} is not a folder.", path.display()));
             }
@@ -453,7 +477,19 @@ fn webhook_url(app: Option<&AppHandle>, profile: &str, token: &str) -> Option<St
 
 pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
     let now = crate::commands::now_ms();
-    let settings = crate::tools::computer::load(ctx.data).ok();
+    let settings = crate::tools::computer::settings_for(ctx.data, ctx.caller).await.ok();
+    let room = settings.as_ref().and_then(|s| s.room.clone());
+    if room.is_some() && [CREATE, UPDATE].contains(&name) {
+        let kind = args.get("kind").and_then(Value::as_str).unwrap_or("").trim().to_ascii_lowercase();
+        if kind == "webhook" {
+            return fail(crate::t!("ai.workspace.no_webhook"));
+        }
+        if let Some(url) = args.get("url").and_then(Value::as_str) {
+            if let Err(why) = crate::agent::watch::reachable(url).await {
+                return fail(why);
+            }
+        }
+    }
     let conn = match ctx.data.conn() {
         Ok(c) => c,
         Err(e) => return fail(e.to_string()),
@@ -479,7 +515,13 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
                     prompt: args.get("prompt").and_then(Value::as_str).unwrap_or(""),
                     speaker: viewer.speaker.as_deref(),
                 };
-                create(&conn, &new, now).map_err(|e| e.to_string()).map(|t| {
+                create(&conn, &new, now)
+                    .and_then(|t| match (viewer.specters.as_deref(), ctx.caller.work_session()) {
+                        (Some(selection), Some(session)) => bind_to_specters(&conn, &t.id, selection, &session).and_then(|_| get(&conn, &t.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))),
+                        _ => Ok(t),
+                    })
+                    .map_err(|e| e.to_string())
+                    .map(|t| {
                     let mut out = json!({ "trigger": summary(&t) });
                     if t.kind == "webhook" {
                         out["url"] = json!(webhook_url(ctx.app, &ctx.data.profile_id, &t.token));
@@ -685,7 +727,7 @@ impl Runner {
 
 async fn tick(app: &AppHandle, state: &AppState, data: &Arc<UserData>) {
     state.triggers.sync_watchers(app, data);
-    let wanted: HashMap<String, Value> = data.conn().ok().and_then(|c| watches(&c).ok()).unwrap_or_default().into_iter().map(|t| (t.id, t.spec)).collect();
+    let wanted: HashMap<String, Value> = data.conn().ok().and_then(|c| watches(&c).ok().map(|all| all.into_iter().filter(|t| workspace_open(&c, t)).collect::<Vec<_>>())).unwrap_or_default().into_iter().map(|t| (t.id, t.spec)).collect();
     state.triggers.watches.sync(app, data, wanted);
     let now = crate::commands::now_ms();
     super::proactive::tick(app, data, now);
@@ -733,6 +775,14 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
         Ok(v) => v,
         Err(_) => return,
     };
+    if !data.conn().is_ok_and(|c| workspace_open(&c, &trigger)) {
+        let closed = crate::t!("core.triggers.workspace_closed");
+        if let Ok(conn) = data.conn() {
+            let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "skipped", error: Some(&closed), session: Some(&session), due_at }, now);
+        }
+        let _ = app.emit(CHANGED_EVENT, ());
+        return;
+    }
     if state.chat.is_running(&session) {
         if trigger.last_status.as_deref() == Some("running") {
             return;
@@ -754,7 +804,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
             format!("{}\n\n{}", &e[..end], crate::t!("ai.triggers.event_continues", id = trigger.id))
         }
     });
-    let origin = json!({ "kind": "trigger", "id": trigger.id, "name": trigger.name, "trigger": trigger.kind, "event": shown });
+    let origin = json!({ "kind": "trigger", "id": trigger.id, "name": trigger.name, "trigger": trigger.kind, "event": shown, "specters": trigger.specters });
     if let Ok(conn) = data.conn() {
         let _ = conn.execute("UPDATE agent_triggers SET last_run_at = ?2, last_status = CASE WHEN kind = 'watch' AND last_status = 'ended' THEN 'ended' ELSE 'running' END, last_error = NULL, runs = runs + 1 WHERE id = ?1", params![trigger.id, now]);
         let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "running", error: None, session: Some(&session), due_at }, now);

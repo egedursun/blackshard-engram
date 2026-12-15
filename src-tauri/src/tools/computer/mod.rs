@@ -2,6 +2,8 @@ pub mod checkpoints;
 pub mod files;
 pub mod jobs;
 pub mod made;
+pub mod proxy;
+pub mod room;
 pub mod rules;
 pub mod screen;
 pub mod shell;
@@ -39,6 +41,8 @@ pub struct Settings {
     pub mode: Mode,
     #[serde(default)]
     pub network: bool,
+    #[serde(skip)]
+    pub room: Option<room::Room>,
 }
 
 impl Settings {
@@ -49,7 +53,7 @@ impl Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { workspace: default_workspace().to_string_lossy().into_owned(), mode: Mode::default(), network: false }
+        Settings { workspace: default_workspace().to_string_lossy().into_owned(), mode: Mode::default(), network: false, room: None }
     }
 }
 
@@ -203,6 +207,9 @@ impl Ctx<'_> {
 
     pub async fn permit(&self, scope: Scope, tool: &str, detail: &str, cwd: Option<&Path>) -> Result<(), String> {
         let Some(session) = self.session() else { return Err("This tool only works in a conversation in the app.".into()) };
+        if self.data.conn().ok().and_then(|c| self.caller.viewer(&c).ok()).is_some_and(|v| v.as_specter()) {
+            return Err("Nothing can be approved in a Specter conversation; work only inside this conversation's work folder.".into());
+        }
         let kind = match scope {
             Scope::Shell => Some(rules::Kind::Shell),
             Scope::Read => Some(rules::Kind::Read),
@@ -277,14 +284,36 @@ pub fn screen_tools() -> Vec<Tool> {
     vec![screen::tool()]
 }
 
+pub fn confined(data: &UserData, caller: &Caller) -> bool {
+    let Ok(conn) = data.conn() else { return false };
+    let Some(selection) = caller.viewer(&conn).ok().and_then(|v| v.specters) else { return false };
+    crate::tools::SpecterGate::of(&conn, &selection).is_ok_and(|g| g.workspace)
+}
+
+pub async fn settings_for(data: &UserData, caller: &Caller) -> Result<Settings, String> {
+    let is_specter = data.conn().ok().and_then(|c| caller.viewer(&c).ok()).is_some_and(|v| v.as_specter());
+    if !is_specter {
+        return load(data).map_err(|e| e.to_string());
+    }
+    if !confined(data, caller) {
+        return Err(crate::i18n::t("ai.workspace.unavailable"));
+    }
+    let session = caller.work_session().ok_or("This tool only works in a conversation in the app.")?;
+    let room = room::open(data, &session).await?;
+    Ok(Settings { workspace: room.work.to_string_lossy().into_owned(), mode: Mode::Workspace, network: true, room: Some(room) })
+}
+
 pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
     if ctx.session().is_none() {
         return fail("This tool only works in a conversation in the app.");
     }
-    let settings = match load(ctx.data) {
+    let settings = match settings_for(ctx.data, ctx.caller).await {
         Ok(s) => s,
-        Err(e) => return fail(e.to_string()),
+        Err(e) => return fail(e),
     };
+    if settings.room.is_some() && name == screen::NAME {
+        return fail("The screen is never available here.");
+    }
     if let Err(e) = std::fs::create_dir_all(settings.workspace()) {
         return fail(format!("The workspace folder {} can't be used: {e}", settings.workspace));
     }

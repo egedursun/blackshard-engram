@@ -305,5 +305,17 @@
       "expert": "Expert",
       "probe": "Probe"
     }
+  },
+  "workspace": {
+    "blocked_local": "Bu adres engellendi: yerel ağ. Çalışma alanı internete çıkar ama ev ağına ve bilgisayardaki yerel servislere ulaşamaz.",
+    "unresolved": "Bu adres çözümlenemedi.",
+    "unsupported": "Bu protokol desteklenmiyor. Çalışma alanı internete yalnızca HTTP ve HTTPS ile çıkar; SSH ile git ve doğrudan veritabanı bağlantıları çalışmaz.",
+    "unreachable": "Bu adrese ulaşılamadı.",
+    "outside": "Burada yalnızca bu sohbetin çalışma klasöründeki dosyalar kullanılabilir: {folder}",
+    "full": "Çalışma klasörleri disk sınırına ulaştı ({limit} GB); yeni bir şey yazılamaz. Gereksiz dosyaları sil ya da sahibinden sınırı yükseltmesini iste.",
+    "stopped_full": "Çalışma klasörleri disk sınırına ulaştığı için komut durduruldu ({limit} GB).",
+    "unavailable": "Bu bilgisayarda çalışma alanının yalıtımı kurulamadı, bu yüzden kod çalıştırılamıyor.",
+    "note": "Bu sohbetin çalışma klasörü {folder}. Komutlar ve dosya araçları yalnızca orada çalışır; internete çıkabilirsin ama ev ağına ve bilgisayardaki yerel servislere ulaşamazsın. Onay istenmez.",
+    "no_webhook": "Webhook tetikleyicisi burada kurulamaz: adresi sahibin yerel sunucusundadır. Zamanlı ya da izleyen bir tetikleyici kur."
   }
 }

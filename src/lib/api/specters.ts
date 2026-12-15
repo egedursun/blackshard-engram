@@ -63,6 +63,11 @@ export interface PublicProfile {
   photo: string | null;
 }
 
+export interface WorkLimits {
+  limits: { workDiskGb: number };
+  usedBytes: number;
+}
+
 export const specterApi = {
   spectersGet: () => call<SpecterBook>("specters_get"),
   spectersSchema: () => call<SpecterSchema>("specters_schema"),
@@ -75,5 +80,7 @@ export const specterApi = {
   spectersLookup: (id: string) => call<PublicProfile>("specters_lookup", { id }),
   spectersCard: (id: string) => call<string | null>("specters_card", { id }),
   spectersHidden: () => call<string[]>("specters_hidden"),
+  spectersLimits: () => call<WorkLimits>("specters_limits"),
+  spectersSetLimits: (limits: { workDiskGb: number }) => call<WorkLimits>("specters_set_limits", { limits }),
   spectersSetHidden: (recordKey: string, hidden: boolean) => call<string[]>("specters_set_hidden", { recordKey, hidden }),
 };

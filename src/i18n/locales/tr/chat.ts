@@ -392,6 +392,12 @@ export const chat = {
       talkingFaceMissing: "Önce Yüz sayfasından yüz klonu paketini kur.",
     },
     server: {
+      work: {
+        title: "Specter çalışma alanları",
+        hint: "Çalışma alanı açık Specter'lar kodu bu bilgisayarda, her konuşmaya ayrılmış yalıtılmış klasörlerde çalıştırır. Klasörlerin toplamı bu sınıra ulaşınca komutlar diske yazamaz.",
+        label: "Toplam disk sınırı (GB)",
+        used: (size: string) => `Şu an ${size} kullanılıyor.`,
+      },
       title: "API ve MCP",
       intro: "Dijital ikizini başka uygulamalara aç. OpenAI uyumlu API'de ikiz burada seçtiğin modelle kendisi cevap verir. MCP'de ise Claude, Cursor ya da VS Code gibi bir yapay zekâ aracı onun hafızasına ve kişiliğine bağlanır. İkisi de aynı adresi ve aynı anahtarları kullanır.",
       enable: "Sunucuyu aç",

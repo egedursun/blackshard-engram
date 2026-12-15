@@ -679,7 +679,24 @@ impl Hub {
             Some(_) => registry::load(data).unwrap_or_default().into_iter().filter(|e| e.in_specters).map(|e| e.id).collect(),
             None => Vec::new(),
         };
-        self.catalog(data).into_iter().filter(|e| Self::allowed_for(caller, e) && gate.as_ref().is_none_or(|g| g.allows(e, &in_specters))).collect()
+        let room = gate.filter(|g| g.workspace).and_then(|_| caller.work_session()).and_then(|session| computer::room::folder(data, &session)).map(|f| f.join("files"));
+        let originals: HashMap<String, Tool> = match room {
+            Some(_) => computer::system_tools().into_iter().map(|t| (t.name.to_string(), t)).collect(),
+            None => HashMap::new(),
+        };
+        self.catalog(data)
+            .into_iter()
+            .filter(|e| Self::allowed_for(caller, e) && gate.as_ref().is_none_or(|g| g.allows(e, &in_specters)))
+            .map(|mut e| {
+                if let (Some(folder), Owner::System) = (&room, &e.owner) {
+                    if let Some(base) = originals.get(&e.original) {
+                        let note = crate::tf_in!(crate::i18n::current(), "ai.workspace.note", folder = folder.display());
+                        e.tool.description = Some(format!("{} {note}", base.description.as_deref().unwrap_or_default()).into());
+                    }
+                }
+                e
+            })
+            .collect()
     }
 
     pub async fn call(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
@@ -1197,7 +1214,7 @@ mod tests {
         registry::set_tool(&data, AUDIO, "listen_audio", true).unwrap();
 
         let workspace = std::env::temp_dir().join(format!("bs-ws-hub-{}", std::process::id()));
-        crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), mode: crate::tools::computer::Mode::Workspace, network: false }).unwrap();
+        crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), mode: crate::tools::computer::Mode::Workspace, network: false , room: None }).unwrap();
         let _ = std::fs::remove_dir_all(crate::chat::chat_dir(&data));
         assert_eq!(crate::tools::computer::real_path(&crate::chat::turn_dir(&data)), crate::tools::computer::real_path(&workspace), "turns run in the workspace when the shell tools are on");
         assert!(crate::chat::chat_dir(&data).is_dir(), "the app's own chat folder still exists for prompts and staging");

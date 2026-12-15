@@ -344,3 +344,31 @@ pub async fn specters_set_hidden(state: State<'_, AppState>, record_key: String,
     state.search.poke();
     Ok(list)
 }
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkLimits {
+    pub limits: crate::tools::computer::room::Limits,
+    pub used_bytes: u64,
+}
+
+fn work_limits(tenant: &crate::user_data::UserData) -> AppResult<WorkLimits> {
+    let limits = crate::tools::computer::room::limits(&*tenant.conn()?)?;
+    Ok(WorkLimits { limits, used_bytes: crate::tools::computer::room::size(&crate::tools::computer::room::root(tenant)) })
+}
+
+#[tauri::command]
+pub async fn specters_limits(state: State<'_, AppState>) -> AppResult<WorkLimits> {
+    let tenant = state.active_data()?;
+    blocking(move || work_limits(&tenant)).await
+}
+
+#[tauri::command]
+pub async fn specters_set_limits(state: State<'_, AppState>, limits: crate::tools::computer::room::Limits) -> AppResult<WorkLimits> {
+    let tenant = state.active_data()?;
+    blocking(move || {
+        crate::tools::computer::room::save_limits(&*tenant.conn()?, limits)?;
+        work_limits(&tenant)
+    })
+    .await
+}

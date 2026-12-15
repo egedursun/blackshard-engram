@@ -44,6 +44,18 @@ struct Job {
     kill: tokio_util::sync::CancellationToken,
 }
 
+pub struct JobHandle(Arc<Job>);
+
+impl JobHandle {
+    pub fn running(&self) -> bool {
+        lock(&self.0.view).status == "running"
+    }
+
+    pub fn kill(&self) {
+        self.0.kill.cancel();
+    }
+}
+
 #[derive(Default)]
 pub struct Jobs {
     all: Mutex<HashMap<String, Arc<Job>>>,
@@ -99,6 +111,10 @@ impl Jobs {
         let consumed = if end == text.len() { valid } else { shown.len() };
         let next = from + consumed as u64;
         Some((shown, next, next < total, Self::snapshot(&job)))
+    }
+
+    pub fn handle(&self, id: &str) -> Option<JobHandle> {
+        self.get(id).map(JobHandle)
     }
 
     pub fn stop(&self, id: &str) -> bool {

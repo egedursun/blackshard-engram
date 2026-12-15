@@ -161,6 +161,7 @@ fn resolve(ctx: &Ctx<'_>, args: &Value) -> Result<Target, String> {
             Ok(Target { path, owner: Some((owner.scope, owner.id)) })
         }
         None if store::inside_scope_dirs(ctx.data, &path) => Err(crate::t!("core.perception.errors.no_file", path = path.display())),
+        None if crate::tools::computer::room::holds(ctx.data, ctx.caller, &path) => Ok(Target { path, owner: None }),
         None if ctx.caller.viewer(&conn).map_err(|e| e.to_string())?.as_specter() => Err(crate::t!("core.perception.errors.no_file", path = path.display())),
         None if ctx.caller.work_session().is_none() => Err(crate::t!("core.perception.errors.outside_needs_app")),
         None => Ok(Target { path, owner: None }),

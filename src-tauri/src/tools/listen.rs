@@ -53,7 +53,10 @@ pub async fn call(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
     if raw.is_empty() {
         return fail("path is required.");
     }
-    let base = crate::tools::computer::load(ctx.data).map(|s| PathBuf::from(s.workspace)).unwrap_or_default();
+    let base = match crate::tools::computer::settings_for(ctx.data, ctx.caller).await {
+        Ok(s) => PathBuf::from(s.workspace),
+        Err(_) => crate::tools::computer::load(ctx.data).map(|s| PathBuf::from(s.workspace)).unwrap_or_default(),
+    };
     let path = crate::tools::computer::expand(raw, &base);
     if !path.is_file() {
         return fail(format!("There is no file at {}.", path.display()));
@@ -90,7 +93,7 @@ async fn specter_may_hear<R: Runtime>(ctx: &Ctx<'_>, app: &AppHandle<R>, path: &
     match owner {
         Some(o) if o.scope == crate::perception::store::Scope::Agent => viewer.sees_speaker(o.speaker.as_deref()),
         Some(o) => app.state::<AppState>().search.visible_to(&ctx.data.profile_id, &selection, crate::search::scopes::Item::Media(&o.id)).await.unwrap_or(false),
-        None => false,
+        None => crate::tools::computer::room::holds(ctx.data, ctx.caller, path),
     }
 }
 

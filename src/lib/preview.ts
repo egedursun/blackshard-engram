@@ -395,6 +395,7 @@ const previewModels: ApiModel[] = [
 const serveReady = new URLSearchParams(window.location.search).get("serve") === "ok";
 let chatSettings: ChatSettings = { provider: serveReady ? "api" : "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: serveReady ? "openrouter/x-ai/grok-4.7" : "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: new URLSearchParams(window.location.search).get("specter") ?? "" };
 const chatNow = Date.now();
+let previewWorkLimit = 20;
 const ENGRAVE_TOTAL = 45;
 const engraveDemo = new URLSearchParams(window.location.search).get("engrave");
 const engraveCardOf = (createdAt: number): EngraveCard => ({ version: 2, lang: "tr", createdAt, startedAt: createdAt - 3_600_000, provider: "claude", model: "claude-haiku-5-5", records: 2968, sections: ENGRAVE_TOTAL, fields: 205, filled: 198 });
@@ -1242,6 +1243,11 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "serve_key_forget_speaker":
       serveKeys = serveKeys.map((k) => (k.id === args?.id ? { ...k, speaker: null } : k));
       return serveKeys;
+    case "specters_limits":
+      return { limits: { workDiskGb: previewWorkLimit }, usedBytes: 1_284_000_000 };
+    case "specters_set_limits":
+      previewWorkLimit = Number((args?.limits as { workDiskGb: number }).workDiskGb);
+      return { limits: { workDiskGb: previewWorkLimit }, usedBytes: 1_284_000_000 };
     case "tools_list": {
       const gate = chatSettings.specter ? previewSpecterGate(chatSettings.specter) : null;
       if (!gate) return toolServers.map((x) => ({ ...x, specterOff: false, tools: x.tools.map((tool) => ({ ...tool, specterOff: false })) }));

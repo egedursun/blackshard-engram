@@ -305,7 +305,13 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                 Err(e) => return fail(e.to_string()),
             };
             let base = text_arg(args, "name").map(|n| n.rsplit(['/', '\\']).next().unwrap_or(n).trim_end_matches(&format!(".{format}")).to_string()).filter(|n| !n.trim().is_empty() && n != "." && n != "..").unwrap_or_else(|| artifacts::base_name(&artifact));
-            let settings = crate::tools::computer::load(ctx.data).unwrap_or_default();
+            let settings = match crate::tools::computer::settings_for(ctx.data, ctx.caller).await {
+                Ok(s) => s,
+                Err(e) => return fail(e),
+            };
+            if let Some(room) = settings.room.as_ref().filter(|r| r.full) {
+                return fail(crate::tf_in!(crate::i18n::current(), "ai.workspace.full", limit = room.limit_gb));
+            }
             let workspace = settings.workspace();
             let path = workspace.join(format!("{base}.{format}"));
             let written = (|| -> Result<(), String> {

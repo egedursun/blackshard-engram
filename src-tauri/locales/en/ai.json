@@ -305,5 +305,17 @@
       "expert": "Expert",
       "probe": "Probe"
     }
+  },
+  "workspace": {
+    "blocked_local": "This address is blocked: local network. The workspace reaches the internet but not the home network or local services on this computer.",
+    "unresolved": "This address could not be resolved.",
+    "unsupported": "This protocol is not supported. The workspace reaches the internet only over HTTP and HTTPS; git over SSH and direct database connections don't work.",
+    "unreachable": "This address could not be reached.",
+    "outside": "Only files in this conversation's work folder can be used here: {folder}",
+    "full": "The work folders reached their disk limit ({limit} GB); nothing new can be written. Delete files you don't need or ask the owner to raise the limit.",
+    "stopped_full": "The command was stopped because the work folders reached their disk limit ({limit} GB).",
+    "unavailable": "The workspace can't be isolated on this computer, so code can't be run here.",
+    "note": "This conversation's work folder is {folder}. Commands and file tools work only there; you can reach the internet but not the home network or local services on this computer. Nothing needs approval.",
+    "no_webhook": "A webhook trigger can't be set up here: its address is on the owner's local server. Set up a timed or watching trigger instead."
   }
 }

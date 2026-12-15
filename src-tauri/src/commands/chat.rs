@@ -316,6 +316,7 @@ pub(crate) fn remove_session(tenant: &UserData, session_id: &str) -> AppResult<(
     tauri::async_runtime::spawn(chat::engine::forget(engines, chat::transcript_dirs(tenant), chat::engine::Home::of(tenant)));
     chat::clear_staging(tenant, Some(session_id));
     let _ = fs::remove_dir_all(dir.join("audio").join(session_id));
+    crate::tools::computer::room::remove(tenant, session_id);
     Ok(())
 }
 
@@ -396,7 +397,11 @@ pub(crate) async fn send_as(app: &AppHandle, state: &AppState, tenant: Arc<UserD
     let guard = state.chat.begin(&session_id, &tenant.profile_id)?;
     let persona = crate::commands::common::persona_of(state, &tenant.profile_id)?;
     let settings = load_settings(&tenant).await?;
-    let choice = choose_specter(&tenant, &settings, &session_id)?;
+    let bound = origin.as_ref().filter(|o| o.get("kind").and_then(serde_json::Value::as_str) == Some("trigger")).map(|o| o.get("specters").and_then(serde_json::Value::as_array).and_then(|l| l.first()).and_then(serde_json::Value::as_str).unwrap_or("").to_string());
+    let choice = match bound {
+        Some(specter) => choose_specter(&tenant, &ChatSettings { specter, ..settings.clone() }, &session_id)?,
+        None => choose_specter(&tenant, &settings, &session_id)?,
+    };
     let backend = backend_for(state, &tenant, &settings, crate::agent::Caller::Chat(session_id.clone())).await?;
     let provider = backend.provider();
     let model_label = backend.model_label(&settings);
@@ -464,7 +469,11 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
     let guard = state.chat.begin(&target.session_id, &tenant.profile_id)?;
     let persona = persona(&state)?;
     let settings = load_settings(&tenant).await?;
-    let choice = choose_specter(&tenant, &settings, &target.session_id)?;
+    let bound = user.content.get("origin").filter(|o| o.get("kind").and_then(serde_json::Value::as_str) == Some("trigger")).map(|o| o.get("specters").and_then(serde_json::Value::as_array).and_then(|l| l.first()).and_then(serde_json::Value::as_str).unwrap_or("").to_string());
+    let choice = match bound {
+        Some(specter) => choose_specter(&tenant, &ChatSettings { specter, ..settings.clone() }, &target.session_id)?,
+        None => choose_specter(&tenant, &settings, &target.session_id)?,
+    };
     let backend = backend_for(&state, &tenant, &settings, crate::agent::Caller::Chat(target.session_id.clone())).await?;
     let provider = backend.provider();
     let model_label = backend.model_label(&settings);

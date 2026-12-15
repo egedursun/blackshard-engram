@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { AlertTriangle, Check, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Trash2, UserRound, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
-import { toBackendError, type ServeKey, type ServeKeyLimits, type ServeMcpMode, type ServeStatus } from "@/lib/api";
-import { formatInteger, formatRelative } from "@/lib/format";
+import { api, toBackendError, type ServeKey, type ServeKeyLimits, type ServeMcpMode, type ServeStatus, type WorkLimits } from "@/lib/api";
+import { formatBytes, formatInteger, formatRelative } from "@/lib/format";
 import { HighlightedCode } from "@/components/chat/highlighted-code";
 import type { ServeState } from "@/lib/use-serve";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,7 @@ import { ConfirmDeleteDialog } from "@/components/clone/confirm-delete-dialog";
 import { ErrorNote } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
 import { useCopy } from "@/components/chat/use-copy";
-import { Choice, Field } from "./fields";
+import { Choice, Field, Stepper } from "./fields";
 import { useAction } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 
@@ -357,6 +357,42 @@ function stateOf(status: ServeStatus) {
   return { tone: "ok", label: L.running } as const;
 }
 
+function SpecterWork() {
+  const W = t.chat.settings.server.work;
+  const [limits, setLimits] = useState<WorkLimits | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api
+      .spectersLimits()
+      .then((l) => alive && setLimits(l))
+      .catch((err) => alive && setError(toBackendError(err).message));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (!limits) return error ? <ErrorNote>{error}</ErrorNote> : null;
+  return (
+    <Field title={W.title} description={W.hint}>
+      <Stepper
+        label={W.label}
+        hint={W.used(formatBytes(limits.usedBytes))}
+        value={limits.limits.workDiskGb}
+        min={1}
+        max={2000}
+        onChange={(workDiskGb) => {
+          setError(null);
+          api
+            .spectersSetLimits({ workDiskGb })
+            .then(setLimits)
+            .catch((err) => setError(toBackendError(err).message));
+        }}
+      />
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </Field>
+  );
+}
+
 export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChooseModel: () => void }) {
   const L = t.chat.settings.server;
   const { status } = serve;
@@ -624,6 +660,8 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
           {!serviceOn && <p className="text-[12px] text-warning">{L.serviceOff[usage]}</p>}
         </div>
       </Field>
+
+      <SpecterWork />
 
       {error && <ErrorNote>{error}</ErrorNote>}
 

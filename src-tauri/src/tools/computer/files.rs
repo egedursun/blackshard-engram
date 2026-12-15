@@ -162,7 +162,21 @@ fn edit_message(e: EditError, path: &Path) -> String {
     }
 }
 
+fn in_room(settings: &Settings, path: &Path, writing: bool) -> Option<Result<(), String>> {
+    let room = settings.room.as_ref()?;
+    if !inside(&room.work, path) {
+        return Some(Err(crate::tf_in!(crate::i18n::current(), "ai.workspace.outside", folder = room.work.display())));
+    }
+    if writing && room.full {
+        return Some(Err(crate::tf_in!(crate::i18n::current(), "ai.workspace.full", limit = room.limit_gb)));
+    }
+    Some(Ok(()))
+}
+
 async fn allow_write(ctx: &Ctx<'_>, settings: &Settings, tool: &str, path: &Path) -> Result<(), String> {
+    if let Some(verdict) = in_room(settings, path, true) {
+        return verdict;
+    }
     let needs = match settings.mode {
         Mode::Full => false,
         Mode::Workspace => !inside(&settings.workspace(), path),
@@ -175,6 +189,9 @@ async fn allow_write(ctx: &Ctx<'_>, settings: &Settings, tool: &str, path: &Path
 }
 
 async fn allow_read(ctx: &Ctx<'_>, settings: &Settings, path: &Path) -> Result<(), String> {
+    if let Some(verdict) = in_room(settings, path, false) {
+        return verdict;
+    }
     if settings.mode == Mode::Ask && !inside(&settings.workspace(), path) {
         ctx.permit(Scope::Read, VIEW, &path.to_string_lossy(), None).await?;
     }
