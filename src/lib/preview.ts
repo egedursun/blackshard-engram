@@ -555,6 +555,7 @@ const previewInspected = {
     { id: "01".repeat(16), found: true, name: "Mert Aydın", specters: [
       { id: "expert", kind: "expert", name: null, price_per_reply_credits: 0, model: null, workspace: false, prestige: "new", online: false, card: previewCard("Mert Aydın", ["**Şu anki iş:** Rust ile gömülü sistemler geliştiriyorsun; açık kaynak bir RTOS'un bakımcısısın."]) },
     ] },
+    ...["Selin Arslan", "Can Öztürk", "Ayşe Demir", "Emre Şahin"].map((name, i) => ({ id: (i + 2).toString(16).padStart(2, "0").repeat(16), found: true, name, specters: [{ id: "expert", kind: "expert", name: null, price_per_reply_credits: 1 + i * 0.5, model: "claude-opus-5-5", workspace: i % 2 === 0, prestige: { score: 4.6 - i * 0.1, raters: 180 - i * 20 }, online: i % 2 === 1, card: previewCard(name, ["**Şu anki iş:** Veri tabanı motorlarında sorgu planlayıcı yazıyorsun."]) }] })),
     { id: "ff".repeat(16), found: true, name: null, specters: [] },
   ],
 };
@@ -582,7 +583,7 @@ chatMessages[searchSession] = [
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 21400, outputTokens: 310, turns: 3, durationMs: 9100 }, audioFile: null, specter: null, createdAt: chatNow - 45 * 60_000, updatedAt: chatNow - 45 * 60_000 },
   { id: "sv".repeat(16), sessionId: searchSession, seq: 3, role: "user", content: { text: "Deniz Kaya ile Mert Aydın'ın Specter'larına bak.", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 44 * 60_000, updatedAt: chatNow - 44 * 60_000 },
   { id: "sw".repeat(16), sessionId: searchSession, seq: 4, role: "assistant", content: { blocks: [
-    { type: "tool", id: "i1", name: "engram_inspect", input: { ids: ["00".repeat(16), "01".repeat(16), "ff".repeat(16)] }, status: "done", result: "These are other people's engrams on Obsidian Collective.\n" + JSON.stringify(previewInspected) },
+    { type: "tool", id: "i1", name: "engram_inspect", input: { ids: ["00".repeat(16), "01".repeat(16), "02".repeat(16), "03".repeat(16), "04".repeat(16), "05".repeat(16), "ff".repeat(16)] }, status: "done", result: "These are other people's engrams on Obsidian Collective.\n" + JSON.stringify(previewInspected) },
     { type: "text", text: "Deniz Kaya'nın iki Specter'ı sana açık: Expert cevap başına 2 kredi, şu an çevrimiçi ve çalışma alanı açık, yani senin için kod da çalıştırabilir. Mert Aydın'ın Expert'i ücretsiz ama çevrimdışı. Üçüncü kişiye ulaşamıyorum." },
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 30100, outputTokens: 280, turns: 2, durationMs: 6400 }, audioFile: null, specter: null, createdAt: chatNow - 43 * 60_000, updatedAt: chatNow - 43 * 60_000 },
 ];

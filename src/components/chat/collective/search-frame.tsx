@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Radar, Search } from "lucide-react";
+import { ChevronDown, Radar, Search } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, type ChatToolBlock, type SearchPerson, type SearchView } from "@/lib/api";
@@ -14,6 +14,8 @@ import { useProfiles } from "@/pages/collective/use-specters";
 import { Highlighted, PrestigeBadge, shortId, specterTitle, termsOf, useLive, useTypewriter } from "./shared";
 
 type Input = { criteria?: unknown; rank?: unknown; online?: unknown };
+
+const FIRST = 3;
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
@@ -116,6 +118,7 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
   }, [block.result]);
   const [view, setView] = useState<SearchView | null>(first);
   const [turned, setTurned] = useState(false);
+  const [open, setOpen] = useState(false);
   const paging = useAction();
   useEffect(() => setView(first), [first]);
   const terms = useMemo(() => termsOf(criteria), [criteria]);
@@ -125,6 +128,7 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
   const showResults = view && typed.done;
   const go = (page: number) => {
     setTurned(true);
+    setOpen(true);
     void paging.run(async () => {
       setView(await api.collectiveSearch({ criteria, rank, online, page: page - 1 }));
     });
@@ -138,15 +142,21 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
       {showResults && view.people.length === 0 && <p className="mt-2.5 px-1 text-[12.5px] text-muted-foreground">{P.empty}</p>}
       {showResults && view.people.length > 0 && (
         <ul className={cn("mt-1 divide-y divide-border/40 px-1 transition-opacity", paging.busy && "opacity-60")}>
-          {view.people.map((p, i) => {
+          {(open ? view.people : view.people.slice(0, FIRST)).map((p, i) => {
             const known = profiles[p.id];
-            return <Result key={p.id} person={p} photo={known && known !== "failed" ? (known.photo ?? null) : null} terms={terms} partialOf={view.partial ? view.criteria : null} order={i} animate={live || turned} />;
+            return <Result key={p.id} person={p} photo={known && known !== "failed" ? (known.photo ?? null) : null} terms={terms} partialOf={view.partial ? view.criteria : null} order={open && i >= FIRST && !turned ? i - FIRST : i} animate={live || turned || (open && i >= FIRST)} />;
           })}
         </ul>
       )}
       {paging.error && <InlineError message={paging.error} className="mt-2" />}
-      {showResults && view.pages > 1 && (
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-border/40 px-1 pt-2.5">
+      {showResults && view.people.length > FIRST && (
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="mt-0.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border-t border-border/40 py-2 text-[12px] font-medium text-brand-lavender outline-none transition-colors hover:bg-brand-violet/[0.06] focus-visible:ring-2 focus-visible:ring-ring">
+          {open ? P.showLess : P.showMore(view.people.length - FIRST)}
+          <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+        </button>
+      )}
+      {showResults && open && view.pages > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 px-1 pt-2.5">
           <p className="text-[11px] text-muted-foreground">{P.pageCounts}</p>
           <Pagination page={view.page} pageCount={view.pages} onPageChange={go} />
         </div>

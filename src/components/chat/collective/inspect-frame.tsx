@@ -105,22 +105,24 @@ function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
   );
 }
 
-function PersonView({ person, photo, order, animate }: { person: Person; photo: string | null; order: number; animate: boolean }) {
+function PersonView({ person, photo, order, animate, open, onToggle }: { person: Person; photo: string | null; order: number; animate: boolean; open: boolean; onToggle: () => void }) {
   const I = t.chat.collective.inspect;
   const [active, setActive] = useState(0);
   const named = person.name?.trim() || null;
   const reachable = person.found && person.specters.length > 0;
   const online = person.specters.some((s) => s.online);
   const current = person.specters[Math.min(active, person.specters.length - 1)];
+  const Header = reachable ? "button" : "div";
   return (
-    <li className={cn("space-y-2 py-3", animate && "animate-result-in motion-reduce:animate-none")} style={animate ? { animationDelay: `${order * 90}ms` } : undefined}>
-      <div className="flex items-center gap-2.5">
+    <li className={cn("space-y-2 py-2.5", animate && "animate-result-in motion-reduce:animate-none")} style={animate ? { animationDelay: `${order * 90}ms` } : undefined}>
+      <Header {...(reachable ? { type: "button" as const, "aria-expanded": open, onClick: onToggle } : {})} className={cn("flex w-full items-center gap-2.5 rounded-lg text-left", reachable && "-mx-1.5 w-[calc(100%+0.75rem)] cursor-pointer px-1.5 py-1 outline-none transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring")}>
         {photo ? <img src={photo} alt="" className="size-8 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={person.id} initial={(named ?? "?").charAt(0).toLocaleUpperCase()} className="size-8 rounded-lg text-[11.5px]" />}
         <div className="min-w-0 flex-1 leading-tight">
           <p className={cn("truncate text-[13.5px] font-semibold", named ? "text-foreground" : "font-mono font-normal text-foreground/80")}>{named ?? person.id}</p>
           {named && (
-            <p className="truncate font-mono text-[11px] text-muted-foreground" title={person.id}>
-              {shortId(person.id)}
+            <p className="truncate text-[11px] text-muted-foreground" title={person.id}>
+              <span className="font-mono">{shortId(person.id)}</span>
+              {reachable && !open && <span> · {I.summary(person.specters.length, person.specters.map((x) => `${specterTitle(x.kind, x.name)} (${price(x.price_per_reply_credits)})`).join(", "))}</span>}
             </p>
           )}
         </div>
@@ -130,7 +132,8 @@ function PersonView({ person, photo, order, animate }: { person: Person; photo: 
             {online ? I.online : I.offline}
           </span>
         )}
-      </div>
+        {reachable && <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />}
+      </Header>
       {!reachable ? (
         <p className="flex items-start gap-2 pl-[2.625rem] text-[12px] leading-[1.45] text-muted-foreground">
           <UserX className="mt-px size-3.5 shrink-0" />
@@ -138,8 +141,8 @@ function PersonView({ person, photo, order, animate }: { person: Person; photo: 
             <span className="font-medium text-foreground/80">{I.unreachable}.</span> {I.unreachableBody}
           </span>
         </p>
-      ) : (
-        <>
+      ) : open ? (
+        <div className="space-y-2">
           {person.specters.length > 1 && (
             <div role="tablist" aria-label={I.specters} className="flex flex-wrap gap-1">
               {person.specters.map((s, i) => (
@@ -158,8 +161,8 @@ function PersonView({ person, photo, order, animate }: { person: Person; photo: 
             </div>
           )}
           {current && <SpecterPanel key={current.id} specter={current} seed={person.id} />}
-        </>
-      )}
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -171,6 +174,8 @@ export function InspectFrame({ block }: { block: ChatToolBlock }) {
   const people = useMemo(() => peopleOf(parseJson(block.result)), [block.result]);
   const ids = useMemo(() => (people ?? []).map((p) => p.id), [people]);
   const profiles = useProfiles(ids, ids.length > 0);
+  const firstOpen = useMemo(() => (people ?? []).find((p) => p.found && p.specters.length > 0)?.id ?? null, [people]);
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
   if (!running && !people) return null;
   return (
     <section aria-label={I.title} className="max-w-2xl rounded-2xl bg-background/30 px-3 pt-2.5 pb-0.5 ring-1 ring-inset ring-border/60">
@@ -183,7 +188,8 @@ export function InspectFrame({ block }: { block: ChatToolBlock }) {
         <ul className="divide-y divide-border/40">
           {people.map((p, i) => {
             const known = profiles[p.id];
-            return <PersonView key={p.id} person={p} photo={known && known !== "failed" ? (known.photo ?? null) : null} order={i} animate={live} />;
+            const open = toggled[p.id] ?? p.id === firstOpen;
+            return <PersonView key={p.id} person={p} photo={known && known !== "failed" ? (known.photo ?? null) : null} order={i} animate={live} open={open} onToggle={() => setToggled((prev) => ({ ...prev, [p.id]: !open }))} />;
           })}
         </ul>
       )}

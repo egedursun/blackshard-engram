@@ -629,6 +629,8 @@ export const chat: Messages["chat"] = {
     noQuote: "The match is in their records; their Specter card has no line to quote.",
     empty: "Nobody matches these criteria.",
     pageCounts: "Every page change counts toward the per-minute search limit.",
+    showMore: (n: number) => plural(n, { one: "Show # more person", other: "Show # more people" }),
+    showLess: "Show less",
     inspect: {
       title: "Specter inspection",
       running: "Looking at Specters…",
@@ -650,7 +652,8 @@ export const chat: Messages["chat"] = {
       knows: "What its card holds",
       read: "Read the card",
       hide: "Hide the card",
-      cardNote: "This sums up everything the Specter knows and may show; it doesn't go beyond it in conversation.",
+      cardNote: "The card sums up what the Specter knows about its owner. In a conversation it also answers from the records its owner opened to it (memories, writings, photos).",
+      summary: (n: number, names: string) => plural(n, { one: `# Specter: ${names}`, other: `# Specters: ${names}` }),
     },
   },
   agentsRun: {

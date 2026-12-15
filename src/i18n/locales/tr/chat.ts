@@ -627,6 +627,8 @@ export const chat = {
     noQuote: "Eşleşme kayıtlarında; Specter kartında alıntılanacak bir satır yok.",
     empty: "Bu kriterlere uyan kimse bulunamadı.",
     pageCounts: "Her sayfa değişimi dakikadaki arama sınırına sayılır.",
+    showMore: (n: number) => plural(n, { one: "# kişi daha göster", other: "# kişi daha göster" }),
+    showLess: "Daralt",
     inspect: {
       title: "Specter incelemesi",
       running: "Specter'lara bakılıyor…",
@@ -648,7 +650,8 @@ export const chat = {
       knows: "Kartında neler var",
       read: "Kartı oku",
       hide: "Kartı gizle",
-      cardNote: "Bu, Specter'ın bildiği ve gösterebildiği her şeyin özeti; konuşmada bunun ötesine geçmez.",
+      cardNote: "Kart, Specter'ın sahibi hakkında bildiklerinin özeti. Konuşurken ayrıca sahibinin ona açtığı kayıtlara (anılar, yazılar, fotoğraflar) bakarak cevap verir.",
+      summary: (n: number, names: string) => plural(n, { one: `# Specter: ${names}`, other: `# Specter: ${names}` }),
     },
   },
   agentsRun: {
