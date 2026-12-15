@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ScanSearch, UserX } from "lucide-react";
 
 import { t } from "@/i18n";
@@ -63,20 +63,21 @@ function Stat({ label, value, hint, muted = false }: { label: string; value: str
   );
 }
 
-export function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
+export function SpecterPanel({ specter, seed, action, selected = false }: { specter: Seen; seed: string; action?: ReactNode; selected?: boolean }) {
   const I = t.chat.collective.inspect;
   const [reading, setReading] = useState(false);
   const kind: SpecterKind = KINDS.has(specter.kind as SpecterKind) ? (specter.kind as SpecterKind) : "custom";
   const parts = useMemo(() => outline(specter.card), [specter.card]);
   const blank = specter.card.trim() === "";
   return (
-    <div className="rounded-xl bg-background/40 ring-1 ring-inset ring-border/50">
+    <div className={cn("rounded-xl ring-1 ring-inset transition-colors", selected ? "bg-brand-violet/[0.07] ring-brand-violet/45" : "bg-background/40 ring-border/50")}>
       <div className="flex gap-3 p-2.5">
         <SpecterArt kind={kind} seed={`${seed}:${specter.id}`} className="block aspect-[16/9] w-24 shrink-0 self-start rounded-lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate text-[14px] font-semibold text-foreground">{specterTitle(specter.kind, specter.name)}</p>
             <PrestigeBadge prestige={specter.prestige} className="shrink-0" />
+            {action && <span className="ml-auto shrink-0">{action}</span>}
           </div>
           <dl className="mt-1.5 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-5 gap-y-1 max-sm:grid-cols-1">
             <Stat label={I.price} value={price(specter.price_per_reply_credits)} />

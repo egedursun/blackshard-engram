@@ -421,7 +421,7 @@ export function ChatPage({
               )}
             </header>
             {threadKind === "h2a" && thread && thread.specters?.length !== 0 && (
-              <div className="shrink-0 border-b border-border/60 bg-background/30 px-5 py-2">
+              <div className={cn("shrink-0 border-b px-5 py-1.5 transition-colors", thread.chosen.length === 0 && thread.specters ? "border-brand-violet/30 bg-brand-violet/[0.07]" : "border-border/60 bg-background/30")}>
                 <SpecterPicker specters={thread.specters} chosen={thread.chosen} onChoose={thread.choose} />
               </div>
             )}
@@ -435,7 +435,7 @@ export function ChatPage({
                     <Loader2 className="size-5 animate-spin text-muted-foreground" />
                   </div>
                 ) : messages.length === 0 && threadKind && activeSession?.peer ? (
-                  <ThreadEmpty kind={threadKind} person={threadPerson} peer={activeSession.peer} specters={thread?.specters ?? null} me={{ name, seed: profileId }} />
+                  <ThreadEmpty kind={threadKind} person={threadPerson} peer={activeSession.peer} specters={thread?.specters ?? null} me={{ name, seed: profileId }} chosen={thread?.chosen ?? []} onChoose={thread?.choose} />
                 ) : messages.length === 0 && activeSession?.connection ? (
                   <ConnectionState />
                 ) : messages.length === 0 ? (

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, File, FileText, Film, FolderOpen, Loader2, Package, Star, Tag, UserX, X } from "lucide-react";
+import { Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, File, FileText, Film, FolderOpen, Loader2, Package, Star, Tag, UserX, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, fileUrl, type ChatAttachmentRef, type MediaItem, type ChatMessage, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
@@ -209,9 +209,13 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
       </p>
     );
   }
+  const none = chosen.length === 0;
   return (
-    <div role="group" aria-label={T.chooseSpecters} className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-0.5 text-[11.5px] text-muted-foreground">{T.chooseSpecters}</span>
+    <div role="group" aria-label={T.chooseSpecters} className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 py-0.5 whitespace-nowrap scrollbar-thin">
+      <span className={cn("mr-1 flex shrink-0 items-center gap-1.5 text-[12px]", none ? "font-medium text-brand-lavender" : "text-muted-foreground")}>
+        {none && <MousePointerClick className="size-3.5" />}
+        {none ? T.pickPrompt : T.chooseSpecters}
+      </span>
       {specters.map((s) => {
         const on = chosen.includes(s.id);
         const free = s.price_micro <= 0;
@@ -222,20 +226,25 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
             role="checkbox"
             aria-checked={on}
             onClick={() => onChoose(on ? chosen.filter((c) => c !== s.id) : [...chosen, s.id])}
-            className={cn("inline-flex h-6 cursor-pointer items-stretch overflow-hidden rounded-md text-[11.5px] outline-none ring-1 ring-inset transition-colors focus-visible:ring-2 focus-visible:ring-ring", on ? "bg-brand-violet/12 ring-brand-violet/45" : "ring-border/60 hover:ring-border")}
+            className={cn(
+              "inline-flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-lg pr-2.5 pl-2 text-[12px] outline-none ring-1 ring-inset transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              on ? "bg-brand-violet/15 ring-brand-violet/60" : none ? "bg-background/70 ring-brand-violet/35 hover:bg-brand-violet/10 hover:ring-brand-violet/60" : "bg-background/50 ring-border/70 hover:bg-accent/50 hover:ring-border",
+            )}
           >
-            <span className={cn("flex items-center px-2 font-medium", on ? "text-foreground" : "text-foreground/75")}>{specterTitle(s.kind, s.name)}</span>
-            <span className={cn("flex items-center gap-1 border-l px-2 tabular-nums", on ? "border-brand-violet/30" : "border-border/60")} title={s.prestige ? t.chat.collective.prestigeHint(formatInteger(s.prestige.raters)) : undefined}>
+            <span className={cn("grid size-3.5 shrink-0 place-items-center rounded-[4px] ring-1 ring-inset transition-colors", on ? "bg-brand-violet text-white ring-brand-violet" : "ring-foreground/40")}>{on && <Check className="size-2.5" strokeWidth={3.5} />}</span>
+            <span className={cn("font-medium", on ? "text-foreground" : "text-foreground/85")}>{specterTitle(s.kind, s.name)}</span>
+            <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums" title={s.prestige ? t.chat.collective.prestigeHint(formatInteger(s.prestige.raters)) : undefined}>
               {s.prestige ? (
                 <>
                   <Star className="size-3 fill-warning text-warning" />
-                  <span className="text-muted-foreground">{formatDecimal(s.prestige.score)}</span>
+                  {formatDecimal(s.prestige.score)}
                 </>
               ) : (
                 <span className="text-brand-cyan">{t.chat.collective.isNew}</span>
               )}
+              <span aria-hidden="true">·</span>
+              <span className={free ? "text-success" : undefined}>{priceText(s.price_micro)}</span>
             </span>
-            <span className={cn("flex items-center border-l px-2 tabular-nums", on ? "border-brand-violet/30" : "border-border/60", free ? "text-success" : "text-muted-foreground")}>{priceText(s.price_micro)}</span>
           </button>
         );
       })}
@@ -382,7 +391,7 @@ export function ReadOnlyNote() {
   return <p className="rounded-xl bg-muted/30 px-4 py-3 text-center text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/50">{t.chat.talk.readOnly}</p>;
 }
 
-export function ThreadEmpty({ kind, person, peer, specters, me }: { kind: "h2a" | "in"; person: TalkPerson | null; peer: string; specters: InspectedSpecter[] | null; me: { name: string; seed: string } }) {
+export function ThreadEmpty({ kind, person, peer, specters, me, chosen = [], onChoose }: { kind: "h2a" | "in"; person: TalkPerson | null; peer: string; specters: InspectedSpecter[] | null; me: { name: string; seed: string }; chosen?: string[]; onChoose?: (ids: string[]) => void }) {
   const T = t.chat.talk.empty;
   const name = person?.name || peer;
   const unreachable = kind === "h2a" && specters !== null && specters.length === 0;
@@ -412,9 +421,25 @@ export function ThreadEmpty({ kind, person, peer, specters, me }: { kind: "h2a" 
           ) : (
             <section className="space-y-2" aria-label={T.specters}>
               <h3 className="text-[12px] font-medium text-muted-foreground">{T.specters}</h3>
-              {specters.map((s) => (
-                <SpecterPanel key={s.id} seed={peer} specter={{ ...s, price_per_reply_credits: s.price_micro / 1_000_000, prestige: s.prestige ?? "new" }} />
-              ))}
+              {specters.map((s) => {
+                const on = chosen.includes(s.id);
+                return (
+                  <SpecterPanel
+                    key={s.id}
+                    seed={peer}
+                    selected={on}
+                    specter={{ ...s, price_per_reply_credits: s.price_micro / 1_000_000, prestige: s.prestige ?? "new" }}
+                    action={
+                      onChoose && (
+                        <Button type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} onClick={() => onChoose(on ? chosen.filter((c) => c !== s.id) : [...chosen, s.id])} className="h-7 gap-1 px-2.5 text-[12px]">
+                          {on ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
+                          {on ? T.chosen : T.choose}
+                        </Button>
+                      )
+                    }
+                  />
+                );
+              })}
             </section>
           )}
           <dl className="grid gap-2 sm:grid-cols-2">
