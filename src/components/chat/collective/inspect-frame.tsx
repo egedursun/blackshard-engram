@@ -105,6 +105,18 @@ function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
   );
 }
 
+function SpecterChip({ specter, active = false }: { specter: Seen; active?: boolean }) {
+  const free = specter.price_per_reply_credits <= 0;
+  return (
+    <span className={cn("inline-flex h-6 shrink-0 items-stretch overflow-hidden rounded-md text-[11.5px] ring-1 ring-inset transition-colors", active ? "bg-brand-violet/12 ring-brand-violet/45" : "ring-border/60")}>
+      <span className={cn("flex items-center px-2 font-medium", active ? "text-foreground" : "text-foreground/80")}>{specterTitle(specter.kind, specter.name)}</span>
+      <span className={cn("flex items-center border-l px-2 tabular-nums", active ? "border-brand-violet/30" : "border-border/60", free ? "text-success" : "text-muted-foreground")}>{price(specter.price_per_reply_credits)}</span>
+    </span>
+  );
+}
+
+const SHOWN = 2;
+
 function PersonView({ person, photo, order, animate, open, onToggle }: { person: Person; photo: string | null; order: number; animate: boolean; open: boolean; onToggle: () => void }) {
   const I = t.chat.collective.inspect;
   const [active, setActive] = useState(0);
@@ -112,32 +124,39 @@ function PersonView({ person, photo, order, animate, open, onToggle }: { person:
   const reachable = person.found && person.specters.length > 0;
   const online = person.specters.some((s) => s.online);
   const current = person.specters[Math.min(active, person.specters.length - 1)];
+  const hidden = person.specters.length - SHOWN;
   const Header = reachable ? "button" : "div";
   return (
     <li className={cn("space-y-2 py-2.5", animate && "animate-result-in motion-reduce:animate-none")} style={animate ? { animationDelay: `${order * 90}ms` } : undefined}>
       <Header {...(reachable ? { type: "button" as const, "aria-expanded": open, onClick: onToggle } : {})} className={cn("flex w-full items-center gap-2.5 rounded-lg text-left", reachable && "-mx-1.5 w-[calc(100%+0.75rem)] cursor-pointer px-1.5 py-1 outline-none transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring")}>
-        {photo ? (
-          <img src={photo} alt="" className="size-8 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-white/10" />
-        ) : named ? (
-          <ShardAvatar seed={person.id} initial={named.charAt(0).toLocaleUpperCase()} className="size-8 rounded-lg text-[11.5px]" />
-        ) : (
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted/40 text-muted-foreground ring-1 ring-inset ring-border/60">
-            <UserX className="size-4" />
-          </span>
-        )}
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="flex min-w-0 items-center gap-1.5">
-            <span className={cn("truncate text-[13.5px]", named ? "font-semibold text-foreground" : "font-mono text-foreground/70")} title={person.id}>
-              {named ?? shortId(person.id)}
+        <span className="relative shrink-0">
+          {photo ? (
+            <img src={photo} alt="" className="size-8 rounded-lg object-cover ring-1 ring-inset ring-white/10" />
+          ) : named ? (
+            <ShardAvatar seed={person.id} initial={named.charAt(0).toLocaleUpperCase()} className="size-8 rounded-lg text-[11.5px]" />
+          ) : (
+            <span className="grid size-8 place-items-center rounded-lg bg-muted/40 text-muted-foreground ring-1 ring-inset ring-border/60">
+              <UserX className="size-4" />
             </span>
-            {reachable && <span role="img" aria-label={online ? I.online : I.offline} title={online ? I.online : I.offline} className={cn("size-2 shrink-0 rounded-full", online ? "bg-success shadow-[0_0_8px] shadow-success/70" : "bg-destructive/80")} />}
+          )}
+          {reachable && <span role="img" aria-label={online ? I.online : I.offline} title={online ? I.online : I.offline} className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background", online ? "bg-success" : "bg-destructive")} />}
+        </span>
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className={cn("truncate text-[13.5px]", named ? "font-semibold text-foreground" : "font-mono text-foreground/70")} title={person.id}>
+            {named ?? shortId(person.id)}
           </p>
           <p className="truncate text-[11px] text-muted-foreground" title={reachable ? person.id : I.unreachableBody}>
-            {named && <span className="font-mono">{shortId(person.id)}</span>}
-            {named && (!reachable || !open) && <span> · </span>}
-            {!reachable ? I.unreachable : !open && I.summary(person.specters.length, person.specters.map((x) => `${specterTitle(x.kind, x.name)} (${price(x.price_per_reply_credits)})`).join(", "))}
+            {reachable ? <span className="font-mono">{shortId(person.id)}</span> : I.unreachable}
           </p>
         </div>
+        {reachable && !open && (
+          <span className="flex shrink-0 items-center gap-1" aria-label={I.specters}>
+            {person.specters.slice(0, SHOWN).map((s) => (
+              <SpecterChip key={s.id} specter={s} />
+            ))}
+            {hidden > 0 && <span className="px-1 text-[11.5px] text-muted-foreground tabular-nums">+{hidden}</span>}
+          </span>
+        )}
         {reachable && <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />}
       </Header>
       {reachable && open ? (
@@ -145,16 +164,8 @@ function PersonView({ person, photo, order, animate, open, onToggle }: { person:
           {person.specters.length > 1 && (
             <div role="tablist" aria-label={I.specters} className="flex flex-wrap gap-1">
               {person.specters.map((s, i) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={i === active}
-                  onClick={() => setActive(i)}
-                  className={cn("cursor-pointer rounded-md px-2 py-1 text-[12px] font-medium outline-none ring-1 ring-inset transition-colors focus-visible:ring-2 focus-visible:ring-ring", i === active ? "bg-brand-violet/12 text-foreground ring-brand-violet/40" : "text-muted-foreground ring-border/60 hover:text-foreground")}
-                >
-                  {specterTitle(s.kind, s.name)}
-                  <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">{price(s.price_per_reply_credits)}</span>
+                <button key={s.id} type="button" role="tab" aria-selected={i === active} onClick={() => setActive(i)} className="cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <SpecterChip specter={s} active={i === active} />
                 </button>
               ))}
             </div>

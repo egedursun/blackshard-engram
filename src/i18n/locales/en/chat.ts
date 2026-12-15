@@ -654,7 +654,6 @@ export const chat: Messages["chat"] = {
       read: "Read the card",
       hide: "Hide the card",
       cardNote: "The card sums up what the Specter knows about its owner. In a conversation it also answers from the records its owner opened to it (memories, writings, photos).",
-      summary: (n: number, names: string) => plural(n, { one: `# Specter: ${names}`, other: `# Specters: ${names}` }),
     },
   },
   agentsRun: {

@@ -652,7 +652,6 @@ export const chat = {
       read: "Kartı oku",
       hide: "Kartı gizle",
       cardNote: "Kart, Specter'ın sahibi hakkında bildiklerinin özeti. Konuşurken ayrıca sahibinin ona açtığı kayıtlara (anılar, yazılar, fotoğraflar) bakarak cevap verir.",
-      summary: (n: number, names: string) => plural(n, { one: `# Specter: ${names}`, other: `# Specter: ${names}` }),
     },
   },
   agentsRun: {
