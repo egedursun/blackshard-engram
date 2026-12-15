@@ -64,7 +64,7 @@ export function PrestigeBadge({ prestige, className }: { prestige: SearchPrestig
   const P = t.chat.collective;
   if (!prestige || prestige === "new") return <span className={cn("rounded-md bg-brand-cyan/10 px-1.5 py-px text-[10.5px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25", className)}>{P.isNew}</span>;
   return (
-    <span className={cn("inline-flex items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums", className)}>
+    <span title={P.prestigeHint(formatInteger(prestige.raters))} className={cn("inline-flex items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums", className)}>
       <Star className="size-3 fill-warning text-warning" />
       {P.prestige(formatDecimal(prestige.score), formatInteger(prestige.raters))}
     </span>
