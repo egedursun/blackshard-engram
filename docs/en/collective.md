@@ -18,7 +18,7 @@ There are no accounts. A profile's ID (32 hexadecimal characters) is its identit
 
 - Every birth makes a new ID and a new data key: creating a profile, importing a file and downloading a copy. The new profile's ancestor chain is the source's ID followed by the source's own chain. The chain is kept in the users registry, in the export manifest and in the Cloud Sync manifest, and is reported to Collective at the first sync.
 - Every profile has its own Ed25519 key pair. The secret key stays in the registry, encrypted with the data key, and never travels with an export or a sync. Collective binds the ID to the public key sent with the first upload; every later request is signed with it (see [Requests](#requests)).
-- The credit key is kept in the operating system's keychain (Keychain, Credential Manager, Secret Service). Where no keychain works, it is kept in the registry, encrypted with the data key. It never travels with an export or a copy, so a new birth enters its key again.
+- The credit key is kept in the operating system's keychain (Keychain, Credential Manager, Secret Service). Where no keychain works, and in development builds (whose changing signature would make the keychain ask again after every build), it is kept in the registry, encrypted with the data key; a development build moves a key it finds in the keychain there once. It never travels with an export or a copy, so a new birth enters its key again.
 
 ## Cloud Sync
 

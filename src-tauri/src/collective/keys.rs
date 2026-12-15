@@ -15,9 +15,13 @@ fn native(_profile: &str) -> Option<keyring::Entry> {
     None
 }
 
+fn writes_keychain() -> bool {
+    !cfg!(debug_assertions)
+}
+
 pub fn store(state: &AppState, vault: &Vault, key: &str) -> AppResult<()> {
     let profile = vault.profile_id();
-    if let Some(entry) = native(profile) {
+    if let Some(entry) = native(profile).filter(|_| writes_keychain()) {
         if entry.set_password(key).is_ok() {
             return profiles::store_sealed_credit_key(&*state.registry_conn()?, profile, None);
         }
@@ -32,7 +36,12 @@ pub fn load(state: &AppState, vault: &Vault) -> AppResult<Option<String>> {
         let plain = vault.decrypt(SECRET, &nonce, &secret)?;
         return String::from_utf8(plain.to_vec()).map(Some).map_err(|_| AppError::Internal(crate::t!("core.vault.secret_corrupt")));
     }
-    Ok(native(profile).and_then(|entry| entry.get_password().ok()))
+    let found = native(profile).and_then(|entry| entry.get_password().ok());
+    if let Some(key) = found.as_deref().filter(|_| !writes_keychain()) {
+        let (nonce, secret) = vault.encrypt(SECRET, key.as_bytes())?;
+        profiles::store_sealed_credit_key(&*state.registry_conn()?, profile, Some((&nonce, &secret)))?;
+    }
+    Ok(found)
 }
 
 pub fn forget(registry: &rusqlite::Connection, profile: &str) -> AppResult<()> {

@@ -18,7 +18,7 @@ Hesap yoktur. Profilin ID'si (32 onaltılık karakter) Collective'deki kimliğid
 
 - Her doğuşta yeni bir ID ve yeni bir veri anahtarı üretilir: profil oluşturmak, dosyadan içe aktarmak ve kopya indirmek. Yeni profilin ata zinciri, kaynağın ID'si ile kaynağın kendi zincirinin birleşimidir. Zincir kullanıcı kaydında, dışa aktarım manifestinde ve Cloud Sync manifestinde durur ve ilk sync'te Collective'e bildirilir.
 - Her profilin kendi Ed25519 anahtar çifti vardır. Gizli anahtar kayıtta, veri anahtarıyla şifreli olarak durur; dışa aktarıma ve sync'e hiç girmez. Collective ID'yi ilk yüklemedeki açık anahtara bağlar; sonraki her istek onunla imzalanır ([İstekler](#istekler)).
-- Kredi anahtarı işletim sisteminin anahtar zincirinde (Keychain, Credential Manager, Secret Service) tutulur. Anahtar zinciri çalışmıyorsa kayıtta, veri anahtarıyla şifreli olarak tutulur. Dışa aktarıma ve kopyaya girmez; bu yüzden yeni doğan profil anahtarını yeniden girer.
+- Kredi anahtarı işletim sisteminin anahtar zincirinde (Keychain, Credential Manager, Secret Service) tutulur. Anahtar zinciri çalışmıyorsa ve geliştirme derlemelerinde (her derlemede değişen imzaları yüzünden anahtar zinciri her seferinde yeniden izin isterdi) kayıtta, veri anahtarıyla şifreli olarak tutulur; geliştirme derlemesi anahtar zincirinde bulduğu anahtarı bir kez oraya taşır. Dışa aktarıma ve kopyaya girmez; bu yüzden yeni doğan profil anahtarını yeniden girer.
 
 ## Cloud Sync
 
