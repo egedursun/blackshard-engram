@@ -69,8 +69,9 @@ export const collective = {
     size: "Collective'deki boyut",
     syncNow: "Şimdi eşitle",
     stop: "Durdur",
-    phases: { scan: "Değişiklikler aranıyor", upload: "Yükleniyor", commit: "Yayına alınıyor", done: "Tamamlandı" },
+    phases: { scan: "Değişiklikler aranıyor", upload: "Yükleniyor", index: "Arama kayıtları gönderiliyor", commit: "Yayına alınıyor", done: "Tamamlandı" },
     uploaded: (done: number, total: number) => `${done} / ${total} parça`,
+    indexed: (done: number, total: number) => `${done} / ${total} kayıt`,
     notes: {
       remoteDeleted: "Collective'deki kopyan başka bir yerden silindi.",
       expired: "Bakiyen bittiği için Collective'deki kopyan silindi.",

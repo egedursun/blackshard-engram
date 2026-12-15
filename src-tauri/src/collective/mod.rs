@@ -1,4 +1,5 @@
 pub mod chunks;
+pub mod discovery;
 pub mod client;
 pub mod keys;
 pub mod open;

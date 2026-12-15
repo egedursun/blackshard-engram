@@ -225,6 +225,64 @@ pub fn render(sections: &[Section], parts: &BTreeMap<String, Values>, lang: Lang
     out.trim_end().to_string()
 }
 
+pub fn rows(sections: &[Section], parts: &BTreeMap<String, Values>) -> Vec<(u16, String)> {
+    let mut out = Vec::new();
+    for section in sections {
+        let Some(values) = parts.get(&section.key) else { continue };
+        for (field, value) in section.fields.iter().zip(values) {
+            match value {
+                Value::String(text) if !text.trim().is_empty() => out.push((field.id, text.replace('\n', " ").trim().to_string())),
+                Value::Array(list) => out.extend(list.iter().filter_map(Value::as_str).map(|t| t.replace('\n', " ").trim().to_string()).filter(|t| !t.is_empty()).map(|t| (field.id, t))),
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+pub fn read_rendered(text: &str, sections: &[Section], lang: Lang) -> BTreeMap<String, Values> {
+    let mut parts: BTreeMap<String, Values> = BTreeMap::new();
+    let mut section: Option<&Section> = None;
+    let mut list: Option<(String, usize)> = None;
+    for line in text.lines() {
+        if let Some(title) = line.strip_prefix("### ") {
+            section = sections.iter().find(|s| s.title(lang) == title.trim());
+            list = None;
+            continue;
+        }
+        if line.starts_with("## ") {
+            section = None;
+            list = None;
+            continue;
+        }
+        let Some(current) = section else { continue };
+        if let Some(item) = line.strip_prefix("  - ") {
+            if let Some((key, index)) = &list {
+                if let Some(Value::Array(items)) = parts.get_mut(key).and_then(|v| v.get_mut(*index)) {
+                    items.push(Value::String(item.to_string()));
+                }
+            }
+            continue;
+        }
+        let Some(rest) = line.strip_prefix("- **") else { continue };
+        let Some(index) = current.fields.iter().position(|f| rest.starts_with(&format!("{}:**", f.label.get(lang)))) else {
+            list = None;
+            continue;
+        };
+        let label = current.fields[index].label.get(lang);
+        let value = rest[label.len() + 3..].trim();
+        let values = parts.entry(current.key.clone()).or_insert_with(|| vec![Value::Null; current.fields.len()]);
+        if value.is_empty() {
+            values[index] = Value::Array(Vec::new());
+            list = Some((current.key.clone(), index));
+        } else {
+            values[index] = Value::String(value.to_string());
+            list = None;
+        }
+    }
+    parts
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -346,5 +404,28 @@ mod tests {
         let en = render(sections, &parts, Lang::En);
         assert!(en.contains("### Emotional profile\n\n- **Baseline tone and emotions:** Sakin ve dikkatlisin."), "{en}");
         assert_eq!(render(sections, &BTreeMap::new(), Lang::Tr), "");
+    }
+
+    #[test]
+    fn a_rendered_card_reads_back_into_the_same_rows() {
+        for lang in Lang::ALL {
+            for section in schema::sections() {
+                let labels: std::collections::HashSet<&str> = section.fields.iter().map(|f| f.label.get(lang)).collect();
+                assert_eq!(labels.len(), section.fields.len(), "labels are unique inside {}", section.key);
+            }
+            let mut parts: BTreeMap<String, Values> = BTreeMap::new();
+            for (n, section) in schema::sections().iter().enumerate() {
+                let values: Values = section.fields.iter().enumerate().map(|(i, _)| match (n + i) % 3 {
+                    0 => json!(format!("değer {n}-{i}; ikinci: kısım")),
+                    1 => json!([format!("öğe {n}-{i}"), "**kalın** - tire"]),
+                    _ => Value::Null,
+                }).collect();
+                parts.insert(section.key.clone(), values);
+            }
+            let text = render(schema::sections(), &parts, lang);
+            let back = read_rendered(&text, schema::sections(), lang);
+            assert_eq!(rows(schema::sections(), &back), rows(schema::sections(), &parts));
+            assert!(rows(schema::sections(), &parts).len() > 150);
+        }
     }
 }

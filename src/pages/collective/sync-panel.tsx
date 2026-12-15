@@ -127,8 +127,9 @@ function Running({ state }: { state: CollectiveState }) {
           <div className="flex items-center justify-between gap-3 text-[12.5px]">
             <span className="text-foreground">{Y.phases[phase]}</span>
             {progress && phase === "upload" && <span className="text-muted-foreground tabular-nums">{Y.uploaded(progress.done, progress.total)}</span>}
+            {progress && phase === "index" && <span className="text-muted-foreground tabular-nums">{Y.indexed(progress.done, progress.total)}</span>}
           </div>
-          <Progress value={phase === "upload" ? pct : phase === "commit" ? 100 : 0} />
+          <Progress value={phase === "upload" || phase === "index" ? pct : phase === "commit" ? 100 : 0} />
           <p className="text-[11.5px] leading-4 text-muted-foreground">{S.resumes}</p>
         </div>
       )}

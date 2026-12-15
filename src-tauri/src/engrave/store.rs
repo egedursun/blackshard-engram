@@ -257,6 +257,21 @@ pub fn specter_card(conn: &Connection, specter: &crate::specters::Specter) -> Ap
     Ok(db::get_setting(conn, &specter_card_key(&specter.id))?.filter(|t| !t.trim().is_empty()))
 }
 
+pub fn card_rows(conn: &Connection, specter: &crate::specters::Specter) -> AppResult<Option<(Lang, Vec<(u16, String)>)>> {
+    let Some(meta) = meta(conn)? else { return Ok(None) };
+    let lang = crate::i18n::parse_or_default(&meta.lang);
+    let parts: BTreeMap<String, Values> = if specter.is_legacy() {
+        let Some(keyed) = read::<BTreeMap<String, serde_json::Value>>(conn, PARTS)? else { return Ok(None) };
+        schema::sections().iter().filter_map(|s| keyed.get(&s.key).and_then(|v| card::stored(s, v)).map(|v| (s.key.clone(), v))).collect()
+    } else {
+        let Some(text) = specter_card(conn, specter)? else { return Ok(None) };
+        card::read_rendered(&text, schema::sections(), lang)
+    };
+    let open: std::collections::BTreeSet<u16> = specter.fields().into_iter().collect();
+    let rows = card::rows(schema::sections(), &parts).into_iter().filter(|(field, _)| specter.is_legacy() || open.contains(field)).collect();
+    Ok(Some((lang, rows)))
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{json, Value};

@@ -65,7 +65,7 @@ export interface CollectiveCredits {
 
 export interface CollectiveSyncProgress {
   profileId: string;
-  phase: "scan" | "upload" | "commit" | "done";
+  phase: "scan" | "upload" | "index" | "commit" | "done";
   done: number;
   total: number;
 }

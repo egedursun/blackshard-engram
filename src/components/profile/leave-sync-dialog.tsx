@@ -98,8 +98,9 @@ export function LeaveSyncDialog() {
                 <Loader2 className="size-3.5 animate-spin text-brand-lavender" /> {t.collective.sync.phases[phase]}
               </span>
               {progress && phase === "upload" && <span className="text-muted-foreground tabular-nums">{t.collective.sync.uploaded(progress.done, progress.total)}</span>}
+              {progress && phase === "index" && <span className="text-muted-foreground tabular-nums">{t.collective.sync.indexed(progress.done, progress.total)}</span>}
             </div>
-            <Progress value={phase === "upload" ? pct : phase === "commit" ? 100 : 0} />
+            <Progress value={phase === "upload" || phase === "index" ? pct : phase === "commit" ? 100 : 0} />
           </div>
           {error && (
             <p role="alert" className="mt-3 text-[12.5px] leading-5 text-destructive">

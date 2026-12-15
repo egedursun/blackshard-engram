@@ -70,8 +70,9 @@ export const collective: Messages["collective"] = {
     size: "Size on Collective",
     syncNow: "Sync now",
     stop: "Stop",
-    phases: { scan: "Looking for changes", upload: "Uploading", commit: "Publishing", done: "Done" },
+    phases: { scan: "Looking for changes", upload: "Uploading", index: "Sending search records", commit: "Publishing", done: "Done" },
     uploaded: (done: number, total: number) => `${done} / ${total} pieces`,
+    indexed: (done: number, total: number) => `${done} / ${total} records`,
     notes: {
       remoteDeleted: "Your copy on Collective was deleted from somewhere else.",
       expired: "Your copy on Collective was deleted because your balance ran out.",

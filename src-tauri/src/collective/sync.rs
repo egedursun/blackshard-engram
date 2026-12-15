@@ -207,14 +207,58 @@ pub async fn push_password(state: &AppState, vault: &Vault, password: &str) -> c
     Ok(())
 }
 
+fn index_disk(bytes: u64, ppm: i64) -> u64 {
+    let ppm = if ppm > 0 { ppm } else { 1_000_000 };
+    ((u128::from(bytes) * ppm as u128).div_ceil(1_000_000)) as u64
+}
+
+async fn upload_index(client: &Client, signer: &Signer<'_>, profile: &str, base: u64, docs: &[collective_protocol::discovery::Doc], report: &Report) -> Result<()> {
+    use collective_protocol::discovery::{paths as dpaths, IndexDocs, IndexMissing, IndexPlan, MAX_DOC_BATCH_BYTES, MAX_PLAN_DOCS};
+    let mut missing: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let ids: Vec<String> = docs.iter().map(|d| d.id.clone()).collect();
+    let mut batches: Vec<&[String]> = ids.chunks(MAX_PLAN_DOCS).collect();
+    if batches.is_empty() {
+        batches.push(&[]);
+    }
+    for (n, batch) in batches.into_iter().enumerate() {
+        let plan = IndexPlan { base_generation: base, reset: n == 0, docs: batch.to_vec() };
+        let answer: IndexMissing = client.signed(signer, Method::POST, &dpaths::index_plan(profile), Some(&plan)).await?;
+        missing.extend(answer.docs);
+    }
+    let wanted: Vec<&collective_protocol::discovery::Doc> = docs.iter().filter(|d| missing.contains(&d.id)).collect();
+    let total = wanted.len() as u64;
+    let limit = MAX_DOC_BATCH_BYTES * 3 / 4;
+    let mut done = 0u64;
+    let mut batch: Vec<collective_protocol::discovery::Doc> = Vec::new();
+    let mut size = 0usize;
+    report("index", 0, total);
+    for doc in wanted {
+        let bytes = serde_json::to_vec(doc).map(|b| b.len()).unwrap_or(0);
+        if !batch.is_empty() && size + bytes > limit {
+            done += batch.len() as u64;
+            client.signed::<_, serde_json::Value>(signer, Method::POST, &dpaths::index_docs(profile), Some(&IndexDocs { docs: std::mem::take(&mut batch) })).await?;
+            size = 0;
+            report("index", done, total);
+        }
+        size += bytes;
+        batch.push(doc.clone());
+    }
+    if !batch.is_empty() {
+        done += batch.len() as u64;
+        client.signed::<_, serde_json::Value>(signer, Method::POST, &dpaths::index_docs(profile), Some(&IndexDocs { docs: batch })).await?;
+        report("index", done, total);
+    }
+    Ok(())
+}
+
 fn reservation_micro(bytes: u64, micro_per_gb: i64) -> i64 {
     const GB: i128 = 1 << 30;
     ((i128::from(bytes) * i128::from(micro_per_gb) + GB - 1) / GB) as i64
 }
 
-fn reservation_fits(bytes: u64, micro_per_gb: i64, available_micro: i64, held_micro: i64) -> bool {
+fn reservation_fits(needed_micro: i64, available_micro: i64, held_micro: i64) -> bool {
     let can_hold = available_micro + held_micro;
-    can_hold > 0 && can_hold >= reservation_micro(bytes, micro_per_gb)
+    can_hold > 0 && can_hold >= needed_micro
 }
 
 pub struct Outcome {
@@ -286,6 +330,14 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
         .map_err(|e| AppError::Internal(e.to_string()))??
     };
     let (plan, cache) = planned;
+    let index = match super::discovery::build(state, &data).await {
+        Ok(built) => built,
+        Err(error) => {
+            eprintln!("discovery index not built; the published one stays: {error}");
+            None
+        }
+    };
+    let index_bytes: u64 = index.as_ref().map(|b| b.docs.iter().map(|d| serde_json::to_vec(d).map(|v| v.len() as u64).unwrap_or(0)).sum()).unwrap_or(0);
     let mut sources: HashMap<String, (PathBuf, u64, u64)> = HashMap::new();
     for entry in &plan.entries {
         let mut offset = 0u64;
@@ -327,7 +379,8 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
     let after = manifest_size + unique.values().sum::<u64>();
     if let Some(balance) = remote.balance {
         let prices: collective_protocol::api::Prices = client.json::<(), _>(Method::GET, paths::PRICES, &[], None).await?;
-        if !reservation_fits(after, prices.reservation_micro_per_gb, balance.available_micro, remote.reservation_micro) {
+        let needed = reservation_micro(after, prices.reservation_micro_per_gb) + reservation_micro(index_disk(index_bytes, prices.index_disk_ppm), prices.index_reservation_micro_per_gb);
+        if !reservation_fits(needed, balance.available_micro, remote.reservation_micro) {
             local.note = Some(if balance.available_micro > 0 { Note::ReservationShort } else { Note::BalanceOut });
             super::save(state, &profile, &local)?;
             return Ok(idle);
@@ -375,8 +428,11 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
             }
         })
         .await?;
+    if let Some(built) = &index {
+        upload_index(&client, &signer, &profile, remote.generation, &built.docs, &report).await?;
+    }
     client.signed_raw(&signer, Method::PUT, &paths::chunk(&profile, &manifest_id), sealed_manifest, false).await?;
-    let commit = Commit { base_generation: remote.generation, manifest: ChunkRef { id: manifest_id, size: manifest_size }, chunks: unique.into_iter().map(|(id, size)| ChunkRef { id, size }).collect(), index: false, cards: None };
+    let commit = Commit { base_generation: remote.generation, manifest: ChunkRef { id: manifest_id, size: manifest_size }, chunks: unique.into_iter().map(|(id, size)| ChunkRef { id, size }).collect(), index: index.is_some(), cards: index.map(|b| b.cards) };
     report("commit", total, total);
     let committed: Committed = match client.signed(&signer, Method::POST, &paths::commit(&profile), Some(&commit)).await {
         Err(Fail::Api(body)) if body.code == ErrorCode::InsufficientBalance => {
@@ -429,8 +485,10 @@ mod tests {
         let per_gb = 3_000_000;
         assert_eq!(reservation_micro(1 << 30, per_gb), per_gb);
         assert_eq!(reservation_micro(1, per_gb), 1, "any byte reserves at least one micro-credit, as on the server");
-        assert!(reservation_fits(2 << 30, per_gb, 4_000_000, 2_000_000), "what the copy already holds counts toward the new size");
-        assert!(!reservation_fits(2 << 30, per_gb, 3_000_000, 2_000_000));
-        assert!(!reservation_fits(0, per_gb, 0, 0), "an empty balance never syncs");
+        assert!(reservation_fits(reservation_micro(2 << 30, per_gb), 4_000_000, 2_000_000), "what the copy already holds counts toward the new size");
+        assert!(!reservation_fits(reservation_micro(2 << 30, per_gb), 3_000_000, 2_000_000));
+        assert!(!reservation_fits(0, 0, 0), "an empty balance never syncs");
+        assert_eq!(index_disk(1_000_000, 1_500_000), 1_500_000, "the index reserves for its share of the disk, not just its record bytes");
+        assert_eq!(index_disk(10, 0), 10);
     }
 }

@@ -75,7 +75,7 @@ pub struct Specter {
 }
 
 impl Specter {
-    fn preset(kind: Kind) -> Self {
+    pub(crate) fn preset(kind: Kind) -> Self {
         Self {
             id: kind.preset_id().unwrap_or_default().to_string(),
             kind,
