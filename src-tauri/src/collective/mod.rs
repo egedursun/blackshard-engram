@@ -62,6 +62,8 @@ pub struct Local {
     pub specters_off: bool,
     #[serde(default)]
     pub profile_sent: bool,
+    #[serde(default)]
+    pub model_sent: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

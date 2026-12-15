@@ -26,12 +26,13 @@ fn card(state: &AppState, data: &UserData) -> AppResult<ProfileCard> {
 
 pub(super) async fn send_pending(client: &Client, signer: &Signer<'_>, state: &AppState, data: &UserData) -> Result<()> {
     let local = super::load(state, &data.profile_id);
-    if local.specters_pending {
-        let model = crate::chat::load_settings(data).ok().and_then(|s| model_of(&s));
-        let wire = crate::specters::load(&*data.conn()?)?.to_wire(model);
+    let model = crate::chat::load_settings(data).ok().and_then(|s| model_of(&s));
+    if local.specters_pending || local.model_sent != model {
+        let wire = crate::specters::load(&*data.conn()?)?.to_wire(model.clone());
         client.signed::<_, serde_json::Value>(signer, Method::PUT, &paths::specters(&data.profile_id), Some(&wire)).await?;
         let mut now = super::load(state, &data.profile_id);
         now.specters_pending = false;
+        now.model_sent = model;
         super::save(state, &data.profile_id, &now)?;
     }
     if local.profile_pending || !local.profile_sent {

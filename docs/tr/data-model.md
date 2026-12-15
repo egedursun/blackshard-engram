@@ -182,7 +182,7 @@ Her profil Cloud Sync durumunu `users/<kullanıcı-id>/sync/` içinde tutar; bu 
 | `password.sealed` | Collective'e henüz ulaşmamış, veri anahtarıyla şifrelenmiş bir şifre değişikliği. |
 | `work/` | Sync sürerken alınan veritabanı anlık görüntüsü. |
 
-`state.json` ayrıca şunları tutar: Specter ayarları ya da profil kartı Collective'e henüz ulaşamadığında konan ve sonraki sync'le gönderilen `specters_pending` ile `profile_pending`; kopya silindiğinde konan ve profilin verisi bir sonraki açılışta bütün Specter'ları kapatan `specters_off`.
+`state.json` ayrıca şunları tutar: Specter ayarları ya da profil kartı Collective'e henüz ulaşamadığında konan ve sonraki sync'le gönderilen `specters_pending` ile `profile_pending`; kopya silindiğinde konan ve profilin verisi bir sonraki açılışta bütün Specter'ları kapatan `specters_off`; Specter ayarlarıyla en son gönderilen sohbet modeli adı olan ve model değişince ayarların yeniden gönderilmesini sağlayan `model_sent`.
 
 Discovery Index kayıtları diskte tutulmaz: her sync onları hafıza dizininden ve Specter kartlarından yeniden üretir ve yalnızca Collective'de olmayanları gönderir (bkz. [Obsidian Collective](collective.md#discovery-index-ve-arama)).
 

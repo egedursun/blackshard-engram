@@ -182,7 +182,7 @@ Each profile keeps its Cloud Sync state in `users/<user-id>/sync/`, which never 
 | `password.sealed` | A password change waiting to reach Collective, encrypted with the data key. |
 | `work/` | The database snapshot while a sync runs. |
 
-`state.json` also holds `specters_pending` and `profile_pending`, set when the Specter settings or the profile card couldn't reach Collective yet and sent with the next sync, and `specters_off`, set when the copy was deleted so every Specter is turned off the next time the profile's data is open.
+`state.json` also holds `specters_pending` and `profile_pending`, set when the Specter settings or the profile card couldn't reach Collective yet and sent with the next sync, `specters_off`, set when the copy was deleted so every Specter is turned off the next time the profile's data is open, and `model_sent`, the chat model name last sent with the Specter settings, which are sent again whenever the model changes.
 
 Discovery Index records aren't kept on disk: every sync makes them again from the memory index and the Specter cards and sends only those Collective doesn't hold yet (see [Obsidian Collective](collective.md#discovery-index-and-search)).
 
