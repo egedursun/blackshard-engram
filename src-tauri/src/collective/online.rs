@@ -13,7 +13,8 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::state::AppState;
 use crate::user_data::UserData;
 
-const REPORT_EVERY: Duration = Duration::from_secs(60);
+const CHECK_EVERY: Duration = Duration::from_secs(300);
+const WATCH_EVERY: Duration = Duration::from_secs(30);
 const RETRY_MIN: Duration = Duration::from_secs(5);
 const RETRY_MAX: Duration = Duration::from_secs(120);
 
@@ -75,20 +76,28 @@ async fn session(state: &AppState, data: &UserData, stop: &tokio_util::sync::Can
     }
     let (mut socket, _) = tokio_tungstenite::connect_async(upgrade).await.map_err(|e| e.to_string())?;
     super::discovery::refresh_languages(state, data).await;
-    let mut tick = tokio::time::interval(REPORT_EVERY);
+    let mut check = tokio::time::interval(CHECK_EVERY);
+    let mut watch = tokio::time::interval(WATCH_EVERY);
+    let mut reported: Option<bool> = None;
     loop {
         tokio::select! {
             _ = stop.cancelled() => {
                 let _ = socket.close(None).await;
                 return Ok(());
             }
-            _ = tick.tick() => {
+            _ = watch.tick() => {
                 if !super::load(state, &data.profile_id).started || state.runtime(&data.profile_id).is_none() {
                     let _ = socket.close(None).await;
                     return Ok(());
                 }
-                let report = serde_json::to_string(&PresenceReport { model_ok: model_ok(data).await }).map_err(|e| e.to_string())?;
-                socket.send(Message::text(report)).await.map_err(|e| e.to_string())?;
+            }
+            _ = check.tick() => {
+                let ok = model_ok(data).await;
+                if reported != Some(ok) {
+                    let report = serde_json::to_string(&PresenceReport { model_ok: ok }).map_err(|e| e.to_string())?;
+                    socket.send(Message::text(report)).await.map_err(|e| e.to_string())?;
+                    reported = Some(ok);
+                }
             }
             message = socket.next() => match message {
                 Some(Ok(Message::Close(_))) | None => return Err("closed".into()),
