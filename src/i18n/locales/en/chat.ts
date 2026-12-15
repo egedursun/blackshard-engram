@@ -260,7 +260,6 @@ export const chat: Messages["chat"] = {
       toolsOn: "Workspace on: code and file work runs without approvals in an isolated folder set aside for this chat. It can reach the internet but not your home network or local services on your computer. The screen is always closed.",
       local: "Everything runs on your computer: nothing goes to anyone, no credits are spent and no ratings are given. The Specter doesn't have to be on.",
       midway: "You can switch in the middle of a chat; it applies from the next message. Earlier messages stay in context; open a new chat for a clean try.",
-      chip: (name: string) => `As ${name}`,
       chipHint: "Answers in this chat come from this Specter. Click to change.",
       answeredBy: (name: string) => `This answer came from the ${name} Specter.`,
       deleted: "Deleted Specter",

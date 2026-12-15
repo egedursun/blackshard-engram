@@ -16,7 +16,7 @@ export function SpecterChip({ option, onOpen }: { option: ChatSpecterOption | nu
         <span className="relative h-6 w-9 shrink-0 overflow-hidden rounded-md ring-1 ring-inset ring-white/10">
           <SpecterArt kind={option.kind} seed={option.id} className="absolute inset-0 size-full" />
         </span>
-        <span className="truncate">{L.chip(option.name)}</span>
+        <span className="truncate">{option.name}</span>
       </button>
     </Tip>
   );

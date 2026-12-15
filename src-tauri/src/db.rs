@@ -1288,6 +1288,10 @@ const MIGRATIONS: &[(i64, &str)] = &[
     43,
     "
     ALTER TABLE chat_messages ADD COLUMN specter TEXT;
+    ",
+),(
+    44,
+    "
     ALTER TABLE agent_triggers ADD COLUMN specters TEXT;
     ",
 ),

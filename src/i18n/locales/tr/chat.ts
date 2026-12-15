@@ -258,7 +258,6 @@ export const chat = {
       toolsOn: "Çalışma alanı açık: kod ve dosya işleri bu sohbete ayrılmış, yalıtılmış bir klasörde onaysız çalışır. İnternete çıkar; ev ağına ve bilgisayarındaki yerel servislere erişemez. Ekran her zaman kapalı.",
       local: "Her şey bilgisayarında çalışır: kimseye bir şey gitmez, kredi harcanmaz, puan verilmez. Specter'ın açık olması gerekmez.",
       midway: "Sohbetin ortasında değiştirebilirsin; sonraki mesajlardan geçerli olur. Önceki mesajlar bağlamda kalır; temiz bir deneme için yeni sohbet aç.",
-      chip: (name: string) => `${name} olarak`,
       chipHint: "Bu sohbette cevaplar bu Specter'dan geliyor. Değiştirmek için tıkla.",
       answeredBy: (name: string) => `Bu cevap ${name} Specter'ından geldi.`,
       deleted: "Silinmiş Specter",
