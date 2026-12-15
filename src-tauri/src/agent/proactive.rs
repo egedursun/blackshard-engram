@@ -457,6 +457,14 @@ fn drop_if_empty(app: &AppHandle, data: &Arc<UserData>, session: &str) {
     let _ = app.emit(crate::chat::SESSIONS_EVENT, ());
 }
 
+fn written_call(text: &str) -> Option<&str> {
+    let text = text.trim();
+    let text = text.strip_prefix("<function_calls>").and_then(|t| t.trim_end().strip_suffix("</function_calls>")).map(str::trim).unwrap_or(text);
+    let (name, rest) = text.strip_prefix("<invoke name=\"")?.split_once('"')?;
+    let body = rest.trim_start().strip_prefix('>')?.trim_end().strip_suffix("</invoke>")?;
+    (!name.is_empty() && !body.contains("<invoke") && !body.contains("</invoke>")).then_some(name)
+}
+
 async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, now: i64, reasons: &mut Vec<Silence>) -> AppResult<Option<String>> {
     let target = person.map(str::to_string);
     let state = app.state::<AppState>();
@@ -517,7 +525,18 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     let text = match sent {
         Some(message) => message,
         None if silent => String::new(),
-        None => words.join("\n\n").trim().to_string(),
+        None => {
+            let joined = words.join("\n\n").trim().to_string();
+            match written_call(&joined) {
+                Some(name) => {
+                    if !crate::agent::conversation::is_silence(name) {
+                        eprintln!("proactive turn wrote a call to {name} as text instead of calling it; nothing was sent");
+                    }
+                    String::new()
+                }
+                None => joined,
+            }
+        }
     };
     if text.is_empty() {
         if let Some(reason) = why {
@@ -561,6 +580,15 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tool_call_written_as_text_is_never_sent_as_a_message() {
+        assert_eq!(written_call("<invoke name=\"stay_silent\">\n</invoke>"), Some("stay_silent"));
+        assert_eq!(written_call("<function_calls>\n<invoke name=\"reach_out\">\n<parameter name=\"message\">Selam</parameter>\n</invoke>\n</function_calls>"), Some("reach_out"));
+        assert_eq!(written_call("Selam Ali, nasılsın?"), None);
+        assert_eq!(written_call("Selam Ali <invoke name=\"stay_silent\"></invoke>"), None, "a real message that mentions a call is still sent");
+        assert_eq!(written_call("<invoke name=\"a\"></invoke><invoke name=\"b\"></invoke>"), None);
+    }
 
     #[test]
     fn the_sent_list_shows_what_the_clone_wrote_first_and_only_to_whom_it_belongs() {
