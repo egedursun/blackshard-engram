@@ -4,7 +4,7 @@ import type { Messages } from "../tr";
 export const collective: Messages["collective"] = {
   title: "Collective",
   description: "An encrypted copy of your profile lives on Obsidian Collective. Whatever happens to your computer, your consciousness isn't lost, and Collective can't read the copy.",
-  credits: (n: string) => `${n} credits`,
+  credits: (n: string) => `${n} ${n === "1" ? "credit" : "credits"}`,
   tiles: {
     specters: {
       label: "Specters",

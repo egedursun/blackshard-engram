@@ -36,22 +36,22 @@ function isView(value: unknown): value is SearchView {
 function QueryBar({ query, typing, running, count }: { query: string; typing: boolean; running: boolean; count: string | null }) {
   const P = t.chat.collective;
   return (
-    <div className="flex h-10 items-center gap-2.5 rounded-xl bg-background/70 pr-3 pl-3 ring-1 ring-inset ring-brand-violet/30">
-      <span className="relative grid size-5 shrink-0 place-items-center text-brand-lavender">
+    <div className="flex h-8 items-center gap-2 rounded-lg bg-background/70 px-2.5 ring-1 ring-inset ring-brand-violet/30">
+      <span className="relative grid size-4 shrink-0 place-items-center text-brand-lavender">
         {running ? (
           <>
-            <Radar className="size-4 opacity-40" />
+            <Radar className="size-3.5 opacity-40" />
             <span aria-hidden="true" className="absolute inset-0 animate-sweep rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,color-mix(in_oklab,var(--brand-violet),transparent_40%)_60deg,transparent_90deg)] motion-reduce:animate-none" />
           </>
         ) : (
-          <Search className="size-4" />
+          <Search className="size-3.5" />
         )}
       </span>
-      <p className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-foreground" aria-label={P.query}>
+      <p className="min-w-0 flex-1 truncate font-mono text-[12px] text-foreground" aria-label={P.query}>
         {query || <span className="text-muted-foreground">…</span>}
         {(typing || running) && <span aria-hidden="true" className="ml-px inline-block h-[1.05em] w-[2px] translate-y-[2px] animate-caret bg-brand-lavender motion-reduce:animate-none" />}
       </p>
-      <span className="shrink-0 text-[11.5px] text-muted-foreground tabular-nums">{count ?? P.running}</span>
+      <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{count ?? P.running}</span>
     </div>
   );
 }
@@ -135,7 +135,7 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
   };
   const notes = [online ? P.onlineOnly : null, rank.length > 0 ? P.rankedBy(rank.map((r) => r.text).join(", ")) : null].filter((n): n is string => n !== null);
   return (
-    <section aria-label={P.title} className="max-w-2xl rounded-2xl bg-background/30 p-3 ring-1 ring-inset ring-border/60">
+    <section aria-label={P.title} className="max-w-2xl rounded-2xl bg-background/30 p-2.5 ring-1 ring-inset ring-border/60">
       <QueryBar query={typed.shown} typing={!typed.done} running={running || paging.busy} count={view ? P.results(formatInteger(view.total)) : null} />
       {notes.length > 0 && <p className="mt-1.5 truncate px-1 text-[11.5px] text-muted-foreground">{notes.join(" · ")}</p>}
       {showResults && view.partial && <p className="mt-2 rounded-lg bg-warning/[0.06] px-3 py-1.5 text-[12px] text-warning ring-1 ring-inset ring-warning/20">{P.partial}</p>}
@@ -149,16 +149,22 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
         </ul>
       )}
       {paging.error && <InlineError message={paging.error} className="mt-2" />}
-      {showResults && view.people.length > FIRST && (
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="mt-0.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border-t border-border/40 py-2 text-[12px] font-medium text-brand-lavender outline-none transition-colors hover:bg-brand-violet/[0.06] focus-visible:ring-2 focus-visible:ring-ring">
-          {open ? P.showLess : P.showMore(view.people.length - FIRST)}
-          <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-        </button>
-      )}
-      {showResults && open && view.pages > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 px-1 pt-2.5">
-          <p className="text-[11px] text-muted-foreground">{P.pageCounts}</p>
-          <Pagination page={view.page} pageCount={view.pages} onPageChange={go} />
+      {showResults && (view.people.length > FIRST || (open && view.pages > 1)) && (
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/40 px-1 pt-2">
+          {view.people.length > FIRST && (
+            <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn("flex cursor-pointer items-center gap-1.5 rounded-md py-1 text-[12px] font-medium text-brand-lavender outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring", !open && "mx-auto")}>
+              {open ? P.showLess : P.showMore(view.people.length - FIRST)}
+              <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+            </button>
+          )}
+          {open && view.pages > 1 && (
+            <>
+              <p className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground" title={P.pageCounts}>
+                {P.pageCounts}
+              </p>
+              <Pagination page={view.page} pageCount={view.pages} onPageChange={go} />
+            </>
+          )}
         </div>
       )}
     </section>
