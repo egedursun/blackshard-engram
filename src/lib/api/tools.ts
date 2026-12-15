@@ -11,6 +11,7 @@ export interface ToolInfo {
   description: string;
   enabled: boolean;
   destructive: boolean;
+  specterOff: boolean;
 }
 
 export interface ToolServer {
@@ -25,6 +26,8 @@ export interface ToolServer {
   error: string | null;
   tools: ToolInfo[];
   signedIn: boolean;
+  inSpecters: boolean;
+  specterOff: boolean;
 }
 
 export interface ToolSecretField {
@@ -54,6 +57,7 @@ export const toolApi = {
   toolsDelete: (id: string) => call<ToolServer[]>("tools_delete", { id }),
   toolsSetEnabled: (id: string, enabled: boolean) => call<ToolServer[]>("tools_set_enabled", { id, enabled }),
   toolsSetTool: (id: string, tool: string, enabled: boolean) => call<ToolServer[]>("tools_set_tool", { id, tool, enabled }),
+  toolsSetInSpecters: (id: string, on: boolean) => call<ToolServer[]>("tools_set_in_specters", { id, on }),
   toolsReconnect: (id: string) => call<ToolServer[]>("tools_reconnect", { id }),
   toolsLogin: (id: string) => call<string>("tools_login", { id }),
   toolsLoginCancel: (id: string) => call<ToolServer[]>("tools_login_cancel", { id }),

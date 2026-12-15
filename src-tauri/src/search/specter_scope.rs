@@ -8,6 +8,7 @@ use crate::user_data::UserData;
 
 pub struct SpecterScope {
     profile_id: String,
+    specters: Vec<String>,
     backend: Arc<SpecterBackend>,
     server: photo_mcp::Running,
 }
@@ -75,9 +76,18 @@ impl Service {
         let bridge = Arc::new(super::node::start_bridge(&paths, port, &name, &credentials).await?);
         let backend = Arc::new(SpecterBackend { service: self.clone(), scope, client, bridge });
         let server = photo_mcp::serve(Arc::clone(&backend) as Arc<dyn photo_mcp::PhotoBackend>).await.map_err(|e| AppError::Model(crate::t!("core.search.photo_server_failed", detail = e)))?;
-        let made = Arc::new(SpecterScope { profile_id: profile_id.to_string(), backend, server });
+        let made = Arc::new(SpecterScope { profile_id: profile_id.to_string(), specters: specters.to_vec(), backend, server });
         open.insert(name, Arc::clone(&made));
         Ok(made)
+    }
+
+    pub async fn release_specter_scope(&self, profile_id: &str, specters: &[String]) {
+        let name = super::scopes::specter_user_name(profile_id, specters);
+        self.0.specter_scopes.lock().await.remove(&name);
+    }
+
+    pub async fn release_specter_scopes_with(&self, profile_id: &str, specter_id: &str) {
+        self.0.specter_scopes.lock().await.retain(|_, s| s.profile_id != profile_id || !s.specters.iter().any(|id| id == specter_id));
     }
 
     pub async fn release_specter_scopes(&self, profile_id: &str) {

@@ -59,6 +59,8 @@ pub struct ServerEntry {
     pub header_keys: Vec<String>,
     #[serde(default)]
     pub created_at: i64,
+    #[serde(default)]
+    pub in_specters: bool,
 }
 
 impl ServerEntry {
@@ -127,6 +129,7 @@ fn builtin_entry(id: &str) -> ServerEntry {
         env_keys: Vec::new(),
         header_keys: Vec::new(),
         created_at: 0,
+        in_specters: false,
     }
 }
 
@@ -376,6 +379,7 @@ pub fn upsert(data: &UserData, input: &ServerInput, now: i64) -> AppResult<(Serv
                 env_keys: secrets.env.keys().cloned().collect(),
                 header_keys: secrets.headers.keys().cloned().collect(),
                 created_at: now,
+                in_specters: false,
             };
             entries.push(entry.clone());
             (entry, true)
@@ -407,6 +411,15 @@ pub fn set_enabled(data: &UserData, id: &str, enabled: bool) -> AppResult<Server
     let mut entries = load(data)?;
     let entry = entries.iter_mut().find(|e| e.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.registry.server_not_found")))?;
     entry.enabled = enabled;
+    let out = entry.clone();
+    save(data, &entries)?;
+    Ok(out)
+}
+
+pub fn set_in_specters(data: &UserData, id: &str, on: bool) -> AppResult<ServerEntry> {
+    let mut entries = load(data)?;
+    let entry = entries.iter_mut().find(|e| e.id == id && !e.builtin()).ok_or_else(|| AppError::Validation(crate::t!("core.registry.server_not_found")))?;
+    entry.in_specters = on;
     let out = entry.clone();
     save(data, &entries)?;
     Ok(out)

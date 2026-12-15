@@ -388,7 +388,8 @@
       "max_turns": "Tur sınırı 1 ile 100 arasında olmalı.",
       "query_count": "Sorgu sınırı 1 ile 10 arasında olmalı.",
       "retrieval_size": "Sonuç sayısı 3 ile 50 arasında olmalı.",
-      "summary_every": "Özet her 1 ile 50 cevap arasında bir yazılabilir."
+      "summary_every": "Özet her 1 ile 50 cevap arasında bir yazılabilir.",
+      "specter": "Seçilen Specter tanınmadı."
     },
     "state_unreadable": "Sohbet durumu okunamadı.",
     "busy": "Bu sohbette yanıt sürüyor; bitmesini bekle ya da durdur.",
@@ -1175,6 +1176,7 @@
     "not_found": "Bu ID'de Collective'de bir profil bulunamadı ya da o profilin adı henüz Collective'e ulaşmadı. Profilin sahibi Cloud Sync'i başlatmış olmalı; adı, profili bir sonraki açışında ya da eşitlemesinde gider.",
     "unknown_record": "Bu kayıt Specter'larda gizlenemez.",
     "legacy_mode": "Legacy'de alan süzgeci olmadığı için modu yoktur.",
-    "not_connected": "Sohbet modeli bağlı değil: {provider} bağlantısı yok ya da oturum açılmamış. Sohbet ayarlarının Bağlantı sekmesinden bağla."
+    "not_connected": "Sohbet modeli bağlı değil: {provider} bağlantısı yok ya da oturum açılmamış. Sohbet ayarlarının Bağlantı sekmesinden bağla.",
+    "chat_no_card": "{name} için henüz kart yazılmadı; önce Engrav'ı çalıştır ya da Varsayılan'a dön."
   }
 }

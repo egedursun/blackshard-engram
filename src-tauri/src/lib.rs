@@ -412,6 +412,7 @@ pub fn run() {
             commands::tools::tools_delete,
             commands::tools::tools_set_enabled,
             commands::tools::tools_set_tool,
+            commands::tools::tools_set_in_specters,
             commands::tools::tools_reconnect,
             commands::tools::tools_login,
             commands::tools::tools_login_cancel,

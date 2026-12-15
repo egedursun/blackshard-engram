@@ -1284,6 +1284,11 @@ const MIGRATIONS: &[(i64, &str)] = &[
     ALTER TABLE chat_sessions ADD COLUMN read_at INTEGER;
     UPDATE chat_sessions SET read_at = updated_at;
     ",
+),(
+    43,
+    "
+    ALTER TABLE chat_messages ADD COLUMN specter TEXT;
+    ",
 ),
 ];
 pub fn latest_version() -> i64 {

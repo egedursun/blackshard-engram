@@ -599,7 +599,7 @@ async fn run(launch: &Launch, generation: u64, token: CancellationToken) {
             }
             .await;
             drop(scope);
-            search.release_specter_scopes(&data.profile_id).await;
+            search.release_specter_scope(&data.profile_id, &selection).await;
             match outcome {
                 Err(err) => return engraver.pause(generation, data, err.to_string()),
                 Ok(Some(message)) => return engraver.pause(generation, data, message),

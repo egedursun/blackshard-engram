@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlarmClock, AlertTriangle, AudioLines, BookHeart, Brush, CheckCircle2, Clapperboard, ChevronDown, Contact, Dna, ExternalLink, FileText, Globe, Images, ListChecks, Loader2, LogIn, LogOut, MessagesSquare, MonitorSmartphone, Music, Pencil, PenLine, Plug, RefreshCw, ShieldAlert, SquareTerminal, Trash2, Users, X } from "lucide-react";
+import { AlarmClock, AlertTriangle, AudioLines, BookHeart, Brush, CheckCircle2, Clapperboard, ChevronDown, Contact, Dna, ExternalLink, FileText, Ghost, Globe, Images, ListChecks, Loader2, LogIn, LogOut, MessagesSquare, MonitorSmartphone, Music, Pencil, PenLine, Plug, RefreshCw, ShieldAlert, SquareTerminal, Trash2, Users, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { toBackendError, type ToolInfo, type ToolServer } from "@/lib/api";
@@ -72,11 +72,13 @@ function StatusChip({ server }: { server: ToolServer }) {
   }
 }
 
-function ToolRow({ tool, title, note, disabled, onToggle }: { tool: ToolInfo; title: string; note: string; disabled: boolean; onToggle: (on: boolean) => void }) {
+function ToolRow({ tool, title, note, disabled, specterName, onToggle }: { tool: ToolInfo; title: string; note: string; disabled: boolean; specterName: string | null; onToggle: (on: boolean) => void }) {
   const L = t.chat.tools;
+  const off = specterName !== null && tool.specterOff;
   return (
-    <li className={cn("flex items-start gap-3 px-3.5 py-2.5", tool.destructive && tool.enabled && "bg-warning/[0.03]")}>
+    <li className={cn("flex items-start gap-3 px-3.5 py-2.5", tool.destructive && tool.enabled && !off && "bg-warning/[0.03]", off && "[&>*]:opacity-50")}>
       <div className="min-w-0 flex-1">
+        {off && <p className="mb-0.5 flex items-center gap-1 text-[10.5px] font-medium text-brand-lavender"><Ghost className="size-3" /> {t.chat.settings.specter.toolOff(specterName)}</p>}
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="min-w-0 text-[13px] font-medium text-foreground/90 [overflow-wrap:anywhere]">{title}</span>
           {tool.destructive && (
@@ -87,7 +89,7 @@ function ToolRow({ tool, title, note, disabled, onToggle }: { tool: ToolInfo; ti
         </div>
         {note && <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-4 text-muted-foreground">{note}</p>}
       </div>
-      <Toggle checked={tool.enabled} onChange={onToggle} label={L.toggleTool(title)} hideLabel disabled={disabled} className="mt-0.5" />
+      <Toggle checked={tool.enabled} onChange={onToggle} label={L.toggleTool(title)} hideLabel disabled={disabled || off} className="mt-0.5" />
     </li>
   );
 }
@@ -98,7 +100,7 @@ function transportSummary(server: ToolServer) {
   return "";
 }
 
-export function ServerCard({ server, tools, onEdit }: { server: ToolServer; tools: ToolsState; onEdit?: () => void }) {
+export function ServerCard({ server, tools, specterName = null, onEdit }: { server: ToolServer; tools: ToolsState; specterName?: string | null; onEdit?: () => void }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -136,12 +138,13 @@ export function ServerCard({ server, tools, onEdit }: { server: ToolServer; tool
     if (server.state !== "authorizing") setLoginUrl(null);
   }, [server.state]);
 
-  const toolsDisabled = !server.enabled;
+  const specterOff = specterName !== null && server.specterOff;
+  const toolsDisabled = !server.enabled || specterOff;
   const canExpand = server.tools.length > 0;
 
   return (
     <div className={cn("min-w-0 rounded-xl bg-background/40 ring-1 ring-inset transition-colors", server.enabled && server.state === "ready" ? "ring-border/70" : "ring-border/50")}>
-      <div className={cn("flex items-center gap-3 p-3.5 transition-opacity", !server.enabled && "[&>*:not(:last-child)]:opacity-55")}>
+      <div className={cn("flex items-center gap-3 p-3.5 transition-opacity", (!server.enabled || specterOff) && "[&>*:not(:last-child)]:opacity-55")}>
         {server.builtin ? (
           <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br ring-1 ring-inset ring-white/10", server.id === "web" ? "from-brand-cyan/25 to-success/15 text-brand-cyan" : server.id === "memory" ? "from-success/25 to-brand-violet/15 text-success" : "from-brand-violet/30 to-brand-cyan/20 text-brand-lavender")}>
             <Icon className="size-[18px]" />
@@ -156,6 +159,11 @@ export function ServerCard({ server, tools, onEdit }: { server: ToolServer; tool
             </h4>
             {server.builtin && <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-muted-foreground ring-1 ring-inset ring-border">{L.builtinBadge}</span>}
             <StatusChip server={server} />
+            {specterOff && (
+              <span className={cn(CHIP, "bg-brand-violet/10 text-brand-lavender ring-brand-violet/30")}>
+                <Ghost className="size-3" /> {t.chat.settings.specter.toolOff(specterName)}
+              </span>
+            )}
             {server.enabled && risky > 0 && (
               <span className={cn(CHIP, "bg-warning/10 text-warning ring-warning/25")} title={L.destructiveTitle}>
                 <ShieldAlert className="size-3" /> {L.destructiveCount(risky)}
@@ -183,7 +191,7 @@ export function ServerCard({ server, tools, onEdit }: { server: ToolServer; tool
               <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
             </button>
           )}
-          <Toggle checked={server.enabled} onChange={(on) => void run("toggle", () => tools.setEnabled(server.id, on))} label={L.toggleServer(name)} hideLabel disabled={busy !== null} />
+          <Toggle checked={server.enabled} onChange={(on) => void run("toggle", () => tools.setEnabled(server.id, on))} label={L.toggleServer(name)} hideLabel disabled={busy !== null || specterOff} />
         </div>
       </div>
 
@@ -252,11 +260,23 @@ export function ServerCard({ server, tools, onEdit }: { server: ToolServer; tool
                 title={local?.title ?? tool.title ?? tool.name}
                 note={local?.note ?? tool.description}
                 disabled={toolsDisabled}
+                specterName={specterName}
                 onToggle={(on) => void run("tool", () => tools.setTool(server.id, tool.name, on))}
               />
             );
           })}
         </ul>
+      )}
+
+      {!server.builtin && (
+        <div className="mx-3.5 mb-3 flex items-start gap-3 rounded-lg bg-background/50 px-3 py-2.5 ring-1 ring-inset ring-border/50">
+          <Ghost className="mt-0.5 size-4 shrink-0 text-brand-lavender" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[12.5px] font-medium text-foreground/90">{L.inSpecters.label}</p>
+            <p className="mt-0.5 text-[11.5px] leading-4 text-muted-foreground">{L.inSpecters.body}</p>
+          </div>
+          <Toggle checked={server.inSpecters} onChange={(on) => void run("specters", () => tools.setInSpecters(server.id, on))} label={L.inSpecters.label} hideLabel disabled={busy !== null} className="mt-0.5" />
+        </div>
       )}
 
       {!server.builtin && (

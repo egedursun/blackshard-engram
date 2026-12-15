@@ -71,6 +71,7 @@ pub struct ToolView {
     pub description: String,
     pub enabled: bool,
     pub destructive: bool,
+    pub specter_off: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -87,6 +88,8 @@ pub struct ServerView {
     pub error: Option<String>,
     pub tools: Vec<ToolView>,
     pub signed_in: bool,
+    pub in_specters: bool,
+    pub specter_off: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -126,6 +129,56 @@ pub struct Exposed {
     pub tool: Tool,
     original: String,
     owner: Owner,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpecterGate {
+    pub legacy: bool,
+    pub workspace: bool,
+}
+
+impl SpecterGate {
+    pub fn of(conn: &rusqlite::Connection, selection: &[String]) -> AppResult<Self> {
+        let book = crate::specters::load(conn)?;
+        let chosen: Vec<&crate::specters::Specter> = book.specters.iter().filter(|s| selection.contains(&s.id)).collect();
+        Ok(Self { legacy: chosen.iter().any(|s| s.is_legacy()), workspace: crate::specters::workspace_supported() && chosen.iter().any(|s| s.workspace) })
+    }
+
+    pub fn server_open(&self, id: &str, builtin: bool, in_specters: bool) -> bool {
+        match id {
+            SCREEN => false,
+            SYSTEM | TASKS | TRIGGERS | AGENTS | AUDIO => self.workspace,
+            DNA => self.legacy,
+            _ if builtin => true,
+            _ => self.workspace && in_specters,
+        }
+    }
+
+    pub fn tool_open(&self, server: &str, tool: &str) -> bool {
+        use crate::agent::conversation::{PROACTIVE, REACH, SENT};
+        match server {
+            MEMORY => tool != crate::agent::tools::SPEAKER,
+            CONVERSATION => self.workspace || ![REACH, SENT, PROACTIVE].contains(&tool),
+            _ => true,
+        }
+    }
+
+    fn allows(&self, exposed: &Exposed, in_specters: &[String]) -> bool {
+        let server = match &exposed.owner {
+            Owner::Screen => SCREEN,
+            Owner::System => SYSTEM,
+            Owner::Tasks => TASKS,
+            Owner::Triggers => TRIGGERS,
+            Owner::Agents => AGENTS,
+            Owner::Audio => AUDIO,
+            Owner::Dna => DNA,
+            Owner::Memory => MEMORY,
+            Owner::Conversation => CONVERSATION,
+            Owner::Remote(id) => return self.workspace && in_specters.contains(id),
+            _ => return true,
+        };
+        self.server_open(server, true, false) && self.tool_open(server, &exposed.original)
+    }
 }
 
 #[derive(Default)]
@@ -174,6 +227,7 @@ fn tool_view(tool: &Tool, exposed: String, enabled: bool) -> ToolView {
         description: tool.description.as_deref().unwrap_or_default().to_string(),
         enabled,
         destructive: destructive(tool),
+        specter_off: false,
     }
 }
 
@@ -355,14 +409,22 @@ impl Hub {
         }
     }
 
+    fn chat_gate(data: &Arc<UserData>) -> Option<SpecterGate> {
+        let conn = data.conn().ok()?;
+        let settings = crate::chat::load_settings_from(&conn).ok()?;
+        let specter = crate::specters::load(&conn).ok()?.get(&settings.specter).cloned()?;
+        SpecterGate::of(&conn, &[specter.id]).ok()
+    }
+
     pub fn views(&self, data: &Arc<UserData>) -> AppResult<Vec<ServerView>> {
         self.warm(data);
         let entries = registry::load(data)?;
         let catalog = self.catalog(data);
         let exposed_for = |owner: &str, original: &str| catalog.iter().find(|e| matches!(&e.owner, Owner::Remote(id) if id == owner) && e.original == original).map(|e| e.tool.name.to_string());
+        let gate = Self::chat_gate(data);
         let mut views = Vec::new();
         for entry in entries {
-            let (state, error, tools) = match entry.id.as_str() {
+            let (state, error, mut tools): (State, Option<String>, Vec<ToolView>) = match entry.id.as_str() {
                 MEMORY => (State::Ready, None, crate::agent::tools::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 PHOTOS => (State::Ready, None, PhotoTools::definitions().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 PEOPLE => (State::Ready, None, PhotoTools::people_definitions().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
@@ -408,8 +470,15 @@ impl Hub {
                     (state, if entry.enabled { live.error } else { None }, tools)
                 }
             };
+            if let Some(gate) = gate {
+                for tool in tools.iter_mut() {
+                    tool.specter_off = !gate.tool_open(&entry.id, &tool.name);
+                }
+            }
             views.push(ServerView {
                 signed_in: matches!(entry.transport, Transport::Http { .. }) && registry::has_oauth(data, &entry.id),
+                in_specters: entry.in_specters,
+                specter_off: gate.is_some_and(|g| !g.server_open(&entry.id, entry.builtin(), entry.in_specters)),
                 id: entry.id,
                 name: entry.name,
                 builtin: matches!(entry.transport, Transport::Builtin),
@@ -605,9 +674,12 @@ impl Hub {
     }
 
     pub fn catalog_for(&self, data: &Arc<UserData>, caller: &Caller) -> Vec<Exposed> {
-        let selection = data.conn().ok().and_then(|c| caller.viewer(&c).ok()).and_then(|v| v.specters);
-        let dna_closed = selection.is_some_and(|s| !s.iter().any(|id| id == "legacy"));
-        self.catalog(data).into_iter().filter(|e| Self::allowed_for(caller, e) && !(dna_closed && matches!(e.owner, Owner::Dna))).collect()
+        let gate = data.conn().ok().and_then(|c| caller.viewer(&c).ok().and_then(|v| v.specters).and_then(|s| SpecterGate::of(&c, &s).ok()));
+        let in_specters: Vec<String> = match gate {
+            Some(_) => registry::load(data).unwrap_or_default().into_iter().filter(|e| e.in_specters).map(|e| e.id).collect(),
+            None => Vec::new(),
+        };
+        self.catalog(data).into_iter().filter(|e| Self::allowed_for(caller, e) && gate.as_ref().is_none_or(|g| g.allows(e, &in_specters))).collect()
     }
 
     pub async fn call(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
@@ -741,6 +813,13 @@ impl Hub {
         Ok(())
     }
 
+    pub fn set_in_specters(&self, data: &Arc<UserData>, id: &str, on: bool) -> AppResult<()> {
+        self.bind(data);
+        registry::set_in_specters(data, id, on)?;
+        self.changed();
+        Ok(())
+    }
+
     pub fn set_tool(&self, data: &Arc<UserData>, id: &str, tool: &str, enabled: bool) -> AppResult<()> {
         self.bind(data);
         registry::set_tool(data, id, tool, enabled)?;
@@ -764,7 +843,7 @@ impl Hub {
 
     pub async fn test(&self, data: &Arc<UserData>, input: &ServerInput) -> AppResult<TestResult> {
         let (name, transport, secrets) = registry::prepare(data, input)?;
-        let entry = ServerEntry { id: input.id.clone().unwrap_or_else(|| "test".into()), name, enabled: true, transport, disabled_tools: Vec::new(), env_keys: Vec::new(), header_keys: Vec::new(), created_at: 0 };
+        let entry = ServerEntry { id: input.id.clone().unwrap_or_else(|| "test".into()), name, enabled: true, transport, disabled_tools: Vec::new(), env_keys: Vec::new(), header_keys: Vec::new(), created_at: 0, in_specters: false };
         let oauth = input.id.as_ref().map(|_| Arc::clone(data));
         let log = crate::chat::chat_dir(data).join("tools").join("test.log");
         let result = remote::connect(&entry, &secrets, oauth, &log).await;

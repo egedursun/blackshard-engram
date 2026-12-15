@@ -93,3 +93,47 @@ fn turning_everything_off_keeps_the_definitions_and_the_wire_form_carries_every_
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn the_chat_answers_as_a_specter_only_with_its_card_and_its_tools_follow_the_workspace_switch() {
+    let (dir, conn) = conn();
+    let mut settings = crate::chat::ChatSettings { specter: "expert".into(), ..Default::default() };
+    assert!(chat_choice(&conn, &settings).is_err(), "a Specter without a card can't answer");
+    crate::db::set_setting(&conn, &crate::engrave::store::specter_card_key("expert"), "kart").unwrap();
+    assert_eq!(chat_choice(&conn, &settings).unwrap().map(|s| s.id).as_deref(), Some("expert"));
+    settings.specter.clear();
+    assert!(chat_choice(&conn, &settings).unwrap().is_none(), "Default is today's chat");
+    set_session_selection(&conn, "s1", Some(&["expert".to_string()])).unwrap();
+    assert_eq!(session_selection(&conn, "s1").unwrap(), Some(vec!["expert".to_string()]));
+    let proactive = crate::agent::Caller::Agent("s1".into(), crate::agent::conversation::REACH_LANE.into());
+    let helper = crate::agent::Caller::Agent("s1".into(), "r1-0".into());
+    assert!(proactive.viewer(&conn).unwrap().specters.is_none(), "the clone's own spontaneous turns never run as a Specter");
+    assert!(helper.viewer(&conn).unwrap().specters.is_some(), "helpers work with the same Specter");
+    set_session_selection(&conn, "s1", None).unwrap();
+    assert!(session_selection(&conn, "s1").unwrap().is_none());
+
+    use crate::tools::registry::{AGENTS, AUDIO, CONVERSATION, DNA, MEMORY, SCREEN, SYSTEM, TASKS, TRIGGERS, WEB};
+    let gate = crate::tools::SpecterGate::of(&conn, &["expert".to_string()]).unwrap();
+    for closed in [SYSTEM, SCREEN, TASKS, TRIGGERS, AGENTS, AUDIO, DNA] {
+        assert!(!gate.server_open(closed, true, false), "{closed} is closed without a workspace");
+    }
+    assert!(gate.server_open(WEB, true, false) && !gate.server_open("gmail", false, true), "outside servers stay closed without a workspace");
+    assert!(!gate.tool_open(MEMORY, crate::agent::tools::SPEAKER) && gate.tool_open(MEMORY, "memory_search"));
+    assert!(!gate.tool_open(CONVERSATION, crate::agent::conversation::REACH) && gate.tool_open(CONVERSATION, crate::agent::conversation::ASK));
+    let legacy = crate::tools::SpecterGate::of(&conn, &["legacy".to_string()]).unwrap();
+    assert!(legacy.server_open(DNA, true, false), "DNA opens only in Legacy");
+    if workspace_supported() {
+        update(&conn, ME, "expert", Patch { workspace: Some(true), ..Default::default() }).unwrap();
+        let open = crate::tools::SpecterGate::of(&conn, &["expert".to_string()]).unwrap();
+        assert!(open.server_open(SYSTEM, true, false) && open.server_open(AGENTS, true, false) && !open.server_open(SCREEN, true, false), "the workspace opens everything but the screen");
+        assert!(open.server_open("gmail", false, true) && !open.server_open("drive", false, false), "an outside server opens only with its own switch");
+        assert!(!open.tool_open(MEMORY, crate::agent::tools::SPEAKER) && open.tool_open(CONVERSATION, crate::agent::conversation::REACH));
+    }
+
+    let custom = create(&conn, Draft { name: "Deneme".into(), fields: vec![104], mode: Mode::Soft }, 3).unwrap();
+    crate::chat::store_settings(&conn, crate::chat::ChatSettings { specter: custom.id.clone(), ..Default::default() }).unwrap();
+    delete(&conn, &custom.id).unwrap();
+    assert!(crate::chat::load_settings_from(&conn).unwrap().specter.is_empty(), "deleting the chosen Custom brings the chat back to Default");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}

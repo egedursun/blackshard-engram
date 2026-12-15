@@ -37,6 +37,7 @@ pub const SESSION_EVENT: &str = "chat://session";
 pub const TALK_PART_EVENT: &str = "chat://talk-part";
 pub const TALK_STAGE_EVENT: &str = "chat://talk-stage";
 pub const SESSIONS_EVENT: &str = "chat://sessions";
+pub const SETTINGS_EVENT: &str = "chat://settings";
 pub const SUMMARY_ROLE: &str = "summary";
 
 pub fn turn_reminder() -> String {
@@ -58,6 +59,7 @@ pub struct ChatSettings {
     pub auto_speak: bool,
     pub talking_face: Option<bool>,
     pub summary_every: u32,
+    pub specter: String,
 }
 
 impl Default for ChatSettings {
@@ -75,6 +77,7 @@ impl Default for ChatSettings {
             auto_speak: false,
             talking_face: None,
             summary_every: 5,
+            specter: String::new(),
         }
     }
 }
@@ -112,6 +115,10 @@ impl ChatSettings {
         if !(1..=50).contains(&self.summary_every) {
             return Err(AppError::Validation(crate::t!("core.chat.settings.summary_every")));
         }
+        self.specter = self.specter.trim().to_string();
+        if self.specter.len() > 64 || !self.specter.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return Err(AppError::Validation(crate::t!("core.chat.settings.specter")));
+        }
         Ok(self)
     }
 }
@@ -120,15 +127,23 @@ pub const CONTEXT_MIN: u32 = 200_000;
 pub const CONTEXT_MAX: u32 = 1_000_000;
 
 pub fn load_settings(data: &UserData) -> AppResult<ChatSettings> {
-    let raw = crate::db::get_setting(&*data.conn()?, SETTINGS_KEY)?;
+    load_settings_from(&*data.conn()?)
+}
+
+pub fn load_settings_from(conn: &rusqlite::Connection) -> AppResult<ChatSettings> {
+    let raw = crate::db::get_setting(conn, SETTINGS_KEY)?;
     let clamp = |s: ChatSettings| ChatSettings { context_tokens: s.context_tokens.clamp(CONTEXT_MIN, CONTEXT_MAX), ..s };
     let settings: ChatSettings = crate::lenient::settings(raw.as_deref(), |s: &ChatSettings| clamp(s.clone()).validate().is_ok());
     Ok(clamp(settings))
 }
 
 pub fn save_settings(data: &UserData, settings: ChatSettings) -> AppResult<ChatSettings> {
+    store_settings(&*data.conn()?, settings)
+}
+
+pub fn store_settings(conn: &rusqlite::Connection, settings: ChatSettings) -> AppResult<ChatSettings> {
     let settings = settings.validate()?;
-    crate::db::set_setting(&*data.conn()?, SETTINGS_KEY, &serde_json::to_string(&settings).map_err(|e| AppError::Internal(e.to_string()))?)?;
+    crate::db::set_setting(conn, SETTINGS_KEY, &serde_json::to_string(&settings).map_err(|e| AppError::Internal(e.to_string()))?)?;
     Ok(settings)
 }
 
@@ -499,10 +514,12 @@ impl Live {
     }
 }
 
+pub type Keep = Option<Arc<crate::search::specter_scope::SpecterScope>>;
+
 pub enum Backend {
-    Claude { exe: PathBuf, mcp_url: String, tools_url: Option<String>, home: engine::Home },
-    Codex { exe: PathBuf, mcp_url: String, tools_url: Option<String>, model: String, effort: String, home: engine::Home },
-    Api { endpoint: api::Endpoint, model: String, info: Option<api::ApiModel>, tools: Arc<crate::tools::Toolbox> },
+    Claude { exe: PathBuf, mcp_url: String, tools_url: Option<String>, home: engine::Home, _keep: Keep },
+    Codex { exe: PathBuf, mcp_url: String, tools_url: Option<String>, model: String, effort: String, home: engine::Home, _keep: Keep },
+    Api { endpoint: api::Endpoint, model: String, info: Option<api::ApiModel>, tools: Arc<crate::tools::Toolbox>, _keep: Keep },
 }
 
 impl Backend {
@@ -582,7 +599,7 @@ pub(crate) struct RunContext<'a> {
 
 pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<String>, input: TurnInput, history: Vec<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
     match backend {
-        Backend::Claude { exe, mcp_url, tools_url, home } => {
+        Backend::Claude { exe, mcp_url, tools_url, home, .. } => {
             if let Err(e) = std::fs::write(rc.prompt_path, rc.prompt) {
                 return TurnOutcome { error: Some(e.to_string()), ..Default::default() };
             }
@@ -603,7 +620,7 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
             };
             claude::run_turn(spec, rc.token.clone(), on_event).await
         }
-        Backend::Codex { exe, mcp_url, tools_url, model, effort, home } => {
+        Backend::Codex { exe, mcp_url, tools_url, model, effort, home, .. } => {
             if let Err(e) = std::fs::write(rc.prompt_path, rc.prompt) {
                 return TurnOutcome { error: Some(e.to_string()), ..Default::default() };
             }
@@ -623,7 +640,7 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
             };
             codex::run_turn(spec, rc.token.clone(), on_event).await
         }
-        Backend::Api { endpoint, model, info, tools } => {
+        Backend::Api { endpoint, model, info, tools, .. } => {
             let spec = api::TurnSpec {
                 endpoint: endpoint.clone(),
                 model: model.clone(),

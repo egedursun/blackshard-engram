@@ -101,6 +101,12 @@ async function loadSchema(): Promise<SpecterSchema> {
 const PEOPLE: Record<string, { name: string; photo: string | null }> = {};
 const NAMES = ["Elif Kaya", "Mert Demir", "Selin Arslan", "Can Yıldız", "Zeynep Şahin"];
 
+export function previewSpecterGate(id: string): { legacy: boolean; workspace: boolean } | null {
+  const found = book.specters.find((x) => x.id === id);
+  if (!found) return null;
+  return { legacy: found.kind === "legacy", workspace: found.workspace && book.workspaceSupported };
+}
+
 async function spectersPreview(cmd: string, args: Record<string, unknown> | undefined): Promise<unknown> {
   const s = await loadSchema();
   const withFields = (): SpecterBook => ({ ...book, specters: book.specters.map((x) => ({ ...x, fields: x.kind === "custom" ? x.fields : s.presets[x.kind as "legacy"] })) });

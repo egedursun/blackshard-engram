@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from "react";
-import { AlarmClock, AlertCircle, AudioLines, ChevronDown, File, FileText, Film, Globe, Link2, Loader2, MessageSquareOff, Package, Pause, PenLine, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
+import { AlarmClock, AlertCircle, AudioLines, ChevronDown, File, FileText, Film, Ghost, Globe, Link2, Loader2, MessageSquareOff, Package, Pause, PenLine, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { fileUrl, type ChatMessage, type ChatNoteBlock, type ChatToolBlock, type HelperView, type Photo } from "@/lib/api";
@@ -18,6 +18,7 @@ import { SongCard } from "@/components/chat/song-card";
 import { AskedCard } from "@/components/chat/question-bar";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tip";
 import { CopyButton, IconButton } from "./controls";
 import { artifactsIn, clock, errorAction, messageText, segment, type MessageArtifact } from "./helpers";
 import type { SpeechPhase } from "./use-speech";
@@ -207,6 +208,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   profileId,
   name,
   initial,
+  specterName,
   photos,
   labelFor,
   activeArtifact,
@@ -225,6 +227,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   profileId: string;
   name: string;
   initial: string;
+  specterName: string | null;
   photos: Map<string, Photo>;
   labelFor: (name: string) => ToolLabel | null;
   activeArtifact: string | null;
@@ -263,6 +266,13 @@ export const AssistantMessage = memo(function AssistantMessage({
         <ProfileAvatar seed={profileId} initial={initial} className="size-6" />
         <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{name}</span>
         <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{clock(message.createdAt)}</span>
+        {specterName && (
+          <Tip content={t.chat.settings.specter.answeredBy(specterName)}>
+            <span className="flex min-w-0 shrink items-center gap-1 rounded-full bg-brand-violet/[0.1] px-2 py-px text-[10.5px] font-medium text-[color-mix(in_oklab,var(--brand-violet),white_40%)] ring-1 ring-inset ring-brand-violet/30">
+              <Ghost className="size-3 shrink-0" /> <span className="truncate">{specterName}</span>
+            </span>
+          </Tip>
+        )}
         {message.status === "stopped" && <span className="shrink-0 rounded-md bg-accent px-1.5 py-px text-[10.5px] text-muted-foreground">{P.stopped}</span>}
         {proactive && (
           <span className="flex shrink-0 items-center gap-1 rounded-full bg-brand-pink/10 px-2 py-px text-[10.5px] font-medium text-brand-pink ring-1 ring-inset ring-brand-pink/25">

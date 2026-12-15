@@ -504,7 +504,7 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
     let _ = ctx.app.emit(crate::chat::SESSIONS_EVENT, ());
     let caller = crate::agent::Caller::Api(std::sync::Arc::clone(&speaker));
     let backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await.map_err(|e| unavailable(e.to_string()))?;
-    let Backend::Api { endpoint, model, info, tools } = backend else {
+    let Backend::Api { endpoint, model, info, tools, .. } = backend else {
         return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
     };
     let options = parsed.options;

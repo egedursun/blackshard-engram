@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Loader2, Plug, Plus } from "lucide-react";
+import { Ghost, Loader2, Plug, Plus } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { ToolsState } from "@/lib/use-tools";
@@ -10,7 +10,7 @@ import { ServerEditor } from "@/components/chat/tools/server-editor";
 import { Field } from "@/components/chat/settings/fields";
 import { EmptyHint, ErrorNote, SuccessNote } from "@/components/chat/shared";
 
-export function ToolsPanel({ tools }: { tools: ToolsState }) {
+export function ToolsPanel({ tools, specterName = null }: { tools: ToolsState; specterName?: string | null }) {
   const L = t.chat.tools;
   const [editing, setEditing] = useState<Draft | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -29,10 +29,15 @@ export function ToolsPanel({ tools }: { tools: ToolsState }) {
 
   return (
     <div className="space-y-7">
+      {specterName && (
+        <p className="flex items-start gap-2.5 rounded-xl bg-brand-violet/[0.07] px-3.5 py-2.5 text-[12.5px] leading-5 text-foreground/85 ring-1 ring-inset ring-brand-violet/30">
+          <Ghost className="mt-0.5 size-4 shrink-0 text-brand-lavender" /> {L.specterBanner(specterName)}
+        </p>
+      )}
       <Field title={L.builtinTitle} description={L.builtinHint}>
         <div className="grid gap-2.5">
           {builtins.map((s) => (
-            <ServerCard key={s.id} server={s} tools={tools} />
+            <ServerCard key={s.id} server={s} tools={tools} specterName={specterName} />
           ))}
         </div>
       </Field>
@@ -60,6 +65,7 @@ export function ToolsPanel({ tools }: { tools: ToolsState }) {
                     key={s.id}
                     server={s}
                     tools={tools}
+                    specterName={specterName}
                     onEdit={() => {
                       setNotice(null);
                       setEditing(draftFrom(s));

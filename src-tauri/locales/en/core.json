@@ -388,7 +388,8 @@
       "max_turns": "The turn limit must be between 1 and 100.",
       "query_count": "The query limit must be between 1 and 10.",
       "retrieval_size": "The number of results must be between 3 and 50.",
-      "summary_every": "Summaries can be written every 1 to 50 replies."
+      "summary_every": "Summaries can be written every 1 to 50 replies.",
+      "specter": "The chosen Specter isn't recognised."
     },
     "state_unreadable": "Couldn't read the chat state.",
     "busy": "A reply is still coming in this chat. Wait for it to finish or stop it.",
@@ -1175,6 +1176,7 @@
     "not_found": "No profile with this ID was found on Collective, or its name hasn't reached Collective yet. Its owner needs to have started Cloud Sync; the name goes the next time they open or sync that profile.",
     "unknown_record": "This record can't be hidden from Specters.",
     "legacy_mode": "Legacy has no field filter, so it has no mode.",
-    "not_connected": "The chat model isn't connected: {provider} isn't set up or signed in. Connect it in the Connection tab of the chat settings."
+    "not_connected": "The chat model isn't connected: {provider} isn't set up or signed in. Connect it in the Connection tab of the chat settings.",
+    "chat_no_card": "{name} has no card yet; run Engrave first or switch back to Default."
   }
 }

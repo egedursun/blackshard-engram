@@ -236,6 +236,10 @@ pub fn delete(conn: &Connection, id: &str) -> AppResult<Book> {
     book.specters.retain(|s| s.id != id);
     save(conn, &book)?;
     crate::db::delete_setting(conn, &crate::engrave::store::specter_card_key(id))?;
+    let chat = crate::chat::load_settings_from(conn)?;
+    if chat.specter == id {
+        crate::chat::store_settings(conn, crate::chat::ChatSettings { specter: String::new(), ..chat })?;
+    }
     Ok(book)
 }
 
@@ -355,6 +359,43 @@ pub async fn projection(state: &crate::state::AppState, data: &std::sync::Arc<cr
     };
     let archive = state.search.specter_archive(&data.profile_id, selection, lang, crate::tools::registry::people_entry(data).is_none_or(|e| e.enabled)).await?;
     Ok(crate::chat::Projection { legacy, fields, cards, archive })
+}
+
+pub fn label(specter: &Specter) -> String {
+    match specter.kind {
+        Kind::Custom => specter.name.clone().unwrap_or_default(),
+        kind => crate::i18n::t(&format!("ai.specter.kinds.{}", serde_json::to_value(kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default())),
+    }
+}
+
+pub fn has_card(conn: &Connection, specter: &Specter) -> AppResult<bool> {
+    if specter.is_legacy() {
+        return Ok(crate::engrave::store::body(conn)?.is_some());
+    }
+    Ok(crate::db::get_setting(conn, &crate::engrave::store::specter_card_key(&specter.id))?.is_some())
+}
+
+pub fn chat_choice(conn: &Connection, settings: &crate::chat::ChatSettings) -> AppResult<Option<Specter>> {
+    if settings.specter.is_empty() {
+        return Ok(None);
+    }
+    let Some(specter) = load(conn)?.get(&settings.specter).cloned() else { return Ok(None) };
+    if !has_card(conn, &specter)? {
+        return Err(AppError::Validation(crate::t!("core.specters.chat_no_card", name = label(&specter))));
+    }
+    Ok(Some(specter))
+}
+
+pub fn set_session_selection(conn: &Connection, session: &str, selection: Option<&[String]>) -> AppResult<()> {
+    let key = format!("{SESSION}{session}");
+    match selection.filter(|s| !s.is_empty()) {
+        Some(list) => crate::db::set_setting(conn, &key, &serde_json::to_string(list).map_err(|e| AppError::Internal(e.to_string()))?),
+        None => crate::db::delete_setting(conn, &key),
+    }
+}
+
+pub fn forget_session(conn: &Connection, session: &str) -> AppResult<()> {
+    crate::db::delete_setting(conn, &format!("{SESSION}{session}"))
 }
 
 pub fn session_selection(conn: &Connection, session: &str) -> AppResult<Option<Vec<String>>> {

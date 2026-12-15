@@ -131,6 +131,17 @@ pub(crate) async fn helper_backend(state: &AppState, tenant: &Arc<UserData>, set
 }
 
 async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: Option<crate::agent::Caller>, specter: Option<&crate::search::specter_scope::SpecterScope>) -> AppResult<Backend> {
+    let keep: chat::Keep = match (&caller, specter) {
+        (Some(caller), None) => {
+            let selection = caller.viewer(&*tenant.conn()?)?.specters;
+            match selection {
+                Some(selection) => Some(state.search.specter_scope(&tenant.profile_id, &selection).await?),
+                None => None,
+            }
+        }
+        _ => None,
+    };
+    let specter = specter.or(keep.as_deref());
     let memory = || match specter {
         Some(scope) => Ok(scope.url()),
         None => state.search.mcp_url_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready"))),
@@ -142,14 +153,14 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
         Provider::Claude => {
             let exe = chat::claude::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.claude_missing_hint")))?;
             let mcp_url = memory()?;
-            Ok(Backend::Claude { exe, mcp_url, tools_url: extra_tools_url(state, tenant, caller.as_ref()).await?, home: chat::engine::Home::of(tenant) })
+            Ok(Backend::Claude { exe, mcp_url, tools_url: extra_tools_url(state, tenant, caller.as_ref()).await?, home: chat::engine::Home::of(tenant), _keep: keep })
         }
         Provider::Codex => {
             let exe = chat::codex::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.codex_missing_hint")))?;
             let home = chat::engine::Home::of(tenant);
             let (model, effort) = codex_choice(state, &exe, &home, settings).await?;
             let mcp_url = memory()?;
-            Ok(Backend::Codex { exe, mcp_url, tools_url: extra_tools_url(state, tenant, caller.as_ref()).await?, model, effort, home })
+            Ok(Backend::Codex { exe, mcp_url, tools_url: extra_tools_url(state, tenant, caller.as_ref()).await?, model, effort, home, _keep: keep })
         }
         Provider::Api => {
             let tools = match specter {
@@ -164,9 +175,16 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
                 Some(caller) => state.tools_for(&tenant.profile_id)?.toolbox(tools, tenant, caller),
                 None => crate::tools::Toolbox::memory_only(tools),
             });
-            Ok(Backend::Api { endpoint, model: settings.api_model.clone(), info, tools })
+            Ok(Backend::Api { endpoint, model: settings.api_model.clone(), info, tools, _keep: keep })
         }
     }
+}
+
+fn choose_specter(tenant: &UserData, settings: &ChatSettings, session_id: &str) -> AppResult<Option<String>> {
+    let conn = tenant.conn()?;
+    let choice = crate::specters::chat_choice(&conn, settings)?.map(|s| s.id);
+    crate::specters::set_session_selection(&conn, session_id, choice.as_ref().map(std::slice::from_ref))?;
+    Ok(choice)
 }
 
 fn attachment_title(stored: &serde_json::Value) -> Option<String> {
@@ -189,6 +207,7 @@ pub async fn chat_settings_set(app: AppHandle, state: State<'_, AppState>, setti
     let tenant = state.active_data()?;
     let saved = blocking(move || chat::save_settings(&tenant, settings)).await?;
     let _ = app.emit(crate::serve::STATUS_EVENT, ());
+    let _ = app.emit(chat::SETTINGS_EVENT, ());
     Ok(saved)
 }
 
@@ -377,6 +396,7 @@ pub(crate) async fn send_as(app: &AppHandle, state: &AppState, tenant: Arc<UserD
     let guard = state.chat.begin(&session_id, &tenant.profile_id)?;
     let persona = crate::commands::common::persona_of(state, &tenant.profile_id)?;
     let settings = load_settings(&tenant).await?;
+    let choice = choose_specter(&tenant, &settings, &session_id)?;
     let backend = backend_for(state, &tenant, &settings, crate::agent::Caller::Chat(session_id.clone())).await?;
     let provider = backend.provider();
     let model_label = backend.model_label(&settings);
@@ -402,7 +422,9 @@ pub(crate) async fn send_as(app: &AppHandle, state: &AppState, tenant: Arc<UserD
         let user = store::insert_message(&conn, store::NewMessage { session_id: &sid, role: "user", content: &stored, status: "done", parent_session: None, model: None, provider: None, now: now_ms() })?;
         let history = chat::history(&conn, &sid, user.seq)?;
         let empty = serde_json::json!({ "blocks": [] });
-        let assistant = store::insert_message(&conn, streaming_reply(&sid, parent.as_deref(), &model_label, provider.as_str(), &empty))?;
+        let mut assistant = store::insert_message(&conn, streaming_reply(&sid, parent.as_deref(), &model_label, provider.as_str(), &empty))?;
+        store::set_message_specter(&conn, &assistant.id, choice.as_deref())?;
+        assistant.specter = choice;
         let session = store::get_session(&conn, &sid)?.ok_or_else(|| AppError::Internal(crate::t!("core.commands.chat.session_unreadable")))?;
         Ok((session, user, assistant, input, history, provisional))
     })
@@ -442,6 +464,7 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
     let guard = state.chat.begin(&target.session_id, &tenant.profile_id)?;
     let persona = persona(&state)?;
     let settings = load_settings(&tenant).await?;
+    let choice = choose_specter(&tenant, &settings, &target.session_id)?;
     let backend = backend_for(&state, &tenant, &settings, crate::agent::Caller::Chat(target.session_id.clone())).await?;
     let provider = backend.provider();
     let model_label = backend.model_label(&settings);
@@ -482,7 +505,9 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
         }
         remove_files_in(&audio_dir(&data, &target.session_id)?, audio);
         let empty = serde_json::json!({ "blocks": [] });
-        let assistant = store::insert_message(&conn, streaming_reply(&target.session_id, parent.as_deref(), &model_label, provider.as_str(), &empty))?;
+        let mut assistant = store::insert_message(&conn, streaming_reply(&target.session_id, parent.as_deref(), &model_label, provider.as_str(), &empty))?;
+        store::set_message_specter(&conn, &assistant.id, choice.as_deref())?;
+        assistant.specter = choice;
         Ok((assistant, input, history))
     })
     .await?;

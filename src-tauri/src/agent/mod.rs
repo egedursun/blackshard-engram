@@ -189,7 +189,14 @@ impl Caller {
     pub fn viewer(&self, conn: &Connection) -> AppResult<Viewer> {
         Ok(match self {
             Caller::Chat(session) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: true, replies: true, works: true, specters: crate::specters::session_selection(conn, session)? },
-            Caller::Agent(session, _) => Viewer { session: Some(session.clone()), speaker: session_speaker(conn, session)?.map(|s| s.0), present: false, replies: true, works: true, specters: crate::specters::session_selection(conn, session)? },
+            Caller::Agent(session, lane) => Viewer {
+                session: Some(session.clone()),
+                speaker: session_speaker(conn, session)?.map(|s| s.0),
+                present: false,
+                replies: true,
+                works: true,
+                specters: if lane == crate::agent::conversation::REACH_LANE { None } else { crate::specters::session_selection(conn, session)? },
+            },
             Caller::Api(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: true, works: cell.work().is_some(), specters: None },
             Caller::Mcp(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: false, works: cell.work().is_some(), specters: None },
         })

@@ -39,6 +39,7 @@ export interface ChatSettings {
   autoSpeak: boolean;
   talkingFace: boolean | null;
   summaryEvery: number;
+  specter: string;
 }
 
 export interface ClaudeStatus {
@@ -221,6 +222,7 @@ export interface ChatMessage {
   model: string | null;
   usage: ChatUsage | null;
   audioFile: string | null;
+  specter: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -295,5 +297,6 @@ export const chatApi = {
   chatOverview: () => call<ChatOverview>("chat_overview"),
   onChatSession: (handler: (s: ChatSession) => void) => subscribe<ChatSession>("chat://session", handler),
   onChatSessions: (handler: () => void) => subscribe<null>("chat://sessions", () => handler()),
+  onChatSettings: (handler: () => void) => subscribe<null>("chat://settings", () => handler()),
   onChatMessage: (handler: (m: ChatMessage) => void) => subscribe<ChatMessage>("chat://message", handler),
 };

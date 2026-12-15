@@ -4,7 +4,7 @@ use base64::Engine;
 use collective_protocol::api::{paths, PublicProfile, MAX_PROFILE_NAME_CHARS};
 use reqwest::Method;
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 use super::common::{blocking, now_ms};
 use crate::collective::{self, client::{Client, Signer}};
@@ -140,7 +140,12 @@ pub async fn specters_card(state: State<'_, AppState>, id: String) -> AppResult<
 #[tauri::command]
 pub async fn specters_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
-    change(&app, &state, tenant, true, move |conn, _| specters::delete(conn, &id)).await
+    let profile = tenant.profile_id.clone();
+    let gone = id.clone();
+    let view = change(&app, &state, tenant, true, move |conn, _| specters::delete(conn, &id)).await?;
+    state.search.release_specter_scopes_with(&profile, &gone).await;
+    let _ = app.emit(crate::chat::SETTINGS_EVENT, ());
+    Ok(view)
 }
 
 #[tauri::command]

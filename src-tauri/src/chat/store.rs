@@ -70,6 +70,7 @@ pub struct Message {
     pub provider: Option<String>,
     pub usage: Option<Value>,
     pub audio_file: Option<String>,
+    pub specter: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -78,7 +79,7 @@ fn parse(text: Option<String>) -> Option<Value> {
     text.and_then(|t| serde_json::from_str(&t).ok())
 }
 
-const MESSAGE_COLUMNS: &str = "id, session_id, seq, role, content, status, error, parent_session, engine_session, model, usage, audio_file, created_at, updated_at, provider";
+const MESSAGE_COLUMNS: &str = "id, session_id, seq, role, content, status, error, parent_session, engine_session, model, usage, audio_file, created_at, updated_at, provider, specter";
 
 fn map_message(r: &rusqlite::Row<'_>) -> rusqlite::Result<Message> {
     Ok(Message {
@@ -96,6 +97,7 @@ fn map_message(r: &rusqlite::Row<'_>) -> rusqlite::Result<Message> {
         created_at: r.get(12)?,
         updated_at: r.get(13)?,
         provider: r.get(14)?,
+        specter: r.get(15)?,
     })
 }
 
@@ -215,6 +217,7 @@ pub fn delete_session(conn: &Connection, id: &str) -> AppResult<Vec<String>> {
     let mut stmt = conn.prepare("SELECT audio_file FROM chat_messages WHERE session_id = ?1 AND audio_file IS NOT NULL")?;
     let audio: Vec<String> = stmt.query_map(params![id], |r| r.get(0))?.collect::<Result<_, _>>()?;
     conn.execute("DELETE FROM chat_sessions WHERE id = ?1", params![id])?;
+    crate::specters::forget_session(conn, id)?;
     Ok(audio)
 }
 
@@ -239,6 +242,11 @@ pub struct NewMessage<'a> {
     pub model: Option<&'a str>,
     pub provider: Option<&'a str>,
     pub now: i64,
+}
+
+pub fn set_message_specter(conn: &Connection, id: &str, specter: Option<&str>) -> AppResult<()> {
+    conn.execute("UPDATE chat_messages SET specter = ?2 WHERE id = ?1", params![id, specter])?;
+    Ok(())
 }
 
 pub fn insert_message(conn: &Connection, m: NewMessage<'_>) -> AppResult<Message> {

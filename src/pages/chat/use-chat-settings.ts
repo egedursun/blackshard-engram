@@ -13,12 +13,16 @@ export function useChatSettings({ codexConnected, onError }: { codexConnected: b
 
   useEffect(() => {
     let cancelled = false;
-    api
-      .chatSettings()
-      .then((s) => !cancelled && setSettings(s))
-      .catch((err) => !cancelled && errorRef.current(err));
+    const load = () =>
+      api
+        .chatSettings()
+        .then((s) => !cancelled && setSettings(s))
+        .catch((err) => !cancelled && errorRef.current(err));
+    void load();
+    const off = api.onChatSettings(() => void load());
     return () => {
       cancelled = true;
+      void off.then((un) => un());
     };
   }, []);
 

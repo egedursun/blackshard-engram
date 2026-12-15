@@ -38,6 +38,8 @@ import {
 import { ConnectionState, EmptyState } from "./chat/empty-state";
 import { artifactActivity, hasSpokenText } from "./chat/helpers";
 import { AssistantMessage, UserMessage } from "./chat/message-row";
+import { SpecterChip } from "./chat/specter-chip";
+import { useChatSpecters } from "@/lib/use-chat-specters";
 import { SessionList } from "./chat/session-list";
 import { TwinCard, type TwinTone } from "./chat/twin-card";
 import { useChat } from "./chat/use-chat";
@@ -84,6 +86,7 @@ export function ChatPage({
   pin.current = scroll.pin;
   const { settings, setSettings, settingsRef, codexNames, update } = useChatSettings({ codexConnected: connections.codex.connected, onError: chat.fail });
   const engrave = useEngrave({ onError: chat.fail });
+  const chatSpecters = useChatSpecters(engrave.status);
   const talk = useTalkStatus(faceStatus?.ready === true);
   const talkReady = Boolean(talk?.ready && (settings?.talkingFace ?? talk.recommended ?? false));
   const profilePhoto = useProfilePhoto(profileId);
@@ -272,6 +275,7 @@ export function ChatPage({
                   {activeSession && activeSession.messageCount > 0 ? [P.messageCount(activeSession.messageCount), formatRelative(activeSession.updatedAt), activeSession.speaker].filter(Boolean).join(" · ") : P.noMessagesYet}
                 </p>
               </div>
+              {settings?.specter && <SpecterChip option={chatSpecters.find(settings.specter)} onOpen={() => openSettings("specter")} />}
               <EngraveControl engrave={engrave} disabledReason={disabledReason} />
               <Tip content={t.chat.artifacts.open}>
               <button
@@ -355,6 +359,7 @@ export function ChatPage({
                           profileId={profileId}
                           name={name}
                           initial={initial}
+                          specterName={m.specter ? chatSpecters.nameOf(m.specter) : null}
                           photos={photoMap}
                           labelFor={tools.labelFor}
                           activeArtifact={activeArtifact}
@@ -490,7 +495,7 @@ export function ChatPage({
         }}
       />
 
-      <ChatSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onSaved={setSettings} connections={connections} tools={tools} serve={serve} initialTab={settingsTab} />
+      <ChatSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onSaved={setSettings} connections={connections} tools={tools} serve={serve} specters={chatSpecters} initialTab={settingsTab} />
 
       <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>

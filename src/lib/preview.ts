@@ -11,7 +11,7 @@ import { NOT_HANDLED, peoplePreview, peoplePreviewStats } from "./preview-people
 import { NOT_MEDIA, attachToFirst, mediaCounts, mediaPreview } from "./preview-media";
 import { NOT_ARCHIVE, archivePreview, clearSentPreview } from "./preview-archive";
 import { NOT_DNA, dnaPreview } from "./preview-dna";
-import { NOT_COLLECTIVE, collectivePreview } from "./preview-collective";
+import { NOT_COLLECTIVE, collectivePreview, previewSpecterGate } from "./preview-collective";
 import { APP_VERSION } from "@/lib/version";
 import type { AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
 import { ALL_QUESTIONS } from "@/lib/questions";
@@ -393,7 +393,7 @@ const previewModels: ApiModel[] = [
   { id: "openrouter/mistralai/mistral-large-3", name: "Mistral Large 3", provider: "openrouter", contextLength: 256000, vision: false, tools: false, efforts: [], defaultEffort: null },
 ];
 const serveReady = new URLSearchParams(window.location.search).get("serve") === "ok";
-let chatSettings: ChatSettings = { provider: serveReady ? "api" : "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: serveReady ? "openrouter/x-ai/grok-4.7" : "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, talkingFace: null, summaryEvery: 5 };
+let chatSettings: ChatSettings = { provider: serveReady ? "api" : "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: serveReady ? "openrouter/x-ai/grok-4.7" : "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: new URLSearchParams(window.location.search).get("specter") ?? "" };
 const chatNow = Date.now();
 const ENGRAVE_TOTAL = 45;
 const engraveDemo = new URLSearchParams(window.location.search).get("engrave");
@@ -437,7 +437,7 @@ const searchResult = JSON.stringify({
 });
 let chatMessages: Record<string, ChatMessage[]> = {
   ["c".repeat(32)]: [
-    { id: "1".repeat(32), sessionId: "c".repeat(32), seq: 1, role: "user", content: { text: "Babanın dükkânında son gününü hatırlıyor musun?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 120_000, updatedAt: chatNow - 120_000 },
+    { id: "1".repeat(32), sessionId: "c".repeat(32), seq: 1, role: "user", content: { text: "Babanın dükkânında son gününü hatırlıyor musun?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 120_000, updatedAt: chatNow - 120_000 },
     {
       id: "2".repeat(32), sessionId: "c".repeat(32), seq: 2, role: "assistant",
       content: { blocks: [
@@ -457,14 +457,14 @@ let chatMessages: Record<string, ChatMessage[]> = {
         { type: "tool", id: "t6", name: "notion__search", input: { query: "babamın dükkânı" }, status: "error", result: "The tool failed: rate limited" },
         { type: "text", text: "Hatırlıyorum tabii. **12 Mart 2015**'ti; babamla akşam kasayı birlikte saydık, sonra kepengi beraber indirdik.\n\nO gün pek konuşmadık aslında. Babam kapıyı kilitledikten sonra bir süre camdan içeri baktı, sonra omzuma vurup \"hadi kızım\" dedi. O anı hâlâ çok net görüyorum." },
       ] },
-      status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 18400, outputTokens: 220, turns: 4, durationMs: 8200 }, audioFile: null, createdAt: chatNow - 110_000, updatedAt: chatNow - 60_000,
+      status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 18400, outputTokens: 220, turns: 4, durationMs: 8200 }, audioFile: null, specter: null, createdAt: chatNow - 110_000, updatedAt: chatNow - 60_000,
     },
   ],
   ["d".repeat(32)]: [
-    { id: "3".repeat(32), sessionId: "d".repeat(32), seq: 1, role: "user", content: { text: "Bodrum'da kaldığımız pansiyonu hatırlıyor musun?", attachments: [{ id: "a".repeat(32), kind: "document", name: "bodrum-tatil-notlari-2019-agustos.pdf", chars: 4200, truncated: false, path: "" }] }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 80_100_000, updatedAt: chatNow - 80_100_000 },
-    { id: "4".repeat(32), sessionId: "d".repeat(32), seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Tabii, **Gümbet'teki** küçük pansiyon. Notlarında şunlar yazıyor:\n\n1. Sabah kahvaltısı bahçede\n2. Akşamları [Bodrum Kalesi](https://www.bodrum-kalesi.example)\n3. `rezervasyon: 12-19 Ağustos`\n\n```\nOda 4 · deniz manzaralı\nGiriş 14:00 · Çıkış 11:00\n```\n\n| Gün | Plan |\n| --- | --- |\n| Salı | Tekne turu |\n| Perşembe | Kale |" }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 9200, outputTokens: 140, turns: 2, durationMs: 4100 }, audioFile: null, createdAt: chatNow - 80_050_000, updatedAt: chatNow - 80_050_000 },
-    { id: "5".repeat(32), sessionId: "d".repeat(32), seq: 3, role: "user", content: { text: "O akşam gün batımını nereden izlemiştik?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 80_010_000, updatedAt: chatNow - 80_010_000 },
-    { id: "6".repeat(32), sessionId: "d".repeat(32), seq: 4, role: "assistant", content: { blocks: [] }, status: "error", error: "Claude hesabın bağlı değil. Sohbet ayarlarından Claude Code ile giriş yap.", model: "claude-haiku-5-5", usage: null, audioFile: null, createdAt: chatNow - 80_000_000, updatedAt: chatNow - 80_000_000 },
+    { id: "3".repeat(32), sessionId: "d".repeat(32), seq: 1, role: "user", content: { text: "Bodrum'da kaldığımız pansiyonu hatırlıyor musun?", attachments: [{ id: "a".repeat(32), kind: "document", name: "bodrum-tatil-notlari-2019-agustos.pdf", chars: 4200, truncated: false, path: "" }] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 80_100_000, updatedAt: chatNow - 80_100_000 },
+    { id: "4".repeat(32), sessionId: "d".repeat(32), seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Tabii, **Gümbet'teki** küçük pansiyon. Notlarında şunlar yazıyor:\n\n1. Sabah kahvaltısı bahçede\n2. Akşamları [Bodrum Kalesi](https://www.bodrum-kalesi.example)\n3. `rezervasyon: 12-19 Ağustos`\n\n```\nOda 4 · deniz manzaralı\nGiriş 14:00 · Çıkış 11:00\n```\n\n| Gün | Plan |\n| --- | --- |\n| Salı | Tekne turu |\n| Perşembe | Kale |" }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 9200, outputTokens: 140, turns: 2, durationMs: 4100 }, audioFile: null, specter: null, createdAt: chatNow - 80_050_000, updatedAt: chatNow - 80_050_000 },
+    { id: "5".repeat(32), sessionId: "d".repeat(32), seq: 3, role: "user", content: { text: "O akşam gün batımını nereden izlemiştik?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 80_010_000, updatedAt: chatNow - 80_010_000 },
+    { id: "6".repeat(32), sessionId: "d".repeat(32), seq: 4, role: "assistant", content: { blocks: [] }, status: "error", error: "Claude hesabın bağlı değil. Sohbet ayarlarından Claude Code ile giriş yap.", model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 80_000_000, updatedAt: chatNow - 80_000_000 },
   ],
 };
 
@@ -524,21 +524,21 @@ chatSessions.push({ id: workSession, title: "Sabah özeti", createdAt: chatNow -
 const webSession = "wb".repeat(16);
 chatSessions.push({ id: webSession, title: "Kapadokya gezisi", createdAt: chatNow - 4 * 3_600_000, updatedAt: chatNow - 4 * 3_600_000, messageCount: 2, preview: "Balon turları sabah…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false });
 chatMessages[webSession] = [
-  { id: "wu".repeat(16), sessionId: webSession, seq: 1, role: "user", content: { text: "Kapadokya'da balon turları ne zaman yapılıyor?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 4 * 3_600_000, updatedAt: chatNow - 4 * 3_600_000 },
+  { id: "wu".repeat(16), sessionId: webSession, seq: 1, role: "user", content: { text: "Kapadokya'da balon turları ne zaman yapılıyor?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 4 * 3_600_000, updatedAt: chatNow - 4 * 3_600_000 },
   { id: "wa".repeat(16), sessionId: webSession, seq: 2, role: "assistant", content: { blocks: [
     { type: "tool", id: "w1", name: "web_search", input: { query: "Kapadokya balon turu saatleri" }, status: "done", result: JSON.stringify({ results: [{ title: "Kapadokya balon turları", url: "https://tr.wikipedia.org/wiki/Kapadokya", snippet: "Balonlar gün doğumunda kalkar." }, { title: "Göreme rehberi", url: "https://www.goreme.gov.tr/balon", snippet: "Uçuşlar hava durumuna bağlıdır." }] }) },
     { type: "tool", id: "w2", name: "web_fetch", input: { url: "https://www.goreme.gov.tr/balon" }, status: "done", result: JSON.stringify({ url: "https://www.goreme.gov.tr/balon", title: "Göreme balon uçuşları", total_chars: 5400 }) },
     { type: "text", text: "Balonlar gün doğarken, sabah 05:30 gibi havalanıyor; rüzgâr sertse uçuşlar iptal ediliyor. [Göreme'nin sayfasında](https://www.goreme.gov.tr/balon) en sakin ayların nisan ile ekim arası olduğunu okudum. Bir de [Vikipedi'de](https://tr.wikipedia.org/wiki/Kapadokya) bölgenin peri bacalarıyla ünlü olduğu yazıyor." },
-  ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, createdAt: chatNow - 4 * 3_600_000 + 30_000, updatedAt: chatNow - 4 * 3_600_000 + 30_000 },
+  ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 4 * 3_600_000 + 30_000, updatedAt: chatNow - 4 * 3_600_000 + 30_000 },
 ];
 const proactiveSession = "pr".repeat(16);
 chatSessions.push({ id: "e".repeat(32), title: "Asistanım · bağlantı", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 30 * 60_000, messageCount: 0, preview: null, speaker: "Deniz", speakerSource: "user", proactive: false, connection: true, unread: false });
 chatSessions.push({ id: proactiveSession, title: "Kendiliğinden", createdAt: chatNow - 2 * 86_400_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 1, preview: "Deniz'in doğum günü yarın…", speaker: null, speakerSource: null, proactive: true, connection: false, unread: true });
 chatMessages[proactiveSession] = [
-  { id: "pm".repeat(16), sessionId: proactiveSession, seq: 1, role: "assistant", content: { blocks: [{ type: "text", text: "Deniz'in doğum günü yarın, unutmadın değil mi? Mektubu bitirdiysen bir okuyalım istersen. Ben de ona küçük bir şarkı yaptım." }, { type: "tool", id: "compose-preview", name: "compose", input: { title: "Sabah çayı" }, status: "done", result: JSON.stringify({ song_id: "dc".repeat(16), title: "Sabah çayı" }) }], origin: { kind: "proactive" } }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
+  { id: "pm".repeat(16), sessionId: proactiveSession, seq: 1, role: "assistant", content: { blocks: [{ type: "text", text: "Deniz'in doğum günü yarın, unutmadın değil mi? Mektubu bitirdiysen bir okuyalım istersen. Ben de ona küçük bir şarkı yaptım." }, { type: "tool", id: "compose-preview", name: "compose", input: { title: "Sabah çayı" }, status: "done", result: JSON.stringify({ song_id: "dc".repeat(16), title: "Sabah çayı" }) }], origin: { kind: "proactive" } }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
 ];
 chatMessages[workSession] = [
-  { id: "w1".repeat(16), sessionId: workSession, seq: 1, role: "user", content: { text: "Bugünkü planlarıma ve açık görevlerime bak, kısaca özetle.", attachments: [], origin: { kind: "trigger", id: "g1".repeat(16), name: "Sabah özeti", trigger: "cron", event: null } }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 10 * 3_600_000, updatedAt: chatNow - 10 * 3_600_000 },
+  { id: "w1".repeat(16), sessionId: workSession, seq: 1, role: "user", content: { text: "Bugünkü planlarıma ve açık görevlerime bak, kısaca özetle.", attachments: [], origin: { kind: "trigger", id: "g1".repeat(16), name: "Sabah özeti", trigger: "cron", event: null } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 10 * 3_600_000, updatedAt: chatNow - 10 * 3_600_000 },
   { id: "w2".repeat(16), sessionId: workSession, seq: 2, role: "assistant", content: { blocks: [
     { type: "tool", id: "x1", name: "task_list", input: {}, status: "done", result: JSON.stringify({ tasks: [] }) },
     { type: "tool", id: "x2", name: "shell_run", input: { command: "ls -la ~/Documents/BlackShard\ncat notlar/bugun.md | head -20" }, status: "done", result: JSON.stringify({ exit_code: 0, output: "total 8\ndrwxr-xr-x  4 elif  staff  128 Ara  6 09:00 .\n-rw-r--r--  1 elif  staff  412 Ara  6 08:58 bugun.md\n\n# Bugün\n- 11:00 Deniz arayacak\n- Bahçe defteri", cwd: "/Users/elif/Documents/BlackShard", sandboxed: true }) },
@@ -546,7 +546,7 @@ chatMessages[workSession] = [
     { type: "tool", id: "x4", name: "agent_run", input: { tasks: [{ title: "Hediye fikirleri", prompt: "…" }, { title: "Bahçe defteri", prompt: "…" }] }, status: "done", result: JSON.stringify({ run_id: "r", reports: [{ title: "Hediye fikirleri", ok: true, report: "Ahşap bir anı kutusu ve **Saklı Bahçe** kitabı en uygun iki seçenek.", steps: 6, tools: ["memory_search", "web_search"] }, { title: "Bahçe defteri", ok: true, report: "Defterde 14 sayfa var; erik ağacı notları eksik.", steps: 3, tools: ["file_view"] }] }) },
     { type: "tool", id: "x5", name: "computer", input: { action: "left_click", coordinate: [640, 412] }, status: "done", result: JSON.stringify({ action: "left_click" }) },
     { type: "text", text: "Bugün üç işin var: 11:00'de Deniz arayacak, öğleden sonra bahçe defteri, bir de rendeyi iade etmek. Hediye için iki iyi seçenek buldum." },
-  ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, createdAt: chatNow - 10 * 3_600_000, updatedAt: chatNow - 10 * 3_600_000 },
+  ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 10 * 3_600_000, updatedAt: chatNow - 10 * 3_600_000 },
 ];
 
 async function previewWork(sid: string, reply: ChatMessage) {
@@ -709,118 +709,118 @@ function artifactPush(id: string, content: string, op: ArtifactVersion["op"]) {
 }
 const artifactResult = (version: number) => JSON.stringify({ artifact: { id: letterId, title: "Deniz'e teşekkür mektubu", kind: "document", language: null, version, lines: letterV1.split("\n").length, with: "Deniz", day: "2026-12-06" } });
 chatMessages["c".repeat(32)].push(
-  { id: "3".repeat(32), sessionId: "c".repeat(32), seq: 3, role: "user", content: { text: "Deniz'e rende için bir teşekkür mektubu yazar mısın?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 45_000, updatedAt: chatNow - 45_000 },
-  { id: "4".repeat(32), sessionId: "c".repeat(32), seq: 4, role: "assistant", content: { blocks: [{ type: "tool", id: "a1", name: "artifact_create", input: { title: "Deniz'e teşekkür mektubu", kind: "document", content: letterV1 }, status: "done", result: artifactResult(1) }, { type: "text", text: "Yazdım. Rendeyi masamın üstünde bıraktığım hâliyle anlattım; dükkânın kokusunu da ekledim, Deniz o kısmı sever." }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, createdAt: chatNow - 40_000, updatedAt: chatNow - 40_000 },
-  { id: "5".repeat(32), sessionId: "c".repeat(32), seq: 5, role: "user", content: { text: "Burayı biraz daha canlı anlat.", attachments: [], artifact: { id: letterId, title: "Deniz'e teşekkür mektubu", version: 1, selection: "talaş kokusu, kepengin sesi, akşamüstü çayı." } }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: chatNow - 25_000, updatedAt: chatNow - 25_000 },
-  { id: "6".repeat(32), sessionId: "c".repeat(32), seq: 6, role: "assistant", content: { blocks: [{ type: "tool", id: "a2", name: "artifact_view", input: { id: letterId, view_range: [5, 7] }, status: "done", result: artifactResult(1) }, { type: "tool", id: "a3", name: "artifact_str_replace", input: { id: letterId, old_str: "talaş kokusu, kepengin sesi, akşamüstü çayı.", new_str: "talaş kokusu, kepengin gıcırtısı, babamın ocakta demlediği akşamüstü çayı." }, status: "done", result: artifactResult(2) }, { type: "text", text: "Kepengin gıcırtısını ve babamın demlediği çayı ekledim; o akşamlar tam böyleydi." }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, createdAt: chatNow - 20_000, updatedAt: chatNow - 20_000 },
+  { id: "3".repeat(32), sessionId: "c".repeat(32), seq: 3, role: "user", content: { text: "Deniz'e rende için bir teşekkür mektubu yazar mısın?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 45_000, updatedAt: chatNow - 45_000 },
+  { id: "4".repeat(32), sessionId: "c".repeat(32), seq: 4, role: "assistant", content: { blocks: [{ type: "tool", id: "a1", name: "artifact_create", input: { title: "Deniz'e teşekkür mektubu", kind: "document", content: letterV1 }, status: "done", result: artifactResult(1) }, { type: "text", text: "Yazdım. Rendeyi masamın üstünde bıraktığım hâliyle anlattım; dükkânın kokusunu da ekledim, Deniz o kısmı sever." }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 40_000, updatedAt: chatNow - 40_000 },
+  { id: "5".repeat(32), sessionId: "c".repeat(32), seq: 5, role: "user", content: { text: "Burayı biraz daha canlı anlat.", attachments: [], artifact: { id: letterId, title: "Deniz'e teşekkür mektubu", version: 1, selection: "talaş kokusu, kepengin sesi, akşamüstü çayı." } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 25_000, updatedAt: chatNow - 25_000 },
+  { id: "6".repeat(32), sessionId: "c".repeat(32), seq: 6, role: "assistant", content: { blocks: [{ type: "tool", id: "a2", name: "artifact_view", input: { id: letterId, view_range: [5, 7] }, status: "done", result: artifactResult(1) }, { type: "tool", id: "a3", name: "artifact_str_replace", input: { id: letterId, old_str: "talaş kokusu, kepengin sesi, akşamüstü çayı.", new_str: "talaş kokusu, kepengin gıcırtısı, babamın ocakta demlediği akşamüstü çayı." }, status: "done", result: artifactResult(2) }, { type: "text", text: "Kepengin gıcırtısını ve babamın demlediği çayı ekledim; o akşamlar tam böyleydi." }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 20_000, updatedAt: chatNow - 20_000 },
 );
 
 const builtinTools = {
   people: [
-    { name: "find_people", exposed: "find_people", title: "Kişi bulma", description: "Finds people in the life of the person you embody.", enabled: true, destructive: false },
-    { name: "read_person", exposed: "read_person", title: "Kişiyi okuma", description: "Everything known about one person.", enabled: true, destructive: false },
+    { name: "find_people", exposed: "find_people", title: "Kişi bulma", description: "Finds people in the life of the person you embody.", enabled: true, destructive: false, specterOff: false },
+    { name: "read_person", exposed: "read_person", title: "Kişiyi okuma", description: "Everything known about one person.", enabled: true, destructive: false, specterOff: false },
   ],
   photos: [
-    { name: "search_photos", exposed: "search_photos", title: "Fotoğraflarda arama", description: "Finds photos by what they show.", enabled: true, destructive: false },
-    { name: "list_photos", exposed: "list_photos", title: "Fotoğrafları listeleme", description: "Lists photos in the order they were taken, page by page.", enabled: true, destructive: false },
-    { name: "view_photos", exposed: "view_photos", title: "Fotoğraflara bakma", description: "Actually sees the photos it found.", enabled: true, destructive: false },
-    { name: "see_own_face", exposed: "see_own_face", title: "Kendi yüzüne bakma", description: "Shows the face of the person you embody.", enabled: true, destructive: false },
-    { name: "see_own_body", exposed: "see_own_body", title: "Kendi bedenine bakma", description: "Shows the whole body of the person you embody from one of eight sides.", enabled: true, destructive: false },
+    { name: "search_photos", exposed: "search_photos", title: "Fotoğraflarda arama", description: "Finds photos by what they show.", enabled: true, destructive: false, specterOff: false },
+    { name: "list_photos", exposed: "list_photos", title: "Fotoğrafları listeleme", description: "Lists photos in the order they were taken, page by page.", enabled: true, destructive: false, specterOff: false },
+    { name: "view_photos", exposed: "view_photos", title: "Fotoğraflara bakma", description: "Actually sees the photos it found.", enabled: true, destructive: false, specterOff: false },
+    { name: "see_own_face", exposed: "see_own_face", title: "Kendi yüzüne bakma", description: "Shows the face of the person you embody.", enabled: true, destructive: false, specterOff: false },
+    { name: "see_own_body", exposed: "see_own_body", title: "Kendi bedenine bakma", description: "Shows the whole body of the person you embody from one of eight sides.", enabled: true, destructive: false, specterOff: false },
   ],
   memory: [
-    { name: "memory_search", exposed: "memory_search", title: "Sohbet hafızasında ara", description: "Keyword search in the memory of earlier conversations.", enabled: true, destructive: false },
-    { name: "memory_list", exposed: "memory_list", title: "Sohbet hafızasını listele", description: "Lists the records of conversation memory, newest first.", enabled: true, destructive: false },
-    { name: "memory_read", exposed: "memory_read", title: "Sohbet hafızasını oku", description: "Reads whole records of conversation memory.", enabled: true, destructive: false },
-    { name: "memory_store", exposed: "memory_store", title: "Hatırla", description: "Saves something worth remembering from this conversation.", enabled: true, destructive: false },
-    { name: "memory_update", exposed: "memory_update", title: "Bir anıyı güncelle", description: "Rewrites a saved memory.", enabled: true, destructive: false },
-    { name: "memory_delete", exposed: "memory_delete", title: "Bir anıyı unut", description: "Forgets a saved memory.", enabled: true, destructive: true },
-    { name: "speaker_set", exposed: "speaker_set", title: "Kiminle konuşulduğunu not et", description: "Records who the clone is talking with.", enabled: true, destructive: false },
+    { name: "memory_search", exposed: "memory_search", title: "Sohbet hafızasında ara", description: "Keyword search in the memory of earlier conversations.", enabled: true, destructive: false, specterOff: false },
+    { name: "memory_list", exposed: "memory_list", title: "Sohbet hafızasını listele", description: "Lists the records of conversation memory, newest first.", enabled: true, destructive: false, specterOff: false },
+    { name: "memory_read", exposed: "memory_read", title: "Sohbet hafızasını oku", description: "Reads whole records of conversation memory.", enabled: true, destructive: false, specterOff: false },
+    { name: "memory_store", exposed: "memory_store", title: "Hatırla", description: "Saves something worth remembering from this conversation.", enabled: true, destructive: false, specterOff: false },
+    { name: "memory_update", exposed: "memory_update", title: "Bir anıyı güncelle", description: "Rewrites a saved memory.", enabled: true, destructive: false, specterOff: false },
+    { name: "memory_delete", exposed: "memory_delete", title: "Bir anıyı unut", description: "Forgets a saved memory.", enabled: true, destructive: true, specterOff: false },
+    { name: "speaker_set", exposed: "speaker_set", title: "Kiminle konuşulduğunu not et", description: "Records who the clone is talking with.", enabled: true, destructive: false, specterOff: false },
   ],
   documents: [
-    { name: "doc_outline", exposed: "doc_outline", title: "Belge haritası", description: "Map of a long document someone showed the clone.", enabled: true, destructive: false },
-    { name: "doc_search", exposed: "doc_search", title: "Belgede ara", description: "Keyword search inside the documents people showed the clone.", enabled: true, destructive: false },
-    { name: "doc_read", exposed: "doc_read", title: "Belgeyi oku", description: "Reads part of a document starting at a character offset.", enabled: true, destructive: false },
-    { name: "image_search", exposed: "image_search", title: "Görsellerde ara", description: "Finds images people sent by what they show.", enabled: true, destructive: false },
-    { name: "image_list", exposed: "image_list", title: "Görselleri listele", description: "Lists the images people sent, newest first, page by page.", enabled: true, destructive: false },
-    { name: "image_view", exposed: "image_view", title: "Görsellere bak", description: "Shows images people sent.", enabled: true, destructive: false },
-    { name: "file_send", exposed: "file_send", title: "Dosya ver", description: "Gives the twin a file over MCP, like attaching one in chat.", enabled: true, destructive: false },
+    { name: "doc_outline", exposed: "doc_outline", title: "Belge haritası", description: "Map of a long document someone showed the clone.", enabled: true, destructive: false, specterOff: false },
+    { name: "doc_search", exposed: "doc_search", title: "Belgede ara", description: "Keyword search inside the documents people showed the clone.", enabled: true, destructive: false, specterOff: false },
+    { name: "doc_read", exposed: "doc_read", title: "Belgeyi oku", description: "Reads part of a document starting at a character offset.", enabled: true, destructive: false, specterOff: false },
+    { name: "image_search", exposed: "image_search", title: "Görsellerde ara", description: "Finds images people sent by what they show.", enabled: true, destructive: false, specterOff: false },
+    { name: "image_list", exposed: "image_list", title: "Görselleri listele", description: "Lists the images people sent, newest first, page by page.", enabled: true, destructive: false, specterOff: false },
+    { name: "image_view", exposed: "image_view", title: "Görsellere bak", description: "Shows images people sent.", enabled: true, destructive: false, specterOff: false },
+    { name: "file_send", exposed: "file_send", title: "Dosya ver", description: "Gives the twin a file over MCP, like attaching one in chat.", enabled: true, destructive: false, specterOff: false },
   ],
   audio: [
-    { name: "listen_audio", exposed: "listen_audio", title: "Ses dinleme", description: "Listens to an audio or video file on this computer all the way through.", enabled: true, destructive: false },
+    { name: "listen_audio", exposed: "listen_audio", title: "Ses dinleme", description: "Listens to an audio or video file on this computer all the way through.", enabled: true, destructive: false, specterOff: false },
   ],
   dna: [
-    { name: "dna_overview", exposed: "dna_overview", title: "DNA özeti", description: "Ancestry, lineages, Neanderthal share and runs of homozygosity.", enabled: true, destructive: false },
-    { name: "dna_traits", exposed: "dna_traits", title: "DNA özellikleri", description: "Polygenic scores for measured traits and single-variant markers.", enabled: true, destructive: false },
-    { name: "dna_health_risks", exposed: "dna_health_risks", title: "DNA sağlık riskleri", description: "Disease scores and large-effect variants.", enabled: true, destructive: false },
-    { name: "dna_clinvar", exposed: "dna_clinvar", title: "ClinVar bulguları", description: "Pathogenic variants and carrier status.", enabled: true, destructive: false },
-    { name: "dna_drug_response", exposed: "dna_drug_response", title: "İlaç yanıtı", description: "Medicine genes, guideline advice and PharmGKB annotations.", enabled: true, destructive: false },
-    { name: "dna_lookup", exposed: "dna_lookup", title: "Varyant sorgusu", description: "Your genotype at an rsID or position.", enabled: true, destructive: false },
+    { name: "dna_overview", exposed: "dna_overview", title: "DNA özeti", description: "Ancestry, lineages, Neanderthal share and runs of homozygosity.", enabled: true, destructive: false, specterOff: false },
+    { name: "dna_traits", exposed: "dna_traits", title: "DNA özellikleri", description: "Polygenic scores for measured traits and single-variant markers.", enabled: true, destructive: false, specterOff: false },
+    { name: "dna_health_risks", exposed: "dna_health_risks", title: "DNA sağlık riskleri", description: "Disease scores and large-effect variants.", enabled: true, destructive: false, specterOff: false },
+    { name: "dna_clinvar", exposed: "dna_clinvar", title: "ClinVar bulguları", description: "Pathogenic variants and carrier status.", enabled: true, destructive: false, specterOff: false },
+    { name: "dna_drug_response", exposed: "dna_drug_response", title: "İlaç yanıtı", description: "Medicine genes, guideline advice and PharmGKB annotations.", enabled: true, destructive: false, specterOff: false },
+    { name: "dna_lookup", exposed: "dna_lookup", title: "Varyant sorgusu", description: "Your genotype at an rsID or position.", enabled: true, destructive: false, specterOff: false },
   ],
   perception: [
-    { name: "describe_video", exposed: "describe_video", title: "Videoyu betimle", description: "Describes what a video shows, second by second.", enabled: true, destructive: false },
-    { name: "describe_audio", exposed: "describe_audio", title: "Sesleri betimle", description: "Describes what can be heard in a recording, window by window.", enabled: true, destructive: false },
-    { name: "search_video", exposed: "search_video", title: "Videoda an bul", description: "Finds the moments in a video that match an English description.", enabled: true, destructive: false },
-    { name: "search_audio", exposed: "search_audio", title: "Kayıtta an bul", description: "Finds the moments in a recording that match an English description.", enabled: true, destructive: false },
+    { name: "describe_video", exposed: "describe_video", title: "Videoyu betimle", description: "Describes what a video shows, second by second.", enabled: true, destructive: false, specterOff: false },
+    { name: "describe_audio", exposed: "describe_audio", title: "Sesleri betimle", description: "Describes what can be heard in a recording, window by window.", enabled: true, destructive: false, specterOff: false },
+    { name: "search_video", exposed: "search_video", title: "Videoda an bul", description: "Finds the moments in a video that match an English description.", enabled: true, destructive: false, specterOff: false },
+    { name: "search_audio", exposed: "search_audio", title: "Kayıtta an bul", description: "Finds the moments in a recording that match an English description.", enabled: true, destructive: false, specterOff: false },
   ],
   drawings: [
-    { name: "drawing_search", exposed: "drawing_search", title: "Çizimlerde ara", description: "Finds drawings it made earlier by what they show.", enabled: true, destructive: false },
-    { name: "drawing_list", exposed: "drawing_list", title: "Çizimleri listele", description: "Lists its drawings, newest first, page by page.", enabled: true, destructive: false },
-    { name: "drawing_view", exposed: "drawing_view", title: "Çizimlere bak", description: "Shows its own earlier drawings with their prompts.", enabled: true, destructive: false },
+    { name: "drawing_search", exposed: "drawing_search", title: "Çizimlerde ara", description: "Finds drawings it made earlier by what they show.", enabled: true, destructive: false, specterOff: false },
+    { name: "drawing_list", exposed: "drawing_list", title: "Çizimleri listele", description: "Lists its drawings, newest first, page by page.", enabled: true, destructive: false, specterOff: false },
+    { name: "drawing_view", exposed: "drawing_view", title: "Çizimlere bak", description: "Shows its own earlier drawings with their prompts.", enabled: true, destructive: false, specterOff: false },
   ],
   songs: [
-    { name: "song_search", exposed: "song_search", title: "Şarkılarda ara", description: "Finds songs it composed by title, subject, words or style.", enabled: true, destructive: false },
-    { name: "song_list", exposed: "song_list", title: "Şarkıları listele", description: "Lists its songs, newest first, page by page.", enabled: true, destructive: false },
-    { name: "song_open", exposed: "song_open", title: "Şarkıları aç", description: "Reads a song's lyrics and how it was made.", enabled: true, destructive: false },
+    { name: "song_search", exposed: "song_search", title: "Şarkılarda ara", description: "Finds songs it composed by title, subject, words or style.", enabled: true, destructive: false, specterOff: false },
+    { name: "song_list", exposed: "song_list", title: "Şarkıları listele", description: "Lists its songs, newest first, page by page.", enabled: true, destructive: false, specterOff: false },
+    { name: "song_open", exposed: "song_open", title: "Şarkıları aç", description: "Reads a song's lyrics and how it was made.", enabled: true, destructive: false, specterOff: false },
   ],
   artifacts: [
-    { name: "artifact_create", exposed: "artifact_create", title: "Yaz", description: "Writes something substantial for the person.", enabled: true, destructive: false },
-    { name: "artifact_view", exposed: "artifact_view", title: "Yazdığını oku", description: "Reads one of the pieces it wrote, by line.", enabled: true, destructive: false },
-    { name: "artifact_str_replace", exposed: "artifact_str_replace", title: "Bir kısmını değiştir", description: "Changes part of a piece it wrote.", enabled: true, destructive: false },
-    { name: "artifact_insert", exposed: "artifact_insert", title: "Ekle", description: "Adds text after a line.", enabled: true, destructive: false },
-    { name: "artifact_list", exposed: "artifact_list", title: "Yazdıklarını bul", description: "Finds the pieces it wrote.", enabled: true, destructive: false },
+    { name: "artifact_create", exposed: "artifact_create", title: "Yaz", description: "Writes something substantial for the person.", enabled: true, destructive: false, specterOff: false },
+    { name: "artifact_view", exposed: "artifact_view", title: "Yazdığını oku", description: "Reads one of the pieces it wrote, by line.", enabled: true, destructive: false, specterOff: false },
+    { name: "artifact_str_replace", exposed: "artifact_str_replace", title: "Bir kısmını değiştir", description: "Changes part of a piece it wrote.", enabled: true, destructive: false, specterOff: false },
+    { name: "artifact_insert", exposed: "artifact_insert", title: "Ekle", description: "Adds text after a line.", enabled: true, destructive: false, specterOff: false },
+    { name: "artifact_list", exposed: "artifact_list", title: "Yazdıklarını bul", description: "Finds the pieces it wrote.", enabled: true, destructive: false, specterOff: false },
   ],
   system: [
-    { name: "shell_run", exposed: "shell_run", title: "Komut çalıştır", description: "Runs a command in a shell.", enabled: true, destructive: true },
-    { name: "shell_output", exposed: "shell_output", title: "Arka plan çıktısını oku", description: "Reads background output.", enabled: true, destructive: false },
-    { name: "shell_stop", exposed: "shell_stop", title: "Arka plan komutunu durdur", description: "Stops a background command.", enabled: true, destructive: true },
-    { name: "file_view", exposed: "file_view", title: "Dosya oku", description: "Reads a file.", enabled: true, destructive: false },
-    { name: "file_create", exposed: "file_create", title: "Dosya yaz", description: "Writes a file.", enabled: true, destructive: true },
-    { name: "file_str_replace", exposed: "file_str_replace", title: "Dosyanın bir kısmını değiştir", description: "Changes part of a file.", enabled: true, destructive: true },
-    { name: "file_insert", exposed: "file_insert", title: "Dosyaya ekle", description: "Adds to a file.", enabled: true, destructive: true },
-    { name: "file_move", exposed: "file_move", title: "Dosya taşıma", description: "Moves or renames a file or folder.", enabled: true, destructive: true },
-    { name: "file_delete", exposed: "file_delete", title: "Dosya silme", description: "Deletes a file or folder, undoable by rewinding.", enabled: true, destructive: true },
+    { name: "shell_run", exposed: "shell_run", title: "Komut çalıştır", description: "Runs a command in a shell.", enabled: true, destructive: true, specterOff: false },
+    { name: "shell_output", exposed: "shell_output", title: "Arka plan çıktısını oku", description: "Reads background output.", enabled: true, destructive: false, specterOff: false },
+    { name: "shell_stop", exposed: "shell_stop", title: "Arka plan komutunu durdur", description: "Stops a background command.", enabled: true, destructive: true, specterOff: false },
+    { name: "file_view", exposed: "file_view", title: "Dosya oku", description: "Reads a file.", enabled: true, destructive: false, specterOff: false },
+    { name: "file_create", exposed: "file_create", title: "Dosya yaz", description: "Writes a file.", enabled: true, destructive: true, specterOff: false },
+    { name: "file_str_replace", exposed: "file_str_replace", title: "Dosyanın bir kısmını değiştir", description: "Changes part of a file.", enabled: true, destructive: true, specterOff: false },
+    { name: "file_insert", exposed: "file_insert", title: "Dosyaya ekle", description: "Adds to a file.", enabled: true, destructive: true, specterOff: false },
+    { name: "file_move", exposed: "file_move", title: "Dosya taşıma", description: "Moves or renames a file or folder.", enabled: true, destructive: true, specterOff: false },
+    { name: "file_delete", exposed: "file_delete", title: "Dosya silme", description: "Deletes a file or folder, undoable by rewinding.", enabled: true, destructive: true, specterOff: false },
   ],
-  screen: [{ name: "computer", exposed: "computer", title: "Ekranı kullan", description: "Uses the screen.", enabled: true, destructive: true }],
+  screen: [{ name: "computer", exposed: "computer", title: "Ekranı kullan", description: "Uses the screen.", enabled: true, destructive: true, specterOff: false }],
   tasks: [
-    { name: "task_create", exposed: "task_create", title: "Görev ekle", description: "Adds a task.", enabled: true, destructive: false },
-    { name: "task_update", exposed: "task_update", title: "Görevi güncelle", description: "Updates a task.", enabled: true, destructive: false },
-    { name: "task_list", exposed: "task_list", title: "Görevlere bak", description: "Lists tasks.", enabled: true, destructive: false },
+    { name: "task_create", exposed: "task_create", title: "Görev ekle", description: "Adds a task.", enabled: true, destructive: false, specterOff: false },
+    { name: "task_update", exposed: "task_update", title: "Görevi güncelle", description: "Updates a task.", enabled: true, destructive: false, specterOff: false },
+    { name: "task_list", exposed: "task_list", title: "Görevlere bak", description: "Lists tasks.", enabled: true, destructive: false, specterOff: false },
   ],
   triggers: [
-    { name: "trigger_create", exposed: "trigger_create", title: "Tetikleyici kur", description: "Sets up a trigger.", enabled: true, destructive: false },
-    { name: "trigger_update", exposed: "trigger_update", title: "Tetikleyiciyi değiştir", description: "Changes a trigger.", enabled: true, destructive: false },
-    { name: "trigger_list", exposed: "trigger_list", title: "Tetikleyicilere bak", description: "Lists triggers.", enabled: true, destructive: false },
-    { name: "trigger_history", exposed: "trigger_history", title: "Tetikleyici geçmişi", description: "Shows how a trigger ran and its events.", enabled: true, destructive: false },
-    { name: "trigger_delete", exposed: "trigger_delete", title: "Tetikleyiciyi kaldır", description: "Removes a trigger.", enabled: true, destructive: true },
+    { name: "trigger_create", exposed: "trigger_create", title: "Tetikleyici kur", description: "Sets up a trigger.", enabled: true, destructive: false, specterOff: false },
+    { name: "trigger_update", exposed: "trigger_update", title: "Tetikleyiciyi değiştir", description: "Changes a trigger.", enabled: true, destructive: false, specterOff: false },
+    { name: "trigger_list", exposed: "trigger_list", title: "Tetikleyicilere bak", description: "Lists triggers.", enabled: true, destructive: false, specterOff: false },
+    { name: "trigger_history", exposed: "trigger_history", title: "Tetikleyici geçmişi", description: "Shows how a trigger ran and its events.", enabled: true, destructive: false, specterOff: false },
+    { name: "trigger_delete", exposed: "trigger_delete", title: "Tetikleyiciyi kaldır", description: "Removes a trigger.", enabled: true, destructive: true, specterOff: false },
   ],
   agents: [
-    { name: "agent_run", exposed: "agent_run", title: "Paralel çalış", description: "Runs helpers in parallel.", enabled: true, destructive: false },
-    { name: "agent_wait", exposed: "agent_wait", title: "Yardımcıları bekle", description: "Waits for helpers.", enabled: true, destructive: false },
-    { name: "agent_stop", exposed: "agent_stop", title: "Yardımcıları durdur", description: "Stops helpers.", enabled: true, destructive: false },
-    { name: "agent_message", exposed: "agent_message", title: "Yardımcıya yaz", description: "Messages a helper or picks it up again.", enabled: true, destructive: false },
-    { name: "agent_list", exposed: "agent_list", title: "Yardımcıları listele", description: "Lists helpers.", enabled: true, destructive: false },
-    { name: "agent_status", exposed: "agent_status", title: "Yardımcıların durumu", description: "Shows where helpers stand.", enabled: true, destructive: false },
+    { name: "agent_run", exposed: "agent_run", title: "Paralel çalış", description: "Runs helpers in parallel.", enabled: true, destructive: false, specterOff: false },
+    { name: "agent_wait", exposed: "agent_wait", title: "Yardımcıları bekle", description: "Waits for helpers.", enabled: true, destructive: false, specterOff: false },
+    { name: "agent_stop", exposed: "agent_stop", title: "Yardımcıları durdur", description: "Stops helpers.", enabled: true, destructive: false, specterOff: false },
+    { name: "agent_message", exposed: "agent_message", title: "Yardımcıya yaz", description: "Messages a helper or picks it up again.", enabled: true, destructive: false, specterOff: false },
+    { name: "agent_list", exposed: "agent_list", title: "Yardımcıları listele", description: "Lists helpers.", enabled: true, destructive: false, specterOff: false },
+    { name: "agent_status", exposed: "agent_status", title: "Yardımcıların durumu", description: "Shows where helpers stand.", enabled: true, destructive: false, specterOff: false },
   ],
   conversation: [
-    { name: "ask_user", exposed: "ask_user", title: "Seçenekle sor", description: "Asks with choices.", enabled: true, destructive: false },
-    { name: "stay_silent", exposed: "stay_silent", title: "Sessiz kal", description: "Stays silent.", enabled: true, destructive: false },
-    { name: "proactive_update", exposed: "proactive_update", title: "Önce yazmayı değiştir", description: "Changes writing first.", enabled: true, destructive: false },
-    { name: "reach_out", exposed: "reach_out", title: "Önce mesaj gönder", description: "Sends a message first.", enabled: true, destructive: false },
-    { name: "reach_out_list", exposed: "reach_out_list", title: "Gönderdiği mesajlar", description: "Lists messages it sent on its own.", enabled: true, destructive: false },
+    { name: "ask_user", exposed: "ask_user", title: "Seçenekle sor", description: "Asks with choices.", enabled: true, destructive: false, specterOff: false },
+    { name: "stay_silent", exposed: "stay_silent", title: "Sessiz kal", description: "Stays silent.", enabled: true, destructive: false, specterOff: false },
+    { name: "proactive_update", exposed: "proactive_update", title: "Önce yazmayı değiştir", description: "Changes writing first.", enabled: true, destructive: false, specterOff: false },
+    { name: "reach_out", exposed: "reach_out", title: "Önce mesaj gönder", description: "Sends a message first.", enabled: true, destructive: false, specterOff: false },
+    { name: "reach_out_list", exposed: "reach_out_list", title: "Gönderdiği mesajlar", description: "Lists messages it sent on its own.", enabled: true, destructive: false, specterOff: false },
   ],
   web: [
-    { name: "web_search", exposed: "web_search", title: "İnternette ara", description: "Searches the public internet and returns result titles, links and short snippets.", enabled: true, destructive: false },
-    { name: "web_fetch", exposed: "web_fetch", title: "Sayfayı oku", description: "Opens a public web page or PDF and returns its readable text.", enabled: true, destructive: false },
+    { name: "web_search", exposed: "web_search", title: "İnternette ara", description: "Searches the public internet and returns result titles, links and short snippets.", enabled: true, destructive: false, specterOff: false },
+    { name: "web_fetch", exposed: "web_fetch", title: "Sayfayı oku", description: "Opens a public web page or PDF and returns its readable text.", enabled: true, destructive: false, specterOff: false },
   ],
 };
 
@@ -852,41 +852,43 @@ function serveStatus(): ServeStatus {
 }
 
 let toolServers: ToolServer[] = [
-  { id: "memory", name: "Ajan hafızası", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.memory, signedIn: false },
-  { id: "photos", name: "Fotoğraflar ve görünüş", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.photos, signedIn: false },
-  { id: "people", name: "Kişiler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.people, signedIn: false },
-  { id: "documents", name: "Belgeler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.documents, signedIn: false },
-  { id: "audio", name: "Ses ve video", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.audio, signedIn: false },
-  { id: "perception", name: "Görüntü ve ses algısı", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: perceptionEnabled ? "ready" : "error", error: perceptionEnabled ? null : "Bu araçları kullanmak için sohbet ayarlarının Medya sekmesinden görüntü ve ses algısını kur.", tools: builtinTools.perception, signedIn: false },
-  { id: "dna", name: "DNA", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.dna, signedIn: false },
-  { id: "drawings", name: "Çizimler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.drawings, signedIn: false },
-  { id: "songs", name: "Şarkılar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.songs, signedIn: false },
-  { id: "artifacts", name: "Yapıtlar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.artifacts, signedIn: false },
-  { id: "tasks", name: "Görevler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.tasks, signedIn: false },
-  { id: "triggers", name: "Tetikleyiciler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.triggers, signedIn: false },
-  { id: "conversation", name: "Sohbet", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.conversation, signedIn: false },
-  { id: "agents", name: "Yardımcılar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.agents, signedIn: false },
-  { id: "system", name: "Kabuk ve dosyalar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.system, signedIn: false },
-  { id: "screen", name: "Ekran kontrolü", builtin: true, enabled: false, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.screen, signedIn: false },
-  { id: "web", name: "Web", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.web, signedIn: false },
+  { id: "memory", name: "Ajan hafızası", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.memory, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "photos", name: "Fotoğraflar ve görünüş", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.photos, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "people", name: "Kişiler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.people, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "documents", name: "Belgeler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.documents, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "audio", name: "Ses ve video", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.audio, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "perception", name: "Görüntü ve ses algısı", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: perceptionEnabled ? "ready" : "error", error: perceptionEnabled ? null : "Bu araçları kullanmak için sohbet ayarlarının Medya sekmesinden görüntü ve ses algısını kur.", tools: builtinTools.perception, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "dna", name: "DNA", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.dna, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "drawings", name: "Çizimler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.drawings, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "songs", name: "Şarkılar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.songs, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "artifacts", name: "Yapıtlar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.artifacts, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "tasks", name: "Görevler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.tasks, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "triggers", name: "Tetikleyiciler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.triggers, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "conversation", name: "Sohbet", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.conversation, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "agents", name: "Yardımcılar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.agents, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "system", name: "Kabuk ve dosyalar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.system, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "screen", name: "Ekran kontrolü", builtin: true, enabled: false, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.screen, signedIn: false, inSpecters: false, specterOff: false },
+  { id: "web", name: "Web", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.web, signedIn: false, inSpecters: false, specterOff: false },
   {
     id: "f".repeat(32),
     name: "Dosyalar",
     builtin: false,
     enabled: true,
+    inSpecters: false,
+    specterOff: false,
     transport: { type: "stdio", command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "/Users/elif/Belgeler"] },
     envKeys: [],
     headerKeys: [],
     state: "ready",
     error: null,
     tools: [
-      { name: "read_text_file", exposed: "dosyalar__read_text_file", title: "Read text file", description: "Read the complete contents of a file as text.", enabled: true, destructive: false },
-      { name: "list_directory", exposed: "dosyalar__list_directory", title: "List directory", description: "Get a detailed listing of all files and directories in a specified path.", enabled: true, destructive: false },
-      { name: "write_file", exposed: "dosyalar__write_file", title: "Write file", description: "Create a new file or completely overwrite an existing file with new content.", enabled: true, destructive: true },
+      { name: "read_text_file", exposed: "dosyalar__read_text_file", title: "Read text file", description: "Read the complete contents of a file as text.", enabled: true, destructive: false, specterOff: false },
+      { name: "list_directory", exposed: "dosyalar__list_directory", title: "List directory", description: "Get a detailed listing of all files and directories in a specified path.", enabled: true, destructive: false, specterOff: false },
+      { name: "write_file", exposed: "dosyalar__write_file", title: "Write file", description: "Create a new file or completely overwrite an existing file with new content.", enabled: true, destructive: true, specterOff: false },
     ],
     signedIn: false,
   },
-  { id: "e".repeat(32), name: "Notion", builtin: false, enabled: true, transport: { type: "http", url: "https://mcp.notion.com/mcp" }, envKeys: [], headerKeys: [], state: "auth", error: null, tools: [], signedIn: false },
+  { id: "e".repeat(32), name: "Notion", builtin: false, enabled: true, transport: { type: "http", url: "https://mcp.notion.com/mcp" }, envKeys: [], headerKeys: [], state: "auth", error: null, tools: [], signedIn: false, inSpecters: false, specterOff: false },
 ];
 
 function previewToolTest(input: ToolServerInput): ToolTestResult {
@@ -897,8 +899,8 @@ function previewToolTest(input: ToolServerInput): ToolTestResult {
     needsAuth: false,
     error: null,
     tools: [
-      { name: "search", exposed: "", title: "Search", description: "Search the connected service.", enabled: true, destructive: false },
-      { name: "create_item", exposed: "", title: "Create item", description: "Creates a new item.", enabled: true, destructive: true },
+      { name: "search", exposed: "", title: "Search", description: "Search the connected service.", enabled: true, destructive: false, specterOff: false },
+      { name: "create_item", exposed: "", title: "Create item", description: "Creates a new item.", enabled: true, destructive: true, specterOff: false },
     ],
   };
 }
@@ -1098,6 +1100,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return chatSettings;
     case "chat_settings_set":
       chatSettings = args?.settings as ChatSettings;
+      previewEmit("chat://settings", null);
       return chatSettings;
     case "claude_status": {
       const demo = new URLSearchParams(window.location.search).get("claude");
@@ -1239,8 +1242,13 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "serve_key_forget_speaker":
       serveKeys = serveKeys.map((k) => (k.id === args?.id ? { ...k, speaker: null } : k));
       return serveKeys;
-    case "tools_list":
-      return toolServers;
+    case "tools_list": {
+      const gate = chatSettings.specter ? previewSpecterGate(chatSettings.specter) : null;
+      if (!gate) return toolServers.map((x) => ({ ...x, specterOff: false, tools: x.tools.map((tool) => ({ ...tool, specterOff: false })) }));
+      const serverOpen = (x: ToolServer) => (x.id === "screen" ? false : ["system", "tasks", "triggers", "agents", "audio"].includes(x.id) ? gate.workspace : x.id === "dna" ? gate.legacy : x.builtin ? true : gate.workspace && x.inSpecters);
+      const toolOpen = (server: string, tool: string) => (server === "memory" ? tool !== "speaker_set" : server === "conversation" ? gate.workspace || !["reach_out", "reach_out_list", "proactive_update"].includes(tool) : true);
+      return toolServers.map((x) => ({ ...x, specterOff: !serverOpen(x), tools: x.tools.map((tool) => ({ ...tool, specterOff: !toolOpen(x.id, tool.name) })) }));
+    }
     case "tools_test":
       await new Promise((r) => setTimeout(r, 900));
       return previewToolTest(args?.input as ToolServerInput);
@@ -1254,6 +1262,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         name: input.name,
         builtin: false,
         enabled: true,
+        inSpecters: false,
+        specterOff: false,
         transport: input.transport,
         envKeys: input.env.map((e) => e.key).filter(Boolean),
         headerKeys: input.headers.map((e) => e.key).filter(Boolean),
@@ -1271,6 +1281,9 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "tools_set_enabled":
       toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, enabled: Boolean(args?.enabled), state: args?.enabled ? (t.builtin ? "ready" : t.tools.length ? "ready" : t.state) : "idle" } : t));
       return toolServers;
+    case "tools_set_in_specters":
+      toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, inSpecters: Boolean(args?.on) } : t));
+      return toolServers;
     case "tools_set_tool":
       toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, tools: t.tools.map((tool) => (tool.name === args?.tool ? { ...tool, enabled: Boolean(args?.enabled) } : tool)) } : t));
       return toolServers;
@@ -1281,7 +1294,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       setTimeout(() => {
         toolServers = toolServers.map((t) =>
           t.id === args?.id && t.state === "authorizing"
-            ? { ...t, state: "ready", signedIn: true, tools: [{ name: "search", exposed: "notion__search", title: "Search", description: "Search pages and databases.", enabled: true, destructive: false }, { name: "create_pages", exposed: "notion__create_pages", title: "Create pages", description: "Create new pages.", enabled: true, destructive: true }] }
+            ? { ...t, state: "ready", signedIn: true, tools: [{ name: "search", exposed: "notion__search", title: "Search", description: "Search pages and databases.", enabled: true, destructive: false, specterOff: false }, { name: "create_pages", exposed: "notion__create_pages", title: "Create pages", description: "Create new pages.", enabled: true, destructive: true, specterOff: false }] }
             : t,
         );
       }, 2500);
@@ -1488,14 +1501,17 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         people: 2,
         latest: { id: "e".repeat(32), kind: "summary", sessionId: "c".repeat(32), speaker: "Deniz", source: "auto", title: null, content: "Deniz'le babamın dükkânını konuştuk. Dükkânın kapandığı günü anlattım; o da babasının marangoz atölyesini hatırladı ve bir gün bana atölyeden kalan rendeyi getireceğini söyledi.", mime: null, byteSize: 0, chars: 180, messageCount: 2, startedAt: chatNow - 3_600_000, lastMessageAt: chatNow - 60_000, createdAt: chatNow - 50_000, updatedAt: chatNow - 50_000 },
       };
-    case "chat_messages":
-      return chatMessages[String(args?.sessionId)] ?? [];
+    case "chat_messages": {
+      const tag = new URLSearchParams(window.location.search).get("specter");
+      const list = chatMessages[String(args?.sessionId)] ?? [];
+      return tag ? list.map((m) => (m.role === "assistant" ? { ...m, specter: tag } : m)) : list;
+    }
     case "chat_attach":
       return { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), kind: String(args?.mime ?? "").startsWith("image/") ? "image" : /\.(zip|rar|7z|tar|gz)$/i.test(String(args?.name)) ? "package" : /\.(dmg|exe|bin|psd|sketch|fig)$/i.test(String(args?.name)) ? "file" : "document", name: String(args?.name), chars: /\.(zip|rar|7z|tar|gz|dmg|exe|bin|psd|sketch|fig)$/i.test(String(args?.name)) ? null : Math.round(Number(args?.size ?? 1200) * 0.9), truncated: false, path: "", mime: String(args?.mime), bytes: Number(args?.size ?? 0) };
     case "chat_send": {
       const sid = String(args?.sessionId);
       const list = chatMessages[sid] ?? [];
-      const user: ChatMessage = { id: Math.random().toString(16).slice(2).padEnd(32, "1").slice(0, 32), sessionId: sid, seq: list.length + 1, role: "user", content: { text: String(args?.text ?? ""), attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, createdAt: Date.now(), updatedAt: Date.now() };
+      const user: ChatMessage = { id: Math.random().toString(16).slice(2).padEnd(32, "1").slice(0, 32), sessionId: sid, seq: list.length + 1, role: "user", content: { text: String(args?.text ?? ""), attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: Date.now(), updatedAt: Date.now() };
       const works = /hesapla|komut|calculate|command/i.test(String(args?.text ?? ""));
       const asks = !works && /randevu|saat|appointment|time|davet|invite/i.test(String(args?.text ?? ""));
       if (asks && /davet|invite/i.test(String(args?.text ?? ""))) previewMulti = true;

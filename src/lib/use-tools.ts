@@ -16,6 +16,7 @@ export interface ToolsState {
   activeCount: number;
   setEnabled: (id: string, enabled: boolean) => Promise<void>;
   setTool: (id: string, tool: string, enabled: boolean) => Promise<void>;
+  setInSpecters: (id: string, on: boolean) => Promise<void>;
   save: (input: ToolServerInput) => Promise<ToolServer>;
   test: (input: ToolServerInput) => Promise<ToolTestResult>;
   remove: (id: string) => Promise<void>;
@@ -63,13 +64,16 @@ export function useTools(): ToolsState {
   useEffect(() => {
     void refresh();
     let timer: number | null = null;
-    const unlisten = api.onToolsChanged(() => {
+    const later = () => {
       if (timer !== null) window.clearTimeout(timer);
       timer = window.setTimeout(() => void refresh(), 150);
-    });
+    };
+    const unlisten = api.onToolsChanged(later);
+    const unlistenSettings = api.onChatSettings(later);
     return () => {
       if (timer !== null) window.clearTimeout(timer);
       void unlisten.then((fn) => fn()).catch(() => undefined);
+      void unlistenSettings.then((fn) => fn()).catch(() => undefined);
     };
   }, [refresh]);
 
@@ -108,6 +112,13 @@ export function useTools(): ToolsState {
     [apply],
   );
 
+  const setInSpecters = useCallback(
+    async (id: string, on: boolean) => {
+      setServers((list) => list?.map((s) => (s.id === id ? { ...s, inSpecters: on } : s)) ?? list);
+      await apply(() => api.toolsSetInSpecters(id, on));
+    },
+    [apply],
+  );
   const save = useCallback(
     async (input: ToolServerInput) => {
       const saved = await api.toolsSave(input);
@@ -153,7 +164,7 @@ export function useTools(): ToolsState {
   const activeCount = useMemo(() => (servers ?? []).filter((s) => s.enabled && (s.builtin || s.state === "ready")).reduce((n, s) => n + s.tools.filter((x) => x.enabled).length, 0), [servers]);
 
   return useMemo(
-    () => ({ servers, error, documentsEnabled, activeCount, setEnabled, setTool, save, test: api.toolsTest, remove, reconnect, login, cancelLogin, logout, labelFor }),
-    [servers, error, documentsEnabled, activeCount, setEnabled, setTool, save, remove, reconnect, login, cancelLogin, logout, labelFor],
+    () => ({ servers, error, documentsEnabled, activeCount, setEnabled, setTool, setInSpecters, save, test: api.toolsTest, remove, reconnect, login, cancelLogin, logout, labelFor }),
+    [servers, error, documentsEnabled, activeCount, setEnabled, setTool, setInSpecters, save, remove, reconnect, login, cancelLogin, logout, labelFor],
   );
 }

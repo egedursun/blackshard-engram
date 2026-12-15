@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Blocks, Brain, Clapperboard, Link2, Loader2, Network, RotateCcw, Search, Sparkles } from "lucide-react";
+import { Blocks, Brain, Clapperboard, Ghost, Link2, Loader2, Network, RotateCcw, Search, Sparkles } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, toBackendError, type ChatSettings, type CodexModel } from "@/lib/api";
 import type { ChatConnections } from "@/lib/use-connections";
 import type { ServeState } from "@/lib/use-serve";
+import type { ChatSpecters } from "@/lib/use-chat-specters";
 import type { ToolsState } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -17,18 +18,20 @@ import { GenerationTab } from "./generation-tab";
 import { MediaTab } from "./media-tab";
 import { CLAUDE_MODELS, ModelTab } from "./model-tab";
 import { ServerTab } from "./server-tab";
+import { SpecterTab } from "./specter-tab";
 
 const CONTEXT_MIN = 200_000;
 const CONTEXT_MAX = 1_000_000;
-const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, talkingFace: null, summaryEvery: 5 };
+const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: "" };
 
-export type SettingsTab = "connection" | "model" | "tools" | "generation" | "research" | "media" | "server";
+export type SettingsTab = "connection" | "model" | "specter" | "tools" | "generation" | "research" | "media" | "server";
 
 type TabGroup = "mind" | "abilities" | "sharing";
 
 const TABS: { key: SettingsTab; icon: typeof Link2; group: TabGroup }[] = [
   { key: "connection", icon: Link2, group: "mind" },
   { key: "model", icon: Brain, group: "mind" },
+  { key: "specter", icon: Ghost, group: "mind" },
   { key: "research", icon: Search, group: "mind" },
   { key: "tools", icon: Blocks, group: "abilities" },
   { key: "media", icon: Clapperboard, group: "abilities" },
@@ -48,6 +51,7 @@ export function ChatSettingsDialog({
   connections,
   tools,
   serve,
+  specters,
   initialTab,
 }: {
   open: boolean;
@@ -57,6 +61,7 @@ export function ChatSettingsDialog({
   connections: ChatConnections;
   tools: ToolsState;
   serve: ServeState;
+  specters: ChatSpecters;
   initialTab?: SettingsTab;
 }) {
   const [tab, setTab] = useState<SettingsTab>("connection");
@@ -80,9 +85,10 @@ export function ChatSettingsDialog({
       setError(null);
       setCodexError(null);
       setTab(initialTab ?? (connections.isConnected(current.provider) ? "model" : "connection"));
+      void specters.refresh();
     }
     wasOpen.current = open;
-  }, [open, settings, initialTab, connections]);
+  }, [open, settings, initialTab, connections, specters]);
 
   useEffect(() => {
     if (!open || !codex.connected || codexModels || codexError || codexLoading.current) return;
@@ -194,7 +200,9 @@ export function ChatSettingsDialog({
 
               {tab === "model" && <ModelTab draft={draft} patch={patch} custom={custom} setCustom={setCustom} connections={connections} codexModels={codexModels} codexError={codexError} onConnect={() => setTab("connection")} />}
 
-              {tab === "tools" && <ToolsPanel tools={tools} />}
+              {tab === "specter" && <SpecterTab value={draft.specter} onChange={(specter) => patch({ specter })} specters={specters} />}
+
+              {tab === "tools" && <ToolsPanel tools={tools} specterName={settings?.specter ? specters.nameOf(settings.specter) : null} />}
 
               {tab === "generation" && <GenerationTab />}
 

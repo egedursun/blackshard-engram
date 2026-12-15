@@ -47,6 +47,11 @@ pub async fn tools_set_enabled(state: State<'_, AppState>, id: String, enabled: 
 }
 
 #[tauri::command]
+pub async fn tools_set_in_specters(state: State<'_, AppState>, id: String, on: bool) -> AppResult<Vec<ServerView>> {
+    change_and_list(&state, move |hub, tenant| hub.set_in_specters(tenant, &id, on)).await
+}
+
+#[tauri::command]
 pub async fn tools_set_tool(state: State<'_, AppState>, id: String, tool: String, enabled: bool) -> AppResult<Vec<ServerView>> {
     change_and_list(&state, move |hub, tenant| hub.set_tool(tenant, &id, &tool, enabled)).await
 }
