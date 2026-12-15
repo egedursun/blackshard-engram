@@ -235,7 +235,12 @@ pub async fn chat_settings_get(state: State<'_, AppState>) -> AppResult<ChatSett
 #[tauri::command]
 pub async fn chat_settings_set(app: AppHandle, state: State<'_, AppState>, settings: ChatSettings) -> AppResult<ChatSettings> {
     let tenant = state.active_data()?;
-    let saved = blocking(move || chat::save_settings(&tenant, settings)).await?;
+    let before = chat::load_settings(&tenant).ok().and_then(|s| crate::collective::presence::model_of(&s));
+    let data = Arc::clone(&tenant);
+    let saved = blocking(move || chat::save_settings(&data, settings)).await?;
+    if crate::collective::presence::model_of(&saved) != before {
+        let _ = crate::collective::presence::push(&state, &tenant, true, false).await;
+    }
     let _ = app.emit(crate::serve::STATUS_EVENT, ());
     let _ = app.emit(chat::SETTINGS_EVENT, ());
     Ok(saved)

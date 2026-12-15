@@ -128,14 +128,17 @@ impl Book {
         self.specters.iter().filter(|s| s.kind == Kind::Custom)
     }
 
-    pub fn to_wire(&self) -> SpecterSettings {
+    pub fn to_wire(&self, model: Option<String>) -> SpecterSettings {
         SpecterSettings {
             paused: self.paused,
+            model,
             specters: self
                 .specters
                 .iter()
                 .map(|s| SpecterSetting {
                     id: s.id.clone(),
+                    kind: s.kind.preset_id().unwrap_or("custom").to_string(),
+                    name: s.name.clone(),
                     on: s.on,
                     price_micro: s.price_micro,
                     everyone: s.everyone,

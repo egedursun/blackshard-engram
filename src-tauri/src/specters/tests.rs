@@ -88,7 +88,7 @@ fn turning_everything_off_keeps_the_definitions_and_the_wire_form_carries_every_
     assert!(turn_all_off(&conn).unwrap());
     let book = load(&conn).unwrap();
     assert!(book.specters.iter().all(|s| !s.on) && book.specters.len() == 5 && book.paused, "definitions and pause stay, every Specter is off");
-    let wire = book.to_wire();
+    let wire = book.to_wire(None);
     assert_eq!((wire.paused, wire.specters.len(), wire.specters[4].id.as_str()), (true, 5, custom.id.as_str()));
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);

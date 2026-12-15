@@ -152,6 +152,10 @@ pub struct Commit {
     pub base_generation: u64,
     pub manifest: ChunkRef,
     pub chunks: Vec<ChunkRef>,
+    #[serde(default)]
+    pub index: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cards: Option<Vec<crate::discovery::SpecterCard>>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -422,6 +426,12 @@ pub struct Prices {
     pub server_share_month_micro: i64,
     pub traffic_micro_per_gb: i64,
     pub reservation_micro_per_gb: i64,
+    #[serde(default)]
+    pub index_month_micro_per_gb: i64,
+    #[serde(default)]
+    pub index_reservation_micro_per_gb: i64,
+    #[serde(default)]
+    pub index_disk_ppm: i64,
 }
 
 pub fn is_chunk_id(text: &str) -> bool {
@@ -510,6 +520,10 @@ pub struct SpecterPerson {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct SpecterSetting {
     pub id: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub on: bool,
     pub price_micro: i64,
     pub everyone: bool,
@@ -521,6 +535,8 @@ pub struct SpecterSetting {
 pub struct SpecterSettings {
     pub paused: bool,
     pub specters: Vec<SpecterSetting>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

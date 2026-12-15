@@ -376,7 +376,7 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
         })
         .await?;
     client.signed_raw(&signer, Method::PUT, &paths::chunk(&profile, &manifest_id), sealed_manifest, false).await?;
-    let commit = Commit { base_generation: remote.generation, manifest: ChunkRef { id: manifest_id, size: manifest_size }, chunks: unique.into_iter().map(|(id, size)| ChunkRef { id, size }).collect() };
+    let commit = Commit { base_generation: remote.generation, manifest: ChunkRef { id: manifest_id, size: manifest_size }, chunks: unique.into_iter().map(|(id, size)| ChunkRef { id, size }).collect(), index: false, cards: None };
     report("commit", total, total);
     let committed: Committed = match client.signed(&signer, Method::POST, &paths::commit(&profile), Some(&commit)).await {
         Err(Fail::Api(body)) if body.code == ErrorCode::InsufficientBalance => {

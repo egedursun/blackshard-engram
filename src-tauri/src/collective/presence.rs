@@ -27,7 +27,8 @@ fn card(state: &AppState, data: &UserData) -> AppResult<ProfileCard> {
 pub(super) async fn send_pending(client: &Client, signer: &Signer<'_>, state: &AppState, data: &UserData) -> Result<()> {
     let local = super::load(state, &data.profile_id);
     if local.specters_pending {
-        let wire = crate::specters::load(&*data.conn()?)?.to_wire();
+        let model = crate::chat::load_settings(data).ok().and_then(|s| model_of(&s));
+        let wire = crate::specters::load(&*data.conn()?)?.to_wire(model);
         client.signed::<_, serde_json::Value>(signer, Method::PUT, &paths::specters(&data.profile_id), Some(&wire)).await?;
         let mut now = super::load(state, &data.profile_id);
         now.specters_pending = false;
@@ -42,6 +43,16 @@ pub(super) async fn send_pending(client: &Client, signer: &Signer<'_>, state: &A
         super::save(state, &data.profile_id, &now)?;
     }
     Ok(())
+}
+
+pub fn model_of(settings: &crate::chat::ChatSettings) -> Option<String> {
+    let model = match settings.provider {
+        crate::chat::engine::Provider::Claude => &settings.model,
+        crate::chat::engine::Provider::Codex => &settings.codex_model,
+        crate::chat::engine::Provider::Api => &settings.api_model,
+    };
+    let label = model.trim();
+    (!label.is_empty()).then(|| label.chars().take(collective_protocol::discovery::MAX_MODEL_CHARS).collect())
 }
 
 pub fn mark(state: &AppState, profile: &str, specters: bool, card: bool) -> AppResult<bool> {

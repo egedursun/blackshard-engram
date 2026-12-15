@@ -1,4 +1,5 @@
 pub mod api;
+pub mod discovery;
 mod error;
 mod signing;
 mod version;

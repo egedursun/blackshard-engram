@@ -28,6 +28,7 @@ pub enum ErrorCode {
     WithdrawalNotWaived,
     CreditKeyRotated,
     LineageDeleted,
+    RateLimited,
     #[serde(other)]
     Unknown,
 }
@@ -77,6 +78,7 @@ mod tests {
             (ErrorCode::WithdrawalNotWaived, "withdrawal_not_waived"),
             (ErrorCode::CreditKeyRotated, "credit_key_rotated"),
             (ErrorCode::LineageDeleted, "lineage_deleted"),
+            (ErrorCode::RateLimited, "rate_limited"),
         ];
         for (code, name) in wire {
             let json = format!(r#"{{"code":"{name}"}}"#);
