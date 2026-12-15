@@ -254,6 +254,11 @@ pub enum LedgerKind {
     Refund,
     Reservation,
     Transfer,
+    MessageHold,
+    MessageRefund,
+    Traffic,
+    Earning,
+    Commission,
     #[serde(other)]
     Unknown,
 }

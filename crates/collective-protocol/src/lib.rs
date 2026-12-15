@@ -1,4 +1,5 @@
 pub mod api;
+pub mod conversations;
 pub mod discovery;
 pub mod expr;
 mod error;

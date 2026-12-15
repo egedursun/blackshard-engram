@@ -29,6 +29,10 @@ pub enum ErrorCode {
     CreditKeyRotated,
     LineageDeleted,
     RateLimited,
+    Unreachable,
+    PriceChanged,
+    QueueFull,
+    AlreadyStarted,
     #[serde(other)]
     Unknown,
 }

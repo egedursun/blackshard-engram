@@ -1,0 +1,249 @@
+use serde::{Deserialize, Serialize};
+
+use crate::api::MICRO_PER_CREDIT;
+
+pub const MAX_MESSAGE_BYTES: u64 = 250 * 1024 * 1024;
+pub const PART_BYTES: u64 = 8 * 1024 * 1024;
+pub const REPLY_TRAFFIC_HOLD_MICRO: i64 = MICRO_PER_CREDIT;
+pub const OWNER_SHARE_PERCENT: i64 = 80;
+pub const EARNING_HOLD_DAYS: i64 = 30;
+pub const MAX_SPECTERS: usize = 20;
+pub const DEFAULT_PER_ENGRAM: u32 = 10;
+pub const DEFAULT_TOTAL: u32 = 100;
+pub const DEFAULT_TTL_HOURS: u32 = 24;
+pub const MAX_TTL_HOURS: u32 = 24 * 30;
+pub const MAX_QUEUE: u32 = 1000;
+
+pub mod paths {
+    pub const MESSAGES: &str = "/v1/messages";
+    pub const INBOX: &str = "/v1/inbox";
+    pub const OUTBOX: &str = "/v1/outbox";
+
+    pub fn message(id: &str) -> String {
+        format!("{MESSAGES}/{id}")
+    }
+
+    pub fn part(id: &str, n: u32) -> String {
+        format!("{MESSAGES}/{id}/parts/{n}")
+    }
+
+    pub fn sealed(id: &str) -> String {
+        format!("{MESSAGES}/{id}/sealed")
+    }
+
+    pub fn claim(id: &str) -> String {
+        format!("{MESSAGES}/{id}/claim")
+    }
+
+    pub fn requeue(id: &str) -> String {
+        format!("{MESSAGES}/{id}/requeue")
+    }
+
+    pub fn replies(id: &str) -> String {
+        format!("{MESSAGES}/{id}/replies")
+    }
+
+    pub fn reply_part(id: &str, reply: &str, n: u32) -> String {
+        format!("{MESSAGES}/{id}/replies/{reply}/parts/{n}")
+    }
+
+    pub fn reply_sealed(id: &str, reply: &str) -> String {
+        format!("{MESSAGES}/{id}/replies/{reply}/sealed")
+    }
+
+    pub fn finish(id: &str) -> String {
+        format!("{MESSAGES}/{id}/finish")
+    }
+
+    pub fn conversation(id: &str) -> String {
+        format!("/v1/conversations/{id}")
+    }
+
+    pub fn ack(event: i64) -> String {
+        format!("{OUTBOX}/{event}/ack")
+    }
+
+    pub fn inbox_limits(copy: &str) -> String {
+        format!("/v1/copies/{copy}/inbox-limits")
+    }
+
+    pub fn blocks(copy: &str) -> String {
+        format!("/v1/copies/{copy}/blocks")
+    }
+}
+
+pub fn is_hex_id(text: &str) -> bool {
+    text.len() == 32 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+pub fn parts_of(bytes: u64) -> u32 {
+    bytes.div_ceil(PART_BYTES).max(1) as u32
+}
+
+pub fn traffic_micro(bytes: u64, micro_per_gb: i64) -> i64 {
+    let gb = 1_000_000_000i128;
+    ((bytes as i128 * micro_per_gb as i128 + gb - 1) / gb) as i64
+}
+
+pub fn owner_share(price_micro: i64) -> i64 {
+    price_micro * OWNER_SHARE_PERCENT / 100
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Send {
+    pub id: String,
+    pub conversation: String,
+    pub to: String,
+    pub specters: Vec<String>,
+    pub price_micro: i64,
+    pub bytes: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Sent {
+    pub id: String,
+    pub held_micro: i64,
+    pub parts: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    Uploading,
+    Queued,
+    Processing,
+    Answered,
+    Dropped,
+    Cancelled,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DropReason {
+    Expired,
+    QueueFull,
+    Unreachable,
+    PriceChanged,
+    Cancelled,
+    Silent,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Incoming {
+    pub id: String,
+    pub conversation: String,
+    pub from: String,
+    pub from_key: String,
+    pub name: String,
+    pub photo: Option<String>,
+    pub specters: Vec<String>,
+    pub price_micro: i64,
+    pub bytes: u64,
+    pub parts: u32,
+    pub queued_at: i64,
+    pub started: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Inbox {
+    pub messages: Vec<Incoming>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ReplyStart {
+    pub id: String,
+    pub bytes: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ReplyStarted {
+    pub parts: u32,
+    pub held_micro: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Finish {
+    pub sent: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Happened {
+    Reply { reply: String, bytes: u64, parts: u32, from_key: String },
+    Finished { charged_micro: i64, refunded_micro: i64 },
+    Dropped { reason: DropReason, refunded_micro: i64, price_micro: Option<i64> },
+    Started,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Event {
+    pub id: i64,
+    pub message: String,
+    pub conversation: String,
+    pub with: String,
+    pub at: i64,
+    #[serde(flatten)]
+    pub happened: Happened,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Outbox {
+    pub events: Vec<Event>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InboxLimits {
+    pub per_engram: u32,
+    pub total: u32,
+    pub ttl_hours: u32,
+}
+
+impl Default for InboxLimits {
+    fn default() -> Self {
+        Self { per_engram: DEFAULT_PER_ENGRAM, total: DEFAULT_TOTAL, ttl_hours: DEFAULT_TTL_HOURS }
+    }
+}
+
+impl InboxLimits {
+    pub fn is_sound(&self) -> bool {
+        (1..=MAX_QUEUE).contains(&self.per_engram) && (1..=MAX_QUEUE).contains(&self.total) && self.per_engram <= self.total && (1..=MAX_TTL_HOURS).contains(&self.ttl_hours)
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+pub struct Blocks {
+    pub ids: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct Waiting {
+    pub inbox: u32,
+    pub outbox: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn traffic_rounds_up_and_a_full_message_costs_one_credit() {
+        assert_eq!(traffic_micro(0, 4_000_000), 0);
+        assert_eq!(traffic_micro(1, 4_000_000), 1);
+        assert_eq!(traffic_micro(250_000_000, 4_000_000), MICRO_PER_CREDIT);
+        assert_eq!(parts_of(0), 1);
+        assert_eq!(parts_of(PART_BYTES + 1), 2);
+        assert_eq!(owner_share(1_000_000), 800_000);
+    }
+
+    #[test]
+    fn events_read_flat_with_their_kind() {
+        let event = Event { id: 3, message: "m".into(), conversation: "c".into(), with: "w".into(), at: 1, happened: Happened::Dropped { reason: DropReason::Expired, refunded_micro: 5, price_micro: None } };
+        let text = serde_json::to_string(&event).unwrap();
+        assert!(text.contains("\"kind\":\"dropped\"") && text.contains("\"reason\":\"expired\""));
+        assert_eq!(serde_json::from_str::<Event>(&text).unwrap(), event);
+        assert!(InboxLimits::default().is_sound());
+        assert!(!InboxLimits { per_engram: 20, total: 10, ttl_hours: 24 }.is_sound());
+    }
+}
