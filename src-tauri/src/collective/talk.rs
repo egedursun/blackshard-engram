@@ -163,6 +163,10 @@ pub async fn cancel_conversation(me: &Me, conversation: &str) -> Result<(), Fail
     Client::new()?.signed_raw(&me.signer(), Method::DELETE, &paths::conversation(conversation), Vec::new(), false).await.map(|_| ())
 }
 
+pub async fn drop_incoming(me: &Me, sender: &str, conversation: &str) -> Result<(), Fail> {
+    Client::new()?.signed_raw(&me.signer(), Method::DELETE, &paths::inbox_conversation(sender, conversation), Vec::new(), false).await.map(|_| ())
+}
+
 pub async fn set_limits(me: &Me, limits: &InboxLimits) -> Result<(), Fail> {
     let _: () = Client::new()?.signed(&me.signer(), Method::PUT, &paths::inbox_limits(&me.id), Some(limits)).await?;
     Ok(())

@@ -201,6 +201,18 @@ pub async fn cancel(state: &AppState, data: &UserData, id: &str) -> AppResult<()
 }
 
 pub async fn forget_session(state: &AppState, data: &UserData, session: &str) -> AppResult<()> {
+    let incoming: Vec<(String, String)> = {
+        let conn = data.conn()?;
+        let mut stmt = conn.prepare("SELECT peer, conversation FROM collective_threads WHERE session_id = ?1 AND kind = 'in'")?;
+        let rows = stmt.query_map([session], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    if !incoming.is_empty() {
+        let me = Me::of(state, data)?;
+        for (peer, conversation) in incoming {
+            talk::drop_incoming(&me, &peer, &conversation).await.map_err(talk::failure)?;
+        }
+    }
     let conversations: Vec<(String, String)> = {
         let conn = data.conn()?;
         let mut stmt = conn.prepare("SELECT DISTINCT peer, conversation FROM collective_threads WHERE session_id = ?1 AND direction = 'out'")?;
