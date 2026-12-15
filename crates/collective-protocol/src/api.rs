@@ -556,4 +556,6 @@ pub struct PublicProfile {
     pub id: String,
     pub name: String,
     pub photo: Option<String>,
+    #[serde(default)]
+    pub public_key: String,
 }
