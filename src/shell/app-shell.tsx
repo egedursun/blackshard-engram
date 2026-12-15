@@ -499,7 +499,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           title={locked ? t.shell.lockedWhileRecording : hint ? `${label} · ${hint}` : label}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "group relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl py-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:py-1.5 [@media(max-height:720px)]:!py-1",
+            "group relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl py-[7px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:py-1.5 [@media(max-height:720px)]:!py-1",
             progress !== undefined && "gap-2 pt-2.5 pb-1.5 [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:pt-1.5 [@media(max-height:820px)]:pb-1 [@media(max-height:720px)]:!pt-1 [@media(max-height:720px)]:!pb-0.5",
             active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
           )}
@@ -550,7 +550,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </Beacon>
         </div>
 
-        <ul className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-hidden px-2 [@media(max-height:820px)]:gap-1">
+        <ul className="flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden px-2">
           {AGENT_NAV.map((item) => renderNav(item))}
           <EngramGroup onOpen={() => go("overview")} disabled={busy && page !== "overview"} activeKey={page}>
             {(progress) => ENGRAM_NAV.map((item) => renderNav(item, item.key === "dna" ? (dna.best ? 1 : 0) : progress[item.key as EngramPage]))}

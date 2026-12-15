@@ -118,7 +118,7 @@ export function EngramGroup({ onOpen, disabled, activeKey, children }: { onOpen:
   const step = (sign: number) => listRef.current?.scrollBy({ top: sign * Math.max(64, (listRef.current?.clientHeight ?? 0) * 0.6), behavior: "smooth" });
 
   return (
-    <li className="my-1 flex min-h-0 w-full flex-col [@media(max-height:820px)]:my-0">
+    <li className="mt-2.5 mb-1 flex min-h-0 w-full flex-col [@media(max-height:820px)]:mt-1.5 [@media(max-height:820px)]:mb-0">
       <div className="flex min-h-0 flex-col rounded-2xl bg-brand-violet/[0.06] pb-1.5 ring-1 ring-inset ring-brand-violet/20">
         <button
           type="button"
