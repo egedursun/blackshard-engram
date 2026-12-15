@@ -2021,9 +2021,35 @@ pub fn delete_setting(conn: &Connection, key: &str) -> AppResult<()> {
 
 
 #[cfg(test)]
+pub(crate) fn fingerprints(migrations: &[(i64, &str)]) -> Vec<(i64, u64)> {
+    migrations
+        .iter()
+        .map(|(version, sql)| {
+            let hash = sql.split_whitespace().collect::<Vec<_>>().join(" ").bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
+            (*version, hash)
+        })
+        .collect()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::memory;
+
+    #[test]
+    fn a_migration_that_already_ran_is_never_edited() {
+        const APPLIED: &[(i64, u64)] = &[
+            (1, 0x283dd7e7cf427479), (2, 0xdc1dfe282c40b4e8), (3, 0xa5ce3219ebc7fcd7), (4, 0x96ea1b67f3bd58fc), (5, 0xa3493dd8664caa7a), (6, 0x1924c68d94f97a2c), (7, 0xd8436aa3116132c7), (8, 0x10fdbed1ec23655e),
+            (9, 0xf2e4e8a812f46c2f), (10, 0x8833c1ec37280c10), (11, 0xf215be10e0570144), (12, 0xfc2c143d2f34f19a), (13, 0xe2bba1bd0bc5d8a6), (14, 0xc14074ad546226a7), (15, 0xd8a2dc2048678c8a), (16, 0x54b3e5347c0be212),
+            (17, 0x106b7b66447d402c), (18, 0x3eada20610933230), (19, 0x02c31f09905ec78a), (20, 0x64d5efb832056233), (21, 0x01c100653addf58f), (22, 0x9a7545101818446d), (23, 0x9b2c58ac995f12b0), (24, 0xa0eba94d6bb96a71),
+            (25, 0xbf6916b1a94f083f), (26, 0xeacc7a0cabf1764a), (27, 0x8831ac0708f2499e), (28, 0xa0e85f0bf0da6637), (29, 0xac604fa044be29a0), (30, 0x5a04fd846a001934), (31, 0x4cc4e5b743f4a65b), (32, 0xb49b299370438319),
+            (33, 0xfe90a23567ab1b39), (34, 0x48321dc0447656f5), (35, 0x7e5a63deb499965e), (36, 0x698589634a3c3bd4), (37, 0xb9a3653a26e6b030), (38, 0x6089ba7303e327a2), (39, 0x53a1e2e8a7fbc206), (40, 0x2e91bf772209a43c),
+            (41, 0xdaaf7f90dcea9550), (42, 0xfbdedd67a64210eb), (43, 0x61e3feb674525f9d), (44, 0x596bc9b93c452b58),
+        ];
+        let now = fingerprints(MIGRATIONS);
+        assert!(now.len() >= APPLIED.len() && now.windows(2).all(|w| w[1].0 == w[0].0 + 1), "versions only grow, one at a time");
+        assert_eq!(&now[..APPLIED.len()], APPLIED, "a profile that already ran this version never sees the edit; add a new migration and record it here");
+    }
 
     fn temp_db() -> (Connection, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("bs-db-{}", uuid::Uuid::new_v4().simple()));

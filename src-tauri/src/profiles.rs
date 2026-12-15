@@ -394,3 +394,14 @@ pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
     conn.execute("DELETE FROM profiles WHERE id = ?1", params![id])?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_profile_migration_that_already_ran_is_never_edited() {
+        const APPLIED: &[(i64, u64)] = &[(1, 0xdc44e598bdebbb9a), (2, 0x917dfdf79770f490), (3, 0xa386d7913ae34d1e), (4, 0xb0399422c1e433ef), (5, 0xf83d26dfbd25e1e7), (6, 0xf950744dabc8fc5b), (7, 0xadd945c1ac892531), (8, 0x2df1e33f1740c690)];
+        let now = crate::db::fingerprints(super::MIGRATIONS);
+        assert!(now.len() >= APPLIED.len() && now.windows(2).all(|w| w[1].0 == w[0].0 + 1), "versions only grow, one at a time");
+        assert_eq!(&now[..APPLIED.len()], APPLIED, "a profile that already ran this version never sees the edit; add a new migration and record it here");
+    }
+}
