@@ -257,7 +257,7 @@ pub fn specter_card(conn: &Connection, specter: &crate::specters::Specter) -> Ap
     Ok(db::get_setting(conn, &specter_card_key(&specter.id))?.filter(|t| !t.trim().is_empty()))
 }
 
-pub fn card_rows(conn: &Connection, specter: &crate::specters::Specter) -> AppResult<Option<(Lang, Vec<(u16, String)>)>> {
+pub fn card_rows(conn: &Connection, specter: &crate::specters::Specter) -> AppResult<Option<(Lang, card::Rows)>> {
     let Some(meta) = meta(conn)? else { return Ok(None) };
     let lang = crate::i18n::parse_or_default(&meta.lang);
     let parts: BTreeMap<String, Values> = if specter.is_legacy() {

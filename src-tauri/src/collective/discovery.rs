@@ -138,14 +138,29 @@ pub fn card_docs(specter: &str, lang: &str, rows: &[(u16, String)]) -> Vec<Doc> 
         .collect()
 }
 
-async fn scan_into(client: &crate::search::indexer::Client, index: &str, query: Value, sort: Value, excludes: &[&str], source_kind: Source, seers: &[Seer], docs: &mut Vec<Doc>) -> AppResult<()> {
-    tags::scan(client, index, query, json!({ "excludes": excludes }), sort, |hit| {
+struct Scan<'a> {
+    index: String,
+    query: Value,
+    sort: Value,
+    excludes: &'a [&'a str],
+    source: Source,
+}
+
+async fn scan_into(client: &crate::search::indexer::Client, scan: Scan<'_>, seers: &[Seer], docs: &mut Vec<Doc>) -> AppResult<()> {
+    tags::scan(client, &scan.index, scan.query, json!({ "excludes": scan.excludes }), scan.sort, |hit| {
         let lang = lang_of(&hit.index);
-        if let Some(doc) = record_doc(source_kind, &lang, &hit.source, seers) {
+        if let Some(doc) = record_doc(scan.source, &lang, &hit.source, seers) {
             docs.push(doc);
         }
     })
     .await
+}
+
+struct OpenCard {
+    id: String,
+    text: String,
+    lang: String,
+    rows: crate::engrave::card::Rows,
 }
 
 pub async fn build(state: &AppState, data: &UserData) -> AppResult<Option<Built>> {
@@ -153,29 +168,34 @@ pub async fn build(state: &AppState, data: &UserData) -> AppResult<Option<Built>
     let (book, cards) = {
         let conn = data.conn()?;
         let book = crate::specters::load(&conn)?;
-        let mut cards: Vec<(String, String, String, Vec<(u16, String)>)> = Vec::new();
+        let mut cards: Vec<OpenCard> = Vec::new();
         for specter in book.specters.iter().filter(|s| s.on) {
             let (Some(text), Some((lang, rows))) = (crate::engrave::store::specter_card(&conn, specter)?, crate::engrave::store::card_rows(&conn, specter)?) else { continue };
-            cards.push((specter.id.clone(), text, lang.code().to_string(), rows));
+            cards.push(OpenCard { id: specter.id.clone(), text, lang: lang.code().to_string(), rows });
         }
         (book, cards)
     };
-    let open: Vec<&crate::specters::Specter> = book.specters.iter().filter(|s| cards.iter().any(|(id, ..)| *id == s.id)).collect();
+    let open: Vec<&crate::specters::Specter> = book.specters.iter().filter(|s| cards.iter().any(|c| c.id == s.id)).collect();
     let seers = seers_of(&open);
     let mut docs = Vec::new();
-    for (id, _, lang, rows) in &cards {
-        docs.extend(card_docs(id, lang, rows));
+    for card in &cards {
+        docs.extend(card_docs(&card.id, &card.lang, &card.rows));
     }
     if !seers.is_empty() {
         let Some(client) = state.search.client() else { return Ok(None) };
         let by_record = json!([{ "record_key": "asc" }, { "chunk_index": "asc" }]);
-        scan_into(&client, &crate::search::schema::text_alias(profile), json!({ "match_all": {} }), by_record.clone(), &[tags::VECTOR], Source::Text, &seers, &mut docs).await?;
-        scan_into(&client, &crate::search::photos::alias(profile), json!({ "match_all": {} }), json!([{ "photo_id": "asc" }]), &[tags::VECTOR, "embedding"], Source::Photo, &seers, &mut docs).await?;
-        scan_into(&client, &crate::search::people_index::alias(profile), json!({ "term": { "kind": "anecdote" } }), by_record, &[tags::VECTOR], Source::Anecdote, &seers, &mut docs).await?;
+        let scans = [
+            Scan { index: crate::search::schema::text_alias(profile), query: json!({ "match_all": {} }), sort: by_record.clone(), excludes: &[tags::VECTOR], source: Source::Text },
+            Scan { index: crate::search::photos::alias(profile), query: json!({ "match_all": {} }), sort: json!([{ "photo_id": "asc" }]), excludes: &[tags::VECTOR, "embedding"], source: Source::Photo },
+            Scan { index: crate::search::people_index::alias(profile), query: json!({ "term": { "kind": "anecdote" } }), sort: by_record, excludes: &[tags::VECTOR], source: Source::Anecdote },
+        ];
+        for scan in scans {
+            scan_into(&client, scan, &seers, &mut docs).await?;
+        }
     }
     let mut seen = HashSet::new();
     docs.retain(|d| seen.insert(d.id.clone()));
-    Ok(Some(Built { docs, cards: cards.into_iter().map(|(id, text, ..)| SpecterCard { id, text }).collect() }))
+    Ok(Some(Built { docs, cards: cards.into_iter().map(|c| SpecterCard { id: c.id, text: c.text }).collect() }))
 }
 
 #[cfg(test)]

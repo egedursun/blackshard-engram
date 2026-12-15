@@ -225,7 +225,9 @@ pub fn render(sections: &[Section], parts: &BTreeMap<String, Values>, lang: Lang
     out.trim_end().to_string()
 }
 
-pub fn rows(sections: &[Section], parts: &BTreeMap<String, Values>) -> Vec<(u16, String)> {
+pub type Rows = Vec<(u16, String)>;
+
+pub fn rows(sections: &[Section], parts: &BTreeMap<String, Values>) -> Rows {
     let mut out = Vec::new();
     for section in sections {
         let Some(values) = parts.get(&section.key) else { continue };
