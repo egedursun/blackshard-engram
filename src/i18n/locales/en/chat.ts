@@ -513,6 +513,7 @@ export const chat: Messages["chat"] = {
     toolsApplied: "Tool changes take effect right away.",
     connectionsApplied: "Connection changes take effect right away.",
     defaults: "Restore defaults",
+    saved: "Saved",
   },
   artifacts: {
     library: "Artifacts",

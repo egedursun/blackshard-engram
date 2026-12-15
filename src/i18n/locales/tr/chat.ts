@@ -511,6 +511,7 @@ export const chat = {
     toolsApplied: "Araç değişiklikleri hemen uygulanır.",
     connectionsApplied: "Bağlantı değişiklikleri hemen uygulanır.",
     defaults: "Varsayılanlar",
+    saved: "Kaydedildi",
   },
   artifacts: {
     library: "Yapıtlar",

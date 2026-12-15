@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Blocks, Brain, Clapperboard, Ghost, Link2, Loader2, Network, RotateCcw, Search, Sparkles } from "lucide-react";
+import { Blocks, Brain, Check, Clapperboard, Ghost, Link2, Loader2, Network, RotateCcw, Search, Sparkles } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, toBackendError, type ChatSettings, type CodexModel } from "@/lib/api";
@@ -73,6 +73,12 @@ export function ChatSettingsDialog({
   const [codexError, setCodexError] = useState<string | null>(null);
   const codexLoading = useRef(false);
   const wasOpen = useRef(false);
+  const [justSaved, setJustSaved] = useState(false);
+  useEffect(() => {
+    if (!justSaved) return;
+    const timer = window.setTimeout(() => setJustSaved(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [justSaved]);
   const navRef = useRef<HTMLElement>(null);
   const { claude, codex, apis } = connections;
   const L = t.chat.settings;
@@ -84,6 +90,7 @@ export function ChatSettingsDialog({
       setCustom(!CLAUDE_MODELS.some((m) => m.id === current.model));
       setError(null);
       setCodexError(null);
+      setJustSaved(false);
       setTab(initialTab ?? (connections.isConnected(current.provider) ? "model" : "connection"));
       void specters.refresh();
     }
@@ -109,7 +116,10 @@ export function ChatSettingsDialog({
     }
   }, [open, tab, draft.provider, apiConnected, apiModels, modelsLoading, modelsError, loadModels]);
 
-  const patch = (p: Partial<ChatSettings>) => setDraft((d) => ({ ...d, ...p }));
+  const patch = (p: Partial<ChatSettings>) => {
+    setJustSaved(false);
+    setDraft((d) => ({ ...d, ...p }));
+  };
   const dirty = !same(draft, settings ?? DEFAULT_SETTINGS);
   const providerReady = connections.isConnected(draft.provider);
   const invalid = draft.provider === "claude" && custom && !draft.model.trim();
@@ -123,7 +133,8 @@ export function ChatSettingsDialog({
     try {
       const saved = await api.saveChatSettings({ ...draft, model: draft.model.trim(), codexModel: draft.codexModel.trim(), apiModel: draft.apiModel.trim() });
       onSaved(saved);
-      onOpenChange(false);
+      setDraft(saved);
+      setJustSaved(true);
     } catch (err) {
       setError(toBackendError(err).message);
     } finally {
@@ -255,9 +266,9 @@ export function ChatSettingsDialog({
                 <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
                   {dirty ? t.common.cancel : t.common.close}
                 </Button>
-                {(dirty || !appliesLive) && (
-                  <Button onClick={() => void save()} disabled={saving || !dirty || invalid}>
-                    {saving && <Loader2 className="animate-spin" />} {t.common.save}
+                {(dirty || justSaved || !appliesLive) && (
+                  <Button onClick={() => void save()} disabled={saving || !dirty || invalid} className={cn(justSaved && !dirty && "disabled:opacity-100")}>
+                    {saving ? <Loader2 className="animate-spin" /> : justSaved && !dirty ? <Check className="text-success" /> : null} {justSaved && !dirty ? L.saved : t.common.save}
                   </Button>
                 )}
               </div>
