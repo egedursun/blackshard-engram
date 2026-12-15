@@ -169,8 +169,8 @@ export const collective = {
     ledger: "Kayıt defteri",
     ledgerEmpty: "Henüz hareket yok.",
     range: (first: string, last: string, total: string) => `${total} hareketten ${first}–${last}`,
-    kinds: { purchase: "Kredi yükleme", storage: "Depolama", server_share: "Sunucu payı", download: "İndirme", refund: "İade", reservation: "Depolama rezervasyonu", transfer: "Anahtar yenileme aktarımı", unknown: "Diğer" },
-    reservationHeld: "Depolama rezervasyonu ayrıldı",
+    kinds: { purchase: "Kredi yükleme", storage: "Depolama", server_share: "Sunucu payı", download: "İndirme", refund: "İade", reservation: "Rezervasyon", transfer: "Anahtar yenileme aktarımı", message: "Specter cevabı", traffic: "Konuşma trafiği", earning: "Kazanç", commission: "Collective komisyonu", unknown: "Diğer" },
+    reservationHeld: "Rezervasyon ayrıldı",
     reservationReleased: "Rezervasyon bakiyeye döndü",
   },
   states: {

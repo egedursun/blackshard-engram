@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, CircleDot, CloudDownload, Coins, Eye, EyeOff, HardDrive, LifeBuoy, Loader2, Lock, Plus, ReceiptText, RotateCw, Server, Undo2, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowUpDown, CircleDot, CloudDownload, Coins, Eye, EyeOff, HandCoins, HardDrive, LifeBuoy, Loader2, Lock, MessagesSquare, Percent, Plus, ReceiptText, RotateCw, Server, Undo2, Users, type LucideIcon } from "lucide-react";
 
 import { api, type CollectiveBalance, type CollectiveLedgerItem, type CollectiveLedgerKind } from "@/lib/api";
 import { locale, t } from "@/i18n";
@@ -24,6 +24,10 @@ const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string 
   refund: { icon: Undo2, tone: "bg-success/12 text-success ring-success/25" },
   reservation: { icon: Lock, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
   transfer: { icon: ArrowLeftRight, tone: "bg-brand-violet/14 text-brand-lavender ring-brand-violet/25" },
+  message: { icon: MessagesSquare, tone: "bg-brand-violet/14 text-brand-lavender ring-brand-violet/25" },
+  traffic: { icon: ArrowUpDown, tone: "bg-brand-cyan/12 text-brand-cyan ring-brand-cyan/25" },
+  earning: { icon: HandCoins, tone: "bg-success/12 text-success ring-success/25" },
+  commission: { icon: Percent, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
   unknown: { icon: CircleDot, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
 };
 

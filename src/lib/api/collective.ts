@@ -30,7 +30,7 @@ export interface CollectiveBalance {
   indexBytes: number;
 }
 
-export type CollectiveLedgerKind = "purchase" | "storage" | "server_share" | "download" | "refund" | "reservation" | "transfer" | "unknown";
+export type CollectiveLedgerKind = "purchase" | "storage" | "server_share" | "download" | "refund" | "reservation" | "transfer" | "message" | "traffic" | "earning" | "commission" | "unknown";
 
 export interface CollectiveLedgerItem {
   at: number;

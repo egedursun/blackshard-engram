@@ -170,8 +170,8 @@ export const collective: Messages["collective"] = {
     ledger: "Ledger",
     ledgerEmpty: "No activity yet.",
     range: (first: string, last: string, total: string) => `${first}–${last} of ${total}`,
-    kinds: { purchase: "Top-up", storage: "Storage", server_share: "Server share", download: "Download", refund: "Refund", reservation: "Storage reservation", transfer: "Key renewal transfer", unknown: "Other" },
-    reservationHeld: "Storage reservation held",
+    kinds: { purchase: "Top-up", storage: "Storage", server_share: "Server share", download: "Download", refund: "Refund", reservation: "Reservation", transfer: "Key renewal transfer", message: "Specter reply", traffic: "Conversation traffic", earning: "Earning", commission: "Collective commission", unknown: "Other" },
+    reservationHeld: "Reservation held",
     reservationReleased: "Reservation returned to balance",
   },
   states: {
