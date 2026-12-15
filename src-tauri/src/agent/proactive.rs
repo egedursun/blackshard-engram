@@ -15,8 +15,6 @@ pub const SETTING: &str = "proactive";
 pub const CHANGED_EVENT: &str = "proactive://changed";
 pub const MAX_EVERY: u32 = 999;
 const LANE: &str = crate::agent::conversation::REACH_LANE;
-const PEOPLE: usize = 3;
-const PEOPLE_DAYS: i64 = 7;
 
 fn running() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
     static RUNNING: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
@@ -205,6 +203,9 @@ pub fn save(data: &UserData, settings: Settings, now: i64) -> AppResult<Stored> 
     }
     let mut stored = load(data)?;
     let changed = stored.settings != settings;
+    if settings.enabled && !stored.settings.enabled {
+        stored.last_at = Some(now);
+    }
     stored.settings = settings;
     if !stored.settings.enabled {
         stored.next_at = None;
@@ -330,25 +331,28 @@ pub fn sent(conn: &rusqlite::Connection, viewer: &super::Viewer, from: Option<i6
     Ok(out)
 }
 
-fn people(conn: &rusqlite::Connection, now: i64) -> AppResult<Vec<String>> {
-    let since = now - PEOPLE_DAYS * 86_400_000;
+fn day_of(ms: i64) -> String {
+    Local.timestamp_millis_opt(ms).single().map(|d| d.format("%Y-%m-%d").to_string()).unwrap_or_default()
+}
+
+fn people(conn: &rusqlite::Connection, since: i64, now: i64) -> AppResult<Vec<String>> {
     let mut stmt = conn.prepare(
         "SELECT name FROM (
             SELECT s.speaker AS name, MAX(m.created_at) AS at FROM chat_sessions s JOIN chat_messages m ON m.session_id = s.id
-            WHERE s.speaker IS NOT NULL AND m.role = 'user' AND m.created_at >= ?1 AND (CASE WHEN json_valid(m.content) THEN json_extract(m.content, '$.origin') END) IS NULL
+            WHERE s.speaker IS NOT NULL AND m.role = 'user' AND m.created_at > ?1 AND m.created_at <= ?2 AND (CASE WHEN json_valid(m.content) THEN json_extract(m.content, '$.origin') END) IS NULL
+              AND NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id)
             GROUP BY s.id
             UNION ALL
-            SELECT speaker AS name, updated_at AS at FROM agent_tasks WHERE speaker IS NOT NULL AND status IN ('open', 'in_progress')
-        ) ORDER BY at DESC",
+            SELECT speaker AS name, updated_at AS at FROM agent_tasks
+            WHERE speaker IS NOT NULL AND status IN ('open', 'in_progress')
+              AND ((updated_at > ?1 AND updated_at <= ?2) OR (due IS NOT NULL AND substr(due, 1, 10) > ?3 AND substr(due, 1, 10) <= ?4))
+        ) WHERE name NOT IN (SELECT peer FROM collective_threads WHERE kind = 'in') ORDER BY at DESC",
     )?;
-    let names: Vec<String> = stmt.query_map(rusqlite::params![since], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let names: Vec<String> = stmt.query_map(rusqlite::params![since, now, day_of(since), day_of(now)], |r| r.get(0))?.collect::<Result<_, _>>()?;
     let mut out: Vec<String> = Vec::new();
     for name in names {
         if !out.iter().any(|n| super::speaker_key(n) == super::speaker_key(&name)) {
             out.push(name);
-        }
-        if out.len() >= PEOPLE {
-            break;
         }
     }
     Ok(out)
@@ -394,7 +398,8 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
     let _ = app.emit(CHANGED_EVENT, ());
     let now = crate::commands::now_ms();
     let mut reasons = Vec::new();
-    let outcome = check(app, data, now, &mut reasons).await;
+    let since = load(data).ok().and_then(|s| s.last_at).unwrap_or(now);
+    let outcome = check(app, data, since, now, &mut reasons).await;
     let Ok(mut stored) = load(data) else { return };
     stored.last_reasons = reasons;
     stored.last_at = Some(now);
@@ -419,9 +424,9 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
     let _ = app.emit(CHANGED_EVENT, ());
 }
 
-async fn check(app: &AppHandle, data: &Arc<UserData>, now: i64, reasons: &mut Vec<Silence>) -> AppResult<Option<String>> {
+async fn check(app: &AppHandle, data: &Arc<UserData>, since: i64, now: i64, reasons: &mut Vec<Silence>) -> AppResult<Option<String>> {
     let mut targets: Vec<Option<String>> = vec![None];
-    targets.extend(people(&*data.conn()?, now)?.into_iter().map(Some));
+    targets.extend(people(&*data.conn()?, since, now)?.into_iter().map(Some));
     let mut spoke = None;
     let mut failure = None;
     let mut fine = false;
@@ -645,7 +650,13 @@ mod tests {
         said("Can", "assistant", json!({ "blocks": [], "origin": { "kind": "proactive" } }), now - 3_600_000);
         said("Eda", "user", json!({ "text": "eski" }), now - 10 * 86_400_000);
         said("deniz", "user", json!({ "text": "yine ben" }), now - 7_200_000);
-        assert_eq!(people(&conn, now).unwrap(), vec!["Deniz".to_string()], "triggers, the clone's own messages and old talks don't count, and a person is checked once");
+        assert_eq!(people(&conn, now - 86_400_000, now).unwrap(), vec!["Deniz".to_string()], "triggers, the clone's own messages and talks before the last check don't count, and a person is checked once");
+        assert!(people(&conn, now - 1_000, now).unwrap().is_empty(), "nobody who was already thought about comes back for the same reason");
+        let caller = "ab".repeat(16);
+        said(&caller, "user", json!({ "text": "merhaba" }), now - 600);
+        let incoming = conn.query_row("SELECT id FROM chat_sessions WHERE speaker = ?1", [&caller], |r| r.get::<_, String>(0)).unwrap();
+        crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "in".into(), peer: caller.clone(), conversation: "cd".repeat(16), kind: "in".into(), session_id: incoming, specters: vec!["bond".into()], created_at: now }).unwrap();
+        assert!(people(&conn, now - 1_000, now).unwrap().is_empty(), "a caller from Collective is never picked for a check-in");
 
         let mut stored = Stored::default();
         let first = session_for(&conn, &mut stored, Some("Deniz"), now).unwrap();

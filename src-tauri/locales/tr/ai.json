@@ -282,7 +282,7 @@
   "proactive": {
     "unreadable": "(bu mesajın içeriği okunamadı)",
     "nothing_yet": "(henüz yok)",
-    "prompt": "Şu an {now}. Sana kimse yazmadı: bu senin kendine ait bir anın; birini düşünüp ona yazıp yazmamaya karar verdiğin anlar gibi.{person}\n\nBildiklerine bak: açık görevlerin ve verdiğin sözler, son konuşmalarda söylenenler ve bugünün çevresindeki önemli tarihler (işe yarayacaksa doğum günleri, yıldönümleri ya da planlar için hafızanda ara).{send}{quiet}\n\nDaha önce kendiliğinden gönderdiklerin:\n{earlier}",
+    "prompt": "Şu an {now}. Sana kimse yazmadı: bu senin kendine ait bir anın; birini düşünüp ona yazıp yazmamaya karar verdiğin anlar gibi.{person}\n\nBildiklerine bak: açık görevlerin ve verdiğin sözler, son konuşmalarda söylenenler ve bugünün çevresindeki önemli tarihler (işe yarayacaksa doğum günleri, yıldönümleri ya da planlar için hafızanda ara). Birini daha sonra yeniden düşünmek istiyorsan, ona vadeli bir görev kur.{send}{quiet}\n\nDaha önce kendiliğinden gönderdiklerin:\n{earlier}",
     "person": " Bu konuşmada düşündüğün kişi: {name}.",
     "send_tool": " Sen olsan şimdi ona yazardıysan, mesajı tam okuyacağı haliyle `reach_out` ile gönder.",
     "send_text": " Sen olsan şimdi ona yazardıysan, o mesajı yaz: buradaki cevabın kendine bir not değildir, yazdığın her şey ona kelimesi kelimesine mesajın olarak gider; bu yüzden doğrudan ona söyleyeceğinle başla.",
