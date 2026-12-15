@@ -3,7 +3,7 @@ import { AlertTriangle, Check, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Tr
 
 import { locale, t } from "@/i18n";
 import { api, toBackendError, type ServeKey, type ServeKeyLimits, type ServeMcpMode, type ServeStatus, type WorkLimits } from "@/lib/api";
-import { formatBytes, formatInteger, formatRelative } from "@/lib/format";
+import { formatBytes, formatInteger, formatPercent, formatRelative } from "@/lib/format";
 import { HighlightedCode } from "@/components/chat/highlighted-code";
 import type { ServeState } from "@/lib/use-serve";
 import { cn } from "@/lib/utils";
@@ -357,6 +357,34 @@ function stateOf(status: ServeStatus) {
   return { tone: "ok", label: L.running } as const;
 }
 
+const GB = 1024 * 1024 * 1024;
+
+function DiskMeter({ used, limitGb }: { used: number; limitGb: number }) {
+  const W = t.chat.settings.server.work;
+  const fraction = limitGb > 0 ? used / (limitGb * GB) : 0;
+  const pct = Math.min(100, fraction * 100);
+  const tone = fraction >= 1 ? "full" : fraction >= 0.8 ? "near" : "ok";
+  const label = used > 0 && pct < 1 ? W.under : formatPercent(Math.floor(pct));
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="min-w-0 tabular-nums">
+          <span className="text-[17px] font-semibold text-foreground">{formatBytes(used)}</span>
+          <span className="ml-1.5 text-[12.5px] text-muted-foreground">{W.of(`${formatInteger(limitGb)} GB`)}</span>
+        </p>
+        <span className={cn("shrink-0 text-[12px] font-medium tabular-nums", tone === "full" ? "text-destructive" : tone === "near" ? "text-warning" : "text-muted-foreground")}>{label}</span>
+      </div>
+      <div role="meter" aria-label={W.meter} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} className="mt-2.5 h-2 overflow-hidden rounded-full bg-muted">
+        <div
+          className={cn("h-full rounded-full transition-[width] duration-500 ease-out", tone === "full" ? "bg-destructive" : tone === "near" ? "bg-warning" : "bg-gradient-to-r from-brand-violet to-brand-cyan")}
+          style={{ width: `${used > 0 ? Math.max(pct, 1.5) : 0}%` }}
+        />
+      </div>
+      {tone !== "ok" && <p className={cn("mt-2 text-[11.5px] leading-4", tone === "full" ? "text-destructive" : "text-warning")}>{tone === "full" ? W.full : W.near}</p>}
+    </div>
+  );
+}
+
 function SpecterWork() {
   const W = t.chat.settings.server.work;
   const [limits, setLimits] = useState<WorkLimits | null>(null);
@@ -376,7 +404,8 @@ function SpecterWork() {
     <Field title={W.title} description={W.hint}>
       <Stepper
         label={W.label}
-        hint={W.used(formatBytes(limits.usedBytes))}
+        hint=""
+        top={<DiskMeter used={limits.usedBytes} limitGb={limits.limits.workDiskGb} />}
         value={limits.limits.workDiskGb}
         min={1}
         max={2000}

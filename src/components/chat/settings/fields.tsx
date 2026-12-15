@@ -51,7 +51,7 @@ function parseNumber(text: string): number {
   return digits === "" || !/^-?\d+$/.test(digits) ? Number.NaN : Number(digits);
 }
 
-export function Stepper({ label, hint, value, min, max, step = 1, unit, onChange }: { label: string; hint: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (value: number) => void }) {
+export function Stepper({ label, hint, value, min, max, step = 1, unit, top, onChange }: { label: string; hint: string; value: number; min: number; max: number; step?: number; unit?: string; top?: ReactNode; onChange: (value: number) => void }) {
   const [text, setText] = useState(value.toLocaleString(locale()));
   useEffect(() => setText(value.toLocaleString(locale())), [value]);
   const clamp = (v: number) => Math.min(max, Math.max(min, v));
@@ -64,6 +64,7 @@ export function Stepper({ label, hint, value, min, max, step = 1, unit, onChange
   const button = "grid size-9 shrink-0 cursor-pointer place-items-center text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent";
   return (
     <div className="rounded-xl bg-background/40 p-3.5 ring-1 ring-inset ring-border/60">
+      {top && <div className="mb-3.5 border-b border-border/50 pb-3.5">{top}</div>}
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 text-[13px] font-medium text-foreground/90">{label}</span>
         <div className="flex shrink-0 items-center overflow-hidden rounded-lg bg-input ring-1 ring-inset ring-border focus-within:ring-brand-violet/50">
@@ -96,10 +97,12 @@ export function Stepper({ label, hint, value, min, max, step = 1, unit, onChange
           </button>
         </div>
       </div>
-      <p className="mt-2 text-[11.5px] leading-4 text-muted-foreground">
-        {hint}
-        {unit ? ` (${unit})` : ""}
-      </p>
+      {hint && (
+        <p className="mt-2 text-[11.5px] leading-4 text-muted-foreground">
+          {hint}
+          {unit ? ` (${unit})` : ""}
+        </p>
+      )}
     </div>
   );
 }

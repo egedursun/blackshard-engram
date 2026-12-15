@@ -1244,10 +1244,10 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       serveKeys = serveKeys.map((k) => (k.id === args?.id ? { ...k, speaker: null } : k));
       return serveKeys;
     case "specters_limits":
-      return { limits: { workDiskGb: previewWorkLimit }, usedBytes: 1_284_000_000 };
+      return { limits: { workDiskGb: previewWorkLimit }, usedBytes: Number(new URLSearchParams(window.location.search).get("workused") ?? 1_284_000_000) };
     case "specters_set_limits":
       previewWorkLimit = Number((args?.limits as { workDiskGb: number }).workDiskGb);
-      return { limits: { workDiskGb: previewWorkLimit }, usedBytes: 1_284_000_000 };
+      return { limits: { workDiskGb: previewWorkLimit }, usedBytes: Number(new URLSearchParams(window.location.search).get("workused") ?? 1_284_000_000) };
     case "tools_list": {
       const gate = chatSettings.specter ? previewSpecterGate(chatSettings.specter) : null;
       if (!gate) return toolServers.map((x) => ({ ...x, specterOff: false, tools: x.tools.map((tool) => ({ ...tool, specterOff: false })) }));
