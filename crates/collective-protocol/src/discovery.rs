@@ -132,14 +132,13 @@ struct Hashed<'a> {
 }
 
 impl Doc {
-    pub fn new(source: Source, mut specters: Vec<String>, lang: &str, mut fields: Vec<u16>, title: Option<String>, content: String, caption: Option<String>, meta: Meta) -> Self {
-        specters.sort();
-        specters.dedup();
-        fields.sort_unstable();
-        fields.dedup();
-        let mut doc = Self { id: String::new(), source, specters, lang: lang.to_string(), fields, title, content, caption, meta };
-        doc.id = doc.digest();
-        doc
+    pub fn sealed(mut self) -> Self {
+        self.specters.sort();
+        self.specters.dedup();
+        self.fields.sort_unstable();
+        self.fields.dedup();
+        self.id = self.digest();
+        self
     }
 
     pub fn digest(&self) -> String {
@@ -298,7 +297,7 @@ mod tests {
     use super::*;
 
     fn doc(content: &str, specters: &[&str]) -> Doc {
-        Doc::new(Source::Text, specters.iter().map(|s| s.to_string()).collect(), "tr", vec![12, 3, 3], None, content.into(), None, Meta { kind: Some("memory".into()), ..Meta::default() })
+        Doc { id: String::new(), source: Source::Text, specters: specters.iter().map(|s| s.to_string()).collect(), lang: "tr".into(), fields: vec![12, 3, 3], title: None, content: content.into(), caption: None, meta: Meta { kind: Some("memory".into()), ..Meta::default() } }.sealed()
     }
 
     #[test]
@@ -316,9 +315,10 @@ mod tests {
 
     #[test]
     fn a_card_row_belongs_to_one_specter_and_one_field() {
-        let row = Doc::new(Source::Card, vec!["expert".into()], "en", vec![7], None, "Builds compilers".into(), None, Meta::default());
+        let card = |specters: Vec<String>| Doc { id: String::new(), source: Source::Card, specters, lang: "en".into(), fields: vec![7], title: None, content: "Builds compilers".into(), caption: None, meta: Meta::default() }.sealed();
+        let row = card(vec!["expert".into()]);
         assert!(row.is_sound());
-        let wide = Doc::new(Source::Card, vec!["expert".into(), "bond".into()], "en", vec![7], None, "x".into(), None, Meta::default());
+        let wide = card(vec!["expert".into(), "bond".into()]);
         assert!(!wide.is_sound());
     }
 }
