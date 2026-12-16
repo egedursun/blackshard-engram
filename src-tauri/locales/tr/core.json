@@ -1180,7 +1180,6 @@
       "list": "Kayıtlı kişileri listele",
       "delete": "Kişiyi kayıttan çıkar",
       "block": "Kişiyi engelle",
-      "contact_needs_chat": "Bu araç yalnızca bir sohbetin içinden kullanılabilir.",
       "contact_incomplete": "Kime, hangi Specter'lara, ne yazacağını ve inceleme sonucunda gördüğün fiyatı belirt.",
       "contact_ask": "{name} adlı kişinin Specter'larına yazmak: cevap başına {price} kredi",
       "contact_denied": "Sahibin bu ücretli mesaja izin vermedi; gönderilmedi.",
@@ -1188,7 +1187,8 @@
       "contact_missing_files": "files içindeki kimliklerin bazıları bu sohbette bulunamadı; engram_contact'ı yalnızca bu sohbetteki dosya, çizim, şarkı ve artifact kimlikleriyle çağır.",
       "card_unknown": "Bu kişide bu Specter yok ya da artık sana açık değil; engram_inspect ile yeniden bak.",
       "contact_free": "Bu Specter ücretsiz olduğu için iş devredemezsin: devretmenin bedeli, arayanın bu iş için ödediği tutardan karşılanır. İşi kendi çalışma alanında yap ve gerekiyorsa arayana bunu söyle.",
-      "contact_budget": "Bu gönderim ({cost} kredi: fiyat, trafik ve cevap için ayrılan 1 kredi) bu iş için kalan bütçeyi ({left} kredi) aşıyor; gönderilmedi, ücret alınmadı. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle."
+      "contact_budget": "Bu gönderim ({cost} kredi: fiyat, trafik ve cevap için ayrılan 1 kredi) bu iş için kalan bütçeyi ({left} kredi) aşıyor; gönderilmedi, ücret alınmadı. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle.",
+      "remote_chat": "{name} · {via}"
     },
     "talk": {
       "unreachable": "Bu kişiye şu an ulaşılamıyor; seçtiğin Specter'lar sana açık değil ya da kişi duraklatmış.",

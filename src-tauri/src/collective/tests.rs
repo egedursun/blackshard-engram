@@ -664,3 +664,20 @@ fn every_collective_contact_becomes_an_owner_only_memory_with_its_id_and_what_yo
     drop(conn);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_contact_sent_over_the_api_reads_as_what_was_asked_when_the_reply_comes() {
+    let (dir, state) = fresh("remote-contact");
+    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "uzak-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+    let data = enter(&state, &profile.id, "uzak-sifre-1", 2);
+    let conn = data.conn().unwrap();
+    let session = crate::chat::store::create_session(&conn, "Deniz Kaya · API", 3).unwrap().id;
+    let peer = "a1".repeat(16);
+    let content = serde_json::json!({ "blocks": [{ "type": "tool", "id": "contact-1", "name": "engram_contact", "input": { "to": peer, "specters": ["expert"], "message": "primes.py yazıp çalıştırır mısın?" }, "status": "done", "result": "{}" }], "origin": { "kind": "remote_contact", "via": "mcp" } });
+    crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &session, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now: 4 }).unwrap();
+    let history = crate::chat::history(&conn, &session, i64::MAX).unwrap();
+    assert_eq!(history.len(), 1, "the contact is not dropped from what the model sees");
+    assert!(history[0].1.contains("primes.py") && history[0].1.contains(&peer) && history[0].1.contains("MCP"), "{}", history[0].1);
+    drop(conn);
+    let _ = fs::remove_dir_all(dir);
+}

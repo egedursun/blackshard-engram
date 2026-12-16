@@ -344,6 +344,23 @@ pub(crate) fn message_text(message: &store::Message) -> String {
         }
     } else if is_silent(&message.content) {
         crate::t!("ai.chat.silent")
+    } else if message.content.pointer("/origin/kind").and_then(Value::as_str) == Some("remote_contact") {
+        let via = message.content.pointer("/origin/via").and_then(Value::as_str).unwrap_or("api").to_uppercase();
+        message
+            .content
+            .get("blocks")
+            .and_then(Value::as_array)
+            .map(|b| {
+                b.iter()
+                    .filter_map(|x| x.get("input"))
+                    .map(|input| {
+                        let specters: Vec<&str> = input.get("specters").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+                        crate::t!("ai.collective.contact_remote_history", via = via, to = input.get("to").and_then(Value::as_str).unwrap_or(""), specters = specters.join(", "), message = input.get("message").and_then(Value::as_str).unwrap_or(""))
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n\n")
+            })
+            .unwrap_or_default()
     } else {
         let text = message.content.get("blocks").and_then(Value::as_array).map(|b| b.iter().filter(|x| x.get("type") == Some(&json!("text"))).filter_map(|x| x.get("text").and_then(Value::as_str)).collect::<Vec<_>>().join("\n\n")).unwrap_or_default();
         let refs = artifact_refs(&message.content);

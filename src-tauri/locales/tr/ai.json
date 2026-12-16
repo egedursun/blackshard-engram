@@ -336,6 +336,8 @@
       "you_wrote": "Sen yazdın: Specter'ları {specters}; sohbet \"{chat}\".",
       "wrote_to_you": "O sana yazdı: Specter'ların {specters}.",
       "summary": "O konuşmanın özeti: {text}"
-    }
+    },
+    "contact_remote_note": "Mesaj gitti. Cevap, uygulamada “{chat}” sohbetine yeni bir tur olarak düşecek; bekleme. Sonucunu daha sonra memory_search ile bu kişinin kaydında (kind contact) ve o sohbetin özetinde bulursun.",
+    "contact_remote_history": "Bir {via} istemcisi senin adına engram ID'si {to} olan kişinin Specter'larına ({specters}) şunu yazdı:\n{message}"
   }
 }

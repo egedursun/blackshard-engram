@@ -418,7 +418,6 @@ fn chain_lock(profile: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
 }
 
 async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResult {
-    let Some(session) = ctx.caller.session().map(str::to_string) else { return fail(crate::t!("core.collective.tools.contact_needs_chat")) };
     let Some(to) = args.get("to").and_then(Value::as_str).map(|s| s.trim().to_lowercase()).filter(|i| crate::profiles::is_valid_id(i)) else {
         return fail(crate::t!("core.collective.search.bad_ids", max = 1));
     };
@@ -431,6 +430,14 @@ async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResul
     let price_micro = (price * collective_protocol::api::MICRO_PER_CREDIT as f64).round() as i64;
     let fresh = args.get("new").and_then(Value::as_bool).unwrap_or(false);
     let asked = args.get("conversation").and_then(Value::as_str).map(str::to_string).filter(|c| crate::profiles::is_valid_id(c));
+    let remote = ctx.caller.session().is_none();
+    let session = match ctx.caller.session() {
+        Some(s) => s.to_string(),
+        None => match remote_session(ctx, &to, asked.as_deref(), fresh) {
+            Ok(s) => s,
+            Err(e) => return fail(e.to_string()),
+        },
+    };
     let conversation = match (asked, fresh) {
         (Some(c), _) => c,
         (None, true) => crate::chat::store::new_id(),
@@ -446,7 +453,7 @@ async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResul
         let Ok(hub) = state.tools_for(&ctx.data.profile_id) else { return fail(crate::t!("core.collective.search.needs_sync")) };
         let name = ctx.data.conn().ok().and_then(|c| crate::collective::threads::name_of(&c, &to)).unwrap_or_else(|| to.clone());
         let detail = crate::t!("core.collective.tools.contact_ask", name = name, price = crate::collective::format_credits(price_micro));
-        let asking = crate::tools::approval::Asking { session: &session, scope: crate::tools::approval::Scope::Pay, tool: CONTACT, detail: &detail, cwd: None, agent: None, suggestion: Some("paid".into()), remote: false };
+        let asking = crate::tools::approval::Asking { session: &session, scope: crate::tools::approval::Scope::Pay, tool: CONTACT, detail: &detail, cwd: None, agent: None, suggestion: Some("paid".into()), remote };
         match hub.approvals().ask(ctx.app, asking, None).await {
             crate::tools::approval::Outcome::Allowed => {}
             _ => return fail(crate::t!("core.collective.tools.contact_denied")),
@@ -499,9 +506,59 @@ async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResul
         let _ = tauri::Emitter::emit(app, crate::collective::incoming::CHANGED_EVENT, ());
     }
     match sent {
-        Ok(delivered) => CallToolResult::success(vec![Content::text(json!({ "status": "sent", "message_id": delivered.id, "conversation": conversation, "held_credits": delivered.held_micro as f64 / collective_protocol::api::MICRO_PER_CREDIT as f64, "note": "The reply will arrive later in this chat as a new turn. Don't wait for it." }).to_string())]),
+        Ok(delivered) => {
+            let mut result = json!({ "status": "sent", "message_id": delivered.id, "conversation": conversation, "held_credits": delivered.held_micro as f64 / collective_protocol::api::MICRO_PER_CREDIT as f64, "note": "The reply will arrive later in this chat as a new turn. Don't wait for it." });
+            if remote {
+                let title = ctx.data.conn().ok().and_then(|c| crate::chat::store::get_session(&c, &session).ok().flatten()).map(|s| s.title).unwrap_or_default();
+                result["note"] = json!(crate::t!("ai.collective.contact_remote_note", chat = title));
+                if let Err(e) = record_remote(ctx, &session, args, &result) {
+                    eprintln!("collective contact {}: {e}", session);
+                }
+            }
+            CallToolResult::success(vec![Content::text(result.to_string())])
+        }
         Err(e) => fail(e.to_string()),
     }
+}
+
+const REMOTE_CONTACT: &str = "remote_contact";
+
+fn remote_session(ctx: &Ctx<'_>, to: &str, conversation: Option<&str>, fresh: bool) -> crate::error::AppResult<String> {
+    let conn = ctx.data.conn()?;
+    if let Some(conversation) = conversation {
+        if let Some(thread) = crate::collective::threads::thread(&conn, "out", to, conversation)?.filter(|t| t.kind == "a2a") {
+            return Ok(thread.session_id);
+        }
+    }
+    if !fresh && conversation.is_none() {
+        let latest: Option<String> = conn
+            .query_row(
+                "SELECT t.session_id FROM collective_threads t WHERE t.direction = 'out' AND t.kind = 'a2a' AND t.peer = ?1 AND EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = t.session_id AND json_extract(m.content, '$.origin.kind') = ?2) ORDER BY t.created_at DESC LIMIT 1",
+                rusqlite::params![to, REMOTE_CONTACT],
+                |r| r.get(0),
+            )
+            .ok();
+        if let Some(session) = latest {
+            return Ok(session);
+        }
+    }
+    let name = crate::collective::threads::name_of(&conn, to).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| to.to_string());
+    let via = if matches!(ctx.caller, crate::agent::Caller::Mcp(_)) { "MCP" } else { "API" };
+    let title: String = crate::t!("core.collective.tools.remote_chat", name = name, via = via).chars().take(200).collect();
+    Ok(crate::chat::store::create_session(&conn, &title, crate::commands::now_ms())?.id)
+}
+
+fn record_remote(ctx: &Ctx<'_>, session: &str, args: &Value, result: &Value) -> crate::error::AppResult<()> {
+    let conn = ctx.data.conn()?;
+    let now = crate::commands::now_ms();
+    let block = json!({ "type": "tool", "id": format!("contact-{}", result["message_id"].as_str().unwrap_or_default()), "name": CONTACT, "input": args, "status": "done", "result": result.to_string() });
+    let content = json!({ "blocks": [block], "origin": { "kind": REMOTE_CONTACT, "via": ctx.caller.source().as_str() } });
+    let stored = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: session, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
+    crate::chat::store::touch_session(&conn, session, now)?;
+    if let Some(app) = ctx.app {
+        crate::chat::emit(app, &ctx.data.profile_id, &stored);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
