@@ -366,6 +366,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 let usage = event.get("usage").cloned().unwrap_or(Value::Null);
                 outcome.usage = Some(json!({
                     "inputTokens": usage.get("input_tokens").and_then(Value::as_u64).unwrap_or(0),
+                    "cachedTokens": usage.get("cached_input_tokens").and_then(Value::as_u64).unwrap_or(0),
                     "outputTokens": usage.get("output_tokens").and_then(Value::as_u64).unwrap_or(0),
                     "turns": tool_calls,
                     "durationMs": started.elapsed().as_millis() as u64,
@@ -404,7 +405,10 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
     let tokens = events
         .iter()
         .filter(|e| e.get("type").and_then(Value::as_str) == Some("turn.completed"))
-        .map(|e| ["input_tokens", "output_tokens"].iter().filter_map(|k| e.pointer(&format!("/usage/{k}")).and_then(Value::as_i64)).sum::<i64>())
+        .map(|e| {
+            let n = |k: &str| e.pointer(&format!("/usage/{k}")).and_then(Value::as_i64).unwrap_or(0);
+            super::counted(n("input_tokens"), n("cached_input_tokens"), n("output_tokens"))
+        })
         .sum();
     events
         .iter()

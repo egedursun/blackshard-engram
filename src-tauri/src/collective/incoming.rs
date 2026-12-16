@@ -393,9 +393,10 @@ fn reply_letter(content: &Value) -> Letter {
     Letter::text(text)
 }
 
-fn tokens_of(usage: Option<&Value>) -> i64 {
+pub(crate) fn tokens_of(usage: Option<&Value>) -> i64 {
     let Some(usage) = usage else { return 0 };
-    ["inputTokens", "outputTokens", "input_tokens", "output_tokens"].iter().filter_map(|k| usage.get(*k).and_then(Value::as_i64)).sum()
+    let n = |keys: &[&str]| keys.iter().filter_map(|k| usage.get(*k).and_then(Value::as_i64)).sum::<i64>();
+    crate::chat::counted(n(&["inputTokens", "input_tokens"]), n(&["cachedTokens"]), n(&["outputTokens", "output_tokens"]))
 }
 
 pub fn count(data: &UserData, session: &str, tokens: i64) {

@@ -681,3 +681,12 @@ fn a_contact_sent_over_the_api_reads_as_what_was_asked_when_the_reply_comes() {
     drop(conn);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn input_read_from_the_cache_counts_a_tenth_toward_the_limits() {
+    assert_eq!(crate::chat::counted(100_000, 90_000, 500), 10_000 + 9_000 + 500);
+    assert_eq!(crate::chat::counted(1_000, 0, 10), 1_010, "nothing cached counts in full");
+    assert_eq!(crate::chat::counted(1_000, 5_000, 0), 100, "the cached part is never more than the input");
+    let usage = serde_json::json!({ "inputTokens": 340_000, "cachedTokens": 300_000, "outputTokens": 2_000 });
+    assert_eq!(super::incoming::tokens_of(Some(&usage)), 40_000 + 30_000 + 2_000);
+}

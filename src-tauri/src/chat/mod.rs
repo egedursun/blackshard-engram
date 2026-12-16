@@ -850,6 +850,13 @@ pub struct Completed {
     pub tokens: i64,
 }
 
+pub const CACHED_SHARE: i64 = 10;
+
+pub fn counted(input: i64, cached: i64, output: i64) -> i64 {
+    let cached = cached.clamp(0, input.max(0));
+    input - cached + cached / CACHED_SHARE + output
+}
+
 pub async fn complete(data: &UserData, backend: &TitleBackend, system: &str, input: &str) -> Option<Completed> {
     let timeout = COMPLETE_TIMEOUT;
     let workdir = chat_dir(data).join("workspace");

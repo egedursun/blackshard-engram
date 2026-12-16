@@ -152,6 +152,7 @@ struct Step {
     finished: bool,
     cut: bool,
     input_tokens: u64,
+    cached_tokens: u64,
     output_tokens: u64,
 }
 
@@ -178,6 +179,7 @@ impl Step {
         }
         if let Some(usage) = event.get("usage").filter(|u| !u.is_null()) {
             self.input_tokens += usage.get("prompt_tokens").and_then(Value::as_u64).unwrap_or(0);
+            self.cached_tokens += usage.pointer("/prompt_tokens_details/cached_tokens").and_then(Value::as_u64).unwrap_or(0);
             self.output_tokens += usage.get("completion_tokens").and_then(Value::as_u64).unwrap_or(0);
         }
         if let Some(reason) = event.pointer("/choices/0/finish_reason").filter(|f| !f.is_null()) {
@@ -290,7 +292,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             return outcome;
         }
     };
-    let (mut input_tokens, mut output_tokens) = (0u64, 0u64);
+    let (mut input_tokens, mut cached_tokens, mut output_tokens) = (0u64, 0u64, 0u64);
     let mut context_tokens: Option<u64> = None;
     let tool_json = serde_json::to_string(&tool_defs).unwrap_or_default();
     let tool_estimate = tool_json.len() / 3;
@@ -352,7 +354,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         let mut stream = response.bytes_stream();
         let mut buffer: Vec<u8> = Vec::new();
-        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, cut: false, input_tokens: 0, output_tokens: 0 };
+        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, cut: false, input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
         'read: loop {
             let chunk = tokio::select! {
                 _ = cancel.cancelled() => { outcome.stopped = true; break 'read; }
@@ -393,6 +395,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             }
         }
         input_tokens += step.input_tokens;
+        cached_tokens += step.cached_tokens;
         output_tokens += step.output_tokens;
         if step.input_tokens > 0 {
             context_tokens.get_or_insert(step.input_tokens);
@@ -491,7 +494,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             messages.push(json!({ "role": "user", "content": parts }));
         }
     }
-    outcome.usage = Some(json!({ "inputTokens": input_tokens, "outputTokens": output_tokens, "contextTokens": context_tokens, "turns": steps, "durationMs": started.elapsed().as_millis() as u64 }));
+    outcome.usage = Some(json!({ "inputTokens": input_tokens, "cachedTokens": cached_tokens, "outputTokens": output_tokens, "contextTokens": context_tokens, "turns": steps, "durationMs": started.elapsed().as_millis() as u64 }));
     outcome
 }
 
@@ -509,7 +512,8 @@ pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option
     let client = reqwest::Client::builder().timeout(timeout).build().ok()?;
     let response = client.post(format!("{}/v1/chat/completions", endpoint.base)).header("x-bf-vk", endpoint.vk.as_str()).json(&body).send().await.ok()?;
     let value: Value = response.json().await.ok()?;
-    let tokens = ["prompt_tokens", "completion_tokens"].iter().filter_map(|k| value.pointer(&format!("/usage/{k}")).and_then(Value::as_i64)).sum();
+    let n = |k: &str| value.pointer(&format!("/usage/{k}")).and_then(Value::as_i64).unwrap_or(0);
+    let tokens = crate::chat::counted(n("prompt_tokens"), n("prompt_tokens_details/cached_tokens"), n("completion_tokens"));
     value.pointer("/choices/0/message/content").and_then(Value::as_str).map(|text| crate::chat::Completed { text: text.to_string(), tokens })
 }
 
@@ -562,7 +566,7 @@ mod tests {
         assert!(take_lines(&mut buffer).is_empty());
         buffer.extend_from_slice(&bytes[split..]);
         let lines = take_lines(&mut buffer);
-        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, cut: false, input_tokens: 0, output_tokens: 0 };
+        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, cut: false, input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
         let mut noop = |_e: TurnEvent| {};
         step.handle(&lines[0], &mut noop);
         assert_eq!(step.text, "ş");

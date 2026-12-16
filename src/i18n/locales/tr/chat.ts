@@ -407,7 +407,7 @@ export const chat = {
         engramTokens: "Kişi başına token (saatlik)",
         engramTokensHint: "Bir kişinin bir saatte harcatabileceği en fazla token. Bir mesajın başlattığı iş de, yardımcılarıyla ve devrettikleriyle birlikte, en fazla bu kadar token harcar.",
         totalTokens: "Toplam token (saatlik)",
-        totalTokensHint: "Bütün gelen konuşmaların bir saatte harcayabileceği en fazla token.",
+        totalTokensHint: "Bütün gelen konuşmaların bir saatte harcayabileceği en fazla token. Modelin önbellekten yeniden okuduğu girdi iki sınıra da onda bir sayılır.",
         perEngram: "Kuyruk, kişi başına",
         perEngramHint: "Bir kişinin aynı anda bekletebileceği mesaj sayısı.",
         total: "Kuyruk, toplam",

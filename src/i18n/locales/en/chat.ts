@@ -409,7 +409,7 @@ export const chat: Messages["chat"] = {
         engramTokens: "Tokens per person (hourly)",
         engramTokensHint: "The most tokens one person can use in an hour. The job one message starts, with its helpers and the work it hands on, also spends at most this many tokens.",
         totalTokens: "Tokens in total (hourly)",
-        totalTokensHint: "The most tokens all incoming conversations can use in an hour.",
+        totalTokensHint: "The most tokens all incoming conversations can use in an hour. Input the model reads back from its cache counts a tenth toward both limits.",
         perEngram: "Queue per person",
         perEngramHint: "How many messages one person can have waiting at once.",
         total: "Queue in total",
