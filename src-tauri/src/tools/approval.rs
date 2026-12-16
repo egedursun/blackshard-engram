@@ -68,6 +68,17 @@ pub struct Approvals {
     grants: Mutex<HashSet<(String, Scope, String)>>,
 }
 
+struct Gone<'a> {
+    pending: &'a Mutex<HashMap<String, (Request, oneshot::Sender<Choice>)>>,
+    id: String,
+}
+
+impl Drop for Gone<'_> {
+    fn drop(&mut self) {
+        lock(self.pending).remove(&self.id);
+    }
+}
+
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
@@ -97,6 +108,7 @@ impl Approvals {
         let request = Request { id: crate::chat::store::new_id(), session_id: session.to_string(), scope, tool: tool.to_string(), detail: detail.to_string(), cwd, agent, suggestion, created_at: crate::commands::now_ms(), status: "pending" };
         let id = request.id.clone();
         lock(&self.pending).insert(id.clone(), (request.clone(), tx));
+        let _gone = Gone { pending: &self.pending, id: id.clone() };
         let owner = lock(&self.owner).clone();
         let on_screen = owner.is_empty() || crate::alerts::shown(app, &owner);
         if on_screen {

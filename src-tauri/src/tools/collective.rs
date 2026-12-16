@@ -418,6 +418,20 @@ fn chain_lock(profile: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
 }
 
 async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResult {
+    let mut made = None;
+    let result = contact_once(ctx, state, args, &mut made).await;
+    if let (Some(session), Some(true)) = (made, result.is_error) {
+        if let Ok(conn) = ctx.data.conn() {
+            let empty = conn.query_row("SELECT NOT EXISTS (SELECT 1 FROM chat_messages WHERE session_id = ?1) AND NOT EXISTS (SELECT 1 FROM collective_threads WHERE session_id = ?1)", rusqlite::params![session], |r| r.get::<_, bool>(0)).unwrap_or(false);
+            if empty {
+                let _ = crate::chat::store::delete_session(&conn, &session);
+            }
+        }
+    }
+    result
+}
+
+async fn contact_once(ctx: &Ctx<'_>, state: &AppState, args: &Value, made: &mut Option<String>) -> CallToolResult {
     let Some(to) = args.get("to").and_then(Value::as_str).map(|s| s.trim().to_lowercase()).filter(|i| crate::profiles::is_valid_id(i)) else {
         return fail(crate::t!("core.collective.search.bad_ids", max = 1));
     };
@@ -433,7 +447,7 @@ async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResul
     let remote = ctx.caller.session().is_none();
     let session = match ctx.caller.session() {
         Some(s) => s.to_string(),
-        None => match remote_session(ctx, &to, asked.as_deref(), fresh) {
+        None => match remote_session(ctx, &to, asked.as_deref(), fresh, made) {
             Ok(s) => s,
             Err(e) => return fail(e.to_string()),
         },
@@ -523,7 +537,7 @@ async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResul
 
 const REMOTE_CONTACT: &str = "remote_contact";
 
-fn remote_session(ctx: &Ctx<'_>, to: &str, conversation: Option<&str>, fresh: bool) -> crate::error::AppResult<String> {
+fn remote_session(ctx: &Ctx<'_>, to: &str, conversation: Option<&str>, fresh: bool, made: &mut Option<String>) -> crate::error::AppResult<String> {
     let conn = ctx.data.conn()?;
     if let Some(conversation) = conversation {
         if let Some(thread) = crate::collective::threads::thread(&conn, "out", to, conversation)?.filter(|t| t.kind == "a2a") {
@@ -545,7 +559,9 @@ fn remote_session(ctx: &Ctx<'_>, to: &str, conversation: Option<&str>, fresh: bo
     let name = crate::collective::threads::name_of(&conn, to).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| to.to_string());
     let via = if matches!(ctx.caller, crate::agent::Caller::Mcp(_)) { "MCP" } else { "API" };
     let title: String = crate::t!("core.collective.tools.remote_chat", name = name, via = via).chars().take(200).collect();
-    Ok(crate::chat::store::create_session(&conn, &title, crate::commands::now_ms())?.id)
+    let id = crate::chat::store::create_session(&conn, &title, crate::commands::now_ms())?.id;
+    *made = Some(id.clone());
+    Ok(id)
 }
 
 fn record_remote(ctx: &Ctx<'_>, session: &str, args: &Value, result: &Value) -> crate::error::AppResult<()> {
