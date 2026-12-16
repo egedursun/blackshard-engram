@@ -287,9 +287,7 @@
     "name_empty": "Kullanıcı adı boş olamaz.",
     "name_too_long": "Kullanıcı adı en fazla {max} karakter olabilir.",
     "name_control_chars": "Kullanıcı adı kontrol karakteri içeremez.",
-    "name_taken": "Bu isimde bir kullanıcı zaten var.",
-    "bad_description": "Açıklama {min}–{max} karakter olmalı: kimin için olduğunu ve neyi bildiğini yaz.",
-    "description_fixed": "Bu Specter'ın açıklaması yazıldı; değiştirilemez."
+    "name_taken": "Bu isimde bir kullanıcı zaten var."
   },
   "voice": {
     "download_unverified": "İndirilen ses modeli dosyası doğrulanamadı. Yeniden indirmeyi dene.",
@@ -1224,6 +1222,8 @@
       "work_disk": "Çalışma klasörlerinin disk sınırı 1 ile 2000 GB arasında olmalı."
     },
     "workspace_denied": "Yönetici izni verilmediği için çalışma alanı açılamadı. Bu dağıtımda yalıtım için kullanıcı ad alanlarına izin gerekiyor; anahtarı yeniden açınca izin tekrar istenir.",
-    "workspace_unavailable": "Bu bilgisayarda çalışma alanının yalıtımı kurulamadı; anahtar açılamaz."
+    "workspace_unavailable": "Bu bilgisayarda çalışma alanının yalıtımı kurulamadı; anahtar açılamaz.",
+    "bad_description": "Açıklama {min}–{max} karakter olmalı: kimin için olduğunu ve neyi bildiğini yaz.",
+    "description_fixed": "Bu Specter'ın açıklaması yazıldı; değiştirilemez."
   }
 }
