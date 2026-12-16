@@ -403,8 +403,8 @@ pub mod linux {
         }
         push(&["--dev".as_ref(), "/dev".as_ref(), "--proc".as_ref(), "/proc".as_ref()]);
         let mode = if room.full { "--ro-bind" } else { "--bind" };
-        push(&[mode.as_ref(), room.work.as_os_str(), room.work.as_os_str()]);
         push(&[mode.as_ref(), room.tmp.as_os_str(), "/tmp".as_ref()]);
+        push(&[mode.as_ref(), room.work.as_os_str(), room.work.as_os_str()]);
         if let Some(dir) = socket.parent() {
             push(&["--bind".as_ref(), dir.as_os_str(), SOCKET_DIR_IN.as_ref()]);
         }

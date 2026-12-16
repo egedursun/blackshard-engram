@@ -649,7 +649,7 @@ mod windows_tests {
         assert!(outside.exit != Some(0) && !other.join("new.txt").exists(), "nothing is written outside");
         let local = run(&mut shell, "curl.exe -s -o NUL -w '%{http_code}' --max-time 10 http://192.168.1.1/", wait, &cancel).await.unwrap();
         assert_eq!(local.output.trim(), "403", "the proxy refuses the local network: {}", local.output);
-        let through = run(&mut shell, "curl.exe -s -o NUL -w '%{http_code}' --max-time 10 --noproxy '' --proxy $env:HTTP_PROXY http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+        let through = run(&mut shell, "$keep = $env:NO_PROXY; $env:NO_PROXY = $null; curl.exe -s -o NUL -w '%{http_code}' --max-time 10 http://127.0.0.1:9/; $env:NO_PROXY = $keep", wait, &cancel).await.unwrap();
         assert_eq!(through.output.trim(), "403", "the proxy refuses the owner's localhost: {}", through.output);
         let around = run(&mut shell, "curl.exe -s -o NUL -w '%{http_code}' --max-time 5 --noproxy '*' http://127.0.0.1:9/", wait, &cancel).await.unwrap();
         assert_eq!(around.output.trim(), "000", "and localhost can't be reached around it: {}", around.output);
