@@ -903,6 +903,7 @@ pub(crate) fn adopt(state: &AppState, birth: &Birth<'_>, root: &Path, made_root:
         let conn = Connection::open(&database)?;
         source.move_secrets(&conn, &vault)?;
         crate::specters::turn_all_off(&conn)?;
+        crate::collective::work::forget_all_callers(&conn)?;
     }
     let sealed = vault.reseal(password)?;
     let identity = crate::identity::create(&vault)?;

@@ -369,6 +369,7 @@ pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, ses
     let tenant = state.active_data()?;
     let _ = crate::collective::outgoing::forget_session(&state, &tenant, &session_id).await;
     if let Ok(conn) = tenant.conn() {
+        crate::collective::work::forget_conversation(&conn, &session_id)?;
         if let Ok(Some(thread)) = crate::collective::threads::thread_of_session(&conn, &session_id) {
             if thread.kind == "h2a" {
                 let _ = crate::collective::threads::set_saved(&conn, &thread.peer, false, now_ms());

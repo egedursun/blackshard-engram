@@ -315,7 +315,7 @@ export function DeliveryNote({ message, onCancel }: { message: TalkMessage; onCa
   const T = t.chat.talk;
   const priceChanged = message.reason === "price_changed";
   const silent = message.state === "answered" && message.reason === "silent";
-  const label = priceChanged ? T.status.priceChanged : silent ? T.status.silent : T.status[message.state];
+  const label = priceChanged ? T.status.priceChanged : message.reason === "balance" ? T.status.balance : silent ? T.status.silent : T.status[message.state];
   const Icon = priceChanged ? Tag : ICON[message.state];
   const spinning = message.state === "sending" || message.state === "processing";
   const tone = message.state === "dropped" || priceChanged ? "text-warning" : message.state === "answered" && !silent ? "text-muted-foreground" : "text-muted-foreground";

@@ -18,6 +18,7 @@ pub mod paths {
     pub const MESSAGES: &str = "/v1/messages";
     pub const INBOX: &str = "/v1/inbox";
     pub const OUTBOX: &str = "/v1/outbox";
+    pub const TURNS: &str = "/v1/turns";
 
     pub fn message(id: &str) -> String {
         format!("{MESSAGES}/{id}")
@@ -130,6 +131,7 @@ pub enum DropReason {
     PriceChanged,
     Cancelled,
     Silent,
+    Balance,
     #[serde(other)]
     Unknown,
 }
@@ -168,6 +170,29 @@ pub struct ReplyStarted {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(tag = "origin", rename_all = "snake_case")]
+pub enum Origin {
+    Trigger { price_micro: i64 },
+    Work,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Begin {
+    pub id: String,
+    pub conversation: String,
+    pub caller: String,
+    pub specters: Vec<String>,
+    #[serde(flatten)]
+    pub origin: Origin,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Begun {
+    pub price_micro: i64,
+    pub held_micro: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Finish {
     pub sent: bool,
 }
@@ -179,6 +204,8 @@ pub enum Happened {
     Finished { charged_micro: i64, refunded_micro: i64 },
     Dropped { reason: DropReason, refunded_micro: i64, price_micro: Option<i64> },
     Started,
+    Began { origin: Origin, specters: Vec<String> },
+    Closed,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -230,6 +257,17 @@ pub struct Waiting {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_owner_started_turn_names_its_origin_on_the_wire() {
+        let begin = Begin { id: "a".repeat(32), conversation: "b".repeat(32), caller: "c".repeat(32), specters: vec!["expert".into()], origin: Origin::Trigger { price_micro: 50_000 } };
+        let wire = serde_json::to_value(&begin).unwrap();
+        assert_eq!((wire["origin"].as_str(), wire["price_micro"].as_i64()), (Some("trigger"), Some(50_000)));
+        assert_eq!(serde_json::from_value::<Begin>(wire).unwrap(), begin);
+        let work = serde_json::to_value(Happened::Began { origin: Origin::Work, specters: vec!["bond".into()] }).unwrap();
+        assert_eq!((work["kind"].as_str(), work["origin"]["origin"].as_str()), (Some("began"), Some("work")));
+        assert_eq!(serde_json::from_value::<DropReason>(serde_json::json!("balance")).unwrap(), DropReason::Balance);
+    }
 
     #[test]
     fn traffic_rounds_up_and_a_full_message_costs_one_credit() {

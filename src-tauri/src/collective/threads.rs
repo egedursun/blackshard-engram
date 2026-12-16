@@ -113,6 +113,9 @@ pub fn set_saved(conn: &Connection, peer: &str, saved: bool, now: i64) -> AppRes
 }
 
 pub fn set_blocked(conn: &Connection, peer: &str, blocked: bool, now: i64) -> AppResult<bool> {
+    if blocked {
+        super::work::forget_caller(conn, peer)?;
+    }
     let at = blocked.then_some(now);
     Ok(conn.execute("UPDATE collective_people SET blocked_at = ?2, updated_at = ?3 WHERE peer = ?1", params![peer, at, now])? > 0)
 }

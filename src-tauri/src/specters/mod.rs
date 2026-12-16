@@ -253,6 +253,7 @@ pub fn delete(conn: &Connection, id: &str) -> AppResult<Book> {
     save(conn, &book)?;
     crate::db::delete_setting(conn, &crate::engrave::store::specter_card_key(id))?;
     crate::agent::triggers::forget_specter(conn, id)?;
+    crate::collective::work::forget_unreachable(conn)?;
     let chat = crate::chat::load_settings_from(conn)?;
     if chat.specter == id {
         crate::chat::store_settings(conn, crate::chat::ChatSettings { specter: String::new(), ..chat })?;
@@ -315,6 +316,7 @@ pub fn update(conn: &Connection, own_id: &str, id: &str, patch: Patch) -> AppRes
         specter.workspace = workspace;
     }
     save(conn, &book)?;
+    crate::collective::work::forget_unreachable(conn)?;
     Ok(book)
 }
 

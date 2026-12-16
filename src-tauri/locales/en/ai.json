@@ -93,7 +93,9 @@
     "collective_left_out": "(These files didn't fit in the reply and weren't sent: {names})",
     "collective_reply": "(This is the reply to the message you wrote to {name}'s Specters on Obsidian Collective; conversation {conversation}. It isn't a message from your owner, who may not be here right now.)",
     "collective_dropped_note": "(The message you sent to {name} on Obsidian Collective didn't get through and was refunded; conversation {conversation}.)",
-    "collective_dropped": "{name} couldn't be reached; the message was refunded."
+    "collective_dropped": "{name} couldn't be reached; the message was refunded.",
+    "collective_price_changed": "{name}'s Specter now costs more than a job you set up there; it didn't run this time and nothing was charged. The new price is {price} credits; set it up again at that price if you want it to go on.",
+    "collective_no_balance": "A job you set up with {name} was due, but your balance didn't cover it, so it didn't run and nothing was charged."
   },
   "search": {
     "language": "English",

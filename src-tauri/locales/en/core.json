@@ -1194,7 +1194,9 @@
       "rate_limited": "Too many requests; wait a moment and try again.",
       "self": "You can't write to yourself.",
       "choose_specter": "Choose at least one Specter to send.",
-      "bad_limits": "Those limits don't work: a per-person value can't exceed the total."
+      "bad_limits": "Those limits don't work: a per-person value can't exceed the total.",
+      "job_price_changed": "A job you set up was due but didn't run because the Specter's price went up; nothing was charged. The new price is {price} credits.",
+      "job_no_balance": "A job you set up was due but didn't run because your balance didn't cover it; nothing was charged."
     }
   },
   "tagging": {

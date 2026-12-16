@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use collective_protocol::conversations::{DropReason, Event, Happened};
+use collective_protocol::conversations::{DropReason, Event, Happened, Origin};
 use collective_protocol::ErrorCode;
 use serde_json::json;
 use tauri::{AppHandle, Manager};
@@ -70,6 +70,7 @@ pub fn reason_name(reason: DropReason) -> &'static str {
         DropReason::PriceChanged => "price_changed",
         DropReason::Cancelled => "cancelled",
         DropReason::Silent => "silent",
+        DropReason::Balance => "balance",
         DropReason::Unknown => "unknown",
     }
 }
@@ -92,11 +93,31 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) {
 
 async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me, event: &Event) -> AppResult<()> {
     let now = crate::commands::now_ms();
-    let tracked = threads::tracked(&*data.conn()?, &event.message)?;
+    if event.happened == Happened::Closed {
+        let conn = data.conn()?;
+        if let Some(thread) = threads::thread(&conn, "in", &event.with, &event.conversation)? {
+            super::work::forget_conversation(&conn, &thread.session_id)?;
+        }
+        return Ok(());
+    }
+    let mut tracked = threads::tracked(&*data.conn()?, &event.message)?;
+    if tracked.is_none() {
+        let conn = data.conn()?;
+        if let Some(thread) = threads::thread(&conn, "out", &event.with, &event.conversation)? {
+            let (specters, price) = match &event.happened {
+                Happened::Began { origin: Origin::Trigger { price_micro }, specters } => (specters.clone(), *price_micro),
+                Happened::Began { origin: Origin::Work, specters } => (specters.clone(), 0),
+                _ => (thread.specters.clone(), 0),
+            };
+            threads::track(&conn, NewTracked { id: &event.message, direction: "out", peer: &event.with, conversation: &event.conversation, session_id: &thread.session_id, chat_message: None, specters: &specters, price_micro: price, state: "processing" }, now)?;
+            tracked = threads::tracked(&conn, &event.message)?;
+        }
+    }
     let Some(tracked) = tracked else { return Ok(()) };
     let thread = threads::thread(&*data.conn()?, "out", &tracked.peer, &tracked.conversation)?;
     match &event.happened {
-        Happened::Started => threads::set_state(&*data.conn()?, &tracked.id, "processing", None, now)?,
+        Happened::Started | Happened::Began { .. } => threads::set_state(&*data.conn()?, &tracked.id, "processing", None, now)?,
+        Happened::Closed => {}
         Happened::Reply { reply, parts, from_key, .. } => {
             let letter = talk::read_reply(me, &tracked.id, reply, *parts, from_key).await.map_err(talk::failure)?;
             if let Some(thread) = thread.filter(|t| t.session_id == tracked.session_id) {
@@ -108,13 +129,26 @@ async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me
             threads::set_money(&conn, &tracked.id, None, Some(*charged_micro), now)?;
             threads::set_state(&conn, &tracked.id, "answered", (*charged_micro == 0).then_some("silent"), now)?;
         }
-        Happened::Dropped { reason, .. } => {
+        Happened::Dropped { reason, price_micro, .. } => {
             let state_name = if *reason == DropReason::Cancelled { "cancelled" } else { "dropped" };
             threads::set_state(&*data.conn()?, &tracked.id, state_name, Some(reason_name(*reason)), now)?;
-            if let Some(thread) = thread.filter(|t| t.kind == "a2a" && *reason != DropReason::Cancelled) {
+            if let Some(thread) = thread.clone().filter(|t| t.kind == "a2a" && *reason != DropReason::Cancelled) {
                 let name = threads::name_of(&*data.conn()?, &tracked.peer).unwrap_or_default();
                 let origin = json!({ "kind": "collective_dropped", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "reason": reason_name(*reason) });
-                let _ = crate::commands::chat::send_as(app, state, Arc::clone(data), thread.session_id.clone(), crate::t!("ai.chat.collective_dropped", name = name), Vec::new(), None, Some(origin)).await;
+                let text = match reason {
+                    DropReason::PriceChanged => crate::t!("ai.chat.collective_price_changed", name = name, price = price_micro.map(super::format_credits).unwrap_or_default()),
+                    DropReason::Balance => crate::t!("ai.chat.collective_no_balance", name = name),
+                    _ => crate::t!("ai.chat.collective_dropped", name = name),
+                };
+                let _ = crate::commands::chat::send_as(app, state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), None, Some(origin)).await;
+            }
+            let refused = match reason {
+                DropReason::PriceChanged => Some(crate::t!("core.collective.talk.job_price_changed", price = price_micro.map(super::format_credits).unwrap_or_default())),
+                DropReason::Balance => Some(crate::t!("core.collective.talk.job_no_balance")),
+                _ => None,
+            };
+            if let (Some(thread), Some(text)) = (thread.filter(|t| t.kind == "h2a"), refused.filter(|_| tracked.chat_message.is_none())) {
+                notice(app, data, &thread, &tracked, &text)?;
             }
         }
     }
@@ -142,6 +176,16 @@ async fn arrive(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread:
     crate::chat::store::set_message_specter(&conn, &stored.id, tracked.specters.first().map(String::as_str))?;
     crate::chat::store::touch_session(&conn, &thread.session_id, now)?;
     conn.execute("UPDATE chat_sessions SET read_at = NULL WHERE id = ?1 AND read_at IS NOT NULL AND read_at < ?2", rusqlite::params![thread.session_id, now])?;
+    crate::chat::emit(app, &data.profile_id, &stored);
+    Ok(())
+}
+
+fn notice(app: &AppHandle, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, text: &str) -> AppResult<()> {
+    let conn = data.conn()?;
+    let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": "collective_notice", "peer": tracked.peer, "message": tracked.id } });
+    let now = crate::commands::now_ms();
+    let stored = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &thread.session_id, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
+    crate::chat::store::touch_session(&conn, &thread.session_id, now)?;
     crate::chat::emit(app, &data.profile_id, &stored);
     Ok(())
 }

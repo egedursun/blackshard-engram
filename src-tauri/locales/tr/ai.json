@@ -93,7 +93,9 @@
     "collective_left_out": "(Şu dosyalar cevaba sığmadığı için gönderilmedi: {names})",
     "collective_reply": "(Bu, Obsidian Collective'de {name} adlı kişinin Specter'larına yazdığın mesajın cevabı; konuşma {conversation}. Bu bir kullanıcı mesajı değil; sahibin şu an burada olmayabilir.)",
     "collective_dropped_note": "(Obsidian Collective'de {name} adlı kişiye gönderdiğin mesaj ulaşmadı ve ücreti iade edildi; konuşma {conversation}.)",
-    "collective_dropped": "{name} adlı kişiye ulaşılamadı; mesajın ücreti iade edildi."
+    "collective_dropped": "{name} adlı kişiye ulaşılamadı; mesajın ücreti iade edildi.",
+    "collective_price_changed": "{name} adlı kişinin Specter fiyatı, kurduğun bir işin fiyatından yükseldi; o iş bu sefer çalışmadı ve hiçbir ücret alınmadı. Yeni fiyat {price} kredi; devam etmesini istiyorsan yeni fiyatla yeniden kur.",
+    "collective_no_balance": "{name} adlı kişide kurduğun bir iş tetiklendi ama bakiyen yetmediği için çalışmadı; hiçbir ücret alınmadı."
   },
   "search": {
     "language": "Turkish",

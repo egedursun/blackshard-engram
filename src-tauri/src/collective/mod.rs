@@ -14,6 +14,7 @@ pub mod talk;
 pub mod threads;
 pub mod incoming;
 pub mod outgoing;
+pub mod work;
 #[cfg(test)]
 mod tests;
 

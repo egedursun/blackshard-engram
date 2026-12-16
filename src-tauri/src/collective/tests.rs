@@ -478,3 +478,58 @@ fn every_model_call_in_a_callers_conversation_counts_toward_that_caller() {
     drop(conn);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_callers_jobs_go_with_their_conversation_their_access_a_block_or_a_new_profile() {
+    use super::threads::{self, Thread};
+    use rusqlite::params;
+    let (dir, state) = fresh("caller-jobs");
+    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "isler-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+    let data = enter(&state, &profile.id, "isler-sifresi-1", 2);
+    let conn = data.conn().unwrap();
+    let (ali, ayse) = ("a1".repeat(16), "b2".repeat(16));
+    let mut sessions = Vec::new();
+    for (peer, specter) in [(&ali, "bond"), (&ali, "expert"), (&ayse, "bond")] {
+        let session = crate::chat::store::create_session(&conn, peer, 3).unwrap().id;
+        threads::add_thread(&conn, &Thread { direction: "in".into(), peer: peer.clone(), conversation: crate::chat::store::new_id(), kind: "in".into(), session_id: session.clone(), specters: vec![specter.into()], created_at: 3 }).unwrap();
+        sessions.push((peer.clone(), specter.to_string(), session));
+    }
+    let own = crate::chat::store::create_session(&conn, "Kendi", 3).unwrap().id;
+    let job = |session: &str, peer: Option<&str>, specter: &str| {
+        let key = peer.map(crate::agent::speaker_key);
+        conn.execute("INSERT INTO agent_tasks (id, title, status, session_id, speaker, speaker_key, source, created_at, updated_at) VALUES (?1, 'iş', 'open', ?2, ?3, ?4, 'chat', 1, 1)", params![crate::chat::store::new_id(), session, peer, key]).unwrap();
+        conn.execute("INSERT INTO agent_triggers (id, name, kind, spec, prompt, token, session_id, speaker, speaker_key, created_at, updated_at, specters) VALUES (?1, 'iş', 'cron', '{}', 'yap', ?2, ?3, ?4, ?5, 1, 1, ?6)", params![crate::chat::store::new_id(), crate::chat::store::new_id(), session, peer, key, serde_json::json!([specter]).to_string()]).unwrap();
+    };
+    for name in ["bond", "expert"] {
+        crate::specters::update(&conn, &profile.id, name, crate::specters::Patch { everyone: Some(true), ..Default::default() }).unwrap();
+    }
+    for (peer, specter, session) in &sessions {
+        job(session, Some(peer), specter);
+    }
+    job(&own, None, "bond");
+    let count = |table: &str, peer: Option<&str>| -> i64 {
+        match peer {
+            Some(p) => conn.query_row(&format!("SELECT COUNT(*) FROM {table} WHERE speaker_key = ?1"), params![crate::agent::speaker_key(p)], |r| r.get(0)).unwrap(),
+            None => conn.query_row(&format!("SELECT COUNT(*) FROM {table} WHERE speaker_key IS NULL"), [], |r| r.get(0)).unwrap(),
+        }
+    };
+    crate::specters::update(&conn, &profile.id, "expert", crate::specters::Patch { price_micro: Some(10_000), ..Default::default() }).unwrap();
+    assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (2, 2), "a change that keeps access removes nothing");
+
+    super::work::forget_conversation(&conn, &sessions[1].2).unwrap();
+    assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (1, 1), "deleting a conversation takes the jobs set up in it");
+
+    crate::specters::update(&conn, &profile.id, "bond", crate::specters::Patch { everyone: Some(false), people: Some(vec![crate::specters::Person { id: ayse.clone(), price_micro: None }]), ..Default::default() }).unwrap();
+    assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (0, 0), "a caller taken off a Specter's access loses the jobs tied to it");
+    assert_eq!((count("agent_tasks", Some(&ayse)), count("agent_triggers", Some(&ayse))), (1, 1), "someone still on the list keeps theirs");
+
+    threads::set_blocked(&conn, &ayse, true, 5).unwrap();
+    assert_eq!((count("agent_tasks", Some(&ayse)), count("agent_triggers", Some(&ayse))), (0, 0), "a block takes every job of the blocked caller");
+
+    job(&sessions[0].2, Some(&ali), "bond");
+    super::work::forget_all_callers(&conn).unwrap();
+    assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (0, 0), "a profile born from this one starts without callers' jobs");
+    assert_eq!((count("agent_tasks", None), count("agent_triggers", None)), (1, 1), "the owner's own jobs are never touched");
+    drop(conn);
+    let _ = fs::remove_dir_all(dir);
+}
