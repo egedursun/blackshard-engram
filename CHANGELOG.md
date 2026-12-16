@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- A Specter's settings warn when its workspace is on but System tools are off, so nobody can have code run, and turn them on in one step.
 - API and MCP clients can write to Specters with `engram_contact`: the conversation opens as its own chat in the Own tab, replies arrive there, and paid messages ask for approval in the app.
 - The clone remembers the people it knows on Collective: each one is in its agent memory with their engram ID, the Specters you talked to and what about, so it can find someone by name or topic and write to them again. Callers' own conversations stay out of it.
 - Specters with a workspace now do real work for callers: they can search, read cards and hand parts of a job to other engrams within the share of the price the caller paid, send extra messages inside a caller's turn, and run triggers callers ask for. A caller's trigger keeps the price it was set up at, is charged when it fires, waits its turn under the same limits and sends its result to them; it stops if the price goes up or their balance runs short. Results that come back later reach the caller without a new price, and one paid message's job can use at most the per-person token limit.

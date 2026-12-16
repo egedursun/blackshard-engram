@@ -201,6 +201,7 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
           setDeleting(opened);
           setOpenId(null);
         }}
+        onNavigate={onNavigate}
       />
 
       <SpecterCreateDialog

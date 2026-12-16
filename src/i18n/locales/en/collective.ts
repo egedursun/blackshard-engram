@@ -380,6 +380,13 @@ export const collective: Messages["collective"] = {
       label: "Workspace",
       body: "When on, people talking to this Specter can run code on your computer in an isolated folder. It can reach the internet; it can't reach your home network or local services on your computer.",
       unsupported: "Windows has no built-in sandbox, so the workspace can't be turned on on this computer.",
+      systemOff: {
+        title: "Running code is off",
+        body: "The workspace is on, but System tools are off in your tool settings. Nobody talking to this Specter can have commands run or get file tools; the clone can only write and explain.",
+        enable: "Turn on System tools",
+        settings: "Tool settings",
+        note: "They turn on in your own chats too, where commands still run only with your approval. In incoming conversations they run in the isolated folder without asking.",
+      },
     },
     custom: {
       create: "Create a Custom Specter",

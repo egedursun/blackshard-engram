@@ -379,6 +379,13 @@ export const collective = {
       label: "Çalışma alanı",
       body: "Açıkken bu Specter'la konuşanlar bilgisayarında, yalıtılmış bir klasörde kod çalıştırabilir. İnternete çıkabilir; ev ağına ve bilgisayarındaki yerel servislere erişemez.",
       unsupported: "Windows'un hazır bir sandbox'ı olmadığı için çalışma alanı bu bilgisayarda açılamaz.",
+      systemOff: {
+        title: "Kod çalıştırma kapalı",
+        body: "Çalışma alanı açık, ama araç ayarlarında Sistem araçları kapalı. Bu Specter'la konuşanlar için komut çalıştırılamaz ve dosya araçları gelmez; klon yalnızca yazıp anlatabilir.",
+        enable: "Sistem araçlarını aç",
+        settings: "Araç ayarları",
+        note: "Kendi sohbetlerinde de açılır; orada komutlar yine senin onayınla çalışır. Gelen konuşmalarda yalnızca yalıtılmış klasörde, onaysız çalışır.",
+      },
     },
     custom: {
       create: "Custom Specter oluştur",

@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, Loader2, Trash2 } from "lucide-react";
+import { ArrowUpRight, Check, Loader2, SquareTerminal, Trash2 } from "lucide-react";
 
 import { api, type Specter, type SpecterBook, type SpecterPatch } from "@/lib/api";
 import { Markdown } from "@/components/chat/markdown";
 import { t } from "@/i18n";
 import { errorText } from "@/lib/use-action";
+import { requestSettings } from "@/lib/settings-request";
+import type { PageKey } from "@/shell/app-shell";
 import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/chat/toggle";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,73 @@ function Block({ title, body, children, tone }: { title: string; body: string; c
       <p className="mt-0.5 mb-3.5 text-[12.5px] leading-5 text-muted-foreground">{body}</p>
       {children}
     </section>
+  );
+}
+
+const SYSTEM = "system";
+
+function useSystemTools(active: boolean) {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    const load = () =>
+      api.toolsList().then(
+        (list) => live && setOn(list.find((s) => s.id === SYSTEM)?.enabled ?? false),
+        () => live && setOn(null),
+      );
+    void load();
+    const off = api.onToolsChanged(() => void load());
+    return () => {
+      live = false;
+      void off.then((f) => f());
+    };
+  }, [active]);
+  return [on, setOn] as const;
+}
+
+function SystemOff({ onEnabled, onOpenTools }: { onEnabled: () => void; onOpenTools?: () => void }) {
+  const W = t.collective.specters.workspace.systemOff;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const enable = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.toolsSetEnabled(SYSTEM, true);
+      onEnabled();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div role="status" className="mt-3.5 flex gap-3 rounded-xl bg-warning/[0.07] px-3.5 py-3 ring-1 ring-inset ring-warning/25">
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-warning/12 text-warning ring-1 ring-inset ring-warning/25">
+        <SquareTerminal className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-semibold text-foreground">{W.title}</p>
+        <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{W.body}</p>
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={() => void enable()} disabled={busy} className="h-8">
+            {busy ? <Loader2 className="animate-spin" /> : <SquareTerminal />} {W.enable}
+          </Button>
+          {onOpenTools && (
+            <Button size="sm" variant="ghost" onClick={onOpenTools} className="h-8 text-muted-foreground hover:text-foreground">
+              {W.settings} <ArrowUpRight />
+            </Button>
+          )}
+        </div>
+        <p className="mt-2 text-[11.5px] leading-4 text-muted-foreground">{W.note}</p>
+        {error && (
+          <p role="alert" className="mt-1.5 text-[11.5px] leading-4 text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -49,6 +118,7 @@ export function SpecterSettings({
   onToggle,
   onPatch,
   onDelete,
+  onNavigate,
 }: {
   specter: Specter | null;
   book: SpecterBook;
@@ -60,6 +130,7 @@ export function SpecterSettings({
   onToggle: (on: boolean) => void;
   onPatch: (patch: SpecterPatch) => Promise<unknown>;
   onDelete: () => void;
+  onNavigate?: (page: PageKey) => void;
 }) {
   const L = t.collective.specters;
   const V = L.view;
@@ -72,6 +143,8 @@ export function SpecterSettings({
   const [card, setCard] = useState<string | null | undefined>(undefined);
   const [showCard, setShowCard] = useState(false);
   const cardId = specter?.id ?? null;
+  const working = Boolean(specter?.workspace && book.workspaceSupported);
+  const [systemOn, setSystemOn] = useSystemTools(working);
   const hasCard = specter?.card ?? false;
   useEffect(() => {
     setShowCard(false);
@@ -214,6 +287,19 @@ export function SpecterSettings({
 
               <Block title={S.work.title} body={S.work.body}>
                 <Toggle checked={specter.workspace && book.workspaceSupported} disabled={!book.workspaceSupported || saving} onChange={(on) => void patch({ workspace: on })} label={L.workspace.label} description={book.workspaceSupported ? L.workspace.body : L.workspace.unsupported} />
+                {working && systemOn === false && (
+                  <SystemOff
+                    onEnabled={() => setSystemOn(true)}
+                    onOpenTools={
+                      onNavigate &&
+                      (() => {
+                        requestSettings("tools");
+                        onClose();
+                        onNavigate("chat");
+                      })
+                    }
+                  />
+                )}
               </Block>
 
               {specter.kind === "custom" && (
