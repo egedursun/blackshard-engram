@@ -7,11 +7,20 @@ use std::process::{Command, Stdio};
 
 const BIN: &str = env!("CARGO_BIN_EXE_blackshard-winbox");
 
+const LIMIT: std::time::Duration = std::time::Duration::from_secs(300);
+
+fn step(what: &str) {
+    eprintln!("[winbox test] {what}");
+}
+
 fn winbox(args: &[&str]) -> std::process::Output {
+    step(&format!("winbox {}", args.first().unwrap_or(&"")));
     Command::new(BIN).args(args).output().unwrap()
 }
 
 fn sandboxed(store: &Path, room: &Path, script: &str) -> (i32, String) {
+    step(&format!("run in {}: {}", room.file_name().unwrap().to_string_lossy(), script.chars().take(90).collect::<String>()));
+    let started = std::time::Instant::now();
     let mut child = Command::new(BIN)
         .args([store.to_str().unwrap(), room.to_str().unwrap()].iter().fold(vec!["run"], |mut v, a| {
             v.push(a);
@@ -28,8 +37,31 @@ fn sandboxed(store: &Path, room: &Path, script: &str) -> (i32, String) {
         .spawn()
         .unwrap();
     child.stdin.take().unwrap().write_all(format!("{script}\nexit $LASTEXITCODE\n").as_bytes()).unwrap();
-    let out = child.wait_with_output().unwrap();
-    (out.status.code().unwrap_or(-1), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+    let (mut stdout, mut stderr) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
+    let out = std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = std::io::Read::read_to_string(&mut stdout, &mut text);
+        text
+    });
+    let err = std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = std::io::Read::read_to_string(&mut stderr, &mut text);
+        text
+    });
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if started.elapsed() > LIMIT {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("stopped after {}s: {script}\n{}{}", LIMIT.as_secs(), out.join().unwrap_or_default(), err.join().unwrap_or_default());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
+    let text = format!("{}{}", out.join().unwrap_or_default(), err.join().unwrap_or_default());
+    step(&format!("  exit {:?} after {:.1}s", status.code(), started.elapsed().as_secs_f32()));
+    (status.code().unwrap_or(-1), text)
 }
 
 fn tcp(host: &str, port: u16) -> String {

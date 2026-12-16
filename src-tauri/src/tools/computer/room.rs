@@ -7,6 +7,7 @@ use crate::user_data::UserData;
 
 pub const DIR: &str = "specter-work";
 pub const LIMITS: &str = "specters.limits";
+#[cfg(not(windows))]
 pub const RELAY_PORT: u16 = 3128;
 const GB: u64 = 1024 * 1024 * 1024;
 
@@ -131,17 +132,22 @@ pub fn available() -> bool {
     }
 }
 
+#[cfg(not(windows))]
 fn quote(path: &Path) -> String {
     format!("\"{}\"", path.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\""))
 }
 
+#[cfg(not(windows))]
 fn ancestors(path: &Path) -> Vec<PathBuf> {
     path.ancestors().skip(1).filter(|p| p.parent().is_some()).map(Path::to_path_buf).collect()
 }
 
+#[cfg(not(windows))]
 const MAC_READ: [&str; 11] = ["/usr", "/bin", "/sbin", "/System", "/opt", "/private/etc", "/private/var/db/timezone", "/private/var/select", "/Library/Developer", "/Library/Frameworks", "/Applications/Xcode.app"];
+#[cfg(not(windows))]
 const MAC_ROOTS: [&str; 7] = ["/", "/etc", "/var", "/tmp", "/private", "/private/var", "/Library"];
 
+#[cfg(not(windows))]
 pub fn seatbelt(room: &Room) -> String {
     let writable = |p: &Path| if room.full { String::new() } else { format!(" (subpath {})", quote(p)) };
     let meta: String = ancestors(&room.work).iter().chain(ancestors(&room.tmp).iter()).map(|p| format!(" (literal {})", quote(p))).chain(MAC_ROOTS.iter().map(|p| format!(" (literal {})", quote(Path::new(p))))).collect();
@@ -314,10 +320,15 @@ pub mod windows {
 pub mod linux {
     use std::path::{Path, PathBuf};
 
+    #[cfg(not(windows))]
     pub const SOCKET_DIR_IN: &str = "/run/blackshard-proxy";
+    #[cfg(not(windows))]
     pub const SOCKET_IN: &str = "/run/blackshard-proxy/proxy.sock";
+    #[cfg(not(windows))]
     pub const RELAY_IN: &str = "/run/blackshard/relay";
+    #[cfg(not(windows))]
     const SYSTEM: [&str; 7] = ["/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc"];
+    #[cfg(not(windows))]
     const OPTIONAL: [&str; 2] = ["/opt", "/nix/store"];
 
     pub fn bwrap() -> Option<PathBuf> {
@@ -395,6 +406,7 @@ pub mod linux {
         Ok(())
     }
 
+    #[cfg(not(windows))]
     pub fn args(room: &super::Room, socket: &Path, relay: &Path) -> Vec<std::ffi::OsString> {
         let mut out: Vec<std::ffi::OsString> = Vec::new();
         let mut push = |items: &[&std::ffi::OsStr]| out.extend(items.iter().map(|s| s.to_os_string()));
