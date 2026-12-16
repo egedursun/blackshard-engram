@@ -137,3 +137,14 @@ fn the_chat_answers_as_a_specter_only_with_its_card_and_its_tools_follow_the_wor
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn the_owner_sees_a_customs_description() {
+    let (dir, conn) = conn();
+    let custom = create(&conn, Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Kod".into(), fields: vec![57], mode: Mode::Soft }, 3).unwrap();
+    let shown = serde_json::to_value(crate::commands::specters::view(&conn, load(&conn).unwrap()).unwrap()).unwrap();
+    let row = shown["specters"].as_array().unwrap().iter().find(|s| s["id"] == custom.id.as_str()).unwrap().clone();
+    assert_eq!(row["description"], crate::specters::TEST_DESCRIPTION);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}

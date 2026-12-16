@@ -19,6 +19,7 @@ pub struct SpecterView {
     pub id: String,
     pub kind: Kind,
     pub name: Option<String>,
+    pub description: Option<String>,
     pub fields: Vec<u16>,
     pub mode: Option<Mode>,
     pub on: bool,
@@ -40,7 +41,7 @@ pub struct SpectersView {
     pub workspace_supported: bool,
 }
 
-fn view(conn: &rusqlite::Connection, book: Book) -> AppResult<SpectersView> {
+pub(crate) fn view(conn: &rusqlite::Connection, book: Book) -> AppResult<SpectersView> {
     let specters = book
         .specters
         .into_iter()
@@ -51,6 +52,7 @@ fn view(conn: &rusqlite::Connection, book: Book) -> AppResult<SpectersView> {
                 id: s.id,
                 kind: s.kind,
                 name: s.name,
+                description: s.description,
                 mode: s.mode,
                 on: s.on,
                 price_micro: s.price_micro,
