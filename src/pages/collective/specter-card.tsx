@@ -2,6 +2,7 @@ import { Loader2, Plus, Settings2, UserX } from "lucide-react";
 
 import type { Specter, SpecterBook } from "@/lib/api";
 import { t } from "@/i18n";
+import { describeSpecter } from "@/components/chat/collective/shared";
 import { formatCredits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/chat/toggle";
@@ -55,7 +56,7 @@ export function SpecterCard({ specter, book, busy, turning, writing = false, siz
       </button>
 
       <div className="flex flex-1 flex-col gap-3.5 px-4 pt-3.5 pb-4">
-        {size === "lg" && <p className="line-clamp-2 min-h-[2.5rem] text-[12.5px] leading-5 text-muted-foreground">{L.kinds[specter.kind].who}</p>}
+        {size === "lg" && <p className="line-clamp-2 min-h-[2.5rem] text-[12.5px] leading-5 text-muted-foreground" title={describeSpecter(specter.kind, specter.description) ?? undefined}>{describeSpecter(specter.kind, specter.description) ?? L.kinds[specter.kind].who}</p>}
         <dl className="grid grid-cols-4 gap-3 border-t border-border/50 pt-3">
           <Fact label={L.facts.fields} value={specter.kind === "legacy" ? L.facts.all : `${specter.fields.length}/${total}`} />
           <Fact label={L.facts.mode} value={specter.mode ? L.mode[specter.mode] : L.facts.unfiltered} />

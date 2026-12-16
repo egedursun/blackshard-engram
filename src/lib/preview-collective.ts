@@ -79,8 +79,9 @@ async function runSync(emit: (event: string, payload: unknown) => void, profileI
 }
 
 const previewEngraved = ["done", "stale"].includes(new URLSearchParams(window.location.search).get("engrave") ?? "");
-const preset = (kind: Specter["kind"]): Specter => ({ id: kind, kind, name: null, fields: [], mode: kind === "legacy" ? null : "soft", on: false, priceMicro: 0, everyone: false, people: [], workspace: false, card: kind === "legacy" || previewEngraved });
+const preset = (kind: Specter["kind"]): Specter => ({ id: kind, kind, name: null, description: null, fields: [], mode: kind === "legacy" ? null : "soft", on: false, priceMicro: 0, everyone: false, people: [], workspace: false, card: kind === "legacy" || previewEngraved });
 const book: SpecterBook = { paused: false, specters: (["legacy", "bond", "expert", "probe"] as const).map(preset).map((x) => (x.kind === "bond" && new URLSearchParams(window.location.search).get("specters") === "nobody" ? { ...x, on: true, card: true } : x)), maxCustom: 16, maxNameChars: 40, priceStepMicro: 10_000, workspaceSupported: true };
+if (new URLSearchParams(window.location.search).get("customs") === "old") book.specters.push({ ...preset("bond"), id: "c".repeat(32), kind: "custom", name: "Kod mentoru", fields: [104, 105], card: true });
 const hidden = new Set<string>();
 let schema: SpecterSchema | null = null;
 
@@ -117,11 +118,16 @@ async function spectersPreview(cmd: string, args: Record<string, unknown> | unde
       return withFields();
     case "specters_schema":
       return s;
+    case "specters_describe": {
+      const target = book.specters.find((x) => x.id === args?.id);
+      if (target) target.description = String(args?.description ?? "").trim();
+      return withFields();
+    }
     case "specters_create": {
       const name = String(args?.name ?? "").trim();
       if (!name) return fail("Bir ad yaz.");
       if (book.specters.some((x) => x.name?.toLowerCase() === name.toLowerCase())) return fail("Bu adda bir Specter zaten var.");
-      book.specters.push({ id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), kind: "custom", name, fields: (args?.fields as number[]) ?? [], mode: (args?.mode as Specter["mode"]) ?? "soft", on: false, priceMicro: 0, everyone: false, people: [], workspace: false, card: false });
+      book.specters.push({ id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), kind: "custom", name, description: String(args?.description ?? "").trim() || null, fields: (args?.fields as number[]) ?? [], mode: (args?.mode as Specter["mode"]) ?? "soft", on: false, priceMicro: 0, everyone: false, people: [], workspace: false, card: false });
       return withFields();
     }
     case "specters_delete":

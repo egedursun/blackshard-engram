@@ -135,6 +135,11 @@ pub fn record_doc(source_kind: Source, lang: &str, source: &Map<String, Value>, 
     Some(Doc { id: String::new(), source: source_kind, specters, lang: lang.to_string(), fields: tags, title, content: clipped(content), caption, meta }.sealed())
 }
 
+pub fn description_doc(specter: &str, lang: &str, text: &str) -> Option<Doc> {
+    let doc = Doc { id: String::new(), source: Source::Description, specters: vec![specter.to_string()], lang: lang.to_string(), fields: Vec::new(), title: None, content: text.trim().to_string(), caption: None, meta: Meta::default() }.sealed();
+    doc.is_sound().then_some(doc)
+}
+
 pub fn card_docs(specter: &str, lang: &str, rows: &[(u16, String)]) -> Vec<Doc> {
     let label = |field: u16| crate::engrave::schema::sections().iter().flat_map(|s| s.fields.iter()).find(|f| f.id == field).map(|f| f.label.get(crate::i18n::parse_or_default(lang)).to_string());
     rows.iter()
@@ -184,6 +189,9 @@ pub async fn build(state: &AppState, data: &UserData) -> AppResult<Option<Built>
     let mut docs = Vec::new();
     for card in &cards {
         docs.extend(card_docs(&card.id, &card.lang, &card.rows));
+        if let Some(text) = book.get(&card.id).filter(|s| s.kind == crate::specters::Kind::Custom).and_then(|s| s.description.as_deref()) {
+            docs.extend(description_doc(&card.id, &card.lang, text));
+        }
     }
     if !seers.is_empty() {
         let Some(client) = state.search.client() else { return Ok(None) };
@@ -352,5 +360,8 @@ mod tests {
         let docs = card_docs("expert", "tr", &[(57, "Derleyici yazar".into()), (57, "Rust".into()), (12, "İstanbul".into())]);
         assert_eq!(docs.len(), 3);
         assert!(docs.iter().all(|d| d.is_sound() && d.source == Source::Card && d.specters == vec!["expert".to_string()] && d.fields.len() == 1));
+        let described = description_doc("c1", "tr", crate::specters::TEST_DESCRIPTION).expect("a Custom's description goes to the index");
+        assert!(described.source == Source::Description && described.fields.is_empty() && described.specters == vec!["c1".to_string()]);
+        assert!(description_doc("c1", "tr", "kısa").is_none(), "a description outside 100–300 characters never leaves");
     }
 }

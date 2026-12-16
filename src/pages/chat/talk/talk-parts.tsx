@@ -16,7 +16,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { VideoDialog, VideoThumb } from "@/components/media-player";
 import { RecordingPlayer } from "@/components/recording-player";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { CopyId, specterTitle } from "@/components/chat/collective/shared";
+import { CopyId, describeSpecter, specterTitle } from "@/components/chat/collective/shared";
 import { SpecterPanel } from "@/components/chat/collective/inspect-frame";
 import { ProfileAvatar } from "@/components/profile-avatar";
 
@@ -261,7 +261,7 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
           </Button>
         </Menu.Trigger>
         <Menu.Portal container={container}>
-          <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[150] w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-1.5 shadow-lg ring-1 ring-border/70 outline-none">
+          <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[150] w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-1.5 shadow-lg ring-1 ring-border/70 outline-none">
             <p className="px-2 pt-1 pb-1.5 text-[11.5px] leading-4 text-muted-foreground">{T.pickHint}</p>
             {specters.map((s) => {
               const on = chosen.includes(s.id);
@@ -281,6 +281,7 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
                       <span className="truncate text-[13px] font-medium text-foreground">{specterTitle(s.kind, s.name)}</span>
                       <SpecterMeta specter={s} />
                     </span>
+                    {describeSpecter(s.kind, s.description) && <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-[1.45] text-foreground/75">{describeSpecter(s.kind, s.description)}</span>}
                     <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{[s.workspace ? T.workspaceOn : T.workspaceOff, s.online ? t.chat.collective.inspect.online : t.chat.collective.inspect.offline].join(" · ")}</span>
                   </span>
                 </Menu.CheckboxItem>

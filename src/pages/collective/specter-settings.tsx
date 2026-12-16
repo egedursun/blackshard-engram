@@ -15,6 +15,9 @@ import { SpecterArt } from "./specter-art";
 import { specterState } from "./specter-card";
 import { PriceInput } from "./specter-price";
 import { localized, specterName, useSpecterSchema } from "./use-specters";
+import { ABOUT_MAX, ABOUT_MIN } from "./specter-create-dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { describeSpecter } from "@/components/chat/collective/shared";
 
 function Block({ title, body, children, tone }: { title: string; body: string; children: ReactNode; tone?: "danger" }) {
   return (
@@ -23,6 +26,51 @@ function Block({ title, body, children, tone }: { title: string; body: string; c
       <p className="mt-0.5 mb-3.5 text-[12.5px] leading-5 text-muted-foreground">{body}</p>
       {children}
     </section>
+  );
+}
+
+function AboutBlock({ specter, onDescribe }: { specter: Specter; onDescribe: (text: string) => Promise<unknown> }) {
+  const A = t.collective.specters.sections.about;
+  const C = t.collective.specters.create;
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const about = describeSpecter(specter.kind, specter.description);
+  if (about) {
+    return (
+      <>
+        <p className="rounded-xl bg-background/40 px-4 py-3 text-[13px] leading-[1.6] text-foreground/90 ring-1 ring-inset ring-border/70">{about}</p>
+        <p className="mt-2 text-[11.5px] leading-4 text-muted-foreground">{specter.kind === "custom" ? A.fixed : A.preset}</p>
+      </>
+    );
+  }
+  const count = [...text.trim()].length;
+  const save = async () => {
+    if (count < ABOUT_MIN) return setError(C.needAbout(ABOUT_MIN));
+    setBusy(true);
+    setError(null);
+    try {
+      await onDescribe(text.trim());
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <p className="rounded-xl bg-warning/[0.06] px-4 py-2.5 text-[12.5px] leading-5 text-foreground/85 ring-1 ring-inset ring-warning/25">{A.missing}</p>
+      <Textarea value={text} maxLength={ABOUT_MAX} rows={3} placeholder={C.aboutPlaceholder} disabled={busy} onChange={(e) => setText(e.target.value.replace(/\n/g, " "))} aria-label={A.title} className="resize-none text-[13.5px] leading-[1.55]" />
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={cn("text-[11.5px] tabular-nums", count < ABOUT_MIN ? "text-muted-foreground" : "text-success")}>{C.aboutCount(count, ABOUT_MIN, ABOUT_MAX)}</span>
+        <p role={error ? "alert" : undefined} className="min-w-0 flex-1 text-[12px] text-destructive">
+          {error}
+        </p>
+        <Button type="button" size="sm" disabled={busy || count < ABOUT_MIN} onClick={() => void save()}>
+          {busy ? <Loader2 className="animate-spin" /> : <Check />} {A.save}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -36,6 +84,7 @@ export function SpecterSettings({
   onClose,
   onToggle,
   onPatch,
+  onDescribe,
   onDelete,
 }: {
   specter: Specter | null;
@@ -47,6 +96,7 @@ export function SpecterSettings({
   onClose: () => void;
   onToggle: (on: boolean) => void;
   onPatch: (patch: SpecterPatch) => Promise<unknown>;
+  onDescribe: (text: string) => Promise<unknown>;
   onDelete: () => void;
 }) {
   const L = t.collective.specters;
@@ -134,6 +184,10 @@ export function SpecterSettings({
                   </span>
                 ) : null}
               </div>
+
+              <Block title={S.about.title} body={S.about.body}>
+                <AboutBlock specter={specter} onDescribe={onDescribe} />
+              </Block>
 
               <Block title={S.access.title} body={S.access.body}>
                 <SpecterAccess specter={specter} step={book.priceStepMicro} synced={synced} busy={saving} onChange={(next) => patch(next)} />

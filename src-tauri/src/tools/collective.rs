@@ -13,6 +13,9 @@ use crate::state::AppState;
 
 pub const SEARCH: &str = "engram_search";
 pub const INSPECT: &str = "engram_inspect";
+pub const CARD: &str = "engram_card";
+const CARD_PAGE_TOKENS: usize = 6_000;
+const PRESETS: [&str; 4] = ["legacy", "bond", "expert", "probe"];
 pub const CONTACT: &str = "engram_contact";
 pub const SAVE: &str = "engram_save";
 pub const LIST: &str = "engram_list";
@@ -81,10 +84,26 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(read_only()),
         Tool::new(
             INSPECT,
-            format!("Looks closely at up to {MAX_INSPECT} people on Obsidian Collective by their IDs (from engram_search). For each person it returns the Specters you may talk to with their full card (what that Specter knows and shows), the price per reply in credits, the model that answers, whether its workspace is on (it can run code and do work), its prestige and whether it is online now. A person you can't reach comes back as not found."),
+            format!("Looks closely at up to {MAX_INSPECT} people on Obsidian Collective by their IDs (from engram_search). For each person it returns the Specters you may talk to: a description of who each is for and what it knows, its card's section titles and length, the price per reply in credits, the model that answers, whether its workspace is on (it can run code and do work), its prestige and whether it is online now. The four ready-made kinds: legacy is for family and later generations and knows everything; bond is for someone getting to know them as a friend or partner and knows almost everything outside work; expert is for employers, clients and colleagues and knows their work, character and skills; probe is for researchers and knows the basics, values and risk thresholds. Custom Specters are described by their owner. Don't choose a Specter by its name: read the descriptions, then read the cards of the likely ones with engram_card. A person you can't reach comes back as not found."),
             schema(json!({ "type": "object", "properties": { "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": MAX_INSPECT, "description": "Engram IDs, 32 hex characters each." } }, "required": ["ids"] })),
         )
         .with_title(crate::t!("core.collective.tools.inspect"))
+        .with_annotations(read_only()),
+        Tool::new(
+            CARD,
+            "Reads one Specter's card from engram_inspect, section by section. Without section it lists the card's sections with their length and gives the first one; with section (a title from that list) it gives that section. A long section comes in pages: pass page to read on. Read the cards of the Specters you are considering before choosing; never assume what a Specter knows from its name.",
+            schema(json!({
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string", "description": "The person's engram ID, 32 hex characters." },
+                    "specter": { "type": "string", "description": "The Specter's id from engram_inspect." },
+                    "section": { "type": "string", "description": "Optional: a section title from the card's list." },
+                    "page": { "type": "integer", "minimum": 1, "description": "Optional: page of a long section, starting at 1." }
+                },
+                "required": ["id", "specter"]
+            })),
+        )
+        .with_title(crate::t!("core.collective.tools.card"))
         .with_annotations(read_only()),
         Tool::new(
             CONTACT,
@@ -154,7 +173,7 @@ fn person(card: &PersonCard, lang: Lang) -> Value {
         "prestige": prestige(card.prestige),
         "specters": if card.labels.is_empty() { card.specters.iter().map(|id| json!({ "id": id, "kind": id })).collect::<Vec<_>>() } else { card.labels.iter().map(|l| json!({ "id": l.id, "kind": l.kind, "name": l.name })).collect::<Vec<_>>() },
         "matched_fields": card.fields.iter().map(|f| json!({ "id": f, "name": field_name(*f, lang) })).collect::<Vec<_>>(),
-        "card_quotes": card.quotes.iter().map(|q| json!({ "specter": q.specter, "field": field_name(q.field, lang), "text": q.text })).collect::<Vec<_>>(),
+        "card_quotes": card.quotes.iter().map(|q| json!({ "specter": q.specter, "field": if q.field == 0 { Some("description".to_string()) } else { field_name(q.field, lang) }, "text": q.text })).collect::<Vec<_>>(),
         "criteria_met": card.matched,
     })
 }
@@ -169,6 +188,69 @@ pub fn for_agent(result: &SearchResult, lang: Lang) -> Value {
         "languages": discovery::known_languages(),
         "people": result.cards.iter().map(|c| person(c, lang)).collect::<Vec<_>>(),
     })
+}
+
+pub fn about(kind: &str, description: Option<&str>) -> Option<String> {
+    if PRESETS.contains(&kind) {
+        return Some(crate::i18n::t(&format!("core.specters.about.{kind}")));
+    }
+    description.map(str::to_string)
+}
+
+fn words(text: &str) -> usize {
+    text.split_whitespace().count()
+}
+
+pub fn sections(card: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for line in card.lines() {
+        if let Some(title) = line.strip_prefix("## ") {
+            out.push((title.trim().to_string(), String::new()));
+            continue;
+        }
+        match out.last_mut() {
+            Some((_, body)) => {
+                body.push_str(line);
+                body.push('\n');
+            }
+            None if !line.trim().is_empty() => out.push((String::new(), format!("{line}\n"))),
+            None => {}
+        }
+    }
+    out.into_iter().map(|(t, b)| (t, b.trim().to_string())).filter(|(t, b)| !t.is_empty() || !b.is_empty()).collect()
+}
+
+pub fn card_page(card: &str, section: Option<&str>, page: usize) -> Result<Value, String> {
+    let all = sections(card);
+    if all.is_empty() {
+        return Err("This Specter's card is empty.".into());
+    }
+    let index = match section.map(str::trim).filter(|s| !s.is_empty()) {
+        None => 0,
+        Some(wanted) => {
+            let folded = |text: &str| text.chars().map(crate::agent::fold).collect::<String>();
+            let key = folded(wanted);
+            all.iter().position(|(t, _)| folded(t) == key).or_else(|| all.iter().position(|(t, _)| folded(t).contains(&key)))
+        }
+        .ok_or_else(|| format!("No section called \"{wanted}\". Sections: {}", all.iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>().join("; ")))?,
+    };
+    let (title, body) = &all[index];
+    let pages = super::pages::split(body, CARD_PAGE_TOKENS);
+    let total = pages.len().max(1);
+    let page = page.clamp(1, total);
+    let mut out = json!({
+        "section": title,
+        "page": page,
+        "pages": total,
+        "text": pages.get(page - 1).cloned().unwrap_or_default(),
+    });
+    if section.is_none() {
+        out["sections"] = json!(all.iter().map(|(t, b)| json!({ "title": t, "words": words(b) })).collect::<Vec<_>>());
+    }
+    if page < total {
+        out["next"] = json!(format!("Call engram_card again with page {} for the rest of this section.", page + 1));
+    }
+    Ok(out)
 }
 
 fn inspected(result: &Inspected) -> Value {
@@ -186,7 +268,9 @@ fn inspected(result: &Inspected) -> Value {
                 "workspace": s.workspace,
                 "prestige": prestige(s.prestige),
                 "online": s.online,
-                "card": s.card,
+                "description": about(&s.kind, s.description.as_deref()),
+                "card_sections": sections(&s.card).iter().map(|(title, body)| json!({ "title": title, "words": words(body) })).collect::<Vec<_>>(),
+                "card_words": words(&s.card),
             })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
     })
@@ -227,6 +311,26 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
             }
             match discovery::inspect(&state, ctx.data, ids).await {
                 Ok(result) => CallToolResult::success(vec![Content::text(NOTICE), Content::text(inspected(&result).to_string())]),
+                Err(e) => fail(e.to_string()),
+            }
+        }
+        CARD => {
+            let Some(id) = args.get("id").and_then(Value::as_str).map(|s| s.trim().to_lowercase()).filter(|i| crate::profiles::is_valid_id(i)) else {
+                return fail(crate::t!("core.collective.search.bad_ids", max = 1));
+            };
+            let specter = args.get("specter").and_then(Value::as_str).unwrap_or("").trim().to_string();
+            let section = args.get("section").and_then(Value::as_str);
+            let page = args.get("page").and_then(Value::as_u64).unwrap_or(1) as usize;
+            match discovery::inspect(&state, ctx.data, vec![id]).await {
+                Ok(result) => {
+                    let Some(found) = result.people.first().filter(|p| p.found).and_then(|p| p.specters.iter().find(|s| s.id == specter)) else {
+                        return fail(crate::t!("core.collective.tools.card_unknown"));
+                    };
+                    match card_page(&found.card, section, page) {
+                        Ok(value) => CallToolResult::success(vec![Content::text(NOTICE), Content::text(value.to_string())]),
+                        Err(e) => fail(e),
+                    }
+                }
                 Err(e) => fail(e.to_string()),
             }
         }
@@ -299,7 +403,7 @@ async fn list(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResult {
                 "blocked": person.as_ref().is_some_and(|p| p.blocked),
                 "reachable": found.is_some_and(|p| p.found && !p.specters.is_empty()),
                 "online": found.is_some_and(|p| p.specters.iter().any(|s| s.online)),
-                "specters": found.map(|p| p.specters.iter().map(|s| json!({ "id": s.id, "kind": s.kind, "name": s.name, "price_per_reply_credits": s.price_micro as f64 / collective_protocol::api::MICRO_PER_CREDIT as f64 })).collect::<Vec<_>>()).unwrap_or_default(),
+                "specters": found.map(|p| p.specters.iter().map(|s| json!({ "id": s.id, "kind": s.kind, "name": s.name, "description": about(&s.kind, s.description.as_deref()), "price_per_reply_credits": s.price_micro as f64 / collective_protocol::api::MICRO_PER_CREDIT as f64 })).collect::<Vec<_>>()).unwrap_or_default(),
             })
         })
         .collect();
@@ -367,6 +471,23 @@ async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_card_is_read_section_by_section_and_long_ones_in_pages() {
+        let long: String = (0..9_000).map(|i| format!("kelime{i} ")).collect();
+        let card = format!("## Kimlik\n- **Ad:** Deniz\n\n## İş ve kariyer\n{long}\n## Değerler\n- Dürüstlük");
+        let first = card_page(&card, None, 1).unwrap();
+        assert_eq!(first["section"], "Kimlik");
+        assert_eq!(first["sections"].as_array().unwrap().iter().map(|s| s["title"].as_str().unwrap()).collect::<Vec<_>>(), vec!["Kimlik", "İş ve kariyer", "Değerler"], "the first read lists every section");
+        let work = card_page(&card, Some("iş ve kariyer"), 1).unwrap();
+        assert!(work["pages"].as_u64().unwrap() > 1 && work["next"].is_string(), "a long section comes in pages");
+        let last = work["pages"].as_u64().unwrap() as usize;
+        let end = card_page(&card, Some("İş ve kariyer"), last).unwrap();
+        assert!(end["text"].as_str().unwrap().contains("kelime8999") && end.get("next").is_none(), "the last page ends the section");
+        assert!(card_page(&card, Some("Sağlık"), 1).unwrap_err().contains("Kimlik"), "an unknown section names the ones there are");
+        assert_eq!(about("bond", Some("yok sayılır")), Some(crate::i18n::t("core.specters.about.bond")), "a preset's description is the app's own text");
+        assert_eq!(about("custom", Some("Kendi açıklaması")).as_deref(), Some("Kendi açıklaması"));
+    }
 
     #[test]
     fn the_catalog_names_every_field_and_the_request_is_checked_before_it_leaves() {

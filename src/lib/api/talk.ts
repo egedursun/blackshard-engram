@@ -73,6 +73,7 @@ export interface InspectedSpecter {
   id: string;
   kind: string;
   name: string | null;
+  description?: string | null;
   card: string;
   price_micro: number;
   model: string | null;

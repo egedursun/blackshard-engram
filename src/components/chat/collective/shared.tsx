@@ -150,3 +150,11 @@ export function TalkInPerson({ peer }: { peer: string }) {
     </button>
   );
 }
+
+const PRESET_KINDS = ["legacy", "bond", "expert", "probe"] as const;
+
+export function describeSpecter(kind: string, description?: string | null): string | null {
+  const preset = PRESET_KINDS.find((k) => k === kind);
+  if (preset) return t.collective.specters.kinds[preset].about;
+  return description?.trim() || null;
+}

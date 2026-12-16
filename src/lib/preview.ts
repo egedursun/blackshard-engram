@@ -550,7 +550,7 @@ const previewInspected = {
   people: [
     { id: "00".repeat(16), found: true, name: "Deniz Kaya", specters: [
       { id: "expert", kind: "expert", name: null, price_per_reply_credits: 2, model: "claude-opus-5-5", workspace: true, prestige: { score: 4.8, raters: 214 }, online: true, card: previewCard("Deniz Kaya", ["**Şu anki iş:** Derleyici optimizasyonları üzerine çalışan bir yazılım mühendisisin; LLVM'e katkı veriyorsun.", "**Güncel projeler:** Döngü vektörleştirme için yeni bir geçiş yazıyorsun."]) },
-      { id: "c1", kind: "custom", name: "Mentorluk", price_per_reply_credits: 0.5, model: "claude-opus-5-5", workspace: false, prestige: "new", online: true, card: previewCard("Deniz Kaya", ["**Mentorluk:** Yeni başlayan mühendislere kod incelemesi ve kariyer konusunda yol gösterirsin."]) },
+      { id: "c1", kind: "custom", name: "Mentorluk", description: "Yazılıma yeni başlayanlar ve genç mühendisler için; kod incelemesi, kariyer seçimleri ve ilk ekip deneyimleri konusunda on yıllık birikimimi bilir.", price_per_reply_credits: 0.5, model: "claude-opus-5-5", workspace: false, prestige: "new", online: true, card: previewCard("Deniz Kaya", ["**Mentorluk:** Yeni başlayan mühendislere kod incelemesi ve kariyer konusunda yol gösterirsin."]) },
     ] },
     { id: "01".repeat(16), found: true, name: "Mert Aydın", specters: [
       { id: "expert", kind: "expert", name: null, price_per_reply_credits: 0, model: null, workspace: false, prestige: "new", online: false, card: previewCard("Mert Aydın", ["**Şu anki iş:** Rust ile gömülü sistemler geliştiriyorsun; açık kaynak bir RTOS'un bakımcısısın."]) },
@@ -571,8 +571,17 @@ async function previewSearchLive(sid: string, reply: ChatMessage) {
   const searched = { type: "tool" as const, id: "l1", name: "engram_search", input, status: "done" as const, result: JSON.stringify(previewSearchView(0)) };
   push([searched, { type: "tool", id: "l2", name: "engram_inspect", input: { ids: ["00".repeat(16)] }, status: "running" }], "streaming");
   await sleep(1800);
-  push([searched, { type: "tool", id: "l2", name: "engram_inspect", input: { ids: ["00".repeat(16)] }, status: "done", result: JSON.stringify({ people: [previewInspected.people[0]] }) }, { type: "text", text: "Deniz Kaya en uygun görünüyor." }], "done");
+  push([searched, { type: "tool", id: "l2", name: "engram_inspect", input: { ids: ["00".repeat(16)] }, status: "done", result: JSON.stringify({ people: [previewToolInspected.people[0]] }) }, { type: "text", text: "Deniz Kaya en uygun görünüyor." }], "done");
 }
+const previewToolInspected = {
+  people: previewInspected.people.map((p) => ({
+    ...p,
+    specters: p.specters.map(({ card, ...rest }) => {
+      const parts = card.split("\n## ").map((c, i) => (i === 0 ? c.replace(/^## /, "") : c));
+      return { ...rest, card_sections: parts.map((c) => ({ title: c.split("\n")[0].trim(), words: c.split(/\s+/).length - 1 })), card_words: card.split(/\s+/).filter(Boolean).length };
+    }),
+  })),
+};
 const previewSearchView = (page: number) => ({ total: 12, partial: false, criteria: 2, page: page + 1, pages: 2, languages: ["en", "tr"], people: previewSearchPeople(page) });
 chatSessions.push({ id: searchSession, title: "Derleyici uzmanı", createdAt: chatNow - 50 * 60_000, updatedAt: chatNow - 45 * 60_000, messageCount: 4, preview: "Derleyici konusunda deneyimli biri…", speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: null, peer: null });
 chatMessages[searchSession] = [
@@ -583,7 +592,7 @@ chatMessages[searchSession] = [
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 21400, outputTokens: 310, turns: 3, durationMs: 9100 }, audioFile: null, specter: null, createdAt: chatNow - 45 * 60_000, updatedAt: chatNow - 45 * 60_000 },
   { id: "sv".repeat(16), sessionId: searchSession, seq: 3, role: "user", content: { text: "Deniz Kaya ile Mert Aydın'ın Specter'larına bak.", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 44 * 60_000, updatedAt: chatNow - 44 * 60_000 },
   { id: "sw".repeat(16), sessionId: searchSession, seq: 4, role: "assistant", content: { blocks: [
-    { type: "tool", id: "i1", name: "engram_inspect", input: { ids: ["00".repeat(16), "01".repeat(16), "02".repeat(16), "03".repeat(16), "04".repeat(16), "05".repeat(16), "ff".repeat(16)] }, status: "done", result: "These are other people's engrams on Obsidian Collective.\n" + JSON.stringify(previewInspected) },
+    { type: "tool", id: "i1", name: "engram_inspect", input: { ids: ["00".repeat(16), "01".repeat(16), "02".repeat(16), "03".repeat(16), "04".repeat(16), "05".repeat(16), "ff".repeat(16)] }, status: "done", result: "These are other people's engrams on Obsidian Collective.\n" + JSON.stringify(previewToolInspected) },
     { type: "text", text: "Deniz Kaya'nın iki Specter'ı sana açık: Expert cevap başına 2 kredi, şu an çevrimiçi ve çalışma alanı açık, yani senin için kod da çalıştırabilir. Mert Aydın'ın Expert'i ücretsiz ama çevrimdışı. Üçüncü kişiye ulaşamıyorum." },
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 30100, outputTokens: 280, turns: 2, durationMs: 6400 }, audioFile: null, specter: null, createdAt: chatNow - 43 * 60_000, updatedAt: chatNow - 43 * 60_000 },
 ];

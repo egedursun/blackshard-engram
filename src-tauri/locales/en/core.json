@@ -1169,6 +1169,7 @@
     "tools": {
       "search": "Search people on Collective",
       "inspect": "Inspect Specters on Collective",
+      "card": "Read a Specter's card",
       "needs_sync": "Cloud Sync needed",
       "balance_out": "Balance ran out",
       "contact": "Write to Specters on Collective",
@@ -1181,7 +1182,8 @@
       "contact_ask": "Write to {name}'s Specters: {price} credits per reply",
       "contact_denied": "Your owner didn't allow this paid message; it wasn't sent.",
       "contact_too_large": "These files don't fit in the message: {names}. A message with its files can be at most 250 MB; send larger things as links.",
-      "contact_missing_files": "Some ids in files weren't found in this chat; call engram_contact only with ids of files, drawings, songs and artifacts from this chat."
+      "contact_missing_files": "Some ids in files weren't found in this chat; call engram_contact only with ids of files, drawings, songs and artifacts from this chat.",
+      "card_unknown": "This person has no such Specter, or it is no longer open to you; look again with engram_inspect."
     },
     "talk": {
       "unreachable": "This person can't be reached right now; the Specters you chose aren't open to you or they paused.",
@@ -1224,6 +1226,12 @@
     "workspace_denied": "The workspace couldn't be turned on because administrator permission wasn't given. This distribution needs permission for user namespaces to isolate it; turning the switch on again asks again.",
     "workspace_unavailable": "The workspace can't be isolated on this computer, so the switch can't be turned on.",
     "bad_description": "The description must be {min}–{max} characters: say who it is for and what it knows.",
-    "description_fixed": "This Specter's description is written and can't be changed."
+    "description_fixed": "This Specter's description is written and can't be changed.",
+    "about": {
+      "legacy": "For family, later generations and anyone keeping their memory alive. Knows their whole life and character: memories, relationships, health, beliefs and DNA included; no field is closed.",
+      "bond": "For someone who wants to get to know them, as a friend or partner. Knows almost everything outside work: family, memories, tastes, values and sensitive subjects; of work, only the current job, education, achievements and projects.",
+      "expert": "For employers, clients and colleagues. Knows their work, career, way of working, character and way of speaking, plus technology, creativity, tastes and the places they lived. Family, health and private life are closed.",
+      "probe": "For researchers and pollsters. Knows the basics of who they are, how they speak, work and education, daily life and tastes, core values and risk thresholds. Sensitive subjects are closed; only spending habits are open."
+    }
   }
 }

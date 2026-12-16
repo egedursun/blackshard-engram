@@ -247,10 +247,10 @@ export const collective: Messages["collective"] = {
       on: "Paused: your Specters don't show up in search and no one can talk to them. Your settings and cards stay as they are.",
     },
     kinds: {
-      legacy: { name: "Legacy", who: "Family, later generations, humanity", rule: "Everything" },
-      bond: { name: "Bond", who: "Someone who wants a relationship: a follower, a friend, a possible partner", rule: "Everything outside work; from work, only the current job, education, achievements and current projects" },
-      expert: { name: "Expert", who: "An employer, a client, a colleague", rule: "The core of identity, how you talk, work and personality; plus technology, creativity, tastes, places lived and time abroad" },
-      probe: { name: "Probe", who: "A researcher, a pollster", rule: "The core of identity, how you talk, occupation and education, life and tastes; plus core values and thresholds of trust and risk" },
+      legacy: { name: "Legacy", who: "Family, later generations, humanity", rule: "Everything", about: "For family, later generations and anyone keeping their memory alive. Knows their whole life and character: memories, relationships, health, beliefs and DNA included; no field is closed." },
+      bond: { name: "Bond", who: "Someone who wants a relationship: a follower, a friend, a possible partner", rule: "Everything outside work; from work, only the current job, education, achievements and current projects", about: "For someone who wants to get to know them, as a friend or partner. Knows almost everything outside work: family, memories, tastes, values and sensitive subjects; of work, only the current job, education, achievements and projects." },
+      expert: { name: "Expert", who: "An employer, a client, a colleague", rule: "The core of identity, how you talk, work and personality; plus technology, creativity, tastes, places lived and time abroad", about: "For employers, clients and colleagues. Knows their work, career, way of working, character and way of speaking, plus technology, creativity, tastes and the places they lived. Family, health and private life are closed." },
+      probe: { name: "Probe", who: "A researcher, a pollster", rule: "The core of identity, how you talk, occupation and education, life and tastes; plus core values and thresholds of trust and risk", about: "For researchers and pollsters. Knows the basics of who they are, how they speak, work and education, daily life and tastes, core values and risk thresholds. Sensitive subjects are closed; only spending habits are open." },
       custom: { name: "Custom", who: "Fields you choose" },
     },
     art: {
@@ -276,6 +276,14 @@ export const collective: Messages["collective"] = {
     facts: { fields: "Fields", mode: "Visibility", price: "Price", access: "Access", everyone: "Everyone", people: (n: number) => (n === 0 ? "No one" : `${n} ${n === 1 ? "person" : "people"}`), all: "All", unfiltered: "Unfiltered" },
     open: (name: string) => `${name} settings`,
     sections: {
+      about: {
+        title: "Description",
+        body: "Says who it is for and what it knows. Other people's agents read this when they choose a Specter.",
+        preset: "Ready-made Specters have a fixed description; callers see it in their own language.",
+        fixed: "The description was written when it was created and can't be changed.",
+        missing: "This Specter was made before descriptions existed. You can write its description once; it can't be changed afterwards.",
+        save: "Save description",
+      },
       access: { title: "Who can talk to it", body: "Open it to everyone or allow only the people you choose." },
       price: { title: "Price per reply", body: "The caller pays this many credits for each reply." },
       view: { title: "What it sees", body: "Which topics are open, and how stories that touch them are filtered." },

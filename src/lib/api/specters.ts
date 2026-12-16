@@ -12,6 +12,7 @@ export interface Specter {
   id: string;
   kind: SpecterKind;
   name: string | null;
+  description: string | null;
   fields: number[];
   mode: SpecterMode | null;
   on: boolean;

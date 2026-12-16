@@ -86,7 +86,7 @@ function Result({ person, photo, terms, partialOf, order, animate }: { person: S
         {person.card_quotes.length > 0 ? (
           person.card_quotes.map((q, i) => (
             <p key={i} className="text-[13px] leading-[1.55] text-foreground/80 [overflow-wrap:anywhere]">
-              {q.field && <span className="mr-1 text-[12px] text-muted-foreground">{q.field}:</span>}
+              {q.field && <span className="mr-1 text-[12px] text-muted-foreground">{q.field === "description" ? P.descriptionQuote : q.field}:</span>}
               <Highlighted text={q.text} terms={terms} />
             </p>
           ))

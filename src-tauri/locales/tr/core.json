@@ -1169,6 +1169,7 @@
     "tools": {
       "search": "Collective'de kişi arama",
       "inspect": "Collective'de Specter inceleme",
+      "card": "Specter kartını okuma",
       "needs_sync": "Cloud Sync gerekli",
       "balance_out": "Bakiye bitti",
       "contact": "Collective'de Specter'a yaz",
@@ -1181,7 +1182,8 @@
       "contact_ask": "{name} adlı kişinin Specter'larına yazmak: cevap başına {price} kredi",
       "contact_denied": "Sahibin bu ücretli mesaja izin vermedi; gönderilmedi.",
       "contact_too_large": "Bu dosyalar mesaja sığmadı: {names}. Mesaj ekleriyle en fazla 250 MB olabilir; büyük şeyleri bağlantı olarak gönder.",
-      "contact_missing_files": "files içindeki kimliklerin bazıları bu sohbette bulunamadı; engram_contact'ı yalnızca bu sohbetteki dosya, çizim, şarkı ve artifact kimlikleriyle çağır."
+      "contact_missing_files": "files içindeki kimliklerin bazıları bu sohbette bulunamadı; engram_contact'ı yalnızca bu sohbetteki dosya, çizim, şarkı ve artifact kimlikleriyle çağır.",
+      "card_unknown": "Bu kişide bu Specter yok ya da artık sana açık değil; engram_inspect ile yeniden bak."
     },
     "talk": {
       "unreachable": "Bu kişiye şu an ulaşılamıyor; seçtiğin Specter'lar sana açık değil ya da kişi duraklatmış.",
@@ -1224,6 +1226,12 @@
     "workspace_denied": "Yönetici izni verilmediği için çalışma alanı açılamadı. Bu dağıtımda yalıtım için kullanıcı ad alanlarına izin gerekiyor; anahtarı yeniden açınca izin tekrar istenir.",
     "workspace_unavailable": "Bu bilgisayarda çalışma alanının yalıtımı kurulamadı; anahtar açılamaz.",
     "bad_description": "Açıklama {min}–{max} karakter olmalı: kimin için olduğunu ve neyi bildiğini yaz.",
-    "description_fixed": "Bu Specter'ın açıklaması yazıldı; değiştirilemez."
+    "description_fixed": "Bu Specter'ın açıklaması yazıldı; değiştirilemez.",
+    "about": {
+      "legacy": "Aile, sonraki kuşaklar ve hatırasını yaşatmak isteyenler için. Hayatının ve kişiliğinin tamamını bilir: anılar, ilişkiler, sağlık, inanç ve DNA dahil hiçbir alanı kapalı değildir.",
+      "bond": "Tanışmak, arkadaş ya da partner olmak isteyenler için. İş dışında neredeyse her şeyi bilir: aile, anılar, zevkler, değerler ve hassas konular; işten yalnızca bugünkü işini, eğitimini, başarılarını ve projelerini.",
+      "expert": "İşveren, müşteri ve meslektaşlar için. İşini, kariyerini, çalışma biçimini, kişiliğini ve konuşma biçimini; teknoloji, yaratıcılık, zevkler ve yaşadığı yerleri bilir. Ailesi, sağlığı ve özel hayatı kapalıdır.",
+      "probe": "Araştırmacı ve anketörler için. Kimlik temeli, konuşma biçimi, meslek ve eğitim, gündelik hayat ve zevkler ile temel değerleri ve risk eşiklerini bilir. Hassas konular kapalıdır; yalnızca harcama alışkanlıkları açıktır."
+    }
   }
 }

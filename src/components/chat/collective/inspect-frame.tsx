@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ScanSearch, UserX } from "lucide-react";
+import { ChevronDown, Loader2, ScanSearch, UserX } from "lucide-react";
 
 import { t } from "@/i18n";
-import type { ChatToolBlock, SearchPrestige, SpecterKind } from "@/lib/api";
+import { api, type ChatToolBlock, type SearchPrestige, type SpecterKind } from "@/lib/api";
 import { formatCredits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Markdown } from "@/components/chat/markdown";
@@ -10,7 +10,7 @@ import { parseJson } from "@/components/chat/trace/tool-results";
 import { ShardAvatar } from "@/components/icons";
 import { SpecterArt } from "@/pages/collective/specter-art";
 import { useProfiles } from "@/pages/collective/use-specters";
-import { CopyId, TalkInPerson, PrestigeBadge, shortId, specterTitle, useLive } from "./shared";
+import { CopyId, TalkInPerson, PrestigeBadge, describeSpecter, shortId, specterTitle, useLive } from "./shared";
 
 export interface Seen {
   id: string;
@@ -21,7 +21,10 @@ export interface Seen {
   workspace: boolean;
   prestige: SearchPrestige;
   online: boolean;
-  card: string;
+  card?: string;
+  description?: string | null;
+  card_sections?: { title: string; words: number }[];
+  card_words?: number;
 }
 
 interface Person {
@@ -66,9 +69,22 @@ function Stat({ label, value, hint, muted = false }: { label: string; value: str
 export function SpecterPanel({ specter, seed, action, selected = false }: { specter: Seen; seed: string; action?: ReactNode; selected?: boolean }) {
   const I = t.chat.collective.inspect;
   const [reading, setReading] = useState(false);
+  const [card, setCard] = useState<string | null>(specter.card ?? null);
+  const [loading, setLoading] = useState(false);
   const kind: SpecterKind = KINDS.has(specter.kind as SpecterKind) ? (specter.kind as SpecterKind) : "custom";
-  const parts = useMemo(() => outline(specter.card), [specter.card]);
-  const blank = specter.card.trim() === "";
+  const parts = useMemo(() => specter.card_sections?.map((s) => s.title).filter(Boolean) ?? outline(specter.card ?? ""), [specter.card_sections, specter.card]);
+  const blank = specter.card_words !== undefined ? specter.card_words === 0 : (specter.card ?? "").trim() === "";
+  const about = describeSpecter(specter.kind, specter.description);
+  const toggle = () => {
+    const next = !reading;
+    setReading(next);
+    if (!next || card !== null || loading) return;
+    setLoading(true);
+    api
+      .collectiveInspect([seed])
+      .then((r) => setCard(r.people[0]?.specters.find((s) => s.id === specter.id)?.card ?? ""), () => setCard(""))
+      .finally(() => setLoading(false));
+  };
   return (
     <div className={cn("rounded-xl ring-1 ring-inset transition-colors", selected ? "bg-brand-violet/[0.07] ring-brand-violet/45" : "bg-background/40 ring-border/50")}>
       <div className="flex gap-3 p-2.5">
@@ -79,6 +95,7 @@ export function SpecterPanel({ specter, seed, action, selected = false }: { spec
             <PrestigeBadge prestige={specter.prestige} className="shrink-0" />
             {action && <span className="ml-auto shrink-0">{action}</span>}
           </div>
+          {about && <p className="mt-1 text-[12.5px] leading-[1.5] text-foreground/80">{about}</p>}
           <dl className="mt-1.5 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-5 gap-y-1 max-sm:grid-cols-1">
             <Stat label={I.price} value={price(specter.price_per_reply_credits)} />
             <Stat label={I.model} value={specter.model ?? I.unknownModel} muted={!specter.model} />
@@ -94,7 +111,7 @@ export function SpecterPanel({ specter, seed, action, selected = false }: { spec
             <span className="text-foreground/80">{I.knows}:</span> {parts.length > 0 ? parts.join(" · ") : "—"}
           </p>
         )}
-        {!blank && <button type="button" aria-expanded={reading} onClick={() => setReading((r) => !r)} className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-brand-lavender outline-none transition-colors hover:bg-brand-violet/10 focus-visible:ring-2 focus-visible:ring-ring">
+        {!blank && <button type="button" aria-expanded={reading} onClick={toggle} className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-brand-lavender outline-none transition-colors hover:bg-brand-violet/10 focus-visible:ring-2 focus-visible:ring-ring">
           {reading ? I.hide : I.read}
           <ChevronDown className={cn("size-3.5 transition-transform", reading && "rotate-180")} />
         </button>}
@@ -103,7 +120,7 @@ export function SpecterPanel({ specter, seed, action, selected = false }: { spec
         <div className="border-t border-border/40 px-3 pt-2 pb-3">
           <p className="mb-2 text-[11.5px] leading-4 text-muted-foreground">{I.cardNote}</p>
           <div className="max-h-[26rem] overflow-y-auto pr-1 scrollbar-thin">
-            <Markdown text={specter.card} className="text-[12.5px] [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:text-[13.5px] [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-[13.5px] [&_h3]:text-foreground [&_h4]:mt-2 [&_h4]:mb-1 [&_h4]:text-[12.5px] [&_h4]:text-muted-foreground [&_li]:my-0.5 [&>*:first-child]:mt-0" />
+            {card === null ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.common.loading} /> : <Markdown text={card} className="text-[12.5px] [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:text-[13.5px] [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-[13.5px] [&_h3]:text-foreground [&_h4]:mt-2 [&_h4]:mb-1 [&_h4]:text-[12.5px] [&_h4]:text-muted-foreground [&_li]:my-0.5 [&>*:first-child]:mt-0" />}
           </div>
         </div>
       )}

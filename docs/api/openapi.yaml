@@ -4624,10 +4624,17 @@ paths:
                   type: number
                 limit:
                   type: number
+                tab:
+                  type: string
+                  enum:
+                    - in
+                    - own
+                    - out
               required:
                 - query
                 - offset
                 - limit
+                - tab
       responses:
         "200":
           description: Success.
@@ -4848,6 +4855,26 @@ paths:
       operationId: chat_unread_count
       summary: Chat unread count
       x-client-method: api.chatUnreadCount
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: number
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/chat_unread_outgoing":
+    post:
+      tags:
+        - Chat
+      operationId: chat_unread_outgoing
+      summary: Chat unread outgoing
+      x-client-method: api.chatUnreadOutgoing
       responses:
         "200":
           description: Success.
@@ -9739,6 +9766,8 @@ paths:
               properties:
                 name:
                   type: string
+                description:
+                  type: string
                 fields:
                   type: array
                   items:
@@ -9750,6 +9779,7 @@ paths:
                     - hard
               required:
                 - name
+                - description
                 - fields
                 - mode
       responses:
@@ -9783,6 +9813,40 @@ paths:
                   type: string
               required:
                 - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/SpecterBook"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/specters_describe":
+    post:
+      tags:
+        - Specters
+      operationId: specters_describe
+      summary: Specters describe
+      x-client-method: api.spectersDescribe
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                description:
+                  type: string
+              required:
+                - id
+                - description
       responses:
         "200":
           description: Success.
@@ -11491,6 +11555,12 @@ components:
     ArchiveItem:
       type: object
       properties:
+        speakerName:
+          type:
+            - string
+            - "null"
+        sentByYou:
+          type: boolean
         id:
           type: string
         side:
@@ -11628,6 +11698,8 @@ components:
         updatedAt:
           type: number
       required:
+        - speakerName
+        - sentByYou
         - id
         - side
         - category
@@ -11695,6 +11767,10 @@ components:
           type: array
           items:
             type: string
+        names:
+          type: object
+          additionalProperties:
+            type: string
         sources:
           type: array
           items:
@@ -11707,6 +11783,7 @@ components:
         - offset
         - counts
         - speakers
+        - names
         - sources
         - listening
     ArchiveQuery:
@@ -12228,6 +12305,71 @@ components:
                     - kind
                     - runId
                     - titles
+                - type: object
+                  properties:
+                    kind:
+                      type: string
+                      enum:
+                        - collective
+                    from:
+                      type: string
+                    name:
+                      type: string
+                    message:
+                      type: string
+                    specters:
+                      type: array
+                      items:
+                        type: string
+                  required:
+                    - kind
+                    - from
+                    - name
+                    - message
+                    - specters
+                - type: object
+                  properties:
+                    kind:
+                      type: string
+                      enum:
+                        - collective_reply
+                    peer:
+                      type: string
+                    name:
+                      type: string
+                    conversation:
+                      type: string
+                    message:
+                      type: string
+                    specters:
+                      type: array
+                      items:
+                        type: string
+                  required:
+                    - kind
+                    - peer
+                    - name
+                    - conversation
+                    - message
+                - type: object
+                  properties:
+                    kind:
+                      type: string
+                      enum:
+                        - collective_dropped
+                    peer:
+                      type: string
+                    name:
+                      type: string
+                    reason:
+                      type: string
+                    conversation:
+                      type: string
+                  required:
+                    - kind
+                    - peer
+                    - name
+                    - reason
             silent:
               type: boolean
         status:
@@ -12374,6 +12516,17 @@ components:
           type: boolean
         unread:
           type: boolean
+        thread:
+          type:
+            - string
+            - "null"
+          enum:
+            - h2a
+            - in
+        peer:
+          type:
+            - string
+            - "null"
       required:
         - id
         - title
@@ -12386,6 +12539,8 @@ components:
         - proactive
         - connection
         - unread
+        - thread
+        - peer
     ChatSessionPage:
       type: object
       properties:
@@ -12603,12 +12758,15 @@ components:
           type: number
         bytes:
           type: number
+        indexBytes:
+          type: number
       required:
         - balanceMicro
         - reservedMicro
         - availableMicro
         - copies
         - bytes
+        - indexBytes
     CollectiveCard:
       type: object
       properties:
@@ -12703,6 +12861,10 @@ components:
             - refund
             - reservation
             - transfer
+            - message
+            - traffic
+            - earning
+            - commission
             - unknown
         amountMicro:
           type: number
@@ -12762,11 +12924,20 @@ components:
           type: number
         reservationMicroPerGb:
           type: number
+        indexMonthMicroPerGb:
+          type: number
+        indexReservationMicroPerGb:
+          type: number
+        indexDiskPpm:
+          type: number
       required:
         - storageMonthMicroPerGb
         - serverShareMonthMicro
         - trafficMicroPerGb
         - reservationMicroPerGb
+        - indexMonthMicroPerGb
+        - indexReservationMicroPerGb
+        - indexDiskPpm
     CollectivePurchase:
       type: object
       properties:
@@ -15221,7 +15392,22 @@ components:
         specters:
           type: array
           items:
-            type: string
+            oneOf:
+              - type: string
+              - type: object
+                properties:
+                  id:
+                    type: string
+                  kind:
+                    type: string
+                  name:
+                    type:
+                      - string
+                      - "null"
+                required:
+                  - id
+                  - kind
+                  - name
         matched_fields:
           type: array
           items:
@@ -15648,6 +15834,10 @@ components:
           type:
             - string
             - "null"
+        description:
+          type:
+            - string
+            - "null"
         fields:
           type: array
           items:
@@ -15677,6 +15867,7 @@ components:
         - id
         - kind
         - name
+        - description
         - fields
         - mode
         - "on"
@@ -15974,6 +16165,7 @@ components:
             - write
             - screen
             - app
+            - pay
         tool:
           type: string
         detail:

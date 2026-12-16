@@ -246,10 +246,10 @@ export const collective = {
       on: "Duraklatıldı: Specter'ların aramada görünmüyor ve kimse onlarla konuşamıyor. Ayarların ve kartların olduğu gibi duruyor.",
     },
     kinds: {
-      legacy: { name: "Legacy", who: "Aile, sonraki kuşaklar, insanlık", rule: "Her şey" },
-      bond: { name: "Bond", who: "İlişki kurmak isteyen biri: takipçi, arkadaş, partner adayı", rule: "İş dışında her şey; işten yalnızca şu anki iş, eğitim, başarılar ve güncel projeler" },
-      expert: { name: "Expert", who: "İşveren, müşteri, meslektaş", rule: "Kimlik temeli, konuşma biçimi, iş ve kişilik; ek olarak teknoloji, yaratıcılık, zevkler, yaşanılan yerler ve yurt dışı dönemleri" },
-      probe: { name: "Probe", who: "Araştırmacı, anketör", rule: "Kimlik temeli, konuşma biçimi, meslek ve eğitim, yaşam ve zevkler; ek olarak temel değerler ile güven ve risk eşikleri" },
+      legacy: { name: "Legacy", who: "Aile, sonraki kuşaklar, insanlık", rule: "Her şey", about: "Aile, sonraki kuşaklar ve hatırasını yaşatmak isteyenler için. Hayatının ve kişiliğinin tamamını bilir: anılar, ilişkiler, sağlık, inanç ve DNA dahil hiçbir alanı kapalı değildir." },
+      bond: { name: "Bond", who: "İlişki kurmak isteyen biri: takipçi, arkadaş, partner adayı", rule: "İş dışında her şey; işten yalnızca şu anki iş, eğitim, başarılar ve güncel projeler", about: "Tanışmak, arkadaş ya da partner olmak isteyenler için. İş dışında neredeyse her şeyi bilir: aile, anılar, zevkler, değerler ve hassas konular; işten yalnızca bugünkü işini, eğitimini, başarılarını ve projelerini." },
+      expert: { name: "Expert", who: "İşveren, müşteri, meslektaş", rule: "Kimlik temeli, konuşma biçimi, iş ve kişilik; ek olarak teknoloji, yaratıcılık, zevkler, yaşanılan yerler ve yurt dışı dönemleri", about: "İşveren, müşteri ve meslektaşlar için. İşini, kariyerini, çalışma biçimini, kişiliğini ve konuşma biçimini; teknoloji, yaratıcılık, zevkler ve yaşadığı yerleri bilir. Ailesi, sağlığı ve özel hayatı kapalıdır." },
+      probe: { name: "Probe", who: "Araştırmacı, anketör", rule: "Kimlik temeli, konuşma biçimi, meslek ve eğitim, yaşam ve zevkler; ek olarak temel değerler ile güven ve risk eşikleri", about: "Araştırmacı ve anketörler için. Kimlik temeli, konuşma biçimi, meslek ve eğitim, gündelik hayat ve zevkler ile temel değerleri ve risk eşiklerini bilir. Hassas konular kapalıdır; yalnızca harcama alışkanlıkları açıktır." },
       custom: { name: "Custom", who: "Senin seçtiğin alanlar" },
     },
     art: {
@@ -275,6 +275,14 @@ export const collective = {
     facts: { fields: "Alanlar", mode: "Görünürlük", price: "Fiyat", access: "Erişim", everyone: "Herkes", people: (n: number) => (n === 0 ? "Kimse" : `${n} kişi`), all: "Tümü", unfiltered: "Süzgeçsiz" },
     open: (name: string) => `${name} ayarları`,
     sections: {
+      about: {
+        title: "Açıklama",
+        body: "Kimin için olduğunu ve neyi bildiğini söyler. Başkalarının ajanları Specter seçerken bunu okur.",
+        preset: "Hazır Specter'ların açıklaması sabittir; arayanlar kendi dillerinde görür.",
+        fixed: "Açıklama yaratılırken yazıldı; değiştirilemez.",
+        missing: "Bu Specter açıklamalar gelmeden önce oluşturuldu. Açıklamasını bir kez yazabilirsin; sonra değiştirilemez.",
+        save: "Açıklamayı kaydet",
+      },
       access: { title: "Kim konuşabilir", body: "Herkese açabilir ya da yalnızca seçtiğin kişilere izin verebilirsin." },
       price: { title: "Cevap başına fiyat", body: "Arayan her cevap için bu kadar kredi öder." },
       view: { title: "Ne görür", body: "Hangi konuların açık olduğu ve bunlara değinen anlatıların nasıl süzüleceği." },
