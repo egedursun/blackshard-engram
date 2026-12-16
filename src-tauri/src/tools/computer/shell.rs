@@ -58,6 +58,7 @@ struct Shell {
     output: mpsc::UnboundedReceiver<Vec<u8>>,
     marker: String,
     script: PathBuf,
+    seen: PathBuf,
 }
 
 impl Drop for Shell {
@@ -216,7 +217,11 @@ fn spawn(shape: &Shape, script_dir: &Path, key: &str) -> Result<Shell, String> {
     let marker = format!("__BLACKSHARD_{}__", crate::chat::store::new_id());
     let ext = if cfg!(windows) { "ps1" } else { "sh" };
     let script = script_dir.join(format!("{}.{ext}", key.replace(':', "-")));
-    Ok(Shell { shape: shape.clone(), child, stdin, output, marker, script })
+    let seen = match &shape.room {
+        Some(room) if cfg!(target_os = "linux") => script.strip_prefix(&room.tmp).map(|inside| Path::new("/tmp").join(inside)).unwrap_or_else(|_| script.clone()),
+        _ => script.clone(),
+    };
+    Ok(Shell { shape: shape.clone(), child, stdin, output, marker, script, seen })
 }
 
 struct Ran {
@@ -272,9 +277,9 @@ async fn ended(shell: &mut Shell) -> String {
 async fn run(shell: &mut Shell, command: &str, timeout: Duration, cancel: &tokio_util::sync::CancellationToken) -> Result<Ran, String> {
     std::fs::write(&shell.script, command).map_err(|e| e.to_string())?;
     let line = if cfg!(windows) {
-        format!(". {}; $__bs = if ($?) {{ if ($LASTEXITCODE) {{ $LASTEXITCODE }} else {{ 0 }} }} else {{ 1 }}; Write-Output (\"`n{} \" + $__bs + \" \" + (Get-Location).Path)\n", quote(&shell.script).replace('"', "'"), shell.marker)
+        format!(". {}; $__bs = if ($?) {{ if ($LASTEXITCODE) {{ $LASTEXITCODE }} else {{ 0 }} }} else {{ 1 }}; Write-Output (\"`n{} \" + $__bs + \" \" + (Get-Location).Path)\n", quote(&shell.seen).replace('"', "'"), shell.marker)
     } else {
-        format!("source {} < /dev/null 2>&1; __bs=$?; printf '\\n%s %d %s\\n' '{}' \"$__bs\" \"$PWD\"\n", quote(&shell.script), shell.marker)
+        format!("source {} < /dev/null 2>&1; __bs=$?; printf '\\n%s %d %s\\n' '{}' \"$__bs\" \"$PWD\"\n", quote(&shell.seen), shell.marker)
     };
     shell.stdin.write_all(line.as_bytes()).await.map_err(|e| format!("The shell closed: {e}"))?;
     shell.stdin.flush().await.map_err(|e| e.to_string())?;

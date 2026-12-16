@@ -1183,6 +1183,50 @@ mod tests {
         assert!(!hub.catalog(&data).iter().any(|e| e.tool.name.starts_with("artifact_")));
     }
 
+    #[cfg(windows)]
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "creates Windows users and filters; run as administrator on a test machine"]
+    async fn on_windows_an_incoming_turn_runs_its_commands_as_a_sandbox_user_in_its_room() {
+        use crate::collective::threads::{self, Thread};
+        let built = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/winbox/target/debug/blackshard-winbox.exe");
+        let winbox = std::env::current_exe().unwrap().parent().unwrap().join("blackshard-winbox.exe");
+        std::fs::copy(&built, &winbox).unwrap();
+        let data = temp_data("win-turn");
+        computer::room::windows::configure(&data.profile_dir);
+        let store = computer::room::windows::store().unwrap();
+        let set = std::process::Command::new(&winbox).arg("setup").arg(&store).args(["2", "0"]).output().unwrap();
+        assert!(set.status.success(), "{}", String::from_utf8_lossy(&set.stderr));
+        computer::room::windows::recheck();
+        registry::set_enabled(&data, SYSTEM, true).unwrap();
+        let incoming = {
+            let conn = data.conn().unwrap();
+            crate::specters::update(&conn, &"f".repeat(32), "expert", crate::specters::Patch { mode: None, price_micro: None, everyone: None, people: None, workspace: Some(true) }).unwrap();
+            let incoming = crate::chat::store::create_session(&conn, "Deniz", 1).unwrap().id;
+            threads::add_thread(&conn, &Thread { direction: "in".into(), peer: "a1".repeat(16), conversation: "b2".repeat(16), kind: "in".into(), session_id: incoming.clone(), specters: vec!["expert".into()], created_at: 1 }).unwrap();
+            crate::specters::set_session_selection(&conn, &incoming, Some(&["expert".to_string()])).unwrap();
+            incoming
+        };
+        let hub = Hub::default();
+        let caller = Caller::Chat(incoming.clone());
+        assert!(hub.catalog_for(&data, &caller).iter().any(|e| e.tool.name == "shell_run"), "the workspace opens the shell on Windows");
+        let ran = hub.call(&data, &caller, "shell_run", serde_json::json!({ "command": "whoami; 'merhaba' | Set-Content made.txt; Get-Content made.txt" })).await;
+        let text: String = ran.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
+        assert_ne!(ran.is_error, Some(true), "{text}");
+        let result: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(result["sandboxed"], true);
+        assert_eq!(result["exit_code"], 0, "{text}");
+        let output = result["output"].as_str().unwrap();
+        assert!(output.contains("bs-sandbox-") && output.contains("merhaba"), "{output}");
+        let room = computer::room::folder(&data, &incoming).unwrap();
+        assert_eq!(std::fs::read_to_string(room.join("files").join("made.txt")).unwrap().trim(), "merhaba", "what the turn made lands in the conversation's room");
+        let owner = hub.call(&data, &Caller::Chat(crate::chat::store::create_session(&data.conn().unwrap(), "Kendi", 2).unwrap().id), "shell_run", serde_json::json!({ "command": "whoami" })).await;
+        let said: String = owner.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
+        assert!(!said.contains("bs-sandbox-"), "the owner's own chat never runs as a sandbox user: {said}");
+        computer::room::remove(&data, &incoming);
+        let gone = std::process::Command::new(&winbox).arg("remove").arg(&store).output().unwrap();
+        assert!(gone.status.success(), "{}", String::from_utf8_lossy(&gone.stderr));
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn an_incoming_clone_hands_over_files_from_its_work_folder_and_nothing_else() {
         if !computer::room::available() {

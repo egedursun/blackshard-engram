@@ -156,7 +156,7 @@ pub fn real_path(path: &Path) -> PathBuf {
     let mut rest: Vec<std::ffi::OsString> = Vec::new();
     loop {
         if let Ok(found) = probe.canonicalize() {
-            return rest.into_iter().rev().fold(found, |acc, part| acc.join(part));
+            return rest.into_iter().rev().fold(plain(found), |acc, part| acc.join(part));
         }
         match (probe.file_name().map(|n| n.to_os_string()), probe.parent().map(Path::to_path_buf)) {
             (Some(name), Some(parent)) => {
@@ -165,6 +165,20 @@ pub fn real_path(path: &Path) -> PathBuf {
             }
             _ => return path.to_path_buf(),
         }
+    }
+}
+
+pub fn plain(path: PathBuf) -> PathBuf {
+    if !cfg!(windows) {
+        return path;
+    }
+    let text = path.to_string_lossy().into_owned();
+    if let Some(rest) = text.strip_prefix("\\\\?\\UNC\\") {
+        return PathBuf::from(format!("\\\\{rest}"));
+    }
+    match text.strip_prefix("\\\\?\\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => path,
     }
 }
 
@@ -327,6 +341,16 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn windows_paths_lose_the_verbatim_prefix_that_shells_cant_read() {
+        if cfg!(windows) {
+            assert_eq!(super::plain(PathBuf::from(r"\\?\C:\Users\a b\x")), PathBuf::from(r"C:\Users\a b\x"));
+            assert_eq!(super::plain(PathBuf::from(r"\\?\UNC\nas\share\x")), PathBuf::from(r"\\nas\share\x"));
+            assert_eq!(super::plain(PathBuf::from(r"\\?\Volume{1}\x")), PathBuf::from(r"\\?\Volume{1}\x"));
+        }
+        assert_eq!(super::plain(PathBuf::from("/tmp/x")), PathBuf::from("/tmp/x"));
+    }
+
     use super::*;
 
     #[test]
