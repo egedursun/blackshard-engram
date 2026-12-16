@@ -217,7 +217,7 @@ export function agentHits(block: ChatToolBlock): AgentHit[] {
       id: String(r.id),
       kind: String(r.kind ?? ""),
       day: str(r.day),
-      person: str(r.with),
+      person: str(r.with) ?? (r.kind === "contact" ? str(r.name) : null),
       text: joined(r.passages) ?? str(r.text) ?? str(r.preview) ?? str(r.name) ?? str(r.opening),
     }));
 }

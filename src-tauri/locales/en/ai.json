@@ -327,5 +327,15 @@
     "note": "This conversation's work folder is {folder}. Commands and file tools work only there; you can reach the internet but not the home network or local services on this computer. Nothing needs approval.",
     "no_webhook": "A webhook trigger can't be set up here: its address is on the owner's local server. Set up a timed or watching trigger instead.",
     "attached": "The files sent were also copied into this conversation's work folder ({folder}): {names}"
+  },
+  "collective": {
+    "contact": {
+      "who": "{name}, someone you know on Obsidian Collective; engram ID {id}. To write to them again, look at their Specters or see whether you can reach them now, use engram_inspect, engram_contact or engram_list with this ID.",
+      "saved": "You saved them to your people.",
+      "blocked": "You blocked them; neither of you can write to the other.",
+      "you_wrote": "You wrote to them: Specters {specters}; chat \"{chat}\".",
+      "wrote_to_you": "They wrote to you: your Specters {specters}.",
+      "summary": "Summary of that conversation: {text}"
+    }
   }
 }

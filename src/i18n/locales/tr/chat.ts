@@ -1284,6 +1284,7 @@ export const chat = {
       document: "Belge",
       image: "Görsel",
       artifact: "Yapıt",
+      contact: "Collective kişisi",
     },
     failed: (title: string) => `${title} · başarısız`,
     results: (n: number) => plural(n, { one: "# sonuç", other: "# sonuç" }),

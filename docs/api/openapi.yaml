@@ -16197,6 +16197,7 @@ components:
             - legacy
             - switch
             - trial
+            - owner
       required:
         - name
         - exposed
@@ -16311,6 +16312,7 @@ components:
             - legacy
             - switch
             - trial
+            - owner
       required:
         - id
         - name

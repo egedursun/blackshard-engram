@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The clone remembers the people it knows on Collective: each one is in its agent memory with their engram ID, the Specters you talked to and what about, so it can find someone by name or topic and write to them again. Callers' own conversations stay out of it.
 - Specters with a workspace now do real work for callers: they can search, read cards and hand parts of a job to other engrams within the share of the price the caller paid, send extra messages inside a caller's turn, and run triggers callers ask for. A caller's trigger keeps the price it was set up at, is charged when it fires, waits its turn under the same limits and sends its result to them; it stops if the price goes up or their balance runs short. Results that come back later reach the caller without a new price, and one paid message's job can use at most the per-person token limit.
 - Long lists in settings and on the Collective page now come in pages with a count: API keys, blocked people, the people a Specter is open to and the keys found by a recovery email. Opening a conversation with someone lists your people in pages and filters them as you type a name or an ID.
 - The Activity section of API & MCP shows requests, what is running and the last request as figures, and incoming conversations as meters against their limits.

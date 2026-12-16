@@ -327,5 +327,15 @@
     "note": "Bu sohbetin çalışma klasörü {folder}. Komutlar ve dosya araçları yalnızca orada çalışır; internete çıkabilirsin ama ev ağına ve bilgisayardaki yerel servislere ulaşamazsın. Onay istenmez.",
     "no_webhook": "Webhook tetikleyicisi burada kurulamaz: adresi sahibin yerel sunucusundadır. Zamanlı ya da izleyen bir tetikleyici kur.",
     "attached": "Gönderilen dosyalar bu sohbetin çalışma klasörüne de kopyalandı ({folder}): {names}"
+  },
+  "collective": {
+    "contact": {
+      "who": "{name}, Obsidian Collective'de tanıdığın biri; engram ID'si {id}. Ona yeniden yazmak, Specter'larına bakmak ya da şu an ulaşılabilir olup olmadığını görmek için bu ID'yle engram_inspect, engram_contact ya da engram_list kullan.",
+      "saved": "Kişilerine kaydettin.",
+      "blocked": "Engelledin; birbirinize yazamazsınız.",
+      "you_wrote": "Sen yazdın: Specter'ları {specters}; sohbet \"{chat}\".",
+      "wrote_to_you": "O sana yazdı: Specter'ların {specters}.",
+      "summary": "O konuşmanın özeti: {text}"
+    }
   }
 }

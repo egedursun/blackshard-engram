@@ -41,6 +41,7 @@ pub enum Kind {
     Package,
     File,
     Artifact,
+    Contact,
 }
 
 impl Kind {
@@ -58,11 +59,12 @@ impl Kind {
             Kind::Package => "package",
             Kind::File => "file",
             Kind::Artifact => "artifact",
+            Kind::Contact => "contact",
         }
     }
 
     pub fn parse(value: &str) -> Option<Kind> {
-        Kind::ALL.into_iter().chain([Kind::Artifact]).find(|k| k.as_str() == value.trim().to_ascii_lowercase())
+        Kind::ALL.into_iter().chain([Kind::Artifact, Kind::Contact]).find(|k| k.as_str() == value.trim().to_ascii_lowercase())
     }
 
     pub fn has_file(self) -> bool {

@@ -176,9 +176,37 @@ fn artifact_documents(data: &UserData, a: &Artifact) -> Vec<(String, Value)> {
     chunks(&src, &text)
 }
 
+fn contact_hash(c: &crate::collective::work::Contact, lang: Lang) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(VERSION.to_le_bytes());
+    hasher.update(lang.code().as_bytes());
+    for part in ["contact", &c.peer, &c.name, &c.text] {
+        hasher.update(part.as_bytes());
+        hasher.update([0u8]);
+    }
+    hasher.update(c.updated_at.to_le_bytes());
+    hex::encode(hasher.finalize())
+}
+
+fn contact_documents(c: &crate::collective::work::Contact) -> Vec<(String, Value)> {
+    let src = Source {
+        key: format!("contact:{}", c.peer),
+        kind: Kind::Contact.as_str(),
+        id: &c.peer,
+        title: Some(&c.name),
+        speaker: None,
+        session: None,
+        source: "auto",
+        when: c.updated_at,
+        updated_at: c.updated_at,
+    };
+    chunks(&src, &c.text)
+}
+
 enum Item {
     Record(Record),
     Artifact(Artifact),
+    Contact(crate::collective::work::Contact),
 }
 
 impl Item {
@@ -186,6 +214,7 @@ impl Item {
         match self {
             Item::Record(r) => r.key(),
             Item::Artifact(a) => a.key(),
+            Item::Contact(c) => format!("contact:{}", c.peer),
         }
     }
 
@@ -193,6 +222,7 @@ impl Item {
         match self {
             Item::Record(r) => record_hash(r, lang),
             Item::Artifact(a) => artifact_hash(a, lang),
+            Item::Contact(c) => contact_hash(c, lang),
         }
     }
 
@@ -200,6 +230,7 @@ impl Item {
         match self {
             Item::Record(r) => documents(data, r),
             Item::Artifact(a) => artifact_documents(data, a),
+            Item::Contact(c) => contact_documents(c),
         }
     }
 }
@@ -283,6 +314,7 @@ pub async fn sync(client: &Client, data: &UserData) -> AppResult<usize> {
         let conn = data.conn()?;
         let mut items: Vec<Item> = super::all(&conn, &TEXT_KINDS)?.into_iter().map(Item::Record).collect();
         items.extend(super::artifacts::list(&conn, None, &super::artifacts::Filter::default())?.0.into_iter().map(Item::Artifact));
+        items.extend(crate::collective::work::contacts(&conn)?.into_iter().map(Item::Contact));
         let state: HashMap<String, db::IndexedRecord> = db::load_index_state(&conn, IndexState::Agent)?.into_iter().filter(|(k, _)| !k.starts_with("image:")).collect();
         (items, state)
     };

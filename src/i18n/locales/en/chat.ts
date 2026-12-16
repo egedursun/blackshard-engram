@@ -1286,6 +1286,7 @@ export const chat: Messages["chat"] = {
       document: "Document",
       image: "Image",
       artifact: "Artifact",
+      contact: "Collective contact",
     },
     failed: (title: string) => `${title} · failed`,
     results: (n: number) => plural(n, { one: "# result", other: "# results" }),
