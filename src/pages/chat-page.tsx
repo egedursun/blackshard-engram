@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ConnectionState, EmptyState } from "./chat/empty-state";
 import { artifactActivity, hasSpokenText } from "./chat/helpers";
-import { AssistantMessage, UserMessage } from "./chat/message-row";
+import { AssistantMessage, NoticeMessage, UserMessage } from "./chat/message-row";
 import { SpecterChip } from "./chat/specter-chip";
 import { useChatSpecters } from "@/lib/use-chat-specters";
 import { SessionList } from "./chat/session-list";
@@ -459,6 +459,8 @@ export function ChatPage({
                           </ol>
                           {thread?.byChat.get(m.id) && <DeliveryNote message={thread.byChat.get(m.id)!} onCancel={(id) => void api.collectiveCancel(id).then(thread.reload, (err) => chat.setError(String((err as { message?: string })?.message ?? err)))} />}
                         </li>
+                      ) : m.content.origin?.kind === "collective_notice" ? (
+                        <NoticeMessage key={m.id} message={m} />
                       ) : (
                         <AssistantMessage
                           key={m.id}

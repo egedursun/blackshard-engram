@@ -218,7 +218,7 @@ export interface ChatMessage {
   sessionId: string;
   seq: number;
   role: "user" | "assistant";
-  content: { text?: string; attachments?: ChatAttachmentRef[]; blocks?: ChatBlock[]; artifact?: { id: string; title: string; version: number; selection: string }; origin?: { kind: "trigger"; id: string; name: string; trigger: string; event: string | null } | { kind: "proactive" } | { kind: "helpers"; runId: string; titles: string[] } | { kind: "collective"; from: string; name: string; message: string; specters: string[] } | { kind: "collective_reply"; peer: string; name: string; conversation: string; message: string; specters?: string[] } | { kind: "collective_dropped"; peer: string; name: string; reason: string; conversation?: string }; silent?: boolean };
+  content: { text?: string; attachments?: ChatAttachmentRef[]; blocks?: ChatBlock[]; artifact?: { id: string; title: string; version: number; selection: string }; origin?: { kind: "trigger"; id: string; name: string; trigger: string; event: string | null } | { kind: "proactive" } | { kind: "helpers"; runId: string; titles: string[] } | { kind: "collective"; from: string; name: string; message: string; specters: string[] } | { kind: "collective_reply"; peer: string; name: string; conversation: string; message: string; specters?: string[] } | { kind: "collective_dropped"; peer: string; name: string; reason: string; conversation?: string } | { kind: "collective_notice"; peer: string; message: string }; silent?: boolean };
   status: "done" | "streaming" | "stopped" | "error";
   error: string | null;
   model: string | null;

@@ -220,6 +220,18 @@ function Thinking() {
   );
 }
 
+export function NoticeMessage({ message }: { message: ChatMessage }) {
+  const text = messageText(message);
+  return (
+    <li role="status" className="flex justify-center">
+      <span className="flex max-w-[92%] items-start gap-2 rounded-2xl bg-warning/[0.08] px-3.5 py-2 text-[12.5px] leading-5 text-foreground/85 ring-1 ring-inset ring-warning/25">
+        <CircleSlash className="mt-0.5 size-3.5 shrink-0 text-warning" />
+        <span>{text}</span>
+      </span>
+    </li>
+  );
+}
+
 export const AssistantMessage = memo(function AssistantMessage({
   message,
   isLast,
