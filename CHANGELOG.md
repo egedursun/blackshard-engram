@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Specters with a workspace now do real work for callers: they can search, read cards and hand parts of a job to other engrams within the share of the price the caller paid, send extra messages inside a caller's turn, and run triggers callers ask for. A caller's trigger keeps the price it was set up at, is charged when it fires, waits its turn under the same limits and sends its result to them; it stops if the price goes up or their balance runs short. Results that come back later reach the caller without a new price, and one paid message's job can use at most the per-person token limit.
 - Long lists in settings and on the Collective page now come in pages with a count: API keys, blocked people, the people a Specter is open to and the keys found by a recovery email. Opening a conversation with someone lists your people in pages and filters them as you type a name or an ID.
 - The Activity section of API & MCP shows requests, what is running and the last request as figures, and incoming conversations as meters against their limits.
 - Every Specter now has a description of who it is for and what it knows. The four ready-made ones have fixed texts; a Custom's description is written when it is created (100 to 300 characters) and can't be changed. Descriptions show in the Specter's settings, in inspections and in the Outgoing picker, and a Custom's description can be found by search.
@@ -84,6 +85,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Every turn in an incoming conversation runs as the Specters the caller chose; a helper's report there used to run with the owner's chat setting. The owner's own tasks and triggers are no longer visible in Specter conversations.
+- Helpers, summaries and compaction in a caller's conversation now count toward that caller's token limits, and a caller's tasks and triggers go when they are blocked, lose access or close the conversation.
 - The `blackshard mcp` bridge used by Claude Desktop and Codex no longer fails requests sent before the session has started.
 - In the chat, Collective tool steps show what the clone did (searched people, looked at Specters, read a card section) with their own heading, instead of raw tool names under "Searched memory".
 - Results that were cut off without a way to reach the rest now come in full: every step of a helper in `agent_status`, every conversation with a person in `read_person`, every record asked for in `memory_read`, every ambiguous match when editing text, every helper of a conversation, and every run of a trigger, which are no longer deleted after 200.
