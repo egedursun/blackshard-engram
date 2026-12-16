@@ -102,14 +102,14 @@ pub async fn specters_get(state: State<'_, AppState>) -> AppResult<SpectersView>
 }
 
 #[tauri::command]
-pub async fn specters_create(app: AppHandle, state: State<'_, AppState>, name: String, fields: Vec<u16>, mode: Mode) -> AppResult<SpectersView> {
+pub async fn specters_create(app: AppHandle, state: State<'_, AppState>, name: String, description: String, fields: Vec<u16>, mode: Mode) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     super::engrave::ensure_tagging(&state)?;
     super::engrave::ensure_model(&state, &tenant).await?;
     let made = Arc::new(Mutex::new(None));
     let slot = Arc::clone(&made);
     let view = change(&app, &state, Arc::clone(&tenant), false, move |conn, _| {
-        let specter = specters::create(conn, Draft { name, fields, mode }, now_ms())?;
+        let specter = specters::create(conn, Draft { name, description, fields, mode }, now_ms())?;
         *crate::state::lock(&slot) = Some(specter.id);
         specters::load(conn)
     })
@@ -146,6 +146,12 @@ pub async fn specters_delete(app: AppHandle, state: State<'_, AppState>, id: Str
     state.search.release_specter_scopes_with(&profile, &gone).await;
     let _ = app.emit(crate::chat::SETTINGS_EVENT, ());
     Ok(view)
+}
+
+#[tauri::command]
+pub async fn specters_describe(app: AppHandle, state: State<'_, AppState>, id: String, description: String) -> AppResult<SpectersView> {
+    let tenant = state.active_data()?;
+    change(&app, &state, tenant, true, move |conn, _| specters::describe(conn, &id, &description)).await
 }
 
 #[tauri::command]

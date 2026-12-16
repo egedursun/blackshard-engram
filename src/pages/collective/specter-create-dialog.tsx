@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SearchField } from "@/components/ui/search-field";
+import { Textarea } from "@/components/ui/textarea";
 import { Segmented } from "@/components/ui/segmented";
 import { ModePicker } from "./specter-mode";
 import { localized, useSpecterSchema } from "./use-specters";
@@ -113,10 +114,14 @@ function Sections({ schema, chosen, setChosen, query }: { schema: SpecterSchema;
   );
 }
 
-export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open: boolean; maxName: number; onClose: () => void; onCreate: (name: string, fields: number[], mode: SpecterMode) => void }) {
+export const ABOUT_MIN = 100;
+export const ABOUT_MAX = 300;
+
+export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open: boolean; maxName: number; onClose: () => void; onCreate: (name: string, description: string, fields: number[], mode: SpecterMode) => void }) {
   const C = t.collective.specters.create;
   const schema = useSpecterSchema();
   const [name, setName] = useState("");
+  const [about, setAbout] = useState("");
   const [template, setTemplate] = useState<Template>("none");
   const [chosen, setChosen] = useState<Set<number>>(new Set());
   const [mode, setMode] = useState<SpecterMode>("soft");
@@ -129,6 +134,7 @@ export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open
   useEffect(() => {
     if (!open) return;
     setName("");
+    setAbout("");
     setTemplate("none");
     setChosen(new Set());
     setMode("soft");
@@ -149,9 +155,13 @@ export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open
       setProblem(C.needName);
       return document.getElementById("specter-create-name")?.focus();
     }
+    if ([...about.trim()].length < ABOUT_MIN) {
+      setProblem(C.needAbout(ABOUT_MIN));
+      return document.getElementById("specter-create-about")?.focus();
+    }
     if (chosen.size === 0) return setProblem(C.needFields);
     setProblem(null);
-    onCreate(name.trim(), [...chosen].sort((a, b) => a - b), mode);
+    onCreate(name.trim(), about.trim(), [...chosen].sort((a, b) => a - b), mode);
   }
 
   const message = problem ?? action.error;
@@ -180,6 +190,17 @@ export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open
                   <span className="text-[11px] text-muted-foreground tabular-nums">{C.nameCount([...name].length, maxName)}</span>
                 </div>
                 <Input id="specter-create-name" autoFocus value={name} maxLength={maxName} placeholder={C.namePlaceholder} disabled={action.busy} onChange={(e) => setName(e.target.value)} className="h-10" />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <label htmlFor="specter-create-about" className="text-[12.5px] font-medium text-muted-foreground">
+                    {C.about}
+                  </label>
+                  <span className={cn("text-[11px] tabular-nums", [...about.trim()].length < ABOUT_MIN ? "text-muted-foreground" : "text-success")}>{C.aboutCount([...about.trim()].length, ABOUT_MIN, ABOUT_MAX)}</span>
+                </div>
+                <Textarea id="specter-create-about" value={about} maxLength={ABOUT_MAX} rows={3} placeholder={C.aboutPlaceholder} disabled={action.busy} onChange={(e) => setAbout(e.target.value.replace(/\n/g, " "))} className="resize-none text-[13.5px] leading-[1.55]" />
+                <p className="text-[11.5px] leading-4 text-muted-foreground">{C.aboutHint}</p>
               </div>
 
               <div className="space-y-2">

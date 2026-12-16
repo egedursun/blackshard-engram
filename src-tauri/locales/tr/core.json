@@ -287,7 +287,9 @@
     "name_empty": "Kullanıcı adı boş olamaz.",
     "name_too_long": "Kullanıcı adı en fazla {max} karakter olabilir.",
     "name_control_chars": "Kullanıcı adı kontrol karakteri içeremez.",
-    "name_taken": "Bu isimde bir kullanıcı zaten var."
+    "name_taken": "Bu isimde bir kullanıcı zaten var.",
+    "bad_description": "Açıklama {min}–{max} karakter olmalı: kimin için olduğunu ve neyi bildiğini yaz.",
+    "description_fixed": "Bu Specter'ın açıklaması yazıldı; değiştirilemez."
   },
   "voice": {
     "download_unverified": "İndirilen ses modeli dosyası doğrulanamadı. Yeniden indirmeyi dene.",

@@ -67,6 +67,7 @@ fn specter_roles_show_each_specter_only_what_it_may_see() {
             id: id.into(),
             kind,
             name: None,
+            description: None,
             fields: Vec::new(),
             mode: (kind != crate::specters::Kind::Legacy).then_some(crate::specters::Mode::Soft),
             on: false,

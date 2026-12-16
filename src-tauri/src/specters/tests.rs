@@ -33,7 +33,7 @@ fn the_four_presets_are_always_there_closed_with_their_spec_fields_and_cannot_be
 #[test]
 fn a_custom_needs_a_free_name_and_real_fields_and_there_are_at_most_sixteen() {
     let (dir, conn) = conn();
-    let draft = |name: &str, fields: Vec<u16>| Draft { name: name.into(), fields, mode: Mode::Hard };
+    let draft = |name: &str, fields: Vec<u16>| Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: name.into(), fields, mode: Mode::Hard };
     let made = create(&conn, draft("  Kod mentoru ", vec![105, 104, 104]), 7).unwrap();
     assert_eq!((made.name.as_deref(), made.fields.as_slice(), made.mode, made.on), (Some("Kod mentoru"), &[104, 105][..], Some(Mode::Hard), false), "created closed, with its fields sorted once");
     assert!(create(&conn, draft("kod MENTORU", vec![1]), 8).is_err(), "names tell customs apart");
@@ -81,7 +81,7 @@ fn prices_move_in_hundredths_and_the_access_list_takes_valid_distinct_other_peop
 #[test]
 fn turning_everything_off_keeps_the_definitions_and_the_wire_form_carries_every_setting() {
     let (dir, conn) = conn();
-    let custom = create(&conn, Draft { name: "İş".into(), fields: vec![57], mode: Mode::Soft }, 3).unwrap();
+    let custom = create(&conn, Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "İş".into(), fields: vec![57], mode: Mode::Soft }, 3).unwrap();
     set_on(&conn, "bond", true).unwrap();
     set_on(&conn, &custom.id, true).unwrap();
     set_paused(&conn, true).unwrap();
@@ -130,7 +130,7 @@ fn the_chat_answers_as_a_specter_only_with_its_card_and_its_tools_follow_the_wor
         assert!(!open.tool_open(MEMORY, crate::agent::tools::SPEAKER) && open.tool_open(CONVERSATION, crate::agent::conversation::REACH));
     }
 
-    let custom = create(&conn, Draft { name: "Deneme".into(), fields: vec![104], mode: Mode::Soft }, 3).unwrap();
+    let custom = create(&conn, Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Deneme".into(), fields: vec![104], mode: Mode::Soft }, 3).unwrap();
     crate::chat::store_settings(&conn, crate::chat::ChatSettings { specter: custom.id.clone(), ..Default::default() }).unwrap();
     delete(&conn, &custom.id).unwrap();
     assert!(crate::chat::load_settings_from(&conn).unwrap().specter.is_empty(), "deleting the chosen Custom brings the chat back to Default");

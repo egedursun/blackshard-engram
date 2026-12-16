@@ -1163,7 +1163,7 @@ mod tests {
         state.sign_in(&first.id, password, 2).unwrap();
         let data = state.active_data().unwrap();
         data.vault.put(&data.conn().unwrap(), "openrouter", "sk-gizli").unwrap();
-        let custom = crate::specters::create(&data.conn().unwrap(), crate::specters::Draft { name: "Kod".into(), fields: vec![57], mode: crate::specters::Mode::Hard }, 1).unwrap();
+        let custom = crate::specters::create(&data.conn().unwrap(), crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Kod".into(), fields: vec![57], mode: crate::specters::Mode::Hard }, 1).unwrap();
         crate::specters::set_on(&data.conn().unwrap(), "bond", true).unwrap();
         crate::specters::set_on(&data.conn().unwrap(), &custom.id, true).unwrap();
         drop(data);

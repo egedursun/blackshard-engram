@@ -7,6 +7,13 @@ pub const RECOVERY_HEADER: &str = "x-blackshard-recovery";
 pub const MAX_PROFILE_NAME_CHARS: usize = 40;
 pub const MAX_PROFILE_PHOTO_BYTES: usize = 128 << 10;
 pub const MAX_SPECTERS: usize = 20;
+pub const DESCRIPTION_MIN_CHARS: usize = 100;
+pub const DESCRIPTION_MAX_CHARS: usize = 300;
+
+pub fn description_fits(text: &str) -> bool {
+    let count = text.trim().chars().count();
+    (DESCRIPTION_MIN_CHARS..=DESCRIPTION_MAX_CHARS).contains(&count) && !text.chars().any(|c| c.is_control() && c != '\n')
+}
 
 const CREDIT_KEY_PREFIX: &str = "BSC";
 const CREDIT_KEY_GROUPS: usize = 6;
@@ -530,6 +537,8 @@ pub struct SpecterSetting {
     pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     pub on: bool,
     pub price_micro: i64,
     pub everyone: bool,

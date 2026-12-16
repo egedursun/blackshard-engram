@@ -321,7 +321,7 @@ mod tests {
         let profile = "0123456789abcdef0123456789abcdef";
         let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
         let conn = data.conn().unwrap();
-        let custom = crate::specters::create(&conn, crate::specters::Draft { name: "İzleyici".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 1).unwrap();
+        let custom = crate::specters::create(&conn, crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "İzleyici".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 1).unwrap();
         let new = super::super::triggers::NewTrigger { name: "Bekçi", kind: "watch", spec: spec(&json!({ "command": "pwd" })).unwrap(), prompt: "Bak.", speaker: None };
         let trigger = super::super::triggers::create(&conn, &new, 2).unwrap();
         let chat = crate::chat::store::create_session(&conn, "Deneme", 2).unwrap();

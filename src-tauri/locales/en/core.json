@@ -287,7 +287,9 @@
     "name_empty": "The user name can't be empty.",
     "name_too_long": "The user name can't be longer than {max} characters.",
     "name_control_chars": "The user name can't contain control characters.",
-    "name_taken": "A user with this name already exists."
+    "name_taken": "A user with this name already exists.",
+    "bad_description": "The description must be {min}–{max} characters: say who it is for and what it knows.",
+    "description_fixed": "This Specter's description is written and can't be changed."
   },
   "voice": {
     "download_unverified": "The downloaded voice model file couldn't be verified. Try downloading it again.",

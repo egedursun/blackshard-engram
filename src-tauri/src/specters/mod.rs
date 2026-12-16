@@ -57,6 +57,8 @@ pub struct Specter {
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
     pub fields: Vec<u16>,
     #[serde(default)]
     pub mode: Option<Mode>,
@@ -80,6 +82,7 @@ impl Specter {
             id: kind.preset_id().unwrap_or_default().to_string(),
             kind,
             name: None,
+            description: None,
             fields: Vec::new(),
             mode: (kind != Kind::Legacy).then_some(Mode::Soft),
             on: false,
@@ -139,6 +142,7 @@ impl Book {
                     id: s.id.clone(),
                     kind: s.kind.preset_id().unwrap_or("custom").to_string(),
                     name: s.name.clone(),
+                    description: (s.kind == Kind::Custom).then(|| s.description.clone()).flatten(),
                     on: s.on,
                     price_micro: s.price_micro,
                     everyone: s.everyone,
@@ -190,8 +194,12 @@ fn check_price(micro: i64) -> AppResult<()> {
     Ok(())
 }
 
+#[cfg(test)]
+pub const TEST_DESCRIPTION: &str = "Kod yazanlar ve yazılım ekipleri için; derleyiciler, sistem programlama ve takım içi kod inceleme deneyimimi bilir.";
+
 pub struct Draft {
     pub name: String,
+    pub description: String,
     pub fields: Vec<u16>,
     pub mode: Mode,
 }
@@ -208,6 +216,10 @@ pub fn create(conn: &Connection, draft: Draft, now: i64) -> AppResult<Specter> {
     if book.customs().any(|s| s.name.as_deref().is_some_and(|n| n.to_lowercase() == name.to_lowercase())) {
         return Err(AppError::Validation(crate::t!("core.specters.name_taken")));
     }
+    let description = draft.description.trim().to_string();
+    if !collective_protocol::api::description_fits(&description) {
+        return Err(AppError::Validation(crate::t!("core.specters.bad_description", min = collective_protocol::api::DESCRIPTION_MIN_CHARS, max = collective_protocol::api::DESCRIPTION_MAX_CHARS)));
+    }
     let known: BTreeSet<u16> = schema::sections().iter().flat_map(|s| &s.fields).map(|f| f.id).collect();
     let fields: BTreeSet<u16> = draft.fields.into_iter().collect();
     if fields.is_empty() || !fields.is_subset(&known) {
@@ -217,6 +229,7 @@ pub fn create(conn: &Connection, draft: Draft, now: i64) -> AppResult<Specter> {
         id: crate::commands::common::new_id(),
         kind: Kind::Custom,
         name: Some(name),
+        description: Some(description),
         fields: fields.into_iter().collect(),
         mode: Some(draft.mode),
         on: false,
@@ -229,6 +242,21 @@ pub fn create(conn: &Connection, draft: Draft, now: i64) -> AppResult<Specter> {
     book.specters.push(specter.clone());
     save(conn, &book)?;
     Ok(specter)
+}
+
+pub fn describe(conn: &Connection, id: &str, text: &str) -> AppResult<Book> {
+    let mut book = load(conn)?;
+    let specter = book.get_mut(id)?;
+    if specter.kind != Kind::Custom || specter.description.is_some() {
+        return Err(AppError::Validation(crate::t!("core.specters.description_fixed")));
+    }
+    let text = text.trim().to_string();
+    if !collective_protocol::api::description_fits(&text) {
+        return Err(AppError::Validation(crate::t!("core.specters.bad_description", min = collective_protocol::api::DESCRIPTION_MIN_CHARS, max = collective_protocol::api::DESCRIPTION_MAX_CHARS)));
+    }
+    specter.description = Some(text);
+    save(conn, &book)?;
+    Ok(book)
 }
 
 pub fn delete(conn: &Connection, id: &str) -> AppResult<Book> {

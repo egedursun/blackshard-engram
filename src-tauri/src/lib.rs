@@ -252,6 +252,7 @@ pub fn run() {
             commands::specters::specters_get,
             commands::specters::specters_create,
             commands::specters::specters_delete,
+            commands::specters::specters_describe,
             commands::specters::specters_update,
             commands::specters::specters_set_paused,
             commands::specters::specters_set_on,

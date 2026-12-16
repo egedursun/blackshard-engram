@@ -743,7 +743,7 @@ mod tests {
             }
         }
         assert!(!specters_missing(&conn).unwrap());
-        let custom = crate::specters::create(&conn, crate::specters::Draft { name: "Geç gelen".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 5).unwrap();
+        let custom = crate::specters::create(&conn, crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Geç gelen".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 5).unwrap();
         drop(conn);
         begin_custom(&data, &custom.id, 6).unwrap();
         let conn = data.conn().unwrap();
@@ -782,7 +782,7 @@ mod tests {
 
         let custom = {
             let conn = data.conn().unwrap();
-            crate::specters::create(&conn, crate::specters::Draft { name: "Kod mentoru".into(), fields: vec![104, 105], mode: crate::specters::Mode::Hard }, 5).unwrap()
+            crate::specters::create(&conn, crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Kod mentoru".into(), fields: vec![104, 105], mode: crate::specters::Mode::Hard }, 5).unwrap()
         };
         begin_custom(&data, &custom.id, 6).unwrap();
         let fresh = status(&data).unwrap();

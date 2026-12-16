@@ -268,7 +268,7 @@ async fn a_sealed_letter_reaches_a_specter_and_its_reply_comes_back() {
     let caller = joined(&state, "Mert Arayan", password, 3).await;
     let owner_me = super::talk::Me::of(&state, &owner).unwrap();
     let caller_me = super::talk::Me::of(&state, &caller).unwrap();
-    let bond = SpecterSetting { id: "bond".into(), kind: "bond".into(), name: None, on: true, price_micro: 1_000_000, everyone: true, people: vec![], workspace: false };
+    let bond = SpecterSetting { id: "bond".into(), kind: "bond".into(), name: None, description: None, on: true, price_micro: 1_000_000, everyone: true, people: vec![], workspace: false };
     let signer = super::client::Signer { id: &owner.profile_id, key: &owner_me.key };
     let _: () = super::client::Client::new().unwrap().signed(&signer, reqwest::Method::PUT, &collective_protocol::api::paths::specters(&owner.profile_id), Some(&SpecterSettings { paused: false, specters: vec![bond], model: None })).await.unwrap();
 
@@ -313,7 +313,7 @@ async fn files_travel_both_ways_and_land_in_the_callers_memory() {
     let caller = joined(&state, "Mert Arayan", password, 3).await;
     let owner_me = super::talk::Me::of(&state, &owner).unwrap();
     let caller_me = super::talk::Me::of(&state, &caller).unwrap();
-    let bond = SpecterSetting { id: "bond".into(), kind: "bond".into(), name: None, on: true, price_micro: 0, everyone: true, people: vec![], workspace: false };
+    let bond = SpecterSetting { id: "bond".into(), kind: "bond".into(), name: None, description: None, on: true, price_micro: 0, everyone: true, people: vec![], workspace: false };
     let signer = super::client::Signer { id: &owner.profile_id, key: &owner_me.key };
     let _: () = super::client::Client::new().unwrap().signed(&signer, reqwest::Method::PUT, &collective_protocol::api::paths::specters(&owner.profile_id), Some(&SpecterSettings { paused: false, specters: vec![bond], model: None })).await.unwrap();
     let now = crate::commands::now_ms();

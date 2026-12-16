@@ -71,7 +71,8 @@ export interface WorkLimits {
 export const specterApi = {
   spectersGet: () => call<SpecterBook>("specters_get"),
   spectersSchema: () => call<SpecterSchema>("specters_schema"),
-  spectersCreate: (name: string, fields: number[], mode: SpecterMode) => call<SpecterBook>("specters_create", { name, fields, mode }),
+  spectersCreate: (name: string, description: string, fields: number[], mode: SpecterMode) => call<SpecterBook>("specters_create", { name, description, fields, mode }),
+  spectersDescribe: (id: string, description: string) => call<SpecterBook>("specters_describe", { id, description }),
   spectersDelete: (id: string) => call<SpecterBook>("specters_delete", { id }),
   spectersUpdate: (id: string, patch: SpecterPatch) => call<SpecterBook>("specters_update", { id, patch }),
   spectersSetOn: (id: string, on: boolean) => call<SpecterBook>("specters_set_on", { id, on }),

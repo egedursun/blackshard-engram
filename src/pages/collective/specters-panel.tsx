@@ -46,7 +46,7 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
   const [deleting, setDeleting] = useState<Specter | null>(null);
   const [wizard, setWizard] = useState<{ id: string; name: string } | null>(null);
   const [plan, setPlan] = useState<CardsPlan | null>(null);
-  const [draft, setDraft] = useState<{ name: string; fields: number[]; mode: SpecterMode } | null>(null);
+  const [draft, setDraft] = useState<{ name: string; description: string; fields: number[]; mode: SpecterMode } | null>(null);
   const [planBusy, setPlanBusy] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
   const engrave = useEngrave({ onError: setPlanError });
@@ -81,7 +81,7 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
     setPlanError(null);
     try {
       if (draft) {
-        await apply(() => api.spectersCreate(draft.name, draft.fields, draft.mode));
+        await apply(() => api.spectersCreate(draft.name, draft.description, draft.fields, draft.mode));
         setNotice(L.custom.created(draft.name));
         setCreating(false);
         setDraft(null);
@@ -207,9 +207,9 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
         open={creating}
         maxName={book.maxNameChars}
         onClose={() => setCreating(false)}
-        onCreate={(name, fields, mode) => {
+        onCreate={(name, description, fields, mode) => {
           setPlanError(null);
-          setDraft({ name, fields, mode });
+          setDraft({ name, description, fields, mode });
           setPlan(planCards(book, engrave.status, { id: "new", kind: "custom", name, fields }));
         }}
       />

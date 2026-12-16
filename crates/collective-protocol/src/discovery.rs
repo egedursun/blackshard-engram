@@ -36,6 +36,7 @@ pub enum Source {
     Text,
     Photo,
     Anecdote,
+    Description,
 }
 
 impl Source {
@@ -45,6 +46,7 @@ impl Source {
             Source::Text => "text",
             Source::Photo => "photo",
             Source::Anecdote => "anecdote",
+            Source::Description => "description",
         }
     }
 }
@@ -166,6 +168,7 @@ impl Doc {
             && is_lang(&self.lang)
             && self.content.chars().count() <= MAX_CONTENT_CHARS
             && (self.source != Source::Card || (self.specters.len() == 1 && self.fields.len() == 1))
+            && (self.source != Source::Description || (self.specters.len() == 1 && self.fields.is_empty() && crate::api::description_fits(&self.content)))
     }
 }
 
@@ -268,6 +271,8 @@ pub struct InspectedSpecter {
     pub id: String,
     pub kind: String,
     pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     pub card: String,
     pub price_micro: i64,
     pub model: Option<String>,
@@ -329,6 +334,18 @@ mod tests {
         let mut forged = a.clone();
         forged.content = "başka".into();
         assert!(!forged.is_sound(), "the name must match the content");
+    }
+
+    #[test]
+    fn a_description_is_one_custom_specters_100_to_300_characters() {
+        let text = "Mimari projeler ve ruhsat süreçleri için; on beş yıllık konut tasarımı deneyimimi ve teklif hazırlama yöntemimi bilir.";
+        let describe = |content: &str, specters: Vec<String>, fields: Vec<u16>| Doc { id: String::new(), source: Source::Description, specters, lang: "tr".into(), fields, title: None, content: content.into(), caption: None, meta: Meta::default() }.sealed();
+        assert!(describe(text, vec!["c1".into()], vec![]).is_sound());
+        assert!(!describe("Kısa.", vec!["c1".into()], vec![]).is_sound(), "under 100 characters");
+        assert!(!describe(&"a".repeat(301), vec!["c1".into()], vec![]).is_sound(), "over 300 characters");
+        assert!(!describe(text, vec!["c1".into(), "c2".into()], vec![]).is_sound(), "one Specter");
+        assert!(!describe(text, vec!["c1".into()], vec![3]).is_sound(), "no fields");
+        assert!(crate::api::description_fits(&"ş".repeat(100)) && !crate::api::description_fits(&"ş".repeat(99)), "counted in characters, not bytes");
     }
 
     #[test]

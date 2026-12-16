@@ -46,6 +46,7 @@ pub const META_FIELDS: &[(&str, FieldKind)] = &[
     ("updated_at", FieldKind::Date),
     ("prestige", FieldKind::Number),
     ("raters", FieldKind::Number),
+    ("description", FieldKind::Text),
 ];
 
 pub fn meta_kind(name: &str) -> Option<FieldKind> {
