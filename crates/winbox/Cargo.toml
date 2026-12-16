@@ -1,0 +1,36 @@
+[package]
+name = "blackshard-winbox"
+version = "0.1.0"
+description = "Runs a Specter conversation's commands on Windows as an isolated sandbox user."
+authors = ["Ege Dogan Dursun"]
+license = "Apache-2.0"
+repository = "https://github.com/egedursun/blackshard-engram"
+edition = "2021"
+
+[[bin]]
+name = "blackshard-winbox"
+path = "src/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Security_Cryptography",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Console",
+  "Win32_System_JobObjects",
+  "Win32_System_Memory",
+  "Win32_System_Registry",
+  "Win32_System_Rpc",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_NetworkManagement_NetManagement",
+  "Win32_NetworkManagement_WindowsFilteringPlatform",
+] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+panic = "abort"
