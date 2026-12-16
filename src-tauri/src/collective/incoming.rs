@@ -62,6 +62,7 @@ struct Desk {
     pulling: bool,
     again: bool,
     recovered: bool,
+    wake_at: i64,
 }
 
 fn desks() -> &'static Mutex<HashMap<String, Desk>> {
@@ -100,7 +101,9 @@ pub fn kick(app: &AppHandle, data: Arc<UserData>) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
-            pull(&app, &data).await;
+            if pull(&app, &data).await {
+                wake_next_hour(&app, &data);
+            }
             let again = with_desk(&data.profile_id, |d| {
                 if d.again {
                     d.again = false;
@@ -113,6 +116,21 @@ pub fn kick(app: &AppHandle, data: Arc<UserData>) {
             if !again {
                 break;
             }
+        }
+    });
+}
+
+fn wake_next_hour(app: &AppHandle, data: &Arc<UserData>) {
+    let next = (threads::hour_of(crate::commands::now_ms()) + 1) * 3_600_000;
+    if !with_desk(&data.profile_id, |d| std::mem::replace(&mut d.wake_at, next) != next) {
+        return;
+    }
+    let (app, data) = (app.clone(), Arc::clone(data));
+    tauri::async_runtime::spawn(async move {
+        let wait = (next - crate::commands::now_ms()).max(0) as u64 + 1_000;
+        tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
+        if with_desk(&data.profile_id, |d| d.wake_at == next) {
+            kick(&app, data);
         }
     });
 }
@@ -139,20 +157,25 @@ async fn recover(me: &Me, data: &UserData) {
     }
 }
 
-async fn pull(app: &AppHandle, data: &Arc<UserData>) {
-    let Some(state) = app.try_state::<AppState>() else { return };
-    let Ok(me) = Me::of(&state, data) else { return };
+async fn pull(app: &AppHandle, data: &Arc<UserData>) -> bool {
+    let Some(state) = app.try_state::<AppState>() else { return false };
+    let Ok(me) = Me::of(&state, data) else { return false };
     if !with_desk(&data.profile_id, |d| std::mem::replace(&mut d.recovered, true)) {
         recover(&me, data).await;
     }
     let waiting = talk::inbox(&me).await.unwrap_or_default();
     let limits = limits(data);
     let now = crate::commands::now_ms();
+    let held = std::sync::atomic::AtomicBool::new(false);
     let allowed = |peer: &str, session: Option<&str>| -> Option<bool> {
         let conn = data.conn().ok()?;
         if threads::tokens_this_hour(&conn, None, now).unwrap_or(0) >= limits.total_tokens {
+            held.store(true, std::sync::atomic::Ordering::Relaxed);
             Some(true)
-        } else if threads::tokens_this_hour(&conn, Some(peer), now).unwrap_or(0) >= limits.engram_tokens || session.is_some_and(|s| state.chat.is_running(s)) {
+        } else if threads::tokens_this_hour(&conn, Some(peer), now).unwrap_or(0) >= limits.engram_tokens {
+            held.store(true, std::sync::atomic::Ordering::Relaxed);
+            Some(false)
+        } else if session.is_some_and(|s| state.chat.is_running(s)) {
             Some(false)
         } else {
             None
@@ -221,6 +244,7 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) {
             }
         });
     }
+    held.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 async fn run_owner(app: &AppHandle, data: &Arc<UserData>, turn: &threads::OwnerTurn) -> AppResult<()> {

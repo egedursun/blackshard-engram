@@ -44,6 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Messages held back by the hourly token limits now start on their own when the hour turns, and right away when the limits are raised; before, they waited for the next message to arrive.
 - A file sent from an artifact or drawing whose title already ended in its extension no longer gets a mangled name such as "primes py.py".
 
 ### Changed

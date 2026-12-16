@@ -223,12 +223,13 @@ pub async fn collective_activity(state: State<'_, AppState>) -> AppResult<Activi
 }
 
 #[tauri::command]
-pub async fn collective_set_limits(state: State<'_, AppState>, limits: Limits) -> AppResult<Limits> {
+pub async fn collective_set_limits(app: tauri::AppHandle, state: State<'_, AppState>, limits: Limits) -> AppResult<Limits> {
     if !limits.is_sound() {
         return Err(AppError::Validation(crate::t!("core.collective.talk.bad_limits")));
     }
     let data = state.active_data()?;
     incoming::save_limits(&data, &limits)?;
+    incoming::kick(&app, std::sync::Arc::clone(&data));
     if crate::collective::presence::mark_settings(&state, &data.profile_id, false, true)? {
         crate::collective::presence::send_settings(&state, &data).await?;
     }
