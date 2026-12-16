@@ -50,6 +50,13 @@ impl Me {
         Ok(Self { id: data.profile_id.clone(), key: super::sync::signing_key(state, &data.vault)? })
     }
 
+    pub fn for_settings(state: &AppState, data: &UserData) -> AppResult<Self> {
+        if super::client::server_url().is_err() || !super::load_for(data).started {
+            return Err(AppError::Validation(crate::i18n::t("core.collective.search.needs_sync")));
+        }
+        Ok(Self { id: data.profile_id.clone(), key: super::sync::signing_key(state, &data.vault)? })
+    }
+
     fn signer(&self) -> Signer<'_> {
         Signer { id: &self.id, key: &self.key }
     }

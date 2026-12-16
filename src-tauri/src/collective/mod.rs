@@ -71,6 +71,10 @@ pub struct Local {
     pub profile_sent: bool,
     #[serde(default)]
     pub model_sent: Option<String>,
+    #[serde(default)]
+    pub blocks_pending: bool,
+    #[serde(default)]
+    pub limits_pending: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

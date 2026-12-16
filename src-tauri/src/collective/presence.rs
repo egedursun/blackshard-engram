@@ -35,6 +35,9 @@ pub(super) async fn send_pending(client: &Client, signer: &Signer<'_>, state: &A
         now.model_sent = model;
         super::save(state, &data.profile_id, &now)?;
     }
+    if local.blocks_pending || local.limits_pending {
+        let _ = send_settings(state, data).await;
+    }
     if local.profile_pending || !local.profile_sent {
         let card = card(state, data)?;
         client.signed::<_, serde_json::Value>(signer, Method::PUT, &paths::profile(&data.profile_id), Some(&card)).await?;
@@ -65,6 +68,37 @@ pub fn mark(state: &AppState, profile: &str, specters: bool, card: bool) -> AppR
     local.profile_pending |= card;
     super::save(state, profile, &local)?;
     Ok(true)
+}
+
+pub fn mark_settings(state: &AppState, profile: &str, blocks: bool, limits: bool) -> AppResult<bool> {
+    let mut local = super::load(state, profile);
+    if !local.started {
+        return Ok(false);
+    }
+    local.blocks_pending |= blocks;
+    local.limits_pending |= limits;
+    super::save(state, profile, &local)?;
+    Ok(true)
+}
+
+pub async fn send_settings(state: &AppState, data: &UserData) -> AppResult<()> {
+    let me = super::talk::Me::for_settings(state, data)?;
+    let local = super::load(state, &data.profile_id);
+    if local.blocks_pending {
+        let ids = super::threads::blocked(&*data.conn()?)?;
+        super::talk::set_blocks(&me, ids).await.map_err(super::talk::failure)?;
+        let mut now = super::load(state, &data.profile_id);
+        now.blocks_pending = false;
+        super::save(state, &data.profile_id, &now)?;
+    }
+    if local.limits_pending {
+        let limits = super::incoming::limits(data);
+        super::talk::set_limits(&me, &limits.queue()).await.map_err(super::talk::failure)?;
+        let mut now = super::load(state, &data.profile_id);
+        now.limits_pending = false;
+        super::save(state, &data.profile_id, &now)?;
+    }
+    Ok(())
 }
 
 pub async fn push(state: &AppState, data: &UserData, specters: bool, card: bool) -> AppResult<()> {

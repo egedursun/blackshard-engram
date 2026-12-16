@@ -151,9 +151,10 @@ pub async fn collective_people(state: State<'_, AppState>) -> AppResult<Vec<Pers
 }
 
 pub async fn push_blocks(state: &AppState, data: &crate::user_data::UserData) -> AppResult<()> {
-    let me = Me::of(state, data)?;
-    let ids = threads::blocked(&*data.conn()?)?;
-    talk::set_blocks(&me, ids).await.map_err(talk::failure)
+    if !crate::collective::presence::mark_settings(state, &data.profile_id, true, false)? {
+        return Ok(());
+    }
+    crate::collective::presence::send_settings(state, data).await
 }
 
 pub async fn block(state: &AppState, data: &crate::user_data::UserData, peer: &str, blocked: bool) -> AppResult<()> {
@@ -227,10 +228,10 @@ pub async fn collective_set_limits(state: State<'_, AppState>, limits: Limits) -
         return Err(AppError::Validation(crate::t!("core.collective.talk.bad_limits")));
     }
     let data = state.active_data()?;
-    if let Ok(me) = Me::of(&state, &data) {
-        talk::set_limits(&me, &limits.queue()).await.map_err(talk::failure)?;
-    }
     incoming::save_limits(&data, &limits)?;
+    if crate::collective::presence::mark_settings(&state, &data.profile_id, false, true)? {
+        crate::collective::presence::send_settings(&state, &data).await?;
+    }
     Ok(limits)
 }
 

@@ -1,17 +1,14 @@
-import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import { Download, ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, File, FileText, Film, FolderOpen, Loader2, Package, Star, Tag, UserX, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, fileUrl, type ChatAttachmentRef, type MediaItem, type ChatMessage, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
 import { formatCredits, formatDecimal, formatInteger } from "@/lib/format";
-import { fold, initialOf } from "@/lib/people";
+import { initialOf } from "@/lib/people";
 import { cn } from "@/lib/utils";
-import { Pagination } from "@/components/ui/pagination";
-import { usePaged } from "@/lib/use-paged";
 import { useAction } from "@/lib/use-action";
 import { ShardAvatar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tip";
 import { useFloatingContainer } from "@/components/ui/floating-layer";
 import * as Menu from "@radix-ui/react-dropdown-menu";
@@ -19,6 +16,7 @@ import { VideoDialog, VideoThumb } from "@/components/media-player";
 import { RecordingPlayer } from "@/components/recording-player";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CopyId, describeSpecter, specterTitle } from "@/components/chat/collective/shared";
+import { PersonPicker } from "@/components/chat/collective/person-picker";
 import { SpecterPanel } from "@/components/chat/collective/inspect-frame";
 import { ProfileAvatar } from "@/components/profile-avatar";
 
@@ -70,87 +68,26 @@ export function ChatTabs({ value, onChange, waiting = 0 }: { value: ChatTab; onC
   );
 }
 
-const PICK_PAGE = 5;
 
 export function NewThread({ known, onOpen, onClose }: { known: Set<string>; onOpen: (peer: string) => Promise<void>; onClose: () => void }) {
   const T = t.chat.talk;
-  const open = true;
-  const setOpen = (value: boolean) => !value && onClose();
-  const [id, setId] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [people, setPeople] = useState<TalkPerson[] | null>(null);
-  const query = fold(id.trim());
-  const matches = (people ?? []).filter((p) => !query || p.peer.includes(query) || fold(p.name ?? "").includes(query));
-  const picker = usePaged(matches, PICK_PAGE, -1, query);
-  useEffect(() => {
-    if (!open) return;
-    api.collectivePeople().then(
-      (list) => setPeople(list.filter((p) => !p.blocked && (p.saved || known.has(p.peer)))),
-      () => setPeople([]),
-    );
-  }, [open]);
-  const go = async (peer: string) => {
-    if (!peer) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await onOpen(peer);
-      setId("");
-      setOpen(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String((err as { message?: string })?.message ?? err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const typed = id.trim().toLowerCase();
-    void go(!/^[0-9a-f]{32}$/.test(typed) && matches.length === 1 ? matches[0].peer : typed);
-  };
   return (
-    <form onSubmit={submit} className="space-y-1.5 rounded-xl bg-background/40 p-2.5 ring-1 ring-inset ring-border/60">
-      <div className="flex items-center justify-between">
-        <label htmlFor="talk-new-id" className="text-[12px] font-medium text-foreground/85">
-          {T.newTitle}
-        </label>
-        <button type="button" aria-label={t.common.close} onClick={() => setOpen(false)} className="grid size-6 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-          <X className="size-3.5" />
-        </button>
-      </div>
-      {people && people.length > 0 && matches.length === 0 && <p className="px-1.5 py-1 text-[12px] text-muted-foreground">{T.noMatch}</p>}
-      {matches.length > 0 && (
-        <ul aria-label={T.peopleTitle} className="space-y-0.5">
-          {picker.visible.map((p) => (
-            <li key={p.peer}>
-              <button type="button" disabled={busy} onClick={() => void go(p.peer)} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
-                <PersonAvatar person={p} peer={p.peer} />
-                <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/90">{p.name || p.peer}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {picker.pageCount > 1 && (
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] text-muted-foreground tabular-nums">{t.common.range((picker.page - 1) * PICK_PAGE + 1, Math.min(matches.length, picker.page * PICK_PAGE), matches.length)}</span>
-          <Pagination page={picker.page} pageCount={picker.pageCount} onPageChange={picker.setPage} className="scale-[0.85]" />
-        </div>
-      )}
-      {people && people.length > 0 && <p className="pt-0.5 text-[11px] text-muted-foreground">{T.orPaste}</p>}
-      <div className="flex gap-1.5">
-        <Input id="talk-new-id" autoFocus value={id} onChange={(e) => setId(e.target.value)} placeholder={T.idPlaceholder} aria-label={T.idLabel} spellCheck={false} autoComplete="off" className="h-8 flex-1 text-[12.5px]" />
-        <Button type="submit" size="sm" disabled={busy || !id.trim()} className="h-8 shrink-0">
-          {busy ? <Loader2 className="animate-spin" /> : T.open}
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-[11.5px] leading-4 text-destructive">
-          {error}
-        </p>
-      )}
-    </form>
+    <div className="relative rounded-xl bg-background/40 p-2.5 ring-1 ring-inset ring-border/60">
+      <button type="button" aria-label={t.common.close} onClick={onClose} className="absolute top-2 right-2 grid size-6 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+        <X className="size-3.5" />
+      </button>
+      <PersonPicker
+        inputId="talk-new-id"
+        label={T.newTitle}
+        action={T.open}
+        autoFocus
+        include={(p) => p.saved || known.has(p.peer)}
+        onPick={async (peer) => {
+          await onOpen(peer);
+          onClose();
+        }}
+      />
+    </div>
   );
 }
 
