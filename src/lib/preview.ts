@@ -609,6 +609,11 @@ chatMessages[outSession] = [
 chatMessages[inSession] = [
   { id: "iu".repeat(16), sessionId: inSession, seq: 1, role: "user", content: { text: "Merhaba, seramiğe yeni başladım; çamuru merkezlemekte zorlanıyorum. Senin bir yöntemin var mı?", attachments: [], origin: { kind: "collective", from: "04".repeat(16), name: "Ayşe Demir", message: "m1".repeat(16), specters: ["bond"] } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 5 * 3_600_000, updatedAt: chatNow - 5 * 3_600_000 },
   { id: "ia".repeat(16), sessionId: inSession, seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Elbette! Ben dirseklerimi dizime dayayıp çamuru avuç içimle aşağı doğru bastırırım; hız yüksekken su az olsun. İlk haftalarda herkes zorlanır." }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: "bond", createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
+  { id: "iv".repeat(16), sessionId: inSession, seq: 3, role: "user", content: { text: "Sırları da sorabilir miyim? Bir sır ustasına danışıp bana özetler misin?", attachments: [], origin: { kind: "collective", from: "04".repeat(16), name: "Ayşe Demir", message: "iv".repeat(16), specters: ["expert"] } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 110 * 60_000, updatedAt: chatNow - 110 * 60_000 },
+  { id: "iw".repeat(16), sessionId: inSession, seq: 4, role: "assistant", content: { blocks: [
+    { type: "tool", id: "g1", name: "engram_contact", input: { to: "05".repeat(16), specters: ["expert"], message: "Merhaba, seramik sırları konusunda yeni başlayan birine hangi sırla başlamasını önerirsin?", price: 0.5 }, status: "done", result: JSON.stringify({ status: "sent", message_id: "t4".repeat(16), conversation: "c5".repeat(16), held_credits: 1.5 }) },
+    { type: "text", text: "Emre Şahin'in Expert'ine sordum; cevabı gelince sana özetleyeceğim." },
+  ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 18400, outputTokens: 220, turns: 2, durationMs: 5200 }, audioFile: null, specter: "expert", createdAt: chatNow - 109 * 60_000, updatedAt: chatNow - 109 * 60_000 },
 ];
 const emptySession = "o2".repeat(16);
 const closedSession = "o3".repeat(16);
@@ -1508,6 +1513,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       previewTalk.limits = args?.limits as typeof previewTalk.limits;
       return previewTalk.limits;
     case "collective_agent_conversations":
+      if (args?.sessionId === inSession)
+        return [{ thread: { direction: "out", peer: "05".repeat(16), conversation: "c5".repeat(16), kind: "a2a", sessionId: inSession, specters: ["expert"], createdAt: chatNow }, person: { peer: "05".repeat(16), name: "Emre Şahin", photo: null, saved: false, blocked: false, updatedAt: chatNow }, messages: [{ id: "t4".repeat(16), direction: "out", peer: "05".repeat(16), conversation: "c5".repeat(16), sessionId: inSession, chatMessage: null, specters: ["expert"], priceMicro: 500_000, heldMicro: 1_500_001, chargedMicro: 500_004, state: "answered", reason: null, createdAt: chatNow - 108 * 60_000, updatedAt: chatNow - 100 * 60_000 }] }];
       return args?.sessionId === contactSession ? [{ thread: { direction: "out", peer: "00".repeat(16), conversation: "c2".repeat(16), kind: "a2a", sessionId: contactSession, specters: ["expert"], createdAt: chatNow }, person: previewTalk.people[0], messages: [previewTalk.messages[2]] }] : [];
     case "collective_paid_rule":
       return previewTalk.paid;
