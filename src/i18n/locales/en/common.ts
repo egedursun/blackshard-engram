@@ -11,6 +11,7 @@ export const common: Messages["common"] = {
   back: "Back",
   retry: "Try again",
   loading: "Loading…",
+  range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
   clear: "Clear",
   filters: "Filters",
   filtersShow: "Show filters",

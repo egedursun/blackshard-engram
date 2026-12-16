@@ -7,6 +7,8 @@ import { formatCredits } from "@/lib/format";
 import { initialOf } from "@/lib/people";
 import { errorText } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
+import { usePaged } from "@/lib/use-paged";
+import { LIST_PAGE, ListFooter } from "@/components/chat/settings/list-footer";
 import { Toggle } from "@/components/chat/toggle";
 import { ShardAvatar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -24,8 +26,9 @@ export function SpecterAccess({ specter, step, synced, busy, onChange }: { spect
   const [error, setError] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState(() => specter.people.some((p) => p.priceMicro !== null));
   const [badPrice, setBadPrice] = useState(false);
+  const pages = usePaged(specter.people, LIST_PAGE);
   const known = useProfiles(
-    specter.people.map((p) => p.id),
+    pages.visible.map((p) => p.id),
     synced,
   );
   const choice: Choice = specter.everyone ? "everyone" : "chosen";
@@ -40,7 +43,10 @@ export function SpecterAccess({ specter, step, synced, busy, onChange }: { spect
     setError(null);
     try {
       await lookupProfile(wanted);
-      if (await onChange({ people: [...specter.people, { id: wanted, priceMicro: null }] })) setId("");
+      if (await onChange({ people: [...specter.people, { id: wanted, priceMicro: null }] })) {
+        setId("");
+        pages.setPage(Math.ceil((specter.people.length + 1) / LIST_PAGE));
+      }
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -69,7 +75,7 @@ export function SpecterAccess({ specter, step, synced, busy, onChange }: { spect
           <p className={cn("px-3.5 py-3 text-[12.5px] leading-5", choice === "chosen" ? "text-warning" : "text-muted-foreground")}>{choice === "chosen" ? A.empty : A.emptyEveryone}</p>
         ) : (
           <ul className="divide-y divide-border/50">
-            {specter.people.map((person) => {
+            {pages.visible.map((person) => {
               const found = known[person.id];
               const profile = found && found !== "failed" ? found : null;
               const name = profile?.name ?? null;
@@ -102,6 +108,9 @@ export function SpecterAccess({ specter, step, synced, busy, onChange }: { spect
               );
             })}
           </ul>
+        )}
+        {!empty && (
+          <ListFooter count={specter.people.length} page={pages.page} pageCount={pages.pageCount} onPageChange={pages.setPage} />
         )}
         <form onSubmit={add} className="space-y-1.5 border-t border-border/50 bg-background/30 px-3.5 py-3">
           <label htmlFor={`specter-${specter.id}-person`} className="block text-[12px] font-medium text-muted-foreground">

@@ -5,6 +5,8 @@ import { api, type CollectiveKeyOutcome, type CollectiveRecoveredKey, type Colle
 import { t } from "@/i18n";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
+import { usePaged } from "@/lib/use-paged";
+import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { InlineError } from "@/components/ui/inline-error";
@@ -89,6 +91,27 @@ function KeyCard({ item, busy, onUse, onRenew }: { item: CollectiveRecoveredKey;
   );
 }
 
+const KEY_PAGE = 4;
+
+function RecoveredKeys({ keys, busy, onUse, onRenew }: { keys: CollectiveRecoveredKey[]; busy: boolean; onUse: (item: CollectiveRecoveredKey) => void; onRenew: (item: CollectiveRecoveredKey) => void }) {
+  const pages = usePaged(keys, KEY_PAGE);
+  return (
+    <div className="space-y-3">
+      <ul className="space-y-3">
+        {pages.visible.map((item) => (
+          <KeyCard key={item.keyId} item={item} busy={busy} onUse={() => onUse(item)} onRenew={() => onRenew(item)} />
+        ))}
+      </ul>
+      {pages.pageCount > 1 && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[11.5px] text-muted-foreground tabular-nums">{t.common.range((pages.page - 1) * KEY_PAGE + 1, Math.min(keys.length, pages.page * KEY_PAGE), keys.length)}</span>
+          <Pagination page={pages.page} pageCount={pages.pageCount} onPageChange={pages.setPage} className="scale-90" />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function KeyRecovery({ onDone, onRenewed }: { onDone: (outcome: CollectiveKeyOutcome) => void; onRenewed: (renewed: CollectiveRenewed) => void }) {
   const R = t.collective.recovery;
   const [stage, setStage] = useState<Stage>({ kind: "email" });
@@ -131,11 +154,7 @@ export function KeyRecovery({ onDone, onRenewed }: { onDone: (outcome: Collectiv
       {stage.kind === "keys" && (
         <div className="space-y-3 animate-panel-in">
           <p className="text-[13px] leading-5 text-muted-foreground">{stage.keys.length === 0 ? R.none : R.keysBody}</p>
-          <ul className="space-y-3">
-            {stage.keys.map((item) => (
-              <KeyCard key={item.keyId} item={item} busy={action.busy} onUse={() => void use(item)} onRenew={() => setStage({ kind: "renew", keys: stage.keys, target: item })} />
-            ))}
-          </ul>
+          <RecoveredKeys keys={stage.keys} busy={action.busy} onUse={(item) => void use(item)} onRenew={(item) => setStage({ kind: "renew", keys: stage.keys, target: item })} />
           <InlineError message={action.error} />
         </div>
       )}

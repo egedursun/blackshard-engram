@@ -9,6 +9,7 @@ export const common = {
   back: "Geri",
   retry: "Yeniden dene",
   loading: "Yükleniyor…",
+  range: (from: number, to: number, total: number) => `${total} öğeden ${from}–${to}`,
   clear: "Temizle",
   filters: "Filtreler",
   filtersShow: "Filtreleri göster",

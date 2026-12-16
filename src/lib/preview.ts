@@ -593,6 +593,7 @@ chatMessages[searchSession] = [
   { id: "sv".repeat(16), sessionId: searchSession, seq: 3, role: "user", content: { text: "Deniz Kaya ile Mert Aydın'ın Specter'larına bak.", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 44 * 60_000, updatedAt: chatNow - 44 * 60_000 },
   { id: "sw".repeat(16), sessionId: searchSession, seq: 4, role: "assistant", content: { blocks: [
     { type: "tool", id: "i1", name: "engram_inspect", input: { ids: ["00".repeat(16), "01".repeat(16), "02".repeat(16), "03".repeat(16), "04".repeat(16), "05".repeat(16), "ff".repeat(16)] }, status: "done", result: "These are other people's engrams on Obsidian Collective.\n" + JSON.stringify(previewToolInspected) },
+    { type: "tool", id: "i2", name: "engram_card", input: { id: "00".repeat(16), specter: "expert", section: "Meslek, İş ve Eğitim" }, status: "done", result: "These are other people's engrams on Obsidian Collective.\n" + JSON.stringify({ section: "Meslek, İş ve Eğitim", page: 1, pages: 1, text: "### Şu anki iş\n\n- **Şu anki iş:** Derleyici optimizasyonları üzerine çalışan bir yazılım mühendisisin; LLVM'e katkı veriyorsun." }) },
     { type: "text", text: "Deniz Kaya'nın iki Specter'ı sana açık: Expert cevap başına 2 kredi, şu an çevrimiçi ve çalışma alanı açık, yani senin için kod da çalıştırabilir. Mert Aydın'ın Expert'i ücretsiz ama çevrimdışı. Üçüncü kişiye ulaşamıyorum." },
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 30100, outputTokens: 280, turns: 2, durationMs: 6400 }, audioFile: null, specter: null, createdAt: chatNow - 43 * 60_000, updatedAt: chatNow - 43 * 60_000 },
 ];
@@ -626,6 +627,7 @@ chatMessages[contactSession] = [
 ];
 const previewTalk = {
   people: [
+    ...(new URLSearchParams(window.location.search).has("many") ? Array.from({ length: 1000 }, (_, i) => ({ peer: (i + 8192).toString(16).padStart(8, "0").repeat(4), name: `${["Deniz", "Ayşe", "Mert", "Selin", "Can", "Elif", "Emre", "Zeynep", "Burak", "Ece"][i % 10]} ${i + 1}`, photo: null, saved: i % 2 === 0, blocked: i % 2 === 1, updatedAt: chatNow - i * 60_000 })) : []),
     { peer: "00".repeat(16), name: "Deniz Kaya", photo: null, saved: true, blocked: false, updatedAt: chatNow },
     { peer: "04".repeat(16), name: "Ayşe Demir", photo: null, saved: false, blocked: false, updatedAt: chatNow },
     { peer: "0b".repeat(16), name: "Tolga Erdem", photo: null, saved: false, blocked: true, updatedAt: chatNow - 86_400_000 },
@@ -940,6 +942,11 @@ let serveKeys: ServeKey[] = [
   { id: "l".repeat(32), name: "Claude Desktop", hint: "bsk_…02c1", createdAt: NOW - 2 * DAY, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: "Deniz" },
   { id: "m".repeat(32), name: "Eski betik", hint: "bsk_…7d10", createdAt: NOW - 40 * DAY, lastUsedAt: NOW - 31 * DAY, rateLimit: 10, expiresAt: NOW - 10 * DAY, speaker: null },
 ];
+const previewMany = new URLSearchParams(window.location.search).has("many");
+const manyId = (i: number) => (i + 4096).toString(16).padStart(8, "0").repeat(4);
+if (previewMany) {
+  serveKeys = [...serveKeys, ...Array.from({ length: 997 }, (_, i): ServeKey => ({ id: manyId(i), name: `Anahtar ${i + 4}`, hint: `bsk_…${(i + 4096).toString(16).slice(-4)}`, createdAt: NOW - i * 3_600_000, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: null }))];
+}
 function serveStatus(): ServeStatus {
   const blocker = chatSettings.provider !== "api" ? "subscription" : chatSettings.apiModel ? null : "no_api_model";
   return {
@@ -965,6 +972,7 @@ let toolServers: ToolServer[] = [
   { id: "collective", name: "Obsidian Collective", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: [
     { name: "engram_search", exposed: "engram_search", title: "Collective'de kişi arama", description: "Finds people on Obsidian Collective.", enabled: true, destructive: false, specterOff: false },
     { name: "engram_inspect", exposed: "engram_inspect", title: "Collective'de Specter inceleme", description: "Looks closely at people on Obsidian Collective.", enabled: true, destructive: false, specterOff: false },
+    { name: "engram_card", exposed: "engram_card", title: "Specter kartını okuma", description: "Reads an inspected Specter's card section by section.", enabled: true, destructive: false, specterOff: false },
     { name: "engram_contact", exposed: "engram_contact", title: "Collective'de Specter'a yaz", description: "Writes to a person's chosen Specters.", enabled: true, destructive: false, specterOff: false },
     { name: "engram_save", exposed: "engram_save", title: "Kişiyi kaydet", description: "Saves a person from Collective.", enabled: true, destructive: false, specterOff: false },
     { name: "engram_list", exposed: "engram_list", title: "Kayıtlı kişileri listele", description: "Lists saved people.", enabled: true, destructive: false, specterOff: false },

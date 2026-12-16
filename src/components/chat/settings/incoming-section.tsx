@@ -8,6 +8,9 @@ import { initialOf } from "@/lib/people";
 import { ErrorNote } from "@/components/chat/shared";
 import { ShardAvatar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { ActivityGroup, MeterTile } from "./activity";
+import { LIST_PAGE, ListFooter } from "./list-footer";
+import { usePaged } from "@/lib/use-paged";
 import { Field, Stepper } from "./fields";
 
 function compact(n: number): string {
@@ -43,7 +46,13 @@ export function useTalkActivity() {
 export function IncomingActivity({ activity }: { activity: TalkActivity | null }) {
   const I = t.chat.settings.server.incoming;
   if (!activity) return null;
-  return <span className="block text-muted-foreground tabular-nums">{I.activity(activity.working, activity.concurrent, activity.queued, activity.limits.total, compact(activity.tokens), compact(activity.limits.totalTokens))}</span>;
+  return (
+    <ActivityGroup title={I.title}>
+      <MeterTile label={I.workingLabel} used={activity.working} limit={activity.concurrent} shown={[formatInteger(activity.working), formatInteger(activity.concurrent)]} />
+      <MeterTile label={I.queuedLabel} used={activity.queued} limit={activity.limits.total} shown={[activity.queued === null ? "—" : formatInteger(activity.queued), formatInteger(activity.limits.total)]} />
+      <MeterTile label={I.tokensLabel} used={activity.tokens} limit={activity.limits.totalTokens} shown={[compact(activity.tokens), compact(activity.limits.totalTokens)]} />
+    </ActivityGroup>
+  );
 }
 
 export function IncomingSection({ activity, onLimits }: { activity: TalkActivity | null; onLimits: (limits: TalkLimits) => void }) {
@@ -51,6 +60,7 @@ export function IncomingSection({ activity, onLimits }: { activity: TalkActivity
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<TalkPerson[] | null>(null);
   const [lifting, setLifting] = useState<string | null>(null);
+  const blockedPages = usePaged(blocked ?? [], LIST_PAGE);
   const loadBlocked = useCallback(() => {
     api.collectivePeople().then(
       (people) => setBlocked(people.filter((p) => p.blocked)),
@@ -92,8 +102,9 @@ export function IncomingSection({ activity, onLimits }: { activity: TalkActivity
         {blocked === null ? null : blocked.length === 0 ? (
           <p className="rounded-xl bg-background/40 px-3.5 py-3 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/60">{I.noBlocked}</p>
         ) : (
-          <ul className="divide-y divide-border/60 overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
-            {blocked.map((person) => (
+          <div className="overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
+          <ul className="divide-y divide-border/60">
+            {blockedPages.visible.map((person) => (
               <li key={person.peer} className="flex items-center gap-3 px-3.5 py-2.5">
                 {person.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-8 shrink-0 rounded-lg object-cover" /> : <ShardAvatar seed={person.peer} initial={initialOf(person.name || "?")} className="size-8 rounded-lg text-[11.5px]" />}
                 <div className="min-w-0 flex-1 leading-tight">
@@ -119,6 +130,8 @@ export function IncomingSection({ activity, onLimits }: { activity: TalkActivity
               </li>
             ))}
           </ul>
+          <ListFooter count={blocked.length} page={blockedPages.page} pageCount={blockedPages.pageCount} onPageChange={blockedPages.setPage} />
+          </div>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
       </Field>

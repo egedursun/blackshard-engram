@@ -14,6 +14,9 @@ import { ConfirmDeleteDialog } from "@/components/clone/confirm-delete-dialog";
 import { ErrorNote } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
 import { useCopy } from "@/components/chat/use-copy";
+import { ActivityGroup, StatTile } from "./activity";
+import { LIST_PAGE, ListFooter } from "./list-footer";
+import { usePaged } from "@/lib/use-paged";
 import { Choice, Field, Stepper } from "./fields";
 import { useAction } from "@/lib/use-action";
 import { IncomingActivity, IncomingSection, useTalkActivity } from "./incoming-section";
@@ -427,6 +430,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
   const talk = useTalkActivity();
   const L = t.chat.settings.server;
   const { status } = serve;
+  const keyPages = usePaged(status?.keys ?? [], LIST_PAGE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [port, setPort] = useState(String(status?.config.port ?? DEFAULT_PORT));
@@ -648,28 +652,27 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
           {status.keys.length === 0 ? (
             <p className="rounded-xl bg-background/40 px-3.5 py-3 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/60">{L.noKeys}</p>
           ) : (
-            <ul className="divide-y divide-border/60 overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
-              {status.keys.map((item) => (
-                <KeyRow key={item.id} item={item} onRevoke={() => setRevoking(item)} onSave={(limits) => save(item, limits)} onForgetSpeaker={() => serve.forgetSpeaker(item.id)} />
-              ))}
-            </ul>
+            <div className="overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
+              <ul className="divide-y divide-border/60">
+                {keyPages.visible.map((item) => (
+                  <KeyRow key={item.id} item={item} onRevoke={() => setRevoking(item)} onSave={(limits) => save(item, limits)} onForgetSpeaker={() => serve.forgetSpeaker(item.id)} />
+                ))}
+              </ul>
+              <ListFooter count={status.keys.length} page={keyPages.page} pageCount={keyPages.pageCount} onPageChange={keyPages.setPage} />
+            </div>
           )}
         </div>
       </Field>
 
       <Field title={L.activity} description={L.activityHint}>
-        <p className="rounded-xl bg-background/40 px-3.5 py-3 text-[12.5px] text-foreground/85 ring-1 ring-inset ring-border/60">
-          {status.requests === 0 ? (
-            <span className="text-muted-foreground">{L.noRequests}</span>
-          ) : (
-            <>
-              <span className="font-medium tabular-nums text-foreground">{L.requests(status.requests)}</span>
-              {status.lastRequestAt && <span className="text-muted-foreground"> · {L.lastRequest(formatRelative(status.lastRequestAt))}</span>}
-              {status.active > 0 && <span className="text-brand-cyan"> · {L.activeRequests(status.active)}</span>}
-            </>
-          )}
+        <div className="space-y-2.5">
+          <ActivityGroup title={L.apiActivity}>
+            <StatTile label={L.requestsLabel} value={formatInteger(status.requests)} sub={L.thisSession} />
+            <StatTile label={L.nowLabel} value={status.active > 0 ? L.activeRequests(status.active) : L.idle} live={status.active > 0} />
+            <StatTile label={L.lastLabel} value={status.lastRequestAt ? formatRelative(status.lastRequestAt) : L.never} muted={!status.lastRequestAt} />
+          </ActivityGroup>
           <IncomingActivity activity={talk.activity} />
-        </p>
+        </div>
       </Field>
 
       <Field title={L.usage} description={usage === "openai" ? L.usageHint : L.mcpUsageHint(status.persona ?? "BlackShard")}>

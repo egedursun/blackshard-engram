@@ -6,7 +6,7 @@ import type { ChatNoteBlock, ChatToolBlock, Photo } from "@/lib/api";
 import type { ToolLabel } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
 import { ToolCard } from "@/components/chat/trace/tool-card";
-import { isAgentTool, isArtifactTool, isDocumentTool, isWorkTool } from "@/components/chat/trace/tool-describe";
+import { isAgentTool, isArtifactTool, isCollectiveTool, isDocumentTool, isWorkTool } from "@/components/chat/trace/tool-describe";
 
 export function ResearchTrace({ blocks: all, photos, live, labelFor }: { blocks: (ChatToolBlock | ChatNoteBlock)[]; photos: Map<string, Photo>; live: boolean; labelFor?: (name: string) => ToolLabel | null }) {
   const [open, setOpen] = useState(false);
@@ -23,11 +23,12 @@ export function ResearchTrace({ blocks: all, photos, live, labelFor }: { blocks:
   const artifactSteps = blocks.filter((b) => isArtifactTool(b.name)).length;
   const workSteps = blocks.filter((b) => isWorkTool(b.name)).length;
   const serviceSteps = blocks.filter((b) => b.name.includes("__")).length;
-  const memorySteps = blocks.length - webSteps - docSteps - serviceSteps - agentSteps - artifactSteps - workSteps;
-  const summary = [searches > 0 ? L.searches(searches) : null, looked > 0 ? L.photoSteps(looked) : null, agentSteps > 0 ? L.agentSteps(agentSteps) : null, artifactSteps > 0 ? L.artifactSteps(artifactSteps) : null, workSteps > 0 ? L.workSteps(workSteps) : null, docSteps > 0 ? L.docSteps(docSteps) : null, webSteps > 0 ? L.webSteps(webSteps) : null, serviceSteps > 0 ? L.serviceSteps(serviceSteps) : null].filter(Boolean).join(" · ");
+  const collectiveSteps = blocks.filter((b) => isCollectiveTool(b.name)).length;
+  const memorySteps = blocks.length - webSteps - docSteps - serviceSteps - agentSteps - artifactSteps - workSteps - collectiveSteps;
+  const summary = [searches > 0 ? L.searches(searches) : null, looked > 0 ? L.photoSteps(looked) : null, agentSteps > 0 ? L.agentSteps(agentSteps) : null, artifactSteps > 0 ? L.artifactSteps(artifactSteps) : null, workSteps > 0 ? L.workSteps(workSteps) : null, docSteps > 0 ? L.docSteps(docSteps) : null, webSteps > 0 ? L.webSteps(webSteps) : null, collectiveSteps > 0 ? L.collectiveSteps(collectiveSteps) : null, serviceSteps > 0 ? L.serviceSteps(serviceSteps) : null].filter(Boolean).join(" · ");
   const runningService = running && running.name.includes("__") ? labelFor?.(running.name) : null;
   const only = (count: number) => count > 0 && count === blocks.length;
-  const doneTitle = only(webSteps) ? L.doneWeb : only(docSteps) ? L.doneDoc : only(memorySteps) ? L.doneMemory : only(agentSteps) ? L.doneAgent : only(artifactSteps) ? L.doneArtifact : only(workSteps) ? L.doneWork : L.done;
+  const doneTitle = only(webSteps) ? L.doneWeb : only(docSteps) ? L.doneDoc : only(memorySteps) ? L.doneMemory : only(agentSteps) ? L.doneAgent : only(artifactSteps) ? L.doneArtifact : only(workSteps) ? L.doneWork : only(collectiveSteps) ? L.doneCollective : L.done;
   const title = running ? (liveTitle[running.name] ?? (runningService ? L.usingService(runningService.server) : L.researching)) : live ? t.chat.page.recalling : doneTitle;
   const detail = [L.steps(blocks.length), summary, failed > 0 ? L.errors(failed) : ""].filter(Boolean).join(" · ");
 

@@ -81,6 +81,10 @@ async function runSync(emit: (event: string, payload: unknown) => void, profileI
 const previewEngraved = ["done", "stale"].includes(new URLSearchParams(window.location.search).get("engrave") ?? "");
 const preset = (kind: Specter["kind"]): Specter => ({ id: kind, kind, name: null, description: null, fields: [], mode: kind === "legacy" ? null : "soft", on: false, priceMicro: 0, everyone: false, people: [], workspace: false, card: kind === "legacy" || previewEngraved });
 const book: SpecterBook = { paused: false, specters: (["legacy", "bond", "expert", "probe"] as const).map(preset).map((x) => (x.kind === "bond" && new URLSearchParams(window.location.search).get("specters") === "nobody" ? { ...x, on: true, card: true } : x)), maxCustom: 16, maxNameChars: 40, priceStepMicro: 10_000, workspaceSupported: true };
+if (new URLSearchParams(window.location.search).has("many")) {
+  const bond = book.specters.find((x) => x.kind === "bond");
+  if (bond) bond.people = Array.from({ length: 1000 }, (_, i) => ({ id: (i + 8192).toString(16).padStart(8, "0").repeat(4), priceMicro: null }));
+}
 const hidden = new Set<string>();
 let schema: SpecterSchema | null = null;
 
@@ -300,6 +304,7 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
         { id: OTHER_COPY, bytes: 2_400_000_000, lastSyncAt: Date.now() - 19 * day },
       ];
     case "collective_recovery_keys":
+      if (new URLSearchParams(window.location.search).has("many")) return Array.from({ length: 23 }, (_, i) => ({ keyId: (i + 16).toString(16).padStart(2, "0").repeat(32), creditKey: `BSC-${(1000 + i).toString(36).toUpperCase()}Q-2LMX-T5ZD-K7NB-9VHC-4EYP`, balance: { balanceMicro: (i + 1) * MICRO, reservedMicro: 0, availableMicro: (i + 1) * MICRO, copies: 0, bytes: 0, indexBytes: 0 }, inThisProfile: i === 0 }));
       return [
         { keyId: "a1".repeat(32), creditKey: status.creditKey ?? PREVIEW_KEY, balance: balance(), inThisProfile: status.creditKey !== null },
         { keyId: "b2".repeat(32), creditKey: "BSC-R8QW-2LMX-T5ZD-K7NB-9VHC-4EYP", balance: { balanceMicro: 42 * MICRO, reservedMicro: 0, availableMicro: 42 * MICRO, copies: 0, bytes: 0, indexBytes: 0 }, inThisProfile: false },

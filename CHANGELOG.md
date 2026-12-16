@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Long lists in settings and on the Collective page now come in pages with a count: API keys, blocked people, the people a Specter is open to and the keys found by a recovery email. Opening a conversation with someone lists your people in pages and filters them as you type a name or an ID.
+- The Activity section of API & MCP shows requests, what is running and the last request as figures, and incoming conversations as meters against their limits.
 - Every Specter now has a description of who it is for and what it knows. The four ready-made ones have fixed texts; a Custom's description is written when it is created (100 to 300 characters) and can't be changed. Descriptions show in the Specter's settings, in inspections and in the Outgoing picker, and a Custom's description can be found by search.
 - Agents choosing a Specter read descriptions and section titles from `engram_inspect` and the card itself, section by section and page by page, with the new `engram_card` tool, instead of receiving every full card at once. Their guidance says who each ready-made Specter is for and not to choose one by its name.
 - Several profiles can stay open at once. Switching profiles no longer closes the one you leave: its clone, tasks, triggers and API server keep running in the background until you lock it or quit. Each open profile has its own server on its own port, its own Claude and Codex sign-in and its own language. Notifications from a profile in the background are counted on its avatar instead of shown.
@@ -82,6 +84,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The `blackshard mcp` bridge used by Claude Desktop and Codex no longer fails requests sent before the session has started.
+- In the chat, Collective tool steps show what the clone did (searched people, looked at Specters, read a card section) with their own heading, instead of raw tool names under "Searched memory".
 - Results that were cut off without a way to reach the rest now come in full: every step of a helper in `agent_status`, every conversation with a person in `read_person`, every record asked for in `memory_read`, every ambiguous match when editing text, every helper of a conversation, and every run of a trigger, which are no longer deleted after 200.
 - When you switch users, the other user's drawing index is closed too, like the rest of their search indices.
 - Exporting an engram now carries the files and folders your clone created in its workspace, the ones listed in Artifacts. On another computer they are put back into the workspace folder and Artifacts points to them; on the same computer files that are still in place are left as they are.

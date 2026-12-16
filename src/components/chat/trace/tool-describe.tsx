@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Clapperboard, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, FolderInput, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Music, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
+import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Clapperboard, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, FolderInput, Ghost, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Music, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
@@ -23,6 +23,13 @@ export function isAgentTool(name: string): boolean {
 }
 
 const WORK_PREFIXES = ["shell_", "file_", "task_", "trigger_", "agent_"];
+
+const COLLECTIVE_TOOLS = ["engram_search", "engram_inspect", "engram_card", "engram_contact", "engram_save", "engram_list", "engram_delete", "engram_block"] as const;
+type CollectiveTool = (typeof COLLECTIVE_TOOLS)[number];
+
+export function isCollectiveTool(name: string): name is CollectiveTool {
+  return (COLLECTIVE_TOOLS as readonly string[]).includes(name);
+}
 
 export function isWorkTool(name: string): boolean {
   return name === "computer" || WORK_PREFIXES.some((p) => name.startsWith(p));
@@ -314,6 +321,11 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       return { icon: <Search className="size-3.5" />, title: running ? L.memorySearching(queries.length) : done(L.memorySearched(queries.length), L.results(hits.length)) };
     }
     default: {
+      if (isCollectiveTool(block.name)) {
+        const doing = t.chat.trace.live[block.name];
+        const section = block.name === "engram_card" ? String((block.input as { section?: unknown } | null)?.section ?? "").trim() || null : null;
+        return { icon: <Ghost className="size-3.5" />, title: running ? doing : done(t.chat.toolTitles[block.name], section) };
+      }
       const service = serviceParts(block.name, label);
       if (service) return { icon: <Plug className="size-3.5" />, title: done(`${service.server} · ${service.tool}`) };
       return { icon: <Database className="size-3.5" />, title: block.name };

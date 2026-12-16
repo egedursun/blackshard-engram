@@ -219,6 +219,11 @@ impl Bridge {
     }
 }
 
+fn in_order(message: &Value) -> bool {
+    let method = message.get("method").and_then(Value::as_str);
+    method == Some("initialize") || (method.is_some() && message.get("id").is_none())
+}
+
 pub fn run() -> i32 {
     let url = std::env::var(URL_VAR).ok().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| DEFAULT_URL.to_string());
     let key = std::env::var(KEY_VAR).unwrap_or_default().trim().to_string();
@@ -245,6 +250,10 @@ pub fn run() -> i32 {
                 continue;
             }
             match serde_json::from_str::<Value>(line) {
+                Ok(message) if in_order(&message) => {
+                    while tasks.join_next().await.is_some() {}
+                    bridge.forward(message).await;
+                }
                 Ok(message) => {
                     let bridge = Arc::clone(&bridge);
                     tasks.spawn(async move { bridge.forward(message).await });
@@ -270,5 +279,13 @@ mod tests {
         assert_eq!(messages[1]["id"], 2);
         assert_eq!(http_error_message(reqwest::StatusCode::UNAUTHORIZED, r#"{"error":{"message":"bad key"}}"#), "bad key");
         assert_eq!(http_error_message(reqwest::StatusCode::BAD_GATEWAY, "oops"), "HTTP 502 Bad Gateway");
+    }
+
+    #[test]
+    fn initialize_and_notifications_go_in_order_requests_in_parallel() {
+        assert!(in_order(&json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize" })));
+        assert!(in_order(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })));
+        assert!(!in_order(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })));
+        assert!(!in_order(&json!({ "jsonrpc": "2.0", "id": 3, "result": {} })));
     }
 }
