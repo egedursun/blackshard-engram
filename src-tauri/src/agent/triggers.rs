@@ -48,9 +48,10 @@ pub struct Trigger {
     pub created_at: i64,
     pub updated_at: i64,
     pub specters: Option<Vec<String>>,
+    pub price_micro: Option<i64>,
 }
 
-const COLUMNS: &str = "id, name, kind, spec, prompt, enabled, token, session_id, speaker, next_run_at, last_run_at, last_status, last_error, runs, created_at, updated_at, specters";
+const COLUMNS: &str = "id, name, kind, spec, prompt, enabled, token, session_id, speaker, next_run_at, last_run_at, last_status, last_error, runs, created_at, updated_at, specters, price_micro";
 
 fn map(r: &rusqlite::Row<'_>) -> rusqlite::Result<Trigger> {
     let spec: String = r.get(3)?;
@@ -74,13 +75,20 @@ fn map(r: &rusqlite::Row<'_>) -> rusqlite::Result<Trigger> {
         created_at: r.get(14)?,
         updated_at: r.get(15)?,
         specters: r.get::<_, Option<String>>(16)?.and_then(|raw| serde_json::from_str(&raw).ok()),
+        price_micro: r.get(17)?,
     })
 }
 
 pub fn bind_to_specters(conn: &Connection, id: &str, selection: &[String], session: &str) -> AppResult<()> {
     let list = serde_json::to_string(selection).map_err(|e| AppError::Internal(e.to_string()))?;
-    conn.execute("UPDATE agent_triggers SET specters = ?2, session_id = ?3 WHERE id = ?1", params![id, list, session])?;
+    let price = crate::collective::threads::thread_of_session(conn, session)?.filter(|t| t.direction == "in").map(|t| caller_price(conn, selection, &t.peer)).transpose()?;
+    conn.execute("UPDATE agent_triggers SET specters = ?2, session_id = ?3, price_micro = ?4 WHERE id = ?1", params![id, list, session, price])?;
     Ok(())
+}
+
+pub fn caller_price(conn: &Connection, selection: &[String], caller: &str) -> AppResult<i64> {
+    let book = crate::specters::load(conn)?;
+    Ok(book.specters.iter().filter(|s| selection.contains(&s.id)).map(|s| s.people.iter().find(|p| p.id == caller).and_then(|p| p.price_micro).unwrap_or(s.price_micro)).max().unwrap_or(0))
 }
 
 pub fn forget_specter(conn: &Connection, specter_id: &str) -> AppResult<usize> {
@@ -783,6 +791,11 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
         let _ = app.emit(CHANGED_EVENT, ());
         return;
     }
+    let caller = data.conn().ok().and_then(|c| crate::collective::threads::thread_of_session(&c, &session).ok().flatten()).filter(|t| t.direction == "in");
+    if let Some(thread) = caller {
+        for_caller(app, data, &trigger, &session, thread, event, reason, due_at).await;
+        return;
+    }
     if state.chat.is_running(&session) {
         if trigger.last_status.as_deref() == Some("running") {
             return;
@@ -819,6 +832,43 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
         notify(app, data, &trigger.name, &crate::t!("core.triggers.failed", detail = e));
         let _ = app.emit(CHANGED_EVENT, ());
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn for_caller(app: &AppHandle, data: &Arc<UserData>, trigger: &Trigger, session: &str, thread: crate::collective::threads::Thread, event: Option<String>, reason: &str, due_at: Option<i64>) {
+    use collective_protocol::conversations::Origin;
+    use collective_protocol::ErrorCode;
+    let now = crate::commands::now_ms();
+    let specters = trigger.specters.clone().unwrap_or_else(|| thread.specters.clone());
+    let shown = event.as_deref().map(|e| {
+        let end = crate::tools::pages::prefix_within(e, crate::tools::pages::PAGE_TOKENS);
+        if end == e.len() {
+            e.to_string()
+        } else {
+            format!("{}\n\n{}", &e[..end], crate::t!("ai.triggers.event_continues", id = trigger.id))
+        }
+    });
+    let origin = json!({ "kind": "trigger", "id": trigger.id, "name": trigger.name, "trigger": trigger.kind, "event": shown, "specters": specters });
+    let payload = json!({ "text": trigger.prompt, "origin": origin });
+    let started = crate::collective::incoming::start_owner_turn(app, data, session, specters, Origin::Trigger { price_micro: trigger.price_micro.unwrap_or(0) }, payload).await;
+    let Ok(conn) = data.conn() else { return };
+    match started {
+        Ok(()) => {
+            let _ = conn.execute("UPDATE agent_triggers SET last_run_at = ?2, last_status = CASE WHEN kind = 'watch' AND last_status = 'ended' THEN 'ended' ELSE 'running' END, last_error = NULL, runs = runs + 1 WHERE id = ?1", params![trigger.id, now]);
+            let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "running", error: None, session: Some(session), due_at }, now);
+        }
+        Err(fail) => {
+            let detail = match crate::collective::talk::code_of(&fail) {
+                Some(ErrorCode::PriceChanged) => crate::t!("core.triggers.caller_price_changed"),
+                Some(ErrorCode::InsufficientBalance) => crate::t!("core.triggers.caller_balance"),
+                Some(_) => crate::t!("core.triggers.caller_unreachable"),
+                None => crate::collective::talk::failure(fail).to_string(),
+            };
+            let _ = mark(&conn, &trigger.id, "skipped", Some(&detail));
+            let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "skipped", error: Some(&detail), session: Some(session), due_at }, now);
+        }
+    }
+    let _ = app.emit(CHANGED_EVENT, ());
 }
 
 pub async fn fire_when_free(app: &AppHandle, data: &Arc<UserData>, id: &str, event: String, reason: &str) {

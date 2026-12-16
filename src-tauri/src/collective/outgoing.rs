@@ -140,7 +140,9 @@ async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me
                     DropReason::Balance => crate::t!("ai.chat.collective_no_balance", name = name),
                     _ => crate::t!("ai.chat.collective_dropped", name = name),
                 };
-                let _ = crate::commands::chat::send_as(app, state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), None, Some(origin)).await;
+                if super::incoming::wake(app, data, &thread.session_id, text.clone(), Vec::new(), origin.clone()).await.is_none() {
+                    let _ = crate::commands::chat::send_as(app, state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), None, Some(origin)).await;
+                }
             }
             let refused = match reason {
                 DropReason::PriceChanged => Some(crate::t!("core.collective.talk.job_price_changed", price = price_micro.map(super::format_credits).unwrap_or_default())),
@@ -161,6 +163,10 @@ async fn arrive(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread:
     let files = super::cards::stage(data, &thread.session_id, letter);
     if thread.kind == "a2a" {
         let origin = json!({ "kind": "collective_reply", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "specters": tracked.specters });
+        let text = if text.trim().is_empty() && files.is_empty() { "…".to_string() } else { text };
+        if let Some(done) = super::incoming::wake(app, data, &thread.session_id, text.clone(), files.clone(), origin.clone()).await {
+            return done;
+        }
         crate::commands::chat::send_as(app, state, Arc::clone(data), thread.session_id.clone(), if text.trim().is_empty() && files.is_empty() { "…".into() } else { text }, files, None, Some(origin)).await?;
         return Ok(());
     }

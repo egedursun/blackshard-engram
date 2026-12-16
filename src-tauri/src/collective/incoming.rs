@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use collective_protocol::conversations::{Incoming, InboxLimits};
+use collective_protocol::conversations::{Begin, Incoming, InboxLimits, Origin};
 use collective_protocol::ErrorCode;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
@@ -145,9 +145,46 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) {
     if !with_desk(&data.profile_id, |d| std::mem::replace(&mut d.recovered, true)) {
         recover(&me, data).await;
     }
-    let Ok(waiting) = talk::inbox(&me).await else { return };
+    let waiting = talk::inbox(&me).await.unwrap_or_default();
     let limits = limits(data);
     let now = crate::commands::now_ms();
+    let allowed = |peer: &str, session: Option<&str>| -> Option<bool> {
+        let conn = data.conn().ok()?;
+        if threads::tokens_this_hour(&conn, None, now).unwrap_or(0) >= limits.total_tokens {
+            Some(true)
+        } else if threads::tokens_this_hour(&conn, Some(peer), now).unwrap_or(0) >= limits.engram_tokens || session.is_some_and(|s| state.chat.is_running(s)) {
+            Some(false)
+        } else {
+            None
+        }
+    };
+    let owned = data.conn().ok().and_then(|c| threads::waiting_owner_turns(&c).ok()).unwrap_or_default();
+    for turn in owned {
+        if busy(&data.profile_id) >= CONCURRENT {
+            break;
+        }
+        if with_desk(&data.profile_id, |d| d.running.contains_key(&turn.id)) {
+            continue;
+        }
+        match allowed(&turn.peer, Some(&turn.session_id)) {
+            Some(true) => break,
+            Some(false) => continue,
+            None => {}
+        }
+        let key = talk::profile(&me, &turn.peer).await.map(|p| p.public_key).unwrap_or_default();
+        let stand_in = Incoming { id: turn.id.clone(), conversation: String::new(), from: turn.peer.clone(), from_key: key, name: String::new(), photo: None, specters: Vec::new(), price_micro: 0, bytes: 0, parts: 0, queued_at: now, started: true };
+        with_desk(&data.profile_id, |d| d.running.insert(turn.id.clone(), stand_in));
+        let app = app.clone();
+        let data = Arc::clone(data);
+        tauri::async_runtime::spawn(async move {
+            if run_owner(&app, &data, &turn).await.is_err() {
+                if let Ok(conn) = data.conn() {
+                    let _ = threads::set_state(&conn, &turn.id, "queued", None, crate::commands::now_ms());
+                }
+                with_desk(&data.profile_id, |d| d.running.remove(&turn.id));
+            }
+        });
+    }
     for incoming in waiting {
         if busy(&data.profile_id) >= CONCURRENT {
             break;
@@ -155,16 +192,8 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) {
         if with_desk(&data.profile_id, |d| d.running.contains_key(&incoming.id)) {
             continue;
         }
-        let verdict = {
-            let Ok(conn) = data.conn() else { return };
-            if threads::tokens_this_hour(&conn, None, now).unwrap_or(0) >= limits.total_tokens {
-                Some(true)
-            } else if threads::tokens_this_hour(&conn, Some(&incoming.from), now).unwrap_or(0) >= limits.engram_tokens || threads::thread(&conn, "in", &incoming.from, &incoming.conversation).ok().flatten().is_some_and(|t| state.chat.is_running(&t.session_id)) {
-                Some(false)
-            } else {
-                None
-            }
-        };
+        let session = data.conn().ok().and_then(|c| threads::thread(&c, "in", &incoming.from, &incoming.conversation).ok().flatten()).map(|t| t.session_id);
+        let verdict = allowed(&incoming.from, session.as_deref());
         match verdict {
             Some(true) => break,
             Some(false) => continue,
@@ -192,6 +221,73 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) {
             }
         });
     }
+}
+
+async fn run_owner(app: &AppHandle, data: &Arc<UserData>, turn: &threads::OwnerTurn) -> AppResult<()> {
+    let state = app.state::<AppState>();
+    threads::set_state(&*data.conn()?, &turn.id, "processing", None, crate::commands::now_ms())?;
+    emit(app);
+    let text = turn.payload.get("text").and_then(Value::as_str).unwrap_or("…").to_string();
+    let files: Vec<String> = turn.payload.get("files").and_then(Value::as_array).map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
+    let origin = turn.payload.get("origin").cloned();
+    let sent = crate::commands::chat::send_as(app, &state, Arc::clone(data), turn.session_id.clone(), text, files, None, origin).await?;
+    threads::set_chat_message(&*data.conn()?, &turn.id, &sent.assistant.id, crate::commands::now_ms())
+}
+
+pub async fn start_owner_turn(app: &AppHandle, data: &Arc<UserData>, session: &str, specters: Vec<String>, origin: Origin, payload: Value) -> Result<(), super::client::Fail> {
+    let state = app.state::<AppState>();
+    let me = Me::of(&state, data)?;
+    let thread = threads::thread_of_session(&*data.conn()?, session)?.filter(|t| t.direction == "in").ok_or_else(|| super::client::Fail::App(crate::error::AppError::Validation(crate::t!("core.collective.talk.unreachable"))))?;
+    let id = talk::new_id();
+    let kind = match origin {
+        Origin::Trigger { .. } => "trigger",
+        Origin::Work => "work",
+    };
+    let chain = match origin {
+        Origin::Trigger { .. } => id.clone(),
+        Origin::Work => threads::chain_of_session(&*data.conn()?, session)?.unwrap_or_else(|| id.clone()),
+    };
+    let begun = talk::begin(&me, &Begin { id: id.clone(), conversation: thread.conversation.clone(), caller: thread.peer.clone(), specters: specters.clone(), origin }).await?;
+    {
+        let conn = data.conn()?;
+        let now = crate::commands::now_ms();
+        threads::track(&conn, NewTracked { id: &id, direction: "in", peer: &thread.peer, conversation: &thread.conversation, session_id: session, chat_message: None, specters: &specters, price_micro: begun.price_micro, state: "queued" }, now)?;
+        threads::set_owner_turn(&conn, &id, kind, &payload)?;
+        threads::set_chain(&conn, &id, &chain)?;
+    }
+    emit(app);
+    kick(app, Arc::clone(data));
+    Ok(())
+}
+
+pub async fn wake(app: &AppHandle, data: &Arc<UserData>, session: &str, text: String, files: Vec<String>, origin: Value) -> Option<AppResult<()>> {
+    let thread = data.conn().ok().and_then(|c| threads::thread_of_session(&c, session).ok().flatten()).filter(|t| t.direction == "in")?;
+    let state = app.state::<AppState>();
+    let spent = data.conn().ok().and_then(|c| threads::chain_of_session(&c, session).ok().flatten().map(|chain| threads::chain_tokens(&c, &chain).unwrap_or(0))).unwrap_or(0);
+    if spent >= limits(data).engram_tokens {
+        return Some(keep_for_later(app, &state, data, &thread, &text, &files, &origin).await);
+    }
+    let payload = json!({ "text": text, "files": files, "origin": origin });
+    Some(start_owner_turn(app, data, session, thread.specters.clone(), Origin::Work, payload).await.map_err(talk::failure))
+}
+
+async fn keep_for_later(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread: &Thread, text: &str, files: &[String], origin: &Value) -> AppResult<()> {
+    {
+        let (mut stored, _) = crate::chat::prepare_turn(data, &thread.session_id, text, files, None)?;
+        stored["origin"] = origin.clone();
+        let conn = data.conn()?;
+        let now = crate::commands::now_ms();
+        let kept = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &thread.session_id, role: "user", content: &stored, status: "done", parent_session: None, model: None, provider: None, now })?;
+        crate::chat::store::touch_session(&conn, &thread.session_id, now)?;
+        crate::chat::emit(app, &data.profile_id, &kept);
+    }
+    let me = Me::of(state, data)?;
+    let id = talk::new_id();
+    talk::begin(&me, &Begin { id: id.clone(), conversation: thread.conversation.clone(), caller: thread.peer.clone(), specters: thread.specters.clone(), origin: Origin::Work }).await.map_err(talk::failure)?;
+    let key = talk::profile(&me, &thread.peer).await.map_err(talk::failure)?.public_key;
+    let sent = talk::reply(&me, &id, &key, &Letter::text(crate::t!("core.collective.talk.chain_full"))).await.is_ok();
+    talk::finish(&me, &id, sent).await.map_err(talk::failure)?;
+    Ok(())
 }
 
 fn session_for(data: &UserData, incoming: &Incoming, now: i64) -> AppResult<Thread> {
@@ -228,6 +324,7 @@ async fn begin(app: &AppHandle, data: &Arc<UserData>, incoming: &Incoming) -> Ap
     {
         let conn = data.conn()?;
         threads::track(&conn, NewTracked { id: &incoming.id, direction: "in", peer: &incoming.from, conversation: &incoming.conversation, session_id: &thread.session_id, chat_message: None, specters: &incoming.specters, price_micro: incoming.price_micro, state: "processing" }, now)?;
+        threads::set_chain(&conn, &incoming.id, &incoming.id)?;
         threads::set_state(&conn, &incoming.id, "processing", None, now)?;
     }
     emit(app);
@@ -265,6 +362,7 @@ pub fn count(data: &UserData, session: &str, tokens: i64) {
     if let Ok(Some(thread)) = threads::thread_of_session(&conn, session) {
         if thread.direction == "in" {
             let _ = threads::add_tokens(&conn, &thread.peer, tokens, crate::commands::now_ms());
+            let _ = threads::add_chain_tokens(&conn, session, tokens);
         }
     }
 }

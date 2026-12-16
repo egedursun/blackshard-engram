@@ -1343,6 +1343,21 @@ const MIGRATIONS: &[(i64, &str)] = &[
     );
     ",
 ),
+(
+    46,
+    "
+    ALTER TABLE agent_triggers ADD COLUMN price_micro INTEGER;
+    ALTER TABLE collective_messages ADD COLUMN origin TEXT;
+    ALTER TABLE collective_messages ADD COLUMN payload TEXT;
+    ",
+),
+(
+    47,
+    "
+    ALTER TABLE collective_messages ADD COLUMN chain TEXT;
+    ALTER TABLE collective_messages ADD COLUMN tokens INTEGER NOT NULL DEFAULT 0;
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)

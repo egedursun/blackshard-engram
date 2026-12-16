@@ -533,3 +533,44 @@ fn a_callers_jobs_go_with_their_conversation_their_access_a_block_or_a_new_profi
     drop(conn);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn every_turn_in_an_incoming_chat_runs_as_its_specters_and_spends_from_one_chain() {
+    use super::threads::{self, NewTracked, Thread};
+    use serde_json::json;
+    let (dir, state) = fresh("chain");
+    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "zincir-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+    let data = enter(&state, &profile.id, "zincir-sifresi-1", 2);
+    let caller = "a1".repeat(16);
+    let conn = data.conn().unwrap();
+    let incoming = crate::chat::store::create_session(&conn, "Ali", 3).unwrap().id;
+    threads::add_thread(&conn, &Thread { direction: "in".into(), peer: caller.clone(), conversation: "d4".repeat(16), kind: "in".into(), session_id: incoming.clone(), specters: vec!["expert".into()], created_at: 3 }).unwrap();
+    let own = crate::chat::store::create_session(&conn, "Kendi", 3).unwrap().id;
+    drop(conn);
+    let pick = |session: &str, origin: serde_json::Value| crate::commands::chat::incoming_selection(&data, session, Some(&origin)).unwrap();
+    assert_eq!(pick(&incoming, json!({ "kind": "helpers" })), Some(vec!["expert".to_string()]), "a helper report runs as the conversation's Specters, never as the full clone");
+    assert_eq!(pick(&incoming, json!({ "kind": "collective_reply", "specters": ["bond"] })), Some(vec!["expert".to_string()]), "the other side's Specters never choose ours");
+    assert_eq!(pick(&incoming, json!({ "kind": "trigger", "specters": ["expert", "probe"] })), Some(vec!["expert".to_string(), "probe".to_string()]), "a trigger runs as the Specters it was set up with");
+    assert_eq!(crate::commands::chat::incoming_selection(&data, &incoming, None).unwrap(), Some(vec!["expert".to_string()]));
+    assert_eq!(pick(&own, json!({ "kind": "helpers" })), None, "the owner's own chats keep the chat setting");
+
+    let conn = data.conn().unwrap();
+    let track = |conn: &rusqlite::Connection, id: &str, state: &str, at: i64| {
+        threads::track(conn, NewTracked { id, direction: "in", peer: &caller, conversation: &"d4".repeat(16), session_id: &incoming, chat_message: None, specters: &["expert".to_string()], price_micro: 50_000, state }, at).unwrap();
+    };
+    let (paid, later) = ("e5".repeat(16), "f6".repeat(16));
+    track(&conn, &paid, "processing", 10);
+    threads::set_chain(&conn, &paid, &paid).unwrap();
+    drop(conn);
+    super::incoming::count(&data, &incoming, 700);
+    let conn = data.conn().unwrap();
+    assert_eq!(threads::chain_of_session(&conn, &incoming).unwrap().as_deref(), Some(paid.as_str()));
+    track(&conn, &later, "queued", 20);
+    threads::set_chain(&conn, &later, &paid).unwrap();
+    drop(conn);
+    super::incoming::count(&data, &incoming, 300);
+    let conn = data.conn().unwrap();
+    assert_eq!(threads::chain_tokens(&conn, &paid).unwrap(), 1000, "work born from a paid turn spends from that turn's chain");
+    drop(conn);
+    let _ = fs::remove_dir_all(dir);
+}

@@ -1,5 +1,5 @@
 use collective_protocol::api::{paths as api_paths, PublicProfile};
-use collective_protocol::conversations::{paths, Blocks, Finish, Inbox, InboxLimits, Incoming, Outbox, ReplyStart, ReplyStarted, Send, Sent, PART_BYTES};
+use collective_protocol::conversations::{paths, Begin, Begun, Blocks, Finish, Inbox, InboxLimits, Incoming, Outbox, ReplyStart, ReplyStarted, Send, Sent, PART_BYTES};
 use collective_protocol::{ErrorCode, SigningKey};
 use reqwest::Method;
 
@@ -112,6 +112,10 @@ pub async fn read(me: &Me, incoming: &Incoming) -> Result<Letter, Fail> {
     let from = letters::verifying_key(&incoming.from_key).map_err(|e| Fail::App(AppError::Validation(e)))?;
     let plain = letters::open(&me.key, &from, &incoming.id, &sealed).map_err(|e| Fail::App(AppError::Validation(e)))?;
     Letter::decode(&plain).map_err(|e| Fail::App(AppError::Validation(e)))
+}
+
+pub async fn begin(me: &Me, ask: &Begin) -> Result<Begun, Fail> {
+    Client::new()?.signed(&me.signer(), Method::POST, paths::TURNS, Some(ask)).await
 }
 
 pub async fn claim(me: &Me, message: &str) -> Result<(), Fail> {

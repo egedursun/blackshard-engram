@@ -210,6 +210,18 @@ fn into_room(data: &UserData, session: &str, specter: Option<&str>, stored: &ser
     (!names.is_empty()).then(|| crate::t!("ai.workspace.attached", names = names.join(", "), folder = folder.display()))
 }
 
+pub(crate) fn incoming_selection(tenant: &UserData, session_id: &str, origin: Option<&serde_json::Value>) -> AppResult<Option<Vec<String>>> {
+    let thread = crate::collective::threads::thread_of_session(&*tenant.conn()?, session_id)?.filter(|t| t.direction == "in");
+    let kind = origin.and_then(|o| o.get("kind")).and_then(serde_json::Value::as_str);
+    let listed = origin.and_then(|o| o.get("specters")).and_then(serde_json::Value::as_array).map(|l| l.iter().filter_map(serde_json::Value::as_str).map(str::to_string).collect::<Vec<_>>()).filter(|l| !l.is_empty());
+    Ok(match (thread, kind) {
+        (_, Some("collective")) => Some(listed.ok_or_else(|| AppError::Validation(crate::t!("core.collective.talk.unreachable")))?),
+        (Some(_), Some("trigger")) if listed.is_some() => listed,
+        (Some(thread), _) => Some(thread.specters),
+        (None, _) => None,
+    })
+}
+
 fn choose_specter(tenant: &UserData, settings: &ChatSettings, session_id: &str) -> AppResult<Option<String>> {
     let conn = tenant.conn()?;
     let choice = crate::specters::chat_choice(&conn, settings)?.map(|s| s.id);
@@ -448,17 +460,15 @@ pub(crate) async fn send_as(app: &AppHandle, state: &AppState, tenant: Arc<UserD
     let persona = crate::commands::common::persona_of(state, &tenant.profile_id)?;
     let settings = load_settings(&tenant).await?;
     let bound = origin.as_ref().filter(|o| o.get("kind").and_then(serde_json::Value::as_str) == Some("trigger")).map(|o| o.get("specters").and_then(serde_json::Value::as_array).and_then(|l| l.first()).and_then(serde_json::Value::as_str).unwrap_or("").to_string());
-    let collective: Option<Vec<String>> = origin
-        .as_ref()
-        .filter(|o| o.get("kind").and_then(serde_json::Value::as_str) == Some("collective"))
-        .map(|o| o.get("specters").and_then(serde_json::Value::as_array).map(|l| l.iter().filter_map(serde_json::Value::as_str).map(str::to_string).collect()).unwrap_or_default());
-    let choice = match (collective, bound) {
-        (Some(list), _) => {
+    let choice = match incoming_selection(&tenant, &session_id, origin.as_ref())? {
+        Some(list) => {
             crate::specters::set_session_selection(&*tenant.conn()?, &session_id, Some(&list))?;
             list.first().cloned()
         }
-        (None, Some(specter)) => choose_specter(&tenant, &ChatSettings { specter, ..settings.clone() }, &session_id)?,
-        (None, None) => choose_specter(&tenant, &settings, &session_id)?,
+        None => match bound {
+            Some(specter) => choose_specter(&tenant, &ChatSettings { specter, ..settings.clone() }, &session_id)?,
+            None => choose_specter(&tenant, &settings, &session_id)?,
+        },
     };
     let backend = backend_for(state, &tenant, &settings, crate::agent::Caller::Chat(session_id.clone())).await?;
     let provider = backend.provider();
@@ -531,9 +541,15 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
     let persona = persona(&state)?;
     let settings = load_settings(&tenant).await?;
     let bound = user.content.get("origin").filter(|o| o.get("kind").and_then(serde_json::Value::as_str) == Some("trigger")).map(|o| o.get("specters").and_then(serde_json::Value::as_array).and_then(|l| l.first()).and_then(serde_json::Value::as_str).unwrap_or("").to_string());
-    let choice = match bound {
-        Some(specter) => choose_specter(&tenant, &ChatSettings { specter, ..settings.clone() }, &target.session_id)?,
-        None => choose_specter(&tenant, &settings, &target.session_id)?,
+    let choice = match incoming_selection(&tenant, &target.session_id, user.content.get("origin"))? {
+        Some(list) => {
+            crate::specters::set_session_selection(&*tenant.conn()?, &target.session_id, Some(&list))?;
+            list.first().cloned()
+        }
+        None => match bound {
+            Some(specter) => choose_specter(&tenant, &ChatSettings { specter, ..settings.clone() }, &target.session_id)?,
+            None => choose_specter(&tenant, &settings, &target.session_id)?,
+        },
     };
     let backend = backend_for(&state, &tenant, &settings, crate::agent::Caller::Chat(target.session_id.clone())).await?;
     let provider = backend.provider();

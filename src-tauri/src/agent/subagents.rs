@@ -519,6 +519,9 @@ async fn deliver(app: AppHandle, data: Arc<UserData>, session: String, run_id: S
         let name = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
         crate::alerts::send(&app, &data.profile_id, crate::alerts::Kind::Helpers, &name, &crate::t!("core.subagents.finished", count = views.len()));
     }
+    if crate::collective::incoming::wake(&app, &data, &session, text.clone(), Vec::new(), origin.clone()).await.is_some() {
+        return;
+    }
     for _ in 0..20 {
         match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
             Ok(_) => return,

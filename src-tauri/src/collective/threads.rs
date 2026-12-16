@@ -172,6 +172,44 @@ pub fn track(conn: &Connection, new: NewTracked<'_>, now: i64) -> AppResult<()> 
     Ok(())
 }
 
+pub struct OwnerTurn {
+    pub id: String,
+    pub peer: String,
+    pub session_id: String,
+    pub payload: serde_json::Value,
+}
+
+pub fn set_owner_turn(conn: &Connection, id: &str, origin: &str, payload: &serde_json::Value) -> AppResult<()> {
+    conn.execute("UPDATE collective_messages SET origin = ?2, payload = ?3 WHERE id = ?1", params![id, origin, payload.to_string()])?;
+    Ok(())
+}
+
+pub fn waiting_owner_turns(conn: &Connection) -> AppResult<Vec<OwnerTurn>> {
+    let mut stmt = conn.prepare("SELECT id, peer, session_id, payload FROM collective_messages WHERE direction = 'in' AND origin IS NOT NULL AND state = 'queued' ORDER BY created_at")?;
+    let rows = stmt.query_map([], |r| Ok(OwnerTurn { id: r.get(0)?, peer: r.get(1)?, session_id: r.get(2)?, payload: r.get::<_, Option<String>>(3)?.and_then(|p| serde_json::from_str(&p).ok()).unwrap_or_default() }))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn set_chain(conn: &Connection, id: &str, chain: &str) -> AppResult<()> {
+    conn.execute("UPDATE collective_messages SET chain = ?2 WHERE id = ?1", params![id, chain])?;
+    Ok(())
+}
+
+const CURRENT: &str = "SELECT id FROM collective_messages WHERE session_id = ?1 AND direction = 'in' AND chain IS NOT NULL ORDER BY (state = 'processing') DESC, created_at DESC LIMIT 1";
+
+pub fn chain_of_session(conn: &Connection, session: &str) -> AppResult<Option<String>> {
+    Ok(conn.query_row(&format!("SELECT chain FROM collective_messages WHERE id = ({CURRENT})"), params![session], |r| r.get(0)).optional()?.flatten())
+}
+
+pub fn add_chain_tokens(conn: &Connection, session: &str, tokens: i64) -> AppResult<()> {
+    conn.execute(&format!("UPDATE collective_messages SET tokens = tokens + ?2 WHERE id = ({CURRENT})"), params![session, tokens])?;
+    Ok(())
+}
+
+pub fn chain_tokens(conn: &Connection, chain: &str) -> AppResult<i64> {
+    Ok(conn.query_row("SELECT COALESCE(SUM(tokens), 0) FROM collective_messages WHERE chain = ?1", params![chain], |r| r.get(0))?)
+}
+
 pub fn tracked(conn: &Connection, id: &str) -> AppResult<Option<Tracked>> {
     Ok(conn.query_row(&format!("{TRACKED} WHERE id = ?1"), params![id], tracked_row).optional()?)
 }

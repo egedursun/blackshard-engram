@@ -851,7 +851,10 @@
     },
     "closed": "Bu saatte BlackShard kapalıydı.",
     "skipped_note": "Atlandı: {detail}",
-    "workspace_closed": "Çalışma alanı kapalı olduğu için tetiklenmedi; yeniden açılınca devam eder."
+    "workspace_closed": "Çalışma alanı kapalı olduğu için tetiklenmedi; yeniden açılınca devam eder.",
+    "caller_price_changed": "Specter'ın fiyatı bu işin kurulduğu fiyattan yükseldiği için çalışmadı; arayana bildirildi.",
+    "caller_balance": "Arayanın bakiyesi yetmediği için çalışmadı; arayana bildirildi.",
+    "caller_unreachable": "Arayana şu an hizmet verilemediği için çalışmadı (Specter kapalı, duraklatılmış, engel ya da bakiye); durum düzelince yeniden çalışır."
   },
   "subagents": {
     "tools": {
@@ -1196,7 +1199,8 @@
       "choose_specter": "Göndermek için en az bir Specter seç.",
       "bad_limits": "Sınırlar geçersiz: kişi başına değerler toplamdan büyük olamaz.",
       "job_price_changed": "Kurduğun bir iş tetiklendi ama Specter'ın fiyatı yükseldiği için çalışmadı; ücret alınmadı. Yeni fiyat {price} kredi.",
-      "job_no_balance": "Kurduğun bir iş tetiklendi ama bakiyen yetmediği için çalışmadı; ücret alınmadı."
+      "job_no_balance": "Kurduğun bir iş tetiklendi ama bakiyen yetmediği için çalışmadı; ücret alınmadı.",
+      "chain_full": "Bu iş için ayrılan sınır doldu; devam etmesi için yaz."
     }
   },
   "tagging": {
