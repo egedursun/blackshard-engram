@@ -288,7 +288,11 @@ async fn run(shell: &mut Shell, command: &str, timeout: Duration, cancel: &tokio
             _ = &mut deadline => return Ok(Ran { exit: None, cwd: None, output: capture.text(), timed_out: true, stopped: false }),
             _ = cancel.cancelled() => return Ok(Ran { exit: None, cwd: None, output: capture.text(), timed_out: false, stopped: true }),
         };
-        let Some(chunk) = chunk else { return Err(ended(shell).await) };
+        let Some(chunk) = chunk else {
+            let said: String = pending.trim().chars().rev().take(2000).collect::<Vec<_>>().into_iter().rev().collect();
+            let reason = ended(shell).await;
+            return Err(if said.is_empty() { reason } else { format!("{reason} It said: {said}") });
+        };
         pending.push_str(&String::from_utf8_lossy(&chunk));
         if let Some(at) = pending.find(&shell.marker) {
             let rest = &pending[at + shell.marker.len()..];
