@@ -77,10 +77,7 @@ fn due_of(raw: &str) -> AppResult<Option<String>> {
 }
 
 fn visible_to(viewer: &Viewer, task: &Task) -> bool {
-    match task.speaker.as_deref() {
-        None => true,
-        Some(owner) => viewer.key().as_deref() == Some(speaker_key(owner).as_str()),
-    }
+    viewer.sees_speaker(task.speaker.as_deref())
 }
 
 pub fn get_any(conn: &Connection, id: &str) -> AppResult<Option<Task>> {

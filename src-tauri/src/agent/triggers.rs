@@ -177,7 +177,7 @@ pub fn list(conn: &Connection, viewer: Option<&Viewer>) -> AppResult<Vec<Trigger
     let all: Vec<Trigger> = stmt.query_map([], map)?.collect::<Result<_, _>>()?;
     Ok(match viewer {
         None => all,
-        Some(v) => all.into_iter().filter(|t| t.speaker.as_deref().is_none_or(|owner| v.key().as_deref() == Some(speaker_key(owner).as_str()))).collect(),
+        Some(v) => all.into_iter().filter(|t| v.sees_speaker(t.speaker.as_deref())).collect(),
     })
 }
 
@@ -506,7 +506,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
         Ok(v) => v,
         Err(e) => return fail(e.to_string()),
     };
-    let owned = |t: &Trigger| t.speaker.as_deref().is_none_or(|owner| viewer.key().as_deref() == Some(speaker_key(owner).as_str()));
+    let owned = |t: &Trigger| viewer.sees_speaker(t.speaker.as_deref());
     let result: Result<Value, String> = match name {
         CREATE if list(&conn, Some(&viewer)).map(|all| all.iter().any(|t| t.name.eq_ignore_ascii_case(args.get("name").and_then(Value::as_str).unwrap_or("").trim()))).unwrap_or(false) => {
             let name = args.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();

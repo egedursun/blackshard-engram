@@ -613,3 +613,24 @@ fn an_incoming_chat_with_a_workspace_may_hand_work_on_within_its_budget_only() {
     drop(conn);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_caller_never_sees_the_owners_own_tasks_or_triggers() {
+    use rusqlite::params;
+    let (dir, state) = fresh("owner-jobs");
+    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "sahip-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+    let data = enter(&state, &profile.id, "sahip-sifresi-1", 2);
+    let conn = data.conn().unwrap();
+    let caller = "a1".repeat(16);
+    for (peer, name) in [(None, "benim işim"), (Some(caller.as_str()), "arayanın işi")] {
+        let key = peer.map(crate::agent::speaker_key);
+        conn.execute("INSERT INTO agent_triggers (id, name, kind, spec, prompt, token, speaker, speaker_key, created_at, updated_at) VALUES (?1, ?2, 'cron', '{}', 'yap', ?3, ?4, ?5, 1, 1)", params![crate::chat::store::new_id(), name, crate::chat::store::new_id(), peer, key]).unwrap();
+    }
+    let as_caller = crate::agent::Viewer { session: None, speaker: Some(caller.clone()), present: true, replies: true, works: true, specters: Some(vec!["expert".into()]) };
+    let owner = crate::agent::Viewer { session: None, speaker: None, present: true, replies: true, works: true, specters: None };
+    let names = |viewer: &crate::agent::Viewer| crate::agent::triggers::list(&conn, Some(viewer)).unwrap().into_iter().map(|t| t.name).collect::<Vec<_>>();
+    assert_eq!(names(&as_caller), vec!["arayanın işi".to_string()], "the owner's own triggers never reach a caller's turn");
+    assert!(names(&owner).contains(&"benim işim".to_string()));
+    drop(conn);
+    let _ = fs::remove_dir_all(dir);
+}

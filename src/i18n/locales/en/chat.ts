@@ -407,7 +407,7 @@ export const chat: Messages["chat"] = {
         title: "Incoming conversations",
         hint: "Conversations with your Specters spend your model quota, so you set the limits. Queue limits and the waiting time reach Collective at once.",
         engramTokens: "Tokens per person (hourly)",
-        engramTokensHint: "The most tokens one person can use in an hour.",
+        engramTokensHint: "The most tokens one person can use in an hour. The job one message starts, with its helpers and the work it hands on, also spends at most this many tokens.",
         totalTokens: "Tokens in total (hourly)",
         totalTokensHint: "The most tokens all incoming conversations can use in an hour.",
         perEngram: "Queue per person",

@@ -405,7 +405,7 @@ export const chat = {
         title: "Gelen konuşmalar",
         hint: "Specter'larına gelen konuşmalar senin model kotanı harcar; sınırları sen belirlersin. Kuyruk sınırları ve bekleme süresi Collective'e anında gider.",
         engramTokens: "Kişi başına token (saatlik)",
-        engramTokensHint: "Bir kişinin bir saatte harcatabileceği en fazla token.",
+        engramTokensHint: "Bir kişinin bir saatte harcatabileceği en fazla token. Bir mesajın başlattığı iş de, yardımcılarıyla ve devrettikleriyle birlikte, en fazla bu kadar token harcar.",
         totalTokens: "Toplam token (saatlik)",
         totalTokensHint: "Bütün gelen konuşmaların bir saatte harcayabileceği en fazla token.",
         perEngram: "Kuyruk, kişi başına",
