@@ -713,6 +713,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
                 let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder: turn_reminder() };
                 let first = run_backend(&ctx.backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
                 if !first.ok && !first.stopped && parent.is_some() && missing_session(&first) {
+                    crate::collective::incoming::count_usage(&ctx.data, &session, first.usage.as_ref());
                     if let Some(s) = &first.session {
                         forgotten.push((ctx.backend.provider().as_str().to_string(), s.clone()));
                     }
@@ -774,6 +775,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         }
         let reply = message.content.get("blocks").and_then(Value::as_array).and_then(|b| b.iter().rev().find(|x| x.get("type") == Some(&json!("text")))).and_then(|x| x.get("text")).and_then(Value::as_str).unwrap_or("").to_string();
         crate::agent::triggers::after_turn(&ctx.app, &ctx.data, &session, status, &reply);
+        crate::collective::incoming::count_usage(&ctx.data, &session, message.usage.as_ref());
         crate::collective::incoming::after_turn(&ctx.app, &ctx.data, &message);
         if ctx.data.conn().ok().and_then(|c| crate::collective::threads::agent_threads(&c, &session).ok()).is_some_and(|t| !t.is_empty()) {
             crate::collective::outgoing::kick(&ctx.app, Arc::clone(&ctx.data));
@@ -826,7 +828,12 @@ pub fn spawn_title(app: AppHandle, data: Arc<UserData>, backend: TitleBackend, s
 
 const COMPLETE_TIMEOUT: Duration = Duration::from_secs(600);
 
-pub async fn complete(data: &UserData, backend: &TitleBackend, system: &str, input: &str) -> Option<String> {
+pub struct Completed {
+    pub text: String,
+    pub tokens: i64,
+}
+
+pub async fn complete(data: &UserData, backend: &TitleBackend, system: &str, input: &str) -> Option<Completed> {
     let timeout = COMPLETE_TIMEOUT;
     let workdir = chat_dir(data).join("workspace");
     let _ = std::fs::create_dir_all(&workdir);

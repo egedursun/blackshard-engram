@@ -257,14 +257,28 @@ fn tokens_of(usage: Option<&Value>) -> i64 {
     ["inputTokens", "outputTokens", "input_tokens", "output_tokens"].iter().filter_map(|k| usage.get(*k).and_then(Value::as_i64)).sum()
 }
 
+pub fn count(data: &UserData, session: &str, tokens: i64) {
+    if tokens <= 0 {
+        return;
+    }
+    let Ok(conn) = data.conn() else { return };
+    if let Ok(Some(thread)) = threads::thread_of_session(&conn, session) {
+        if thread.direction == "in" {
+            let _ = threads::add_tokens(&conn, &thread.peer, tokens, crate::commands::now_ms());
+        }
+    }
+}
+
+pub fn count_usage(data: &UserData, session: &str, usage: Option<&Value>) {
+    count(data, session, tokens_of(usage));
+}
+
 pub fn after_turn(app: &AppHandle, data: &Arc<UserData>, message: &crate::chat::store::Message) {
     let Ok(conn) = data.conn() else { return };
     let Ok(Some(tracked)) = threads::tracked_by_chat(&conn, &message.id) else { return };
     if tracked.direction != "in" || tracked.state != "processing" {
         return;
     }
-    let now = crate::commands::now_ms();
-    let _ = threads::add_tokens(&conn, &tracked.peer, tokens_of(message.usage.as_ref()), now);
     drop(conn);
     let app = app.clone();
     let data = Arc::clone(data);

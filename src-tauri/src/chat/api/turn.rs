@@ -495,7 +495,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     outcome
 }
 
-pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, system: &str, input: &str, max_tokens: Option<u32>, timeout: Duration) -> Option<String> {
+pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, system: &str, input: &str, max_tokens: Option<u32>, timeout: Duration) -> Option<crate::chat::Completed> {
     let mut body = json!({
         "model": model,
         "messages": [{ "role": "system", "content": system }, { "role": "user", "content": input }],
@@ -509,13 +509,14 @@ pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option
     let client = reqwest::Client::builder().timeout(timeout).build().ok()?;
     let response = client.post(format!("{}/v1/chat/completions", endpoint.base)).header("x-bf-vk", endpoint.vk.as_str()).json(&body).send().await.ok()?;
     let value: Value = response.json().await.ok()?;
-    value.pointer("/choices/0/message/content").and_then(Value::as_str).map(str::to_string)
+    let tokens = ["prompt_tokens", "completion_tokens"].iter().filter_map(|k| value.pointer(&format!("/usage/{k}")).and_then(Value::as_i64)).sum();
+    value.pointer("/choices/0/message/content").and_then(Value::as_str).map(|text| crate::chat::Completed { text: text.to_string(), tokens })
 }
 
 pub async fn quick_title(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, first_message: &str) -> Option<String> {
     let excerpt: String = first_message.chars().take(2000).collect();
     let raw = quick_complete(endpoint, model, model_info, &crate::chat::claude::title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Some(2000), Duration::from_secs(60)).await?;
-    crate::chat::claude::clean_title(&raw)
+    crate::chat::claude::clean_title(&raw.text)
 }
 
 #[cfg(test)]

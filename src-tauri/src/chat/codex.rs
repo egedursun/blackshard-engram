@@ -387,7 +387,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     outcome
 }
 
-pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, input: &str, timeout: Duration) -> Option<String> {
+pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, input: &str, timeout: Duration) -> Option<super::Completed> {
     let mut command = Command::new(exe);
     home.apply(&mut command);
     base_args(&mut command, model, "low", Some(prompt_file), &[]);
@@ -400,15 +400,22 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
     }
     let output = tokio::time::timeout(timeout, child.wait_with_output()).await.ok()?.ok()?;
     let text = String::from_utf8_lossy(&output.stdout);
-    text.lines()
-        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+    let events: Vec<Value> = text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect();
+    let tokens = events
+        .iter()
+        .filter(|e| e.get("type").and_then(Value::as_str) == Some("turn.completed"))
+        .map(|e| ["input_tokens", "output_tokens"].iter().filter_map(|k| e.pointer(&format!("/usage/{k}")).and_then(Value::as_i64)).sum::<i64>())
+        .sum();
+    events
+        .iter()
         .filter(|e| e.get("type").and_then(Value::as_str) == Some("item.completed") && e.pointer("/item/type").and_then(Value::as_str) == Some("agent_message"))
         .filter_map(|e| e.pointer("/item/text").and_then(Value::as_str).map(str::to_string))
         .next_back()
+        .map(|text| super::Completed { text, tokens })
 }
 
 pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, first_message: &str) -> Option<String> {
     let excerpt: String = first_message.chars().take(2000).collect();
     let message = quick_complete(exe, cwd, home, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
-    super::claude::clean_title(&message)
+    super::claude::clean_title(&message.text)
 }

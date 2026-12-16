@@ -450,3 +450,31 @@ fn a_reply_letter_carries_the_owners_time_and_tokens() {
     assert_eq!(back.head.usage, letter.head.usage);
     assert_eq!(super::letters::Letter::decode(&super::letters::Letter::text("x").encode().unwrap()).unwrap().head.usage, None);
 }
+
+#[test]
+fn every_model_call_in_a_callers_conversation_counts_toward_that_caller() {
+    use super::threads::{self, Thread};
+    let (dir, state) = fresh("token-count");
+    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "sayac-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+    let data = enter(&state, &profile.id, "sayac-sifresi-1", 2);
+    let caller = "a1".repeat(16);
+    let conn = data.conn().unwrap();
+    let incoming = crate::chat::store::create_session(&conn, "Deniz", 3).unwrap().id;
+    threads::add_thread(&conn, &Thread { direction: "in".into(), peer: caller.clone(), conversation: "d4".repeat(16), kind: "in".into(), session_id: incoming.clone(), specters: vec!["bond".into()], created_at: 3 }).unwrap();
+    let outgoing = crate::chat::store::create_session(&conn, "Deniz", 3).unwrap().id;
+    threads::add_thread(&conn, &Thread { direction: "out".into(), peer: caller.clone(), conversation: "e5".repeat(16), kind: "h2a".into(), session_id: outgoing.clone(), specters: vec!["bond".into()], created_at: 3 }).unwrap();
+    let own = crate::chat::store::create_session(&conn, "Kendi", 3).unwrap().id;
+    drop(conn);
+    let now = crate::commands::now_ms();
+    let usage = serde_json::json!({ "inputTokens": 1200, "outputTokens": 300 });
+    super::incoming::count_usage(&data, &incoming, Some(&usage));
+    super::incoming::count(&data, &incoming, 500);
+    super::incoming::count_usage(&data, &outgoing, Some(&usage));
+    super::incoming::count_usage(&data, &own, Some(&usage));
+    super::incoming::count(&data, &incoming, -7);
+    let conn = data.conn().unwrap();
+    assert_eq!(threads::tokens_this_hour(&conn, Some(&caller), now).unwrap(), 2000, "a turn, a helper or a summary in the caller's conversation all count toward the caller");
+    assert_eq!(threads::tokens_this_hour(&conn, None, now).unwrap(), 2000, "the owner's own chats and outgoing conversations never count toward incoming limits");
+    drop(conn);
+    let _ = fs::remove_dir_all(dir);
+}

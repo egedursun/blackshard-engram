@@ -372,8 +372,10 @@ fn last_finished(conn: &Connection, session: &str) -> AppResult<Option<i64>> {
     )?)
 }
 
-async fn write(data: &UserData, helper: &Helper, input: &str) -> Option<String> {
-    crate::chat::complete(data, &helper.backend, &helper.system, input).await.as_deref().and_then(clean)
+async fn write(data: &UserData, helper: &Helper, session: &str, input: &str) -> Option<String> {
+    let done = crate::chat::complete(data, &helper.backend, &helper.system, input).await?;
+    crate::collective::incoming::count(data, session, done.tokens);
+    clean(&done.text)
 }
 
 pub fn clean(raw: &str) -> Option<String> {
@@ -435,7 +437,7 @@ pub async fn summarize<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, ses
     } else {
         crate::t!("ai.agent.summary.part_input", name = helper.name, with = helper.with, started = helper.started, previous = previous, transcript = text)
     };
-    let Some(written) = write(data, &helper, &input).await else { return false };
+    let Some(written) = write(data, &helper, session, &input).await else { return false };
     let memory = enabled(data);
     let wrote = data.conn().and_then(|c| {
         if store::get_session(&c, session)?.is_none() || covered(&c, session)? != after {
@@ -463,7 +465,7 @@ pub async fn compact<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, sessi
         None if !text.is_empty() => crate::t!("ai.agent.summary.input", name = helper.name, with = helper.with, started = helper.started, transcript = text),
         None => return false,
     };
-    let Some(written) = write(data, &helper, &input).await else { return false };
+    let Some(written) = write(data, &helper, session, &input).await else { return false };
     let memory = enabled(data);
     let wrote = data.conn().and_then(|c| {
         if store::get_session(&c, session)?.is_none() || compact_of(&c, session)?.map(|p| p.to_seq).unwrap_or(0) != after {

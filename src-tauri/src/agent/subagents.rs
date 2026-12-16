@@ -438,6 +438,7 @@ async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, start: 
             }
         };
         let outcome = crate::chat::run_backend(&backend, &rc, parent.clone(), input.clone(), if api { history.clone() } else { Vec::new() }, &mut on_event).await;
+        crate::collective::incoming::count_usage(&data, &helper.session, outcome.usage.as_ref());
         if !api {
             remember_engine(&data, &helper, outcome.session.as_deref());
         }

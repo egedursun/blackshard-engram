@@ -141,7 +141,7 @@ pub fn title_prompt() -> String {
 }
 
 
-pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, system: &str, input: &str, timeout: Duration) -> Option<String> {
+pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, system: &str, input: &str, timeout: Duration) -> Option<super::Completed> {
     let mut command = Command::new(exe);
     home.apply(&mut command);
     command
@@ -169,13 +169,15 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
     if parsed.get("is_error").and_then(Value::as_bool).unwrap_or(false) {
         return None;
     }
-    parsed.get("result").and_then(Value::as_str).map(str::to_string)
+    let n = |k: &str| parsed.pointer(&format!("/usage/{k}")).and_then(Value::as_i64).unwrap_or(0);
+    let tokens = n("input_tokens") + n("cache_read_input_tokens") + n("cache_creation_input_tokens") + n("output_tokens");
+    parsed.get("result").and_then(Value::as_str).map(|text| super::Completed { text: text.to_string(), tokens })
 }
 
 pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, first_message: &str) -> Option<String> {
     let excerpt: String = first_message.chars().take(2000).collect();
     let raw = quick_complete(exe, cwd, home, model, &title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
-    clean_title(&raw)
+    clean_title(&raw.text)
 }
 
 pub fn clean_title(raw: &str) -> Option<String> {
@@ -294,6 +296,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         .kill_on_drop(true);
     hide(&mut command);
     let mut outcome = TurnOutcome::default();
+    let mut spent: std::collections::HashMap<String, (u64, u64)> = std::collections::HashMap::new();
     let mut child = match command.spawn() {
         Ok(c) => c,
         Err(e) => {
@@ -382,6 +385,10 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 }
             }
             Some("assistant") => {
+                if let (Some(id), Some(usage)) = (event.pointer("/message/id").and_then(Value::as_str), event.pointer("/message/usage")) {
+                    let n = |k: &str| usage.get(k).and_then(Value::as_u64).unwrap_or(0);
+                    spent.insert(id.to_string(), (n("input_tokens") + n("cache_read_input_tokens") + n("cache_creation_input_tokens"), n("output_tokens")));
+                }
                 let synthetic = event.pointer("/message/model").and_then(Value::as_str) == Some("<synthetic>")
                     || event.pointer("/message/usage").is_some_and(|u| u.get("input_tokens").and_then(Value::as_u64) == Some(0) && u.get("output_tokens").and_then(Value::as_u64) == Some(0));
                 for block in event.pointer("/message/content").and_then(Value::as_array).cloned().unwrap_or_default() {
@@ -442,6 +449,10 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
     }
     super::engine::reap(&mut child, pid).await;
+    if outcome.usage.is_none() && !spent.is_empty() {
+        let (input, output) = spent.values().fold((0, 0), |(i, o), (a, b)| (i + a, o + b));
+        outcome.usage = Some(json!({ "inputTokens": input, "outputTokens": output }));
+    }
     let stderr_text = tokio::time::timeout(Duration::from_secs(2), stderr_task).await.ok().and_then(|r| r.ok()).unwrap_or_default();
     if !outcome.ok && !outcome.stopped && outcome.error.is_none() {
         let joined = super::engine::last_lines(&stderr_text, 3, |_| true);
