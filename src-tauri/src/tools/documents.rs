@@ -621,9 +621,21 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
         "image_search" => search_images(ctx, &viewer, args).await,
         "image_view" => view_images(ctx, &viewer, args).await,
         "image_list" => list_images(ctx, &viewer, args),
-        FILE_SEND => fail("file_send works only through the MCP connection."),
+        FILE_SEND => give_from_room(ctx, args),
         _ => fail(format!("Unknown tool: {name}")),
     }
+}
+
+fn give_from_room(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+    let incoming = ctx.caller.session().filter(|s| ctx.data.conn().ok().and_then(|c| crate::collective::threads::thread_of_session(&c, s).ok().flatten()).is_some_and(|t| t.direction == "in"));
+    let Some(session) = incoming else { return fail("file_send works only through the MCP connection.") };
+    let Some(path) = text_arg(args, "path") else { return fail(crate::t!("ai.workspace.file_send_path")) };
+    let Some(file) = crate::collective::cards::room_file(ctx.data, session, path) else { return fail(crate::t!("ai.workspace.file_send_outside", path = path)) };
+    let base = crate::tools::computer::room::folder(ctx.data, session).and_then(|f| f.join("files").canonicalize().ok()).unwrap_or_default();
+    let rel = file.strip_prefix(&base).unwrap_or(&file).to_string_lossy().into_owned();
+    let bytes = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
+    let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    CallToolResult::success(vec![Content::text(json!({ "attached": name, "bytes": bytes, "attach": format!("{}{rel}", crate::collective::cards::IN_ROOM), "note": crate::t!("ai.workspace.file_send_done") }).to_string())])
 }
 
 #[cfg(test)]

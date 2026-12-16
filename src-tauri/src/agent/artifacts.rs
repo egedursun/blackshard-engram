@@ -121,9 +121,15 @@ pub fn formats(artifact: &Artifact) -> Vec<&'static str> {
 }
 
 pub fn base_name(artifact: &Artifact) -> String {
-    let base: String = artifact.title.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { ' ' }).collect();
+    let title = without_extension(&artifact.title, &formats(artifact));
+    let base: String = title.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { ' ' }).collect();
     let base = base.split_whitespace().collect::<Vec<_>>().join(" ");
     if base.is_empty() { "artifact".to_string() } else { base.chars().take(80).collect() }
+}
+
+pub fn without_extension<'a>(title: &'a str, extensions: &[&str]) -> &'a str {
+    let lower = title.to_lowercase();
+    extensions.iter().find_map(|ext| lower.strip_suffix(&format!(".{}", ext.to_lowercase())).map(|kept| &title[..kept.len()])).filter(|t| !t.trim().is_empty()).unwrap_or(title)
 }
 
 pub fn export_bytes(artifact: &Artifact, content: &str, format: &str) -> AppResult<Vec<u8>> {

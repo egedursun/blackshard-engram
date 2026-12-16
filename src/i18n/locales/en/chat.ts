@@ -1110,7 +1110,7 @@ export const chat: Messages["chat"] = {
           image_search: { title: "Search images", note: "Finds the images it was sent by what they show." },
           image_list: { title: "List images", note: "Lists the images it was sent, newest first, page by page." },
           image_view: { title: "Look at images", note: "Looks again at images it was sent before." },
-          file_send: { title: "Give a file", note: "Only over MCP: the connected agent gives your twin a file, like attaching one in chat; it goes into the Archive." },
+          file_send: { title: "Give a file", note: "Over MCP the connected agent gives your twin a file, like attaching one in chat; it goes into the Archive. In incoming conversations with a workspace, the clone uses it to send a file from the work folder to the caller, attached to its reply." },
         },
       },
       audio: {

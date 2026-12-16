@@ -1188,7 +1188,9 @@
       "card_unknown": "This person has no such Specter, or it is no longer open to you; look again with engram_inspect.",
       "contact_free": "You can't hand work on from this Specter because it is free: handing work on is paid from what the caller paid for this job. Do the work in your own workspace and tell the caller if needed.",
       "contact_budget": "This send ({cost} credits: the price, traffic and 1 credit held for the reply) goes over what is left for this job ({left} credits); it wasn't sent and nothing was charged. The budget is the owner's share of what the caller paid for this job. Do the work yourself or tell the caller.",
-      "remote_chat": "{name} · {via}"
+      "remote_chat": "{name} · {via}",
+      "contact_file_name": "Each file needs a name: the file name with its extension, such as report.pdf.",
+      "contact_file_data": "{name} needs data: the file's bytes as base64."
     },
     "talk": {
       "unreachable": "This person can't be reached right now; the Specters you chose aren't open to you or they paused.",

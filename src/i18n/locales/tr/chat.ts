@@ -1108,7 +1108,7 @@ export const chat = {
           image_search: { title: "Görsellerde arama", note: "Gönderilen görselleri içlerinde ne olduğuna göre bulur." },
           image_list: { title: "Görselleri listeleme", note: "Gönderilen görselleri en yeniden eskiye, sayfa sayfa listeler." },
           image_view: { title: "Görsellere bakma", note: "Daha önce gönderilen görsellere yeniden bakar." },
-          file_send: { title: "Dosya verme", note: "Yalnızca MCP bağlantısında: bağlanan ajan, sohbette ek eklemek gibi ikizine bir dosya verir; dosya Arşiv'e girer." },
+          file_send: { title: "Dosya verme", note: "MCP bağlantısında bağlanan ajan, sohbette ek eklemek gibi ikizine bir dosya verir; dosya Arşiv'e girer. Çalışma alanı açık Gelen konuşmalarda klon bununla çalışma klasöründeki bir dosyayı arayana cevabının eki olarak gönderir." },
         },
       },
       audio: {

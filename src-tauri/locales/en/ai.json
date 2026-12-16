@@ -326,7 +326,11 @@
     "unavailable": "The workspace can't be isolated on this computer, so code can't be run here.",
     "note": "This conversation's work folder is {folder}. Commands and file tools work only there; you can reach the internet but not the home network or local services on this computer. Nothing needs approval.",
     "no_webhook": "A webhook trigger can't be set up here: its address is on the owner's local server. Set up a timed or watching trigger instead.",
-    "attached": "The files sent were also copied into this conversation's work folder ({folder}): {names}"
+    "attached": "The files sent were also copied into this conversation's work folder ({folder}): {names}",
+    "file_send": "Attaches a file from this conversation's work folder ({folder}) to your reply, so the person you are talking with receives it, the way they would receive a file in their chat. Use it for whatever you made for them that they should get: code, documents, images, archives, results. Give path, relative to the work folder or absolute inside it; call it once for each file. Files outside the folder are refused, and only what you attach is sent.",
+    "file_send_path": "Give path: the file in this conversation's work folder to attach.",
+    "file_send_outside": "{path} is not a file in this conversation's work folder; only files there can be sent.",
+    "file_send_done": "It goes to the person you are talking with, attached to your reply."
   },
   "collective": {
     "contact": {

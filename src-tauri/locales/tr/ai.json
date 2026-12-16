@@ -326,7 +326,11 @@
     "unavailable": "Bu bilgisayarda çalışma alanının yalıtımı kurulamadı, bu yüzden kod çalıştırılamıyor.",
     "note": "Bu sohbetin çalışma klasörü {folder}. Komutlar ve dosya araçları yalnızca orada çalışır; internete çıkabilirsin ama ev ağına ve bilgisayardaki yerel servislere ulaşamazsın. Onay istenmez.",
     "no_webhook": "Webhook tetikleyicisi burada kurulamaz: adresi sahibin yerel sunucusundadır. Zamanlı ya da izleyen bir tetikleyici kur.",
-    "attached": "Gönderilen dosyalar bu sohbetin çalışma klasörüne de kopyalandı ({folder}): {names}"
+    "attached": "Gönderilen dosyalar bu sohbetin çalışma klasörüne de kopyalandı ({folder}): {names}",
+    "file_send": "Bu konuşmanın çalışma klasöründeki ({folder}) bir dosyayı cevabına ekler; konuştuğun kişi onu, sohbetine gelen bir dosya gibi alır. Onun için yaptığın ve eline geçmesi gereken her şey için kullan: kod, belge, görsel, arşiv, sonuçlar. path ver: çalışma klasörüne göre ya da klasörün içinde mutlak yol; her dosya için bir kez çağır. Klasör dışındaki dosyalar reddedilir ve yalnızca eklediğin dosyalar gider.",
+    "file_send_path": "path ver: bu konuşmanın çalışma klasöründeki, eklenecek dosya.",
+    "file_send_outside": "{path} bu konuşmanın çalışma klasöründe bir dosya değil; yalnızca oradaki dosyalar gönderilebilir.",
+    "file_send_done": "Cevabına eklenmiş olarak konuştuğun kişiye gidecek."
   },
   "collective": {
     "contact": {

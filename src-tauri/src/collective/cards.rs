@@ -21,6 +21,8 @@ struct Source {
 }
 
 fn titled(title: &str, path: &Path, fallback: &str) -> String {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let title = artifacts::without_extension(title, &[ext]);
     let clean: String = title.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { ' ' }).collect();
     let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
     let base: String = if clean.is_empty() { fallback.to_string() } else { clean.chars().take(80).collect() };
@@ -50,7 +52,23 @@ fn source(data: &UserData, session: &str, id: &str) -> AppResult<Option<Source>>
             return Ok(Some(Source { mime: crate::chat::files::mime_of(&name).into(), name, kind: Some("artifact"), path }));
         }
     }
+    if let Some(rel) = id.strip_prefix(IN_ROOM) {
+        return Ok(room_file(data, session, rel).map(|path| {
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| rel.to_string());
+            Source { mime: crate::chat::files::mime_of(&name).into(), name, kind: None, path }
+        }));
+    }
     Ok(crate::chat::source_of(data, session, id).ok().map(|(name, mime, path)| Source { name, mime, kind: None, path }))
+}
+
+pub const IN_ROOM: &str = "room:";
+
+pub fn room_file(data: &UserData, session: &str, rel: &str) -> Option<PathBuf> {
+    let base = crate::tools::computer::room::folder(data, session)?.join("files").canonicalize().ok()?;
+    let given = Path::new(rel);
+    let full = if given.is_absolute() { given.to_path_buf() } else { base.join(given) };
+    let full = full.canonicalize().ok()?;
+    (full.starts_with(&base) && full.is_file()).then_some(full)
 }
 
 fn results(block: &Value) -> Vec<Value> {
@@ -72,6 +90,7 @@ pub fn made_in(content: &Value) -> Vec<String> {
             let id = match name {
                 "draw" => result.get("drawing_id").and_then(Value::as_str),
                 "compose" => result.get("song_id").and_then(Value::as_str),
+                n if n.ends_with(crate::tools::documents::FILE_SEND) => result.get("attach").and_then(Value::as_str).filter(|a| a.starts_with(IN_ROOM)),
                 n if ARTIFACT_WRITES.iter().any(|w| n.ends_with(w)) => result.get("artifact").and_then(|a| a.get("id")).and_then(Value::as_str),
                 _ => None,
             };

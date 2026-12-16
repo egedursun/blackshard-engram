@@ -115,7 +115,7 @@ pub fn tools() -> Vec<Tool> {
                     "specters": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Ids of the Specters to talk to, from engram_inspect." },
                     "message": { "type": "string", "description": "What you write to them." },
                     "price": { "type": "number", "minimum": 0, "description": "Price per reply in credits as engram_inspect showed it." },
-                    "files": { "type": "array", "items": { "type": "string" }, "maxItems": 10, "description": "Optional: ids of files, drawings (drawing_id), songs (song_id) or artifacts (artifact_id) to send along." },
+                    "files": { "type": "array", "items": { "anyOf": [{ "type": "string" }, { "type": "object", "properties": { "name": { "type": "string", "description": "File name with its extension, such as rapor.pdf." }, "data": { "type": "string", "description": "The file's bytes as base64." }, "mime": { "type": "string", "description": "Media type, optional." } }, "required": ["name", "data"] }] }, "maxItems": 10, "description": "Optional: files to send along. In a chat, give ids of files, drawings (drawing_id), songs (song_id) or artifacts (artifact_id). From the API or MCP, give a file itself as {name, data (base64), mime}." },
                     "conversation": { "type": "string", "description": "Optional: the conversation to continue, from an earlier engram_contact result." },
                     "new": { "type": "boolean", "description": "Start a new conversation instead of continuing the latest one." }
                 },
@@ -473,9 +473,20 @@ async fn contact_once(ctx: &Ctx<'_>, state: &AppState, args: &Value, made: &mut 
             _ => return fail(crate::t!("core.collective.tools.contact_denied")),
         }
     }
-    let files: Vec<String> = args.get("files").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(|s| s.trim().to_lowercase()).collect()).unwrap_or_default();
-    if files.len() > crate::collective::cards::MAX_FILES {
+    let given: Vec<Value> = args.get("files").and_then(Value::as_array).cloned().unwrap_or_default();
+    if given.len() > crate::collective::cards::MAX_FILES {
         return fail(crate::t!("core.commands.chat.too_many_attachments"));
+    }
+    let mut files: Vec<String> = Vec::new();
+    for item in &given {
+        match item {
+            Value::String(id) => files.push(id.trim().to_lowercase()),
+            Value::Object(_) => match carried(ctx, &session, item) {
+                Ok(id) => files.push(id),
+                Err(e) => return fail(e),
+            },
+            _ => return fail(crate::t!("core.collective.tools.contact_missing_files")),
+        }
     }
     let mut letter = crate::collective::letters::Letter::text(message);
     match crate::collective::cards::pack(ctx.data, &session, &files, &mut letter) {
@@ -537,6 +548,23 @@ async fn contact_once(ctx: &Ctx<'_>, state: &AppState, args: &Value, made: &mut 
 
 const REMOTE_CONTACT: &str = "remote_contact";
 
+fn carried(ctx: &Ctx<'_>, session: &str, item: &Value) -> Result<String, String> {
+    use base64::Engine as _;
+    let name = item.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| crate::t!("core.collective.tools.contact_file_name"))?;
+    let data = item.get("data").and_then(Value::as_str).unwrap_or("");
+    let payload = data.split_once("base64,").map(|(_, p)| p).unwrap_or(data);
+    let bytes = base64::engine::general_purpose::STANDARD.decode(payload.trim()).map_err(|_| crate::t!("core.collective.tools.contact_file_data", name = name))?;
+    if bytes.is_empty() {
+        return Err(crate::t!("core.collective.tools.contact_file_data", name = name));
+    }
+    if bytes.len() > crate::chat::MAX_MEDIA_BYTES {
+        return Err(crate::t!("core.chat.media_too_large", mb = crate::chat::MAX_MEDIA_BYTES / (1024 * 1024)));
+    }
+    let mime = item.get("mime").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| crate::chat::files::mime_of(name).to_string());
+    let owner = crate::agent::Owner { source: ctx.caller.source(), session: Some(session.to_string()), speaker: None };
+    crate::chat::ingest(ctx.data, &owner, name, &mime, &bytes).map(|a| a.id).map_err(|e| e.to_string())
+}
+
 fn remote_session(ctx: &Ctx<'_>, to: &str, conversation: Option<&str>, fresh: bool, made: &mut Option<String>) -> crate::error::AppResult<String> {
     let conn = ctx.data.conn()?;
     if let Some(conversation) = conversation {
@@ -567,7 +595,15 @@ fn remote_session(ctx: &Ctx<'_>, to: &str, conversation: Option<&str>, fresh: bo
 fn record_remote(ctx: &Ctx<'_>, session: &str, args: &Value, result: &Value) -> crate::error::AppResult<()> {
     let conn = ctx.data.conn()?;
     let now = crate::commands::now_ms();
-    let block = json!({ "type": "tool", "id": format!("contact-{}", result["message_id"].as_str().unwrap_or_default()), "name": CONTACT, "input": args, "status": "done", "result": result.to_string() });
+    let mut input = args.clone();
+    if let Some(files) = input.get_mut("files").and_then(Value::as_array_mut) {
+        for file in files.iter_mut() {
+            if let Some(name) = file.get("name").and_then(Value::as_str).map(str::to_string) {
+                *file = json!(name);
+            }
+        }
+    }
+    let block = json!({ "type": "tool", "id": format!("contact-{}", result["message_id"].as_str().unwrap_or_default()), "name": CONTACT, "input": input, "status": "done", "result": result.to_string() });
     let content = json!({ "blocks": [block], "origin": { "kind": REMOTE_CONTACT, "via": ctx.caller.source().as_str() } });
     let stored = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: session, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
     crate::chat::store::touch_session(&conn, session, now)?;

@@ -721,14 +721,19 @@ impl Hub {
             None => Vec::new(),
         };
         let room = gate.filter(|g| g.workspace).and_then(|_| caller.work_session()).and_then(|session| computer::room::folder(data, &session)).map(|f| f.join("files"));
+        let giving = room.is_some() && gate.is_some_and(|g| g.incoming) && matches!(caller, Caller::Chat(_));
+        let gives = |e: &Exposed| giving && e.owner == Owner::Documents && e.original == documents::FILE_SEND;
         let originals: HashMap<String, Tool> = match room {
             Some(_) => computer::system_tools().into_iter().map(|t| (t.name.to_string(), t)).collect(),
             None => HashMap::new(),
         };
         self.catalog(data)
             .into_iter()
-            .filter(|e| Self::allowed_for(caller, e) && gate.as_ref().is_none_or(|g| g.allows(e, &in_specters)))
+            .filter(|e| (Self::allowed_for(caller, e) || gives(e)) && gate.as_ref().is_none_or(|g| g.allows(e, &in_specters)))
             .map(|mut e| {
+                if gives(&e) {
+                    e.tool.description = Some(crate::tf_in!(crate::i18n::current(), "ai.workspace.file_send", folder = room.as_deref().map(|f| f.display().to_string()).unwrap_or_default()).into());
+                }
                 if let (Some(folder), Owner::System) = (&room, &e.owner) {
                     if let Some(base) = originals.get(&e.original) {
                         let note = crate::tf_in!(crate::i18n::current(), "ai.workspace.note", folder = folder.display());
@@ -1176,6 +1181,50 @@ mod tests {
         assert!(names_for(Caller::Api(crate::agent::SpeakerCell::new(None, false))).iter().any(|n| n.ends_with("artifact_create")), "an API client gets the pieces as links under the answer");
         registry::set_enabled(&data, ARTIFACTS, false).unwrap();
         assert!(!hub.catalog(&data).iter().any(|e| e.tool.name.starts_with("artifact_")));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_incoming_clone_hands_over_files_from_its_work_folder_and_nothing_else() {
+        if !computer::room::available() {
+            return;
+        }
+        use crate::collective::threads::{self, Thread};
+        let data = temp_data("room-give");
+        registry::set_enabled(&data, SYSTEM, true).unwrap();
+        let (incoming, own) = {
+            let conn = data.conn().unwrap();
+            crate::specters::update(&conn, &"f".repeat(32), "expert", crate::specters::Patch { mode: None, price_micro: None, everyone: None, people: None, workspace: Some(true) }).unwrap();
+            let incoming = crate::chat::store::create_session(&conn, "Deniz", 1).unwrap().id;
+            threads::add_thread(&conn, &Thread { direction: "in".into(), peer: "a1".repeat(16), conversation: "b2".repeat(16), kind: "in".into(), session_id: incoming.clone(), specters: vec!["expert".into()], created_at: 1 }).unwrap();
+            crate::specters::set_session_selection(&conn, &incoming, Some(&["expert".to_string()])).unwrap();
+            (incoming, crate::chat::store::create_session(&conn, "Kendi", 1).unwrap().id)
+        };
+        let hub = Hub::default();
+        let names = |caller: Caller| hub.catalog_for(&data, &caller).into_iter().map(|e| e.tool.name.to_string()).collect::<Vec<_>>();
+        assert!(names(Caller::Chat(incoming.clone())).contains(&"file_send".to_string()), "an incoming chat with a workspace can attach its files");
+        assert!(!names(Caller::Chat(own.clone())).contains(&"file_send".to_string()), "the owner's own chat has nobody to send them to");
+        let files = computer::room::folder(&data, &incoming).unwrap().join("files");
+        std::fs::create_dir_all(files.join("out")).unwrap();
+        std::fs::write(files.join("out/primes.txt"), "2 3 5 7").unwrap();
+        let secret = files.parent().unwrap().parent().unwrap().join("secret.txt");
+        std::fs::write(&secret, "gizli").unwrap();
+        let caller = Caller::Chat(incoming.clone());
+        let given = hub.call(&data, &caller, "file_send", serde_json::json!({ "path": "out/primes.txt" })).await;
+        assert_ne!(given.is_error, Some(true));
+        let text: String = given.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
+        let attach = serde_json::from_str::<serde_json::Value>(&text).unwrap()["attach"].as_str().unwrap().to_string();
+        let content = serde_json::json!({ "blocks": [{ "type": "tool", "name": "file_send", "status": "done", "result": text }] });
+        assert_eq!(crate::collective::cards::made_in(&content), vec![attach.clone()], "what the clone attached rides on its reply");
+        let mut letter = crate::collective::letters::Letter::text("al");
+        crate::collective::cards::pack(&data, &incoming, &[attach], &mut letter).unwrap();
+        assert_eq!((letter.head.files.len(), letter.head.files[0].name.as_str(), letter.files[0].as_slice()), (1, "primes.txt", b"2 3 5 7".as_slice()));
+        for outside in ["../../secret.txt".to_string(), secret.to_string_lossy().into_owned(), "yok.txt".to_string()] {
+            let refused = hub.call(&data, &caller, "file_send", serde_json::json!({ "path": outside })).await;
+            assert_eq!(refused.is_error, Some(true), "{outside} is not in the work folder");
+        }
+        assert_eq!(crate::agent::artifacts::without_extension("primes.py", &["py"]), "primes");
+        assert_eq!(crate::agent::artifacts::without_extension("Rapor.PDF", &["pdf"]), "Rapor");
+        assert_eq!(crate::agent::artifacts::without_extension(".py", &["py"]), ".py");
     }
 
     #[tokio::test(flavor = "multi_thread")]

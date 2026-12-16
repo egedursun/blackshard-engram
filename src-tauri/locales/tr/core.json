@@ -1188,7 +1188,9 @@
       "card_unknown": "Bu kişide bu Specter yok ya da artık sana açık değil; engram_inspect ile yeniden bak.",
       "contact_free": "Bu Specter ücretsiz olduğu için iş devredemezsin: devretmenin bedeli, arayanın bu iş için ödediği tutardan karşılanır. İşi kendi çalışma alanında yap ve gerekiyorsa arayana bunu söyle.",
       "contact_budget": "Bu gönderim ({cost} kredi: fiyat, trafik ve cevap için ayrılan 1 kredi) bu iş için kalan bütçeyi ({left} kredi) aşıyor; gönderilmedi, ücret alınmadı. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle.",
-      "remote_chat": "{name} · {via}"
+      "remote_chat": "{name} · {via}",
+      "contact_file_name": "Her dosyanın name alanı olmalı: uzantısıyla dosya adı, örneğin rapor.pdf.",
+      "contact_file_data": "{name} için data, dosyanın baytları base64 olarak verilmeli."
     },
     "talk": {
       "unreachable": "Bu kişiye şu an ulaşılamıyor; seçtiğin Specter'lar sana açık değil ya da kişi duraklatmış.",
