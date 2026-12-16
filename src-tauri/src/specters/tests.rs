@@ -122,7 +122,7 @@ fn the_chat_answers_as_a_specter_only_with_its_card_and_its_tools_follow_the_wor
     assert!(!gate.tool_open(CONVERSATION, crate::agent::conversation::REACH) && gate.tool_open(CONVERSATION, crate::agent::conversation::ASK));
     let legacy = crate::tools::SpecterGate::of(&conn, &["legacy".to_string()]).unwrap();
     assert!(legacy.server_open(DNA, true, false), "DNA opens only in Legacy");
-    if workspace_supported() {
+    if workspace_supported() && crate::tools::computer::room::available() {
         update(&conn, ME, "expert", Patch { workspace: Some(true), ..Default::default() }).unwrap();
         let open = crate::tools::SpecterGate::of(&conn, &["expert".to_string()]).unwrap();
         assert!(open.server_open(SYSTEM, true, false) && open.server_open(AGENTS, true, false) && !open.server_open(SCREEN, true, false), "the workspace opens everything but the screen");
