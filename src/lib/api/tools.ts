@@ -15,7 +15,7 @@ export interface ToolInfo {
   specterReason?: SpecterReason | null;
 }
 
-export type SpecterReason = "workspace" | "screen" | "legacy" | "switch" | "speaker" | "trial";
+export type SpecterReason = "workspace" | "screen" | "legacy" | "switch" | "speaker" | "trial" | "owner";
 
 export interface ToolServer {
   id: string;

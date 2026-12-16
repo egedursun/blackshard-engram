@@ -1186,7 +1186,9 @@
       "contact_denied": "Sahibin bu ücretli mesaja izin vermedi; gönderilmedi.",
       "contact_too_large": "Bu dosyalar mesaja sığmadı: {names}. Mesaj ekleriyle en fazla 250 MB olabilir; büyük şeyleri bağlantı olarak gönder.",
       "contact_missing_files": "files içindeki kimliklerin bazıları bu sohbette bulunamadı; engram_contact'ı yalnızca bu sohbetteki dosya, çizim, şarkı ve artifact kimlikleriyle çağır.",
-      "card_unknown": "Bu kişide bu Specter yok ya da artık sana açık değil; engram_inspect ile yeniden bak."
+      "card_unknown": "Bu kişide bu Specter yok ya da artık sana açık değil; engram_inspect ile yeniden bak.",
+      "contact_free": "Bu Specter ücretsiz olduğu için iş devredemezsin: devretmenin bedeli, arayanın bu iş için ödediği tutardan karşılanır. İşi kendi çalışma alanında yap ve gerekiyorsa arayana bunu söyle.",
+      "contact_budget": "Bu gönderim ({cost} kredi: fiyat, trafik ve cevap için ayrılan 1 kredi) bu iş için kalan bütçeyi ({left} kredi) aşıyor; gönderilmedi, ücret alınmadı. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle."
     },
     "talk": {
       "unreachable": "Bu kişiye şu an ulaşılamıyor; seçtiğin Specter'lar sana açık değil ya da kişi duraklatmış.",
@@ -1200,7 +1202,9 @@
       "bad_limits": "Sınırlar geçersiz: kişi başına değerler toplamdan büyük olamaz.",
       "job_price_changed": "Kurduğun bir iş tetiklendi ama Specter'ın fiyatı yükseldiği için çalışmadı; ücret alınmadı. Yeni fiyat {price} kredi.",
       "job_no_balance": "Kurduğun bir iş tetiklendi ama bakiyen yetmediği için çalışmadı; ücret alınmadı.",
-      "chain_full": "Bu iş için ayrılan sınır doldu; devam etmesi için yaz."
+      "chain_full": "Bu iş için ayrılan sınır doldu; devam etmesi için yaz.",
+      "extra_outside": "Bu konuşmada şu an arayana ait süren bir tur yok; ek mesaj yalnızca arayanın başlattığı bir turun içinde gönderilebilir.",
+      "extra_balance": "Arayanın bakiyesi bu mesajın trafiğine yetmediği için iletilmedi."
     }
   },
   "tagging": {

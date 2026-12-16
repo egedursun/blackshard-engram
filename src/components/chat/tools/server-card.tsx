@@ -86,6 +86,8 @@ function offLabel(reason: SpecterReason | null | undefined, name: string) {
       return O.speaker;
     case "trial":
       return O.trial;
+    case "owner":
+      return O.owner;
     default:
       return t.chat.settings.specter.toolOff(name);
   }

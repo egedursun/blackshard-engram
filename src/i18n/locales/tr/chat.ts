@@ -269,6 +269,7 @@ export const chat = {
         legacy: "Yalnızca Legacy'de açık",
         speaker: "Specter'larda kapalı",
         trial: "Specter denemesinde kapalı",
+        owner: "Senin kişilerine ve engellerine dokunduğu için Specter'larda hiç açılmaz",
       },
       workspaceHint: (name: string) => `Şu an etkisi yok, çünkü ${name} için çalışma alanı kapalı. Collective → Specter'lar → ${name} → Ayarlar'dan açabilirsin.`,
     },

@@ -1186,7 +1186,9 @@
       "contact_denied": "Your owner didn't allow this paid message; it wasn't sent.",
       "contact_too_large": "These files don't fit in the message: {names}. A message with its files can be at most 250 MB; send larger things as links.",
       "contact_missing_files": "Some ids in files weren't found in this chat; call engram_contact only with ids of files, drawings, songs and artifacts from this chat.",
-      "card_unknown": "This person has no such Specter, or it is no longer open to you; look again with engram_inspect."
+      "card_unknown": "This person has no such Specter, or it is no longer open to you; look again with engram_inspect.",
+      "contact_free": "You can't hand work on from this Specter because it is free: handing work on is paid from what the caller paid for this job. Do the work in your own workspace and tell the caller if needed.",
+      "contact_budget": "This send ({cost} credits: the price, traffic and 1 credit held for the reply) goes over what is left for this job ({left} credits); it wasn't sent and nothing was charged. The budget is the owner's share of what the caller paid for this job. Do the work yourself or tell the caller."
     },
     "talk": {
       "unreachable": "This person can't be reached right now; the Specters you chose aren't open to you or they paused.",
@@ -1200,7 +1202,9 @@
       "bad_limits": "Those limits don't work: a per-person value can't exceed the total.",
       "job_price_changed": "A job you set up was due but didn't run because the Specter's price went up; nothing was charged. The new price is {price} credits.",
       "job_no_balance": "A job you set up was due but didn't run because your balance didn't cover it; nothing was charged.",
-      "chain_full": "The limit set for this job has been reached; write to have it go on."
+      "chain_full": "The limit set for this job has been reached; write to have it go on.",
+      "extra_outside": "There's no turn of the caller's running in this conversation now; an extra message can only be sent inside a turn the caller started.",
+      "extra_balance": "It wasn't delivered because the caller's balance didn't cover its traffic."
     }
   },
   "tagging": {

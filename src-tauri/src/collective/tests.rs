@@ -574,3 +574,42 @@ fn every_turn_in_an_incoming_chat_runs_as_its_specters_and_spends_from_one_chain
     drop(conn);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn an_incoming_chat_with_a_workspace_may_hand_work_on_within_its_budget_only() {
+    use super::threads::{self, NewTracked};
+    use crate::tools::SpecterGate;
+    let gate = |incoming: bool, workspace: bool| SpecterGate { legacy: false, workspace, incoming };
+    assert_eq!(gate(false, true).server_reason("collective", true, false), Some("trial"), "trying a Specter in the owner's chat never reaches Collective");
+    assert_eq!(gate(true, false).server_reason("collective", true, false), Some("workspace"), "without a workspace an incoming chat only talks");
+    assert_eq!(gate(true, true).server_reason("collective", true, false), None);
+    for tool in ["engram_search", "engram_inspect", "engram_card", "engram_contact"] {
+        assert!(gate(true, true).tool_open("collective", tool), "{tool} opens with the workspace");
+    }
+    for tool in ["engram_save", "engram_list", "engram_delete", "engram_block"] {
+        assert_eq!(gate(true, true).tool_reason("collective", tool), Some("owner"), "{tool} touches the owner's people and never opens");
+    }
+
+    let (dir, state) = fresh("budget");
+    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "butce-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+    let data = enter(&state, &profile.id, "butce-sifresi-1", 2);
+    let conn = data.conn().unwrap();
+    let session = crate::chat::store::create_session(&conn, "Ali", 3).unwrap().id;
+    let (caller, expert) = ("a1".repeat(16), "b2".repeat(16));
+    let track = |id: &str, direction: &str, peer: &str, price: i64| threads::track(&conn, NewTracked { id, direction, peer, conversation: &"c3".repeat(16), session_id: &session, chat_message: None, specters: &["expert".to_string()], price_micro: price, state: "queued" }, 1).unwrap();
+    let opener = "d4".repeat(16);
+    track(&opener, "in", &caller, 5_000_000);
+    threads::set_chain(&conn, &opener, &opener).unwrap();
+    assert_eq!(threads::chain_budget(&conn, &opener).unwrap(), (4_000_000, 0), "the budget is the owner's eighty percent of what the caller paid");
+    let (first, second, dropped) = ("e5".repeat(16), "f6".repeat(16), "a7".repeat(16));
+    for id in [&first, &second, &dropped] {
+        track(id, "out", &expert, 1_000_000);
+        threads::set_chain(&conn, id, &opener).unwrap();
+        threads::set_money(&conn, id, Some(2_000_000), None, 2).unwrap();
+    }
+    threads::set_money(&conn, &first, None, Some(1_000_100), 3).unwrap();
+    threads::set_state(&conn, &dropped, "dropped", Some("unreachable"), 3).unwrap();
+    assert_eq!(threads::chain_budget(&conn, &opener).unwrap(), (4_000_000, 3_000_100), "a delivered reply costs what it was charged, a waiting one what is held, a dropped one nothing");
+    drop(conn);
+    let _ = fs::remove_dir_all(dir);
+}

@@ -260,6 +260,26 @@ pub async fn start_owner_turn(app: &AppHandle, data: &Arc<UserData>, session: &s
     Ok(())
 }
 
+pub async fn extra(app: &AppHandle, data: &Arc<UserData>, session: &str, text: &str) -> Option<AppResult<()>> {
+    let thread = data.conn().ok().and_then(|c| threads::thread_of_session(&c, session).ok().flatten()).filter(|t| t.direction == "in")?;
+    let current = data.conn().ok().and_then(|c| threads::tracked_in(&c, session).ok()).and_then(|all| all.into_iter().rev().find(|t| t.direction == "in" && t.state == "processing"));
+    let Some(current) = current else { return Some(Err(crate::error::AppError::Validation(crate::t!("core.collective.talk.extra_outside")))) };
+    let state = app.state::<AppState>();
+    let sent = async {
+        let me = Me::of(&state, data)?;
+        let key = match with_desk(&data.profile_id, |d| d.running.get(&current.id).map(|i| i.from_key.clone())).filter(|k| !k.is_empty()) {
+            Some(key) => key,
+            None => talk::profile(&me, &thread.peer).await.map_err(talk::failure)?.public_key,
+        };
+        talk::reply(&me, &current.id, &key, &Letter::text(text.to_string())).await.map_err(|fail| match talk::code_of(&fail) {
+            Some(collective_protocol::ErrorCode::InsufficientBalance) => crate::error::AppError::Validation(crate::t!("core.collective.talk.extra_balance")),
+            _ => talk::failure(fail),
+        })
+    }
+    .await;
+    Some(sent)
+}
+
 pub async fn wake(app: &AppHandle, data: &Arc<UserData>, session: &str, text: String, files: Vec<String>, origin: Value) -> Option<AppResult<()>> {
     let thread = data.conn().ok().and_then(|c| threads::thread_of_session(&c, session).ok().flatten()).filter(|t| t.direction == "in")?;
     let state = app.state::<AppState>();

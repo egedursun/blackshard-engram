@@ -411,6 +411,12 @@ async fn list(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResult {
     CallToolResult::success(vec![Content::text(NOTICE), Content::text(json!({ "page": page, "pages": pages, "total": total, "people": rows }).to_string())])
 }
 
+fn chain_lock(profile: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
+    static LOCKS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>>> = std::sync::OnceLock::new();
+    let mut locks = LOCKS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    std::sync::Arc::clone(locks.entry(profile.to_string()).or_default())
+}
+
 async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResult {
     let Some(session) = ctx.caller.session().map(str::to_string) else { return fail(crate::t!("core.collective.tools.contact_needs_chat")) };
     let Some(to) = args.get("to").and_then(Value::as_str).map(|s| s.trim().to_lowercase()).filter(|i| crate::profiles::is_valid_id(i)) else {
@@ -435,7 +441,8 @@ async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResul
             .and_then(|c| c.query_row("SELECT conversation FROM collective_threads WHERE direction = 'out' AND kind = 'a2a' AND peer = ?1 AND session_id = ?2 ORDER BY created_at DESC LIMIT 1", rusqlite::params![to, session], |r| r.get::<_, String>(0)).ok())
             .unwrap_or_else(crate::chat::store::new_id),
     };
-    if price_micro > 0 && !crate::collective::outgoing::paid_without_asking(ctx.data) {
+    let chain = ctx.data.conn().ok().and_then(|c| crate::collective::threads::thread_of_session(&c, &session).ok().flatten().filter(|t| t.direction == "in").map(|_| crate::collective::threads::chain_of_session(&c, &session).ok().flatten().unwrap_or_default()));
+    if chain.is_none() && price_micro > 0 && !crate::collective::outgoing::paid_without_asking(ctx.data) {
         let Ok(hub) = state.tools_for(&ctx.data.profile_id) else { return fail(crate::t!("core.collective.search.needs_sync")) };
         let name = ctx.data.conn().ok().and_then(|c| crate::collective::threads::name_of(&c, &to)).unwrap_or_else(|| to.clone());
         let detail = crate::t!("core.collective.tools.contact_ask", name = name, price = crate::collective::format_credits(price_micro));
@@ -458,7 +465,36 @@ async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResul
     if letter.files.len() < files.len() {
         return fail(crate::t!("core.collective.tools.contact_missing_files"));
     }
+    let guard = match &chain {
+        Some(_) => Some(chain_lock(&ctx.data.profile_id).lock_owned().await),
+        None => None,
+    };
+    if let Some(chain) = chain.as_deref() {
+        let (budget, spent) = ctx.data.conn().ok().and_then(|c| crate::collective::threads::chain_budget(&c, chain).ok()).unwrap_or((0, 0));
+        if budget <= 0 {
+            return fail(crate::t!("core.collective.tools.contact_free"));
+        }
+        let least = price_micro + collective_protocol::conversations::REPLY_TRAFFIC_HOLD_MICRO;
+        if spent + least > budget {
+            return fail(crate::t!("core.collective.tools.contact_budget", left = crate::collective::format_credits((budget - spent).max(0)), cost = crate::collective::format_credits(least)));
+        }
+    }
     let sent = crate::collective::outgoing::send(state, ctx.data, crate::collective::outgoing::Message { peer: &to, conversation: &conversation, session: &session, kind: "a2a", specters: &specters, price_micro, letter: &letter, chat_message: None }).await;
+    if let (Some(chain), Ok(delivered)) = (chain.as_deref(), sent.as_ref()) {
+        let over = ctx.data.conn().ok().and_then(|c| {
+            let (budget, before) = crate::collective::threads::chain_budget(&c, chain).ok()?;
+            crate::collective::threads::set_chain(&c, &delivered.id, chain).ok()?;
+            Some((budget, before))
+        });
+        if let Some((budget, before)) = over.filter(|(budget, before)| before + delivered.held_micro > *budget) {
+            let _ = crate::collective::outgoing::cancel(state, ctx.data, &delivered.id).await;
+            if let Some(app) = ctx.app {
+                let _ = tauri::Emitter::emit(app, crate::collective::incoming::CHANGED_EVENT, ());
+            }
+            return fail(crate::t!("core.collective.tools.contact_budget", left = crate::collective::format_credits((budget - before).max(0)), cost = crate::collective::format_credits(delivered.held_micro)));
+        }
+    }
+    drop(guard);
     if let Some(app) = ctx.app {
         let _ = tauri::Emitter::emit(app, crate::collective::incoming::CHANGED_EVENT, ());
     }

@@ -170,6 +170,14 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
                 return CallToolResult::success(vec![Content::text("Sent. End your turn now without writing anything else.")]);
             }
             let Some(app) = ctx.app else { return fail("Messages can only be sent from the app.") };
+            if let Some(session) = ctx.caller.session() {
+                if let Some(done) = crate::collective::incoming::extra(app, ctx.data, session, message).await {
+                    return match done {
+                        Ok(()) => CallToolResult::success(vec![Content::text(crate::t!("ai.chat.collective_extra_sent"))]),
+                        Err(e) => fail(e.to_string()),
+                    };
+                }
+            }
             let person = ctx.data.conn().ok().and_then(|c| ctx.caller.viewer(&c).ok()).and_then(|v| v.speaker);
             match crate::agent::proactive::reach(app, ctx.data, person.as_deref(), message).await {
                 Ok(conversation) => {

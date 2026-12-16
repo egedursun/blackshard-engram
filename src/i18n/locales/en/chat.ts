@@ -271,6 +271,7 @@ export const chat: Messages["chat"] = {
         legacy: "Only open in Legacy",
         speaker: "Closed for Specters",
         trial: "Closed in a Specter trial",
+        owner: "Never in Specters, because it touches your people and blocks",
       },
       workspaceHint: (name: string) => `No effect right now: the workspace is off for ${name}. Turn it on in Collective → Specters → ${name} → Settings.`,
     },

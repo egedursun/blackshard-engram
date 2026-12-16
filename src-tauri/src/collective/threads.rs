@@ -206,6 +206,16 @@ pub fn add_chain_tokens(conn: &Connection, session: &str, tokens: i64) -> AppRes
     Ok(())
 }
 
+pub fn chain_budget(conn: &Connection, chain: &str) -> AppResult<(i64, i64)> {
+    let price: i64 = conn.query_row("SELECT price_micro FROM collective_messages WHERE id = ?1", params![chain], |r| r.get(0)).optional()?.unwrap_or(0);
+    let spent: i64 = conn.query_row(
+        "SELECT COALESCE(SUM(CASE WHEN state IN ('dropped', 'cancelled') THEN 0 ELSE COALESCE(charged_micro, held_micro) END), 0) FROM collective_messages WHERE direction = 'out' AND chain = ?1",
+        params![chain],
+        |r| r.get(0),
+    )?;
+    Ok((collective_protocol::conversations::owner_share(price), spent))
+}
+
 pub fn chain_tokens(conn: &Connection, chain: &str) -> AppResult<i64> {
     Ok(conn.query_row("SELECT COALESCE(SUM(tokens), 0) FROM collective_messages WHERE chain = ?1", params![chain], |r| r.get(0))?)
 }

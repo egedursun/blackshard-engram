@@ -182,7 +182,7 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
 
 fn into_room(data: &UserData, session: &str, specter: Option<&str>, stored: &serde_json::Value) -> Option<String> {
     let conn = data.conn().ok()?;
-    let selection = vec![specter?.to_string()];
+    let selection = crate::specters::session_selection(&conn, session).ok().flatten().or_else(|| specter.map(|s| vec![s.to_string()]))?;
     if !crate::tools::SpecterGate::of(&conn, &selection).ok()?.workspace {
         return None;
     }

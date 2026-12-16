@@ -139,6 +139,7 @@ pub struct Exposed {
 pub struct SpecterGate {
     pub legacy: bool,
     pub workspace: bool,
+    pub incoming: bool,
 }
 
 impl SpecterGate {
@@ -146,13 +147,19 @@ impl SpecterGate {
         let book = crate::specters::load(conn)?;
         let chosen: Vec<&crate::specters::Specter> = book.specters.iter().filter(|s| selection.contains(&s.id)).collect();
         let workspace = chosen.iter().any(|s| s.workspace) && crate::specters::workspace_supported() && computer::room::available();
-        Ok(Self { legacy: chosen.iter().any(|s| s.is_legacy()), workspace })
+        Ok(Self { legacy: chosen.iter().any(|s| s.is_legacy()), workspace, incoming: false })
+    }
+
+    pub fn for_session(conn: &rusqlite::Connection, session: Option<&str>, selection: &[String]) -> AppResult<Self> {
+        let incoming = session.map(|s| crate::collective::threads::thread_of_session(conn, s)).transpose()?.flatten().is_some_and(|t| t.direction == "in");
+        Ok(Self { incoming, ..Self::of(conn, selection)? })
     }
 
     pub fn server_reason(&self, id: &str, builtin: bool, in_specters: bool) -> Option<&'static str> {
         match id {
             SCREEN => Some("screen"),
-            COLLECTIVE => Some("trial"),
+            COLLECTIVE if !self.incoming => Some("trial"),
+            COLLECTIVE => (!self.workspace).then_some("workspace"),
             SYSTEM | TASKS | TRIGGERS | AGENTS | AUDIO => (!self.workspace).then_some("workspace"),
             DNA => (!self.legacy).then_some("legacy"),
             _ if builtin => None,
@@ -170,6 +177,7 @@ impl SpecterGate {
         match server {
             MEMORY => (tool == crate::agent::tools::SPEAKER).then_some("speaker"),
             CONVERSATION => (!self.workspace && [REACH, SENT, PROACTIVE].contains(&tool)).then_some("workspace"),
+            COLLECTIVE => [collective::SAVE, collective::LIST, collective::DELETE, collective::BLOCK].contains(&tool).then_some("owner"),
             _ => None,
         }
     }
@@ -707,7 +715,7 @@ impl Hub {
     }
 
     pub fn catalog_for(&self, data: &Arc<UserData>, caller: &Caller) -> Vec<Exposed> {
-        let gate = data.conn().ok().and_then(|c| caller.viewer(&c).ok().and_then(|v| v.specters).and_then(|s| SpecterGate::of(&c, &s).ok()));
+        let gate = data.conn().ok().and_then(|c| caller.viewer(&c).ok().and_then(|v| v.specters).and_then(|s| SpecterGate::for_session(&c, caller.session(), &s).ok()));
         let in_specters: Vec<String> = match gate {
             Some(_) => registry::load(data).unwrap_or_default().into_iter().filter(|e| e.in_specters).map(|e| e.id).collect(),
             None => Vec::new(),
