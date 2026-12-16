@@ -244,21 +244,6 @@ pub fn create(conn: &Connection, draft: Draft, now: i64) -> AppResult<Specter> {
     Ok(specter)
 }
 
-pub fn describe(conn: &Connection, id: &str, text: &str) -> AppResult<Book> {
-    let mut book = load(conn)?;
-    let specter = book.get_mut(id)?;
-    if specter.kind != Kind::Custom || specter.description.is_some() {
-        return Err(AppError::Validation(crate::t!("core.specters.description_fixed")));
-    }
-    let text = text.trim().to_string();
-    if !collective_protocol::api::description_fits(&text) {
-        return Err(AppError::Validation(crate::t!("core.specters.bad_description", min = collective_protocol::api::DESCRIPTION_MIN_CHARS, max = collective_protocol::api::DESCRIPTION_MAX_CHARS)));
-    }
-    specter.description = Some(text);
-    save(conn, &book)?;
-    Ok(book)
-}
-
 pub fn delete(conn: &Connection, id: &str) -> AppResult<Book> {
     let mut book = load(conn)?;
     if book.get(id).map(|s| s.kind) != Some(Kind::Custom) {

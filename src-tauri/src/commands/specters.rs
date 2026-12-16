@@ -149,12 +149,6 @@ pub async fn specters_delete(app: AppHandle, state: State<'_, AppState>, id: Str
 }
 
 #[tauri::command]
-pub async fn specters_describe(app: AppHandle, state: State<'_, AppState>, id: String, description: String) -> AppResult<SpectersView> {
-    let tenant = state.active_data()?;
-    change(&app, &state, tenant, true, move |conn, _| specters::describe(conn, &id, &description)).await
-}
-
-#[tauri::command]
 pub async fn specters_update(app: AppHandle, state: State<'_, AppState>, id: String, patch: Patch) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     let reindex = patch.mode.is_some();

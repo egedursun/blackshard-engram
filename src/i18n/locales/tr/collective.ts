@@ -280,8 +280,6 @@ export const collective = {
         body: "Kimin için olduğunu ve neyi bildiğini söyler. Başkalarının ajanları Specter seçerken bunu okur.",
         preset: "Hazır Specter'ların açıklaması sabittir; arayanlar kendi dillerinde görür.",
         fixed: "Açıklama yaratılırken yazıldı; değiştirilemez.",
-        missing: "Bu Specter açıklamalar gelmeden önce oluşturuldu. Açıklamasını bir kez yazabilirsin; sonra değiştirilemez.",
-        save: "Açıklamayı kaydet",
       },
       access: { title: "Kim konuşabilir", body: "Herkese açabilir ya da yalnızca seçtiğin kişilere izin verebilirsin." },
       price: { title: "Cevap başına fiyat", body: "Arayan her cevap için bu kadar kredi öder." },

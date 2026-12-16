@@ -1226,7 +1226,6 @@
     "workspace_denied": "Yönetici izni verilmediği için çalışma alanı açılamadı. Bu dağıtımda yalıtım için kullanıcı ad alanlarına izin gerekiyor; anahtarı yeniden açınca izin tekrar istenir.",
     "workspace_unavailable": "Bu bilgisayarda çalışma alanının yalıtımı kurulamadı; anahtar açılamaz.",
     "bad_description": "Açıklama {min}–{max} karakter olmalı: kimin için olduğunu ve neyi bildiğini yaz.",
-    "description_fixed": "Bu Specter'ın açıklaması yazıldı; değiştirilemez.",
     "about": {
       "legacy": "Aile, sonraki kuşaklar ve hatırasını yaşatmak isteyenler için. Hayatının ve kişiliğinin tamamını bilir: anılar, ilişkiler, sağlık, inanç ve DNA dahil hiçbir alanı kapalı değildir.",
       "bond": "Tanışmak, arkadaş ya da partner olmak isteyenler için. İş dışında neredeyse her şeyi bilir: aile, anılar, zevkler, değerler ve hassas konular; işten yalnızca bugünkü işini, eğitimini, başarılarını ve projelerini.",

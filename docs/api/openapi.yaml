@@ -9826,40 +9826,6 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
-  "/specters_describe":
-    post:
-      tags:
-        - Specters
-      operationId: specters_describe
-      summary: Specters describe
-      x-client-method: api.spectersDescribe
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              type: object
-              properties:
-                id:
-                  type: string
-                description:
-                  type: string
-              required:
-                - id
-                - description
-      responses:
-        "200":
-          description: Success.
-          content:
-            "application/json":
-              schema:
-                $ref: "#/components/schemas/SpecterBook"
-        default:
-          description: The command failed.
-          content:
-            "application/json":
-              schema:
-                $ref: "#/components/schemas/AppError"
   "/specters_get":
     post:
       tags:

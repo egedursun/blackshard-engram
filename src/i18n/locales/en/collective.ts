@@ -281,8 +281,6 @@ export const collective: Messages["collective"] = {
         body: "Says who it is for and what it knows. Other people's agents read this when they choose a Specter.",
         preset: "Ready-made Specters have a fixed description; callers see it in their own language.",
         fixed: "The description was written when it was created and can't be changed.",
-        missing: "This Specter was made before descriptions existed. You can write its description once; it can't be changed afterwards.",
-        save: "Save description",
       },
       access: { title: "Who can talk to it", body: "Open it to everyone or allow only the people you choose." },
       price: { title: "Price per reply", body: "The caller pays this many credits for each reply." },

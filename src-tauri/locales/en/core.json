@@ -1226,7 +1226,6 @@
     "workspace_denied": "The workspace couldn't be turned on because administrator permission wasn't given. This distribution needs permission for user namespaces to isolate it; turning the switch on again asks again.",
     "workspace_unavailable": "The workspace can't be isolated on this computer, so the switch can't be turned on.",
     "bad_description": "The description must be {min}–{max} characters: say who it is for and what it knows.",
-    "description_fixed": "This Specter's description is written and can't be changed.",
     "about": {
       "legacy": "For family, later generations and anyone keeping their memory alive. Knows their whole life and character: memories, relationships, health, beliefs and DNA included; no field is closed.",
       "bond": "For someone who wants to get to know them, as a friend or partner. Knows almost everything outside work: family, memories, tastes, values and sensitive subjects; of work, only the current job, education, achievements and projects.",

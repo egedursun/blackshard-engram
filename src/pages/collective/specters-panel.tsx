@@ -197,7 +197,6 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
         onClose={() => setOpenId(null)}
         onToggle={(on) => opened && void toggle(opened, on)}
         onPatch={(patch) => apply(() => api.spectersUpdate(opened?.id ?? "", patch))}
-        onDescribe={(text) => apply(() => api.spectersDescribe(opened?.id ?? "", text))}
         onDelete={() => {
           setDeleting(opened);
           setOpenId(null);
