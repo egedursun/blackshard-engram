@@ -1,0 +1,21 @@
+{
+  "bundle": {
+    "externalBin": [
+      "binaries/uv",
+      "binaries/ffmpeg",
+      "binaries/ffprobe",
+      "binaries/blackshard-winbox"
+    ],
+    "windows": {
+      "nsis": {
+        "languages": [
+          "English",
+          "Turkish"
+        ],
+        "displayLanguageSelector": true,
+        "installMode": "currentUser",
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
+  }
+}

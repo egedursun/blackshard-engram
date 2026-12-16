@@ -379,7 +379,7 @@ export const collective: Messages["collective"] = {
     workspace: {
       label: "Workspace",
       body: "When on, people talking to this Specter can run code on your computer in an isolated folder. It can reach the internet; it can't reach your home network or local services on your computer.",
-      unsupported: "Windows has no built-in sandbox, so the workspace can't be turned on on this computer.",
+      unsupported: "The workspace sandbox isn't available on this computer, so the workspace can't be turned on.",
       systemOff: {
         title: "Running code is off",
         body: "The workspace is on, but System tools are off in your tool settings. Nobody talking to this Specter can have commands run or get file tools; the clone can only write and explain.",

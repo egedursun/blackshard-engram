@@ -379,6 +379,9 @@ pub async fn specters_set_limits(state: State<'_, AppState>, limits: crate::tool
 }
 
 fn prepare_workspace() -> AppResult<()> {
+    if cfg!(windows) {
+        return crate::tools::computer::room::windows::setup().map_err(AppError::Validation);
+    }
     if cfg!(target_os = "linux") && crate::tools::computer::room::linux::userns_restricted() {
         return crate::tools::computer::room::linux::allow_userns().map_err(AppError::Validation);
     }

@@ -8,7 +8,15 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TRIPLE="${SANDBOX_TARGET:-$(rustc -vV | sed -n 's/^host: //p')}"
 case "$TRIPLE" in
   *linux*) ;;
-  *) echo "The workspace sandbox helpers are bundled only on Linux; nothing to do for $TRIPLE."; exit 0 ;;
+  *windows*)
+    OUT="$ROOT/src-tauri/binaries"
+    mkdir -p "$OUT"
+    RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --locked --manifest-path "$ROOT/crates/winbox/Cargo.toml" --target "$TRIPLE"
+    cp "$ROOT/crates/winbox/target/$TRIPLE/release/blackshard-winbox.exe" "$OUT/blackshard-winbox-$TRIPLE.exe"
+    echo "Bundled the Windows workspace sandbox helper for $TRIPLE."
+    exit 0
+    ;;
+  *) echo "The workspace sandbox helpers are bundled only on Linux and Windows; nothing to do for $TRIPLE."; exit 0 ;;
 esac
 
 WORK="$ROOT/.build/sandbox"

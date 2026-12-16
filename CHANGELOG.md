@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The Specter workspace now works on Windows: commands run as hidden sandbox users from a pool that see only their own conversation's folder and reach only the filtering proxy. Turning it on the first time asks for administrator approval once; uninstalling removes the users.
 - A Specter with a workspace can send the caller files it made in the work folder: it attaches them with `file_send`, and only files in that folder go.
 - `engram_contact` from the API or MCP can carry files as base64.
 - A Specter's settings warn when its workspace is on but System tools are off, so nobody can have code run, and turn them on in one step.

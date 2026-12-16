@@ -74,6 +74,10 @@ pub async fn open(data: &UserData, session: &str) -> Result<Room, String> {
     if !available() {
         return Err(crate::i18n::t("ai.workspace.unavailable"));
     }
+    #[cfg(windows)]
+    for dir in [tmp.join("AppData").join("Roaming"), tmp.join("AppData").join("Local")] {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     #[cfg(target_os = "linux")]
     let (proxy, socket) = (RELAY_PORT, Some(super::proxy::socket().await?));
     #[cfg(not(target_os = "linux"))]
@@ -120,6 +124,8 @@ pub fn available() -> bool {
         Path::new("/usr/bin/sandbox-exec").exists()
     } else if cfg!(target_os = "linux") {
         linux::ready()
+    } else if cfg!(windows) {
+        windows::ready()
     } else {
         false
     }
@@ -154,11 +160,155 @@ pub fn env(room: &Room) -> Vec<(&'static str, String)> {
     let mut out = super::proxy::env(room.proxy);
     let home = room.work.to_string_lossy().into_owned();
     let tmp = if cfg!(target_os = "linux") { "/tmp".to_string() } else { room.tmp.to_string_lossy().into_owned() };
-    out.push(("HOME", home));
+    out.push(("HOME", home.clone()));
     for key in ["TMPDIR", "TMP", "TEMP"] {
         out.push((key, tmp.clone()));
     }
+    if cfg!(windows) {
+        out.push(("USERPROFILE", home));
+        out.push(("APPDATA", room.tmp.join("AppData").join("Roaming").to_string_lossy().into_owned()));
+        out.push(("LOCALAPPDATA", room.tmp.join("AppData").join("Local").to_string_lossy().into_owned()));
+    }
     out
+}
+
+pub mod windows {
+    use std::path::{Path, PathBuf};
+    use std::sync::OnceLock;
+
+    #[cfg(windows)]
+    pub const POOL: usize = 8;
+    pub const BUSY: i32 = 75;
+    #[cfg(windows)]
+    pub const KEEP: [&str; 19] = [
+        "PATH", "PATHEXT", "SystemRoot", "SystemDrive", "windir", "ComSpec", "OS", "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER", "PROCESSOR_LEVEL", "NUMBER_OF_PROCESSORS", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData", "CommonProgramFiles", "CommonProgramFiles(x86)", "CommonProgramW6432", "ALLUSERSPROFILE",
+    ];
+    static STORE: OnceLock<PathBuf> = OnceLock::new();
+    static READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    static CHECKED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+    pub fn configure(data_dir: &Path) {
+        let _ = STORE.set(data_dir.join("winbox"));
+    }
+
+    pub fn store() -> Option<PathBuf> {
+        STORE.get().cloned()
+    }
+
+    pub fn winbox() -> Option<PathBuf> {
+        super::super::bundled_program("blackshard-winbox")
+    }
+
+    pub fn port() -> Option<u16> {
+        let text = std::fs::read_to_string(store()?.join("config")).ok()?;
+        text.lines().find_map(|l| l.strip_prefix("port=")).and_then(|p| p.trim().parse().ok())
+    }
+
+    fn status() -> bool {
+        let (Some(winbox), Some(store)) = (winbox(), store()) else { return false };
+        let mut cmd = std::process::Command::new(winbox);
+        cmd.arg("status").arg(store).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000);
+        cmd.status().is_ok_and(|s| s.success())
+    }
+
+    pub fn ready() -> bool {
+        if READY.load(std::sync::atomic::Ordering::Relaxed) {
+            return true;
+        }
+        let mut checked = CHECKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if checked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(60)) {
+            return false;
+        }
+        *checked = Some(std::time::Instant::now());
+        let ok = status();
+        if ok {
+            READY.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        ok
+    }
+
+    #[cfg(windows)]
+    pub fn recheck() {
+        *CHECKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    }
+
+    #[cfg(windows)]
+    pub fn reads() -> Vec<PathBuf> {
+        let Some(home) = std::env::var_os("USERPROFILE").map(PathBuf::from) else { return Vec::new() };
+        let mut out: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).filter(|d| d.starts_with(&home) && d.is_dir()).collect()).unwrap_or_default();
+        if out.iter().any(|d| d.ends_with(Path::new(".cargo").join("bin"))) {
+            out.push(home.join(".rustup"));
+        }
+        out.retain(|d| d.exists());
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    #[cfg(windows)]
+    pub fn command(room: &super::Room, shell: &[&str]) -> tokio::process::Command {
+        let base = room.work.parent().map(Path::to_path_buf).unwrap_or_else(|| room.work.clone());
+        let mut cmd = tokio::process::Command::new(winbox().unwrap_or_else(|| PathBuf::from("blackshard-winbox")));
+        cmd.arg("run").arg(store().unwrap_or_default()).arg(base);
+        for dir in reads() {
+            cmd.arg("--read").arg(dir);
+        }
+        cmd.arg("--").args(shell);
+        cmd.env_clear();
+        for key in KEEP {
+            if let Some(value) = std::env::var_os(key) {
+                cmd.env(key, value);
+            }
+        }
+        cmd.envs(super::env(room));
+        cmd
+    }
+
+    #[cfg(windows)]
+    pub fn setup() -> Result<(), String> {
+        use windows_sys::Win32::Foundation::{CloseHandle, GetLastError};
+        use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE};
+        use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SEE_MASK_NO_CONSOLE, SHELLEXECUTEINFOW};
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
+        let winbox = winbox().ok_or_else(|| crate::i18n::t("ai.workspace.unavailable"))?;
+        let store = store().ok_or_else(|| crate::i18n::t("ai.workspace.unavailable"))?;
+        let wide = |s: &std::ffi::OsStr| -> Vec<u16> {
+            use std::os::windows::ffi::OsStrExt;
+            s.encode_wide().chain(std::iter::once(0)).collect()
+        };
+        let verb = wide("runas".as_ref());
+        let file = wide(winbox.as_os_str());
+        let params = wide(format!("setup \"{}\" {POOL} 0", store.display()).as_ref());
+        let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+        info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+        info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NO_CONSOLE;
+        info.lpVerb = verb.as_ptr();
+        info.lpFile = file.as_ptr();
+        info.lpParameters = params.as_ptr();
+        info.nShow = SW_HIDE;
+        if unsafe { ShellExecuteExW(&mut info) } == 0 || info.hProcess.is_null() {
+            let code = unsafe { GetLastError() };
+            return Err(if code == 1223 { crate::i18n::t("core.specters.workspace_denied") } else { std::io::Error::from_raw_os_error(code as i32).to_string() });
+        }
+        let mut code = 1u32;
+        unsafe {
+            WaitForSingleObject(info.hProcess, INFINITE);
+            GetExitCodeProcess(info.hProcess, &mut code);
+            CloseHandle(info.hProcess);
+        }
+        recheck();
+        if code != 0 || !ready() {
+            return Err(crate::i18n::t("core.specters.workspace_denied"));
+        }
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
+    pub fn setup() -> Result<(), String> {
+        Err(crate::i18n::t("ai.workspace.unavailable"))
+    }
 }
 
 pub mod linux {

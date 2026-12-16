@@ -80,6 +80,7 @@ pub fn run() {
             enable_linux_microphone(app)?;
             let data_dir = app.path().app_data_dir()?;
             let state = AppState::open(data_dir.clone())?;
+            tools::computer::room::windows::configure(&data_dir);
             chat::claude::prepare_guard(&data_dir);
             let resources = app.path().resource_dir()?.join("search");
             let paths = search::Paths::new(&state.models_dir, resources, &data_dir);

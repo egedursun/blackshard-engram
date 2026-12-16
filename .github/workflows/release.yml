@@ -132,8 +132,8 @@ jobs:
           C:\msys64\usr\bin\bash.exe -lc "bash scripts/build-ffmpeg.sh"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build the workspace sandbox (Linux)
-        if: runner.os == 'Linux'
+      - name: Build the workspace sandbox (Linux, Windows)
+        if: runner.os == 'Linux' || runner.os == 'Windows'
         shell: bash
         env:
           SANDBOX_TARGET: ${{ matrix.target }}
@@ -227,6 +227,7 @@ jobs:
               cp "src-tauri/binaries/uv-$TRIPLE.exe" "$DIR/uv.exe"
               cp "src-tauri/binaries/ffmpeg-$TRIPLE.exe" "$DIR/ffmpeg.exe"
               cp "src-tauri/binaries/ffprobe-$TRIPLE.exe" "$DIR/ffprobe.exe"
+              cp "src-tauri/binaries/blackshard-winbox-$TRIPLE.exe" "$DIR/blackshard-winbox.exe"
               cp -R src-tauri/resources/face-engine "$DIR/face-engine"
               cp -R src-tauri/resources/body-engine "$DIR/body-engine"
               cp -R src-tauri/resources/image-engine "$DIR/image-engine"

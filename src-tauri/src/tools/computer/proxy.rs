@@ -40,7 +40,8 @@ fn runtime() -> Result<&'static tokio::runtime::Handle, String> {
 pub async fn port() -> Result<u16, String> {
     PORT.get_or_try_init(|| async {
         let handle = runtime()?;
-        let std_listener = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
+        let wanted = if cfg!(windows) { super::room::windows::port().ok_or_else(|| crate::i18n::t("ai.workspace.unavailable"))? } else { 0 };
+        let std_listener = std::net::TcpListener::bind(("127.0.0.1", wanted)).map_err(|e| if cfg!(windows) { crate::t!("ai.workspace.proxy_port", port = wanted, error = e.to_string()) } else { e.to_string() })?;
         std_listener.set_nonblocking(true).map_err(|e| e.to_string())?;
         let port = std_listener.local_addr().map_err(|e| e.to_string())?.port();
         handle.spawn(async move {

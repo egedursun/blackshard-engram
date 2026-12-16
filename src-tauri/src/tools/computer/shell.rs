@@ -112,9 +112,12 @@ fn seatbelt(shape: &Shape) -> String {
 fn command_for(shape: &Shape) -> tokio::process::Command {
     #[cfg(windows)]
     {
-        let _ = shape;
-        let mut cmd = tokio::process::Command::new("powershell.exe");
-        cmd.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "-"]);
+        let shell = ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-"];
+        if let Some(room) = &shape.room {
+            return super::room::windows::command(room, &shell);
+        }
+        let mut cmd = tokio::process::Command::new(shell[0]);
+        cmd.args(&shell[1..]);
         cmd
     }
     #[cfg(not(windows))]
@@ -253,6 +256,19 @@ impl Capture {
     }
 }
 
+async fn ended(shell: &mut Shell) -> String {
+    for _ in 0..20 {
+        if let Ok(Some(status)) = shell.child.try_wait() {
+            if cfg!(windows) && status.code() == Some(super::room::windows::BUSY) {
+                return crate::i18n::t("ai.workspace.busy");
+            }
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    "The shell exited.".into()
+}
+
 async fn run(shell: &mut Shell, command: &str, timeout: Duration, cancel: &tokio_util::sync::CancellationToken) -> Result<Ran, String> {
     std::fs::write(&shell.script, command).map_err(|e| e.to_string())?;
     let line = if cfg!(windows) {
@@ -272,7 +288,7 @@ async fn run(shell: &mut Shell, command: &str, timeout: Duration, cancel: &tokio
             _ = &mut deadline => return Ok(Ran { exit: None, cwd: None, output: capture.text(), timed_out: true, stopped: false }),
             _ = cancel.cancelled() => return Ok(Ran { exit: None, cwd: None, output: capture.text(), timed_out: false, stopped: true }),
         };
-        let Some(chunk) = chunk else { return Err("The shell exited.".into()) };
+        let Some(chunk) = chunk else { return Err(ended(shell).await) };
         pending.push_str(&String::from_utf8_lossy(&chunk));
         if let Some(at) = pending.find(&shell.marker) {
             let rest = &pending[at + shell.marker.len()..];
@@ -577,6 +593,69 @@ mod tests {
             let ran = run(&mut shell, cmd, Duration::from_secs(120), &cancel).await.unwrap();
             assert_eq!(ran.output.trim(), expect, "{cmd}: {}", ran.output);
         }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    fn winbox() -> std::path::PathBuf {
+        let built = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/winbox/target/debug/blackshard-winbox.exe");
+        assert!(built.is_file(), "build crates/winbox first: {}", built.display());
+        let beside = std::env::current_exe().unwrap().parent().unwrap().join("blackshard-winbox.exe");
+        std::fs::copy(&built, &beside).unwrap();
+        beside
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "creates Windows users and filters; run as administrator on a test machine"]
+    async fn on_windows_a_specter_room_reads_and_writes_only_its_own_folders_and_reaches_out_only_through_the_proxy() {
+        let winbox = winbox();
+        let root = std::path::PathBuf::from(std::env::var("LOCALAPPDATA").unwrap()).join(format!("bs-room-{}", std::process::id()));
+        let (work, tmp, other) = (root.join("a/files"), root.join("a/tmp"), root.join("b/files"));
+        for dir in [&work, &tmp, &other, &tmp.join("AppData/Roaming"), &tmp.join("AppData/Local")] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(other.join("secret.txt"), "gizli").unwrap();
+        super::super::room::windows::configure(&root);
+        let store = super::super::room::windows::store().unwrap();
+        let set = std::process::Command::new(&winbox).arg("setup").arg(&store).args(["2", "0"]).output().unwrap();
+        assert!(set.status.success(), "{}", String::from_utf8_lossy(&set.stderr));
+        super::super::room::windows::recheck();
+        assert!(super::super::room::available(), "the sandbox is ready after setup");
+        let port = super::super::proxy::port().await.unwrap();
+        assert_eq!(Some(port), super::super::room::windows::port(), "the proxy listens where the filters let the room reach");
+        let room = super::super::room::Room { work: work.clone(), tmp: tmp.clone(), proxy: port, socket: None, full: false, limit_gb: 20 };
+        let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
+        let mut shell = spawn(&shape, &room.tmp.join(".shell"), "room").unwrap();
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let wait = Duration::from_secs(60);
+        let own = run(&mut shell, "'merhaba' | Set-Content mine.txt; Get-Content mine.txt; whoami", wait, &cancel).await.unwrap();
+        assert_eq!(own.exit, Some(0), "{}", own.output);
+        assert!(own.output.contains("merhaba") && own.output.contains("bs-sandbox-"), "it writes its own room as a sandbox user: {}", own.output);
+        let kept = run(&mut shell, "$bs = 42; cd ..; Get-Location | Out-Null; $bs", wait, &cancel).await.unwrap();
+        assert_eq!(kept.output.trim(), "42", "the shell keeps its state between calls: {}", kept.output);
+        let sibling = run(&mut shell, &format!("Get-Content -ErrorAction Stop '{}'", other.join("secret.txt").display()), wait, &cancel).await.unwrap();
+        assert_ne!(sibling.exit, Some(0), "another conversation's folder is closed: {}", sibling.output);
+        let listing = run(&mut shell, &format!("Get-ChildItem -ErrorAction Stop '{}' | Out-Null", std::env::var("USERPROFILE").unwrap()), wait, &cancel).await.unwrap();
+        assert_ne!(listing.exit, Some(0), "the owner's home is closed: {}", listing.output);
+        let outside = run(&mut shell, &format!("'x' | Set-Content -ErrorAction Stop '{}'", other.join("new.txt").display()), wait, &cancel).await.unwrap();
+        assert!(outside.exit != Some(0) && !other.join("new.txt").exists(), "nothing is written outside");
+        let local = run(&mut shell, "curl.exe -s -o NUL -w '%{http_code}' --max-time 10 http://192.168.1.1/", wait, &cancel).await.unwrap();
+        assert_eq!(local.output.trim(), "403", "the proxy refuses the local network: {}", local.output);
+        let through = run(&mut shell, "curl.exe -s -o NUL -w '%{http_code}' --max-time 10 --noproxy '' --proxy $env:HTTP_PROXY http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+        assert_eq!(through.output.trim(), "403", "the proxy refuses the owner's localhost: {}", through.output);
+        let around = run(&mut shell, "curl.exe -s -o NUL -w '%{http_code}' --max-time 5 --noproxy '*' http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+        assert_eq!(around.output.trim(), "000", "and localhost can't be reached around it: {}", around.output);
+        let direct = run(&mut shell, "curl.exe -s -o NUL --noproxy '*' --max-time 5 https://1.1.1.1/; $LASTEXITCODE", wait, &cancel).await.unwrap();
+        assert_ne!(direct.output.trim(), "0", "nothing goes out except through the proxy: {}", direct.output);
+        let out = run(&mut shell, "curl.exe -s -o NUL -w '%{http_code}' --max-time 20 https://example.com/", wait, &cancel).await.unwrap();
+        assert_eq!(out.output.trim(), "200", "the internet is reachable through the proxy: {}", out.output);
+        drop(shell);
+        let gone = std::process::Command::new(&winbox).arg("remove").arg(&store).output().unwrap();
+        assert!(gone.status.success(), "{}", String::from_utf8_lossy(&gone.stderr));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

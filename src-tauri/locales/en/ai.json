@@ -330,7 +330,9 @@
     "file_send": "Attaches a file from this conversation's work folder ({folder}) to your reply, so the person you are talking with receives it, the way they would receive a file in their chat. Use it for whatever you made for them that they should get: code, documents, images, archives, results. Give path, relative to the work folder or absolute inside it; call it once for each file. Files outside the folder are refused, and only what you attach is sent.",
     "file_send_path": "Give path: the file in this conversation's work folder to attach.",
     "file_send_outside": "{path} is not a file in this conversation's work folder; only files there can be sent.",
-    "file_send_done": "It goes to the person you are talking with, attached to your reply."
+    "file_send_done": "It goes to the person you are talking with, attached to your reply.",
+    "busy": "Every sandbox user on this computer is busy with other conversations right now, so no command can start here. Try again in a little while.",
+    "proxy_port": "The workspace's network proxy can't use port {port} on this computer ({error}). Close what is using it, or turn the workspace off and on again in the Specter's settings to set it up anew."
   },
   "collective": {
     "contact": {

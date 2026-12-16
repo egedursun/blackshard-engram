@@ -272,7 +272,7 @@ pub struct Patch {
 }
 
 pub fn workspace_supported() -> bool {
-    !cfg!(windows)
+    true
 }
 
 pub fn update(conn: &Connection, own_id: &str, id: &str, patch: Patch) -> AppResult<Book> {
