@@ -371,6 +371,24 @@ pub struct Purchase {
     pub package: Package,
     #[serde(default)]
     pub checkout_url: Option<String>,
+    #[serde(default)]
+    pub declined: Option<Decline>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Decline {
+    Card,
+    ThreeDSecure,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SimulateCheckout {
+    pub approve: bool,
+    #[serde(default)]
+    pub authenticated: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
