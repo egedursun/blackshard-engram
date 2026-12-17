@@ -14,6 +14,7 @@ pub mod paths {
     pub const PAYOUTS: &str = "/v1/payouts";
     pub const WEBHOOK: &str = "/v1/payouts/webhook";
     pub const SIMULATE_ACCOUNT: &str = "/v1/dev/payouts/account/simulate";
+    pub const SIMULATE_MATURE: &str = "/v1/dev/earnings/mature";
 
     pub fn payout(id: &str) -> String {
         format!("{PAYOUTS}/{id}")
