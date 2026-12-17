@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { DeliveryNote, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
 import { clock } from "@/pages/chat/helpers";
 import { shortId, specterTitle } from "./shared";
-import { RatingPicker, rateable } from "./rating";
+import { RatingPicker, RatingStrip, rateable } from "./rating";
 
 const PRESETS = new Set(["legacy", "bond", "expert", "probe"]);
 
@@ -150,6 +150,7 @@ function ContactDialog({ open, onClose, sessionId, conversation, name, specters,
     for (const e of entries) if (e.side === "reply" && e.tracked) last.set(e.tracked.id, e.key);
     return new Set(last.values());
   }, [entries]);
+  const latest = useMemo(() => [...tracked].sort((a, b) => b.createdAt - a.createdAt).find((m) => rateable(m)) ?? null, [tracked]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[720px]">
@@ -161,6 +162,7 @@ function ContactDialog({ open, onClose, sessionId, conversation, name, specters,
               <DialogDescription className="mt-0.5 truncate text-[12px]">{[specters, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</DialogDescription>
             </div>
           </div>
+          {latest && <RatingStrip key={latest.id} message={latest} className="shrink-0" />}
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
             {messages === null ? (
               <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" aria-label={t.common.loading} />
@@ -180,13 +182,13 @@ function ContactDialog({ open, onClose, sessionId, conversation, name, specters,
                     {e.tracked && <DeliveryNote message={e.tracked} onCancel={(id) => void api.collectiveCancel(id)} />}
                   </div>
                 ) : e.side === "reply" ? (
-                  <div key={e.key} className="max-w-[85%] space-y-1">
+                  <div key={e.key} className="group max-w-[85%] space-y-1">
                     <p className="text-[11px] text-muted-foreground">
                       {name} · {clock(e.at)}
                     </p>
                     {e.files.length > 0 && <ReceivedFiles items={e.files} />}
                     {e.text && e.text !== "…" && <div className="rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{e.text}</div>}
-                    {lastReply.has(e.key) && rateable(e.tracked) && <RatingPicker message={e.tracked} side="caller" className="pl-1" />}
+                    {lastReply.has(e.key) && rateable(e.tracked) && e.tracked.id !== latest?.id && <RatingPicker message={e.tracked} side="caller" className="pl-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none" />}
                   </div>
                 ) : (
                   <p key={e.key} className="text-center text-[11.5px] text-warning">

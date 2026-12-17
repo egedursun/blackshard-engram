@@ -690,3 +690,24 @@ fn input_read_from_the_cache_counts_a_tenth_toward_the_limits() {
     let usage = serde_json::json!({ "inputTokens": 340_000, "cachedTokens": 300_000, "outputTokens": 2_000 });
     assert_eq!(super::incoming::tokens_of(Some(&usage)), 40_000 + 30_000 + 2_000);
 }
+
+#[test]
+fn someone_the_agent_talked_with_stays_in_outgoing_after_being_unsaved() {
+    use super::threads::{self, Thread};
+    let (dir, state) = fresh("outgoing-history");
+    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "giden-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+    let data = enter(&state, &profile.id, "giden-sifresi-1", 2);
+    let conn = data.conn().unwrap();
+    let (talked, saved) = ("a1".repeat(16), "b2".repeat(16));
+    let agent = crate::chat::store::create_session(&conn, "Ajan", 3).unwrap().id;
+    threads::add_thread(&conn, &Thread { direction: "out".into(), peer: talked.clone(), conversation: "c3".repeat(16), kind: "a2a".into(), session_id: agent, specters: vec!["bond".into()], created_at: 3 }).unwrap();
+    crate::commands::talk::ensure_thread(&conn, &talked, "Deniz", None, 4).unwrap();
+    crate::commands::talk::ensure_thread(&conn, &saved, "Ali", None, 4).unwrap();
+    crate::commands::talk::unsave(&conn, &talked, 5).unwrap();
+    crate::commands::talk::unsave(&conn, &saved, 5).unwrap();
+    let outgoing: Vec<String> = conn.prepare("SELECT peer FROM collective_threads WHERE kind = 'h2a' ORDER BY peer").unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+    assert_eq!(outgoing, vec![talked], "conversation history keeps a person in Outgoing; a saved person with nothing else goes");
+    drop(conn);
+    drop(data);
+    let _ = std::fs::remove_dir_all(dir);
+}

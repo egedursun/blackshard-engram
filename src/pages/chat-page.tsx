@@ -52,7 +52,7 @@ import { useStickToBottom } from "./chat/use-stick-to-bottom";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { useThread } from "./chat/talk/use-thread";
 import { OPEN_THREAD_EVENT } from "@/components/chat/collective/shared";
-import { RatingPicker, StandingBadge, rateable } from "@/components/chat/collective/rating";
+import { RatingPicker, StandingPill, rateable } from "@/components/chat/collective/rating";
 import { BlockButton, ChatTabs, DeliveryNote, NewThread, ReadOnlyNote, ClipSwitches, SpecterPicker, ThreadEmpty, ThreadTitle, priceText } from "./chat/talk/talk-parts";
 import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
 import { takeSettingsRequest } from "@/lib/settings-request";
@@ -388,7 +388,7 @@ export function ChatPage({
                     person={threadPerson}
                     peer={activeSession.peer}
                     online={thread?.online}
-                    badge={threadKind === "in" && thread && thread.standing !== undefined ? <StandingBadge standing={thread.standing} /> : undefined}
+                    badge={threadKind === "in" && thread && thread.standing !== undefined ? <StandingPill standing={thread.standing} /> : undefined}
                     sub={threadKind === "in" ? [t.chat.talk.incoming, (thread?.view?.thread.specters ?? []).map((id) => chatSpecters.nameOf(id) ?? id).join(", ")].filter(Boolean).join(" · ") : thread && thread.chosen.length > 0 ? t.chat.talk.perReply(priceText(thread.price)) : thread?.specters && thread.specters.length === 0 ? t.chat.talk.noSpecter : t.chat.talk.noneChosen}
                   />
                   {threadKind === "h2a" && settings && thread?.specters?.length !== 0 && <ClipSwitches name={threadName} voice={settings.autoSpeak} face={settings.talkingFace ?? false} onChange={(patch) => void update(patch)} />}

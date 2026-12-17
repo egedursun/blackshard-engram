@@ -225,6 +225,9 @@ pub async fn send(state: &AppState, data: &UserData, message: Message<'_>) -> Ap
     {
         let conn = data.conn()?;
         threads::remember(&conn, message.peer, &profile.name, profile.photo.as_deref(), now)?;
+        if message.kind == "a2a" {
+            crate::commands::talk::ensure_thread(&conn, message.peer, &profile.name, profile.photo.as_deref(), now)?;
+        }
         if threads::thread(&conn, "out", message.peer, message.conversation)?.is_none() {
             threads::add_thread(&conn, &Thread { direction: "out".into(), peer: message.peer.into(), conversation: message.conversation.into(), kind: message.kind.into(), session_id: message.session.into(), specters: message.specters.to_vec(), created_at: now })?;
         }

@@ -1370,6 +1370,19 @@ const MIGRATIONS: &[(i64, &str)] = &[
     CREATE INDEX collective_messages_rating ON collective_messages(rating_state) WHERE rating_state = 'pending';
     ",
 ),
+(
+    49,
+    "
+    CREATE TEMP TABLE talked AS
+        SELECT t.peer AS peer, lower(hex(randomblob(16))) AS session, lower(hex(randomblob(16))) AS conversation, MIN(t.created_at) AS at, COALESCE(NULLIF(p.name, ''), t.peer) AS title
+        FROM collective_threads t LEFT JOIN collective_people p ON p.peer = t.peer
+        WHERE t.direction = 'out' AND t.kind = 'a2a' AND NOT EXISTS (SELECT 1 FROM collective_threads h WHERE h.peer = t.peer AND h.kind = 'h2a')
+        GROUP BY t.peer;
+    INSERT INTO chat_sessions (id, title, created_at, updated_at) SELECT session, substr(title, 1, 200), at, at FROM talked;
+    INSERT INTO collective_threads (direction, peer, conversation, kind, session_id, specters, created_at) SELECT 'out', peer, conversation, 'h2a', session, '[]', at FROM talked;
+    DROP TABLE talked;
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)

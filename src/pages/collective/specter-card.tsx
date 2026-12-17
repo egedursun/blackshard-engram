@@ -1,7 +1,7 @@
 import { Loader2, Plus, Settings2, UserX } from "lucide-react";
 
 import type { Specter, SpecterBook, StandingDetail } from "@/lib/api";
-import { StandingSummary } from "@/components/chat/collective/rating";
+import { PrestigeBadgeButton } from "@/components/chat/collective/rating";
 import { t } from "@/i18n";
 import { describeSpecter } from "@/components/chat/collective/shared";
 import { formatCredits } from "@/lib/format";
@@ -55,6 +55,7 @@ export function SpecterCard({ specter, book, busy, turning, writing = false, siz
           </span>
         </span>
       </button>
+      {onStanding && <PrestigeBadgeButton detail={standing} onOpen={onStanding} className="absolute top-3 right-3 z-20" />}
 
       <div className="flex flex-1 flex-col gap-3.5 px-4 pt-3.5 pb-4">
         {size === "lg" && <p className="line-clamp-2 min-h-[2.5rem] text-[12.5px] leading-5 text-muted-foreground" title={describeSpecter(specter.kind, specter.description) ?? undefined}>{describeSpecter(specter.kind, specter.description) ?? L.kinds[specter.kind].who}</p>}
@@ -79,7 +80,6 @@ export function SpecterCard({ specter, book, busy, turning, writing = false, siz
           <button type="button" onClick={onOpen} className="flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 -ml-1.5 text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
             <Settings2 className="size-3.5" /> {L.settings}
           </button>
-          {onStanding && <StandingSummary detail={standing} onOpen={onStanding} className="ml-auto" />}
           {turning ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.common.loading} /> : <Toggle hideLabel checked={specter.on} disabled={busy} onChange={onToggle} label={specter.on ? L.turnOff(name) : L.turnOn(name)} />}
         </div>
       </div>

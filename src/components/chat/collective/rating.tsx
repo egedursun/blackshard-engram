@@ -1,5 +1,13 @@
-import { useEffect, useState } from "react";
-import { Clock3, Loader2, Lock, Star } from "lucide-react";
+import { useEffect, useId, useMemo, useState } from "react";
+import {
+  ChevronRight,
+  Clock3,
+  Loader2,
+  Lock,
+  Star,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import {
@@ -10,7 +18,7 @@ import {
   type StandingDetail,
   type TalkMessage,
 } from "@/lib/api";
-import { formatDecimal, formatInteger } from "@/lib/format";
+import { formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tip";
 import {
@@ -22,6 +30,13 @@ import {
 
 const SCORES = [1, 2, 3, 4, 5] as const;
 
+export function formatScore(score: number): string {
+  return score.toLocaleString(locale(), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+}
+
 export function rateable(
   message: TalkMessage | null | undefined,
 ): message is TalkMessage {
@@ -32,16 +47,41 @@ export function rateable(
   );
 }
 
-export function RatingPicker({
-  message,
-  side,
+export function ScoreStars({
+  score,
   className,
+  size = "size-3.5",
 }: {
-  message: TalkMessage;
-  side: "caller" | "provider";
+  score: number;
   className?: string;
+  size?: string;
 }) {
-  const R = t.chat.talk.rating;
+  return (
+    <span
+      className={cn("inline-flex items-center gap-0.5", className)}
+      aria-hidden="true"
+    >
+      {SCORES.map((n) => {
+        const fill = Math.max(0, Math.min(1, score - (n - 1)));
+        return (
+          <span key={n} className={cn("relative inline-block", size)}>
+            <Star
+              className={cn("absolute inset-0 text-muted-foreground/35", size)}
+            />
+            <span
+              className="absolute inset-y-0 left-0 overflow-hidden"
+              style={{ width: `${fill * 100}%` }}
+            >
+              <Star className={cn("fill-warning text-warning", size)} />
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+function useRating(message: TalkMessage) {
   const [value, setValue] = useState<number | null>(message.rating);
   const [by, setBy] = useState(message.ratingBy);
   const [state, setState] = useState(message.ratingState);
@@ -58,18 +98,6 @@ export function RatingPicker({
   const closed =
     state === "closed" ||
     (message.ratingUntil !== null && Date.now() > message.ratingUntil);
-  const label =
-    value === null
-      ? R.group
-      : by === "agent"
-        ? R.agent
-        : by === "clone"
-          ? R.clone
-          : side === "provider"
-            ? R.ownerProvider
-            : R.mine;
-  const shown = hover ?? value ?? 0;
-
   const rate = async (score: number) => {
     if (busy || closed || score === value) return;
     setBusy(true);
@@ -85,7 +113,116 @@ export function RatingPicker({
       setBusy(false);
     }
   };
+  return { value, by, state, hover, setHover, busy, error, closed, rate };
+}
 
+function Stars({
+  rating,
+  size,
+  gap,
+}: {
+  rating: ReturnType<typeof useRating>;
+  size: string;
+  gap: string;
+}) {
+  const R = t.chat.talk.rating;
+  const shown = rating.hover ?? rating.value ?? 0;
+  return (
+    <div
+      role="group"
+      className={cn("flex items-center", gap)}
+      onMouseLeave={() => rating.setHover(null)}
+    >
+      {SCORES.map((score) => (
+        <button
+          key={score}
+          type="button"
+          aria-pressed={rating.value === score}
+          aria-label={R.star(score)}
+          disabled={rating.busy || rating.closed}
+          onMouseEnter={() => rating.setHover(score)}
+          onFocus={() => rating.setHover(score)}
+          onBlur={() => rating.setHover(null)}
+          onClick={() => void rating.rate(score)}
+          className="grid cursor-pointer place-items-center rounded-md p-0.5 outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring enabled:hover:scale-110 disabled:cursor-default motion-reduce:transition-none"
+        >
+          <Star
+            className={cn(
+              size,
+              "transition-colors motion-reduce:transition-none",
+              score <= shown
+                ? "fill-warning text-warning"
+                : "text-muted-foreground/45",
+              rating.hover !== null && score <= shown && "opacity-85",
+            )}
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function RatingState({ rating }: { rating: ReturnType<typeof useRating> }) {
+  const R = t.chat.talk.rating;
+  return (
+    <>
+      {rating.busy && (
+        <Loader2
+          className="size-3.5 animate-spin motion-reduce:animate-none"
+          aria-label={t.common.loading}
+        />
+      )}
+      {!rating.busy && rating.state === "pending" && (
+        <Tip content={R.pending}>
+          <Clock3 className="size-3.5" aria-label={R.pending} />
+        </Tip>
+      )}
+      {!rating.busy && !rating.error && rating.state === "refused" && (
+        <span className="text-warning">{R.refused}</span>
+      )}
+      {rating.closed && (
+        <Tip content={R.closed}>
+          <Lock className="size-3.5" aria-label={R.closed} />
+        </Tip>
+      )}
+      {rating.error && (
+        <span role="alert" className="text-destructive">
+          {rating.error}
+        </span>
+      )}
+    </>
+  );
+}
+
+function labelOf(
+  value: number | null,
+  by: TalkMessage["ratingBy"],
+  side: "caller" | "provider",
+): string {
+  const R = t.chat.talk.rating;
+  return value === null
+    ? R.group
+    : by === "agent"
+      ? R.agent
+      : by === "clone"
+        ? R.clone
+        : side === "provider"
+          ? R.ownerProvider
+          : R.mine;
+}
+
+export function RatingPicker({
+  message,
+  side,
+  className,
+}: {
+  message: TalkMessage;
+  side: "caller" | "provider";
+  className?: string;
+}) {
+  const R = t.chat.talk.rating;
+  const rating = useRating(message);
+  const label = labelOf(rating.value, rating.by, side);
   return (
     <div
       className={cn(
@@ -99,66 +236,61 @@ export function RatingPicker({
       >
         <span className="cursor-default">{label}</span>
       </Tip>
-      <div
-        role="group"
-        aria-label={label}
-        className="flex items-center"
-        onMouseLeave={() => setHover(null)}
-      >
-        {SCORES.map((score) => (
-          <button
-            key={score}
-            type="button"
-            aria-pressed={value === score}
-            aria-label={R.star(score)}
-            disabled={busy || closed}
-            onMouseEnter={() => setHover(score)}
-            onFocus={() => setHover(score)}
-            onBlur={() => setHover(null)}
-            onClick={() => void rate(score)}
-            className="grid size-5 cursor-pointer place-items-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
-          >
-            <Star
-              className={cn(
-                "size-3.5 transition-colors motion-reduce:transition-none",
-                score <= shown
-                  ? "fill-warning text-warning"
-                  : "text-muted-foreground/45",
-                hover !== null && score <= shown && "opacity-80",
-              )}
-            />
-          </button>
-        ))}
-      </div>
-      {busy && (
-        <Loader2
-          className="size-3 animate-spin motion-reduce:animate-none"
-          aria-label={t.common.loading}
-        />
-      )}
-      {!busy && state === "pending" && (
-        <Tip content={R.pending}>
-          <Clock3 className="size-3" aria-label={R.pending} />
-        </Tip>
-      )}
-      {!busy && !error && state === "refused" && (
-        <span className="text-warning">{R.refused}</span>
-      )}
-      {closed && (
-        <Tip content={R.closed}>
-          <Lock className="size-3" aria-label={R.closed} />
-        </Tip>
-      )}
-      {error && (
-        <span role="alert" className="text-destructive">
-          {error}
-        </span>
-      )}
+      <Stars rating={rating} size="size-3.5" gap="gap-0" />
+      <RatingState rating={rating} />
     </div>
   );
 }
 
-export function StandingBadge({
+export function RatingStrip({
+  message,
+  className,
+}: {
+  message: TalkMessage;
+  className?: string;
+}) {
+  const R = t.chat.talk.rating;
+  const rating = useRating(message);
+  const sub =
+    rating.value === null
+      ? R.stripAsk
+      : rating.by === "agent"
+        ? R.stripAgent(rating.value)
+        : R.stripMine(rating.value);
+  return (
+    <div
+      className={cn(
+        "relative flex flex-wrap items-center gap-x-4 gap-y-2.5 overflow-hidden border-b border-warning/15 bg-gradient-to-r from-warning/[0.09] via-brand-violet/[0.05] to-transparent px-6 py-3",
+        className,
+      )}
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-warning/12 ring-1 ring-inset ring-warning/30">
+        <Star className="size-4 fill-warning text-warning" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-semibold text-foreground">
+          {R.stripTitle}
+        </p>
+        <p className="mt-0.5 text-[11.5px] leading-4 text-muted-foreground">
+          {sub}
+          <span className="text-muted-foreground/70"> · {R.stripNote}</span>
+        </p>
+      </div>
+      <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
+        <Stars rating={rating} size="size-6" gap="gap-0.5" />
+        <RatingState rating={rating} />
+      </div>
+    </div>
+  );
+}
+
+function standingTone(score: number): string {
+  return score < 2.5
+    ? "text-warning ring-warning/35 bg-warning/[0.08]"
+    : "text-foreground/90 ring-border/80 bg-background/40";
+}
+
+export function StandingPill({
   standing,
   className,
 }: {
@@ -168,210 +300,461 @@ export function StandingBadge({
   const P = t.chat.collective;
   if (!standing) {
     return (
-      <span
-        title={P.standingNewHint}
-        className={cn(
-          "shrink-0 rounded-md bg-brand-cyan/10 px-1.5 py-px text-[10.5px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25",
-          className,
-        )}
-      >
-        {P.standingNew}
-      </span>
+      <Tip content={P.standingNewHint}>
+        <span
+          className={cn(
+            "inline-flex shrink-0 cursor-default items-center rounded-full bg-brand-cyan/10 px-1.5 py-px text-[10.5px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25",
+            className,
+          )}
+        >
+          {P.standingNew}
+        </span>
+      </Tip>
     );
   }
   return (
-    <span
-      title={P.standingHint(formatInteger(standing.raters))}
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1 tabular-nums",
-        className,
-      )}
-    >
-      <Star className="size-3 fill-warning text-warning" />
-      {P.standing(
-        formatDecimal(standing.score),
+    <Tip
+      content={P.standingHint(
+        formatScore(standing.score),
         formatInteger(standing.raters),
       )}
-    </span>
+    >
+      <span
+        className={cn(
+          "inline-flex shrink-0 cursor-default items-center gap-1 rounded-full px-1.5 py-px text-[10.5px] font-semibold tabular-nums ring-1 ring-inset",
+          standingTone(standing.score),
+          className,
+        )}
+        aria-label={P.standingHint(
+          formatScore(standing.score),
+          formatInteger(standing.raters),
+        )}
+      >
+        <Star className="size-2.5 fill-warning text-warning" />
+        {formatScore(standing.score)}
+      </span>
+    </Tip>
+  );
+}
+
+function monthKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function lastMonths(count: number): string[] {
+  const now = new Date();
+  return Array.from({ length: count }, (_, i) =>
+    monthKey(new Date(now.getFullYear(), now.getMonth() - (count - 1 - i), 15)),
   );
 }
 
 function monthLabel(month: string): string {
   const [year, m] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, m - 1, 15)).toLocaleDateString(locale(), {
+  return new Date(year, m - 1, 15).toLocaleDateString(locale(), {
     month: "short",
-    timeZone: "UTC",
   });
 }
 
-function Spread({ spread }: { spread: StandingDetail["spread"] }) {
-  const S = t.collective.standing;
+function change(detail: StandingDetail): number | null {
+  const h = detail.history;
+  if (h.length < 2) return null;
+  const diff =
+    Math.round((h[h.length - 1].score - h[h.length - 2].score) * 10) / 10;
+  return diff;
+}
+
+function Chart({
+  points,
+  height,
+  compact = false,
+  active,
+  onActive,
+}: {
+  points: StandingDetail["history"];
+  height: number;
+  compact?: boolean;
+  active?: number | null;
+  onActive?: (i: number | null) => void;
+}) {
+  const gradient = useId().replace(/:/g, "");
+  const months = useMemo(() => lastMonths(12), []);
+  const width = compact ? 220 : 560;
+  const pad = compact
+    ? { left: 4, right: 4, top: 6, bottom: 6 }
+    : { left: 26, right: 14, top: 14, bottom: 26 };
+  const x = (i: number) =>
+    pad.left + (i * (width - pad.left - pad.right)) / (months.length - 1);
+  const y = (score: number) =>
+    pad.top + ((5 - score) / 4) * (height - pad.top - pad.bottom);
+  const byMonth = new Map(points.map((p) => [p.month, p]));
+  const placed = months
+    .map((m, i) => ({ i, p: byMonth.get(m) }))
+    .filter((v): v is { i: number; p: StandingDetail["history"][number] } =>
+      Boolean(v.p),
+    );
+  const line = placed
+    .map(
+      ({ i, p }, k) =>
+        `${k === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(p.score).toFixed(1)}`,
+    )
+    .join(" ");
+  const area =
+    placed.length > 1
+      ? `${line} L${x(placed[placed.length - 1].i).toFixed(1)},${height - pad.bottom} L${x(placed[0].i).toFixed(1)},${height - pad.bottom} Z`
+      : "";
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="h-auto w-full overflow-visible"
+      role="img"
+      aria-label={t.collective.standing.history}
+      onMouseLeave={() => onActive?.(null)}
+    >
+      <defs>
+        <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+          <stop
+            offset="0%"
+            stopColor="var(--color-brand-violet)"
+            stopOpacity="0.35"
+          />
+          <stop
+            offset="100%"
+            stopColor="var(--color-brand-violet)"
+            stopOpacity="0"
+          />
+        </linearGradient>
+      </defs>
+      {!compact &&
+        [1, 3, 5].map((v) => (
+          <g key={v}>
+            <line
+              x1={pad.left}
+              x2={width - pad.right}
+              y1={y(v)}
+              y2={y(v)}
+              className="stroke-border/50"
+              strokeWidth={1}
+              strokeDasharray={v === 1 ? undefined : "3 4"}
+            />
+            <text
+              x={pad.left - 9}
+              y={y(v) + 3.5}
+              textAnchor="end"
+              className="fill-muted-foreground/80 text-[10px] tabular-nums"
+            >
+              {v}
+            </text>
+          </g>
+        ))}
+      {compact && (
+        <line
+          x1={pad.left}
+          x2={width - pad.right}
+          y1={height - pad.bottom}
+          y2={height - pad.bottom}
+          className="stroke-border/60"
+          strokeWidth={1}
+        />
+      )}
+      {active !== null && active !== undefined && (
+        <line
+          x1={x(active)}
+          x2={x(active)}
+          y1={pad.top}
+          y2={height - pad.bottom}
+          className="stroke-brand-lavender/40"
+          strokeWidth={1}
+        />
+      )}
+      {area && <path d={area} fill={`url(#${gradient})`} />}
+      {placed.length > 1 && (
+        <path
+          d={line}
+          fill="none"
+          className="stroke-brand-violet"
+          strokeWidth={compact ? 1.75 : 2}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      )}
+      {placed.map(({ i, p }) => (
+        <circle
+          key={p.month}
+          cx={x(i)}
+          cy={y(p.score)}
+          r={compact ? 2.75 : active === i ? 5.5 : 4}
+          className="fill-brand-lavender stroke-card"
+          strokeWidth={2}
+        />
+      ))}
+      {!compact &&
+        months.map((m, i) => (
+          <g key={m}>
+            <text
+              x={x(i)}
+              y={height - 7}
+              textAnchor="middle"
+              className={cn(
+                "text-[10px]",
+                byMonth.has(m)
+                  ? "fill-foreground/80"
+                  : "fill-muted-foreground/55",
+              )}
+            >
+              {monthLabel(m)}
+            </text>
+            {onActive && byMonth.has(m) && (
+              <rect
+                x={x(i) - 20}
+                y={0}
+                width={40}
+                height={height}
+                fill="transparent"
+                onMouseEnter={() => onActive(i)}
+              />
+            )}
+          </g>
+        ))}
+    </svg>
+  );
+}
+
+function Spread({
+  spread,
+  compact = false,
+}: {
+  spread: StandingDetail["spread"];
+  compact?: boolean;
+}) {
+  const total = spread.reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...spread);
   return (
-    <section aria-label={S.spread} className="space-y-2">
-      <Tip content={S.spreadHint} align="start">
-        <h3 className="cursor-default text-[12.5px] font-medium text-foreground/90">
-          {S.spread}
-        </h3>
-      </Tip>
-      <ul className="space-y-1.5">
-        {[5, 4, 3, 2, 1].map((score) => {
-          const count = spread[score - 1];
-          return (
-            <li
-              key={score}
-              className="flex items-center gap-2.5 text-[12px] tabular-nums"
+    <ul className={compact ? "space-y-1" : "space-y-2"}>
+      {[5, 4, 3, 2, 1].map((score) => {
+        const count = spread[score - 1];
+        const share = total > 0 ? Math.round((count / total) * 100) : 0;
+        return (
+          <li
+            key={score}
+            className={cn(
+              "flex items-center tabular-nums",
+              compact ? "gap-1.5 text-[10.5px]" : "gap-3 text-[12px]",
+            )}
+          >
+            <span
+              className={cn(
+                "flex shrink-0 items-center justify-end gap-0.5 text-muted-foreground",
+                compact ? "w-5" : "w-7",
+              )}
             >
-              <span className="flex w-7 shrink-0 items-center gap-0.5 text-muted-foreground">
-                {score}
-                <Star
-                  className="size-3 text-muted-foreground/70"
-                  aria-hidden="true"
-                />
-              </span>
-              <span
-                className="relative h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-accent/50"
+              {score}
+              <Star
+                className={cn(
+                  "fill-warning/80 text-warning/80",
+                  compact ? "size-2.5" : "size-3",
+                )}
                 aria-hidden="true"
-              >
-                <span
-                  className="absolute inset-y-0 left-0 rounded-full bg-brand-violet/80"
-                  style={{ width: `${(count / max) * 100}%` }}
-                />
+              />
+            </span>
+            <span
+              className={cn(
+                "relative min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.06] ring-1 ring-inset ring-white/[0.04]",
+                compact ? "h-1.5" : "h-2.5",
+              )}
+              aria-hidden="true"
+            >
+              <span
+                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-brand-violet to-brand-lavender transition-[width] duration-500 motion-reduce:transition-none"
+                style={{
+                  width: count > 0 ? `max(${(count / max) * 100}%, 6px)` : "0%",
+                }}
+              />
+            </span>
+            {!compact && (
+              <span className="flex w-20 shrink-0 items-baseline justify-end gap-1.5">
+                <span className="text-foreground/90">
+                  {formatInteger(count)}
+                </span>
+                <span className="w-9 text-right text-[11px] text-muted-foreground/70">
+                  {share}%
+                </span>
               </span>
-              <span className="w-12 shrink-0 text-right text-foreground/85">
-                {formatInteger(count)}
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Delta({ detail }: { detail: StandingDetail }) {
+  const S = t.collective.standing;
+  const diff = change(detail);
+  if (diff === null) return <span className="text-muted-foreground/70">—</span>;
+  const Icon = diff < 0 ? TrendingDown : TrendingUp;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1",
+        diff > 0
+          ? "text-success"
+          : diff < 0
+            ? "text-warning"
+            : "text-muted-foreground",
+      )}
+    >
+      {diff !== 0 && <Icon className="size-3.5" aria-hidden="true" />}
+      {diff === 0
+        ? S.steady
+        : `${diff > 0 ? "+" : "−"}${formatScore(Math.abs(diff))}`}
+    </span>
+  );
+}
+
+function Hero({
+  detail,
+  raters,
+}: {
+  detail: StandingDetail;
+  raters: (n: string) => string;
+}) {
+  const S = t.collective.standing;
+  const prestige = detail.prestige;
+  return (
+    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-violet/[0.16] via-card/60 to-warning/[0.06] p-5 ring-1 ring-inset ring-brand-violet/25">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-16 -right-10 size-48 rounded-full bg-warning/10 blur-3xl"
+      />
+      {prestige ? (
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[46px] leading-none font-semibold tracking-tight text-foreground tabular-nums">
+                {formatScore(prestige.score)}
               </span>
-            </li>
-          );
-        })}
-      </ul>
+              <span className="text-[14px] text-muted-foreground">/ 5</span>
+            </div>
+            <ScoreStars
+              score={prestige.score}
+              size="size-5"
+              className="mt-2.5"
+            />
+          </div>
+          <dl className="grid grid-cols-3 gap-x-6 gap-y-1 text-[12px]">
+            <div>
+              <dt className="text-muted-foreground">{S.ratersLabel}</dt>
+              <dd className="mt-0.5 text-[15px] font-semibold text-foreground tabular-nums">
+                {raters(formatInteger(prestige.raters))}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{S.period}</dt>
+              <dd className="mt-0.5 text-[15px] font-semibold text-foreground">
+                {S.periodValue}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{S.change}</dt>
+              <dd className="mt-0.5 text-[15px] font-semibold tabular-nums">
+                <Delta detail={detail} />
+              </dd>
+            </div>
+          </dl>
+        </div>
+      ) : (
+        <div className="relative flex items-center gap-4">
+          <ScoreStars score={0} size="size-6" />
+          <div>
+            <p className="text-[15px] font-semibold text-foreground">
+              {S.none}
+            </p>
+            <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">
+              {S.noneBody}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Panel({
+  title,
+  hint,
+  aside,
+  children,
+}: {
+  title: string;
+  hint: string;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="rounded-2xl bg-background/40 p-4 ring-1 ring-inset ring-border/60"
+    >
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-[13px] font-semibold text-foreground">{title}</h3>
+          <p className="text-[11.5px] text-muted-foreground">{hint}</p>
+        </div>
+        {aside}
+      </div>
+      {children}
     </section>
   );
 }
 
-function History({ points }: { points: StandingDetail["history"] }) {
+function HistoryPanel({ detail }: { detail: StandingDetail }) {
   const S = t.collective.standing;
   const [active, setActive] = useState<number | null>(null);
-  const width = 560;
-  const height = 150;
-  const pad = { left: 26, right: 12, top: 12, bottom: 24 };
-  const x = (i: number) =>
-    pad.left +
-    (points.length <= 1
-      ? (width - pad.left - pad.right) / 2
-      : (i * (width - pad.left - pad.right)) / (points.length - 1));
-  const y = (score: number) =>
-    pad.top + ((5 - score) / 4) * (height - pad.top - pad.bottom);
-  const line = points
-    .map(
-      (p, i) =>
-        `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(p.score).toFixed(1)}`,
-    )
-    .join(" ");
-  const shown = active !== null ? points[active] : null;
+  const months = useMemo(() => lastMonths(12), []);
+  const point =
+    active !== null
+      ? detail.history.find((p) => p.month === months[active])
+      : null;
   return (
-    <section aria-label={S.history} className="space-y-2">
-      <div className="flex items-baseline justify-between gap-3">
-        <Tip content={S.historyHint} align="start">
-          <h3 className="cursor-default text-[12.5px] font-medium text-foreground/90">
-            {S.history}
-          </h3>
-        </Tip>
+    <Panel
+      title={S.history}
+      hint={S.historyHint}
+      aside={
         <p
-          className="min-h-4 text-[11.5px] text-muted-foreground tabular-nums"
+          className="min-h-4 shrink-0 text-[11.5px] text-muted-foreground tabular-nums"
           aria-live="polite"
         >
-          {shown
-            ? `${monthLabel(shown.month)} · ${formatDecimal(shown.score)} · ${S.people(formatInteger(shown.raters))}`
-            : ""}
+          {point ? (
+            <>
+              <span className="text-foreground/85">
+                {monthLabel(point.month)}
+              </span>{" "}
+              · ★ {formatScore(point.score)} ·{" "}
+              {S.people(formatInteger(point.raters))}
+            </>
+          ) : null}
         </p>
-      </div>
-      {points.length === 0 ? (
-        <p className="text-[12px] text-muted-foreground">{S.noneBody}</p>
+      }
+    >
+      {detail.history.length === 0 ? (
+        <p className="py-6 text-center text-[12px] text-muted-foreground">
+          {S.historyEmpty}
+        </p>
       ) : (
         <>
-          <svg
-            viewBox={`0 0 ${width} ${height}`}
-            className="h-auto w-full"
-            role="img"
-            aria-label={S.history}
-            onMouseLeave={() => setActive(null)}
-          >
-            {[1, 3, 5].map((v) => (
-              <g key={v}>
-                <line
-                  x1={pad.left}
-                  x2={width - pad.right}
-                  y1={y(v)}
-                  y2={y(v)}
-                  className="stroke-border/60"
-                  strokeWidth={1}
-                />
-                <text
-                  x={pad.left - 8}
-                  y={y(v) + 3.5}
-                  textAnchor="end"
-                  className="fill-muted-foreground text-[10px]"
-                >
-                  {v}
-                </text>
-              </g>
-            ))}
-            {active !== null && (
-              <line
-                x1={x(active)}
-                x2={x(active)}
-                y1={pad.top}
-                y2={height - pad.bottom}
-                className="stroke-muted-foreground/40"
-                strokeWidth={1}
-              />
-            )}
-            {points.length > 1 && (
-              <path
-                d={line}
-                fill="none"
-                className="stroke-brand-violet"
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-            )}
-            {points.map((p, i) => (
-              <g key={p.month}>
-                <circle
-                  cx={x(i)}
-                  cy={y(p.score)}
-                  r={active === i ? 5 : 4}
-                  className="fill-brand-violet stroke-background"
-                  strokeWidth={2}
-                />
-                <text
-                  x={x(i)}
-                  y={height - 6}
-                  textAnchor="middle"
-                  className="fill-muted-foreground text-[10px]"
-                >
-                  {monthLabel(p.month)}
-                </text>
-                <rect
-                  x={x(i) - 18}
-                  y={0}
-                  width={36}
-                  height={height}
-                  fill="transparent"
-                  onMouseEnter={() => setActive(i)}
-                />
-              </g>
-            ))}
-          </svg>
+          <Chart
+            points={detail.history}
+            height={160}
+            active={active}
+            onActive={setActive}
+          />
           <table className="sr-only">
             <caption>{S.history}</caption>
             <tbody>
-              {points.map((p) => (
+              {detail.history.map((p) => (
                 <tr key={p.month}>
                   <th scope="row">{monthLabel(p.month)}</th>
-                  <td>{formatDecimal(p.score)}</td>
+                  <td>{formatScore(p.score)}</td>
                   <td>{S.people(formatInteger(p.raters))}</td>
                 </tr>
               ))}
@@ -379,11 +762,62 @@ function History({ points }: { points: StandingDetail["history"] }) {
           </table>
         </>
       )}
-    </section>
+    </Panel>
   );
 }
 
-export function StandingSummary({
+export function StandingDialog({
+  open,
+  onClose,
+  title,
+  body,
+  detail,
+  raters,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  body: string;
+  detail: StandingDetail | null;
+  raters?: (n: string) => string;
+}) {
+  const S = t.collective.standing;
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-[660px]">
+        <div className="max-h-[calc(100vh-5rem)] space-y-4 overflow-y-auto px-6 pt-5 pb-6 scrollbar-thin">
+          <div className="pr-8">
+            <DialogTitle className="flex items-center gap-2">
+              <Star
+                className="size-4 fill-warning text-warning"
+                aria-hidden="true"
+              />
+              {title}
+            </DialogTitle>
+            <DialogDescription className="mt-1 text-[12.5px] leading-5">
+              {body}
+            </DialogDescription>
+          </div>
+          {detail === null ? (
+            <p className="rounded-xl bg-background/40 px-4 py-6 text-center text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/60">
+              {S.unavailable}
+            </p>
+          ) : (
+            <>
+              <Hero detail={detail} raters={raters ?? S.people} />
+              <Panel title={S.spread} hint={S.spreadHint}>
+                <Spread spread={detail.spread} />
+              </Panel>
+              <HistoryPanel detail={detail} />
+            </>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function PrestigeBadgeButton({
   detail,
   onOpen,
   className,
@@ -397,11 +831,14 @@ export function StandingSummary({
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
       disabled={detail === undefined}
       aria-label={S.open}
       className={cn(
-        "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[12.5px] text-muted-foreground tabular-nums outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+        "inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[12px] text-white/90 tabular-nums ring-1 ring-inset ring-white/15 backdrop-blur-md outline-none transition-colors hover:bg-black/70 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
         className,
       )}
     >
@@ -415,86 +852,98 @@ export function StandingSummary({
       ) : prestige ? (
         <>
           <Star className="size-3.5 fill-warning text-warning" />
-          <span className="font-medium text-foreground/90">
-            {formatDecimal(prestige.score)}
+          <span className="font-semibold">{formatScore(prestige.score)}</span>
+          <span className="text-white/65">
+            · {S.people(formatInteger(prestige.raters))}
           </span>
-          <span>· {S.people(formatInteger(prestige.raters))}</span>
         </>
       ) : (
-        <span className="text-brand-cyan">{t.chat.collective.isNew}</span>
+        <>
+          <Star className="size-3.5 text-white/60" />
+          <span>{t.chat.collective.isNew}</span>
+        </>
       )}
     </button>
   );
 }
 
-export function StandingDialog({
-  open,
-  onClose,
-  title,
-  body,
+export function StandingCard({
   detail,
+  onOpen,
 }: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  body: string;
-  detail: StandingDetail | null;
+  detail: StandingDetail | null | undefined;
+  onOpen: () => void;
 }) {
   const S = t.collective.standing;
-  const prestige = detail?.prestige ?? null;
+  if (detail === undefined) {
+    return (
+      <div className="flex h-[118px] items-center justify-center rounded-2xl bg-background/30 ring-1 ring-inset ring-border/60">
+        <Loader2
+          className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none"
+          aria-label={S.loading}
+        />
+      </div>
+    );
+  }
+  if (detail === null)
+    return (
+      <p className="rounded-2xl bg-background/30 px-4 py-5 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/60">
+        {S.unavailable}
+      </p>
+    );
+  const prestige = detail.prestige;
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-[620px]">
-        <div className="space-y-5 px-6 py-5">
-          <div className="pr-8">
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription className="mt-1 text-[12.5px] leading-5">
-              {body}
-            </DialogDescription>
-          </div>
-          {detail === null ? (
-            <p className="text-[12.5px] text-muted-foreground">
-              {S.unavailable}
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={S.open}
+      className="group grid w-full cursor-pointer items-center gap-5 overflow-hidden rounded-2xl bg-gradient-to-br from-brand-violet/[0.12] via-card/50 to-transparent p-5 text-left ring-1 ring-inset ring-brand-violet/20 outline-none transition-[box-shadow,background-color] hover:ring-brand-violet/40 focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+    >
+      <div className="min-w-0">
+        {prestige ? (
+          <>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[34px] leading-none font-semibold tracking-tight text-foreground tabular-nums">
+                {formatScore(prestige.score)}
+              </span>
+              <span className="text-[12.5px] text-muted-foreground">/ 5</span>
+            </div>
+            <ScoreStars score={prestige.score} size="size-4" className="mt-2" />
+            <p className="mt-1.5 text-[12px] text-muted-foreground">
+              {S.providers(formatInteger(prestige.raters))}
             </p>
-          ) : (
-            <>
-              <div className="flex items-baseline gap-2.5">
-                {prestige ? (
-                  <>
-                    <Star
-                      className="size-5 self-center fill-warning text-warning"
-                      aria-hidden="true"
-                    />
-                    <span className="text-[30px] leading-none font-semibold tracking-tight text-foreground tabular-nums">
-                      {formatDecimal(prestige.score)}
-                    </span>
-                    <span
-                      className="text-[13px] text-muted-foreground"
-                      title={t.chat.collective.prestigeHint(
-                        formatInteger(prestige.raters),
-                      )}
-                    >
-                      {S.people(formatInteger(prestige.raters))}
-                    </span>
-                  </>
-                ) : (
-                  <div>
-                    <p className="text-[15px] font-medium text-foreground">
-                      {S.none}
-                    </p>
-                    <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-                      {S.noneBody}
-                    </p>
-                  </div>
-                )}
-              </div>
-              <Spread spread={detail.spread} />
-              <History points={detail.history} />
-            </>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+          </>
+        ) : (
+          <>
+            <ScoreStars score={0} size="size-4" />
+            <p className="mt-2 text-[14px] font-semibold text-foreground">
+              {t.chat.collective.standingNew}
+            </p>
+            <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">
+              {S.ownNone}
+            </p>
+          </>
+        )}
+      </div>
+      <div className="min-w-0">
+        <p className="mb-1.5 text-[11px] text-muted-foreground">{S.spread}</p>
+        <Spread spread={detail.spread} compact />
+      </div>
+      <div className="min-w-0">
+        <p className="mb-1.5 text-[11px] text-muted-foreground">{S.history}</p>
+        {detail.history.length > 0 ? (
+          <Chart points={detail.history} height={58} compact />
+        ) : (
+          <p className="flex h-[58px] items-center text-[11.5px] text-muted-foreground/70">
+            {S.historyEmpty}
+          </p>
+        )}
+      </div>
+      <span className="hidden items-center gap-0.5 text-[12px] font-medium text-brand-lavender sm:flex">
+        {S.details}
+        <ChevronRight className="size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+      </span>
+    </button>
   );
 }
 

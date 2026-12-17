@@ -9,7 +9,9 @@ export const overview = {
     link: "Collective'e git",
     specters: "Specter'lar",
     pausedNote: "Duraklatıldı: kimse Specter'larınla konuşamıyor.",
-    standing: "Müşteri olarak kanaatin",
+    standing: "Kanaatin",
+    standingSub: (n: string) => `${n} sağlayıcı · son 6 ay`,
+    standingNewSub: "Henüz puanlanmadın",
   },
   page: {
     title: "Genel bakış",

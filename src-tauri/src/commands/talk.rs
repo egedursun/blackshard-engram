@@ -66,7 +66,9 @@ pub fn ensure_thread(conn: &rusqlite::Connection, peer: &str, name: &str, photo:
 pub fn unsave(conn: &rusqlite::Connection, peer: &str, now: i64) -> AppResult<()> {
     threads::set_saved(conn, peer, false, now)?;
     let empty: Vec<String> = {
-        let mut stmt = conn.prepare("SELECT t.session_id FROM collective_threads t WHERE t.peer = ?1 AND t.kind = 'h2a' AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = t.session_id)")?;
+        let mut stmt = conn.prepare(
+            "SELECT t.session_id FROM collective_threads t WHERE t.peer = ?1 AND t.kind = 'h2a' AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = t.session_id) AND NOT EXISTS (SELECT 1 FROM collective_threads o WHERE o.peer = t.peer AND o.direction = 'out' AND o.kind = 'a2a')",
+        )?;
         let rows = stmt.query_map([peer], |r| r.get(0))?;
         rows.collect::<Result<_, _>>()?
     };

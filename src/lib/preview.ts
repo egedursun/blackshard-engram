@@ -616,6 +616,7 @@ chatMessages[inSession] = [
     { type: "tool", id: "g1", name: "engram_contact", input: { to: "05".repeat(16), specters: ["expert"], message: "Merhaba, seramik sırları konusunda yeni başlayan birine hangi sırla başlamasını önerirsin?", price: 0.5 }, status: "done", result: JSON.stringify({ status: "sent", message_id: "t4".repeat(16), conversation: "c5".repeat(16), held_credits: 1.5 }) },
     { type: "text", text: "Emre Şahin'in Expert'ine sordum; cevabı gelince sana özetleyeceğim." },
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 18400, outputTokens: 220, turns: 2, durationMs: 5200 }, audioFile: null, specter: "expert", createdAt: chatNow - 109 * 60_000, updatedAt: chatNow - 109 * 60_000 },
+  { id: "ir".repeat(16), sessionId: inSession, seq: 90, role: "user", content: { text: "Yeni başlayan biri için en kolayı şeffaf bir taban sırrıdır; 1000 derecede pişen, akmayan hazır bir sırla başla. Kalınlığı kredi kartı kadar tut, fırın programını da ilk denemede not et.", attachments: [], origin: { kind: "collective_reply", peer: "05".repeat(16), name: "Emre Şahin", conversation: "c5".repeat(16), message: "t4".repeat(16) } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 100 * 60_000, updatedAt: chatNow - 100 * 60_000 },
 ];
 const emptySession = "o2".repeat(16);
 const closedSession = "o3".repeat(16);
