@@ -9,6 +9,13 @@ pub struct Rules {
     pub reply_traffic_hold_credits: i64,
     pub price_step_hundredths: i64,
     pub balance_grace_days: i64,
+    pub days_per_billing_month: i64,
+    pub storage_credits_per_gb_month: i64,
+    pub server_share_credits_per_month: i64,
+    pub traffic_credits_per_gb: i64,
+    pub storage_reservation_credits_per_gb: i64,
+    pub index_credits_per_gb_month: i64,
+    pub index_reservation_credits_per_gb: i64,
     pub rating_window_months: i64,
     pub rating_window_days: i64,
     pub rating_min: i64,
@@ -44,6 +51,13 @@ pub const RULES: Rules = Rules {
     reply_traffic_hold_credits: 1,
     price_step_hundredths: 1,
     balance_grace_days: 90,
+    days_per_billing_month: 30,
+    storage_credits_per_gb_month: 1,
+    server_share_credits_per_month: 30,
+    traffic_credits_per_gb: 4,
+    storage_reservation_credits_per_gb: 3,
+    index_credits_per_gb_month: 4,
+    index_reservation_credits_per_gb: 12,
     rating_window_months: 6,
     rating_window_days: 183,
     rating_min: 1,
@@ -137,6 +151,8 @@ const _: () = {
     assert!(RULES.queue_ttl_hours <= RULES.max_queue_ttl_days * 24);
     assert!(RULES.payout_micro_usd_per_credit * RULES.owner_share_percent <= CHEAPEST_NET_MICRO_USD_PER_CREDIT * 100);
     assert!(RULES.price_step_hundredths > 0 && RULES.reply_traffic_hold_credits > 0);
+    assert!(RULES.storage_reservation_credits_per_gb * RULES.days_per_billing_month == RULES.storage_credits_per_gb_month * RULES.balance_grace_days);
+    assert!(RULES.index_reservation_credits_per_gb * RULES.days_per_billing_month == RULES.index_credits_per_gb_month * RULES.balance_grace_days);
 };
 
 #[cfg(test)]
