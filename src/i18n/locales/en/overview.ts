@@ -12,7 +12,7 @@ export const overview: Messages["overview"] = {
     specters: "Specters",
     pausedNote: "Paused: no one can talk to your Specters.",
     standing: "Your standing",
-    standingSub: (n: string) => `${n} providers · last 6 months`,
+    standingSub: (n: string) => `${n} providers`,
     standingNewSub: "Not rated yet",
   },
   page: {

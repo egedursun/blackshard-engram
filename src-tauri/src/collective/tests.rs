@@ -706,7 +706,9 @@ fn someone_the_agent_talked_with_stays_in_outgoing_after_being_unsaved() {
     crate::commands::talk::unsave(&conn, &talked, 5).unwrap();
     crate::commands::talk::unsave(&conn, &saved, 5).unwrap();
     let outgoing: Vec<String> = conn.prepare("SELECT peer FROM collective_threads WHERE kind = 'h2a' ORDER BY peer").unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
-    assert_eq!(outgoing, vec![talked], "conversation history keeps a person in Outgoing; a saved person with nothing else goes");
+    assert_eq!(outgoing, vec![talked.clone()], "conversation history keeps a person in Outgoing; a saved person with nothing else goes");
+    let listed: Vec<String> = crate::chat::store::sessions_page_in(&conn, Some("out"), None, 0, 50).unwrap().items.into_iter().filter_map(|x| x.peer).collect();
+    assert_eq!(listed, vec![talked.clone()], "and the Outgoing tab lists them");
     drop(conn);
     drop(data);
     let _ = std::fs::remove_dir_all(dir);

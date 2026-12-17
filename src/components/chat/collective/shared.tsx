@@ -4,8 +4,9 @@ import { Check, Copy, Loader2, MessageCircle, Star } from "lucide-react";
 import { t } from "@/i18n";
 import { api, type SearchPrestige } from "@/lib/api";
 import { useAction } from "@/lib/use-action";
-import { formatDecimal, formatInteger } from "@/lib/format";
+import { formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { formatScore } from "./rating";
 import { useCopy } from "@/components/chat/use-copy";
 
 const OPERATORS = new Set(["AND", "OR", "NOT", "VE", "VEYA", "DEĞİL", "DEGIL", "&&", "||", "!"]);
@@ -88,7 +89,7 @@ export function PrestigeBadge({ prestige, className }: { prestige: SearchPrestig
   return (
     <span title={P.prestigeHint(formatInteger(prestige.raters))} className={cn("inline-flex items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums", className)}>
       <Star className="size-3 fill-warning text-warning" />
-      {P.prestige(formatDecimal(prestige.score), formatInteger(prestige.raters))}
+      {P.prestige(formatScore(prestige.score), formatInteger(prestige.raters))}
     </span>
   );
 }

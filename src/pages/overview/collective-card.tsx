@@ -13,9 +13,9 @@ import { specterName } from "@/pages/collective/use-specters";
 
 import { SectionLink } from "./section-link";
 
-function Stat({ label, value, sub, muted }: { label: string; value: ReactNode; sub?: string; muted?: boolean }) {
+function Stat({ label, value, sub, muted, hint }: { label: string; value: ReactNode; sub?: string; muted?: boolean; hint?: string }) {
   return (
-    <div className="flex min-w-0 flex-col justify-between gap-1 rounded-xl bg-background/40 px-4 py-3 ring-1 ring-inset ring-border/60">
+    <div title={hint} className="flex min-w-0 flex-col justify-between gap-1 rounded-xl bg-background/40 px-4 py-3 ring-1 ring-inset ring-border/60">
       <dt className="truncate text-[11.5px] text-muted-foreground">{label}</dt>
       <dd className={cn("truncate text-[18px] leading-6 font-semibold tabular-nums", muted ? "text-muted-foreground" : "text-foreground")}>{value}</dd>
       <dd className="truncate text-[11.5px] leading-4 text-muted-foreground tabular-nums">{sub ?? "\u00a0"}</dd>
@@ -74,6 +74,7 @@ export function CollectiveCard({ onOpen }: { onOpen: () => void }) {
                   )
                 }
                 muted={!standing.own.prestige}
+                hint={standing.own.prestige ? t.chat.collective.standingHint(formatScore(standing.own.prestige.score), formatInteger(standing.own.prestige.raters)) : t.chat.collective.standingNewHint}
                 sub={standing.own.prestige ? O.standingSub(formatInteger(standing.own.prestige.raters)) : O.standingNewSub}
               />
             )}

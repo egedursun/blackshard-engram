@@ -837,6 +837,7 @@ export function PrestigeBadgeButton({
       }}
       disabled={detail === undefined}
       aria-label={S.open}
+      title={prestige ? t.chat.collective.prestigeHint(formatInteger(prestige.raters)) : undefined}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[12px] text-white/90 tabular-nums ring-1 ring-inset ring-white/15 backdrop-blur-md outline-none transition-colors hover:bg-black/70 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
         className,

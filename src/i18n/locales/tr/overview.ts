@@ -10,7 +10,7 @@ export const overview = {
     specters: "Specter'lar",
     pausedNote: "Duraklatıldı: kimse Specter'larınla konuşamıyor.",
     standing: "Kanaatin",
-    standingSub: (n: string) => `${n} sağlayıcı · son 6 ay`,
+    standingSub: (n: string) => `${n} sağlayıcı`,
     standingNewSub: "Henüz puanlanmadın",
   },
   page: {

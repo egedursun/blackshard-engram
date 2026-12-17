@@ -3,7 +3,7 @@ import { Download, ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, A
 
 import { locale, t } from "@/i18n";
 import { api, fileUrl, type ChatAttachmentRef, type MediaItem, type ChatMessage, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
-import { formatCredits, formatDecimal, formatInteger } from "@/lib/format";
+import { formatCredits, formatInteger } from "@/lib/format";
 import { initialOf } from "@/lib/people";
 import { cn } from "@/lib/utils";
 import { useAction } from "@/lib/use-action";
@@ -17,6 +17,7 @@ import { RecordingPlayer } from "@/components/recording-player";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CopyId, describeSpecter, specterTitle } from "@/components/chat/collective/shared";
 import { PersonPicker } from "@/components/chat/collective/person-picker";
+import { formatScore } from "@/components/chat/collective/rating";
 import { SpecterPanel } from "@/components/chat/collective/inspect-frame";
 import { ProfileAvatar } from "@/components/profile-avatar";
 
@@ -158,7 +159,7 @@ function SpecterMeta({ specter }: { specter: InspectedSpecter }) {
       {specter.prestige ? (
         <>
           <Star className="size-3 fill-warning text-warning" />
-          {formatDecimal(specter.prestige.score)}
+          {formatScore(specter.prestige.score)}
         </>
       ) : (
         <span className="text-brand-cyan">{t.chat.collective.isNew}</span>
