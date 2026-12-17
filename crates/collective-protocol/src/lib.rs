@@ -2,6 +2,7 @@ pub mod api;
 pub mod conversations;
 pub mod discovery;
 pub mod expr;
+pub mod ratings;
 mod error;
 mod signing;
 mod version;
