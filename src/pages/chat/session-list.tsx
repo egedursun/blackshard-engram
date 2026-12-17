@@ -3,7 +3,8 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { Cable, Ellipsis, Hand, Loader2, Pencil, Sparkles, Trash2, UserRound, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
-import type { ChatSession, TalkPerson } from "@/lib/api";
+import type { ChatSession, Prestige, TalkPerson } from "@/lib/api";
+import { StandingBadge } from "@/components/chat/collective/rating";
 import { initialOf } from "@/lib/people";
 import { ShardAvatar } from "@/components/icons";
 import { formatRelative } from "@/lib/format";
@@ -32,6 +33,7 @@ function MenuItem({ icon: Icon, label, danger, onSelect }: { icon: LucideIcon; l
 const SessionItem = memo(function SessionItem({
   session,
   person,
+  standing,
   active,
   running,
   waiting,
@@ -49,6 +51,7 @@ const SessionItem = memo(function SessionItem({
   onSpeaker: (id: string, speaker: string | null) => void;
   onDelete: (session: ChatSession) => void;
   person?: TalkPerson;
+  standing?: Prestige | null;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [field, setField] = useState<"title" | "speaker">("title");
@@ -145,6 +148,12 @@ const SessionItem = memo(function SessionItem({
               <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{session.preview ?? (session.connection ? P.connectionTitle : P.noMessagesYet)}</span>
               <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground/80 tabular-nums">
                 <span className="shrink-0">{formatRelative(session.updatedAt)}</span>
+                {session.thread === "in" && standing !== undefined && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <StandingBadge standing={standing} />
+                  </>
+                )}
                 {session.speaker && !session.thread && (
                   <span className="flex min-w-0 items-center gap-1" title={speakerNote ?? undefined}>
                     <span aria-hidden="true">·</span>
@@ -208,9 +217,11 @@ export function SessionList({
   onDelete,
   emptyText,
   people,
+  standings,
 }: {
   emptyText?: string;
   people?: Map<string, TalkPerson>;
+  standings?: Map<string, Prestige | null>;
   sessions: ChatSession[];
   hasMore: boolean;
   onMore: () => void;
@@ -251,7 +262,7 @@ export function SessionList({
               <p className="px-2 pb-1 text-[11px] font-medium text-muted-foreground/80">{label}</p>
               <ul className="space-y-0.5">
                 {items.map((s) => (
-                  <SessionItem key={s.id} session={s} person={s.peer ? people?.get(s.peer) : undefined} active={s.id === activeId} running={isRunning(s.id)} waiting={isWaiting(s.id)} onSelect={onSelect} onRename={onRename} onSpeaker={onSpeaker} onDelete={onDelete} />
+                  <SessionItem key={s.id} session={s} person={s.peer ? people?.get(s.peer) : undefined} standing={s.peer && standings?.has(s.peer) ? standings.get(s.peer) : undefined} active={s.id === activeId} running={isRunning(s.id)} waiting={isWaiting(s.id)} onSelect={onSelect} onRename={onRename} onSpeaker={onSpeaker} onDelete={onDelete} />
                 ))}
               </ul>
             </section>

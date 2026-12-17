@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Download, ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, File, FileText, Film, FolderOpen, Loader2, Package, Star, Tag, UserX, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
@@ -101,12 +101,15 @@ function PersonAvatar({ person, peer, online }: { person: TalkPerson | null; pee
   );
 }
 
-export function ThreadTitle({ kind, person, peer, online, sub }: { kind: "h2a" | "in"; person: TalkPerson | null; peer: string; online?: boolean; sub: string }) {
+export function ThreadTitle({ kind, person, peer, online, sub, badge }: { kind: "h2a" | "in"; person: TalkPerson | null; peer: string; online?: boolean; sub: string; badge?: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2.5">
       <PersonAvatar person={person} peer={peer} online={kind === "h2a" ? online : undefined} />
       <div className="min-w-0 leading-tight">
-        <p className="truncate text-[14px] font-semibold text-foreground">{person?.name || peer}</p>
+        <p className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[14px] font-semibold text-foreground">{person?.name || peer}</span>
+          {badge && <span className="shrink-0 text-[11.5px] font-normal text-muted-foreground">{badge}</span>}
+        </p>
         <p className="truncate text-[11.5px] text-muted-foreground">{sub}</p>
       </div>
     </div>

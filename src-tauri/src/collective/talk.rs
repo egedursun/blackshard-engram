@@ -1,5 +1,6 @@
 use collective_protocol::api::{paths as api_paths, PublicProfile};
 use collective_protocol::conversations::{paths, Begin, Begun, Blocks, Finish, Inbox, InboxLimits, Incoming, Outbox, ReplyStart, ReplyStarted, Send, Sent, PART_BYTES};
+use collective_protocol::ratings::{paths as rating_paths, CallerStandings, Callers, Rate, Rating, Standing};
 use collective_protocol::{ErrorCode, SigningKey};
 use reqwest::Method;
 
@@ -19,6 +20,8 @@ pub fn failure(fail: Fail) -> AppError {
             ErrorCode::TooLarge => "core.collective.talk.too_large",
             ErrorCode::AlreadyStarted => "core.collective.talk.already_started",
             ErrorCode::RateLimited => "core.collective.talk.rate_limited",
+            ErrorCode::SameCreditKey => "core.collective.rating.same_key",
+            ErrorCode::RatingClosed => "core.collective.rating.closed",
             _ => "",
         },
         Fail::App(_) => "",
@@ -186,4 +189,16 @@ pub async fn set_limits(me: &Me, limits: &InboxLimits) -> Result<(), Fail> {
 pub async fn set_blocks(me: &Me, ids: Vec<String>) -> Result<(), Fail> {
     let _: () = Client::new()?.signed(&me.signer(), Method::PUT, &paths::blocks(&me.id), Some(&Blocks { ids })).await?;
     Ok(())
+}
+
+pub async fn rate(me: &Me, message: &str, score: u8) -> Result<Rating, Fail> {
+    Client::new()?.signed(&me.signer(), Method::PUT, &rating_paths::rating(message), Some(&Rate { score })).await
+}
+
+pub async fn standing(me: &Me) -> Result<Standing, Fail> {
+    Client::new()?.signed::<(), _>(&me.signer(), Method::GET, &rating_paths::standing(&me.id), None).await
+}
+
+pub async fn callers(me: &Me, ids: Vec<String>) -> Result<CallerStandings, Fail> {
+    Client::new()?.signed(&me.signer(), Method::POST, &rating_paths::callers(&me.id), Some(&Callers { ids })).await
 }

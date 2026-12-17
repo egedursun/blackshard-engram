@@ -1358,6 +1358,18 @@ const MIGRATIONS: &[(i64, &str)] = &[
     ALTER TABLE collective_messages ADD COLUMN tokens INTEGER NOT NULL DEFAULT 0;
     ",
 ),
+(
+    48,
+    "
+    ALTER TABLE collective_messages ADD COLUMN asked TEXT;
+    ALTER TABLE collective_messages ADD COLUMN answered TEXT;
+    ALTER TABLE collective_messages ADD COLUMN rating INTEGER CHECK (rating BETWEEN 1 AND 5);
+    ALTER TABLE collective_messages ADD COLUMN rating_state TEXT CHECK (rating_state IN ('pending', 'sent', 'refused', 'closed'));
+    ALTER TABLE collective_messages ADD COLUMN rating_by TEXT CHECK (rating_by IN ('owner', 'agent', 'clone'));
+    ALTER TABLE collective_messages ADD COLUMN rating_until INTEGER;
+    CREATE INDEX collective_messages_rating ON collective_messages(rating_state) WHERE rating_state = 'pending';
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)

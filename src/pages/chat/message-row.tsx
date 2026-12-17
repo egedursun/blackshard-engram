@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { AlarmClock, AlertCircle, AudioLines, ChevronDown, File, FileText, Film, Ghost, Globe, Link2, Loader2, MessageSquareOff, Package, Pause, PenLine, CircleSlash, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
 
 import { locale, t } from "@/i18n";
@@ -255,7 +255,9 @@ export const AssistantMessage = memo(function AssistantMessage({
   onSpeak,
   onOpenSettings,
   onOpenArtifact,
+  footer,
 }: {
+  footer?: ReactNode;
   message: ChatMessage;
   isLast: boolean;
   canRegenerate: boolean;
@@ -419,6 +421,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                 )}
               </span>
             )}
+            {footer && <span className="ml-2 min-w-0">{footer}</span>}
           </div>
         )}
       </div>

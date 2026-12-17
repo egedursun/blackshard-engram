@@ -1167,7 +1167,8 @@
       "rank_count": "En fazla {max} sıralama terimi yazabilirsin.",
       "bad_criterion": "{n}. kriter okunamadı: {problem}",
       "bad_rank": "{n}. sıralama terimi okunamadı: {problem}",
-      "bad_ids": "1 ile {max} arasında geçerli engram ID'si ver (32 karakterlik ID'ler)."
+      "bad_ids": "1 ile {max} arasında geçerli engram ID'si ver (32 karakterlik ID'ler).",
+      "bad_prestige": "Prestij bu biçimde kullanılamaz: {problem}"
     },
     "tools": {
       "search": "Collective'de kişi arama",
@@ -1207,6 +1208,13 @@
       "chain_full": "Bu iş için ayrılan sınır doldu; devam etmesi için yaz.",
       "extra_outside": "Bu konuşmada şu an arayana ait süren bir tur yok; ek mesaj yalnızca arayanın başlattığı bir turun içinde gönderilebilir.",
       "extra_balance": "Arayanın bakiyesi bu mesajın trafiğine yetmediği için iletilmedi."
+    },
+    "rating": {
+      "score": "Puan 1 ile 5 arasında bir tam sayıdır.",
+      "not_found": "Bu mesaj artık bu profilde yok.",
+      "not_yet": "Yalnızca gelmiş bir cevap puanlanabilir.",
+      "closed": "Bu puan artık sayılmıyor: puan, cevaptan sonra 6 ay boyunca değiştirilebilir.",
+      "same_key": "Aynı kredi anahtarını kullanan profiller birbirini puanlayamaz."
     }
   },
   "tagging": {

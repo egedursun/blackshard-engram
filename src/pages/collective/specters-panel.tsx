@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Loader2, PauseCircle, Radio } from "lucide-react";
 
-import { api, type Specter, type SpecterMode, type SpecterReadiness } from "@/lib/api";
+import { api, type Specter, type SpecterMode, type SpecterReadiness, type StandingDetail } from "@/lib/api";
 import { useEngrave } from "@/lib/use-engrave";
 import { CardsConfirm, planCards, type CardsPlan } from "@/components/engrave/cards-confirm";
 import { t } from "@/i18n";
@@ -11,6 +11,7 @@ import type { PageKey } from "@/shell/app-shell";
 import { PrismArt } from "@/about/gem-art";
 import { Toggle } from "@/components/chat/toggle";
 import { Alert } from "@/components/ui/alert";
+import { StandingDialog, useStanding } from "@/components/chat/collective/rating";
 import { SetupWizard } from "./setup-wizard";
 import { NewCustomCard, SpecterCard } from "./specter-card";
 import { SpecterCardsBanner } from "./specter-cards-banner";
@@ -24,6 +25,8 @@ function ready(state: CollectiveState, r: SpecterReadiness): boolean {
   const funded = Boolean(state.status?.creditKey) && (state.credits?.balance.availableMicro ?? 0) > 0;
   return funded && r.started && r.tagging && r.connection === null && r.card;
 }
+
+const emptyDetail: StandingDetail = { prestige: null, spread: [0, 0, 0, 0, 0], history: [] };
 
 function Heading({ title, body }: { title: string; body: string }) {
   return (
@@ -50,6 +53,8 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
   const [planBusy, setPlanBusy] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
   const engrave = useEngrave({ onError: setPlanError });
+  const { standing } = useStanding();
+  const [rated, setRated] = useState<string | null>(null);
 
   if (!book) {
     return error ? (
@@ -135,7 +140,19 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
   }
 
   const card = (specter: Specter, size: "lg" | "sm") => (
-    <SpecterCard key={specter.id} specter={specter} book={book} size={size} busy={busy || turning !== null} turning={turning === specter.id} writing={writing.has(specter.id)} onToggle={(on) => void toggle(specter, on)} onOpen={() => setOpenId(specter.id)} />
+    <SpecterCard
+      key={specter.id}
+      specter={specter}
+      book={book}
+      size={size}
+      busy={busy || turning !== null}
+      turning={turning === specter.id}
+      writing={writing.has(specter.id)}
+      standing={standing === undefined ? undefined : (standing?.specters.find((s) => s.id === specter.id)?.detail ?? (standing ? emptyDetail : null))}
+      onStanding={synced ? () => setRated(specter.id) : undefined}
+      onToggle={(on) => void toggle(specter, on)}
+      onOpen={() => setOpenId(specter.id)}
+    />
   );
 
   return (
@@ -258,6 +275,13 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
           void refresh();
         }}
       />
+
+      {(() => {
+        const target = rated ? book.specters.find((s) => s.id === rated) : null;
+        if (!target) return null;
+        const detail = standing === undefined ? emptyDetail : standing === null ? null : (standing.specters.find((s) => s.id === target.id)?.detail ?? emptyDetail);
+        return <StandingDialog open onClose={() => setRated(null)} title={t.collective.standing.prestigeTitle(specterName(target))} body={t.collective.standing.prestigeBody} detail={detail} />;
+      })()}
     </div>
   );
 }

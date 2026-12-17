@@ -240,6 +240,23 @@ export const collective: Messages["collective"] = {
     done: "Your recovery email was changed",
     doneBody: (masked: string) => `Recovery codes now go to ${masked}. We also emailed your old address about the change.`,
   },
+  standing: {
+    open: "Show ratings",
+    prestigeTitle: (name: string) => `${name} · prestige`,
+    prestigeBody: "How customers rated this Specter. Each customer's vote is weighted by their own standing; callers see this number.",
+    ownTitle: "Your standing",
+    ownBody: "How the providers you talked with rated you as a customer. Only you see the details; providers see just the average when they answer you.",
+    ownRow: "Average of the ratings you got as a customer",
+    people: (n: string) => `${n} people`,
+    none: "No ratings yet",
+    noneBody: "Nobody rated in the last 6 months; callers see \"New\".",
+    spread: "Ratings by person",
+    spreadHint: "Each person's average over the last 6 months, unweighted",
+    history: "Last 12 months",
+    historyHint: "The value at the end of each month",
+    loading: "Loading ratings…",
+    unavailable: "Ratings couldn't be read right now.",
+  },
   specters: {
     pause: {
       label: "Pause Specters",

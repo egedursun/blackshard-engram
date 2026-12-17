@@ -43,6 +43,10 @@ pub struct Tracked {
     pub reason: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
+    pub rating: Option<i64>,
+    pub rating_state: Option<String>,
+    pub rating_by: Option<String>,
+    pub rating_until: Option<i64>,
 }
 
 fn list(raw: Option<String>) -> Vec<String> {
@@ -146,10 +150,14 @@ fn tracked_row(r: &rusqlite::Row) -> rusqlite::Result<Tracked> {
         reason: r.get(11)?,
         created_at: r.get(12)?,
         updated_at: r.get(13)?,
+        rating: r.get(14)?,
+        rating_state: r.get(15)?,
+        rating_by: r.get(16)?,
+        rating_until: r.get(17)?,
     })
 }
 
-const TRACKED: &str = "SELECT id, direction, peer, conversation, session_id, chat_message, specters, price_micro, held_micro, charged_micro, state, reason, created_at, updated_at FROM collective_messages";
+const TRACKED: &str = "SELECT id, direction, peer, conversation, session_id, chat_message, specters, price_micro, held_micro, charged_micro, state, reason, created_at, updated_at, rating, rating_state, rating_by, rating_until FROM collective_messages";
 
 pub struct NewTracked<'a> {
     pub id: &'a str,
@@ -270,4 +278,34 @@ pub fn tokens_this_hour(conn: &Connection, peer: Option<&str>, now: i64) -> AppR
         Some(peer) => conn.query_row("SELECT COALESCE(SUM(tokens), 0) FROM collective_tokens WHERE peer = ?1 AND hour = ?2", params![peer, hour_of(now)], |r| r.get(0))?,
         None => conn.query_row("SELECT COALESCE(SUM(tokens), 0) FROM collective_tokens WHERE hour = ?1", params![hour_of(now)], |r| r.get(0))?,
     })
+}
+
+pub fn set_asked(conn: &Connection, id: &str, text: &str) -> AppResult<()> {
+    conn.execute("UPDATE collective_messages SET asked = ?2 WHERE id = ?1", params![id, text])?;
+    Ok(())
+}
+
+pub fn add_answered(conn: &Connection, id: &str, text: &str) -> AppResult<()> {
+    conn.execute("UPDATE collective_messages SET answered = CASE WHEN answered IS NULL OR answered = '' THEN ?2 ELSE answered || char(10) || char(10) || ?2 END WHERE id = ?1", params![id, text])?;
+    Ok(())
+}
+
+pub fn exchange(conn: &Connection, id: &str) -> AppResult<(String, String)> {
+    Ok(conn.query_row("SELECT COALESCE(asked, ''), COALESCE(answered, '') FROM collective_messages WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?.unwrap_or_default())
+}
+
+pub fn set_rating(conn: &Connection, id: &str, score: i64, by: &str) -> AppResult<()> {
+    conn.execute("UPDATE collective_messages SET rating = ?2, rating_by = ?3, rating_state = 'pending' WHERE id = ?1", params![id, score, by])?;
+    Ok(())
+}
+
+pub fn rating_settled(conn: &Connection, id: &str, state: &str, until: Option<i64>) -> AppResult<()> {
+    conn.execute("UPDATE collective_messages SET rating_state = ?2, rating_until = COALESCE(?3, rating_until) WHERE id = ?1", params![id, state, until])?;
+    Ok(())
+}
+
+pub fn pending_ratings(conn: &Connection) -> AppResult<Vec<(String, i64)>> {
+    let mut stmt = conn.prepare("SELECT id, rating FROM collective_messages WHERE rating_state = 'pending' AND rating IS NOT NULL ORDER BY updated_at")?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }

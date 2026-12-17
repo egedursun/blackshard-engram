@@ -39,6 +39,37 @@ export interface TalkMessage {
   reason: string | null;
   createdAt: number;
   updatedAt: number;
+  rating: number | null;
+  ratingState: "pending" | "sent" | "refused" | "closed" | null;
+  ratingBy: "owner" | "agent" | "clone" | null;
+  ratingUntil: number | null;
+}
+
+export interface Prestige {
+  score: number;
+  raters: number;
+}
+
+export interface StandingPoint {
+  month: string;
+  score: number;
+  raters: number;
+}
+
+export interface StandingDetail {
+  prestige: Prestige | null;
+  spread: [number, number, number, number, number];
+  history: StandingPoint[];
+}
+
+export interface Standing {
+  specters: { id: string; detail: StandingDetail }[];
+  own: StandingDetail;
+}
+
+export interface CallerStanding {
+  peer: string;
+  standing: Prestige | null;
 }
 
 export interface TalkThreadView {
@@ -105,6 +136,9 @@ export const talkApi = {
   collectiveSavePerson: (peer: string, saved: boolean) => call<void>("collective_save_person", { peer, saved }),
   collectiveActivity: () => call<TalkActivity>("collective_activity"),
   collectiveSetLimits: (limits: TalkLimits) => call<TalkLimits>("collective_set_limits", { limits }),
+  collectiveRate: (messageId: string, score: number) => call<TalkMessage>("collective_rate", { messageId, score }),
+  collectiveStanding: () => call<Standing>("collective_standing"),
+  collectiveCallersStanding: (peers: string[]) => call<CallerStanding[]>("collective_callers_standing", { peers }),
   collectiveAgentConversations: (sessionId: string) => call<AgentConversation[]>("collective_agent_conversations", { sessionId }),
   onCollectiveThreads: (handler: () => void) => subscribe<null>("collective://threads", () => handler()),
 };

@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { DeliveryNote, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
 import { clock } from "@/pages/chat/helpers";
 import { shortId, specterTitle } from "./shared";
+import { RatingPicker, rateable } from "./rating";
 
 const PRESETS = new Set(["legacy", "bond", "expert", "probe"]);
 
@@ -23,7 +24,7 @@ function entriesOf(messages: ChatMessage[], conversation: string, tracked: TalkM
   for (const m of messages) {
     const origin = m.content.origin;
     if (m.role === "user" && origin?.kind === "collective_reply" && origin.conversation === conversation) {
-      out.push({ key: m.id, side: "reply", text: typeof m.content.text === "string" ? m.content.text : "", at: m.createdAt, tracked: null, files: m.content.attachments ?? [], fileNames: [] });
+      out.push({ key: m.id, side: "reply", text: typeof m.content.text === "string" ? m.content.text : "", at: m.createdAt, tracked: tracked.find((x) => x.id === origin.message) ?? null, files: m.content.attachments ?? [], fileNames: [] });
       continue;
     }
     if (m.role === "user" && origin?.kind === "collective_dropped" && origin.conversation === conversation) {
@@ -115,7 +116,10 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
             </span>
           )}
         </button>
-        <div className="border-t border-border/50 px-3 py-1.5">{tracked ? <DeliveryNote message={tracked} onCancel={(id) => void api.collectiveCancel(id)} /> : block.status === "running" ? <p className="text-right text-[11px] text-muted-foreground">{t.chat.talk.status.sending}</p> : null}</div>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/50 px-3 py-1.5">
+          {rateable(tracked) ? <RatingPicker message={tracked} side="caller" /> : <span />}
+          {tracked ? <DeliveryNote message={tracked} onCancel={(id) => void api.collectiveCancel(id)} /> : block.status === "running" ? <p className="text-right text-[11px] text-muted-foreground">{t.chat.talk.status.sending}</p> : null}
+        </div>
       </section>
       {result.conversation && <ContactDialog open={open} onClose={() => setOpen(false)} sessionId={sessionId} conversation={result.conversation} name={name} specters={specterText} spent={spent} tracked={conversation?.messages ?? []} avatar={avatar("size-8")} />}
     </>
@@ -141,6 +145,11 @@ function ContactDialog({ open, onClose, sessionId, conversation, name, specters,
     };
   }, [open, sessionId]);
   const entries = useMemo(() => (messages ? entriesOf(messages, conversation, tracked) : []), [messages, conversation, tracked]);
+  const lastReply = useMemo(() => {
+    const last = new Map<string, string>();
+    for (const e of entries) if (e.side === "reply" && e.tracked) last.set(e.tracked.id, e.key);
+    return new Set(last.values());
+  }, [entries]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[720px]">
@@ -177,6 +186,7 @@ function ContactDialog({ open, onClose, sessionId, conversation, name, specters,
                     </p>
                     {e.files.length > 0 && <ReceivedFiles items={e.files} />}
                     {e.text && e.text !== "…" && <div className="rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{e.text}</div>}
+                    {lastReply.has(e.key) && rateable(e.tracked) && <RatingPicker message={e.tracked} side="caller" className="pl-1" />}
                   </div>
                 ) : (
                   <p key={e.key} className="text-center text-[11.5px] text-warning">

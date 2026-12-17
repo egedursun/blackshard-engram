@@ -163,6 +163,7 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) -> bool {
     if !with_desk(&data.profile_id, |d| std::mem::replace(&mut d.recovered, true)) {
         recover(&me, data).await;
     }
+    super::ratings::flush(&state, data).await;
     let waiting = talk::inbox(&me).await.unwrap_or_default();
     let limits = limits(data);
     let now = crate::commands::now_ms();
@@ -254,6 +255,7 @@ async fn run_owner(app: &AppHandle, data: &Arc<UserData>, turn: &threads::OwnerT
     let text = turn.payload.get("text").and_then(Value::as_str).unwrap_or("…").to_string();
     let files: Vec<String> = turn.payload.get("files").and_then(Value::as_array).map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
     let origin = turn.payload.get("origin").cloned();
+    threads::set_asked(&*data.conn()?, &turn.id, &text)?;
     let sent = crate::commands::chat::send_as(app, &state, Arc::clone(data), turn.session_id.clone(), text, files, None, origin).await?;
     threads::set_chat_message(&*data.conn()?, &turn.id, &sent.assistant.id, crate::commands::now_ms())
 }
@@ -370,6 +372,7 @@ async fn begin(app: &AppHandle, data: &Arc<UserData>, incoming: &Incoming) -> Ap
         threads::track(&conn, NewTracked { id: &incoming.id, direction: "in", peer: &incoming.from, conversation: &incoming.conversation, session_id: &thread.session_id, chat_message: None, specters: &incoming.specters, price_micro: incoming.price_micro, state: "processing" }, now)?;
         threads::set_chain(&conn, &incoming.id, &incoming.id)?;
         threads::set_state(&conn, &incoming.id, "processing", None, now)?;
+        threads::set_asked(&conn, &incoming.id, &letter.head.text)?;
     }
     emit(app);
     let files = super::cards::stage(data, &thread.session_id, &letter);
@@ -378,7 +381,8 @@ async fn begin(app: &AppHandle, data: &Arc<UserData>, incoming: &Incoming) -> Ap
     if text.trim().is_empty() && files.is_empty() {
         text = "…".into();
     }
-    let origin = json!({ "kind": "collective", "from": incoming.from, "name": incoming.name, "message": incoming.id, "specters": incoming.specters, "price_micro": incoming.price_micro });
+    let standing = super::ratings::caller(&state, data, &incoming.from).await.flatten();
+    let origin = json!({ "kind": "collective", "from": incoming.from, "name": incoming.name, "message": incoming.id, "specters": incoming.specters, "price_micro": incoming.price_micro, "standing": standing });
     let sent = crate::commands::chat::send_as(app, &state, Arc::clone(data), thread.session_id.clone(), text, files, None, Some(origin)).await?;
     threads::set_chat_message(&*data.conn()?, &incoming.id, &sent.assistant.id, crate::commands::now_ms())?;
     Ok(())
@@ -477,6 +481,9 @@ async fn deliver(app: &AppHandle, data: &Arc<UserData>, tracked: &threads::Track
     if let Ok(conn) = data.conn() {
         let state = if finished.as_ref().is_err_and(|e| talk::code_of(e) != Some(ErrorCode::NotPermitted)) { "processing" } else { "answered" };
         let _ = threads::set_state(&conn, &tracked.id, state, (!sent).then_some("silent"), now);
+        if sent && finished.is_ok() && threads::add_answered(&conn, &tracked.id, &letter.head.text).is_ok() {
+            super::ratings::spawn_judged(app, data, &tracked.id, collective_protocol::ratings::Side::Provider, super::ratings::BY_CLONE);
+        }
     }
 }
 

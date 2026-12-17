@@ -88,6 +88,7 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) {
             let _ = talk::ack(&me, event.id).await;
         }
     }
+    super::ratings::flush(&state, data).await;
     emit(app);
 }
 
@@ -120,6 +121,7 @@ async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me
         Happened::Closed => {}
         Happened::Reply { reply, parts, from_key, .. } => {
             let letter = talk::read_reply(me, &tracked.id, reply, *parts, from_key).await.map_err(talk::failure)?;
+            threads::add_answered(&*data.conn()?, &tracked.id, &letter.head.text)?;
             if let Some(thread) = thread.filter(|t| t.session_id == tracked.session_id) {
                 arrive(app, state, data, &thread, &tracked, &letter).await?;
             }
@@ -128,6 +130,9 @@ async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me
             let conn = data.conn()?;
             threads::set_money(&conn, &tracked.id, None, Some(*charged_micro), now)?;
             threads::set_state(&conn, &tracked.id, "answered", (*charged_micro == 0).then_some("silent"), now)?;
+            if thread.as_ref().is_some_and(|t| t.kind == "a2a") && *charged_micro > 0 {
+                super::ratings::spawn_judged(app, data, &tracked.id, collective_protocol::ratings::Side::Caller, super::ratings::BY_AGENT);
+            }
         }
         Happened::Dropped { reason, price_micro, .. } => {
             let state_name = if *reason == DropReason::Cancelled { "cancelled" } else { "dropped" };
@@ -224,6 +229,7 @@ pub async fn send(state: &AppState, data: &UserData, message: Message<'_>) -> Ap
             threads::add_thread(&conn, &Thread { direction: "out".into(), peer: message.peer.into(), conversation: message.conversation.into(), kind: message.kind.into(), session_id: message.session.into(), specters: message.specters.to_vec(), created_at: now })?;
         }
         threads::track(&conn, NewTracked { id: &id, direction: "out", peer: message.peer, conversation: message.conversation, session_id: message.session, chat_message: message.chat_message, specters: message.specters, price_micro: message.price_micro, state: "sending" }, now)?;
+        threads::set_asked(&conn, &id, &message.letter.head.text)?;
     }
     let out = Outgoing { id: &id, to: message.peer, to_key: &profile.public_key, conversation: message.conversation, specters: message.specters, price_micro: message.price_micro, letter: message.letter };
     match talk::send(&me, out).await {

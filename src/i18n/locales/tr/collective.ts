@@ -239,6 +239,23 @@ export const collective = {
     done: "Kurtarma e-postan değiştirildi",
     doneBody: (masked: string) => `Kurtarma kodları artık ${masked} adresine gider. Eski adresine de değişikliği bildiren bir e-posta gönderdik.`,
   },
+  standing: {
+    open: "Puanları göster",
+    prestigeTitle: (name: string) => `${name} · prestij`,
+    prestigeBody: "Müşterilerin bu Specter'a verdiği puanlar. Her müşterinin oyu kendi kanaatiyle ağırlıklanır; arayanlar bu sayıyı görür.",
+    ownTitle: "Kanaatin",
+    ownBody: "Konuştuğun sağlayıcıların seni müşteri olarak puanlaması. Ayrıntıyı yalnızca sen görürsün; sağlayıcılar sana cevap verirken yalnızca ortalamayı görür.",
+    ownRow: "Müşteri olarak aldığın puanların ortalaması",
+    people: (n: string) => `${n} kişi`,
+    none: "Henüz puan yok",
+    noneBody: "Son 6 ayda kimse puan vermedi; arayanlar \"Yeni\" görür.",
+    spread: "Kişi başına puanlar",
+    spreadHint: "Her kişinin son 6 aydaki ortalaması, ağırlıksız",
+    history: "Son 12 ay",
+    historyHint: "Her ayın sonundaki değer",
+    loading: "Puanlar yükleniyor…",
+    unavailable: "Puanlar şu an okunamadı.",
+  },
   specters: {
     pause: {
       label: "Specter'ları duraklat",

@@ -288,3 +288,38 @@ pub async fn collective_file_peaks(state: State<'_, AppState>, id: String, bins:
     })
     .await
 }
+
+#[tauri::command]
+pub async fn collective_rate(app: AppHandle, state: State<'_, AppState>, message_id: String, score: i64) -> AppResult<Tracked> {
+    let data = state.active_data()?;
+    let rated = crate::collective::ratings::give(&state, &data, &message_id, score, crate::collective::ratings::BY_OWNER).await?;
+    changed(&app);
+    Ok(rated)
+}
+
+#[tauri::command]
+pub async fn collective_standing(state: State<'_, AppState>) -> AppResult<collective_protocol::ratings::Standing> {
+    let data = state.active_data()?;
+    crate::collective::ratings::standing(&state, &data).await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CallerStanding {
+    pub peer: String,
+    pub standing: Option<collective_protocol::discovery::Prestige>,
+}
+
+#[tauri::command]
+pub async fn collective_callers_standing(state: State<'_, AppState>, peers: Vec<String>) -> AppResult<Vec<CallerStanding>> {
+    let data = state.active_data()?;
+    let mut ids = Vec::with_capacity(peers.len());
+    for peer in peers {
+        let peer = valid_peer(&peer)?;
+        if !ids.contains(&peer) {
+            ids.push(peer);
+        }
+    }
+    let found = crate::collective::ratings::callers(&state, &data, ids).await?;
+    Ok(found.into_iter().map(|(peer, standing)| CallerStanding { peer, standing }).collect())
+}

@@ -271,11 +271,14 @@ pub fn check(request: &collective_protocol::discovery::SearchRequest) -> Result<
     if request.rank.len() > MAX_RANK_TERMS {
         return Err(crate::t!("core.collective.search.rank_count", max = MAX_RANK_TERMS));
     }
+    let mut criteria = Vec::with_capacity(request.criteria.len());
     for (n, text) in request.criteria.iter().enumerate() {
-        collective_protocol::expr::parse(text).map_err(|e| crate::t!("core.collective.search.bad_criterion", n = n + 1, problem = e))?;
+        criteria.push(collective_protocol::expr::parse(text).map_err(|e| crate::t!("core.collective.search.bad_criterion", n = n + 1, problem = e))?);
     }
+    collective_protocol::expr::split_all(&criteria).map_err(|e| crate::t!("core.collective.search.bad_prestige", problem = e))?;
     for (n, term) in request.rank.iter().enumerate() {
-        collective_protocol::expr::parse(&term.text).map_err(|e| crate::t!("core.collective.search.bad_rank", n = n + 1, problem = e))?;
+        let parsed = collective_protocol::expr::parse(&term.text).map_err(|e| crate::t!("core.collective.search.bad_rank", n = n + 1, problem = e))?;
+        collective_protocol::expr::ranks_by_prestige(&parsed).map_err(|e| crate::t!("core.collective.search.bad_rank", n = n + 1, problem = e))?;
     }
     Ok(())
 }

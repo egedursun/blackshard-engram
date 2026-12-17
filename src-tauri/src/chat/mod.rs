@@ -279,7 +279,13 @@ pub fn chat_dir(data: &UserData) -> PathBuf {
 pub fn origin_note(origin: &Value) -> String {
     let name = origin.get("name").and_then(Value::as_str).unwrap_or("");
     match origin.get("kind").and_then(Value::as_str) {
-        Some("collective") => return crate::t!("ai.chat.collective_from", name = name),
+        Some("collective") => {
+            let standing = match origin.get("standing").and_then(|s| serde_json::from_value::<collective_protocol::discovery::Prestige>(s.clone()).ok()) {
+                Some(p) => crate::t!("ai.chat.collective_standing", score = crate::collective::format_score(p.score), raters = p.raters, months = collective_protocol::ratings::WINDOW_MONTHS),
+                None => crate::t!("ai.chat.collective_standing_new"),
+            };
+            return format!("{} {standing}", crate::t!("ai.chat.collective_from", name = name));
+        }
         Some("collective_reply") => return crate::t!("ai.chat.collective_reply", name = name, conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or("")),
         Some("collective_dropped") => return crate::t!("ai.chat.collective_dropped_note", name = name, conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or("")),
         _ => {}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { api, toBackendError, type ChatSession, type InspectedSpecter, type TalkMessage, type TalkThreadView } from "@/lib/api";
+import { api, toBackendError, type ChatSession, type InspectedSpecter, type Prestige, type TalkMessage, type TalkThreadView } from "@/lib/api";
 
 export type ThreadState = {
   view: TalkThreadView | null;
@@ -10,6 +10,7 @@ export type ThreadState = {
   online: boolean;
   error: string | null;
   byChat: Map<string, TalkMessage>;
+  standing: Prestige | null | undefined;
   choose: (ids: string[]) => void;
   reload: () => void;
 };
@@ -21,6 +22,7 @@ export function useThread(session: ChatSession | null): ThreadState | null {
   const [view, setView] = useState<TalkThreadView | null>(null);
   const [specters, setSpecters] = useState<InspectedSpecter[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [standing, setStanding] = useState<Prestige | null | undefined>(undefined);
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((n) => n + 1), []);
 
@@ -59,6 +61,19 @@ export function useThread(session: ChatSession | null): ThreadState | null {
   }, [sessionId, kind, peer, tick]);
 
   useEffect(() => {
+    setStanding(undefined);
+    if (!sessionId || kind !== "in" || !peer) return;
+    let live = true;
+    api.collectiveCallersStanding([peer]).then(
+      (list) => live && setStanding(list.find((c) => c.peer === peer)?.standing ?? null),
+      () => live && setStanding(undefined),
+    );
+    return () => {
+      live = false;
+    };
+  }, [sessionId, kind, peer]);
+
+  useEffect(() => {
     if (!sessionId) return;
     const off = api.onCollectiveThreads(reload);
     return () => void off.then((f) => f());
@@ -83,5 +98,5 @@ export function useThread(session: ChatSession | null): ThreadState | null {
   const online = (specters ?? []).some((s) => s.online);
 
   if (!sessionId) return null;
-  return { view, specters, chosen, price, online, error, byChat, choose, reload };
+  return { view, specters, chosen, price, online, error, byChat, standing, choose, reload };
 }

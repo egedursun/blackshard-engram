@@ -1,6 +1,7 @@
 import { Loader2, Plus, Settings2, UserX } from "lucide-react";
 
-import type { Specter, SpecterBook } from "@/lib/api";
+import type { Specter, SpecterBook, StandingDetail } from "@/lib/api";
+import { StandingSummary } from "@/components/chat/collective/rating";
 import { t } from "@/i18n";
 import { describeSpecter } from "@/components/chat/collective/shared";
 import { formatCredits } from "@/lib/format";
@@ -26,7 +27,7 @@ function Fact({ label, value, warn = false }: { label: string; value: string; wa
   );
 }
 
-export function SpecterCard({ specter, book, busy, turning, writing = false, size = "lg", onToggle, onOpen }: { specter: Specter; book: SpecterBook; busy: boolean; turning: boolean; writing?: boolean; size?: "lg" | "sm"; onToggle: (on: boolean) => void; onOpen: () => void }) {
+export function SpecterCard({ specter, book, busy, turning, writing = false, size = "lg", standing, onStanding, onToggle, onOpen }: { specter: Specter; book: SpecterBook; busy: boolean; turning: boolean; writing?: boolean; size?: "lg" | "sm"; standing?: StandingDetail | null; onStanding?: () => void; onToggle: (on: boolean) => void; onOpen: () => void }) {
   const L = t.collective.specters;
   const name = specterName(specter);
   const state = specterState(specter, book, writing);
@@ -78,6 +79,7 @@ export function SpecterCard({ specter, book, busy, turning, writing = false, siz
           <button type="button" onClick={onOpen} className="flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 -ml-1.5 text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
             <Settings2 className="size-3.5" /> {L.settings}
           </button>
+          {onStanding && <StandingSummary detail={standing} onOpen={onStanding} className="ml-auto" />}
           {turning ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.common.loading} /> : <Toggle hideLabel checked={specter.on} disabled={busy} onChange={onToggle} label={specter.on ? L.turnOff(name) : L.turnOn(name)} />}
         </div>
       </div>

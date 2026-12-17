@@ -7,6 +7,7 @@ pub mod letters;
 pub mod online;
 pub mod open;
 pub mod presence;
+pub mod ratings;
 pub mod recovery;
 pub mod setup;
 pub mod sync;
@@ -344,5 +345,10 @@ pub fn format_credits(micro: i64) -> String {
     let whole = micro as f64 / collective_protocol::api::MICRO_PER_CREDIT as f64;
     let text = format!("{whole:.2}");
     let text = text.trim_end_matches('0').trim_end_matches('.').to_string();
+    if crate::i18n::current() == crate::i18n::Lang::Tr { text.replace('.', ",") } else { text }
+}
+
+pub fn format_score(score: f64) -> String {
+    let text = format!("{score:.1}");
     if crate::i18n::current() == crate::i18n::Lang::Tr { text.replace('.', ",") } else { text }
 }

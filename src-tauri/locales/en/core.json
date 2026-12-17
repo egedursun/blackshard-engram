@@ -1167,7 +1167,8 @@
       "rank_count": "Write at most {max} ranking terms.",
       "bad_criterion": "Criterion {n} can't be read: {problem}",
       "bad_rank": "Ranking term {n} can't be read: {problem}",
-      "bad_ids": "Give between 1 and {max} valid engram IDs (32-character IDs)."
+      "bad_ids": "Give between 1 and {max} valid engram IDs (32-character IDs).",
+      "bad_prestige": "Prestige can't be used this way: {problem}"
     },
     "tools": {
       "search": "Search people on Collective",
@@ -1207,6 +1208,13 @@
       "chain_full": "The limit set for this job has been reached; write to have it go on.",
       "extra_outside": "There's no turn of the caller's running in this conversation now; an extra message can only be sent inside a turn the caller started.",
       "extra_balance": "It wasn't delivered because the caller's balance didn't cover its traffic."
+    },
+    "rating": {
+      "score": "A rating is a whole number from 1 to 5.",
+      "not_found": "This message isn't in this profile anymore.",
+      "not_yet": "Only a reply that arrived can be rated.",
+      "closed": "This rating no longer counts: a rating can be changed for 6 months after the reply.",
+      "same_key": "Profiles that use the same credit key can't rate each other."
     }
   },
   "tagging": {

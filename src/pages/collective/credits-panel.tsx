@@ -14,6 +14,7 @@ import { CreditChip } from "./credit-chip";
 import { BuyCreditsDialog } from "./buy-credits-dialog";
 import { RecoveryEmailRow } from "./email-change";
 import { KeyRecoveryDialog } from "./key-recovery";
+import { StandingDialog, StandingSummary, useStanding } from "@/components/chat/collective/rating";
 import { dailyMicro, daysLeft, reservationMicro, type CollectiveState } from "./use-collective";
 
 const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string }> = {
@@ -207,6 +208,22 @@ function WaitingKey({ state, creditKey, created, onMoved }: { state: CollectiveS
   );
 }
 
+function OwnStanding() {
+  const S = t.collective.standing;
+  const { standing } = useStanding();
+  const [open, setOpen] = useState(false);
+  const detail = standing === undefined ? undefined : standing === null ? null : standing.own;
+  return (
+    <Section title={S.ownTitle} description={S.ownBody}>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-background/30 px-4 py-3 ring-1 ring-inset ring-border/60">
+        <p className="text-[13px] text-foreground">{S.ownRow}</p>
+        <StandingSummary detail={detail} onOpen={() => setOpen(true)} />
+      </div>
+      <StandingDialog open={open} onClose={() => setOpen(false)} title={S.ownTitle} body={S.ownBody} detail={detail ?? null} />
+    </Section>
+  );
+}
+
 export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; state: CollectiveState; onBuy: () => void }) {
   const C = t.collective.credit;
   const { status, credits, prices, refresh } = state;
@@ -308,6 +325,8 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
       <Section title={C.ledger}>
         <Ledger state={state} profileId={profileId} />
       </Section>
+
+      {status?.started && <OwnStanding />}
 
     </div>
   );

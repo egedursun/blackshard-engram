@@ -604,7 +604,7 @@ chatSessions.push({ id: outSession, title: "Deniz Kaya", createdAt: chatNow - 3 
 chatSessions.push({ id: inSession, title: "Ayşe Demir", createdAt: chatNow - 5 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 2, preview: "Elbette, ilk adım veri bağımlılıklarını görmek.", speaker: "04".repeat(16), speakerSource: "user", proactive: false, connection: false, unread: false, thread: "in", peer: "04".repeat(16) });
 chatMessages[outSession] = [
   { id: "ou".repeat(16), sessionId: outSession, seq: 1, role: "user", content: { text: "Merhaba Deniz, LLVM'de döngü vektörleştirme üzerine çalışıyorum. Nereden başlamamı önerirsin?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 3 * 3_600_000, updatedAt: chatNow - 3 * 3_600_000 },
-  { id: "oa".repeat(16), sessionId: outSession, seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Önce LoopVectorize geçişinin maliyet modelini oku; sonra küçük bir döngüyle -Rpass=loop-vectorize çıktısına bak. Neden vektörleşmediğini çoğu zaman orada görürsün." }], attachments: [{ id: "f0".repeat(16), kind: "video", name: "Deniz Kaya.mp4", chars: null, truncated: false, path: "http://localhost:1420/preview/none.mp4" }, { id: "f1".repeat(16), kind: "audio", name: "Deniz Kaya.wav", chars: null, truncated: false, path: "http://localhost:1420/preview/none.wav" }, { id: "f2".repeat(16), kind: "image", name: "Vektörleşme şeması.png", chars: null, truncated: false, path: "http://localhost:1420/about/engram.svg" }, { id: "f3".repeat(16), kind: "document", name: "Döngü notları.md", chars: 1800, truncated: false, path: "" }] }, status: "done", error: null, model: null, usage: { inputTokens: 21400, outputTokens: 380, turns: 3, durationMs: 6400 }, audioFile: null, specter: "expert", createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
+  { id: "oa".repeat(16), sessionId: outSession, seq: 2, role: "assistant", content: { origin: { kind: "collective_reply" as const, peer: "00".repeat(16), name: "Deniz Kaya", conversation: "c1".repeat(16), message: "t1".repeat(16) }, blocks: [{ type: "text", text: "Önce LoopVectorize geçişinin maliyet modelini oku; sonra küçük bir döngüyle -Rpass=loop-vectorize çıktısına bak. Neden vektörleşmediğini çoğu zaman orada görürsün." }], attachments: [{ id: "f0".repeat(16), kind: "video", name: "Deniz Kaya.mp4", chars: null, truncated: false, path: "http://localhost:1420/preview/none.mp4" }, { id: "f1".repeat(16), kind: "audio", name: "Deniz Kaya.wav", chars: null, truncated: false, path: "http://localhost:1420/preview/none.wav" }, { id: "f2".repeat(16), kind: "image", name: "Vektörleşme şeması.png", chars: null, truncated: false, path: "http://localhost:1420/about/engram.svg" }, { id: "f3".repeat(16), kind: "document", name: "Döngü notları.md", chars: 1800, truncated: false, path: "" }] }, status: "done", error: null, model: null, usage: { inputTokens: 21400, outputTokens: 380, turns: 3, durationMs: 6400 }, audioFile: null, specter: "expert", createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
   { id: "ov".repeat(16), sessionId: outSession, seq: 3, role: "user", content: { text: "Teşekkürler! Bağımlılık analizi için de bir kaynak önerir misin?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 20 * 60_000, updatedAt: chatNow - 20 * 60_000 },
   ...(jobsShown ? [{ id: "on".repeat(16), sessionId: outSession, seq: 4, role: "assistant" as const, content: { blocks: [{ type: "text" as const, text: "Kurduğun bir iş tetiklendi ama bakiyen yetmediği için çalışmadı; ücret alınmadı." }], origin: { kind: "collective_notice" as const, peer: "00".repeat(16), message: "t9".repeat(16) } }, status: "done" as const, error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 5 * 60_000, updatedAt: chatNow - 5 * 60_000 }] : []),
 ];
@@ -643,9 +643,10 @@ const previewTalk = {
   ],
   outSpecters: ["expert"],
   messages: [
-    { id: "t1".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c1".repeat(16), sessionId: outSession, chatMessage: "ou".repeat(16), specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: 2_000_002, state: "answered", reason: null, createdAt: chatNow - 3 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
-    { id: "t2".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c1".repeat(16), sessionId: outSession, chatMessage: "ov".repeat(16), specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: null, state: jobsShown ? "dropped" : "queued", reason: jobsShown ? "balance" : null, createdAt: chatNow - 20 * 60_000, updatedAt: chatNow - 20 * 60_000 },
-    { id: "t3".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c2".repeat(16), sessionId: contactSession, chatMessage: null, specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: null, state: "processing", reason: null, createdAt: chatNow - 36 * 60_000, updatedAt: chatNow - 36 * 60_000 },
+    { id: "t1".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c1".repeat(16), sessionId: outSession, chatMessage: "ou".repeat(16), specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: 2_000_002, state: "answered", reason: null, createdAt: chatNow - 3 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000, rating: 4, ratingState: "sent" as const, ratingBy: "owner" as const, ratingUntil: chatNow + 180 * 86_400_000 },
+    { id: "t2".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c1".repeat(16), sessionId: outSession, chatMessage: "ov".repeat(16), specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: null, state: jobsShown ? "dropped" : "queued", reason: jobsShown ? "balance" : null, createdAt: chatNow - 20 * 60_000, updatedAt: chatNow - 20 * 60_000, rating: null, ratingState: null, ratingBy: null, ratingUntil: null },
+    { id: "t3".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c2".repeat(16), sessionId: contactSession, chatMessage: null, specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: null, state: "processing", reason: null, createdAt: chatNow - 36 * 60_000, updatedAt: chatNow - 36 * 60_000, rating: null, ratingState: null, ratingBy: null, ratingUntil: null },
+    { id: "m1".repeat(16), direction: "in", peer: "04".repeat(16), conversation: "c1".repeat(16), sessionId: inSession, chatMessage: "ia".repeat(16), specters: ["bond"], priceMicro: 0, heldMicro: 0, chargedMicro: 0, state: "answered", reason: null, createdAt: chatNow - 5 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000, rating: 4, ratingState: "sent", ratingBy: "clone", ratingUntil: chatNow + 180 * 86_400_000 },
   ],
   limits: { engramTokens: 1_000_000, totalTokens: 3_000_000, perEngram: 10, total: 100, ttlHours: 24 },
   paid: false,
@@ -1516,8 +1517,17 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return previewTalk.limits;
     case "collective_agent_conversations":
       if (args?.sessionId === inSession)
-        return [{ thread: { direction: "out", peer: "05".repeat(16), conversation: "c5".repeat(16), kind: "a2a", sessionId: inSession, specters: ["expert"], createdAt: chatNow }, person: { peer: "05".repeat(16), name: "Emre Şahin", photo: null, saved: false, blocked: false, updatedAt: chatNow }, messages: [{ id: "t4".repeat(16), direction: "out", peer: "05".repeat(16), conversation: "c5".repeat(16), sessionId: inSession, chatMessage: null, specters: ["expert"], priceMicro: 500_000, heldMicro: 1_500_001, chargedMicro: 500_004, state: "answered", reason: null, createdAt: chatNow - 108 * 60_000, updatedAt: chatNow - 100 * 60_000 }] }];
+        return [{ thread: { direction: "out", peer: "05".repeat(16), conversation: "c5".repeat(16), kind: "a2a", sessionId: inSession, specters: ["expert"], createdAt: chatNow }, person: { peer: "05".repeat(16), name: "Emre Şahin", photo: null, saved: false, blocked: false, updatedAt: chatNow }, messages: [{ id: "t4".repeat(16), direction: "out", peer: "05".repeat(16), conversation: "c5".repeat(16), sessionId: inSession, chatMessage: null, specters: ["expert"], priceMicro: 500_000, heldMicro: 1_500_001, chargedMicro: 500_004, state: "answered", reason: null, createdAt: chatNow - 108 * 60_000, updatedAt: chatNow - 100 * 60_000, rating: 5, ratingState: "sent", ratingBy: "agent", ratingUntil: chatNow + 180 * 86_400_000 }] }];
       return args?.sessionId === contactSession ? [{ thread: { direction: "out", peer: "00".repeat(16), conversation: "c2".repeat(16), kind: "a2a", sessionId: contactSession, specters: ["expert"], createdAt: chatNow }, person: previewTalk.people[0], messages: [previewTalk.messages[2]] }] : [];
+    case "collective_rate": {
+      const found = previewTalk.messages.find((m) => m.id === args?.messageId);
+      if (found) Object.assign(found, { rating: args?.score, ratingState: "sent", ratingBy: "owner", ratingUntil: chatNow + 180 * 86_400_000 });
+      return found ?? null;
+    }
+    case "collective_standing":
+      return previewStanding();
+    case "collective_callers_standing":
+      return ((args?.peers as string[] | undefined) ?? []).map((peer, i) => ({ peer, standing: peer === "04".repeat(16) ? { score: 4.2, raters: 12 } : i % 3 === 2 ? null : { score: 3.6 + (i % 5) * 0.3, raters: 3 + i * 7 } }));
     case "collective_paid_rule":
       return previewTalk.paid;
     case "collective_set_paid_rule":
@@ -2340,4 +2350,27 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     default:
       return undefined;
   }
+}
+
+function previewStanding() {
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(chatNow);
+    d.setUTCDate(15);
+    d.setUTCMonth(d.getUTCMonth() - (11 - i));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  });
+  const detail = (base: number, raters: number, spread: [number, number, number, number, number], from: number) => ({
+    prestige: { score: base, raters },
+    spread,
+    history: months.slice(from).map((month, i, all) => ({ month, score: Math.round((base - 0.6 + (0.6 * (i + 1)) / all.length + (i % 3 === 1 ? 0.15 : 0)) * 10) / 10, raters: Math.round((raters * (i + 1)) / all.length) })),
+  });
+  return {
+    specters: [
+      { id: "legacy", detail: { prestige: null, spread: [0, 0, 0, 0, 0], history: [] } },
+      { id: "bond", detail: detail(4.6, 214, [3, 5, 14, 61, 131], 2) },
+      { id: "expert", detail: detail(4.3, 1214, [41, 58, 132, 402, 581], 0) },
+      { id: "probe", detail: detail(3.8, 9, [0, 1, 2, 4, 2], 7) },
+    ],
+    own: detail(4.4, 27, [0, 1, 3, 8, 15], 4),
+  };
 }

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, Settings2, UserPlus, Volume2, VolumeOff, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
-import { api, toBackendError, type ChatMessage, type ChatSession, type ChatTab, type TalkPerson, type FaceStatus, type Photo, type RewindMode, type RewindPreview, type ShellJob, type VoiceClone } from "@/lib/api";
+import { api, toBackendError, type ChatMessage, type ChatSession, type ChatTab, type TalkPerson, type FaceStatus, type Photo, type RewindMode, type RewindPreview, type ShellJob, type VoiceClone, type Prestige } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { PROVIDER_LABEL, sessionTitle, shortModelName, useChatConnections } from "@/lib/use-connections";
 import { useTools } from "@/lib/use-tools";
@@ -52,6 +52,7 @@ import { useStickToBottom } from "./chat/use-stick-to-bottom";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { useThread } from "./chat/talk/use-thread";
 import { OPEN_THREAD_EVENT } from "@/components/chat/collective/shared";
+import { RatingPicker, StandingBadge, rateable } from "@/components/chat/collective/rating";
 import { BlockButton, ChatTabs, DeliveryNote, NewThread, ReadOnlyNote, ClipSwitches, SpecterPicker, ThreadEmpty, ThreadTitle, priceText } from "./chat/talk/talk-parts";
 import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
 import { takeSettingsRequest } from "@/lib/settings-request";
@@ -244,6 +245,45 @@ export function ChatPage({
     for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "assistant") return messages[i].id;
     return null;
   }, [messages]);
+  const [standings, setStandings] = useState<Map<string, Prestige | null>>(new Map());
+  const callers = useMemo(() => (tab === "in" ? [...new Set(chat.sessions.filter((s) => s.thread === "in" && s.peer).map((s) => s.peer as string))] : []), [tab, chat.sessions]);
+  useEffect(() => {
+    const missing = callers.filter((p) => !standings.has(p));
+    if (missing.length === 0) return;
+    let live = true;
+    api.collectiveCallersStanding(missing).then(
+      (list) =>
+        live &&
+        setStandings((prev) => {
+          const next = new Map(prev);
+          for (const peer of missing) next.set(peer, list.find((c) => c.peer === peer)?.standing ?? null);
+          return next;
+        }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [callers, standings]);
+  const ratings = useMemo(() => {
+    const out = new Map<string, ReactNode>();
+    const view = thread?.view;
+    if (!view) return out;
+    if (threadKind === "h2a") {
+      const last = new Map<string, string>();
+      for (const m of messages) {
+        const origin = m.content.origin;
+        if (m.role === "assistant" && origin?.kind === "collective_reply") last.set(origin.message, m.id);
+      }
+      for (const [tracked, chatId] of last) {
+        const found = view.messages.find((x) => x.id === tracked);
+        if (rateable(found)) out.set(chatId, <RatingPicker message={found} side="caller" />);
+      }
+    } else if (threadKind === "in") {
+      for (const m of view.messages) if (m.direction === "in" && m.chatMessage && rateable(m)) out.set(m.chatMessage, <RatingPicker message={m} side="provider" />);
+    }
+    return out;
+  }, [thread?.view, threadKind, messages]);
   const isRunning = useCallback((id: string) => streaming.has(id) || (id === activeId && running), [streaming, activeId, running]);
 
   const disabledReason = !connections.ready || !settings
@@ -331,7 +371,7 @@ export function ChatPage({
           }}
         />
       )}
-      <SessionList people={talkPeople} emptyText={tab === "out" ? t.chat.talk.emptyOut : tab === "in" ? t.chat.talk.emptyIn : undefined} sessions={chat.sessions} hasMore={chat.hasMoreSessions} onMore={() => void chat.moreSessions()} query={query} activeId={activeId} isRunning={isRunning} isWaiting={isWaiting} onSelect={chat.setActiveId} onRename={chat.rename} onSpeaker={(id, speaker) => void chat.setSpeaker(id, speaker)} onDelete={setDeleting} />
+      <SessionList people={talkPeople} standings={tab === "in" ? standings : undefined} emptyText={tab === "out" ? t.chat.talk.emptyOut : tab === "in" ? t.chat.talk.emptyIn : undefined} sessions={chat.sessions} hasMore={chat.hasMoreSessions} onMore={() => void chat.moreSessions()} query={query} activeId={activeId} isRunning={isRunning} isWaiting={isWaiting} onSelect={chat.setActiveId} onRename={chat.rename} onSpeaker={(id, speaker) => void chat.setSpeaker(id, speaker)} onDelete={setDeleting} />
     </>
   );
 
@@ -348,6 +388,7 @@ export function ChatPage({
                     person={threadPerson}
                     peer={activeSession.peer}
                     online={thread?.online}
+                    badge={threadKind === "in" && thread && thread.standing !== undefined ? <StandingBadge standing={thread.standing} /> : undefined}
                     sub={threadKind === "in" ? [t.chat.talk.incoming, (thread?.view?.thread.specters ?? []).map((id) => chatSpecters.nameOf(id) ?? id).join(", ")].filter(Boolean).join(" · ") : thread && thread.chosen.length > 0 ? t.chat.talk.perReply(priceText(thread.price)) : thread?.specters && thread.specters.length === 0 ? t.chat.talk.noSpecter : t.chat.talk.noneChosen}
                   />
                   {threadKind === "h2a" && settings && thread?.specters?.length !== 0 && <ClipSwitches name={threadName} voice={settings.autoSpeak} face={settings.talkingFace ?? false} onChange={(patch) => void update(patch)} />}
@@ -466,6 +507,7 @@ export function ChatPage({
                           key={m.id}
                           message={m}
                           isLast={m.id === lastAssistantId}
+                          footer={ratings.get(m.id)}
                           canRegenerate={!threadKind && !running && !sending}
                           fixed={threadKind !== null}
                           mine={threadKind === "in"}
