@@ -92,7 +92,7 @@ function seedLedger(profile: string) {
   ledger = entries;
   balanceMicro = ledger.reduce((sum, e) => sum + e.amountMicro, 0);
   const many = params.has("many");
-  payouts = Array.from({ length: many ? 1000 : 2 }, (_, i) => {
+  payouts = Array.from({ length: Number(params.get("payouts_n")) || (many ? 1000 : 2) }, (_, i) => {
     const q = payoutQuote((10 + (i % 7) * 5) * MICRO);
     const at = now - (i + 1) * (many ? 3_600_000 : 14 * day);
     return { id: (i + 4096).toString(16).padStart(32, "0"), creditsMicro: q.creditsMicro, grossCents: q.grossCents, feeCents: q.feeCents, netCents: q.netCents, status: i % 9 === 4 ? "failed" : "paid", createdAt: at, completedAt: at + 2 * 3_600_000 };

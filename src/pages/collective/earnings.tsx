@@ -164,6 +164,10 @@ function History({
   loading: boolean;
 }) {
   const E = t.collective.earnings;
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current?.scrollTo({ top: 0 });
+  }, [page]);
   const size = payouts?.pageSize || 1;
   const pageCount = payouts ? Math.max(1, Math.ceil(payouts.total / size)) : 1;
   const first = payouts && payouts.total > 0 ? (page - 1) * size + 1 : 0;
@@ -177,6 +181,7 @@ function History({
   return (
     <div className="overflow-hidden rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
       <ul
+        ref={list}
         aria-busy={loading}
         className={cn(
           "max-h-[420px] divide-y divide-border/40 overflow-y-auto transition-opacity scrollbar-thin",
