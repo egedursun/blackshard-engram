@@ -110,6 +110,12 @@ impl Signed {
         ]
     }
 
+    pub fn sent_headers(&self) -> Vec<(&'static str, String)> {
+        let mut out = self.headers().to_vec();
+        out.push((headers::RULES, crate::rules::fingerprint().to_string()));
+        out
+    }
+
     pub fn from_headers<'a>(method: &str, path: &str, header: impl Fn(&str) -> Option<&'a str>) -> Result<Self, ErrorCode> {
         let text = |name: &str| header(name).ok_or(ErrorCode::Malformed);
         let request = Request {
@@ -219,6 +225,13 @@ mod tests {
             let pairs = signed.headers();
             assert_eq!(Signed::from_headers(&v.method, &v.path, lookup(&pairs)), Ok(signed));
         }
+    }
+
+    #[test]
+    fn every_signed_request_carries_the_rules_it_was_built_with() {
+        let v = &vectors::signing().unwrap()[0];
+        let sent = v.request().unwrap().sign(&v.signing_key().unwrap()).unwrap().sent_headers();
+        assert!(sent.contains(&(headers::RULES, crate::rules::fingerprint().to_string())));
     }
 
     #[test]
