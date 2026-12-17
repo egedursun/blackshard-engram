@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::api::MICRO_PER_CREDIT;
+use crate::api::{Checkout, MICRO_PER_CREDIT};
 use crate::rules::RULES;
 
 pub const BLOCK_MS: i64 = RULES.earning_block_ms();
@@ -92,6 +92,8 @@ pub struct Payout {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Payouts {
+    #[serde(default = "unknown_provider")]
+    pub provider: Checkout,
     pub account: PayoutAccount,
     pub rate_micro_usd: i64,
     pub items: Vec<Payout>,
@@ -109,6 +111,10 @@ pub struct Split {
     pub purchased_micro: i64,
     pub withdrawable_micro: i64,
     pub blocked_micro: i64,
+}
+
+fn unknown_provider() -> Checkout {
+    Checkout::Unknown
 }
 
 pub fn split(credits_micro: i64, mature_micro: i64, blocked_micro: i64) -> Split {
