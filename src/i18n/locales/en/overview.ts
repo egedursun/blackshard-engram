@@ -11,6 +11,7 @@ export const overview: Messages["overview"] = {
     link: "Go to Collective",
     specters: "Specters",
     pausedNote: "Paused: no one can talk to your Specters.",
+    standing: "Your standing as a customer",
   },
   page: {
     title: "Overview",

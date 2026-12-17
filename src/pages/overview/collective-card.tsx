@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { api, type CollectiveCredits, type CollectiveStatus, type SpecterBook } from "@/lib/api";
+import { api, type CollectiveCredits, type CollectiveStatus, type SpecterBook, type Standing } from "@/lib/api";
+import { PrestigeBadge } from "@/components/chat/collective/shared";
 import { t } from "@/i18n";
 import { formatCredits, formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
@@ -27,6 +28,7 @@ export function CollectiveCard({ onOpen }: { onOpen: () => void }) {
   const [status, setStatus] = useState<CollectiveStatus | null>(null);
   const [credits, setCredits] = useState<CollectiveCredits | null>(null);
   const [book, setBook] = useState<SpecterBook | null>(null);
+  const [standing, setStanding] = useState<Standing | null>(null);
   const load = useAction();
   const { run } = load;
 
@@ -36,6 +38,7 @@ export function CollectiveCard({ onOpen }: { onOpen: () => void }) {
       setStatus(next);
       setBook(specters);
       setCredits(next.creditKey ? await api.collectiveCredits(0).catch(() => null) : null);
+      setStanding(next.started ? await api.collectiveStanding().catch(() => null) : null);
     });
   }, [run]);
 
@@ -69,10 +72,22 @@ export function CollectiveCard({ onOpen }: { onOpen: () => void }) {
                   )}
                 >
                   {specterName(s)} · {s.on ? (book.paused ? C.specters.paused : t.collective.specters.on) : t.collective.specters.off}
+                  {standing && (
+                    <>
+                      {" · "}
+                      <PrestigeBadge prestige={standing.specters.find((x) => x.id === s.id)?.detail.prestige ?? "new"} className="align-middle" />
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
             {book.paused && <p className="basis-full text-[12px] text-warning">{O.pausedNote}</p>}
+            {standing && (
+              <p className="flex basis-full items-center gap-2 text-[12px] text-muted-foreground">
+                {O.standing}
+                <PrestigeBadge prestige={standing.own.prestige ?? "new"} />
+              </p>
+            )}
           </div>
         </div>
       )}

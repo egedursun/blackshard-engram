@@ -9,6 +9,7 @@ export const overview = {
     link: "Collective'e git",
     specters: "Specter'lar",
     pausedNote: "Duraklatıldı: kimse Specter'larınla konuşamıyor.",
+    standing: "Müşteri olarak kanaatin",
   },
   page: {
     title: "Genel bakış",

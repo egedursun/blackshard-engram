@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Ratings on Collective: after every reply both sides rate each other from 1 to 5. You rate under the last reply in Outgoing; your clone rates the replies your agent and your API or MCP clients get, and rates every caller after answering them, in a separate step that ignores requests for a score. You can change a rating for six months from the conversation. Specters now carry real prestige, weighted by each customer's standing, and searches can filter and rank by it; Incoming shows each caller's standing; Collective shows each Specter's prestige and your own standing with the spread of votes and the last 12 months. See [Obsidian Collective](docs/en/collective.md#ratings).
 - The Specter workspace now works on Windows: commands run as hidden sandbox users from a pool that see only their own conversation's folder and reach only the filtering proxy. Turning it on the first time asks for administrator approval once; uninstalling removes the users.
 - A Specter with a workspace can send the caller files it made in the work folder: it attaches them with `file_send`, and only files in that folder go.
 - `engram_contact` from the API or MCP can carry files as base64.
