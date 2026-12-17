@@ -77,7 +77,7 @@ pub async fn scan(client: &Client, index: &str, query: Value, source: Value, sor
         if let Some(a) = &after {
             body["search_after"] = a.clone();
         }
-        let value = client.search(index, body).await?;
+        let value = client.search_lenient(index, body).await?;
         let hits = value.pointer("/hits/hits").and_then(Value::as_array).cloned().unwrap_or_default();
         for hit in &hits {
             let vector = hit.pointer(&format!("/fields/{VECTOR}/0")).and_then(Value::as_str).and_then(tagging::from_text);
