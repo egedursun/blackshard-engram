@@ -87,8 +87,9 @@ export function CollectiveCard({ onOpen }: { onOpen: () => void }) {
                 const live = s.on && !book.paused;
                 const state = s.on ? (book.paused ? C.specters.paused : t.collective.specters.on) : t.collective.specters.off;
                 return (
-                  <li key={s.id} className={cn("group relative flex min-w-0 overflow-hidden rounded-2xl ring-1 ring-inset transition-[box-shadow] duration-300", live ? "bg-brand-violet/[0.06] ring-brand-violet/35 shadow-[0_18px_40px_-28px] shadow-brand-violet/70" : "bg-card/40 ring-border/70")}>
-                    <SpecterArt kind={s.kind} seed={s.id} className={cn("w-[76px] shrink-0 self-stretch", !live && "opacity-75 saturate-[0.8]")} />
+                  <li key={s.id} className={cn("group relative flex min-w-0 overflow-hidden rounded-2xl transition-[box-shadow] duration-300", live ? "bg-brand-violet/[0.06] shadow-[0_18px_40px_-28px] shadow-brand-violet/70" : "bg-card/40")}>
+                    <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0 z-10 rounded-2xl ring-1 ring-inset", live ? "ring-brand-violet/40" : "ring-border/70")} />
+                    <SpecterArt kind={s.kind} seed={s.id} className={cn("w-[76px] shrink-0 self-stretch border-r border-border/50", !live && "opacity-75 saturate-[0.8]")} />
                     <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 px-3.5 py-3">
                       <div className="flex min-w-0 items-center justify-between gap-2">
                         <span className="truncate text-[14px] font-semibold tracking-tight text-foreground">{specterName(s)}</span>
