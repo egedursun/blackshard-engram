@@ -292,6 +292,15 @@ mod tests {
         assert_eq!(crate::i18n::t_in(Lang::En, "core.collective.rating.score"), format!("A rating is a whole number from {} to {}.", RULES.rating_min, RULES.rating_max));
     }
 
+    fn usd_rate() -> String {
+        format!("${}.{:03},", RULES.payout_micro_usd_per_credit / 1_000_000, RULES.payout_micro_usd_per_credit / 1000 % 1000)
+    }
+
+    fn cap(lang: Lang) -> String {
+        let hundredths = 10_000 / RULES.owner_share_percent;
+        format!("{}{}{:02}", hundredths / 100, if lang == Lang::Tr { ',' } else { '.' }, hundredths % 100)
+    }
+
     fn sync_words(lang: Lang) -> String {
         let (m, h) = (LOCAL.sync_every_minutes, LOCAL.sync_every_minutes / 60);
         match (lang, m % 60 == 0, h) {
@@ -337,6 +346,18 @@ mod tests {
             format!("the message's traffic and {hold_en} for the reply's traffic"),
             format!("sends up to {} files, drawings", l.max_message_files),
             format!("A page holds {} people", r.results_per_page),
+            format!("so the owner keeps {}% and Collective {}%", r.owner_share_percent, r.commission_percent()),
+            format!("böylece sahibe yüzde {}, Collective'e yüzde {} kalır", r.owner_share_percent, r.commission_percent()),
+            format!("earnings whose {}-day block has ended", r.earning_block_days),
+            format!("{} günlük blokajı bitmiş kazanç", r.earning_block_days),
+            format!("at most the earner's {}% each", r.owner_share_percent),
+            format!("her kazanandan en fazla yüzde {}", r.owner_share_percent),
+            format!("credits × {} the provider's fee", usd_rate()),
+            format!("kredi × {} sağlayıcının ücreti", usd_rate()),
+            format!("A quote holds {} minutes", r.quote_minutes),
+            format!("Bir teklif {} dakika geçerlidir", r.quote_minutes),
+            format!("({} × what Collective keeps", cap(Lang::En)),
+            format!("tutarının {} katı)", cap(Lang::Tr)),
             format!("a name (1 to {} characters", r.name_max_chars),
             format!("bir ad (1–{} karakter", r.name_max_chars),
             format!("up to {} quotes from their Specter cards", r.max_quotes),
@@ -418,7 +439,9 @@ mod tests {
 
     const COLLECTIVE_CODE: [&str; 6] = ["src-tauri/src/collective", "src-tauri/src/specters", "src-tauri/src/serve", "src/pages/collective", "src/components/chat/collective", "src/lib/api"];
 
-    const TECHNICAL: [&str; 41] = [
+    const TECHNICAL: [&str; 43] = [
+        "QUOTE_DELAY_MS",
+        "POLL_MS",
         "BOND_DIM",
         "ROOM", "FILE_OVERHEAD", "CLIP_WORDS", "CHECK_EVERY", "WATCH_EVERY", "RETRY_MIN", "RETRY_MAX", "NONCE", "VERSION", "MISSING_BATCH",
         "PARALLEL", "GB", "MANIFEST_FORMAT", "MIN_CHUNK", "AVG_CHUNK", "MAX_CHUNK", "TAG", "HEADROOM", "DEFAULT_PORT", "MAX_KEYS",

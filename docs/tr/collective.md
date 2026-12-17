@@ -54,7 +54,7 @@ Krediler bir hesaba değil, her zaman bir kredi anahtarına yüklenir. Aynı ana
 - **Anahtar oluşturmak**: Uygulama anahtarı üretir, bir kurtarma e-postası ister ve oraya 6 haneli bir kod gönderir. Collective anahtarın özetini, kurtarmada geri verebilmek için bir sunucu sırrıyla mühürlenmiş anahtarın kendisini, kurtarma e-postasını ve e-postaların dilini tutar. Yalnızca bu şekilde üretilip doğrulanmış anahtarlara kredi yüklenir.
 - **Anahtar girmek**: "Anahtarım var" anahtarı denetler ve girer. Cloud Sync'i süren bir profil başka bir anahtar girdiğinde kopyası, rezervasyonu ve faturası yeni anahtara taşınır; ama yalnızca o anahtar rezervasyonu karşılayabiliyorsa. Karşılayamıyorsa yeni anahtar, yeterli kredi yüklenene kadar Krediler sekmesinde bekler.
 - **Satın almak**: Paketler ve fiyatlar sunucudan gelir. Ödeme düğmesi, cayma hakkından vazgeçildiği onaylanmadan çalışmaz. Geliştirme sunucusunda ödeme simüle edilir; gerçek sunucuda sağlayıcının ödeme sayfası açılır ve uygulama satın almayı ödenene kadar izler.
-- **Kayıt defteri**: Her hareket türüyle ve kopyasıyla birlikte değiştirilemez bir satırdır: kredi yükleme, depolama, sunucu payı, indirme, iade, rezervasyon ve anahtar aktarımı. Bakiye de rezerve edilen tutar da defterden hesaplanır: kullanılabilir = bakiye − rezerv.
+- **Kayıt defteri**: Her hareket türüyle ve kopyasıyla birlikte değiştirilemez bir satırdır: kredi yükleme, depolama, sunucu payı, indirme, iade, rezervasyon, anahtar aktarımı, konuşma ücretleri, kazanç, komisyon, çekim, geri dönen çekim, ters ibraz, kazancın geri alınması ve geri alınan ters ibraz. Bakiye de rezerve edilen tutar da defterden hesaplanır: kullanılabilir = bakiye − rezerv.
 - **Rezervasyonlar**: Her kopya GB başına 3 kredi, yani bakiye bittikten sonraki 90 günün depolama bedelini ayırır. Kopya küçülünce ya da silinince fazlası geri döner.
 - **Bakiye bitince**: Depolama her gün, bakiye sıfırın üstündeyken sunucu payı da her gün düşülür. Sıfırda ya da altında sync durur, depolama rezervasyondan ödenir ve sunucu payı işlemez. Kredi yüklenince önce borç kapanır, sonra rezervasyonlar tamamlanır. 90 gün içinde kredi gelmezse o anahtardaki kopyalar (yalnızca onlar) silinir ve `expired` olarak işaretlenir.
 
@@ -66,6 +66,22 @@ Krediler sekmesinde **Anahtar kaybı ya da sızıntısı** bölümü vardır. Ku
 - **Yenile**: Yeni bir anahtar üretir ve her şeyi ona taşır: bakiye, rezervasyonlar, bekleyen satın almalar, kurtarma e-postası ve kopyaların faturası. Eski anahtar bundan sonra reddedilir. Onu kullanmaya devam eden profiller yeni anahtar girilene kadar sync yapmaz; kopyaları silinmez, çünkü artık yeni anahtarda fatura edilirler.
 
 Kurtarma e-postası Krediler sekmesinde, şu anki adrese giden kodla değiştirilir. Bir anahtara kredi yüklemek, üzerinde kurtarma yetkisi vermez. Kod denemeleri şifreler gibi kısıtlanır.
+
+## Kazanç ve çekim
+
+Teslim edilen bir cevap, fiyatını sahibin anahtarına `earning` satırı olarak, komisyonu da `commission` satırı olarak geri yazar; böylece sahibe yüzde 80, Collective'e yüzde 20 kalır. Bakiye kayıt defterinden üçe ayrılır (`collective_protocol::earnings::split`):
+
+- **Satın alınmış kredi**: Kazanç olmayan her şey. Önce harcanır ve hiçbir zaman çekilemez.
+- **Çekilebilir kazanç**: 30 günlük blokajı bitmiş kazanç. Satın alınmış krediden sonra harcanır.
+- **Blokajdaki kazanç**: Blokajı sürmekte olan kazanç; en son harcanır. Blokaj kazancı ters ibraza karşı tutar.
+
+Krediler sekmesi bu üç tutarı, bir sonraki blokajın ne zaman açılacağını, **Çek** düğmesini ve sayfalı çekim geçmişini gösterir.
+
+- **Ödeme hesabı**: Çekimler ödeme sağlayıcısı üzerinden yapılır; banka bilgilerini sağlayıcı ister, kimliği o doğrular (KYC). BlackShard bunları hiç görmez. Hesap her kredi anahtarı için bir kez kurulur. Geliştirme sunucusunda hesabı onaylayan ya da reddeden simüle bir sağlayıcı sayfası görünür.
+- **Teklif**: Uygulama çekimden önce bir teklif alır: kredi × $0.070, sağlayıcının ücreti ve eline geçecek tutar. Kur, koşullardaki tavanın altında kalır (en ucuz kredinin sağlayıcı ücreti düşüldükten sonra Collective'e kalan tutarının 1,25 katı). Bir teklif 10 dakika geçerlidir. Sunucu, kişinin görmediği bir tutarla yapılan çekimi (`price_changed`), ücretten sonra eline bir şey geçmeyecek çekimi (`payout_below_fee`) ve çekilebilir kazançtan fazla ya da bakiye sıfırın altındayken yapılan çekimi (`insufficient_earnings`) reddeder.
+- **Ödeme**: Çekim kazançtan hemen düşer (`withdrawal`) ve sağlayıcı bildirene kadar bekler. Ödenen çekim kesindir; başarısız olan `withdrawal_returned` yazar ve krediler yeniden çekilebilir olur. Geliştirme sunucusunda pencerenin simüle sağlayıcı kutusu sonucu belirler.
+- **Ters ibraz**: İbraz edilen tutarın tamamı ödeyenin anahtarından düşülür (`chargeback`); eksiye inen kısım borçtur. Hiçbir şeyin karşılamadığı kısım yalnızca ibraz edilen paranın ödediği kazançlardan geri alınır: satın almadan sonra önce ödeyenin eski bakiyesi harcanmış sayılır, sonra satın almaya en yakın cevaptan ileriye doğru, her kazanandan en fazla yüzde 80 (`clawback`) geri alınır; kazanç hâlâ blokajdaysa oradan, değilse kazananın bakiyesi eksiye iner. Geri alınan her tutar ödeyenin borcuna yazılır (`chargeback_recovered`); aynı para iki kez alınmaz. Komisyon Collective'in kaybıdır. Sıfırın altındaki bakiye, biten her bakiye gibi işler ve çekimi engeller; kredi yüklenince önce borç kapanır.
+- **Yenileme**: Anahtar yenilenince satın alınmış kredi, iki tür kazanç blokaj tarihleriyle, ödeme hesabı ve çekimler yeni anahtara geçer.
 
 ## Specter'lar
 

@@ -14,6 +14,9 @@ export const overview: Messages["overview"] = {
     standing: "Your standing",
     standingSub: (n: string) => `${n} providers`,
     standingNewSub: "Not rated yet",
+    earnings: "Earnings",
+    earningsSub: (blocked: string) => `${blocked} credits blocked`,
+    earningsNone: "No earnings yet",
   },
   page: {
     title: "Overview",

@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Pencil, Trash2 } from "lucide-react";
 
 import { api, toBackendError, type Photo } from "@/lib/api";
 import { formatInteger, formatMemoryDate, todayIso } from "@/lib/format";
@@ -13,8 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/typography";
 import { Textarea } from "@/components/ui/textarea";
 import { DateField } from "@/components/ui/date-field";
-import { FloatingLayerContext } from "@/components/ui/floating-layer";
 import { SpecterVisibility } from "@/components/specter-visibility";
+import { LightboxShell, isInFloatingPanel } from "@/components/lightbox-shell";
 
 interface Props {
   photos: Photo[];
@@ -35,15 +34,6 @@ interface Props {
   birthDate?: string | null;
   onPhotoUpdated?: (photo: Photo) => void;
   onPhotoRemoved?: (photoId: string) => void;
-}
-
-function isEditable(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-}
-
-function isInFloatingPanel(target: EventTarget | null): boolean {
-  return Boolean((target as HTMLElement | null)?.closest?.("[data-floating-panel]"));
 }
 
 function StandaloneDetails({
@@ -208,63 +198,8 @@ export function PhotoLightbox({
   onPhotoRemoved,
 }: Props) {
   const [editing, setEditing] = useState(false);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const open = index !== null && index >= 0 && index < photos.length;
   const photo = open ? photos[index!] : null;
-
-  useEffect(() => {
-    if (!open) return;
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeRef.current?.focus();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      previouslyFocused?.focus();
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.defaultPrevented) return;
-      const dialog = dialogRef.current;
-      if (e.key === "Tab" && dialog) {
-        const focusable = Array.from(
-          dialog.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), [href], textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-          ),
-        );
-        if (focusable.length === 0) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const inside = dialog.contains(document.activeElement);
-        if (!inside || (e.shiftKey && document.activeElement === first)) {
-          e.preventDefault();
-          (e.shiftKey ? last : first).focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-        return;
-      }
-      if (editing || isEditable(e.target) || isInFloatingPanel(e.target)) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === "ArrowLeft" && index! > 0) {
-        e.preventDefault();
-        onIndexChange(index! - 1);
-      } else if (e.key === "ArrowRight" && index! < photos.length - 1) {
-        e.preventDefault();
-        onIndexChange(index! + 1);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, index, photos.length, onClose, onIndexChange, editing]);
 
   useEffect(() => {
     if (!open) return;
@@ -281,26 +216,22 @@ export function PhotoLightbox({
   const hasPrev = index! > 0;
   const hasNext = index! < photos.length - 1;
 
-  return createPortal(
-    <div
-      ref={(el) => {
-        dialogRef.current = el;
-        setLayer(el);
+  return (
+    <LightboxShell
+      label={t.photos.lightbox.label}
+      onClose={onClose}
+      holdKeys={editing}
+      onStep={(delta) => {
+        const next = index! + delta;
+        if (next >= 0 && next < photos.length) onIndexChange(next);
       }}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t.photos.lightbox.label}
-      className="fixed inset-0 z-50 flex flex-col bg-background/85 backdrop-blur-xl"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <FloatingLayerContext.Provider value={layer}>
-      <div className="flex items-center justify-between gap-4 px-6 py-4">
+      leading={
         <Text variant="caption" className="font-mono tabular-nums">
           {t.photos.lightbox.position(formatInteger(index! + 1), formatInteger(photos.length))}
         </Text>
-        <div className="flex items-center gap-2">
+      }
+      actions={
+        <>
           {isMemory && onOpenMemory && (
             <Button variant="outline" size="sm" onClick={() => onOpenMemory(photo.ownerKey)}>
               <ExternalLink /> {t.photos.lightbox.goToMemory}
@@ -331,12 +262,9 @@ export function PhotoLightbox({
               <ExternalLink /> {t.photos.lightbox.goToQuestion}
             </Button>
           )}
-          <Button ref={closeRef} variant="ghost" size="icon" onClick={onClose} aria-label={t.common.close}>
-            <X />
-          </Button>
-        </div>
-      </div>
-
+        </>
+      }
+    >
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-20">
         <Button
           variant="ghost"
@@ -424,8 +352,6 @@ export function PhotoLightbox({
           <ChevronRight />
         </Button>
       </div>
-      </FloatingLayerContext.Provider>
-    </div>,
-    document.body,
+    </LightboxShell>
   );
 }

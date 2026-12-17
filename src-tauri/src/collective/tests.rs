@@ -713,3 +713,66 @@ fn someone_the_agent_talked_with_stays_in_outgoing_after_being_unsaved() {
     drop(data);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the Collective server with simulated payments and payouts and Mailpit from blackshard-obsidian-collective; run with --ignored"]
+async fn earnings_are_blocked_withdrawn_and_charged_back_through_the_app() {
+    use collective_protocol::api::{LedgerKind, SpecterSetting, SpecterSettings, MICRO_PER_CREDIT as C};
+    use collective_protocol::earnings::paths as epaths;
+    let (dir, state) = fresh("earnings");
+    let password = "kazanç-şifresi-1";
+    let owner = joined(&state, "Selin Kazanan", password, 1).await;
+    let caller = joined(&state, "Mert Ödeyen", password, 3).await;
+    let bought = super::setup::purchase(&state, &caller.vault, "credits-500", true, None).await.unwrap();
+    super::setup::simulate_payment(&bought.id, true).await.unwrap();
+    let owner_me = super::talk::Me::of(&state, &owner).unwrap();
+    let caller_me = super::talk::Me::of(&state, &caller).unwrap();
+    let bond = SpecterSetting { id: "bond".into(), kind: "bond".into(), name: None, description: None, on: true, price_micro: 10 * C, everyone: true, people: vec![], workspace: false };
+    let signer = super::client::Signer { id: &owner.profile_id, key: &owner_me.key };
+    let _: () = super::client::Client::new().unwrap().signed(&signer, reqwest::Method::PUT, &collective_protocol::api::paths::specters(&owner.profile_id), Some(&SpecterSettings { paused: false, specters: vec![bond], model: None })).await.unwrap();
+
+    let profile = super::talk::profile(&caller_me, &owner.profile_id).await.unwrap();
+    let (id, conversation, specters) = (super::talk::new_id(), super::talk::new_id(), vec!["bond".to_string()]);
+    super::talk::send(&caller_me, super::talk::Outgoing { id: &id, to: &owner.profile_id, to_key: &profile.public_key, conversation: &conversation, specters: &specters, price_micro: 10 * C, letter: &super::letters::Letter::text("Bir sorum var.") }).await.unwrap();
+    let incoming = super::talk::inbox(&owner_me).await.unwrap().into_iter().find(|m| m.id == id).unwrap();
+    super::talk::claim(&owner_me, &id).await.unwrap();
+    super::talk::reply(&owner_me, &id, &incoming.from_key, &super::letters::Letter::text("Cevabım bu.")).await.unwrap();
+    super::talk::finish(&owner_me, &id, true).await.unwrap();
+
+    let view = |b: collective_protocol::api::Balance| super::BalanceView::from(b);
+    let (earned, _) = super::setup::balance(&state, &owner.vault, 0).await.unwrap().unwrap();
+    let earned = view(earned);
+    assert_eq!((earned.withdrawable_micro, earned.blocked_micro), (0, 8 * C), "the owner's 80% waits in the block");
+    assert!(earned.next_release_at.is_some() && earned.next_release_micro == 8 * C);
+    let listed = super::payouts::list(&state, &owner.vault, 0).await.unwrap();
+    assert_eq!((listed.provider, listed.account, listed.total), ("simulated", "missing", 0));
+    let early = super::payouts::quote(&state, &owner.vault, 8 * C).await.unwrap_err().to_string();
+    assert_eq!(early, crate::i18n::t("core.collective.payouts.insufficient"), "blocked earnings can't be withdrawn");
+
+    super::payouts::simulate_mature(&state, &owner.vault).await.unwrap();
+    assert_eq!(super::payouts::open_account(&state, &owner.vault).await.unwrap().0, "pending");
+    assert_eq!(super::payouts::simulate_account(&state, &owner.vault, true).await.unwrap(), "ready");
+    let below = super::payouts::quote(&state, &owner.vault, C).await.unwrap_err().to_string();
+    assert_eq!(below, crate::i18n::t("core.collective.payouts.below_fee"), "a credit is worth less than the fee");
+    let offer = super::payouts::quote(&state, &owner.vault, 8 * C).await.unwrap();
+    assert_eq!((offer.gross_cents, offer.fee_cents, offer.net_cents), (56, 26, 30));
+    let changed = super::payouts::withdraw(&state, &owner.vault, 8 * C, offer.net_cents + 1).await.unwrap_err().to_string();
+    assert_eq!(changed, crate::i18n::t("core.collective.payouts.quote_changed"));
+    let payout = super::payouts::withdraw(&state, &owner.vault, 8 * C, offer.net_cents).await.unwrap();
+    assert_eq!(payout.status, "pending");
+    let (after, _) = super::setup::balance(&state, &owner.vault, 0).await.unwrap().unwrap();
+    assert_eq!(view(after).withdrawable_micro, 0, "a pending payout already left the earnings");
+    super::payouts::simulate(&payout.id, true).await.unwrap();
+    assert_eq!(super::payouts::status(&state, &owner.vault, &payout.id).await.unwrap().status, "paid");
+    let (_, ledger) = super::setup::balance(&state, &owner.vault, 0).await.unwrap().unwrap();
+    let kinds: Vec<LedgerKind> = ledger.items.iter().map(|e| e.kind).collect();
+    assert!(kinds.contains(&LedgerKind::Earning) && kinds.contains(&LedgerKind::Commission) && kinds.contains(&LedgerKind::Withdrawal));
+
+    let (before, _) = super::setup::balance(&state, &caller.vault, 0).await.unwrap().unwrap();
+    let _: () = super::client::Client::new().unwrap().json::<(), _>(reqwest::Method::POST, &epaths::simulate_chargeback(&bought.id), &[], None).await.unwrap();
+    let (charged, ledger) = super::setup::balance(&state, &caller.vault, 0).await.unwrap().unwrap();
+    assert_eq!(charged.balance_micro, before.balance_micro - 500 * C, "the whole disputed purchase comes off the payer");
+    assert!(ledger.items.iter().any(|e| e.kind == LedgerKind::Chargeback));
+    drop((owner, caller));
+    let _ = fs::remove_dir_all(dir);
+}

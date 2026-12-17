@@ -10,6 +10,7 @@ shutil.rmtree(out, ignore_errors=True)
 out.mkdir(parents=True)
 ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "web", "cli.py")
 shutil.copytree(engine_src / "engine", out / "engine", ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))
+shutil.copytree(engine_src / "sample", out / "sample")
 for name in ("requirements.txt", "requirements-cuda.txt"):
     shutil.copy(engine_src / name, out / name)
 shutil.copytree(ampixa_src / "ampixa_talkinghead", out / "ampixa_talkinghead", ignore=ignore)

@@ -50,15 +50,26 @@ export function CollectiveCard({ onOpen }: { onOpen: () => void }) {
   if (status && !status.configured) return null;
 
   const on = book?.specters.filter((s) => s.on) ?? [];
+  const balance = credits?.balance ?? null;
+  const tiles = 3 + (balance ? 1 : 0) + (standing ? 1 : 0);
 
   return (
     <Section title={O.title} description={O.description} actions={<SectionLink label={O.link} onClick={onOpen} />}>
       <InlineError message={load.error} onRetry={refresh} className={status ? "mb-3" : undefined} />
       {status && book && (
         <div className="space-y-4">
-          <dl className={cn("grid items-stretch gap-3 sm:grid-cols-2", standing ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
+          <dl className={cn("grid items-stretch gap-3 sm:grid-cols-2", tiles === 5 ? "lg:grid-cols-3 xl:grid-cols-5" : tiles === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
             <Stat label={C.sync.label} value={status.started ? C.sync.on : C.sync.off} muted={!status.started} sub={status.started ? (status.lastSyncAt ? C.sync.last(formatDateTime(status.lastSyncAt)) : C.sync.never) : C.sync.offSub} />
             <Stat label={C.credits.label} value={!status.creditKey ? C.credits.noKey : credits ? t.collective.credits(formatCredits(credits.balance.availableMicro)) : "—"} muted={!status.creditKey} sub={!status.creditKey ? C.credits.noKeySub : credits ? C.credits.reserved(formatCredits(credits.balance.reservedMicro)) : "—"} />
+            {balance && (
+              <Stat
+                label={O.earnings}
+                value={t.collective.credits(formatCredits(balance.withdrawableMicro))}
+                muted={balance.withdrawableMicro <= 0 && balance.blockedMicro <= 0}
+                hint={t.collective.earnings.description}
+                sub={balance.blockedMicro > 0 ? O.earningsSub(formatCredits(balance.blockedMicro)) : balance.withdrawableMicro > 0 ? t.collective.earnings.withdrawable : O.earningsNone}
+              />
+            )}
             <Stat label={C.specters.label} value={book.paused ? C.specters.paused : on.length > 0 ? C.specters.on(on.length) : C.specters.off} muted={book.paused || on.length === 0} sub={book.paused ? C.specters.pausedSub : C.specters.sub} />
             {standing && (
               <Stat

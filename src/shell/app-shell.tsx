@@ -787,7 +787,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         {page === "dna" && <DnaPage profileId={profile.id} dna={dna} />}
         {page === "about" && <AboutPage profileId={profile.id} onNavigate={goToGuide} onSeen={markAboutSeen} />}
         {page === "account" && (
-          <AccountPage profile={profile} onProfileChange={onProfileChange} onSignedOut={onSignedOut} />
+          <AccountPage profile={profile} onProfileChange={onProfileChange} onSignedOut={onSignedOut} faceReady={faceStatus ? faceStatus.ready : null} onOpenFace={() => go("face")} />
         )}
         </Suspense>
         </ErrorBoundary>

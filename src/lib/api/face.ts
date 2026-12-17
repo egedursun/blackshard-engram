@@ -40,6 +40,12 @@ export interface TalkStatus {
   recommended: boolean | null;
 }
 
+export interface TalkSample {
+  path: string;
+  durationMs: number;
+  generationMs: number;
+}
+
 export const faceApi = {
   faceStatus: () => call<FaceStatus>("face_status"),
   faceInstall: () => call<FaceStatus>("face_install"),
@@ -51,4 +57,6 @@ export const faceApi = {
   deleteFaceClone: () => call<void>("delete_face_clone"),
   cancelFace: () => call<void>("cancel_face"),
   talkStatus: () => call<TalkStatus>("talk_status"),
+  talkSample: () => call<TalkSample>("talk_sample"),
+  talkSampleCached: () => call<TalkSample | null>("talk_sample_cached"),
 };

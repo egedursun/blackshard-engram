@@ -28,9 +28,71 @@ export interface CollectiveBalance {
   copies: number;
   bytes: number;
   indexBytes: number;
+  purchasedMicro: number;
+  withdrawableMicro: number;
+  blockedMicro: number;
+  nextReleaseAt: number | null;
+  nextReleaseMicro: number;
 }
 
-export type CollectiveLedgerKind = "purchase" | "storage" | "server_share" | "download" | "refund" | "reservation" | "transfer" | "message" | "traffic" | "earning" | "commission" | "unknown";
+export type CollectiveLedgerKind =
+  | "purchase"
+  | "storage"
+  | "server_share"
+  | "download"
+  | "refund"
+  | "reservation"
+  | "transfer"
+  | "message"
+  | "traffic"
+  | "earning"
+  | "commission"
+  | "withdrawal"
+  | "withdrawal_returned"
+  | "chargeback"
+  | "clawback"
+  | "chargeback_recovered"
+  | "unknown";
+
+export type CollectivePayoutProvider = "simulated" | "hosted" | "unavailable" | "unknown";
+export type CollectivePayoutAccountStatus = "missing" | "pending" | "ready" | "declined";
+export type CollectivePayoutStatus = "pending" | "paid" | "failed" | "unknown";
+
+export interface CollectivePayout {
+  id: string;
+  creditsMicro: number;
+  grossCents: number;
+  feeCents: number;
+  netCents: number;
+  status: CollectivePayoutStatus;
+  createdAt: number;
+  completedAt: number | null;
+}
+
+export interface CollectivePayouts {
+  provider: CollectivePayoutProvider;
+  account: CollectivePayoutAccountStatus;
+  onboardingUrl: string | null;
+  rateMicroUsd: number;
+  items: CollectivePayout[];
+  total: number;
+  nextOffset: number | null;
+  pageSize: number;
+}
+
+export interface CollectivePayoutAccount {
+  status: CollectivePayoutAccountStatus;
+  onboardingUrl: string | null;
+}
+
+export interface CollectivePayoutQuote {
+  creditsMicro: number;
+  rateMicroUsd: number;
+  grossCents: number;
+  feeCents: number;
+  netCents: number;
+  expiresAt: number;
+}
 
 export interface CollectiveLedgerItem {
   at: number;
@@ -186,6 +248,14 @@ export const collectiveApi = {
   collectivePurchaseStatus: (id: string) => call<CollectivePurchase>("collective_purchase_status", { id }),
   collectiveSimulatePayment: (id: string, approve: boolean) => call<CollectivePurchase>("collective_simulate_payment", { id, approve }),
   collectivePrices: () => call<CollectivePrices>("collective_prices"),
+  collectivePayouts: (offset = 0) => call<CollectivePayouts>("collective_payouts", { offset }),
+  collectivePayoutAccount: () => call<CollectivePayoutAccount>("collective_payout_account"),
+  collectiveSimulatePayoutAccount: (approve: boolean) => call<CollectivePayoutAccount>("collective_simulate_payout_account", { approve }),
+  collectivePayoutQuote: (creditsMicro: number) => call<CollectivePayoutQuote>("collective_payout_quote", { creditsMicro }),
+  collectiveWithdraw: (creditsMicro: number, netCents: number) => call<CollectivePayout>("collective_withdraw", { creditsMicro, netCents }),
+  collectivePayoutStatus: (id: string) => call<CollectivePayout>("collective_payout_status", { id }),
+  collectiveSimulatePayout: (id: string, paid: boolean) => call<void>("collective_simulate_payout", { id, paid }),
+  collectiveSimulateMature: () => call<void>("collective_simulate_mature"),
   collectiveSearch: (request: SearchQuery) => call<SearchView>("collective_search", { request }),
   collectiveOpenTopUp: (id: string, credits: number) => call<CollectiveBalance>("collective_open_top_up", { id, credits }),
   collectiveOpenDownload: (id: string) => call<Profile>("collective_open_download", { id }),

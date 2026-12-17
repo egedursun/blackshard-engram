@@ -373,6 +373,18 @@ pub async fn collective_withdraw(state: State<'_, AppState>, credits_micro: i64,
 }
 
 #[tauri::command]
+pub async fn collective_payout_status(state: State<'_, AppState>, id: String) -> AppResult<collective::payouts::PayoutView> {
+    let data = state.active_data()?;
+    collective::payouts::status(&state, &data.vault, &id).await
+}
+
+#[tauri::command]
+pub async fn collective_simulate_mature(state: State<'_, AppState>) -> AppResult<()> {
+    let data = state.active_data()?;
+    collective::payouts::simulate_mature(&state, &data.vault).await
+}
+
+#[tauri::command]
 pub async fn collective_simulate_payout(id: String, paid: bool) -> AppResult<()> {
     collective::payouts::simulate(&id, paid).await
 }

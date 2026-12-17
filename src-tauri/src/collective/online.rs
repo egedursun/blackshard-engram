@@ -71,11 +71,10 @@ async fn session(app: &tauri::AppHandle, state: &AppState, data: &std::sync::Arc
     };
     let signed = request.sign(&key).map_err(|e| format!("{e:?}"))?;
     let mut upgrade = socket_url(&base).into_client_request().map_err(|e| e.to_string())?;
-    for (name, value) in signed.headers() {
+    for (name, value) in signed.sent_headers() {
         let header = tokio_tungstenite::tungstenite::http::HeaderName::from_bytes(name.as_bytes()).map_err(|e| e.to_string())?;
         upgrade.headers_mut().insert(header, HeaderValue::from_str(value.as_str()).map_err(|e| e.to_string())?);
     }
-    upgrade.headers_mut().insert(collective_protocol::headers::RULES, HeaderValue::from_static(collective_protocol::rules::fingerprint()));
     let (mut socket, _) = tokio_tungstenite::connect_async(upgrade).await.map_err(|e| e.to_string())?;
     super::discovery::refresh_languages(state, data).await;
     super::ratings::flush(state, data).await;

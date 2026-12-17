@@ -31,6 +31,8 @@ interface Props {
   profile: Profile;
   onProfileChange: (profile: Profile) => void;
   onSignedOut: () => void;
+  faceReady: boolean | null;
+  onOpenFace: () => void;
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -177,7 +179,7 @@ function PasswordSection({ onChanged }: { onChanged: (p: Profile) => void }) {
   );
 }
 
-export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
+export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, onOpenFace }: Props) {
   const data = useDataStats();
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profile.id}.account`);
   const [editingBirth, setEditingBirth] = useState(false);
@@ -240,7 +242,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut }: Props) {
         <IdentityCard profile={profile} initial={initial} />
 
         <Section title={t.account.info.title}>
-          <ProfilePhotoRow profileId={profile.id} />
+          <ProfilePhotoRow profileId={profile.id} faceReady={faceReady} onOpenFace={onOpenFace} />
           {editingBirth ? (
             <div className="space-y-3 border-b border-border/50 py-4">
               <Text variant="label">{t.account.info.birthDate}</Text>

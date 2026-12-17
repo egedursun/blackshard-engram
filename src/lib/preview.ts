@@ -393,6 +393,7 @@ const previewModels: ApiModel[] = [
   { id: "openrouter/mistralai/mistral-large-3", name: "Mistral Large 3", provider: "openrouter", contextLength: 256000, vision: false, tools: false, efforts: [], defaultEffort: null },
 ];
 const serveReady = new URLSearchParams(window.location.search).get("serve") === "ok";
+let talkSample: { path: string; durationMs: number; generationMs: number } | null = null;
 let chatSettings: ChatSettings = { provider: serveReady ? "api" : "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: serveReady ? "openrouter/x-ai/grok-4.7" : "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: new URLSearchParams(window.location.search).get("specter") ?? "" };
 const chatNow = Date.now();
 let previewWorkLimit = 20;
@@ -1957,6 +1958,14 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return undefined;
     case "talk_status":
       return { ready: true, msPerFrame: 49.7, backend: "coreml", recommended: true };
+    case "talk_sample_cached":
+      return talkSample;
+    case "talk_sample": {
+      await new Promise((r) => setTimeout(r, 6000));
+      if (new URLSearchParams(window.location.search).get("talk") === "fail") throw { code: "validation", message: "Profil fotoğrafında yüz bulunamadı. Yüzün kameraya döndüğü, iyi ışıklı bir fotoğraf kullan." };
+      talkSample = { path: "http://localhost:1420/preview/talk-sample.mp4", durationMs: 7000, generationMs: 9400 };
+      return talkSample;
+    }
     case "body_status": {
       const tr = mockTransfers.body;
       if (bodyParams().get("body") === "missing" && tr.done < BODY_BYTES)

@@ -12,6 +12,9 @@ export const overview = {
     standing: "Kanaatin",
     standingSub: (n: string) => `${n} sağlayıcı`,
     standingNewSub: "Henüz puanlanmadın",
+    earnings: "Kazanç",
+    earningsSub: (blocked: string) => `${blocked} kredi blokajda`,
+    earningsNone: "Henüz kazanç yok",
   },
   page: {
     title: "Genel bakış",

@@ -54,7 +54,7 @@ Credits are loaded onto a credit key, never an account. Profiles that enter the 
 - **Making a key**: the app makes the key, asks for a recovery email and sends a 6-digit code there. Collective keeps a digest of the key, the key itself sealed with a server secret (so recovery can hand it back), the recovery email and the language for emails. Only keys made and verified this way accept credits.
 - **Entering a key**: "I have a key" checks the key and enters it. When a profile whose Cloud Sync is running enters another key, its copy, reservation and billing move to the new key, but only if that key can hold the reservation; otherwise the new key waits in the Credits tab until enough credits are added.
 - **Buying**: packages and prices come from the server. The purchase screen requires the withdrawal waiver before the pay button works. The development server simulates the checkout; on a real server the provider's hosted page opens and the app follows the purchase until it is paid.
-- **Ledger**: every movement is an immutable row with its kind and copy: purchase, storage, server share, download, refund, reservation and key transfer. The balance and what is reserved are both computed from the ledger: available = balance − reserved.
+- **Ledger**: every movement is an immutable row with its kind and copy: purchase, storage, server share, download, refund, reservation, key transfer, conversation charges, earning, commission, withdrawal, returned withdrawal, chargeback, clawback and recovered chargeback. The balance and what is reserved are both computed from the ledger: available = balance − reserved.
 - **Reservations**: each copy holds 3 credits per GB, the storage cost of the 90 days after the balance runs out. When a copy shrinks or is deleted the excess returns.
 - **Running out**: storage is charged daily, and while the balance is above zero, so is the server share. At zero or below sync stops, storage is paid from the reservation and the server share stops. Adding credits settles any debt first and then refills the reservations. If no credits arrive within 90 days, the copies on that key (only those) are deleted and marked `expired`.
 
@@ -66,6 +66,22 @@ The Credits tab has **Lost or leaked key**. The recovery email and a code list t
 - **Renew**: makes a new key and moves everything to it: balance, reservations, pending purchases, the recovery email and the billing of copies. The old key is refused from then on. Profiles still using it stop syncing until the new key is entered; their copies aren't deleted, because they are billed to the new key.
 
 The recovery email is changed in the Credits tab with a code sent to the current address. Adding credits to a key gives no recovery rights over it. Code attempts are throttled like passwords.
+
+## Earnings and withdrawals
+
+A delivered reply writes its price to the owner's key as an `earning` row and the commission back out as a `commission` row, so the owner keeps 80% and Collective 20%. The balance is split three ways from the ledger (`collective_protocol::earnings::split`):
+
+- **Purchased credit**: everything that isn't earnings. It is spent first and can never be withdrawn.
+- **Withdrawable earnings**: earnings whose 30-day block has ended. They are spent after purchased credit.
+- **Blocked earnings**: earnings still inside their block, spent last. The block holds earnings against chargebacks.
+
+The Credits tab shows the three amounts, when the next blocked earnings open, **Withdraw** and the withdrawal history, paged.
+
+- **Payout account**: withdrawals go through the payment provider, which asks for bank details and checks identity (KYC); BlackShard never sees them. The account is set up once per credit key. The development server shows a simulated provider page that approves or declines it.
+- **Quote**: before withdrawing the app asks for a quote: credits × $0.070, the provider's fee and what arrives. The rate stays under the cap in the terms (1.25 × what Collective keeps from the cheapest credit after the provider's fee). A quote holds 10 minutes. The server refuses a withdrawal whose amount the person didn't see (`price_changed`), one where nothing would arrive after the fee (`payout_below_fee`), and one above the withdrawable earnings or while the balance is below zero (`insufficient_earnings`).
+- **Payout**: a withdrawal leaves the earnings at once (`withdrawal`) and stays pending until the provider reports it. A paid payout is final; a failed one writes `withdrawal_returned` and the credits are withdrawable again. On the development server the dialog's simulated provider box settles it.
+- **Chargebacks**: the whole disputed amount is debited from the payer's key (`chargeback`); what goes below zero is a debt. The part nothing covers is taken back only from earnings the disputed money paid: after the purchase the payer's older balance counts as spent first, then earnings are taken back from the reply nearest the purchase onward, at most the earner's 80% each (`clawback`), from blocked earnings while they are still blocked; otherwise the earner's balance goes below zero. Each amount taken back is credited to the payer's debt (`chargeback_recovered`), so nothing is recovered twice. The commission is Collective's loss. A balance below zero works like any balance that ran out and blocks withdrawals; adding credits pays the debt first.
+- **Renewal**: renewing a key moves purchased credit and both kinds of earnings with their block dates, the payout account and the payouts.
 
 ## Specters
 

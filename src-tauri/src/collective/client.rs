@@ -138,7 +138,7 @@ impl Client {
         };
         let signed = request.sign(signer.key).map_err(|_| Fail::App(AppError::Internal(crate::t!("core.collective.errors.unexpected"))))?;
         let mut builder = self.http.request(method, format!("{}{path}", self.base));
-        for (name, value) in signed.headers() {
+        for (name, value) in signed.sent_headers() {
             builder = builder.header(name, value);
         }
         if json {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Cropper from "react-easy-crop";
-import { ArrowLeft, Crop, ImagePlus, Loader2, RefreshCw, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, Crop, ImagePlus, Loader2, Maximize2, RefreshCw, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 
 import { api, toBackendError, type PhotoCrop, type ProfilePhoto } from "@/lib/api";
 import { defaultCrop, profilePhotoUrl, storeProfilePhoto, useProfilePhoto } from "@/lib/profile-photo";
@@ -9,6 +9,7 @@ import { ConfirmDeleteDialog } from "@/components/clone/confirm-delete-dialog";
 import { PhotoGuide } from "@/components/face-photo-checks";
 import { FacePhotoCapture, type CapturedPhoto } from "@/components/face-photo-capture";
 import { CroppedPhoto } from "@/components/profile-avatar";
+import { ProfilePhotoViewer, useTalkSample } from "@/components/profile/profile-photo-viewer";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -209,10 +210,12 @@ function ProfilePhotoDialog({ mode, profileId, photo, onClose }: { mode: Mode; p
   );
 }
 
-export function ProfilePhotoRow({ profileId }: { profileId: string }) {
+export function ProfilePhotoRow({ profileId, faceReady, onOpenFace }: { profileId: string; faceReady: boolean | null; onOpenFace?: () => void }) {
   const copy = t.account.photo;
   const { photo, loaded } = useProfilePhoto(profileId);
   const [dialog, setDialog] = useState<Mode | null>(null);
+  const [viewing, setViewing] = useState(false);
+  const talk = useTalkSample(photo, viewing);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -236,7 +239,18 @@ export function ProfilePhotoRow({ profileId }: { profileId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 items-center gap-3.5">
           {photo ? (
-            <CroppedPhoto src={profilePhotoUrl(photo)} crop={photo.crop} className="size-11" />
+            <button
+              type="button"
+              onClick={() => setViewing(true)}
+              aria-label={copy.enlarge}
+              title={copy.enlarge}
+              className="group relative shrink-0 cursor-zoom-in rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              <CroppedPhoto src={profilePhotoUrl(photo)} crop={photo.crop} className="size-11 transition-[filter] duration-200 group-hover:brightness-75" />
+              <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-xl text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+                <Maximize2 className="size-4 drop-shadow" />
+              </span>
+            </button>
           ) : (
             <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-dashed border-border bg-background/40 text-muted-foreground">
               <ImagePlus className="size-[18px]" />
@@ -271,6 +285,21 @@ export function ProfilePhotoRow({ profileId }: { profileId: string }) {
         <Alert tone="destructive" onDismiss={() => setError(null)}>
           {error}
         </Alert>
+      )}
+      {viewing && photo && (
+        <ProfilePhotoViewer
+          photo={photo}
+          faceReady={faceReady}
+          talk={talk}
+          onClose={() => setViewing(false)}
+          onOpenFace={
+            onOpenFace &&
+            (() => {
+              setViewing(false);
+              onOpenFace();
+            })
+          }
+        />
       )}
       {dialog && <ProfilePhotoDialog mode={dialog} profileId={profileId} photo={photo} onClose={() => setDialog(null)} />}
       <ConfirmDeleteDialog

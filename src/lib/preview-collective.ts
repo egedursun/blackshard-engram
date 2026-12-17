@@ -1,4 +1,6 @@
-import type { CollectiveBalance, CollectiveLedgerItem, CollectiveStatus, Profile, Specter, SpecterBook, SpecterSchema } from "@/lib/api";
+import type { CollectiveBalance, CollectiveLedgerItem, CollectivePayout, CollectivePayoutAccountStatus, CollectivePayoutProvider, CollectiveStatus, Profile, Specter, SpecterBook, SpecterSchema } from "@/lib/api";
+import { locale } from "@/i18n";
+import { RULES } from "@/lib/rules.generated";
 
 export const NOT_COLLECTIVE = Symbol("not collective");
 
@@ -16,11 +18,54 @@ let ledger: CollectiveLedgerItem[] = [];
 let openedPassword = "";
 let waitingMicro = 0;
 
+const params = new URLSearchParams(window.location.search);
+const PAYOUT_PAGE = 20;
+let blocked: { opens: number; micro: number }[] = [];
+let matureMicro = 0;
+let payoutAccount: CollectivePayoutAccountStatus = (params.get("payout") as CollectivePayoutAccountStatus | null) ?? "missing";
+const payoutProvider: CollectivePayoutProvider = (params.get("payouts") as CollectivePayoutProvider | null) ?? "simulated";
+let payouts: CollectivePayout[] = [];
+
+function earningsSplit() {
+  const now = Date.now();
+  for (const b of blocked.filter((x) => x.opens <= now)) matureMicro += b.micro;
+  blocked = blocked.filter((x) => x.opens > now);
+  let blockedMicro = blocked.reduce((sum, b) => sum + b.micro, 0);
+  let withdrawable = matureMicro;
+  let purchased = balanceMicro - withdrawable - blockedMicro;
+  if (purchased < 0) {
+    const taken = Math.min(withdrawable, -purchased);
+    withdrawable -= taken;
+    purchased += taken;
+  }
+  if (purchased < 0) {
+    const taken = Math.min(blockedMicro, -purchased);
+    blockedMicro -= taken;
+    purchased += taken;
+  }
+  const next = blocked.length ? Math.min(...blocked.map((b) => b.opens)) : null;
+  return { purchasedMicro: purchased, withdrawableMicro: withdrawable, blockedMicro, nextReleaseAt: next, nextReleaseMicro: next === null ? 0 : blocked.filter((b) => b.opens === next).reduce((sum, b) => sum + b.micro, 0) };
+}
+
+const bare = (micro: number): CollectiveBalance => ({ balanceMicro: micro, reservedMicro: 0, availableMicro: micro, copies: 0, bytes: 0, indexBytes: 0, purchasedMicro: micro, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0 });
+
 const balance = (): CollectiveBalance => {
   const others = ledger.some((e) => e.copy === OTHER_COPY) ? 1 : 0;
   const own = status.started ? 1 : 0;
-  return { balanceMicro, reservedMicro, availableMicro: balanceMicro - reservedMicro, copies: own + others, bytes: own * status.bytes + others * 2_400_000_000, indexBytes: own * 12_000_000 };
+  return { balanceMicro, reservedMicro, availableMicro: balanceMicro - reservedMicro, copies: own + others, bytes: own * status.bytes + others * 2_400_000_000, indexBytes: own * 12_000_000, ...earningsSplit() };
 };
+
+async function payoutMessage(key: string): Promise<{ code: string; message: string }> {
+  const core = locale() === "tr" ? (await import("../../src-tauri/locales/tr/core.json")).default : (await import("../../src-tauri/locales/en/core.json")).default;
+  const text = (core.collective.payouts as Record<string, string>)[key] ?? key;
+  return { code: "validation", message: text.replace("{rules.earning_block_days}", String(RULES.earningBlockDays)) };
+}
+
+function payoutQuote(creditsMicro: number) {
+  const gross = Math.floor((creditsMicro * RULES.payoutMicroUsdPerCredit) / MICRO / 10_000);
+  const fee = Math.ceil((gross * 25) / 10_000) + 25;
+  return { creditsMicro, rateMicroUsd: RULES.payoutMicroUsdPerCredit, grossCents: gross, feeCents: fee, netCents: gross - fee, expiresAt: Date.now() + RULES.quoteMinutes * 60_000 };
+}
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const OTHER_COPY = "5e1f".repeat(8);
@@ -35,9 +80,27 @@ function seedLedger(profile: string) {
     if (i === 21) entries.unshift({ at: now - i * day, kind: "download", amountMicro: -4_780_000, copy: OTHER_COPY });
     if (i === 12) entries.unshift({ at: now - i * day, kind: "purchase", amountMicro: 500 * MICRO, copy: null });
     if (i === 9) entries.unshift({ at: now - i * day, kind: "refund", amountMicro: 1_200_000, copy: profile });
+    if (i % 4 === 2) {
+      const price = (20 + (i % 5) * 5) * MICRO;
+      entries.unshift({ at: now - i * day - 1_800_000, kind: "earning", amountMicro: price, copy: profile });
+      entries.unshift({ at: now - i * day - 1_799_000, kind: "commission", amountMicro: -(price * (100 - RULES.ownerSharePercent)) / 100, copy: profile });
+      const share = (price * RULES.ownerSharePercent) / 100;
+      if (i > RULES.earningBlockDays) matureMicro += share;
+      else blocked.push({ opens: now - i * day - 1_800_000 + RULES.earningBlockDays * day, micro: share });
+    }
   }
   ledger = entries;
   balanceMicro = ledger.reduce((sum, e) => sum + e.amountMicro, 0);
+  const many = params.has("many");
+  payouts = Array.from({ length: many ? 1000 : 2 }, (_, i) => {
+    const q = payoutQuote((10 + (i % 7) * 5) * MICRO);
+    const at = now - (i + 1) * (many ? 3_600_000 : 14 * day);
+    return { id: (i + 4096).toString(16).padStart(32, "0"), creditsMicro: q.creditsMicro, grossCents: q.grossCents, feeCents: q.feeCents, netCents: q.netCents, status: i % 9 === 4 ? "failed" : "paid", createdAt: at, completedAt: at + 2 * 3_600_000 };
+  });
+  if (params.get("earnings") === "debt") {
+    ledger.unshift({ at: now - day, kind: "chargeback", amountMicro: -(balanceMicro + 140 * MICRO), copy: null });
+    balanceMicro = -140 * MICRO;
+  }
 }
 
 const PACKAGES = [
@@ -304,15 +367,61 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
         { id: OTHER_COPY, bytes: 2_400_000_000, lastSyncAt: Date.now() - 19 * day },
       ];
     case "collective_recovery_keys":
-      if (new URLSearchParams(window.location.search).has("many")) return Array.from({ length: 23 }, (_, i) => ({ keyId: (i + 16).toString(16).padStart(2, "0").repeat(32), creditKey: `BSC-${(1000 + i).toString(36).toUpperCase()}Q-2LMX-T5ZD-K7NB-9VHC-4EYP`, balance: { balanceMicro: (i + 1) * MICRO, reservedMicro: 0, availableMicro: (i + 1) * MICRO, copies: 0, bytes: 0, indexBytes: 0 }, inThisProfile: i === 0 }));
+      if (new URLSearchParams(window.location.search).has("many")) return Array.from({ length: 23 }, (_, i) => ({ keyId: (i + 16).toString(16).padStart(2, "0").repeat(32), creditKey: `BSC-${(1000 + i).toString(36).toUpperCase()}Q-2LMX-T5ZD-K7NB-9VHC-4EYP`, balance: bare((i + 1) * MICRO), inThisProfile: i === 0 }));
       return [
         { keyId: "a1".repeat(32), creditKey: status.creditKey ?? PREVIEW_KEY, balance: balance(), inThisProfile: status.creditKey !== null },
-        { keyId: "b2".repeat(32), creditKey: "BSC-R8QW-2LMX-T5ZD-K7NB-9VHC-4EYP", balance: { balanceMicro: 42 * MICRO, reservedMicro: 0, availableMicro: 42 * MICRO, copies: 0, bytes: 0, indexBytes: 0 }, inThisProfile: false },
+        { keyId: "b2".repeat(32), creditKey: "BSC-R8QW-2LMX-T5ZD-K7NB-9VHC-4EYP", balance: bare(42 * MICRO), inThisProfile: false },
       ];
     case "collective_recovery_use":
       status.creditKey = PREVIEW_KEY;
       if (ledger.length === 0) seedLedger(profileId());
       return { key: PREVIEW_KEY, waiting: false };
+    case "collective_payouts": {
+      const offset = Number(args?.offset ?? 0);
+      const items = payouts.slice(offset, offset + PAYOUT_PAGE);
+      return { provider: payoutProvider, account: payoutAccount, onboardingUrl: null, rateMicroUsd: RULES.payoutMicroUsdPerCredit, items, total: payouts.length, nextOffset: offset + PAYOUT_PAGE < payouts.length ? offset + PAYOUT_PAGE : null, pageSize: PAYOUT_PAGE };
+    }
+    case "collective_payout_account":
+      if (payoutAccount !== "ready") payoutAccount = "pending";
+      if (payoutProvider === "hosted") setTimeout(() => (payoutAccount = "ready"), 4000);
+      return { status: payoutAccount, onboardingUrl: payoutProvider === "hosted" ? "https://payouts.example.invalid/onboarding" : null };
+    case "collective_simulate_payout_account":
+      payoutAccount = args?.approve ? "ready" : "declined";
+      return { status: payoutAccount, onboardingUrl: null };
+    case "collective_payout_quote":
+    case "collective_withdraw": {
+      const micro = Number(args?.creditsMicro ?? 0);
+      const split = balance();
+      if (payoutAccount !== "ready") return Promise.reject(await payoutMessage("account_missing"));
+      if (balanceMicro <= 0 || micro <= 0 || micro > split.withdrawableMicro) return Promise.reject(await payoutMessage("insufficient"));
+      const q = payoutQuote(micro);
+      if (q.netCents <= 0) return Promise.reject(await payoutMessage("below_fee"));
+      if (cmd === "collective_payout_quote") return q;
+      if (Number(args?.netCents) !== q.netCents) return Promise.reject(await payoutMessage("quote_changed"));
+      matureMicro -= micro;
+      balanceMicro -= micro;
+      ledger.unshift({ at: Date.now(), kind: "withdrawal", amountMicro: -micro, copy: null });
+      const payout: CollectivePayout = { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), creditsMicro: micro, grossCents: q.grossCents, feeCents: q.feeCents, netCents: q.netCents, status: "pending", createdAt: Date.now(), completedAt: null };
+      payouts.unshift(payout);
+      return payout;
+    }
+    case "collective_simulate_mature":
+      for (const b of blocked) b.opens = Date.now() - 1;
+      return undefined;
+    case "collective_payout_status":
+      return payouts.find((p) => p.id === args?.id) ?? NOT_COLLECTIVE;
+    case "collective_simulate_payout": {
+      const found = payouts.find((p) => p.id === args?.id);
+      if (!found || found.status !== "pending") return Promise.reject(await payoutMessage("not_permitted"));
+      found.status = args?.paid ? "paid" : "failed";
+      found.completedAt = Date.now();
+      if (!args?.paid) {
+        matureMicro += found.creditsMicro;
+        balanceMicro += found.creditsMicro;
+        ledger.unshift({ at: Date.now(), kind: "withdrawal_returned", amountMicro: found.creditsMicro, copy: null });
+      }
+      return undefined;
+    }
     case "collective_recovery_rotate": {
       const renewed = "BSC-W4NE-W7KE-Y2RE-NEW3-D9XA-5TQM";
       status.creditKey = renewed;

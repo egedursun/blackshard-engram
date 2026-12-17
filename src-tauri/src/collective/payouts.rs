@@ -1,4 +1,4 @@
-use collective_protocol::api::{SimulatePayment, CREDIT_KEY_HEADER};
+use collective_protocol::api::{Checkout, SimulatePayment, CREDIT_KEY_HEADER};
 use collective_protocol::earnings::{paths, AccountStatus, Payout, PayoutAccount, PayoutStatus, Payouts, Quote, QuoteRequest, SimulatePayout, Withdraw};
 use collective_protocol::ErrorCode;
 use reqwest::Method;
@@ -26,12 +26,14 @@ pub struct PayoutView {
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct PayoutsView {
+    pub provider: &'static str,
     pub account: &'static str,
     pub onboarding_url: Option<String>,
     pub rate_micro_usd: i64,
     pub items: Vec<PayoutView>,
     pub total: u64,
     pub next_offset: Option<u64>,
+    pub page_size: u64,
 }
 
 #[derive(Serialize, Clone, Copy, Debug)]
@@ -51,6 +53,15 @@ fn account_name(status: AccountStatus) -> &'static str {
         AccountStatus::Ready => "ready",
         AccountStatus::Declined => "declined",
         AccountStatus::Missing | AccountStatus::Unknown => "missing",
+    }
+}
+
+fn provider_name(provider: Checkout) -> &'static str {
+    match provider {
+        Checkout::Simulated => "simulated",
+        Checkout::Hosted => "hosted",
+        Checkout::Unavailable => "unavailable",
+        Checkout::Unknown => "unknown",
     }
 }
 
@@ -102,7 +113,7 @@ fn key(state: &AppState, vault: &Vault) -> AppResult<String> {
 pub async fn list(state: &AppState, vault: &Vault, offset: u64) -> AppResult<PayoutsView> {
     let key = key(state, vault)?;
     let got: Payouts = Client::new()?.json::<(), _>(Method::GET, &format!("{}?offset={offset}", paths::PAYOUTS), &[(CREDIT_KEY_HEADER, &key)], None).await.map_err(failure)?;
-    Ok(PayoutsView { account: account_name(got.account.status), onboarding_url: got.account.onboarding_url, rate_micro_usd: got.rate_micro_usd, items: got.items.into_iter().map(Into::into).collect(), total: got.total, next_offset: got.next_offset })
+    Ok(PayoutsView { provider: provider_name(got.provider), account: account_name(got.account.status), onboarding_url: got.account.onboarding_url, rate_micro_usd: got.rate_micro_usd, items: got.items.into_iter().map(Into::into).collect(), total: got.total, next_offset: got.next_offset, page_size: collective_protocol::earnings::PAYOUT_PAGE })
 }
 
 pub async fn open_account(state: &AppState, vault: &Vault) -> AppResult<(&'static str, Option<String>)> {
@@ -127,6 +138,18 @@ pub async fn withdraw(state: &AppState, vault: &Vault, credits_micro: i64, net_c
     let key = key(state, vault)?;
     let got: Payout = Client::new()?.json(Method::POST, paths::PAYOUTS, &[(CREDIT_KEY_HEADER, &key)], Some(&Withdraw { credits_micro, net_cents })).await.map_err(failure)?;
     Ok(got.into())
+}
+
+pub async fn status(state: &AppState, vault: &Vault, id: &str) -> AppResult<PayoutView> {
+    let key = key(state, vault)?;
+    let got: Payout = Client::new()?.json::<(), _>(Method::GET, &paths::payout(id), &[(CREDIT_KEY_HEADER, &key)], None).await.map_err(failure)?;
+    Ok(got.into())
+}
+
+pub async fn simulate_mature(state: &AppState, vault: &Vault) -> AppResult<()> {
+    let key = key(state, vault)?;
+    let _: () = Client::new()?.json::<(), _>(Method::POST, paths::SIMULATE_MATURE, &[(CREDIT_KEY_HEADER, &key)], None).await.map_err(failure)?;
+    Ok(())
 }
 
 pub async fn simulate(id: &str, paid: bool) -> AppResult<()> {

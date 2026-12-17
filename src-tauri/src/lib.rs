@@ -309,6 +309,8 @@ pub fn run() {
             commands::collective::collective_simulate_payout_account,
             commands::collective::collective_payout_quote,
             commands::collective::collective_withdraw,
+            commands::collective::collective_payout_status,
+            commands::collective::collective_simulate_mature,
             commands::collective::collective_simulate_payout,
             commands::collective::collective_leave_sync,
             commands::collective::collective_running,

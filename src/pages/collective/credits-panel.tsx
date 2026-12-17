@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, ArrowUpDown, CircleDot, CloudDownload, Coins, Eye, EyeOff, HandCoins, HardDrive, LifeBuoy, Loader2, Lock, MessagesSquare, Percent, Plus, ReceiptText, RotateCw, Server, Undo2, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowUpDown, Banknote, CircleAlert, CircleDot, CloudDownload, Coins, Eye, EyeOff, HandCoins, HardDrive, LifeBuoy, Loader2, Lock, MessagesSquare, Percent, Plus, ReceiptText, RotateCw, Server, ShieldAlert, ShieldCheck, Undo2, Users, type LucideIcon } from "lucide-react";
 
 import { api, type CollectiveBalance, type CollectiveLedgerItem, type CollectiveLedgerKind } from "@/lib/api";
 import { locale, t } from "@/i18n";
@@ -16,6 +16,7 @@ import { RecoveryEmailRow } from "./email-change";
 import { KeyRecoveryDialog } from "./key-recovery";
 import { StandingCard, StandingDialog, useStanding } from "@/components/chat/collective/rating";
 import { dailyMicro, daysLeft, reservationMicro, type CollectiveState } from "./use-collective";
+import { EarningsSection } from "./earnings";
 
 const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string }> = {
   purchase: { icon: Coins, tone: "bg-success/12 text-success ring-success/25" },
@@ -29,6 +30,11 @@ const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string 
   traffic: { icon: ArrowUpDown, tone: "bg-brand-cyan/12 text-brand-cyan ring-brand-cyan/25" },
   earning: { icon: HandCoins, tone: "bg-success/12 text-success ring-success/25" },
   commission: { icon: Percent, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
+  withdrawal: { icon: Banknote, tone: "bg-brand-cyan/12 text-brand-cyan ring-brand-cyan/25" },
+  withdrawal_returned: { icon: Undo2, tone: "bg-success/12 text-success ring-success/25" },
+  chargeback: { icon: ShieldAlert, tone: "bg-destructive/10 text-destructive ring-destructive/25" },
+  clawback: { icon: ShieldAlert, tone: "bg-destructive/10 text-destructive ring-destructive/25" },
+  chargeback_recovered: { icon: ShieldCheck, tone: "bg-success/12 text-success ring-success/25" },
   unknown: { icon: CircleDot, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
 };
 
@@ -309,6 +315,15 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
         {credits ? (
           <div className="space-y-3">
             <BalanceFigures balance={credits.balance} days={days} />
+            {credits.balance.balanceMicro < 0 && (
+              <div role="status" className="flex items-start gap-3 rounded-xl bg-warning/[0.07] px-4 py-3 ring-1 ring-inset ring-warning/30">
+                <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-foreground">{C.debt.title}</p>
+                  <p className="mt-0.5 text-[12.5px] leading-6 text-muted-foreground">{C.debt.body(<CreditChip key="owed" micro={-credits.balance.balanceMicro} tone="need" />)}</p>
+                </div>
+              </div>
+            )}
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] leading-6 text-muted-foreground">
               <Users className="size-3.5" aria-hidden="true" />
               {credits.balance.copies > 0 ? C.payingFor(credits.balance.copies, <CreditChip key="daily" micro={Math.ceil(daily)} tone="plain" />) : C.payingNone}
@@ -319,13 +334,13 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
         )}
       </Section>
 
+      {credits && <EarningsSection balance={credits.balance} onChanged={refresh} />}
+
       {status?.started && <OwnStanding />}
 
       <Section title={C.ledger}>
         <Ledger state={state} profileId={profileId} />
       </Section>
-
-
     </div>
   );
 }
