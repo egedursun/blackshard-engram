@@ -7,6 +7,8 @@ pub const WINDOW_DAYS: i64 = 183;
 pub const WINDOW_MS: i64 = WINDOW_DAYS * 24 * 60 * 60 * 1000;
 pub const MIN_SCORE: u8 = 1;
 pub const MAX_SCORE: u8 = 5;
+pub const MAX_CALLERS: usize = 100;
+pub const HISTORY_MONTHS: usize = 12;
 
 pub mod paths {
     pub fn rating(message: &str) -> String {
@@ -17,8 +19,8 @@ pub mod paths {
         format!("/v1/copies/{copy}/standing")
     }
 
-    pub fn caller(copy: &str, caller: &str) -> String {
-        format!("/v1/copies/{copy}/callers/{caller}/standing")
+    pub fn callers(copy: &str) -> String {
+        format!("/v1/copies/{copy}/callers/standing")
     }
 }
 
@@ -73,9 +75,20 @@ pub struct Standing {
     pub own: Detail,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct Callers {
+    pub ids: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct CallerStanding {
+    pub id: String,
     pub standing: Option<Prestige>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct CallerStandings {
+    pub callers: Vec<CallerStanding>,
 }
 
 pub fn mean(scores: &[f64]) -> Option<f64> {
@@ -141,6 +154,6 @@ mod tests {
     fn ratings_travel_in_a_stable_shape() {
         assert_eq!(serde_json::to_value(Rating { side: Side::Provider, score: Some(4), until: 9 }).unwrap(), serde_json::json!({ "side": "provider", "score": 4, "until": 9 }));
         assert_eq!(paths::rating("ab"), "/v1/messages/ab/rating");
-        assert_eq!(paths::caller("me", "them"), "/v1/copies/me/callers/them/standing");
+        assert_eq!(paths::callers("me"), "/v1/copies/me/callers/standing");
     }
 }

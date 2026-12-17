@@ -115,6 +115,121 @@ impl std::fmt::Display for ParseError {
     }
 }
 
+pub const PRESTIGE: &str = "prestige";
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bound {
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub min_inclusive: bool,
+    pub max_inclusive: bool,
+}
+
+impl Bound {
+    pub fn holds(&self, value: f64) -> bool {
+        let above = match self.min {
+            Some(m) if self.min_inclusive => value >= m,
+            Some(m) => value > m,
+            None => true,
+        };
+        let below = match self.max {
+            Some(m) if self.max_inclusive => value <= m,
+            Some(m) => value < m,
+            None => true,
+        };
+        above && below
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PersonProblem {
+    InsideOrNot,
+    NotANumber(String),
+    Alone,
+}
+
+impl std::fmt::Display for PersonProblem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PersonProblem::InsideOrNot => write!(f, "prestige belongs to the person, not to a passage: use it as a criterion of its own or joined with AND, never inside OR or NOT"),
+            PersonProblem::NotANumber(t) => write!(f, "'{t}' is not a prestige; prestige is a number from 1 to 5, for example >=4[prestige]"),
+            PersonProblem::Alone => write!(f, "prestige only narrows people found by other criteria; add at least one criterion that searches their fields"),
+        }
+    }
+}
+
+fn mentions_prestige(expr: &Expr) -> bool {
+    match expr {
+        Expr::Term { target: Target::Meta(name), .. } => name == PRESTIGE,
+        Expr::Term { .. } => false,
+        Expr::And(items) | Expr::Or(items) => items.iter().any(mentions_prestige),
+        Expr::Not(inner) => mentions_prestige(inner),
+    }
+}
+
+fn number(text: &Option<String>) -> Result<Option<f64>, PersonProblem> {
+    match text {
+        None => Ok(None),
+        Some(t) => t.trim().replace(',', ".").parse::<f64>().map(Some).map_err(|_| PersonProblem::NotANumber(t.clone())),
+    }
+}
+
+fn bound_of(value: &Value) -> Result<Bound, PersonProblem> {
+    match value {
+        Value::Everything => Ok(Bound { min: None, max: None, min_inclusive: true, max_inclusive: true }),
+        Value::Word(t) | Value::Phrase(t) => {
+            let exact = number(&Some(t.clone()))?;
+            Ok(Bound { min: exact, max: exact, min_inclusive: true, max_inclusive: true })
+        }
+        Value::Range { min, max, min_inclusive, max_inclusive } => Ok(Bound { min: number(min)?, max: number(max)?, min_inclusive: *min_inclusive, max_inclusive: *max_inclusive }),
+    }
+}
+
+pub fn split_person(expr: &Expr) -> Result<(Option<Expr>, Vec<Bound>), PersonProblem> {
+    match expr {
+        Expr::Term { value, target: Target::Meta(name) } if name == PRESTIGE => Ok((None, vec![bound_of(value)?])),
+        Expr::And(items) => {
+            let mut rest = Vec::new();
+            let mut bounds = Vec::new();
+            for item in items {
+                let (kept, found) = split_person(item)?;
+                rest.extend(kept);
+                bounds.extend(found);
+            }
+            let rest = match rest.len() {
+                0 => None,
+                1 => rest.pop(),
+                _ => Some(Expr::And(rest)),
+            };
+            Ok((rest, bounds))
+        }
+        other if mentions_prestige(other) => Err(PersonProblem::InsideOrNot),
+        other => Ok((Some(other.clone()), Vec::new())),
+    }
+}
+
+pub fn ranks_by_prestige(expr: &Expr) -> Result<bool, PersonProblem> {
+    match expr {
+        Expr::Term { target: Target::Meta(name), .. } if name == PRESTIGE => Ok(true),
+        other if mentions_prestige(other) => Err(PersonProblem::InsideOrNot),
+        _ => Ok(false),
+    }
+}
+
+pub fn split_all(criteria: &[Expr]) -> Result<(Vec<Expr>, Vec<Bound>), PersonProblem> {
+    let mut kept = Vec::new();
+    let mut bounds = Vec::new();
+    for criterion in criteria {
+        let (rest, found) = split_person(criterion)?;
+        kept.extend(rest);
+        bounds.extend(found);
+    }
+    if kept.is_empty() && !bounds.is_empty() {
+        return Err(PersonProblem::Alone);
+    }
+    Ok((kept, bounds))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Token {
     Open,
@@ -406,6 +521,23 @@ mod tests {
         assert_eq!(parse("2015..2018").unwrap_err().problem, Problem::RangeNeedsField);
         assert_eq!(parse("a..b[kind]").unwrap_err().problem, Problem::RangeOnText("kind".into()));
         assert_eq!(parse(">[event_year]").unwrap_err().problem, Problem::BadRange(">".into()));
+    }
+
+    #[test]
+    fn prestige_is_taken_out_of_the_passages_and_kept_for_the_person() {
+        let (rest, bounds) = split_person(&parse("rust[57] AND >=4[prestige]").unwrap()).unwrap();
+        assert_eq!(rest, Some(parse("rust[57]").unwrap()));
+        assert!(bounds.len() == 1 && bounds[0].holds(4.0) && bounds[0].holds(4.6) && !bounds[0].holds(3.99));
+        let (rest, bounds) = split_person(&parse("3..4,5[prestige]").unwrap()).unwrap();
+        assert!(rest.is_none() && bounds[0].holds(4.5) && !bounds[0].holds(4.6));
+        assert_eq!(split_person(&parse("rust[57] OR >=4[prestige]").unwrap()), Err(PersonProblem::InsideOrNot));
+        assert_eq!(split_person(&parse("rust[57] AND NOT >=4[prestige]").unwrap()), Err(PersonProblem::InsideOrNot));
+        assert_eq!(split_all(&[parse(">=4[prestige]").unwrap()]), Err(PersonProblem::Alone), "prestige can't find people on its own");
+        let (kept, bounds) = split_all(&[parse("rust[57]").unwrap(), parse(">=4[prestige]").unwrap()]).unwrap();
+        assert_eq!((kept.len(), bounds.len()), (1, 1));
+        assert_eq!(ranks_by_prestige(&parse("*[prestige]").unwrap()), Ok(true));
+        assert_eq!(ranks_by_prestige(&parse("rust[57]").unwrap()), Ok(false));
+        assert!(Bound { min: None, max: None, min_inclusive: true, max_inclusive: true }.holds(1.0), "*[prestige] keeps anyone who has one");
     }
 
     #[test]

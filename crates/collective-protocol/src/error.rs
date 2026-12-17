@@ -33,6 +33,8 @@ pub enum ErrorCode {
     PriceChanged,
     QueueFull,
     AlreadyStarted,
+    SameCreditKey,
+    RatingClosed,
     #[serde(other)]
     Unknown,
 }
@@ -83,6 +85,8 @@ mod tests {
             (ErrorCode::CreditKeyRotated, "credit_key_rotated"),
             (ErrorCode::LineageDeleted, "lineage_deleted"),
             (ErrorCode::RateLimited, "rate_limited"),
+            (ErrorCode::SameCreditKey, "same_credit_key"),
+            (ErrorCode::RatingClosed, "rating_closed"),
         ];
         for (code, name) in wire {
             let json = format!(r#"{{"code":"{name}"}}"#);
