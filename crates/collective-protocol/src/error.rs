@@ -35,6 +35,9 @@ pub enum ErrorCode {
     AlreadyStarted,
     SameCreditKey,
     RatingClosed,
+    InsufficientEarnings,
+    PayoutAccountMissing,
+    PayoutBelowFee,
     #[serde(other)]
     Unknown,
 }
@@ -87,6 +90,9 @@ mod tests {
             (ErrorCode::RateLimited, "rate_limited"),
             (ErrorCode::SameCreditKey, "same_credit_key"),
             (ErrorCode::RatingClosed, "rating_closed"),
+            (ErrorCode::InsufficientEarnings, "insufficient_earnings"),
+            (ErrorCode::PayoutAccountMissing, "payout_account_missing"),
+            (ErrorCode::PayoutBelowFee, "payout_below_fee"),
         ];
         for (code, name) in wire {
             let json = format!(r#"{{"code":"{name}"}}"#);

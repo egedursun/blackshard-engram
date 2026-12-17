@@ -182,6 +182,16 @@ pub struct Balance {
     pub bytes: u64,
     #[serde(default)]
     pub index_bytes: u64,
+    #[serde(default)]
+    pub purchased_micro: i64,
+    #[serde(default)]
+    pub withdrawable_micro: i64,
+    #[serde(default)]
+    pub blocked_micro: i64,
+    #[serde(default)]
+    pub next_release_at: Option<i64>,
+    #[serde(default)]
+    pub next_release_micro: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -265,6 +275,11 @@ pub enum LedgerKind {
     Traffic,
     Earning,
     Commission,
+    Withdrawal,
+    WithdrawalReturned,
+    Chargeback,
+    Clawback,
+    ChargebackRecovered,
     #[serde(other)]
     Unknown,
 }
@@ -507,10 +522,10 @@ mod tests {
             assert_eq!(serde_json::to_string(&status).unwrap(), format!("\"{name}\""));
         }
         assert_eq!(serde_json::from_str::<CopyStatus>("\"frozen\"").unwrap(), CopyStatus::Unknown);
-        for (kind, name) in [(LedgerKind::Purchase, "purchase"), (LedgerKind::Storage, "storage"), (LedgerKind::ServerShare, "server_share"), (LedgerKind::Download, "download"), (LedgerKind::Refund, "refund"), (LedgerKind::Reservation, "reservation"), (LedgerKind::Transfer, "transfer")] {
+        for (kind, name) in [(LedgerKind::Purchase, "purchase"), (LedgerKind::Storage, "storage"), (LedgerKind::ServerShare, "server_share"), (LedgerKind::Download, "download"), (LedgerKind::Refund, "refund"), (LedgerKind::Reservation, "reservation"), (LedgerKind::Transfer, "transfer"), (LedgerKind::Withdrawal, "withdrawal"), (LedgerKind::WithdrawalReturned, "withdrawal_returned"), (LedgerKind::Chargeback, "chargeback"), (LedgerKind::Clawback, "clawback"), (LedgerKind::ChargebackRecovered, "chargeback_recovered")] {
             assert_eq!(serde_json::to_string(&kind).unwrap(), format!("\"{name}\""));
         }
-        assert_eq!(serde_json::from_str::<LedgerKind>("\"chargeback\"").unwrap(), LedgerKind::Unknown);
+        assert_eq!(serde_json::from_str::<LedgerKind>("\"bonus\"").unwrap(), LedgerKind::Unknown);
     }
 
     #[test]

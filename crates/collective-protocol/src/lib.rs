@@ -1,6 +1,7 @@
 pub mod api;
 pub mod conversations;
 pub mod discovery;
+pub mod earnings;
 pub mod expr;
 pub mod ratings;
 mod error;
