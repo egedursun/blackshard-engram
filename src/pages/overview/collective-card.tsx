@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Star } from "lucide-react";
 
 import { api, type CollectiveCredits, type CollectiveStatus, type SpecterBook, type Standing } from "@/lib/api";
 import { ScoreStars, formatScore } from "@/components/chat/collective/rating";
@@ -10,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { InlineError } from "@/components/ui/inline-error";
 import { Section } from "@/components/ui/section";
 import { specterName } from "@/pages/collective/use-specters";
+import { SpecterArt } from "@/pages/collective/specter-art";
 
 import { SectionLink } from "./section-link";
 
@@ -81,33 +81,38 @@ export function CollectiveCard({ onOpen }: { onOpen: () => void }) {
           </dl>
           <div className="space-y-2.5 border-t border-border/50 pt-4">
             <p className="text-[11.5px] text-muted-foreground">{O.specters}</p>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {book.specters.map((s) => {
                 const prestige = standing?.specters.find((x) => x.id === s.id)?.detail.prestige ?? null;
                 const live = s.on && !book.paused;
+                const state = s.on ? (book.paused ? C.specters.paused : t.collective.specters.on) : t.collective.specters.off;
                 return (
-                  <li key={s.id} className={cn("flex min-w-0 flex-col gap-1.5 rounded-xl px-3.5 py-2.5 ring-1 ring-inset", live ? "bg-brand-violet/[0.08] ring-brand-violet/30" : "bg-background/30 ring-border/60")}>
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className={cn("size-1.5 shrink-0 rounded-full", live ? "bg-success" : s.on ? "bg-warning" : "bg-muted-foreground/50")} aria-hidden="true" />
-                      <span className="truncate text-[13px] font-medium text-foreground">{specterName(s)}</span>
-                      <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{s.on ? (book.paused ? C.specters.paused : t.collective.specters.on) : t.collective.specters.off}</span>
-                    </span>
-                    {standing && (
-                      <span className="flex min-w-0 items-center gap-1.5 text-[12px] tabular-nums" title={prestige ? t.chat.collective.prestigeHint(formatInteger(prestige.raters)) : undefined}>
-                        {prestige ? (
-                          <>
-                            <Star className="size-3.5 fill-warning text-warning" aria-hidden="true" />
-                            <span className="font-semibold text-foreground">{formatScore(prestige.score)}</span>
-                            <span className="truncate text-muted-foreground">· {t.collective.standing.people(formatInteger(prestige.raters))}</span>
-                          </>
+                  <li key={s.id} className={cn("group relative flex min-w-0 overflow-hidden rounded-2xl ring-1 ring-inset transition-[box-shadow] duration-300", live ? "bg-brand-violet/[0.06] ring-brand-violet/35 shadow-[0_18px_40px_-28px] shadow-brand-violet/70" : "bg-card/40 ring-border/70")}>
+                    <SpecterArt kind={s.kind} seed={s.id} className={cn("w-[76px] shrink-0 self-stretch", !live && "opacity-75 saturate-[0.8]")} />
+                    <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 px-3.5 py-3">
+                      <div className="flex min-w-0 items-center justify-between gap-2">
+                        <span className="truncate text-[14px] font-semibold tracking-tight text-foreground">{specterName(s)}</span>
+                        <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-px text-[10.5px] font-medium ring-1 ring-inset", live ? "bg-success/10 text-success ring-success/25" : s.on ? "bg-warning/10 text-warning ring-warning/25" : "bg-background/40 text-muted-foreground ring-border/70")}>
+                          <span className={cn("size-1.5 rounded-full", live ? "bg-success" : s.on ? "bg-warning" : "bg-muted-foreground/60")} aria-hidden="true" />
+                          {state}
+                        </span>
+                      </div>
+                      {standing &&
+                        (prestige ? (
+                          <div className="flex min-w-0 items-center gap-2 tabular-nums" title={t.chat.collective.prestigeHint(formatInteger(prestige.raters))}>
+                            <span className="text-[17px] leading-none font-semibold text-foreground">{formatScore(prestige.score)}</span>
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                              <ScoreStars score={prestige.score} size="size-3" />
+                              <span className="truncate text-[10.5px] leading-none text-muted-foreground">{t.collective.standing.people(formatInteger(prestige.raters))}</span>
+                            </span>
+                          </div>
                         ) : (
-                          <>
-                            <Star className="size-3.5 text-muted-foreground/50" aria-hidden="true" />
-                            <span className="text-brand-cyan">{t.chat.collective.isNew}</span>
-                          </>
-                        )}
-                      </span>
-                    )}
+                          <div className="flex min-w-0 items-center gap-2" title={t.collective.standing.noneBody}>
+                            <ScoreStars score={0} size="size-3" />
+                            <span className="truncate text-[11px] font-medium text-brand-cyan">{t.chat.collective.isNew}</span>
+                          </div>
+                        ))}
+                    </div>
                   </li>
                 );
               })}

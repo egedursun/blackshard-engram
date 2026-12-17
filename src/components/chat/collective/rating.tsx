@@ -363,6 +363,10 @@ function change(detail: StandingDetail): number | null {
   return diff;
 }
 
+function yearOf(month: string): string {
+  return `’${month.slice(2, 4)}`;
+}
+
 function Chart({
   points,
   height,
@@ -378,10 +382,10 @@ function Chart({
 }) {
   const gradient = useId().replace(/:/g, "");
   const months = useMemo(() => lastMonths(12), []);
-  const width = compact ? 220 : 560;
+  const width = compact ? 300 : 560;
   const pad = compact
-    ? { left: 4, right: 4, top: 6, bottom: 6 }
-    : { left: 26, right: 14, top: 14, bottom: 26 };
+    ? { left: 16, right: 30, top: 10, bottom: 20 }
+    : { left: 26, right: 16, top: 14, bottom: 28 };
   const x = (i: number) =>
     pad.left + (i * (width - pad.left - pad.right)) / (months.length - 1);
   const y = (score: number) =>
@@ -402,6 +406,13 @@ function Chart({
     placed.length > 1
       ? `${line} L${x(placed[placed.length - 1].i).toFixed(1)},${height - pad.bottom} L${x(placed[0].i).toFixed(1)},${height - pad.bottom} Z`
       : "";
+  const last = placed[placed.length - 1];
+  const label = (i: number) => {
+    const m = months[i];
+    const yearChange = i === 0 || m.slice(0, 4) !== months[i - 1].slice(0, 4);
+    return yearChange ? `${monthLabel(m)} ${yearOf(m)}` : monthLabel(m);
+  };
+  const shownLabels = compact ? [0, 3, 6, 9, 11] : months.map((_, i) => i);
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
@@ -415,7 +426,7 @@ function Chart({
           <stop
             offset="0%"
             stopColor="var(--color-brand-violet)"
-            stopOpacity="0.35"
+            stopOpacity="0.38"
           />
           <stop
             offset="100%"
@@ -424,46 +435,62 @@ function Chart({
           />
         </linearGradient>
       </defs>
-      {!compact &&
-        [1, 3, 5].map((v) => (
-          <g key={v}>
-            <line
-              x1={pad.left}
-              x2={width - pad.right}
-              y1={y(v)}
-              y2={y(v)}
-              className="stroke-border/50"
-              strokeWidth={1}
-              strokeDasharray={v === 1 ? undefined : "3 4"}
-            />
-            <text
-              x={pad.left - 9}
-              y={y(v) + 3.5}
-              textAnchor="end"
-              className="fill-muted-foreground/80 text-[10px] tabular-nums"
-            >
-              {v}
-            </text>
-          </g>
-        ))}
-      {compact && (
+      <rect
+        x={pad.left}
+        y={pad.top}
+        width={width - pad.left - pad.right}
+        height={height - pad.top - pad.bottom}
+        rx={compact ? 4 : 6}
+        className="fill-white/[0.015] stroke-border/50"
+        strokeWidth={1}
+      />
+      {months.map((m, i) =>
+        i === 0 || i === months.length - 1 ? null : (
+          <line
+            key={m}
+            x1={x(i)}
+            x2={x(i)}
+            y1={pad.top}
+            y2={height - pad.bottom}
+            className="stroke-border/30"
+            strokeWidth={1}
+          />
+        ),
+      )}
+      {[2, 3, 4].map((v) => (
         <line
+          key={v}
           x1={pad.left}
           x2={width - pad.right}
-          y1={height - pad.bottom}
-          y2={height - pad.bottom}
-          className="stroke-border/60"
+          y1={y(v)}
+          y2={y(v)}
+          className="stroke-border/40"
           strokeWidth={1}
+          strokeDasharray={v === 3 ? undefined : "2 4"}
         />
-      )}
+      ))}
+      {[1, 3, 5].map((v) => (
+        <text
+          key={v}
+          x={pad.left - (compact ? 5 : 9)}
+          y={y(v) + 3.5}
+          textAnchor="end"
+          className={cn(
+            "fill-muted-foreground/75 tabular-nums",
+            compact ? "text-[9px]" : "text-[10px]",
+          )}
+        >
+          {v}
+        </text>
+      ))}
       {active !== null && active !== undefined && (
         <line
           x1={x(active)}
           x2={x(active)}
           y1={pad.top}
           y2={height - pad.bottom}
-          className="stroke-brand-lavender/40"
-          strokeWidth={1}
+          className="stroke-brand-lavender/50"
+          strokeWidth={1.25}
         />
       )}
       {area && <path d={area} fill={`url(#${gradient})`} />}
@@ -472,7 +499,7 @@ function Chart({
           d={line}
           fill="none"
           className="stroke-brand-violet"
-          strokeWidth={compact ? 1.75 : 2}
+          strokeWidth={2}
           strokeLinejoin="round"
           strokeLinecap="round"
         />
@@ -482,39 +509,59 @@ function Chart({
           key={p.month}
           cx={x(i)}
           cy={y(p.score)}
-          r={compact ? 2.75 : active === i ? 5.5 : 4}
+          r={active === i ? 5.5 : compact ? 3.25 : 4}
           className="fill-brand-lavender stroke-card"
           strokeWidth={2}
         />
       ))}
-      {!compact &&
-        months.map((m, i) => (
-          <g key={m}>
-            <text
-              x={x(i)}
-              y={height - 7}
-              textAnchor="middle"
-              className={cn(
-                "text-[10px]",
-                byMonth.has(m)
-                  ? "fill-foreground/80"
-                  : "fill-muted-foreground/55",
-              )}
-            >
-              {monthLabel(m)}
-            </text>
-            {onActive && byMonth.has(m) && (
-              <rect
-                x={x(i) - 20}
-                y={0}
-                width={40}
-                height={height}
-                fill="transparent"
-                onMouseEnter={() => onActive(i)}
-              />
-            )}
-          </g>
-        ))}
+      {last && (
+        <text
+          x={x(last.i) + (compact ? 7 : 9)}
+          y={y(last.p.score) + 3.5}
+          className={cn(
+            "fill-foreground font-semibold tabular-nums",
+            compact ? "text-[10px]" : "text-[11px]",
+          )}
+        >
+          {formatScore(last.p.score)}
+        </text>
+      )}
+      {shownLabels.map((i) => (
+        <text
+          key={months[i]}
+          x={x(i)}
+          y={height - (compact ? 5 : 8)}
+          textAnchor={
+            compact && i === 0
+              ? "start"
+              : compact && i === months.length - 1
+                ? "end"
+                : "middle"
+          }
+          className={cn(
+            compact ? "text-[9px]" : "text-[10px]",
+            byMonth.has(months[i])
+              ? "fill-foreground/80"
+              : "fill-muted-foreground/60",
+          )}
+        >
+          {label(i)}
+        </text>
+      ))}
+      {onActive &&
+        months.map((m, i) =>
+          byMonth.has(m) ? (
+            <rect
+              key={`h${m}`}
+              x={x(i) - 20}
+              y={0}
+              width={40}
+              height={height}
+              fill="transparent"
+              onMouseEnter={() => onActive(i)}
+            />
+          ) : null,
+        )}
     </svg>
   );
 }
@@ -837,7 +884,11 @@ export function PrestigeBadgeButton({
       }}
       disabled={detail === undefined}
       aria-label={S.open}
-      title={prestige ? t.chat.collective.prestigeHint(formatInteger(prestige.raters)) : undefined}
+      title={
+        prestige
+          ? t.chat.collective.prestigeHint(formatInteger(prestige.raters))
+          : undefined
+      }
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[12px] text-white/90 tabular-nums ring-1 ring-inset ring-white/15 backdrop-blur-md outline-none transition-colors hover:bg-black/70 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
         className,
@@ -933,9 +984,9 @@ export function StandingCard({
       <div className="min-w-0">
         <p className="mb-1.5 text-[11px] text-muted-foreground">{S.history}</p>
         {detail.history.length > 0 ? (
-          <Chart points={detail.history} height={58} compact />
+          <Chart points={detail.history} height={96} compact />
         ) : (
-          <p className="flex h-[58px] items-center text-[11.5px] text-muted-foreground/70">
+          <p className="flex h-[96px] items-center text-[11.5px] text-muted-foreground/70">
             {S.historyEmpty}
           </p>
         )}

@@ -2363,7 +2363,7 @@ function previewStanding() {
   const detail = (base: number, raters: number, spread: [number, number, number, number, number], from: number) => ({
     prestige: { score: base, raters },
     spread,
-    history: months.slice(from).map((month, i, all) => ({ month, score: Math.round((base - 0.6 + (0.6 * (i + 1)) / all.length + (i % 3 === 1 ? 0.15 : 0)) * 10) / 10, raters: Math.round((raters * (i + 1)) / all.length) })),
+    history: months.slice(from).map((month, i, all) => ({ month, score: i === all.length - 1 ? base : Math.round((base - 0.6 + (0.6 * (i + 1)) / all.length + (i % 3 === 1 ? 0.15 : 0)) * 10) / 10, raters: Math.round((raters * (i + 1)) / all.length) })),
   });
   return {
     specters: [
