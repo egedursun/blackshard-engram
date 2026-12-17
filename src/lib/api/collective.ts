@@ -119,6 +119,7 @@ export interface CollectivePurchase {
   status: "pending" | "paid" | "failed" | "unknown";
   package: CollectivePackage;
   checkoutUrl: string | null;
+  declined: "card" | "three_d_secure" | "unknown" | null;
 }
 
 export interface CollectiveCredits {
@@ -246,7 +247,7 @@ export const collectiveApi = {
   collectivePurchase: (pkg: string, waiveWithdrawal: boolean, key?: string) => call<CollectivePurchase>("collective_purchase", { package: pkg, waiveWithdrawal, key: key ?? null }),
   collectiveOpenPurchase: (id: string, pkg: string, waiveWithdrawal: boolean) => call<CollectivePurchase>("collective_open_purchase", { id, package: pkg, waiveWithdrawal }),
   collectivePurchaseStatus: (id: string) => call<CollectivePurchase>("collective_purchase_status", { id }),
-  collectiveSimulatePayment: (id: string, approve: boolean) => call<CollectivePurchase>("collective_simulate_payment", { id, approve }),
+  collectiveSimulatePayment: (id: string, approve: boolean, authenticated: boolean) => call<CollectivePurchase>("collective_simulate_payment", { id, approve, authenticated }),
   collectivePrices: () => call<CollectivePrices>("collective_prices"),
   collectivePayouts: (offset = 0) => call<CollectivePayouts>("collective_payouts", { offset }),
   collectivePayoutAccount: () => call<CollectivePayoutAccount>("collective_payout_account"),

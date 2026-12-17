@@ -137,9 +137,9 @@ pub async fn purchase_status(id: &str) -> AppResult<api::Purchase> {
     Ok(Client::new()?.json::<(), _>(Method::GET, &paths::purchase(id), &[], None).await?)
 }
 
-pub async fn simulate_payment(id: &str, approve: bool) -> AppResult<api::Purchase> {
+pub async fn simulate_payment(id: &str, approve: bool, authenticated: bool) -> AppResult<api::Purchase> {
     purchase_status(id).await?;
-    Ok(Client::new()?.json(Method::POST, &paths::simulate_payment(id), &[], Some(&api::SimulatePayment { approve })).await?)
+    Ok(Client::new()?.json(Method::POST, &paths::simulate_payment(id), &[], Some(&api::SimulateCheckout { approve, authenticated })).await?)
 }
 
 pub async fn prices() -> AppResult<Prices> {

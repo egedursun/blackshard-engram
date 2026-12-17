@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { BadgeCheck, Check, CircleX, Coins, CreditCard, ExternalLink, Loader2, LockKeyhole, Plus, ShieldCheck, Wrench } from "lucide-react";
+import { BadgeCheck, Check, CircleX, Coins, CreditCard, ExternalLink, Landmark, Loader2, LockKeyhole, Plus, ShieldCheck, Wrench } from "lucide-react";
 
 import { api, MICRO_PER_CREDIT, type CollectiveBalance, type CollectivePackage, type CollectivePackages, type CollectivePrices, type CollectivePurchase } from "@/lib/api";
 import { t } from "@/i18n";
@@ -14,7 +14,7 @@ import { CreditChip, Price, formatUsd } from "./credit-chip";
 import { dailyMicro } from "./use-collective";
 import { RULES } from "@/lib/rules.generated";
 
-type Step = { kind: "choose" } | { kind: "checkout"; purchase: CollectivePurchase } | { kind: "paid"; credits: number } | { kind: "failed" };
+type Step = { kind: "choose" } | { kind: "checkout"; purchase: CollectivePurchase } | { kind: "paid"; credits: number } | { kind: "failed"; unverified: boolean };
 
 export interface BuyTarget {
   start: (pkg: string, waive: boolean) => Promise<CollectivePurchase>;
@@ -56,7 +56,7 @@ function PackageCard({ pkg, best, saving, lasts, selected, onSelect }: { pkg: Co
       <div className="relative mt-4 border-t border-border/60 px-5 pt-3.5 pb-4">
         <Price cents={pkg.priceCents} currency={pkg.currency} className="text-[30px] text-foreground" />
         <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground tabular-nums">
-          {B.perCredit(formatUsd(pkg.priceCents / pkg.credits, pkg.currency, 3))}
+          {B.perCredit(formatUsd(pkg.priceCents / pkg.credits, pkg.currency, 4))}
           {saving !== null && saving > 0 && <span className="rounded-full bg-success/12 px-1.5 py-0.5 text-[10.5px] font-semibold text-success ring-1 ring-inset ring-success/25">{B.save(saving)}</span>}
         </p>
       </div>
@@ -64,11 +64,61 @@ function PackageCard({ pkg, best, saving, lasts, selected, onSelect }: { pkg: Co
   );
 }
 
+function SimulatedBank({ purchase, onDone }: { purchase: CollectivePurchase; onDone: (result: CollectivePurchase) => void }) {
+  const C = t.collective.buy.checkout;
+  const K = C.bank;
+  const action = useAction();
+  const price = formatUsd(purchase.package.priceCents, purchase.package.currency);
+  const decide = (authenticated: boolean) => void action.run(async () => onDone(await api.collectiveSimulatePayment(purchase.id, true, authenticated)));
+  return (
+    <div className="overflow-hidden rounded-2xl bg-[#f7f7fb] text-[#16161d] shadow-[0_20px_60px_-30px_rgba(0,0,0,.8)] ring-1 ring-black/10">
+      <div className="flex items-center justify-between gap-3 border-b border-black/10 px-5 py-3">
+        <span className="flex items-center gap-2 text-[13px] font-semibold">
+          <Landmark className="size-3.5 text-[#1f4f7a]" /> {K.name}
+        </span>
+        <span className="rounded-full bg-[#ffe9b8] px-2 py-0.5 text-[10.5px] font-semibold text-[#7a5200]">{C.simulated}</span>
+      </div>
+      <div className="space-y-4 px-5 py-4">
+        <div>
+          <p className="text-[15px] font-semibold">{K.title}</p>
+          <p className="mt-1 text-[12.5px] leading-5 text-[#5b5b6b]">{K.body}</p>
+        </div>
+        <div className="flex items-baseline justify-between gap-3 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-black/10">
+          <span className="text-[12.5px] text-[#5b5b6b]">{C.merchant}</span>
+          <span className="text-[14px] font-semibold tabular-nums">{price}</span>
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-[12px] text-[#5b5b6b]">{K.code}</p>
+          <div className="flex gap-2" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <span key={i} className="grid h-10 w-9 place-items-center rounded-lg bg-white text-[18px] font-semibold text-[#3b3b48] ring-1 ring-black/15">
+                •
+              </span>
+            ))}
+          </div>
+        </div>
+        <p className="text-[11.5px] leading-4 text-[#5b5b6b]">{K.note}</p>
+        {action.error && <p className="text-[12px] text-[#b42318]">{action.error}</p>}
+        <div className="flex gap-2">
+          <button type="button" disabled={action.busy} onClick={() => decide(false)} className="h-10 flex-1 cursor-pointer rounded-lg bg-white text-[13.5px] font-medium text-[#3b3b48] ring-1 ring-black/15 transition-colors hover:bg-[#efeff5] disabled:opacity-50">
+            {K.fail}
+          </button>
+          <button type="button" disabled={action.busy} onClick={() => decide(true)} className="flex h-10 flex-[1.6] cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#1f4f7a] text-[13.5px] font-semibold text-white transition-colors hover:bg-[#2a6296] disabled:opacity-50">
+            {action.busy ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />} {K.verify}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SimulatedCheckout({ purchase, onDone }: { purchase: CollectivePurchase; onDone: (result: CollectivePurchase) => void }) {
   const C = t.collective.buy.checkout;
   const action = useAction();
+  const [bank, setBank] = useState(false);
   const price = formatUsd(purchase.package.priceCents, purchase.package.currency);
-  const decide = (approve: boolean) => void action.run(async () => onDone(await api.collectiveSimulatePayment(purchase.id, approve)));
+  const decline = () => void action.run(async () => onDone(await api.collectiveSimulatePayment(purchase.id, false, false)));
+  if (bank) return <SimulatedBank purchase={purchase} onDone={onDone} />;
   return (
     <div className="overflow-hidden rounded-2xl bg-[#f7f7fb] text-[#16161d] shadow-[0_20px_60px_-30px_rgba(0,0,0,.8)] ring-1 ring-black/10">
       <div className="flex items-center justify-between gap-3 border-b border-black/10 px-5 py-3">
@@ -98,10 +148,10 @@ function SimulatedCheckout({ purchase, onDone }: { purchase: CollectivePurchase;
         <p className="text-[11.5px] leading-4 text-[#5b5b6b]">{C.simulatedNote}</p>
         {action.error && <p className="text-[12px] text-[#b42318]">{action.error}</p>}
         <div className="flex gap-2">
-          <button type="button" disabled={action.busy} onClick={() => decide(false)} className="h-10 flex-1 cursor-pointer rounded-lg bg-white text-[13.5px] font-medium text-[#3b3b48] ring-1 ring-black/15 transition-colors hover:bg-[#efeff5] disabled:opacity-50">
+          <button type="button" disabled={action.busy} onClick={decline} className="h-10 flex-1 cursor-pointer rounded-lg bg-white text-[13.5px] font-medium text-[#3b3b48] ring-1 ring-black/15 transition-colors hover:bg-[#efeff5] disabled:opacity-50">
             {C.decline}
           </button>
-          <button type="button" disabled={action.busy} onClick={() => decide(true)} className="flex h-10 flex-[1.6] cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#16161d] text-[13.5px] font-semibold text-white transition-colors hover:bg-[#2a2a36] disabled:opacity-50">
+          <button type="button" disabled={action.busy} onClick={() => setBank(true)} className="flex h-10 flex-[1.6] cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#16161d] text-[13.5px] font-semibold text-white transition-colors hover:bg-[#2a2a36] disabled:opacity-50">
             {action.busy && <Loader2 className="size-4 animate-spin" />} {C.approve} · {price}
           </button>
         </div>
@@ -197,7 +247,7 @@ export function BuyCreditsDialog({ open, target, balance, joining, onClose, onPa
     if (result.status === "paid") {
       setStep({ kind: "paid", credits: result.package.credits });
       onPaid();
-    } else if (result.status === "failed") setStep({ kind: "failed" });
+    } else if (result.status === "failed") setStep({ kind: "failed", unverified: result.declined === "three_d_secure" });
   }
 
   async function pay() {
@@ -293,8 +343,8 @@ export function BuyCreditsDialog({ open, target, balance, joining, onClose, onPa
           {step.kind === "failed" && (
             <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl bg-destructive/[0.06] px-6 py-7 text-center ring-1 ring-inset ring-destructive/25">
               <CircleX className="size-9 text-destructive" />
-              <p className="text-[16px] font-semibold text-foreground">{B.failed.title}</p>
-              <p className="text-[13px] text-muted-foreground">{B.failed.body}</p>
+              <p className="text-[16px] font-semibold text-foreground">{step.unverified ? B.unverified.title : B.failed.title}</p>
+              <p className="max-w-[460px] text-[13px] leading-6 text-muted-foreground">{step.unverified ? B.unverified.body : B.failed.body}</p>
               <div className="mt-1 flex gap-2">
                 <Button variant="ghost" onClick={onClose}>
                   {t.common.close}

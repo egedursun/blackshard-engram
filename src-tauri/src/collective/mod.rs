@@ -207,11 +207,12 @@ pub struct PurchaseView {
     pub status: collective_protocol::api::PurchaseStatus,
     pub package: PackageView,
     pub checkout_url: Option<String>,
+    pub declined: Option<collective_protocol::api::Decline>,
 }
 
 impl From<collective_protocol::api::Purchase> for PurchaseView {
     fn from(p: collective_protocol::api::Purchase) -> Self {
-        Self { id: p.id, status: p.status, package: p.package.into(), checkout_url: p.checkout_url }
+        Self { id: p.id, status: p.status, package: p.package.into(), checkout_url: p.checkout_url, declined: p.declined }
     }
 }
 

@@ -724,7 +724,13 @@ async fn earnings_are_blocked_withdrawn_and_charged_back_through_the_app() {
     let owner = joined(&state, "Selin Kazanan", password, 1).await;
     let caller = joined(&state, "Mert Ödeyen", password, 3).await;
     let bought = super::setup::purchase(&state, &caller.vault, "credits-500", true, None).await.unwrap();
-    super::setup::simulate_payment(&bought.id, true).await.unwrap();
+    super::setup::simulate_payment(&bought.id, true, true).await.unwrap();
+    let (funded, _) = super::setup::balance(&state, &caller.vault, 0).await.unwrap().unwrap();
+    let unverified = super::setup::purchase(&state, &caller.vault, "credits-500", true, None).await.unwrap();
+    let refused = super::setup::simulate_payment(&unverified.id, true, false).await.unwrap();
+    assert_eq!((refused.status, refused.declined), (collective_protocol::api::PurchaseStatus::Failed, Some(collective_protocol::api::Decline::ThreeDSecure)), "a payment the bank didn't authenticate never becomes credit");
+    let (unchanged, _) = super::setup::balance(&state, &caller.vault, 0).await.unwrap().unwrap();
+    assert_eq!(unchanged.balance_micro, funded.balance_micro);
     let owner_me = super::talk::Me::of(&state, &owner).unwrap();
     let caller_me = super::talk::Me::of(&state, &caller).unwrap();
     let bond = SpecterSetting { id: "bond".into(), kind: "bond".into(), name: None, description: None, on: true, price_micro: 10 * C, everyone: true, people: vec![], workspace: false };

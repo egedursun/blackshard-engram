@@ -211,7 +211,7 @@ fn sample_files(tenant: &UserData, stamp: &str) -> (PathBuf, PathBuf) {
 }
 
 fn cached_sample(tenant: &UserData) -> AppResult<Option<TalkSampleDto>> {
-    let Some((_, stamp)) = crate::profile_photo::talk_face(tenant)? else { return Ok(None) };
+    let Some((_, stamp)) = crate::profile_photo::talk_face_full(tenant)? else { return Ok(None) };
     let (video, meta) = sample_files(tenant, &stamp);
     if !video.is_file() {
         return Ok(None);
@@ -235,7 +235,7 @@ pub async fn talk_sample(app: AppHandle, state: State<'_, AppState>) -> AppResul
         if let Some(found) = cached_sample(&tenant)? {
             return Ok(found);
         }
-        let (photo, stamp) = crate::profile_photo::talk_face(&tenant)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile_photo.missing")))?;
+        let (photo, stamp) = crate::profile_photo::talk_face_full(&tenant)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile_photo.missing")))?;
         let (video, meta) = sample_files(&tenant, &stamp);
         let staging = video.with_extension("part.mp4");
         let _ = fs::remove_file(&staging);

@@ -18,6 +18,7 @@ const MAX_EDGE: u32 = 2048;
 const MIN_CROP: f64 = 64.0;
 const JPEG_QUALITY: u8 = 92;
 const TALK_EDGE: u32 = 384;
+const TALK_MAX_EDGE: u32 = 1920;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -155,11 +156,17 @@ pub fn talk_dir(data: &UserData) -> PathBuf {
     data.profile_dir.join("talk")
 }
 
+fn crop_side(meta: &Meta, crop: Crop) -> u32 {
+    let (w, h) = (meta.width as f64, meta.height as f64);
+    let (x, y) = ((crop.x * w).round() as u32, (crop.y * h).round() as u32);
+    ((crop.width * w).round() as u32).min(meta.width - x).min(meta.height - y).max(1)
+}
+
 fn cropped(data: &UserData, meta: &Meta, crop: Crop, edge: u32) -> AppResult<image::RgbImage> {
     let image = image::open(path(data)).map_err(|_| AppError::Validation(crate::t!("core.talk.photo_unreadable")))?;
     let (w, h) = (meta.width as f64, meta.height as f64);
     let (x, y) = ((crop.x * w).round() as u32, (crop.y * h).round() as u32);
-    let side = ((crop.width * w).round() as u32).min(meta.width - x).min(meta.height - y).max(1);
+    let side = crop_side(meta, crop);
     Ok(image.crop_imm(x, y, side, side).resize(edge, edge, image::imageops::FilterType::Lanczos3).to_rgb8())
 }
 
@@ -175,18 +182,33 @@ pub fn avatar_jpeg(data: &UserData) -> AppResult<Option<Vec<u8>>> {
 }
 
 pub fn talk_face(data: &UserData) -> AppResult<Option<(PathBuf, String)>> {
+    talk_face_at(data, |_| TALK_EDGE)
+}
+
+pub fn talk_face_full(data: &UserData) -> AppResult<Option<(PathBuf, String)>> {
+    talk_face_at(data, |side| side.min(TALK_MAX_EDGE))
+}
+
+fn talk_face_at(data: &UserData, edge: impl Fn(u32) -> u32) -> AppResult<Option<(PathBuf, String)>> {
     let Some(meta) = get(data)? else { return Ok(None) };
     let crop = fit(meta.crop, meta.width, meta.height)?;
-    let stamp = format!("{}-{:.0}-{:.0}-{:.0}-{:.0}-{TALK_EDGE}", meta.updated_at, crop.x * 1e6, crop.y * 1e6, crop.width * 1e6, crop.height * 1e6);
+    let edge = edge(crop_side(&meta, crop));
+    let key = format!("{}-{:.0}-{:.0}-{:.0}-{:.0}", meta.updated_at, crop.x * 1e6, crop.y * 1e6, crop.width * 1e6, crop.height * 1e6);
+    let stamp = format!("{key}-{edge}");
     let dir = talk_dir(data);
     let face = dir.join(format!("face-{stamp}.jpg"));
     if face.is_file() {
         return Ok(Some((face, stamp)));
     }
-    let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir)?;
-    let square = cropped(data, &meta, crop, TALK_EDGE)?;
-    let staging = dir.join("face.next.jpg");
+    for entry in fs::read_dir(&dir)?.flatten() {
+        if !entry.file_name().to_string_lossy().contains(&key) {
+            let path = entry.path();
+            let _ = if path.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+        }
+    }
+    let square = cropped(data, &meta, crop, edge)?;
+    let staging = dir.join(format!("face-{stamp}.next.jpg"));
     let mut file = BufWriter::new(File::create(&staging)?);
     JpegEncoder::new_with_quality(&mut file, JPEG_QUALITY).encode_image(&square).map_err(|_| AppError::Internal(crate::t!("core.profile_photo.save_failed")))?;
     file.into_inner().map_err(|e| AppError::Internal(e.to_string()))?.sync_all()?;

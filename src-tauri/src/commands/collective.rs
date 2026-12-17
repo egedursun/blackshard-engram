@@ -283,8 +283,8 @@ pub async fn collective_purchase_status(app: AppHandle, state: State<'_, AppStat
 }
 
 #[tauri::command]
-pub async fn collective_simulate_payment(app: AppHandle, state: State<'_, AppState>, id: String, approve: bool) -> AppResult<PurchaseView> {
-    let purchase = setup::simulate_payment(&id, approve).await?;
+pub async fn collective_simulate_payment(app: AppHandle, state: State<'_, AppState>, id: String, approve: bool, authenticated: bool) -> AppResult<PurchaseView> {
+    let purchase = setup::simulate_payment(&id, approve, authenticated).await?;
     if purchase.status == collective_protocol::api::PurchaseStatus::Paid {
         resume(&app, &state);
     }

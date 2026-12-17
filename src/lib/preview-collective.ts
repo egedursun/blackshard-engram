@@ -108,13 +108,13 @@ const PACKAGES = [
   { id: "credits-1000", credits: 1000, priceCents: 7990, currency: "USD" },
   { id: "credits-2000", credits: 2000, priceCents: 14990, currency: "USD" },
 ];
-const purchases = new Map<string, { package: (typeof PACKAGES)[number]; status: "pending" | "paid" | "failed"; key: string | null }>();
+const purchases = new Map<string, { package: (typeof PACKAGES)[number]; status: "pending" | "paid" | "failed"; key: string | null; declined: "card" | "three_d_secure" | null }>();
 
 function purchase(pkg: string, key: string | null) {
   const found = PACKAGES.find((p) => p.id === pkg) ?? PACKAGES[0];
   const id = Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32);
-  purchases.set(id, { package: found, status: "pending", key });
-  return { id, status: "pending", package: found, checkoutUrl: null };
+  purchases.set(id, { package: found, status: "pending", key, declined: null });
+  return { id, status: "pending", package: found, checkoutUrl: null, declined: null };
 }
 
 function credit(micro: number) {
@@ -299,11 +299,12 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       const found = purchases.get(String(args?.id));
       if (!found) return NOT_COLLECTIVE;
       if (cmd === "collective_simulate_payment" && found.status === "pending") {
-        found.status = args?.approve ? "paid" : "failed";
+        found.status = args?.approve && args?.authenticated ? "paid" : "failed";
+        found.declined = found.status === "paid" ? null : args?.approve ? "three_d_secure" : "card";
         if (found.status === "paid" && found.key && found.key === status.waitingKey) waitingMicro += found.package.credits * MICRO;
         else if (found.status === "paid") credit(found.package.credits * MICRO);
       }
-      return { id: args?.id, status: found.status, package: found.package, checkoutUrl: null };
+      return { id: args?.id, status: found.status, package: found.package, checkoutUrl: null, declined: found.declined };
     }
     case "collective_start":
       status.started = true;
