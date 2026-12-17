@@ -4,7 +4,7 @@ use base64::Engine;
 use collective_protocol::api::{paths, PublicProfile, MAX_PROFILE_NAME_CHARS};
 use reqwest::Method;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 
 use super::common::{blocking, now_ms};
 use crate::collective::{self, client::{Client, Signer}};
@@ -91,7 +91,7 @@ async fn change(app: &AppHandle, state: &AppState, tenant: Arc<UserData>, reinde
     Ok(result)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_get(state: State<'_, AppState>) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     let inner = state.inner().clone();
@@ -104,7 +104,7 @@ pub async fn specters_get(state: State<'_, AppState>) -> AppResult<SpectersView>
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_create(app: AppHandle, state: State<'_, AppState>, name: String, description: String, fields: Vec<u16>, mode: Mode) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     super::engrave::ensure_tagging(&state)?;
@@ -128,7 +128,7 @@ pub async fn specters_create(app: AppHandle, state: State<'_, AppState>, name: S
     Ok(view)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_card(state: State<'_, AppState>, id: String) -> AppResult<Option<String>> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -140,18 +140,18 @@ pub async fn specters_card(state: State<'_, AppState>, id: String) -> AppResult<
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     let profile = tenant.profile_id.clone();
     let gone = id.clone();
     let view = change(&app, &state, tenant, true, move |conn, _| specters::delete(conn, &id)).await?;
     state.search.release_specter_scopes_with(&profile, &gone).await;
-    let _ = app.emit(crate::chat::SETTINGS_EVENT, ());
+    crate::alerts::emit_all(&app, crate::chat::SETTINGS_EVENT, ());
     Ok(view)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_update(app: AppHandle, state: State<'_, AppState>, id: String, patch: Patch) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     let reindex = patch.mode.is_some();
@@ -161,13 +161,13 @@ pub async fn specters_update(app: AppHandle, state: State<'_, AppState>, id: Str
     change(&app, &state, tenant, reindex, move |conn, own| specters::update(conn, own, &id, patch)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_set_paused(app: AppHandle, state: State<'_, AppState>, paused: bool) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     change(&app, &state, tenant, false, move |conn, _| specters::set_paused(conn, paused)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_set_on(app: AppHandle, state: State<'_, AppState>, id: String, on: bool) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     if on {
@@ -249,7 +249,7 @@ pub struct SchemaView {
     pub presets: std::collections::BTreeMap<&'static str, Vec<u16>>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub fn specters_schema() -> SchemaView {
     use crate::engrave::schema::{self, Preset};
     let sections = schema::sections()
@@ -271,7 +271,7 @@ pub struct Readiness {
     pub card: bool,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_readiness(state: State<'_, AppState>, id: String) -> AppResult<Readiness> {
     let tenant = state.active_data()?;
     let started = collective::load(&state, &tenant.profile_id).started;
@@ -301,7 +301,7 @@ pub struct ProfileLookup {
     pub photo: Option<String>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_lookup(state: State<'_, AppState>, id: String) -> AppResult<ProfileLookup> {
     let tenant = state.active_data()?;
     let id = id.trim().to_lowercase();
@@ -324,7 +324,7 @@ pub async fn specters_lookup(state: State<'_, AppState>, id: String) -> AppResul
     Ok(ProfileLookup { id: found.id, name: found.name, photo })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_hidden(state: State<'_, AppState>) -> AppResult<Vec<String>> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -335,7 +335,7 @@ pub async fn specters_hidden(state: State<'_, AppState>) -> AppResult<Vec<String
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_set_hidden(state: State<'_, AppState>, record_key: String, hidden: bool) -> AppResult<Vec<String>> {
     let tenant = state.active_data()?;
     let data = Arc::clone(&tenant);
@@ -363,13 +363,13 @@ fn work_limits(tenant: &crate::user_data::UserData) -> AppResult<WorkLimits> {
     Ok(WorkLimits { limits, used_bytes: crate::tools::computer::room::size(&crate::tools::computer::room::root(tenant)) })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_limits(state: State<'_, AppState>) -> AppResult<WorkLimits> {
     let tenant = state.active_data()?;
     blocking(move || work_limits(&tenant)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn specters_set_limits(state: State<'_, AppState>, limits: crate::tools::computer::room::Limits) -> AppResult<WorkLimits> {
     let tenant = state.active_data()?;
     blocking(move || {

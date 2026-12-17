@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::{AppHandle, Runtime};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
@@ -101,8 +101,10 @@ impl Questions {
         lock(&self.pending).insert(id.clone(), (question.clone(), tx));
         let owner = lock(&self.owner).clone();
         let on_screen = owner.is_empty() || crate::alerts::shown(app, &owner);
-        if on_screen {
-            let _ = app.emit(EVENT, &question);
+        if owner.is_empty() {
+            crate::alerts::emit_all(app, EVENT, &question);
+        } else {
+            crate::alerts::emit_shown(app, &owner, EVENT, &question);
         }
         if !on_screen || crate::alerts::unfocused(app) {
             crate::alerts::send(app, &owner, crate::alerts::Kind::Waiting, "BlackShard", &crate::t!("core.questions.waiting"));
@@ -112,8 +114,11 @@ impl Questions {
             _ = cancel.cancelled() => None,
         };
         lock(&self.pending).remove(&id);
-        if owner.is_empty() || crate::alerts::shown(app, &owner) {
-            let _ = app.emit(EVENT, Question { status: if answer.is_some() { "answered" } else { "cancelled" }, ..question });
+        let settled = Question { status: if answer.is_some() { "answered" } else { "cancelled" }, ..question };
+        if owner.is_empty() {
+            crate::alerts::emit_all(app, EVENT, settled);
+        } else {
+            crate::alerts::emit_shown(app, &owner, EVENT, settled);
         }
         answer
     }

@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 
 use super::common::{blocking, now_ms};
 use crate::agent::{self, Kind, Record};
@@ -52,7 +52,7 @@ fn count(conn: &rusqlite::Connection, sql: &str) -> AppResult<i64> {
     Ok(conn.query_row(sql, [], |r| r.get(0))?)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn data_stats(state: State<'_, AppState>) -> AppResult<DataStats> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -80,7 +80,7 @@ pub async fn data_stats(state: State<'_, AppState>) -> AppResult<DataStats> {
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn agent_memory_page(state: State<'_, AppState>, kind: Option<String>, query: Option<String>, offset: Option<usize>, limit: Option<usize>) -> AppResult<MemoryPage> {
     let tenant = state.active_data()?;
     let kind = match kind.as_deref().filter(|k| !k.is_empty()) {
@@ -96,10 +96,10 @@ pub async fn agent_memory_page(state: State<'_, AppState>, kind: Option<String>,
 
 fn memory_changed(app: &AppHandle, state: &AppState) {
     state.search.agent_changed();
-    let _ = app.emit(agent::CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, agent::CHANGED_EVENT, ());
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn agent_memory_edit(app: AppHandle, state: State<'_, AppState>, id: String, content: String) -> AppResult<Record> {
     let tenant = state.active_data()?;
     let record = blocking(move || agent::edit_any(&*tenant.conn()?, &id, &content, now_ms())).await?;
@@ -107,7 +107,7 @@ pub async fn agent_memory_edit(app: AppHandle, state: State<'_, AppState>, id: S
     Ok(record)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn agent_memory_remove(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
     let tenant = state.active_data()?;
     blocking(move || agent::remove_any(&tenant, &*tenant.conn()?, &id)).await?;
@@ -138,7 +138,7 @@ fn clear_chats(state: &AppState, tenant: &crate::user_data::UserData) -> AppResu
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn data_clear(app: AppHandle, state: State<'_, AppState>, scope: Scope) -> AppResult<DataStats> {
     let tenant = state.active_data()?;
     let shared = state.inner().clone();
@@ -180,7 +180,7 @@ pub async fn data_clear(app: AppHandle, state: State<'_, AppState>, scope: Scope
     state.triggers.wake();
     memory_changed(&app, &state);
     for event in [agent::artifacts::CHANGED_EVENT, agent::tasks::CHANGED_EVENT, agent::triggers::CHANGED_EVENT, agent::proactive::CHANGED_EVENT, RESET_EVENT] {
-        let _ = app.emit(event, ());
+        crate::alerts::emit_all(&app, event, ());
     }
-    data_stats(state).await
+    data_stats(crate::caller::Caller::current(), state).await
 }

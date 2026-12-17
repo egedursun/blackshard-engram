@@ -161,8 +161,7 @@ fn quit<R: Runtime>(app: &AppHandle<R>) {
         return;
     }
     show(app);
-    use tauri::Emitter;
-    let _ = app.emit(crate::collective::LEAVE_EVENT, "quit");
+    crate::alerts::emit_desktop(app, crate::collective::LEAVE_EVENT, "quit");
 }
 
 pub fn quit_now<R: Runtime>(app: &AppHandle<R>) {

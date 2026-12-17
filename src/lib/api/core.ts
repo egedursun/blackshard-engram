@@ -6,6 +6,23 @@ import { t } from "@/i18n";
 
 export type { UnlistenFn };
 
+export interface Remote {
+  call(cmd: string, args?: Record<string, unknown>): Promise<unknown>;
+  upload(cmd: string, bytes: Uint8Array, headers?: Record<string, string>): Promise<unknown>;
+  subscribe(event: string, handler: (payload: unknown) => void): Promise<UnlistenFn>;
+  fileUrl(path: string): string;
+}
+
+let remote: Remote | null = null;
+
+export function connectRemote(next: Remote): void {
+  remote = next;
+}
+
+export function remoteLink(): Remote | null {
+  return remote;
+}
+
 export class BackendError extends Error {
   readonly code: string;
 
@@ -41,6 +58,7 @@ async function previewCall(cmd: string, args?: Record<string, unknown>): Promise
 
 export async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   try {
+    if (remote) return (await remote.call(cmd, args)) as T;
     if (isPreview) return (await previewCall(cmd, args)) as T;
     return await invoke<T>(cmd, args);
   } catch (err) {
@@ -55,6 +73,7 @@ interface UploadOptions {
 
 export async function upload<T>(cmd: string, body: () => Uint8Array | Promise<Uint8Array>, options: UploadOptions = {}): Promise<T> {
   try {
+    if (remote) return (await remote.upload(cmd, await body(), options.headers)) as T;
     if (isPreview) {
       const { preview } = options;
       return (await (typeof preview === "function" ? preview() : previewCall(cmd, preview))) as T;
@@ -74,18 +93,20 @@ export async function blobBytes(blob: Blob): Promise<Uint8Array> {
 }
 
 export function subscribe<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {
+  if (remote) return remote.subscribe(event, handler as (payload: unknown) => void);
   if (isPreview) return loadPreview ? loadPreview().then(({ previewListen }) => previewListen(event, handler as (payload: unknown) => void)) : Promise.resolve(() => undefined);
   return listen<T>(event, (e) => handler(e.payload));
 }
 
 export function fileUrl(path: string): string {
   if (!path) return "";
+  if (remote) return remote.fileUrl(path);
   if (isPreview) return /^https?:\/\//.test(path) ? path : "";
   return convertFileSrc(path);
 }
 
 export async function openExternal(url: string): Promise<void> {
-  if (isPreview) {
+  if (isPreview || remote) {
     window.open(url, "_blank", "noopener,noreferrer");
     return;
   }
@@ -93,4 +114,3 @@ export async function openExternal(url: string): Promise<void> {
   await openUrl(url);
 }
 
-export { convertFileSrc };

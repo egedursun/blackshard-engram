@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 use super::common::{blocking, now_ms};
 use crate::agent::{inner, proactive, tasks, triggers};
@@ -62,11 +62,11 @@ fn view(state: &AppState, trigger: triggers::Trigger) -> TriggerView {
 }
 
 fn changed(app: &AppHandle, event: &str) {
-    let _ = app.emit(event, ());
-    let _ = app.emit(crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, event, ());
+    crate::alerts::emit_all(app, crate::agent::CHANGED_EVENT, ());
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn tasks_list(state: State<'_, AppState>) -> AppResult<Vec<TaskView>> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -76,7 +76,7 @@ pub async fn tasks_list(state: State<'_, AppState>) -> AppResult<Vec<TaskView>> 
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn task_set_status(app: AppHandle, state: State<'_, AppState>, id: String, status: String) -> AppResult<()> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -85,7 +85,7 @@ pub async fn task_set_status(app: AppHandle, state: State<'_, AppState>, id: Str
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn task_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -94,14 +94,14 @@ pub async fn task_delete(app: AppHandle, state: State<'_, AppState>, id: String)
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn triggers_list(state: State<'_, AppState>) -> AppResult<Vec<TriggerView>> {
     let tenant = state.active_data()?;
     let list = blocking(move || triggers::list(&*tenant.conn()?, None)).await?;
     Ok(list.into_iter().map(|t| view(&state, t)).collect())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn trigger_create(app: AppHandle, state: State<'_, AppState>, input: TriggerInput) -> AppResult<TriggerView> {
     let tenant = state.active_data()?;
     let created = blocking(move || {
@@ -117,7 +117,7 @@ pub async fn trigger_create(app: AppHandle, state: State<'_, AppState>, input: T
     Ok(view(&state, created))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn trigger_update(app: AppHandle, state: State<'_, AppState>, id: String, input: TriggerInput) -> AppResult<TriggerView> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -148,7 +148,7 @@ pub struct RunPage {
     pub next_offset: Option<usize>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn trigger_runs(state: State<'_, AppState>, id: String, offset: usize, limit: usize) -> AppResult<RunPage> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -162,7 +162,7 @@ pub struct CronPreview {
     error: Option<String>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn cron_preview(expr: String) -> CronPreview {
     match triggers::cron_runs(&expr, now_ms(), 3) {
         Ok(next) => CronPreview { next, error: None },
@@ -170,19 +170,19 @@ pub async fn cron_preview(expr: String) -> CronPreview {
     }
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn notifications_get(state: State<'_, AppState>) -> AppResult<crate::alerts::Settings> {
     let tenant = state.active_data()?;
     blocking(move || crate::alerts::load(&tenant)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn notifications_save(state: State<'_, AppState>, settings: crate::alerts::Settings) -> AppResult<crate::alerts::Settings> {
     let tenant = state.active_data()?;
     blocking(move || crate::alerts::save(&tenant, &settings)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn trigger_set_enabled(app: AppHandle, state: State<'_, AppState>, id: String, enabled: bool) -> AppResult<TriggerView> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -192,7 +192,7 @@ pub async fn trigger_set_enabled(app: AppHandle, state: State<'_, AppState>, id:
     Ok(view(&state, updated))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn trigger_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -202,7 +202,7 @@ pub async fn trigger_delete(app: AppHandle, state: State<'_, AppState>, id: Stri
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn trigger_run(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -214,7 +214,7 @@ pub async fn trigger_run(app: AppHandle, state: State<'_, AppState>, id: String)
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn automation_stats(state: State<'_, AppState>) -> AppResult<AutomationStats> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -228,19 +228,19 @@ pub async fn automation_stats(state: State<'_, AppState>) -> AppResult<Automatio
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn proactive_get(state: State<'_, AppState>) -> AppResult<proactive::View> {
     let tenant = state.active_data()?;
     blocking(move || proactive::view(&tenant)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn proactive_conversations(state: State<'_, AppState>, offset: usize, limit: usize) -> AppResult<proactive::ReachPage> {
     let tenant = state.active_data()?;
     blocking(move || proactive::conversations(&tenant, offset, limit)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn proactive_save(app: AppHandle, state: State<'_, AppState>, settings: proactive::Settings) -> AppResult<proactive::View> {
     let tenant = state.active_data()?;
     let view = blocking(move || {
@@ -252,17 +252,17 @@ pub async fn proactive_save(app: AppHandle, state: State<'_, AppState>, settings
     Ok(view)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn proactive_inner_add(app: AppHandle, state: State<'_, AppState>, draft: inner::Draft) -> AppResult<proactive::View> {
     inner_change(app, state, move |tenant| inner::add(tenant, &draft, now_ms()).map(|_| ())).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn proactive_inner_edit(app: AppHandle, state: State<'_, AppState>, id: String, draft: inner::Draft) -> AppResult<proactive::View> {
     inner_change(app, state, move |tenant| inner::edit(tenant, &id, &draft, now_ms()).map(|_| ())).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn proactive_inner_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<proactive::View> {
     inner_change(app, state, move |tenant| inner::remove(tenant, &id).map(|_| ())).await
 }
@@ -278,7 +278,7 @@ async fn inner_change(app: AppHandle, state: State<'_, AppState>, edit: impl FnO
     Ok(view)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn proactive_run(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
     let tenant = state.active_data()?;
     tauri::async_runtime::spawn(async move { proactive::run(&app, &tenant).await });

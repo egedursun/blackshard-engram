@@ -158,7 +158,7 @@ pub fn spawn_judged(app: &AppHandle, data: &Arc<UserData>, id: &str, side: Side,
 }
 
 pub fn emit(app: &AppHandle) {
-    let _ = tauri::Emitter::emit(app, super::incoming::CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, super::incoming::CHANGED_EVENT, ());
 }
 
 pub async fn standing(state: &AppState, data: &UserData) -> AppResult<Standing> {

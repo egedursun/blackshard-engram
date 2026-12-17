@@ -6,7 +6,7 @@ use collective_protocol::ErrorCode;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use super::letters::Letter;
 use super::talk::{self, Me};
@@ -136,7 +136,7 @@ fn wake_next_hour(app: &AppHandle, data: &Arc<UserData>) {
 }
 
 fn emit(app: &AppHandle) {
-    let _ = app.emit(CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, CHANGED_EVENT, ());
 }
 
 async fn recover(me: &Me, data: &UserData) {

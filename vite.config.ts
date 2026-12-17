@@ -2,7 +2,52 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
-import type { Plugin } from "vite";
+import { readFileSync } from "node:fs";
+import { transformWithEsbuild, type Plugin } from "vite";
+
+const version: string = JSON.parse(readFileSync(path.resolve(__dirname, "package.json"), "utf8")).version;
+
+function phoneApp(): Plugin {
+  const worker = path.resolve(__dirname, "src/mobile-sw/sw.ts");
+  const compile = async () => (await transformWithEsbuild(readFileSync(worker, "utf8"), worker, { loader: "ts", format: "iife", target: "es2021", define: { __APP_VERSION__: JSON.stringify(version) } })).code;
+  const manifest = JSON.stringify({
+    name: "BlackShard",
+    short_name: "BlackShard",
+    start_url: "./",
+    scope: "./",
+    display: "standalone",
+    background_color: "#07070b",
+    theme_color: "#07070b",
+    icons: [
+      { src: "./mobile/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "./mobile/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+  });
+  return {
+    name: "blackshard-phone-app",
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const url = (req.url ?? "").split("?")[0];
+        if (url === "/mobile-sw.js") {
+          res.setHeader("Content-Type", "text/javascript");
+          res.setHeader("Service-Worker-Allowed", "/");
+          res.end(await compile());
+          return;
+        }
+        if (url === "/mobile.webmanifest") {
+          res.setHeader("Content-Type", "application/manifest+json");
+          res.end(manifest.replace('"start_url":"./"', '"start_url":"./mobile.html"'));
+          return;
+        }
+        next();
+      });
+    },
+    async generateBundle() {
+      this.emitFile({ type: "asset", fileName: "mobile-sw.js", source: await compile() });
+      this.emitFile({ type: "asset", fileName: "mobile.webmanifest", source: manifest });
+    },
+  };
+}
 
 function avatarRendererFetch(): Plugin {
   const target = "yield axios.get(characterPath, {";
@@ -24,7 +69,8 @@ function avatarRendererFetch(): Plugin {
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
-  plugins: [avatarRendererFetch(), react(), tailwindcss()],
+  plugins: [avatarRendererFetch(), react(), tailwindcss(), phoneApp()],
+  define: { __APP_VERSION__: JSON.stringify(version) },
   optimizeDeps: { exclude: ["gaussian-splat-renderer-for-lam"] },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
@@ -39,6 +85,7 @@ export default defineConfig({
     watch: { ignored: ["**/src-tauri/**"] },
   },
   build: {
+    rollupOptions: { input: { main: path.resolve(__dirname, "index.html"), mobile: path.resolve(__dirname, "mobile.html") } },
     target: ["es2021", "chrome105", "safari15"],
     minify: "esbuild",
     sourcemap: false,

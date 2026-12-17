@@ -21,7 +21,7 @@ pub fn nudge() {
 }
 
 pub fn wanted(state: &AppState) -> bool {
-    state.open_runtimes().iter().any(|runtime| runtime.data.conn().ok().and_then(|conn| crate::specters::load(&conn).ok()).is_some_and(|book| live(&book)))
+    crate::mobile::paired_any() || state.open_runtimes().iter().any(|runtime| runtime.data.conn().ok().and_then(|conn| crate::specters::load(&conn).ok()).is_some_and(|book| live(&book)))
 }
 
 pub fn live(book: &crate::specters::Book) -> bool {

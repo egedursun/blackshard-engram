@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::error::{AppError, AppResult};
 pub use crate::pyengine::Layout;
@@ -330,7 +330,7 @@ pub fn uv_path() -> AppResult<PathBuf> {
 }
 
 fn emit_install<R: Runtime>(app: &AppHandle<R>, stage: &str, done: u64, total: u64) {
-    let _ = app.emit(INSTALL_EVENT, InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total });
+    crate::alerts::emit_all(app, INSTALL_EVENT, InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total });
 }
 
 pub async fn install<R: Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfer: std::sync::Arc<crate::fetch::Transfer>) -> AppResult<()> {
@@ -432,7 +432,7 @@ pub fn draw<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Path, 
         "output": request.output.to_string_lossy(),
     });
     let reply = engine.run(&l, &engine_root, &log, body, |stage, value| {
-        let _ = app.emit(PROGRESS_EVENT, DrawProgress { job: job.to_string(), stage: stage.to_string(), progress: value });
+        crate::alerts::emit_all(app, PROGRESS_EVENT, DrawProgress { job: job.to_string(), stage: stage.to_string(), progress: value });
     })?;
     let bytes = fs::metadata(request.output).map(|m| m.len() as i64).unwrap_or(0);
     if bytes == 0 {

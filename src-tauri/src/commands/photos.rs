@@ -115,7 +115,7 @@ pub fn store_photo(tenant: &UserData, jpeg: &[u8], insert: impl FnOnce(&rusqlite
     }
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn list_photos(state: State<'_, AppState>) -> AppResult<Vec<PhotoDto>> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -125,7 +125,7 @@ pub async fn list_photos(state: State<'_, AppState>) -> AppResult<Vec<PhotoDto>>
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn save_photo(state: State<'_, AppState>, request: Request<'_>) -> AppResult<PhotoDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -156,7 +156,7 @@ pub async fn save_photo(state: State<'_, AppState>, request: Request<'_>) -> App
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn update_photo_date(state: State<'_, AppState>, photo_id: String, taken_on: Option<String>) -> AppResult<PhotoDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -172,7 +172,7 @@ pub async fn update_photo_date(state: State<'_, AppState>, photo_id: String, tak
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn update_photo_caption(state: State<'_, AppState>, photo_id: String, caption: Option<String>) -> AppResult<PhotoDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -188,7 +188,7 @@ pub async fn update_photo_caption(state: State<'_, AppState>, photo_id: String, 
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn delete_photo(state: State<'_, AppState>, photo_id: String) -> AppResult<()> {
     poking(&state, async {
         let tenant = state.active_data()?;

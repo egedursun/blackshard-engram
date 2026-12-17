@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tokio::sync::Notify;
 
 use crate::error::{AppError, AppResult};
@@ -380,7 +380,7 @@ impl Service {
 
     pub fn brain_changed(&self) {
         if let Some(app) = self.0.app.get() {
-            let _ = app.emit("brain://changed", ());
+            crate::alerts::emit_all(app, "brain://changed", ());
         }
     }
 
@@ -428,7 +428,7 @@ impl Service {
             status.clone()
         };
         if let Some(app) = self.0.app.get() {
-            let _ = app.emit(STATUS_EVENT, snapshot);
+            crate::alerts::emit_all(app, STATUS_EVENT, snapshot);
         }
     }
 

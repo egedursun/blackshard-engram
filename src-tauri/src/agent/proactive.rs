@@ -3,7 +3,7 @@ use std::sync::Arc;
 use chrono::{Duration as Span, Local, Months, TimeZone, Timelike};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use super::Caller;
 use crate::chat::{store, RunContext, TurnEvent, TurnInput};
@@ -426,7 +426,7 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
         return;
     }
     let _released = Released(data.profile_id.clone());
-    let _ = app.emit(CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, CHANGED_EVENT, ());
     let now = crate::commands::now_ms();
     let mut reasons = Vec::new();
     let since = now - crate::rules::LOCAL.reach_lookback_ms();
@@ -457,7 +457,7 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
     }
     let _ = store(data, &stored);
     drop(_released);
-    let _ = app.emit(CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, CHANGED_EVENT, ());
 }
 
 async fn check(app: &AppHandle, data: &Arc<UserData>, inner: &[super::inner::Inner], since: i64, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool) -> AppResult<Option<String>> {
@@ -495,7 +495,7 @@ fn drop_if_empty(app: &AppHandle, data: &Arc<UserData>, session: &str) {
         stored.people.retain(|_, id| id != session);
         let _ = store(data, &stored);
     }
-    let _ = app.emit(crate::chat::SESSIONS_EVENT, ());
+    crate::alerts::emit_all(app, crate::chat::SESSIONS_EVENT, ());
 }
 
 fn written_call(text: &str) -> Option<&str> {

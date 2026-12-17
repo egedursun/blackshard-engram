@@ -1,5 +1,7 @@
+export const isRemote = typeof window !== "undefined" && "__BLACKSHARD_REMOTE__" in window;
+
 export const isPreview =
-  import.meta.env.DEV && typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window);
+  import.meta.env.DEV && typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window) && !isRemote;
 
 export function previewParams(): { user: boolean; page: string | null; lang: string | null } {
   if (!isPreview) return { user: false, page: null, lang: null };

@@ -1,0 +1,52 @@
+import type { Link } from "./link";
+import { RemoteError } from "./link";
+
+export function serveFiles(link: Link): () => void {
+  if (!("serviceWorker" in navigator)) return () => undefined;
+  const onMessage = (event: MessageEvent) => {
+    const data = event.data as { type?: string; path?: string; start?: number; end?: number | null } | null;
+    if (!data || data.type !== "blackshard-file" || !event.ports[0]) return;
+    const port = event.ports[0];
+    let cancelled = false;
+    port.onmessage = (message) => {
+      if (message.data === "cancel") cancelled = true;
+    };
+    void link
+      .file(
+        data.path ?? "",
+        data.start ?? 0,
+        data.end ?? null,
+        (head) => port.postMessage({ head }),
+        (chunk) => {
+          if (cancelled) return;
+          const buffer = chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer;
+          port.postMessage({ chunk: buffer }, [buffer]);
+        },
+      )
+      .then(() => port.postMessage({ done: true }))
+      .catch((err: unknown) => port.postMessage({ error: err instanceof Error ? err.message : String(err), status: err instanceof RemoteError ? err.code : "unknown" }));
+  };
+  navigator.serviceWorker.addEventListener("message", onMessage);
+  return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+}
+
+export function fileUrlFor(path: string): string {
+  return new URL(`./__file?p=${encodeURIComponent(path)}`, document.baseURI).toString();
+}
+
+export async function registerWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (!("serviceWorker" in navigator)) return null;
+  try {
+    const registration = await navigator.serviceWorker.register(new URL("./mobile-sw.js", document.baseURI), { scope: new URL("./", document.baseURI).pathname });
+    if (!navigator.serviceWorker.controller) {
+      await new Promise<void>((resolve) => {
+        const done = () => resolve();
+        navigator.serviceWorker.addEventListener("controllerchange", done, { once: true });
+        setTimeout(done, 4000);
+      });
+    }
+    return registration;
+  } catch {
+    return null;
+  }
+}

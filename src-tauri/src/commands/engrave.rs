@@ -35,13 +35,13 @@ fn launch(app: AppHandle, state: &AppState, tenant: Arc<UserData>) -> AppResult<
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engrave_status(state: State<'_, AppState>) -> AppResult<Status> {
     let tenant = state.active_data()?;
     current(&state, &tenant).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engrave_start(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
     let tenant = state.active_data()?;
     ensure_tagging(&state)?;
@@ -52,7 +52,7 @@ pub async fn engrave_start(app: AppHandle, state: State<'_, AppState>) -> AppRes
     current(&state, &tenant).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engrave_resume(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
     let tenant = state.active_data()?;
     if state.engrave.running(&tenant.profile_id) {
@@ -66,7 +66,7 @@ pub async fn engrave_resume(app: AppHandle, state: State<'_, AppState>) -> AppRe
     current(&state, &tenant).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engrave_cancel(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
     let tenant = state.active_data()?;
     let inner = state.inner().clone();

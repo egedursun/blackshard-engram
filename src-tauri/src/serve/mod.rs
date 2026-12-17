@@ -20,7 +20,7 @@ use axum::routing::{get, post};
 use axum::Router;
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tokio::sync::{mpsc, oneshot, Semaphore};
 use tokio_util::sync::CancellationToken;
 
@@ -121,7 +121,7 @@ impl Server {
 
     fn notify(&self) {
         if let Some(app) = self.app.get() {
-            let _ = app.emit(STATUS_EVENT, ());
+            crate::alerts::emit_all(app, STATUS_EVENT, ());
         }
     }
 
@@ -447,13 +447,13 @@ impl KeySpeaker {
         }
         if let Ok(conn) = self.data.conn() {
             if store::set_key_speaker(&conn, &self.key, now.as_deref()).is_ok() {
-                let _ = self.app.emit(STATUS_EVENT, ());
+                crate::alerts::emit_all(&self.app, STATUS_EVENT, ());
             }
             if let Some(name) = now.as_deref() {
                 let drawn = crate::agent::drawings::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0) | crate::agent::songs::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0);
                 if crate::agent::claim(&conn, &self.sent, name).is_ok_and(|n| n > 0) || drawn {
                     self.app.state::<AppState>().search.agent_changed();
-                    let _ = self.app.emit(crate::agent::CHANGED_EVENT, ());
+                    crate::alerts::emit_all(&self.app, crate::agent::CHANGED_EVENT, ());
                 }
             }
         }
@@ -501,7 +501,7 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
     };
     let work = data.conn().and_then(|c| store::work_session(&c, key, speaker.get().as_deref(), now_ms())).map_err(|e| unavailable(e.to_string()))?;
     speaker.set_work(Some(work));
-    let _ = ctx.app.emit(crate::chat::SESSIONS_EVENT, ());
+    crate::alerts::emit_all(&ctx.app, crate::chat::SESSIONS_EVENT, ());
     let caller = crate::agent::Caller::Api(std::sync::Arc::clone(&speaker));
     let backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await.map_err(|e| unavailable(e.to_string()))?;
     let Backend::Api { endpoint, model, info, tools, .. } = backend else {
@@ -549,7 +549,7 @@ impl Activity {
         stats.requests.fetch_add(1, Ordering::SeqCst);
         stats.active.fetch_add(1, Ordering::SeqCst);
         stats.last_request_at.store(now_ms(), Ordering::SeqCst);
-        let _ = app.emit(STATUS_EVENT, ());
+        crate::alerts::emit_all(app, STATUS_EVENT, ());
         Self(Arc::clone(stats), app.clone())
     }
 }
@@ -563,7 +563,7 @@ impl Drop for Activity {
                 Err(actual) => current = actual,
             }
         }
-        let _ = self.1.emit(STATUS_EVENT, ());
+        crate::alerts::emit_all(&self.1, STATUS_EVENT, ());
     }
 }
 

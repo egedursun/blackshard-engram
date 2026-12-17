@@ -18,6 +18,7 @@ import { dnaApi } from "./api/dna";
 import { photoApi } from "./api/photos";
 import { peopleApi } from "./api/people";
 import { mediaApi } from "./api/media";
+import { mobileApi } from "./api/mobile";
 import { profileApi } from "./api/profiles";
 import { profilePhotoApi } from "./api/profile-photo";
 import { searchApi } from "./api/search";
@@ -27,7 +28,7 @@ import { toolApi } from "./api/tools";
 import { voiceApi } from "./api/voice";
 import { writingApi } from "./api/writings";
 
-export { BackendError, convertFileSrc, fileUrl, toBackendError } from "./api/core";
+export { BackendError, fileUrl, toBackendError } from "./api/core";
 export type * from "./api/archive";
 export type * from "./api/artifacts";
 export type * from "./api/automation";
@@ -35,6 +36,7 @@ export type * from "./api/chat";
 export type * from "./api/collective";
 export type * from "./api/talk";
 export type * from "./api/legal";
+export type * from "./api/mobile";
 export { MICRO_PER_CREDIT } from "./api/collective";
 export type * from "./api/engram";
 export type * from "./api/engrave";
@@ -65,6 +67,7 @@ export const api = {
   ...photoApi,
   ...peopleApi,
   ...mediaApi,
+  ...mobileApi,
   ...writingApi,
   ...voiceApi,
   ...faceApi,

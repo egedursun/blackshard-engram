@@ -5,12 +5,12 @@ use crate::error::AppResult;
 use crate::serve::{store, Config, CreatedKey, KeyLimits, KeyView, Status};
 use crate::state::AppState;
 
-#[tauri::command]
+#[crate::command]
 pub async fn serve_status(state: State<'_, AppState>) -> AppResult<Status> {
     state.serve.status(&state)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn serve_configure(state: State<'_, AppState>, config: Config) -> AppResult<Status> {
     let data = state.active_data()?;
     if let Some(other) = state.serve.port_owner(config.port, &data.profile_id).filter(|_| config.enabled) {
@@ -24,32 +24,32 @@ pub async fn serve_configure(state: State<'_, AppState>, config: Config) -> AppR
     state.serve.status(&state)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn serve_key_create(state: State<'_, AppState>, name: String, limits: Option<KeyLimits>) -> AppResult<CreatedKey> {
     let data = state.active_data()?;
     let conn = data.conn()?;
     store::create_key(&conn, &name, limits.unwrap_or_default(), now_ms())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn serve_key_update(state: State<'_, AppState>, id: String, limits: KeyLimits) -> AppResult<KeyView> {
     let data = state.active_data()?;
     let conn = data.conn()?;
     store::update_key(&conn, &id, limits, now_ms())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn serve_key_forget_speaker(app: tauri::AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Vec<KeyView>> {
     let data = state.active_data()?;
     let keys = {
         let conn = data.conn()?;
         store::set_key_speaker(&conn, &id, None)?
     };
-    let _ = tauri::Emitter::emit(&app, crate::serve::STATUS_EVENT, ());
+    crate::alerts::emit_all(&app, crate::serve::STATUS_EVENT, ());
     Ok(keys)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn serve_key_revoke(state: State<'_, AppState>, id: String) -> AppResult<Vec<KeyView>> {
     let data = state.active_data()?;
     let conn = data.conn()?;

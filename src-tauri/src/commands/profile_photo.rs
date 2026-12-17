@@ -27,13 +27,13 @@ fn json_header<T: serde::de::DeserializeOwned>(request: &Request<'_>, name: &str
     header(request, name).and_then(|raw| serde_json::from_str(&raw).ok())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn get_profile_photo(state: State<'_, AppState>) -> AppResult<Option<ProfilePhotoDto>> {
     let tenant = state.active_data()?;
     blocking(move || Ok(profile_photo::get(&tenant)?.map(|meta| dto(&tenant, meta)))).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn save_profile_photo(state: State<'_, AppState>, request: Request<'_>) -> AppResult<ProfilePhotoDto> {
     let tenant = state.active_data()?;
     let crop: Crop = json_header(&request, "x-crop").ok_or_else(|| AppError::Validation(crate::t!("core.profile_photo.invalid_crop")))?;
@@ -50,7 +50,7 @@ pub async fn save_profile_photo(state: State<'_, AppState>, request: Request<'_>
     Ok(saved)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn set_profile_photo_crop(state: State<'_, AppState>, crop: Crop) -> AppResult<ProfilePhotoDto> {
     let tenant = state.active_data()?;
     let data = std::sync::Arc::clone(&tenant);
@@ -63,7 +63,7 @@ pub async fn set_profile_photo_crop(state: State<'_, AppState>, crop: Crop) -> A
     Ok(saved)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn delete_profile_photo(state: State<'_, AppState>) -> AppResult<()> {
     let tenant = state.active_data()?;
     let data = std::sync::Arc::clone(&tenant);

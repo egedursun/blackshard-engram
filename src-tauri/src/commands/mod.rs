@@ -17,6 +17,7 @@ pub mod generation;
 pub mod legal;
 pub mod perception;
 pub mod memories;
+pub mod mobile;
 pub mod people;
 pub mod media;
 pub mod photos;

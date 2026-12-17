@@ -12,12 +12,12 @@ fn validate_profile_id(id: &str) -> AppResult<()> {
     validate_id(id, || crate::t!("core.commands.profile.invalid_id"))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn list_profiles(state: State<'_, AppState>) -> AppResult<Vec<Profile>> {
     state.list_profiles()
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn create_profile(state: State<'_, AppState>, name: String, birth_date: String, gender: String, password: String, language: String) -> AppResult<Profile> {
     let password = Zeroizing::new(password);
     let language = i18n::parse_or_default(&language);
@@ -26,7 +26,7 @@ pub async fn create_profile(state: State<'_, AppState>, name: String, birth_date
     blocking(move || state.create_profile(&name, &birth_date, gender, &password, language, now_ms())).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn update_gender(state: State<'_, AppState>, gender: String) -> AppResult<Profile> {
     let gender = profiles::Gender::require(&gender)?;
     let profile_id = state.active_profile_id()?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
@@ -39,7 +39,7 @@ pub async fn update_gender(state: State<'_, AppState>, gender: String) -> AppRes
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn set_ui_language(app: AppHandle, state: State<'_, AppState>, language: String) -> AppResult<()> {
     if state.active_profile_id()?.is_none() {
         i18n::set(i18n::parse_or_default(&language));
@@ -48,7 +48,7 @@ pub async fn set_ui_language(app: AppHandle, state: State<'_, AppState>, languag
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn set_profile_language(app: AppHandle, state: State<'_, AppState>, language: String) -> AppResult<Profile> {
     let language = i18n::Lang::parse(&language).ok_or_else(|| AppError::Validation(crate::t!("core.profile.unknown_language")))?;
     let state = state.inner().clone();
@@ -57,7 +57,7 @@ pub async fn set_profile_language(app: AppHandle, state: State<'_, AppState>, la
     Ok(profile)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn sign_in(app: AppHandle, state: State<'_, AppState>, profile_id: String, password: String) -> AppResult<Profile> {
     let password = Zeroizing::new(password);
     validate_profile_id(&profile_id)?;
@@ -68,7 +68,7 @@ pub async fn sign_in(app: AppHandle, state: State<'_, AppState>, profile_id: Str
     Ok(profile)
 }
 
-async fn after_sign_in(app: &AppHandle, shared: &AppState) {
+pub(crate) async fn after_sign_in(app: &AppHandle, shared: &AppState) {
     crate::tray::relabel(app);
     let _ = shared.serve.sync(shared).await;
     if let Ok(data) = shared.active_data() {
@@ -93,7 +93,7 @@ const SIGNED_IN_EVENT: &str = "account://signed-in";
 
 #[cfg(debug_assertions)]
 pub fn dev_sign_in(app: AppHandle) {
-    use tauri::{Emitter, Manager};
+    use tauri::Manager;
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".dev-signin.json");
     let Ok(text) = std::fs::read_to_string(&path) else {
         eprintln!("dev sign-in: no {}", path.display());
@@ -119,6 +119,22 @@ pub fn dev_sign_in(app: AppHandle) {
             }
         };
         after_sign_in(&app, &state).await;
+        if let Ok(target) = std::env::var("BLACKSHARD_DEV_INVITE") {
+            let (state, id, name) = (state.clone(), profile.id.clone(), profile.display_name.clone());
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    if !crate::mobile::inviting(&id) {
+                        match crate::mobile::invite(&state, &id, &name, crate::mobile::Mode::Local).await {
+                            Ok(invitation) => {
+                                let _ = std::fs::write(&target, invitation.url);
+                            }
+                            Err(e) => eprintln!("dev invite failed: {e}"),
+                        }
+                    }
+                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                }
+            });
+        }
         let shown = match value.get("also") {
             Some(also) => dev_sign_in_also(&app, &state, also).await.unwrap_or_else(|e| {
                 eprintln!("dev sign-in of the second profile failed: {e}");
@@ -126,7 +142,7 @@ pub fn dev_sign_in(app: AppHandle) {
             }),
             None => profile,
         };
-        let _ = app.emit(SIGNED_IN_EVENT, shown);
+        crate::alerts::emit_desktop(&app, SIGNED_IN_EVENT, shown);
     });
 }
 
@@ -161,7 +177,7 @@ async fn dev_sign_in_also(app: &AppHandle, state: &AppState, also: &serde_json::
     Ok(profile)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn change_password(app: AppHandle, state: State<'_, AppState>, current: String, next: String) -> AppResult<Profile> {
     let (current, next) = (Zeroizing::new(current), Zeroizing::new(next));
     let state = state.inner().clone();
@@ -178,29 +194,29 @@ pub async fn change_password(app: AppHandle, state: State<'_, AppState>, current
     Ok(profile)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn sign_out(state: State<'_, AppState>) -> AppResult<()> {
     let state = state.inner().clone();
     blocking(move || state.sign_out()).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn lock_profile(state: State<'_, AppState>) -> AppResult<()> {
     let state = state.inner().clone();
     blocking(move || state.lock_profile()).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn quit_app(app: AppHandle) {
     crate::tray::request_quit(&app);
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn quit_now(app: AppHandle) {
     crate::tray::quit_now(&app);
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn delete_profile(state: State<'_, AppState>, profile_id: String, password: String) -> AppResult<()> {
     let password = Zeroizing::new(password);
     validate_profile_id(&profile_id)?;
@@ -216,12 +232,12 @@ pub struct ProfileRuntime {
     pub unseen: u32,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn profile_runtimes(state: State<'_, AppState>) -> AppResult<Vec<ProfileRuntime>> {
     Ok(state.list_profiles()?.into_iter().map(|p| ProfileRuntime { open: state.runtime(&p.id).is_some(), unseen: state.unseen(&p.id), id: p.id }).collect())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn active_profile(state: State<'_, AppState>) -> AppResult<Option<Profile>> {
     match state.active_profile_id()? {
         None => Ok(None),
@@ -232,7 +248,7 @@ pub async fn active_profile(state: State<'_, AppState>) -> AppResult<Option<Prof
     }
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn update_birth_date(state: State<'_, AppState>, date: String) -> AppResult<Profile> {
     memory::validate_birth_date(&date)?;
     let profile_id = state.active_profile_id()?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;

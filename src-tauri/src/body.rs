@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use crate::error::{AppError, AppResult};
 pub use crate::pyengine::Layout;
@@ -224,7 +224,7 @@ pub fn uv_path() -> AppResult<PathBuf> {
 }
 
 fn emit_install(app: &AppHandle, stage: &str, done: u64, total: u64) {
-    let _ = app.emit(INSTALL_EVENT, InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total });
+    crate::alerts::emit_all(app, INSTALL_EVENT, InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total });
 }
 
 pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: std::sync::Arc<crate::fetch::Transfer>) -> AppResult<()> {

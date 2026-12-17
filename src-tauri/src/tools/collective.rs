@@ -349,7 +349,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                 }
             };
             if let Some(app) = ctx.app {
-                let _ = tauri::Emitter::emit(app, crate::collective::incoming::CHANGED_EVENT, ());
+                crate::alerts::emit_all(app, crate::collective::incoming::CHANGED_EVENT, ());
             }
             match done {
                 Ok(value) => CallToolResult::success(vec![Content::text(value.to_string())]),
@@ -521,14 +521,14 @@ async fn contact_once(ctx: &Ctx<'_>, state: &AppState, args: &Value, made: &mut 
         if let Some((budget, before)) = over.filter(|(budget, before)| before + delivered.held_micro > *budget) {
             let _ = crate::collective::outgoing::cancel(state, ctx.data, &delivered.id).await;
             if let Some(app) = ctx.app {
-                let _ = tauri::Emitter::emit(app, crate::collective::incoming::CHANGED_EVENT, ());
+                crate::alerts::emit_all(app, crate::collective::incoming::CHANGED_EVENT, ());
             }
             return fail(crate::t!("core.collective.tools.contact_budget", left = crate::collective::format_credits((budget - before).max(0)), cost = crate::collective::format_credits(delivered.held_micro)));
         }
     }
     drop(guard);
     if let Some(app) = ctx.app {
-        let _ = tauri::Emitter::emit(app, crate::collective::incoming::CHANGED_EVENT, ());
+        crate::alerts::emit_all(app, crate::collective::incoming::CHANGED_EVENT, ());
     }
     match sent {
         Ok(delivered) => {

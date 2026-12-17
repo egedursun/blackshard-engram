@@ -4,7 +4,6 @@ use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, Too
 use rusqlite::{params, params_from_iter, types::Value as Sql, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::Emitter;
 
 use super::{clean_speaker, speaker_key, Author, Viewer};
 use crate::error::{AppError, AppResult};
@@ -336,7 +335,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
         Ok(value) => {
             if name != LIST {
                 if let Some(app) = ctx.app {
-                    let _ = app.emit(CHANGED_EVENT, ());
+                    crate::alerts::emit_all(app, CHANGED_EVENT, ());
                 }
             }
             ok(value)

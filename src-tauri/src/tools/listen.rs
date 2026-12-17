@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, ToolAnnotations};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::agent::tools::Ctx;
 use crate::error::{AppError, AppResult};
@@ -109,7 +109,7 @@ fn archived(data: &crate::user_data::UserData, path: &Path) -> Option<crate::age
 
 fn announce<R: Runtime>(app: &AppHandle<R>) {
     app.state::<AppState>().search.agent_changed();
-    let _ = app.emit(crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, crate::agent::CHANGED_EVENT, ());
 }
 
 pub fn with_notice(text: &str) -> String {

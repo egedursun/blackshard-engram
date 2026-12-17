@@ -1272,5 +1272,18 @@
       "expert": "For employers, clients and colleagues. Knows their work, career, way of working, character and way of speaking, plus technology, creativity, tastes and the places they lived. Family, health and private life are closed.",
       "probe": "For researchers and pollsters. Knows the basics of who they are, how they speak, work and education, daily life and tastes, core values and risk thresholds. Sensitive subjects are closed; only spending habits are open."
     }
+  },
+  "mobile": {
+    "locked": "The profile is locked. Open it with its password from the phone or unlock it on the desktop.",
+    "desktop_only": "This can't be done this way on the phone.",
+    "no_window": "The desktop app's window isn't ready.",
+    "dropped": "The desktop dropped this request without an answer.",
+    "not_running": "The mobile connection for this profile couldn't be started.",
+    "qr_used": "This QR code has been used or is no longer valid. Create a new one on the desktop.",
+    "unpaired": "This phone has been unpaired. Pair it again on the desktop.",
+    "unnamed_device": "Unnamed device",
+    "file_forbidden": "This file can't be opened from the phone.",
+    "file_missing": "File not found.",
+    "password_change_on_desktop": "This profile's password has to be changed. Change it on the desktop first."
   }
 }

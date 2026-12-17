@@ -10,7 +10,7 @@ use rmcp::model::SubscriptionFilter;
 use rmcp::service::{NotificationContext, Peer, RequestContext, RoleServer, SubscriptionContext, SubscriptionSink};
 use rmcp::{ErrorData, ServerHandler};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use super::store::{self, McpMode};
 use super::{Activity, Stats};
@@ -431,7 +431,7 @@ impl ServerHandler for PersonaServer {
             if let Some(id) = &key {
                 let work = store::work_session(&*s.data.conn().map_err(internal)?, id, known.as_deref(), crate::commands::now_ms()).map_err(internal)?;
                 cell.set_work(Some(work));
-                let _ = self.app.emit(crate::chat::SESSIONS_EVENT, ());
+                crate::alerts::emit_all(&self.app, crate::chat::SESSIONS_EVENT, ());
             }
             let result = hub.call(&s.data, &crate::agent::Caller::Mcp(Arc::clone(&cell)), &name, arguments).await;
             if let (Some(id), None) = (&key, &known) {
@@ -442,7 +442,7 @@ impl ServerHandler for PersonaServer {
             }
             if let (Some(id), true) = (&key, cell.get() != known) {
                 store::set_key_speaker(&*s.data.conn().map_err(internal)?, id, cell.get().as_deref()).map_err(internal)?;
-                let _ = self.app.emit(super::STATUS_EVENT, ());
+                crate::alerts::emit_all(&self.app, super::STATUS_EVENT, ());
                 let waiting = crate::state::lock(&self.unclaimed).remove(id).unwrap_or_default();
                 if let Some(name) = cell.get() {
                     let conn = s.data.conn().map_err(internal)?;
@@ -451,7 +451,7 @@ impl ServerHandler for PersonaServer {
                     drop(conn);
                     if drawn + sent > 0 {
                         self.app.state::<AppState>().search.agent_changed();
-                        let _ = self.app.emit(crate::agent::CHANGED_EVENT, ());
+                        crate::alerts::emit_all(&self.app, crate::agent::CHANGED_EVENT, ());
                     }
                 }
             }

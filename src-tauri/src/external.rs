@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use crate::state::AppState;
 use crate::user_data::UserData;
@@ -30,9 +30,9 @@ pub fn watch(app: AppHandle) {
                 }
                 state.search.poke();
                 if on_screen.as_deref() == Some(data.profile_id.as_str()) {
-                    let _ = app.emit(EVENT, ());
-                    let _ = app.emit("brain://changed", ());
-                    let _ = app.emit("experience://changed", String::new());
+                    crate::alerts::emit_all(&app, EVENT, ());
+                    crate::alerts::emit_all(&app, "brain://changed", ());
+                    crate::alerts::emit_all(&app, "experience://changed", String::new());
                 }
             }
         }

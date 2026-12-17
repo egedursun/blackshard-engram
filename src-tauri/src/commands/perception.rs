@@ -1,7 +1,7 @@
 use std::sync::atomic::Ordering;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 
 use super::common::Busy;
 use crate::error::{AppError, AppResult};
@@ -24,16 +24,16 @@ fn current(app: &AppHandle, state: &AppState) -> Status {
 }
 
 fn announce(app: &AppHandle, state: &AppState) {
-    let _ = app.emit(CHANGED_EVENT, current(app, state));
+    crate::alerts::emit_all(app, CHANGED_EVENT, current(app, state));
     state.search.media_changed();
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn perception_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
     Ok(current(&app, &state))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn perception_install(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
     let inner = state.clone_inner();
     let data = state.active_data()?;
@@ -60,7 +60,7 @@ pub async fn perception_install(app: AppHandle, state: State<'_, AppState>) -> A
     Ok(current(&app, &state))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn perception_set(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> AppResult<Status> {
     let data = state.active_data()?;
     if enabled && !perception::ready(&app, &state.models_dir) {
@@ -75,7 +75,7 @@ pub async fn perception_set(app: AppHandle, state: State<'_, AppState>, enabled:
     Ok(current(&app, &state))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn perception_remove(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
     if state.perception_installing.load(Ordering::SeqCst) {
         return Err(AppError::Validation(crate::t!("core.perception.busy")));
@@ -93,7 +93,7 @@ pub async fn perception_remove(app: AppHandle, state: State<'_, AppState>) -> Ap
     Ok(current(&app, &state))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn perception_retry(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
     let data = state.active_data()?;
     {

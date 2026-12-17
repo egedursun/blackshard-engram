@@ -636,13 +636,13 @@ fn expose(app: &AppHandle, items: &[&ArchiveItem]) {
     }
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_unmoved(state: State<'_, AppState>) -> AppResult<crate::chat::Unmoved> {
     let tenant = state.active_data()?;
     blocking(move || crate::chat::unmoved(&tenant)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_list(app: AppHandle, state: State<'_, AppState>, query: ArchiveQuery) -> AppResult<ArchivePage> {
     let tenant = state.active_data()?;
     let page = blocking(move || page(&tenant, &query)).await?;
@@ -650,7 +650,7 @@ pub async fn archive_list(app: AppHandle, state: State<'_, AppState>, query: Arc
     Ok(page)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_item(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Option<ArchiveItem>> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -661,7 +661,7 @@ pub async fn archive_item(app: AppHandle, state: State<'_, AppState>, id: String
     Ok(found)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_text(state: State<'_, AppState>, id: String) -> AppResult<String> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -697,7 +697,7 @@ fn copy_name(record: &agent::Record, source: &std::path::Path) -> String {
     format!("{stem}.{ext}")
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_save_copy(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Option<String>> {
     use tauri_plugin_dialog::DialogExt;
     valid(&id)?;
@@ -750,48 +750,48 @@ pub async fn archive_save_copy(app: AppHandle, state: State<'_, AppState>, id: S
     Ok(Some(target.to_string_lossy().into_owned()))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_drawing_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
-    use tauri::Emitter;
+    
     valid(&id)?;
     let tenant = state.active_data()?;
     let removed = blocking(move || agent::drawings::remove(&tenant, &*tenant.conn()?, &id)).await?;
     if let Some(d) = removed {
         state.search.agent_changed();
-        let _ = app.emit(agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": d.id, "sessionId": d.session_id, "messageId": d.message_id }));
-        let _ = app.emit(agent::CHANGED_EVENT, ());
+        crate::alerts::emit_all(&app, agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": d.id, "sessionId": d.session_id, "messageId": d.message_id }));
+        crate::alerts::emit_all(&app, agent::CHANGED_EVENT, ());
     }
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_song_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
-    use tauri::Emitter;
+    
     valid(&id)?;
     let tenant = state.active_data()?;
     let removed = blocking(move || agent::songs::remove(&tenant, &*tenant.conn()?, &id)).await?;
     if let Some(s) = removed {
-        let _ = app.emit(agent::songs::CHANGED_EVENT, serde_json::json!({ "id": s.id, "sessionId": s.session_id, "messageId": s.message_id }));
-        let _ = app.emit(agent::CHANGED_EVENT, ());
+        crate::alerts::emit_all(&app, agent::songs::CHANGED_EVENT, serde_json::json!({ "id": s.id, "sessionId": s.session_id, "messageId": s.message_id }));
+        crate::alerts::emit_all(&app, agent::CHANGED_EVENT, ());
     }
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_entries(state: State<'_, AppState>, id: String) -> AppResult<Vec<ArchiveEntry>> {
     valid(&id)?;
     let tenant = state.active_data()?;
     blocking(move || entries(&tenant, &id)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_entry_text(state: State<'_, AppState>, id: String, path: String) -> AppResult<String> {
     valid(&id)?;
     let tenant = state.active_data()?;
     blocking(move || file_text(&entry_path(&tenant, &id, &path)?)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_entry_reveal(app: AppHandle, state: State<'_, AppState>, id: String, path: String) -> AppResult<()> {
     use tauri_plugin_opener::OpenerExt;
     valid(&id)?;
@@ -800,18 +800,18 @@ pub async fn archive_entry_reveal(app: AppHandle, state: State<'_, AppState>, id
     app.opener().reveal_item_in_dir(&target).map_err(|e| AppError::Internal(e.to_string()))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_file_forget(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
-    use tauri::Emitter;
+    
     valid(&id)?;
     let tenant = state.active_data()?;
     if blocking(move || made::forget(&*tenant.conn()?, &id)).await? {
-        let _ = app.emit(made::CHANGED_EVENT, ());
+        crate::alerts::emit_all(&app, made::CHANGED_EVENT, ());
     }
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn archive_reveal(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
     use tauri_plugin_opener::OpenerExt;
     valid(&id)?;

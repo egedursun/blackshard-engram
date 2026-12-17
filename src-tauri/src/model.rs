@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 use crate::error::{AppError, AppResult};
 use crate::fetch::Transfer;
@@ -206,7 +206,7 @@ pub async fn download<R: tauri::Runtime>(app: AppHandle<R>, models_dir: PathBuf,
     let client = crate::fetch::client()?;
     let total = expected_bytes();
     let report = |done: u64| {
-        let _ = app.emit(PROGRESS_EVENT, DownloadProgress { downloaded_bytes: done.min(total), total_bytes: total });
+        crate::alerts::emit_all(&app, PROGRESS_EVENT, DownloadProgress { downloaded_bytes: done.min(total), total_bytes: total });
     };
     let unverified = |e: AppError| match e {
         AppError::Validation(_) => AppError::Model(crate::t!("core.model.download_unverified")),

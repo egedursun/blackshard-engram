@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 use super::attachments::{compose, ingest, Attachment};
 use crate::agent::{self, Owner};
@@ -50,7 +50,7 @@ pub async fn receive<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, owner
     }
     if !kept.is_empty() {
         app.state::<AppState>().search.agent_changed();
-        let _ = app.emit(agent::CHANGED_EVENT, ());
+        crate::alerts::emit_all(app, agent::CHANGED_EVENT, ());
     }
     if kept.iter().any(heard_kind) {
         crate::tools::listen::kick(app);

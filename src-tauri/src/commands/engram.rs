@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 use zeroize::Zeroizing;
 
 use super::common::{blocking, now_ms, path_string};
@@ -35,18 +35,18 @@ fn engram_file(path: &str) -> AppResult<PathBuf> {
 
 fn emitter(app: AppHandle) -> impl Fn(Progress) {
     move |p: Progress| {
-        let _ = app.emit(engram::PROGRESS_EVENT, p);
+        crate::alerts::emit_all(&app, engram::PROGRESS_EVENT, p);
     }
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engram_estimate(state: State<'_, AppState>) -> AppResult<Estimate> {
     let data = state.active_data()?;
     let root = state.users_root.join(&data.profile_id);
     blocking(move || engram::estimate(&data, &root)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engram_pick_save(app: AppHandle, suggested: String) -> AppResult<Option<String>> {
     use tauri_plugin_dialog::DialogExt;
     let stem: String = suggested.chars().filter(|c| !c.is_control() && !matches!(c, '/' | '\\' | ':')).take(MAX_SUGGESTED_CHARS).collect();
@@ -63,7 +63,7 @@ pub async fn engram_pick_save(app: AppHandle, suggested: String) -> AppResult<Op
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engram_pick_open(app: AppHandle) -> AppResult<Option<String>> {
     use tauri_plugin_dialog::DialogExt;
     blocking(move || {
@@ -73,7 +73,7 @@ pub async fn engram_pick_open(app: AppHandle) -> AppResult<Option<String>> {
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engram_export(app: AppHandle, state: State<'_, AppState>, path: String, password: String, file_password: String) -> AppResult<()> {
     let (password, file_password) = (Zeroizing::new(password), Zeroizing::new(file_password));
     let target = export_target(&path)?;
@@ -81,14 +81,14 @@ pub async fn engram_export(app: AppHandle, state: State<'_, AppState>, path: Str
     blocking(move || engram::export(&state, &target, &password, &file_password, &emitter(app))).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engram_inspect(path: String, password: String) -> AppResult<Preview> {
     let password = Zeroizing::new(password);
     let source = engram_file(&path)?;
     blocking(move || engram::inspect(&source, &password)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engram_import(app: AppHandle, state: State<'_, AppState>, path: String, password: String) -> AppResult<Profile> {
     let password = Zeroizing::new(password);
     let source = engram_file(&path)?;
@@ -96,7 +96,7 @@ pub async fn engram_import(app: AppHandle, state: State<'_, AppState>, path: Str
     blocking(move || engram::import(&state, &source, &password, &emitter(app))).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engram_verify(state: State<'_, AppState>, password: String, file_password: String) -> AppResult<()> {
     let (password, file_password) = (Zeroizing::new(password), Zeroizing::new(file_password));
     engram::validate_file_password(&file_password)?;
@@ -108,12 +108,12 @@ pub async fn engram_verify(state: State<'_, AppState>, password: String, file_pa
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engram_cancel() {
     engram::cancel();
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn engram_reveal(app: AppHandle, path: String) -> AppResult<()> {
     use tauri_plugin_opener::OpenerExt;
     let path = PathBuf::from(path);

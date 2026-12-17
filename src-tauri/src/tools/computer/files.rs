@@ -284,8 +284,8 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
                         let _ = super::made::moved(&conn, &from, &to, crate::commands::now_ms());
                     }
                     if let Some(app) = ctx.app {
-                        use tauri::Emitter;
-                        let _ = app.emit(super::made::CHANGED_EVENT, ());
+                        
+                        crate::alerts::emit_all(app, super::made::CHANGED_EVENT, ());
                     }
                     ok(json!({ "moved": from, "to": to, "kind": if to.is_dir() { "folder" } else { "file" } }))
                 }

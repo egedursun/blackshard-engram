@@ -19,13 +19,13 @@ fn reload(conn: &rusqlite::Connection, id: &str) -> AppResult<PersonRow> {
     people::get(conn, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.people.not_found")))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn people_all(state: State<'_, AppState>) -> AppResult<Vec<PersonRow>> {
     let tenant = state.active_data()?;
     blocking(move || people::list(&*tenant.conn()?)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn person_create(state: State<'_, AppState>, person: PersonInput) -> AppResult<PersonRow> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -40,7 +40,7 @@ pub async fn person_create(state: State<'_, AppState>, person: PersonInput) -> A
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn person_update(state: State<'_, AppState>, id: String, person: PersonInput) -> AppResult<PersonRow> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -56,7 +56,7 @@ pub async fn person_update(state: State<'_, AppState>, id: String, person: Perso
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn person_delete(state: State<'_, AppState>, id: String) -> AppResult<()> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -102,7 +102,7 @@ fn replace_photo(tenant: &UserData, id: &str, bytes: &[u8]) -> AppResult<PhotoDt
     Ok(stored)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn person_set_photo(state: State<'_, AppState>, request: Request<'_>) -> AppResult<PhotoDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -143,7 +143,7 @@ pub struct VcardPreview {
     pub candidates: Vec<Candidate>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn vcard_read(state: State<'_, AppState>, request: Request<'_>) -> AppResult<VcardPreview> {
     let tenant = state.active_data()?;
     let bytes = raw_body(&request, || crate::t!("core.people.vcard_unreadable"))?;
@@ -235,7 +235,7 @@ pub fn import_cards(tenant: &UserData, cards: &[crate::vcard::Card], picks: &[Pi
     Ok(result)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn vcard_import(state: State<'_, AppState>, token: String, picks: Vec<Pick>) -> AppResult<ImportResult> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -255,7 +255,7 @@ pub async fn vcard_import(state: State<'_, AppState>, token: String, picks: Vec<
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn vcard_discard(state: State<'_, AppState>, token: String) -> AppResult<()> {
     let mut slot = state.vcard_import.lock().map_err(|_| AppError::Internal("vcard".into()))?;
     if slot.as_ref().is_some_and(|(t, _)| *t == token) {

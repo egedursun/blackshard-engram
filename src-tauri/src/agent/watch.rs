@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use futures_util::StreamExt;
 use process_wrap::tokio::{ChildWrapper, CommandWrap};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio_util::sync::CancellationToken;
 
@@ -151,7 +151,7 @@ async fn run(app: AppHandle, data: Arc<UserData>, id: String, spec: Value, token
     if let Ok(conn) = data.conn() {
         let _ = super::triggers::end_watch(&conn, &id);
     }
-    let _ = app.emit(super::triggers::CHANGED_EVENT, ());
+    crate::alerts::emit_all(&app, super::triggers::CHANGED_EVENT, ());
     super::triggers::fire_when_free(&app, &data, &id, text, "watch").await;
 }
 

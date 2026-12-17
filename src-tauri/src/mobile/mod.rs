@@ -1,0 +1,489 @@
+pub mod addrs;
+pub mod dispatch;
+mod inbound;
+pub mod secrets;
+mod session;
+pub mod wire;
+
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, OnceLock};
+
+use futures_util::StreamExt;
+use libp2p::core::muxing::StreamMuxerBox;
+use libp2p::multiaddr::Protocol;
+use libp2p::swarm::SwarmEvent;
+use libp2p::{identity, Multiaddr, PeerId, Transport};
+use parking_lot::Mutex;
+use serde::Serialize;
+use tauri::{AppHandle, Manager};
+
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+pub use secrets::{Device, Mode, Secrets, Store};
+
+pub const CHANGED_EVENT: &str = "mobile://changed";
+const STAGING: &str = "mobile-staging";
+
+enum Order {
+    Disconnect(PeerId),
+    Stop,
+}
+
+struct Node {
+    peer: PeerId,
+    certhash: Arc<Mutex<Option<String>>>,
+    port: u16,
+    secrets: Arc<Mutex<Secrets>>,
+    store: Store,
+    connected: Arc<Mutex<HashSet<PeerId>>>,
+    orders: tokio::sync::mpsc::UnboundedSender<Order>,
+}
+
+struct Pairing {
+    token: String,
+}
+
+#[derive(Default)]
+struct Inner {
+    nodes: HashMap<String, Node>,
+    pairing: HashMap<String, Pairing>,
+}
+
+static INNER: OnceLock<Mutex<Inner>> = OnceLock::new();
+static APP: OnceLock<AppHandle> = OnceLock::new();
+
+fn inner() -> &'static Mutex<Inner> {
+    INNER.get_or_init(|| Mutex::new(Inner::default()))
+}
+
+fn app() -> Option<&'static AppHandle> {
+    APP.get()
+}
+
+fn changed() {
+    if let Some(app) = app() {
+        crate::alerts::emit_desktop(app, CHANGED_EVENT, ());
+    }
+}
+
+pub struct Delivery {
+    pub profile: Option<String>,
+    pub event: String,
+    pub json: String,
+}
+
+static HUB: OnceLock<tokio::sync::broadcast::Sender<Arc<Delivery>>> = OnceLock::new();
+
+pub fn forward<S: Serialize>(profile: Option<&str>, event: &str, payload: &S) {
+    let Some(hub) = HUB.get() else { return };
+    if hub.receiver_count() == 0 {
+        return;
+    }
+    let Ok(json) = serde_json::to_string(payload) else { return };
+    let _ = hub.send(Arc::new(Delivery { profile: profile.map(str::to_string), event: event.to_string(), json }));
+}
+
+pub(crate) fn deliveries() -> tokio::sync::broadcast::Receiver<Arc<Delivery>> {
+    HUB.get_or_init(|| tokio::sync::broadcast::channel(4096).0).subscribe()
+}
+
+pub fn paired_any() -> bool {
+    inner().lock().nodes.values().any(|node| !node.secrets.lock().devices.is_empty())
+}
+
+pub fn staging_dir(state: &AppState, profile: &str) -> std::path::PathBuf {
+    state.users_root.join(profile).join(STAGING)
+}
+
+fn new_secrets() -> AppResult<Secrets> {
+    let key = identity::Keypair::generate_ed25519().to_protobuf_encoding().map_err(|e| AppError::Internal(e.to_string()))?;
+    let cert = libp2p_webrtc::tokio::Certificate::generate(&mut rand::rng()).map_err(|e| AppError::Internal(e.to_string()))?;
+    Ok(Secrets { key, cert: cert.serialize_pem(), port: free_port(None), mode: Mode::Local, vapid: Vec::new(), devices: Vec::new() })
+}
+
+fn free_port(wanted: Option<u16>) -> u16 {
+    if let Some(port) = wanted.filter(|p| *p != 0) {
+        let v4 = std::net::UdpSocket::bind(("0.0.0.0", port)).is_ok();
+        let v6 = std::net::UdpSocket::bind(("::", port)).is_ok();
+        if v4 && v6 {
+            return port;
+        }
+    }
+    std::net::UdpSocket::bind(("0.0.0.0", 0)).and_then(|s| s.local_addr()).map(|a| a.port()).unwrap_or(0)
+}
+
+pub fn start(app: AppHandle) {
+    let _ = APP.set(app.clone());
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let Ok(list) = state.list_profiles() else { return };
+    for profile in list {
+        if let Ok(Some(secrets)) = secrets::before_unlock(&state, &profile.id) {
+            if !secrets.devices.is_empty() {
+                let _ = launch(&state, &profile.id, secrets, Store::Keychain);
+            }
+        }
+    }
+}
+
+pub fn profile_opened(profile: &str) {
+    if inner().lock().nodes.contains_key(profile) {
+        changed();
+        return;
+    }
+    let Some(state) = app().and_then(|app| app.try_state::<AppState>()) else { return };
+    if let Ok(Some((secrets, store))) = secrets::load(&state, profile) {
+        if !secrets.devices.is_empty() {
+            let _ = launch(&state, profile, secrets, store);
+        }
+    }
+    changed();
+}
+
+pub fn profile_closed(profile: &str) {
+    let sealed = inner().lock().nodes.get(profile).is_some_and(|node| node.store == Store::Sealed);
+    if sealed {
+        stop(profile);
+    }
+    changed();
+}
+
+fn stop(profile: &str) {
+    if let Some(node) = inner().lock().nodes.remove(profile) {
+        let _ = node.orders.send(Order::Stop);
+    }
+}
+
+fn ensure(state: &AppState, profile: &str) -> AppResult<()> {
+    if inner().lock().nodes.contains_key(profile) {
+        return Ok(());
+    }
+    let (secrets, store) = match secrets::load(state, profile)? {
+        Some(found) => found,
+        None => {
+            let fresh = new_secrets()?;
+            let store = secrets::save(state, profile, &fresh)?;
+            (fresh, store)
+        }
+    };
+    launch(state, profile, secrets, store)
+}
+
+fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -> AppResult<()> {
+    let key = identity::Keypair::from_protobuf_encoding(&secrets.key).map_err(|e| AppError::Internal(e.to_string()))?;
+    let cert = libp2p_webrtc::tokio::Certificate::from_pem(&secrets.cert).map_err(|e| AppError::Internal(e.to_string()))?;
+    let port = free_port(Some(secrets.port));
+    if port != secrets.port {
+        secrets.port = port;
+        secrets::save(state, profile, &secrets)?;
+    }
+    let peer = key.public().to_peer_id();
+    let (arrivals, mut incoming) = tokio::sync::mpsc::unbounded_channel();
+    let mut swarm = libp2p::SwarmBuilder::with_existing_identity(key)
+        .with_tokio()
+        .with_other_transport(|k| libp2p_webrtc::tokio::Transport::new(k.clone(), cert).map(|(p, c), _| (p, StreamMuxerBox::new(c))))
+        .unwrap_or_else(|never| match never {})
+        .with_behaviour(|_| inbound::Behaviour::new(arrivals))
+        .unwrap_or_else(|never| match never {})
+        .with_swarm_config(|c| c.with_idle_connection_timeout(std::time::Duration::from_secs(120)).with_max_negotiating_inbound_streams(1024))
+        .build();
+    for listen in [format!("/ip4/0.0.0.0/udp/{port}/webrtc-direct"), format!("/ip6/::/udp/{port}/webrtc-direct")] {
+        if let Ok(addr) = listen.parse::<Multiaddr>() {
+            let _ = swarm.listen_on(addr);
+        }
+    }
+    let (orders, mut orders_rx) = tokio::sync::mpsc::unbounded_channel();
+    let node = Node {
+        peer,
+        certhash: Arc::new(Mutex::new(None)),
+        port,
+        secrets: Arc::new(Mutex::new(secrets)),
+        store,
+        connected: Arc::new(Mutex::new(HashSet::new())),
+        orders,
+    };
+    let certhash = Arc::clone(&node.certhash);
+    let connected = Arc::clone(&node.connected);
+    let shared = Arc::clone(&node.secrets);
+    inner().lock().nodes.insert(profile.to_string(), node);
+    let _ = std::fs::remove_dir_all(staging_dir(state, profile));
+    let owner = profile.to_string();
+    let state_for_streams = state.clone();
+    let streams_owner = owner.clone();
+    tauri::async_runtime::spawn(async move {
+        while let Some((remote, stream)) = incoming.recv().await {
+            tauri::async_runtime::spawn(session::serve(state_for_streams.clone(), streams_owner.clone(), remote, stream));
+        }
+    });
+    let state = state.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::select! {
+                order = orders_rx.recv() => match order {
+                    Some(Order::Disconnect(remote)) => { let _ = swarm.disconnect_peer_id(remote); }
+                    Some(Order::Stop) | None => break,
+                },
+                event = swarm.select_next_some() => match event {
+                    SwarmEvent::NewListenAddr { address, .. } => {
+                        if let Some(hash) = address.iter().find_map(|p| match p { Protocol::Certhash(h) => Some(h), _ => None }) {
+                            let text = Protocol::Certhash(hash).to_string();
+                            *certhash.lock() = text.strip_prefix("/certhash/").map(str::to_string);
+                        }
+                    }
+                    SwarmEvent::ConnectionEstablished { peer_id, .. } => {
+                        connected.lock().insert(peer_id);
+                        seen(&state, &owner, &shared, &peer_id);
+                        changed();
+                    }
+                    SwarmEvent::ConnectionClosed { peer_id, num_established: 0, .. } => {
+                        connected.lock().remove(&peer_id);
+                        seen(&state, &owner, &shared, &peer_id);
+                        let _ = std::fs::remove_dir_all(staging_dir(&state, &owner).join(peer_id.to_string()));
+                        changed();
+                    }
+                    _ => {}
+                },
+            }
+        }
+    });
+    crate::desktop::awake::nudge();
+    Ok(())
+}
+
+fn seen(state: &AppState, profile: &str, shared: &Arc<Mutex<Secrets>>, peer: &PeerId) {
+    let id = peer.to_string();
+    let snapshot = {
+        let mut secrets = shared.lock();
+        let Some(device) = secrets.devices.iter_mut().find(|d| d.id == id) else { return };
+        device.last_seen = Some(crate::commands::now_ms());
+        secrets.clone()
+    };
+    let _ = secrets::save(state, profile, &snapshot);
+}
+
+pub(crate) fn device_of(profile: &str, peer: &PeerId) -> Option<Device> {
+    let id = peer.to_string();
+    inner().lock().nodes.get(profile).and_then(|node| node.secrets.lock().devices.iter().find(|d| d.id == id).cloned())
+}
+
+pub(crate) fn store_of(profile: &str) -> Option<Store> {
+    inner().lock().nodes.get(profile).map(|node| node.store)
+}
+
+pub(crate) fn port_of(profile: &str) -> Option<u16> {
+    inner().lock().nodes.get(profile).map(|node| node.port)
+}
+
+pub(crate) fn mode_of(profile: &str) -> Mode {
+    inner().lock().nodes.get(profile).map(|node| node.secrets.lock().mode).unwrap_or_default()
+}
+
+pub(crate) fn take_pairing(profile: &str, token: &str) -> bool {
+    let mut guard = inner().lock();
+    let matches = guard.pairing.get(profile).is_some_and(|p| !p.token.is_empty() && constant_eq(p.token.as_bytes(), token.as_bytes()));
+    if matches {
+        guard.pairing.remove(profile);
+    }
+    matches
+}
+
+fn constant_eq(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+pub(crate) fn add_device(state: &AppState, profile: &str, device: Device) -> AppResult<()> {
+    let snapshot = {
+        let guard = inner().lock();
+        let node = guard.nodes.get(profile).ok_or_else(|| AppError::Validation(crate::t!("core.mobile.not_running")))?;
+        let mut secrets = node.secrets.lock();
+        secrets.devices.retain(|d| d.id != device.id);
+        secrets.devices.push(device);
+        secrets.clone()
+    };
+    secrets::save(state, profile, &snapshot)?;
+    changed();
+    crate::desktop::awake::nudge();
+    Ok(())
+}
+
+pub(crate) fn update_device(state: &AppState, profile: &str, id: &str, change: impl FnOnce(&mut Device)) -> AppResult<()> {
+    let snapshot = {
+        let guard = inner().lock();
+        let Some(node) = guard.nodes.get(profile) else { return Ok(()) };
+        let mut secrets = node.secrets.lock();
+        let Some(device) = secrets.devices.iter_mut().find(|d| d.id == id) else { return Ok(()) };
+        change(device);
+        secrets.clone()
+    };
+    secrets::save(state, profile, &snapshot)?;
+    Ok(())
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceView {
+    pub id: String,
+    pub name: String,
+    pub paired_at: i64,
+    pub last_seen: Option<i64>,
+    pub connected: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Overview {
+    pub devices: Vec<DeviceView>,
+    pub mode: Mode,
+    pub keychain: bool,
+}
+
+pub fn overview(state: &AppState, profile: &str) -> AppResult<Overview> {
+    let guard = inner().lock();
+    if let Some(node) = guard.nodes.get(profile) {
+        let secrets = node.secrets.lock();
+        let connected = node.connected.lock();
+        let devices = secrets
+            .devices
+            .iter()
+            .map(|d| DeviceView { id: d.id.clone(), name: d.name.clone(), paired_at: d.paired_at, last_seen: d.last_seen, connected: d.id.parse::<PeerId>().is_ok_and(|p| connected.contains(&p)) })
+            .collect();
+        return Ok(Overview { devices, mode: secrets.mode, keychain: node.store == Store::Keychain });
+    }
+    drop(guard);
+    let stored = secrets::load(state, profile)?;
+    let (devices, mode, keychain) = match stored {
+        Some((secrets, store)) => (
+            secrets.devices.into_iter().map(|d| DeviceView { id: d.id, name: d.name, paired_at: d.paired_at, last_seen: d.last_seen, connected: false }).collect(),
+            secrets.mode,
+            store == Store::Keychain,
+        ),
+        None => (Vec::new(), Mode::default(), true),
+    };
+    Ok(Overview { devices, mode, keychain })
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Invitation {
+    pub url: String,
+    pub svg: String,
+}
+
+#[derive(Serialize)]
+struct Ticket<'a> {
+    v: u8,
+    p: &'a str,
+    n: &'a str,
+    k: String,
+    c: String,
+    o: u16,
+    i: Vec<String>,
+    t: &'a str,
+    m: Mode,
+}
+
+pub const PWA_URL: &str = match option_env!("BLACKSHARD_MOBILE_URL") {
+    Some(url) => url,
+    None => {
+        if cfg!(debug_assertions) {
+            "http://localhost:1420/mobile.html"
+        } else {
+            "https://egedursun.github.io/blackshard-engram/m/"
+        }
+    }
+};
+
+pub async fn invite(state: &AppState, profile: &str, name: &str, mode: Mode) -> AppResult<Invitation> {
+    ensure(state, profile)?;
+    set_mode(state, profile, mode)?;
+    let token = {
+        let mut bytes = [0u8; 24];
+        rand::Rng::fill_bytes(&mut rand::rng(), &mut bytes);
+        base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, bytes)
+    };
+    inner().lock().pairing.insert(profile.to_string(), Pairing { token: token.clone() });
+    let mut waited = 0;
+    let (peer, port, certhash) = loop {
+        let found = {
+            let guard = inner().lock();
+            guard.nodes.get(profile).map(|node| (node.peer, node.port, node.certhash.lock().clone()))
+        };
+        match found {
+            Some((peer, port, Some(hash))) => break (peer, port, hash),
+            _ if waited < 50 => {
+                waited += 1;
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+            _ => return Err(AppError::Internal(crate::t!("core.mobile.not_running"))),
+        }
+    };
+    let ticket = Ticket { v: 1, p: profile, n: name, k: peer.to_string(), c: certhash, o: port, i: addrs::all().iter().map(ToString::to_string).collect(), t: &token, m: mode };
+    let json = serde_json::to_vec(&ticket).map_err(|e| AppError::Internal(e.to_string()))?;
+    let url = format!("{PWA_URL}#p={}", base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, json));
+    let svg = qrcode::QrCode::with_error_correction_level(url.as_bytes(), qrcode::EcLevel::M)
+        .map_err(|e| AppError::Internal(e.to_string()))?
+        .render::<qrcode::render::svg::Color>()
+        .quiet_zone(false)
+        .dark_color(qrcode::render::svg::Color("#000000"))
+        .light_color(qrcode::render::svg::Color("#ffffff"))
+        .build();
+    Ok(Invitation { url, svg })
+}
+
+pub fn inviting(profile: &str) -> bool {
+    inner().lock().pairing.contains_key(profile)
+}
+
+pub fn cancel_invite(profile: &str) {
+    inner().lock().pairing.remove(profile);
+    let idle = inner().lock().nodes.get(profile).is_some_and(|node| node.secrets.lock().devices.is_empty());
+    if idle {
+        stop(profile);
+    }
+}
+
+pub fn set_mode(state: &AppState, profile: &str, mode: Mode) -> AppResult<()> {
+    let snapshot = {
+        let guard = inner().lock();
+        let Some(node) = guard.nodes.get(profile) else { return Ok(()) };
+        let mut secrets = node.secrets.lock();
+        if secrets.mode == mode {
+            return Ok(());
+        }
+        secrets.mode = mode;
+        secrets.clone()
+    };
+    secrets::save(state, profile, &snapshot)?;
+    changed();
+    Ok(())
+}
+
+pub fn unpair(state: &AppState, profile: &str, id: &str) -> AppResult<()> {
+    let (snapshot, peer, empty) = {
+        let guard = inner().lock();
+        let node = guard.nodes.get(profile).ok_or_else(|| AppError::Validation(crate::t!("core.mobile.not_running")))?;
+        let mut secrets = node.secrets.lock();
+        secrets.devices.retain(|d| d.id != id);
+        let peer = id.parse::<PeerId>().ok();
+        if let Some(peer) = peer {
+            let _ = node.orders.send(Order::Disconnect(peer));
+        }
+        (secrets.clone(), peer, secrets.devices.is_empty())
+    };
+    secrets::save(state, profile, &snapshot)?;
+    if let Some(peer) = peer {
+        let _ = std::fs::remove_dir_all(staging_dir(state, profile).join(peer.to_string()));
+    }
+    if empty && !inner().lock().pairing.contains_key(profile) {
+        stop(profile);
+    }
+    changed();
+    crate::desktop::awake::nudge();
+    Ok(())
+}
+
+pub fn forget_profile(registry: &rusqlite::Connection, profile: &str) {
+    stop(profile);
+    inner().lock().pairing.remove(profile);
+    let _ = secrets::forget(registry, profile);
+    changed();
+}

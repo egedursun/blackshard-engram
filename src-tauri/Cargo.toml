@@ -76,10 +76,16 @@ tauri-plugin-notification = "2.8.1"
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 tauri-plugin-single-instance = "2"
 blackshard-collective-protocol = { path = "../crates/collective-protocol" }
+blackshard-command = { path = "../crates/command" }
 fastcdc = "5"
 keyring = "4"
 hmac = "0.12"
 crypto_box = { version = "0.9", features = ["chacha20", "std"] }
+libp2p = { version = "0.57", default-features = false, features = ["tokio", "macros", "ed25519"] }
+libp2p-webrtc = { version = "0.10.0-alpha", features = ["tokio", "pem"] }
+if-addrs = "0.16"
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+rand = "0.10"
 
 [dev-dependencies]
 tauri = { version = "2", features = ["protocol-asset", "test"] }

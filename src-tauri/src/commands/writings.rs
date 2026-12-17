@@ -11,7 +11,7 @@ fn validate_writing_id(id: &str) -> AppResult<()> {
     validate_id(id, || crate::t!("core.commands.writing.invalid_id"))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn list_writings(state: State<'_, AppState>) -> AppResult<Vec<WritingDto>> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -21,7 +21,7 @@ pub async fn list_writings(state: State<'_, AppState>) -> AppResult<Vec<WritingD
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn create_writing(state: State<'_, AppState>, input: WritingInput) -> AppResult<WritingDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -36,7 +36,7 @@ pub async fn create_writing(state: State<'_, AppState>, input: WritingInput) -> 
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn update_writing(state: State<'_, AppState>, id: String, input: WritingInput) -> AppResult<WritingDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -52,7 +52,7 @@ pub async fn update_writing(state: State<'_, AppState>, id: String, input: Writi
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn delete_writing(state: State<'_, AppState>, id: String) -> AppResult<()> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -76,12 +76,12 @@ pub async fn delete_writing(state: State<'_, AppState>, id: String) -> AppResult
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn import_formats() -> Vec<extract::FormatGroup> {
     extract::supported_formats()
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn extract_file(request: Request<'_>) -> AppResult<extract::Extracted> {
     let file_name = decoded_header(&request, "x-file-name").ok_or_else(|| AppError::Validation(crate::t!("core.commands.file.missing_name")))?;
     let bytes = raw_body(&request, || crate::t!("core.commands.file.raw_body"))?;

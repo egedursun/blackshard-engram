@@ -1272,5 +1272,18 @@
       "expert": "İşveren, müşteri ve meslektaşlar için. İşini, kariyerini, çalışma biçimini, kişiliğini ve konuşma biçimini; teknoloji, yaratıcılık, zevkler ve yaşadığı yerleri bilir. Ailesi, sağlığı ve özel hayatı kapalıdır.",
       "probe": "Araştırmacı ve anketörler için. Kimlik temeli, konuşma biçimi, meslek ve eğitim, gündelik hayat ve zevkler ile temel değerleri ve risk eşiklerini bilir. Hassas konular kapalıdır; yalnızca harcama alışkanlıkları açıktır."
     }
+  },
+  "mobile": {
+    "locked": "Profil kilitli. Telefondan şifreyle aç ya da masaüstünde kilidi aç.",
+    "desktop_only": "Bu işlem telefonda bu biçimde yapılamaz.",
+    "no_window": "Masaüstü uygulamasının penceresi hazır değil.",
+    "dropped": "Masaüstü bu isteği yanıtlamadan bıraktı.",
+    "not_running": "Bu profil için mobil bağlantı başlatılamadı.",
+    "qr_used": "Bu QR kodu kullanılmış ya da süresi geçmiş. Masaüstünde yeni bir kod oluştur.",
+    "unpaired": "Bu telefonun eşleşmesi kaldırılmış. Masaüstünde yeniden eşleştir.",
+    "unnamed_device": "Adsız cihaz",
+    "file_forbidden": "Bu dosyaya telefondan erişilemez.",
+    "file_missing": "Dosya bulunamadı.",
+    "password_change_on_desktop": "Bu profilin şifresi değiştirilmeli. Şifreyi önce masaüstünde değiştir."
   }
 }

@@ -9,7 +9,7 @@ use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, Too
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use super::{clean_speaker, speaker_key, Viewer};
 use crate::error::{AppError, AppResult};
@@ -600,7 +600,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
         Ok(value) => {
             if name != LIST && name != HISTORY {
                 if let Some(app) = ctx.app {
-                    let _ = app.emit(CHANGED_EVENT, ());
+                    crate::alerts::emit_all(app, CHANGED_EVENT, ());
                     if let Some(state) = app.try_state::<AppState>() {
                         state.triggers.wake();
                     }
@@ -788,7 +788,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
         if let Ok(conn) = data.conn() {
             let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "skipped", error: Some(&closed), session: Some(&session), due_at }, now);
         }
-        let _ = app.emit(CHANGED_EVENT, ());
+        crate::alerts::emit_all(app, CHANGED_EVENT, ());
         return;
     }
     let caller = data.conn().ok().and_then(|c| crate::collective::threads::thread_of_session(&c, &session).ok().flatten()).filter(|t| t.direction == "in");
@@ -806,7 +806,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
             let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "skipped", error: Some(&busy), session: Some(&session), due_at }, now);
         }
         notify(app, data, &trigger.name, &crate::t!("core.triggers.skipped_note", detail = busy));
-        let _ = app.emit(CHANGED_EVENT, ());
+        crate::alerts::emit_all(app, CHANGED_EVENT, ());
         return;
     }
     let shown = event.as_deref().map(|e| {
@@ -822,7 +822,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
         let _ = conn.execute("UPDATE agent_triggers SET last_run_at = ?2, last_status = CASE WHEN kind = 'watch' AND last_status = 'ended' THEN 'ended' ELSE 'running' END, last_error = NULL, runs = runs + 1 WHERE id = ?1", params![trigger.id, now]);
         let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "running", error: None, session: Some(&session), due_at }, now);
     }
-    let _ = app.emit(CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, CHANGED_EVENT, ());
     let sent = crate::commands::chat::send_as(app, state, Arc::clone(data), session, trigger.prompt.clone(), Vec::new(), None, Some(origin)).await;
     if let Err(e) = sent {
         if let Ok(conn) = data.conn() {
@@ -830,7 +830,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
             let _ = finish_run(&conn, &trigger.id, "error", Some(&e.to_string()), crate::commands::now_ms());
         }
         notify(app, data, &trigger.name, &crate::t!("core.triggers.failed", detail = e));
-        let _ = app.emit(CHANGED_EVENT, ());
+        crate::alerts::emit_all(app, CHANGED_EVENT, ());
     }
 }
 
@@ -868,7 +868,7 @@ async fn for_caller(app: &AppHandle, data: &Arc<UserData>, trigger: &Trigger, se
             let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "skipped", error: Some(&detail), session: Some(session), due_at }, now);
         }
     }
-    let _ = app.emit(CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, CHANGED_EVENT, ());
 }
 
 pub async fn fire_when_free(app: &AppHandle, data: &Arc<UserData>, id: &str, event: String, reason: &str) {
@@ -937,7 +937,7 @@ pub fn after_turn(app: &AppHandle, data: &UserData, session: &str, status: &str,
     if outcome == "error" || !preview.is_empty() {
         notify(app, data, &trigger.name, if outcome == "done" { &preview } else { error.as_deref().unwrap_or("") });
     }
-    let _ = app.emit(CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, CHANGED_EVENT, ());
 }
 
 #[cfg(test)]

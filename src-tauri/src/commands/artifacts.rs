@@ -1,5 +1,5 @@
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 
 use super::common::{blocking, now_ms};
 use crate::agent::artifacts::{self, Artifact, Change, VersionInfo};
@@ -35,24 +35,24 @@ fn changed(app: &AppHandle, state: &AppState, change: Change) {
         let _ = artifacts::mirror_id(&data, &change.id);
     }
     state.search.agent_changed();
-    let _ = app.emit(artifacts::CHANGED_EVENT, change);
-    let _ = app.emit(crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, artifacts::CHANGED_EVENT, change);
+    crate::alerts::emit_all(app, crate::agent::CHANGED_EVENT, ());
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn artifacts_list(state: State<'_, AppState>, query: Option<String>) -> AppResult<Vec<Artifact>> {
     let tenant = state.active_data()?;
     blocking(move || artifacts::list(&*tenant.conn()?, None, &artifacts::Filter { query, ..Default::default() }).map(|(list, _)| list)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn artifact_get(state: State<'_, AppState>, id: String, version: Option<i64>) -> AppResult<ArtifactView> {
     valid(&id)?;
     let tenant = state.active_data()?;
     blocking(move || view(&*tenant.conn()?, &id, version)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn artifact_save(app: AppHandle, state: State<'_, AppState>, id: String, content: String) -> AppResult<ArtifactView> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -66,7 +66,7 @@ pub async fn artifact_save(app: AppHandle, state: State<'_, AppState>, id: Strin
     Ok(saved)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn artifact_restore(app: AppHandle, state: State<'_, AppState>, id: String, version: i64) -> AppResult<ArtifactView> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -80,7 +80,7 @@ pub async fn artifact_restore(app: AppHandle, state: State<'_, AppState>, id: St
     Ok(restored)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn artifact_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -91,7 +91,7 @@ pub async fn artifact_delete(app: AppHandle, state: State<'_, AppState>, id: Str
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn artifact_formats(state: State<'_, AppState>, id: String) -> AppResult<Vec<String>> {
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -99,22 +99,22 @@ pub async fn artifact_formats(state: State<'_, AppState>, id: String) -> AppResu
     Ok(crate::agent::artifacts::formats(&artifact).into_iter().map(str::to_string).collect())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn sheet_evaluate(text: String) -> Vec<Vec<crate::agent::sheet::V>> {
     crate::agent::sheet::evaluate_text(&text).1
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn sheet_set_cell(text: String, row: usize, col: usize, value: String) -> String {
     crate::agent::sheet::set_cell(&text, row, col, &value)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn deck_parse(text: String) -> Vec<crate::agent::deck::Slide> {
     crate::agent::deck::parse(&text)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn artifact_export(app: AppHandle, state: State<'_, AppState>, id: String, version: Option<i64>, format: Option<String>) -> AppResult<Option<String>> {
     use tauri_plugin_dialog::DialogExt;
     valid(&id)?;

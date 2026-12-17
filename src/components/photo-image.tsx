@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
 
-import { convertFileSrc, type Photo } from "@/lib/api";
+import { fileUrl, type Photo } from "@/lib/api";
 import { isPreview } from "@/lib/preview-flag";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -9,7 +9,7 @@ import { t } from "@/i18n";
 export function photoSource(photo: Photo): string | null {
   if (!photo.path) return null;
   if (isPreview) return photo.path.startsWith("/") || /^https?:\/\//.test(photo.path) ? photo.path : null;
-  return convertFileSrc(photo.path);
+  return fileUrl(photo.path);
 }
 
 export function PhotoImage({

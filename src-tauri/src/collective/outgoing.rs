@@ -76,7 +76,7 @@ pub fn reason_name(reason: DropReason) -> &'static str {
 }
 
 fn emit(app: &AppHandle) {
-    let _ = tauri::Emitter::emit(app, super::incoming::CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, super::incoming::CHANGED_EVENT, ());
 }
 
 async fn pull(app: &AppHandle, data: &Arc<UserData>) {

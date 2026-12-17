@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Hand, Loader2, MousePointer2, RotateCcw } from "lucide-react";
 
-import { convertFileSrc } from "@/lib/api";
+import { fileUrl } from "@/lib/api";
 import { isPreview } from "@/lib/preview-flag";
 import { cn } from "@/lib/utils";
 import { formatPercent } from "@/lib/format";
@@ -148,7 +148,7 @@ export function FaceAvatar({
       try {
         const lib = await import("gaussian-splat-renderer-for-lam");
         if (cancelled) return;
-        const url = `${convertFileSrc(packagePath)}?v=${version}`;
+        const url = `${fileUrl(packagePath)}?v=${version}`;
         const created = (await lib.GaussianSplatRenderer.getInstance(container, url, {
           getChatState: () => "Idle",
           getExpressionData: () => ({}),

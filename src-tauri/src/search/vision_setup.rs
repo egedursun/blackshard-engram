@@ -2,7 +2,6 @@ use std::sync::atomic::Ordering;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::Emitter;
 
 use super::{Flag, PhotoPhase, Service};
 use crate::error::{AppError, AppResult};
@@ -81,7 +80,7 @@ impl Service {
         let last = Mutex::new(Instant::now() - Duration::from_secs(1));
         let report = |_stage: &str, done: u64, total: u64| {
             if let Some(app) = &app {
-                let _ = app.emit(VISION_PROGRESS_EVENT, DownloadProgress { downloaded_bytes: done, total_bytes: total });
+                crate::alerts::emit_all(app, VISION_PROGRESS_EVENT, DownloadProgress { downloaded_bytes: done, total_bytes: total });
             }
             let Ok(mut at) = last.lock() else { return };
             if done != total && at.elapsed() < Duration::from_millis(250) {

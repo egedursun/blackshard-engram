@@ -1,0 +1,323 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Loader2, LockKeyhole, RefreshCw, ScanLine, Share, SmartphoneNfc, WifiOff } from "lucide-react";
+
+import { setLanguage, t, useLanguage } from "@/i18n";
+import { connectRemote, type UnlistenFn } from "@/lib/api/core";
+import { Aurora } from "@/components/ambient";
+import { ShardMark } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/ui/password-input";
+import App from "@/App";
+
+import { fileUrlFor, registerWorker, serveFiles } from "./bridge";
+import { Link, RemoteError, savePairing, storedPairing, ticketFrom, type Hello, type Pairing, type Ticket } from "./link";
+import { Scanner } from "./scanner";
+
+type Screen =
+  | { kind: "boot" }
+  | { kind: "install" }
+  | { kind: "welcome" }
+  | { kind: "scan"; message: string | null }
+  | { kind: "pairing" }
+  | { kind: "connecting" }
+  | { kind: "unreachable" }
+  | { kind: "locked"; name: string; error: string | null; busy: boolean }
+  | { kind: "desktopOld"; desktop: string }
+  | { kind: "updating" }
+  | { kind: "unpaired" }
+  | { kind: "ready" };
+
+function standalone(): boolean {
+  return window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+function apple(): boolean {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+function deviceName(): string {
+  const ua = navigator.userAgent;
+  const platform = /iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Linux";
+  const browser = /SamsungBrowser/.test(ua) ? "Samsung Internet" : /EdgA?\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome/.test(ua) ? "Chrome" : "Safari";
+  return t.mobile.phone.deviceName(platform, browser);
+}
+
+function compare(a: string, b: string): number {
+  const pa = a.split(/[.-]/).map((n) => Number.parseInt(n, 10) || 0);
+  const pb = b.split(/[.-]/).map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return Math.sign(diff);
+  }
+  return 0;
+}
+
+function pairingFrom(ticket: Ticket, hello: Hello): Pairing {
+  return { profile: hello.profile, name: hello.name, peer: ticket.k, certhash: ticket.c, port: hello.port || ticket.o, ips: Array.from(new Set([...ticket.i, ...hello.ips])), mode: hello.mode, keychain: hello.keychain };
+}
+
+function refreshed(pairing: Pairing, hello: Hello): Pairing {
+  const ips = Array.from(new Set([...pairing.ips, ...hello.ips]));
+  return { ...pairing, name: hello.name, port: hello.port || pairing.port, ips, mode: hello.mode, keychain: hello.keychain };
+}
+
+const UPDATE_GUARD = "blackshard.mobile.updated";
+
+function Stage({ icon, title, body, children, busy }: { icon?: ReactNode; title: string; body?: ReactNode; children?: ReactNode; busy?: boolean }) {
+  return (
+    <div className="relative flex min-h-full flex-col px-6 pt-[max(env(safe-area-inset-top),3rem)] pb-[max(env(safe-area-inset-bottom),2rem)]">
+      <Aurora />
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
+        <span className="grid size-[76px] place-items-center rounded-[26px] bg-gradient-to-br from-brand-violet/25 via-brand-violet/10 to-brand-cyan/15 ring-1 ring-inset ring-brand-violet/35 shadow-[0_18px_50px_-18px_var(--brand-violet)]">
+          {busy ? <Loader2 className="size-7 animate-spin text-brand-cyan" aria-hidden="true" /> : (icon ?? <ShardMark className="h-10 w-auto" />)}
+        </span>
+        <h1 className="mt-7 max-w-[22rem] text-[24px] leading-[1.15] font-semibold tracking-[-0.02em] text-foreground">{title}</h1>
+        {body && <div className="mt-3 max-w-[22rem] text-[14.5px] leading-6 text-muted-foreground">{body}</div>}
+      </div>
+      {children && <div className="relative z-10 mx-auto flex w-full max-w-[22rem] flex-col gap-3">{children}</div>}
+    </div>
+  );
+}
+
+export function Phone() {
+  useLanguage();
+  const P = t.mobile.phone;
+  const [screen, setScreen] = useState<Screen>({ kind: "boot" });
+  const [pairing, setPairing] = useState<Pairing | null>(() => storedPairing());
+  const link = useRef<Link | null>(null);
+  const files = useRef<UnlistenFn | null>(null);
+  const [password, setPassword] = useState("");
+
+  const fail = useCallback((err: unknown) => {
+    if (err instanceof RemoteError && err.code === "unpaired") setScreen({ kind: "unpaired" });
+    else if (err instanceof RemoteError && err.code === "locked") setScreen((current) => ({ kind: "locked", name: current.kind === "locked" ? current.name : (storedPairing()?.name ?? ""), error: null, busy: false }));
+    else setScreen({ kind: "unreachable" });
+  }, []);
+
+  const arrive = useCallback(
+    async (hello: Hello, current: Pairing) => {
+      setLanguage(hello.language);
+      const next = refreshed(current, hello);
+      savePairing(next);
+      setPairing(next);
+      const order = compare(hello.desktop, __APP_VERSION__);
+      if (order < 0) {
+        setScreen({ kind: "desktopOld", desktop: hello.desktop });
+        return;
+      }
+      if (order > 0) {
+        setScreen({ kind: "updating" });
+        if (sessionStorage.getItem(UPDATE_GUARD) !== hello.desktop) {
+          sessionStorage.setItem(UPDATE_GUARD, hello.desktop);
+          const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
+          await registration?.update().catch(() => undefined);
+          window.location.reload();
+          return;
+        }
+      }
+      if (hello.locked) {
+        setScreen({ kind: "locked", name: hello.name, error: null, busy: false });
+        return;
+      }
+      setScreen({ kind: "ready" });
+    },
+    [],
+  );
+
+  const open = useCallback(
+    async (current: Pairing) => {
+      setScreen({ kind: "connecting" });
+      await link.current?.stop().catch(() => undefined);
+      const next = new Link(current);
+      link.current = next;
+      files.current?.();
+      files.current = serveFiles(next);
+      connectRemote({
+        call: (cmd, args) => next.call(cmd, args).catch((err) => {
+          if (err instanceof RemoteError && (err.code === "locked" || err.code === "unpaired")) fail(err);
+          throw err;
+        }),
+        upload: (cmd, bytes, headers) => next.upload(cmd, bytes, headers),
+        subscribe: (event, handler) => next.subscribe(event, handler),
+        fileUrl: (path) => fileUrlFor(path),
+      });
+      try {
+        await arrive(await next.hello(), current);
+      } catch (err) {
+        fail(err);
+      }
+    },
+    [arrive, fail],
+  );
+
+  const pair = useCallback(
+    async (ticket: Ticket) => {
+      setScreen({ kind: "pairing" });
+      const next = new Link(ticket);
+      try {
+        const hello = await next.pair(ticket.t, deviceName());
+        await next.stop();
+        const made = pairingFrom(ticket, hello);
+        savePairing(made);
+        setPairing(made);
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+        await open(made);
+      } catch (err) {
+        await next.stop().catch(() => undefined);
+        if (err instanceof RemoteError && err.code === "pairing") setScreen({ kind: "scan", message: err.message });
+        else fail(err);
+      }
+    },
+    [fail, open],
+  );
+
+  const booted = useRef(false);
+  useEffect(() => {
+    if (booted.current) return;
+    booted.current = true;
+    void (async () => {
+      await registerWorker();
+      const ticket = ticketFrom(window.location.hash);
+      if (apple() && !standalone()) {
+        setScreen({ kind: "install" });
+        return;
+      }
+      if (ticket) {
+        await pair(ticket);
+        return;
+      }
+      const saved = storedPairing();
+      if (saved) await open(saved);
+      else setScreen({ kind: "welcome" });
+    })();
+  }, [open, pair]);
+
+  useEffect(() => {
+    const current = link.current;
+    if (!current || screen.kind !== "ready") return;
+    return current.onStatus((up) => {
+      if (up) return;
+      setTimeout(() => {
+        void current
+          .connect()
+          .then(() => undefined)
+          .catch(() => setScreen({ kind: "unreachable" }));
+      }, 600);
+    });
+  }, [screen.kind]);
+
+  const scanned = useCallback(
+    (text: string) => {
+      const ticket = ticketFrom(text.includes("#") ? text.slice(text.indexOf("#")) : text);
+      if (!ticket) {
+        setScreen({ kind: "scan", message: P.notTicket });
+        return;
+      }
+      void pair(ticket);
+    },
+    [P.notTicket, pair],
+  );
+
+  const unlock = async (event: FormEvent) => {
+    event.preventDefault();
+    if (screen.kind !== "locked" || !link.current || !pairing || !password) return;
+    setScreen({ ...screen, busy: true, error: null });
+    try {
+      const hello = await link.current.unlock(password);
+      setPassword("");
+      await arrive(hello, pairing);
+    } catch (err) {
+      if (err instanceof RemoteError && err.code !== "unpaired") setScreen({ ...screen, busy: false, error: err.message });
+      else fail(err);
+    }
+  };
+
+  const managed = pairing?.mode === "managed";
+  const unreachableBody = useMemo(
+    () => (
+      <>
+        <p>{managed ? P.unreachableManaged : P.unreachableLocal}</p>
+        {pairing && !pairing.keychain && <p className="mt-2">{P.unlockOnDesktop}</p>}
+      </>
+    ),
+    [P, managed, pairing],
+  );
+
+  switch (screen.kind) {
+    case "boot":
+    case "connecting":
+      return <Stage busy title={P.connecting} />;
+    case "pairing":
+      return <Stage busy title={P.pairing} />;
+    case "updating":
+      return <Stage busy title={P.updating} />;
+    case "install":
+      return (
+        <Stage icon={<Share className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.installTitle} body={<p>{P.installBody}</p>}>
+          <ol className="space-y-3 rounded-2xl bg-card/70 p-5 text-left text-[14px] leading-6 text-foreground/90 ring-1 ring-inset ring-border/70 backdrop-blur-xl">
+            {P.installSteps.map((step, index) => (
+              <li key={step} className="flex gap-3.5">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-violet/20 text-[12px] font-semibold text-brand-lavender tabular-nums">{index + 1}</span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+        </Stage>
+      );
+    case "welcome":
+      return (
+        <Stage title={P.welcomeTitle} body={<p>{P.welcomeBody}</p>}>
+          <Button size="lg" className="h-12 rounded-xl text-[15px]" onClick={() => setScreen({ kind: "scan", message: null })}>
+            <ScanLine /> {P.scan}
+          </Button>
+        </Stage>
+      );
+    case "scan":
+      return <Scanner message={screen.message} onCode={scanned} onCancel={() => setScreen(pairing ? { kind: "unreachable" } : { kind: "welcome" })} />;
+    case "unreachable":
+      return (
+        <Stage icon={<WifiOff className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.unreachableTitle} body={unreachableBody}>
+          <Button size="lg" className="h-12 rounded-xl text-[15px]" onClick={() => pairing && void open(pairing)}>
+            <RefreshCw /> {P.retry}
+          </Button>
+          <Button size="lg" variant="outline" className="h-12 rounded-xl text-[15px]" onClick={() => setScreen({ kind: "scan", message: P.rescanHint })}>
+            <ScanLine /> {P.rescan}
+          </Button>
+        </Stage>
+      );
+    case "unpaired":
+      return (
+        <Stage icon={<SmartphoneNfc className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.unpairedTitle} body={<p>{P.unpairedBody}</p>}>
+          <Button size="lg" className="h-12 rounded-xl text-[15px]" onClick={() => setScreen({ kind: "scan", message: null })}>
+            <ScanLine /> {P.rescan}
+          </Button>
+        </Stage>
+      );
+    case "desktopOld":
+      return (
+        <Stage icon={<RefreshCw className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.desktopOldTitle} body={<p>{P.desktopOldBody(__APP_VERSION__, screen.desktop)}</p>}>
+          <Button size="lg" variant="outline" className="h-12 rounded-xl text-[15px]" onClick={() => pairing && void open(pairing)}>
+            <RefreshCw /> {P.retry}
+          </Button>
+        </Stage>
+      );
+    case "locked":
+      return (
+        <Stage icon={<LockKeyhole className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.lockedTitle(screen.name)} body={<p>{P.lockedBody}</p>}>
+          <form onSubmit={(event) => void unlock(event)} className="flex flex-col gap-3">
+            <PasswordInput autoFocus autoComplete="current-password" aria-label={P.password} placeholder={P.password} value={password} onChange={(event) => setPassword(event.target.value)} invalid={screen.error !== null} className="h-12 rounded-xl text-[15px]" />
+            {screen.error && (
+              <p role="alert" className="text-left text-[13px] leading-5 text-destructive">
+                {screen.error}
+              </p>
+            )}
+            <Button type="submit" size="lg" className="h-12 rounded-xl text-[15px]" disabled={screen.busy || password.length === 0}>
+              {screen.busy ? <Loader2 className="animate-spin" /> : <LockKeyhole />} {P.unlock}
+            </Button>
+          </form>
+        </Stage>
+      );
+    case "ready":
+      return <App />;
+  }
+}

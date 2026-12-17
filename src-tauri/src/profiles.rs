@@ -142,6 +142,13 @@ const MIGRATIONS: &[(i64, &str)] = &[(
     ALTER TABLE profiles ADD COLUMN credit_key_nonce BLOB;
     ALTER TABLE profiles ADD COLUMN credit_key_secret BLOB;
     ",
+),
+(
+    9,
+    "
+    ALTER TABLE profiles ADD COLUMN mobile_nonce BLOB;
+    ALTER TABLE profiles ADD COLUMN mobile_secret BLOB;
+    ",
 )];
 
 pub fn open(path: &Path) -> AppResult<Connection> {
@@ -354,6 +361,19 @@ pub fn sealed_credit_key(conn: &Connection, id: &str) -> AppResult<Option<(Vec<u
 pub fn store_sealed_credit_key(conn: &Connection, id: &str, sealed: Option<(&[u8], &[u8])>) -> AppResult<()> {
     let (nonce, secret) = sealed.unzip();
     conn.execute("UPDATE profiles SET credit_key_nonce = ?2, credit_key_secret = ?3 WHERE id = ?1", params![id, nonce, secret])?;
+    Ok(())
+}
+
+pub fn sealed_mobile(conn: &Connection, id: &str) -> AppResult<Option<(Vec<u8>, Vec<u8>)>> {
+    let found = conn
+        .query_row("SELECT mobile_nonce, mobile_secret FROM profiles WHERE id = ?1", params![id], |r| Ok(r.get::<_, Option<Vec<u8>>>(0)?.zip(r.get::<_, Option<Vec<u8>>>(1)?)))
+        .optional()?;
+    Ok(found.flatten())
+}
+
+pub fn store_sealed_mobile(conn: &Connection, id: &str, sealed: Option<(&[u8], &[u8])>) -> AppResult<()> {
+    let (nonce, secret) = sealed.unzip();
+    conn.execute("UPDATE profiles SET mobile_nonce = ?2, mobile_secret = ?3 WHERE id = ?1", params![id, nonce, secret])?;
     Ok(())
 }
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AudioLines, ScanFace } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api, convertFileSrc, fileUrl, type BodyClone, type BodyStatus, type FaceClone, type FaceStatus, type VoiceSample } from "@/lib/api";
+import { api, fileUrl, type BodyClone, type BodyStatus, type FaceClone, type FaceStatus, type VoiceSample } from "@/lib/api";
 import { formatDateTime, formatDecimal } from "@/lib/format";
 import { ArcGauge } from "@/components/icons";
 import { RecordingPlayer } from "@/components/recording-player";
@@ -64,7 +64,7 @@ export function FaceCard({ status, clone, onOpen }: { status: FaceStatus | null;
       <div className="flex items-center gap-4">
         {clone?.previewPath ? (
           <img
-            src={`${convertFileSrc(clone.previewPath)}?v=${clone.createdAt}`}
+            src={`${fileUrl(clone.previewPath)}?v=${clone.createdAt}`}
             alt={f.alt}
             className="size-16 shrink-0 rounded-xl object-cover ring-1 ring-inset ring-border/70"
           />

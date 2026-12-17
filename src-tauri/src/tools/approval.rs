@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::{AppHandle, Runtime};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
@@ -111,8 +111,10 @@ impl Approvals {
         let _gone = Gone { pending: &self.pending, id: id.clone() };
         let owner = lock(&self.owner).clone();
         let on_screen = owner.is_empty() || crate::alerts::shown(app, &owner);
-        if on_screen {
-            let _ = app.emit(EVENT, &request);
+        if owner.is_empty() {
+            crate::alerts::emit_all(app, EVENT, &request);
+        } else {
+            crate::alerts::emit_shown(app, &owner, EVENT, &request);
         }
         if remote || !on_screen || crate::alerts::unfocused(app) {
             crate::alerts::send(app, &owner, crate::alerts::Kind::Waiting, "BlackShard", &crate::t!("core.approvals.waiting"));
@@ -132,8 +134,11 @@ impl Approvals {
             Some(Choice::Deny) => Outcome::Denied,
             None => Outcome::Cancelled,
         };
-        if owner.is_empty() || crate::alerts::shown(app, &owner) {
-            let _ = app.emit(EVENT, Request { status: if outcome == Outcome::Allowed { "allowed" } else { "denied" }, ..request });
+        let settled = Request { status: if outcome == Outcome::Allowed { "allowed" } else { "denied" }, ..request };
+        if owner.is_empty() {
+            crate::alerts::emit_all(app, EVENT, settled);
+        } else {
+            crate::alerts::emit_shown(app, &owner, EVENT, settled);
         }
         outcome
     }

@@ -135,14 +135,22 @@ impl Inner {
     }
 
     pub fn active_data(&self) -> AppResult<Arc<UserData>> {
-        read(&self.active)
-            .as_ref()
-            .map(Arc::clone)
-            .ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))
+        let data = match crate::caller::profile() {
+            Some(profile) => self.runtime(&profile).map(|runtime| Arc::clone(&runtime.data)),
+            None => read(&self.active).as_ref().map(Arc::clone),
+        };
+        data.ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))
     }
 
     pub fn active_profile_id(&self) -> AppResult<Option<String>> {
-        Ok(read(&self.active).as_ref().map(|u| u.profile_id.clone()))
+        Ok(match crate::caller::profile() {
+            Some(profile) => self.runtime(&profile).map(|_| profile),
+            None => read(&self.active).as_ref().map(|u| u.profile_id.clone()),
+        })
+    }
+
+    pub fn screen_profile_id(&self) -> Option<String> {
+        read(&self.active).as_ref().map(|u| u.profile_id.clone())
     }
 
     pub fn runtime(&self, profile_id: &str) -> Option<Arc<Runtime>> {
@@ -166,8 +174,8 @@ impl Inner {
             eprintln!("unseen notifications of {profile_id}: {count}");
         }
         if let Some(app) = self.search.app() {
-            use tauri::Emitter;
-            let _ = app.emit(PROFILES_EVENT, ());
+            
+            crate::alerts::emit_all(&app, PROFILES_EVENT, ());
         }
     }
 
@@ -367,7 +375,23 @@ impl Inner {
         write(&self.runtimes).insert(profile_id.to_string(), Arc::clone(&runtime));
         self.search.open_profile(Arc::clone(&runtime.data), lang);
         crate::desktop::awake::nudge();
+        crate::mobile::profile_opened(profile_id);
         Ok(runtime)
+    }
+
+    pub fn open_in_background(&self, profile_id: &str, password: &str, now_ms: i64) -> AppResult<Arc<Runtime>> {
+        let vault = self.unlock(profile_id, password, now_ms)?;
+        let profile = {
+            let conn = self.registry_conn()?;
+            profiles::get(&conn, profile_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.not_found")))?
+        };
+        if profile.password_change_required {
+            return Err(AppError::Validation(crate::t!("core.mobile.password_change_on_desktop")));
+        }
+        match self.runtime(profile_id) {
+            Some(open) => Ok(open),
+            None => self.open_runtime(&profile, vault, now_ms),
+        }
     }
 
     fn close_runtime(&self, profile_id: &str) {
@@ -381,6 +405,7 @@ impl Inner {
         self.engrave.stop(profile_id);
         crate::dna::store::stop(&self.dna_engine, profile_id);
         self.search.close_profile(profile_id);
+        crate::mobile::profile_closed(profile_id);
     }
 
     pub fn sign_out(&self) -> AppResult<()> {
@@ -478,6 +503,7 @@ impl Inner {
         {
             let conn = self.registry_conn()?;
             crate::collective::keys::forget(&conn, profile_id)?;
+            crate::mobile::forget_profile(&conn, profile_id);
             profiles::delete(&conn, profile_id)?;
         }
         self.search.profiles_changed();

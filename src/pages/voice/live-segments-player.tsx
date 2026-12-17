@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 
-import { convertFileSrc, type SynthesisSegment } from "@/lib/api";
+import { fileUrl, type SynthesisSegment } from "@/lib/api";
 import { formatClock } from "@/lib/format";
 import { isPreview } from "@/lib/preview-flag";
 import { t } from "@/i18n";
@@ -41,7 +41,7 @@ export function LiveSegmentsPlayer({ segments, generating }: { segments: Synthes
     setWaiting(false);
     if (audio.dataset.segment !== String(segment.index)) {
       audio.dataset.segment = String(segment.index);
-      audio.src = convertFileSrc(segment.path);
+      audio.src = fileUrl(segment.path);
     }
     const next = () => setPosition((p) => p + 1);
     audio.addEventListener("ended", next, { once: true });

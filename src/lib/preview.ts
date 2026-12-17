@@ -7,6 +7,7 @@ const PHOTO = {
   city: new URL("./preview-assets/city.png", import.meta.url).href,
   sea: new URL("./preview-assets/sea.png", import.meta.url).href,
 };
+import { mobilePreview, NOT_MOBILE } from "./preview-mobile";
 import { NOT_HANDLED, peoplePreview, peoplePreviewStats } from "./preview-people";
 import { NOT_MEDIA, attachToFirst, mediaCounts, mediaPreview } from "./preview-media";
 import { NOT_ARCHIVE, archivePreview, clearSentPreview } from "./preview-archive";
@@ -1098,6 +1099,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     () => previewArtifacts.map((a) => ({ artifact: a.artifact, content: a.versions[a.versions.length - 1]?.content ?? "" })),
   );
   if (archived !== NOT_ARCHIVE) return archived;
+  const phone = mobilePreview(cmd, args);
+  if (phone !== NOT_MOBILE) return phone;
   const dna = await dnaPreview(cmd, args, previewEmit);
   if (dna !== NOT_DNA) return dna;
   const collective = await collectivePreview(

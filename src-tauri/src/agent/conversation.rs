@@ -232,7 +232,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
             match crate::agent::proactive::save(ctx.data, settings, crate::commands::now_ms()) {
                 Ok(saved) => {
                     if let Some(app) = ctx.app {
-                        let _ = tauri::Emitter::emit(app, crate::agent::proactive::CHANGED_EVENT, ());
+                        crate::alerts::emit_all(app, crate::agent::proactive::CHANGED_EVENT, ());
                     }
                     CallToolResult::success(vec![Content::text(json!({ "enabled": saved.settings.enabled, "every": saved.settings.every, "unit": saved.settings.unit.key(), "quiet_hours": format!("{:02}:00-{:02}:00", saved.settings.quiet_from, saved.settings.quiet_to) }).to_string())])
                 }

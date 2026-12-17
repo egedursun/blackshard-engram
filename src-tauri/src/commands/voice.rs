@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use serde::Serialize;
-use tauri::{ipc::Request, AppHandle, Emitter, State};
+use tauri::{ipc::Request, AppHandle, State};
 
 use super::common::{
     already_downloading, audio_body, blocking, decoded_header, file_in, new_id, now_ms, path_string, peak_bins, remove_files_in, validate_id,
@@ -143,7 +143,9 @@ pub(super) fn synthesize<R: tauri::Runtime>(app: &AppHandle<R>, inner: &Inner, t
         },
         |segment| {
             on_part(&segment);
-            let _ = app.emit(
+            crate::alerts::emit_for(
+                app,
+                &tenant.profile_id,
                 voice::SYNTHESIS_PROGRESS_EVENT,
                 SynthesisSegmentEvent { index: segment.index, total: segment.total, path: path_string(&segment.path), duration_ms: segment.duration_ms },
             );
@@ -167,12 +169,12 @@ pub(super) fn wav_duration_ms(path: &Path) -> AppResult<i64> {
     Ok(duration_ms(samples.len(), rate))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn voice_model_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<voice::VoiceModelStatus> {
     Ok(voice::status(&app, &state.models_dir, state.voice_installing.load(Ordering::SeqCst)))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn install_voice_model(app: AppHandle, state: State<'_, AppState>) -> AppResult<voice::VoiceModelStatus> {
     let inner = state.clone_inner();
     let _busy = Busy::acquire(&inner.voice_installing, already_downloading)?;
@@ -182,13 +184,13 @@ pub async fn install_voice_model(app: AppHandle, state: State<'_, AppState>) -> 
     Ok(voice::status(&app, &inner.models_dir, false))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn get_voice_clone(state: State<'_, AppState>) -> AppResult<Option<VoiceCloneDto>> {
     let tenant = state.active_data()?;
     blocking(move || Ok(active_clone(&tenant)?.map(|r| clone_dto(r, &tenant)))).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn save_voice_clone_recording(state: State<'_, AppState>, request: Request<'_>) -> AppResult<VoiceCloneDto> {
     let tenant = state.active_data()?;
     let raw_text = decoded_header(&request, "x-reference-text").ok_or_else(|| AppError::Validation(crate::t!("core.commands.voice.missing_reference_text")))?;
@@ -216,7 +218,7 @@ pub async fn save_voice_clone_recording(state: State<'_, AppState>, request: Req
     .inspect(|_| state.search.brain_changed())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn create_voice_clone_from_entry(state: State<'_, AppState>, kind: String, key: String) -> AppResult<VoiceCloneDto> {
     let tenant = state.active_data()?;
     match kind.as_str() {
@@ -273,7 +275,7 @@ pub async fn create_voice_clone_from_entry(state: State<'_, AppState>, kind: Str
     .inspect(|_| state.search.brain_changed())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn delete_voice_clone(state: State<'_, AppState>) -> AppResult<()> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -289,7 +291,7 @@ pub async fn delete_voice_clone(state: State<'_, AppState>) -> AppResult<()> {
     .inspect(|_| state.search.brain_changed())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn list_voice_samples(state: State<'_, AppState>) -> AppResult<Vec<VoiceSampleDto>> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -302,7 +304,7 @@ pub async fn list_voice_samples(state: State<'_, AppState>) -> AppResult<Vec<Voi
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn synthesize_voice(app: AppHandle, state: State<'_, AppState>, text: String) -> AppResult<VoiceSampleDto> {
     let tenant = state.active_data()?;
     let text = text.trim().to_string();
@@ -332,13 +334,13 @@ pub async fn synthesize_voice(app: AppHandle, state: State<'_, AppState>, text: 
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn cancel_voice(state: State<'_, AppState>) -> AppResult<()> {
     state.voice_engine.cancel();
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn delete_voice_sample(state: State<'_, AppState>, id: String) -> AppResult<()> {
     let tenant = state.active_data()?;
     validate_sample_id(&id)?;
@@ -353,7 +355,7 @@ pub async fn delete_voice_sample(state: State<'_, AppState>, id: String) -> AppR
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn voice_audio_peaks(state: State<'_, AppState>, target: String, bins: u32) -> AppResult<Vec<f32>> {
     let tenant = state.active_data()?;
     let bins = peak_bins(bins);

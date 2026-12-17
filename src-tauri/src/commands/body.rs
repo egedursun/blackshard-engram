@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::{ipc::Request, AppHandle, Emitter, State};
+use tauri::{ipc::Request, AppHandle, State};
 
 use super::common::{blocking, header, now_ms, path_string, raw_body, Busy};
 use crate::body::{self, photos, photos_dir, slot_photo, PHOTO_SLOTS};
@@ -115,14 +115,14 @@ fn prepare_inputs(sources: &[Option<PathBuf>], work: &Path) -> AppResult<Vec<Str
     Ok(inputs)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn body_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<body::BodyStatus> {
     Ok({
     body::status(&app, &state.models_dir, state.body_installing.load(Ordering::SeqCst))
 })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn body_install(app: AppHandle, state: State<'_, AppState>) -> AppResult<body::BodyStatus> {
     let inner = state.clone_inner();
     let _busy = Busy::acquire(&inner.body_installing, super::common::already_downloading)?;
@@ -132,13 +132,13 @@ pub async fn body_install(app: AppHandle, state: State<'_, AppState>) -> AppResu
     Ok(body::status(&app, &inner.models_dir, false))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn body_photos(state: State<'_, AppState>) -> AppResult<Vec<Option<String>>> {
     let tenant = state.active_data()?;
     blocking(move || Ok(photos(&tenant).iter().map(|p| p.as_deref().map(path_string)).collect())).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn save_body_photo(state: State<'_, AppState>, request: Request<'_>) -> AppResult<String> {
     let tenant = state.active_data()?;
     let slot: usize = header(&request, "x-slot").and_then(|v| v.parse().ok()).ok_or_else(|| AppError::Validation(crate::t!("core.commands.body.invalid_slot")))?;
@@ -173,7 +173,7 @@ pub async fn save_body_photo(state: State<'_, AppState>, request: Request<'_>) -
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn delete_body_photo(state: State<'_, AppState>, slot: usize) -> AppResult<()> {
     let tenant = state.active_data()?;
     check_slot(slot)?;
@@ -187,7 +187,7 @@ pub async fn delete_body_photo(state: State<'_, AppState>, slot: usize) -> AppRe
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn get_body_clone(state: State<'_, AppState>) -> AppResult<Option<BodyCloneDto>> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -200,7 +200,7 @@ pub async fn get_body_clone(state: State<'_, AppState>) -> AppResult<Option<Body
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn create_body_clone(app: AppHandle, state: State<'_, AppState>, height_cm: f64, weight_kg: Option<f64>) -> AppResult<BodyCloneDto> {
     if !(MIN_HEIGHT_CM..=MAX_HEIGHT_CM).contains(&height_cm) {
         return Err(AppError::Validation(crate::t!("core.commands.body.height_range", min = MIN_HEIGHT_CM, max = MAX_HEIGHT_CM)));
@@ -242,7 +242,7 @@ pub async fn create_body_clone(app: AppHandle, state: State<'_, AppState>, heigh
             "output": output.to_string_lossy(),
         });
         let reply = inner.body_engine.run(&layout, &engine_dir, &inner.models_dir.join("body-engine.log"), request, |stage, value| {
-            let _ = app.emit(body::PROGRESS_EVENT, body::JobProgress { stage: stage.into(), progress: value });
+            crate::alerts::emit_all(&app, body::PROGRESS_EVENT, body::JobProgress { stage: stage.into(), progress: value });
         });
         let reply = match reply {
             Ok(reply) => reply,
@@ -279,7 +279,7 @@ pub async fn create_body_clone(app: AppHandle, state: State<'_, AppState>, heigh
     .inspect(|_| state.search.brain_changed())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn delete_body_clone(state: State<'_, AppState>) -> AppResult<()> {
     let tenant = state.active_data()?;
     not_while_creating()?;
@@ -296,7 +296,7 @@ pub async fn delete_body_clone(state: State<'_, AppState>) -> AppResult<()> {
     .inspect(|_| state.search.brain_changed())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn cancel_body(state: State<'_, AppState>) -> AppResult<()> {
     state.body_engine.cancel();
     Ok(())

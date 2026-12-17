@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use serde::Serialize;
-use tauri::{ipc::Request, AppHandle, Emitter, State};
+use tauri::{ipc::Request, AppHandle, State};
 
 use super::common::{blocking, header, now_ms, path_string, raw_body, Busy};
 use crate::error::{AppError, AppResult};
@@ -54,17 +54,17 @@ fn ready_engine(app: &AppHandle, inner: &Inner) -> AppResult<PathBuf> {
 }
 
 fn emit_progress(app: &AppHandle, job: &str, stage: &str, progress: f64) {
-    let _ = app.emit(face::PROGRESS_EVENT, face::JobProgress { job: job.into(), stage: stage.into(), progress });
+    crate::alerts::emit_all(app, face::PROGRESS_EVENT, face::JobProgress { job: job.into(), stage: stage.into(), progress });
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn face_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<face::FaceStatus> {
     Ok({
     face::status(&app, &state.models_dir, state.face_installing.load(Ordering::SeqCst))
 })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn face_install(app: AppHandle, state: State<'_, AppState>) -> AppResult<face::FaceStatus> {
     let inner = state.clone_inner();
     let _busy = Busy::acquire(&inner.face_installing, super::common::already_downloading)?;
@@ -74,7 +74,7 @@ pub async fn face_install(app: AppHandle, state: State<'_, AppState>) -> AppResu
     Ok(face::status(&app, &inner.models_dir, false))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn get_face_clone(state: State<'_, AppState>) -> AppResult<Option<FaceCloneDto>> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -87,7 +87,7 @@ pub async fn get_face_clone(state: State<'_, AppState>) -> AppResult<Option<Face
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn create_face_clone(app: AppHandle, state: State<'_, AppState>, request: Request<'_>) -> AppResult<FaceCloneDto> {
     let tenant = state.active_data()?;
     let source_kind = match header(&request, "x-source").as_deref() {
@@ -161,7 +161,7 @@ pub async fn create_face_clone(app: AppHandle, state: State<'_, AppState>, reque
     .inspect(|_| state.search.brain_changed())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn delete_face_clone(state: State<'_, AppState>) -> AppResult<()> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -177,13 +177,13 @@ pub async fn delete_face_clone(state: State<'_, AppState>) -> AppResult<()> {
     .inspect(|_| state.search.brain_changed())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn cancel_face(state: State<'_, AppState>) -> AppResult<()> {
     state.face_engine.cancel();
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn talk_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<crate::talk::TalkStatus> {
     let inner = state.clone_inner();
     blocking(move || {
@@ -220,13 +220,13 @@ fn cached_sample(tenant: &UserData) -> AppResult<Option<TalkSampleDto>> {
     Ok(Some(TalkSampleDto { path: path_string(&video), ..stored }))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn talk_sample_cached(state: State<'_, AppState>) -> AppResult<Option<TalkSampleDto>> {
     let tenant = state.active_data()?;
     blocking(move || cached_sample(&tenant)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn talk_sample(app: AppHandle, state: State<'_, AppState>) -> AppResult<TalkSampleDto> {
     let tenant = state.active_data()?;
     let inner = state.clone_inner();

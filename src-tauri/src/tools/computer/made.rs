@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::collections::HashSet;
 
 use rusqlite::{params, Connection, OptionalExtension};
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 use crate::agent::Caller;
 use crate::error::AppResult;
@@ -101,7 +101,7 @@ pub fn note(data: &Arc<UserData>, app: Option<&AppHandle>, origin: &Origin, path
         any |= record(&conn, path, how, origin, now).is_ok();
     }
     if let (true, Some(app)) = (any, app) {
-        let _ = app.emit(CHANGED_EVENT, ());
+        crate::alerts::emit_all(app, CHANGED_EVENT, ());
     }
 }
 
@@ -109,7 +109,7 @@ pub fn edited(data: &Arc<UserData>, app: Option<&AppHandle>, path: &Path) {
     let Ok(conn) = data.conn() else { return };
     let any = touch(&conn, path, crate::commands::now_ms()).unwrap_or(false);
     if let (true, Some(app)) = (any, app) {
-        let _ = app.emit(CHANGED_EVENT, ());
+        crate::alerts::emit_all(app, CHANGED_EVENT, ());
     }
 }
 

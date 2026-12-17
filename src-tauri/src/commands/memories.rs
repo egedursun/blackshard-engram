@@ -1,5 +1,5 @@
 use serde::Serialize;
-use tauri::{ipc::Request, AppHandle, Emitter, State};
+use tauri::{ipc::Request, AppHandle, State};
 
 use super::common::{
     audio_body, blocking, clean_text, decoded_header, file_in, header, now_ms, path_string, peak_bins, poking, recording_of, remove_entry_files, remove_files_in,
@@ -220,7 +220,7 @@ async fn transcribe(app: AppHandle, state: &AppState, book: Book, id: String, fo
         blocking(move || {
             let path = recording_of(&tenant, row.audio_file.as_deref())?;
             let emit = move |percent: i32| {
-                let _ = app.emit(event, Progress { memory_id: id.clone(), percent: percent.clamp(0, 100) as u8 });
+                crate::alerts::emit_all(&app, event, Progress { memory_id: id.clone(), percent: percent.clamp(0, 100) as u8 });
             };
             emit(0);
             let transcript = transcribe_recording(&inner, &path, emit)?;
@@ -365,97 +365,97 @@ async fn recording_peaks(state: &AppState, book: Book, id: String, bins: u32) ->
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn list_memories(state: State<'_, AppState>) -> AppResult<Vec<MemoryDto>> {
     list(&state, Book::Memories).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn memory_save_recording(state: State<'_, AppState>, request: Request<'_>) -> AppResult<MemoryDto> {
     save_recording(&state, &request, Book::Memories).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn memory_import_audio(state: State<'_, AppState>, request: Request<'_>) -> AppResult<MemoryDto> {
     import_audio(&state, &request, Book::Memories).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn memory_transcribe(app: AppHandle, state: State<'_, AppState>, memory_id: String, force: bool) -> AppResult<MemoryDto> {
     transcribe(app, &state, Book::Memories, memory_id, force).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn memory_save_edit(state: State<'_, AppState>, memory_id: String, text: String) -> AppResult<MemoryDto> {
     save_edit(&state, Book::Memories, memory_id, text).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn memory_save_text(state: State<'_, AppState>, memory_id: String, when: Option<String>, text: String) -> AppResult<MemoryDto> {
     save_text(&state, Book::Memories, memory_id, when, None, text).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn memory_set_when(state: State<'_, AppState>, memory_id: String, when: String) -> AppResult<MemoryDto> {
     set_when(&state, Book::Memories, memory_id, when).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn memory_remove_audio(state: State<'_, AppState>, memory_id: String) -> AppResult<Option<MemoryDto>> {
     remove_audio(&state, Book::Memories, memory_id).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn memory_delete(state: State<'_, AppState>, memory_id: String) -> AppResult<()> {
     delete(&state, Book::Memories, memory_id).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn memory_recording_file(state: State<'_, AppState>, memory_id: String) -> AppResult<Option<String>> {
     recording_file(&state, Book::Memories, memory_id).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn memory_recording_peaks(state: State<'_, AppState>, memory_id: String, bins: u32) -> AppResult<Vec<f32>> {
     recording_peaks(&state, Book::Memories, memory_id, bins).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn list_anecdotes(state: State<'_, AppState>) -> AppResult<Vec<MemoryDto>> {
     list(&state, Book::Anecdotes).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn anecdote_save_recording(state: State<'_, AppState>, request: Request<'_>) -> AppResult<MemoryDto> {
     save_recording(&state, &request, Book::Anecdotes).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn anecdote_import_audio(state: State<'_, AppState>, request: Request<'_>) -> AppResult<MemoryDto> {
     import_audio(&state, &request, Book::Anecdotes).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn anecdote_transcribe(app: AppHandle, state: State<'_, AppState>, anecdote_id: String, force: bool) -> AppResult<MemoryDto> {
     transcribe(app, &state, Book::Anecdotes, anecdote_id, force).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn anecdote_save_edit(state: State<'_, AppState>, anecdote_id: String, text: String) -> AppResult<MemoryDto> {
     save_edit(&state, Book::Anecdotes, anecdote_id, text).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn anecdote_save_text(state: State<'_, AppState>, anecdote_id: String, when: Option<String>, teller: Option<String>, text: String) -> AppResult<MemoryDto> {
     save_text(&state, Book::Anecdotes, anecdote_id, when, teller, text).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn anecdote_set_when(state: State<'_, AppState>, anecdote_id: String, when: String) -> AppResult<MemoryDto> {
     set_when(&state, Book::Anecdotes, anecdote_id, when).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn anecdote_set_teller(state: State<'_, AppState>, anecdote_id: String, person_id: String) -> AppResult<MemoryDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -473,22 +473,22 @@ pub async fn anecdote_set_teller(state: State<'_, AppState>, anecdote_id: String
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn anecdote_remove_audio(state: State<'_, AppState>, anecdote_id: String) -> AppResult<Option<MemoryDto>> {
     remove_audio(&state, Book::Anecdotes, anecdote_id).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn anecdote_delete(state: State<'_, AppState>, anecdote_id: String) -> AppResult<()> {
     delete(&state, Book::Anecdotes, anecdote_id).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn anecdote_recording_file(state: State<'_, AppState>, anecdote_id: String) -> AppResult<Option<String>> {
     recording_file(&state, Book::Anecdotes, anecdote_id).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn anecdote_recording_peaks(state: State<'_, AppState>, anecdote_id: String, bins: u32) -> AppResult<Vec<f32>> {
     recording_peaks(&state, Book::Anecdotes, anecdote_id, bins).await
 }

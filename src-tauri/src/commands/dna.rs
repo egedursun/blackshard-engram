@@ -25,12 +25,12 @@ pub struct DnaSection {
     pub value: Value,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<dna::DnaStatus> {
     Ok(dna::status(&app, &state.models_dir, state.dna_installing.load(Ordering::SeqCst)))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_install(app: AppHandle, state: State<'_, AppState>) -> AppResult<dna::DnaStatus> {
     let inner = state.clone_inner();
     let _busy = Busy::acquire(&inner.dna_installing, super::common::already_downloading)?;
@@ -43,7 +43,7 @@ pub async fn dna_install(app: AppHandle, state: State<'_, AppState>) -> AppResul
     Ok(dna::status(&app, &inner.models_dir, false))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_remove(app: AppHandle, state: State<'_, AppState>) -> AppResult<dna::DnaStatus> {
     let inner = state.clone_inner();
     let _busy = Busy::acquire(&inner.dna_installing, super::common::already_downloading)?;
@@ -55,7 +55,7 @@ pub async fn dna_remove(app: AppHandle, state: State<'_, AppState>) -> AppResult
     Ok(dna::status(&app, &inner.models_dir, false))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_files(state: State<'_, AppState>) -> AppResult<DnaFiles> {
     let data = state.active_data()?;
     blocking(move || {
@@ -72,7 +72,7 @@ pub struct DnaAdded {
     pub errors: Vec<String>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_pick(app: AppHandle, state: State<'_, AppState>) -> AppResult<DnaAdded> {
     use tauri_plugin_dialog::DialogExt;
     let app_c = app.clone();
@@ -80,10 +80,10 @@ pub async fn dna_pick(app: AppHandle, state: State<'_, AppState>) -> AppResult<D
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
     let paths: Vec<String> = picked.unwrap_or_default().into_iter().filter_map(|f| f.into_path().ok()).map(|p| p.to_string_lossy().into_owned()).collect();
-    dna_add(app, state, paths).await
+    dna_add(crate::caller::Caller::current(), app, state, paths).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_add(app: AppHandle, state: State<'_, AppState>, paths: Vec<String>) -> AppResult<DnaAdded> {
     let data = state.active_data()?;
     let data_c = Arc::clone(&data);
@@ -119,7 +119,7 @@ fn upload_token(token: &str) -> AppResult<&str> {
     }
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_upload_begin(state: State<'_, AppState>) -> AppResult<String> {
     let data = state.active_data()?;
     blocking(move || {
@@ -132,7 +132,7 @@ pub async fn dna_upload_begin(state: State<'_, AppState>) -> AppResult<String> {
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_upload_chunk(state: State<'_, AppState>, request: Request<'_>) -> AppResult<()> {
     let data = state.active_data()?;
     let token = header(&request, "x-token").ok_or_else(|| AppError::Validation(crate::t!("core.dna.upload_lost")))?;
@@ -146,7 +146,7 @@ pub async fn dna_upload_chunk(state: State<'_, AppState>, request: Request<'_>) 
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_upload_finish(app: AppHandle, state: State<'_, AppState>, token: String, name: String) -> AppResult<store::FileRow> {
     let data = state.active_data()?;
     let data_c = Arc::clone(&data);
@@ -161,7 +161,7 @@ pub async fn dna_upload_finish(app: AppHandle, state: State<'_, AppState>, token
     Ok(row)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_upload_abort(state: State<'_, AppState>, token: String) -> AppResult<()> {
     let data = state.active_data()?;
     blocking(move || {
@@ -171,13 +171,13 @@ pub async fn dna_upload_abort(state: State<'_, AppState>, token: String) -> AppR
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_delete(state: State<'_, AppState>, id: String) -> AppResult<()> {
     let data = state.active_data()?;
     blocking(move || store::delete(&data, &id)).await.inspect(|_| state.search.brain_changed())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_reanalyze(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
     let data = state.active_data()?;
     let data_c = Arc::clone(&data);
@@ -186,7 +186,7 @@ pub async fn dna_reanalyze(app: AppHandle, state: State<'_, AppState>, id: Strin
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn dna_section(state: State<'_, AppState>, section: String, file_id: Option<String>) -> AppResult<DnaSection> {
     if !store::SECTIONS.contains(&section.as_str()) {
         return Err(AppError::Validation(crate::t!("core.dna.unknown_section")));

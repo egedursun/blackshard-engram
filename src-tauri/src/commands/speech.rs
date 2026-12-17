@@ -10,7 +10,7 @@ use crate::state::AppState;
 
 const MIN_CLIP_MS: i64 = 300;
 
-#[tauri::command]
+#[crate::command]
 pub async fn model_status(state: State<'_, AppState>) -> AppResult<ModelStatus> {
     Ok({
     ModelStatus {
@@ -20,7 +20,7 @@ pub async fn model_status(state: State<'_, AppState>) -> AppResult<ModelStatus> 
 })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn download_model(app: AppHandle, state: State<'_, AppState>) -> AppResult<ModelStatus> {
     let inner = state.clone_inner();
     let _busy = Busy::acquire(&inner.downloading, already_downloading)?;
@@ -39,7 +39,7 @@ pub(super) fn finish_transfer(result: AppResult<()>, transfer: &crate::fetch::Tr
     result
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn download_stop(state: State<'_, AppState>, kind: String, discard: bool) -> AppResult<()> {
     let inner = state.clone_inner();
     let (running, transfer, clear): (bool, &crate::fetch::Transfer, Box<dyn FnOnce()>) = match kind.as_str() {
@@ -65,7 +65,7 @@ pub async fn download_stop(state: State<'_, AppState>, kind: String, discard: bo
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn transcribe_clip(state: State<'_, AppState>, request: Request<'_>) -> AppResult<String> {
     let bytes = audio_body(&request)?;
     let inner = state.clone_inner();

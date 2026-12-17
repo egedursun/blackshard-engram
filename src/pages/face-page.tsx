@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { RefreshCw, Trash2, X } from "lucide-react";
 
-import { api, convertFileSrc, toBackendError, type FaceClone, type FaceStatus } from "@/lib/api";
+import { api, fileUrl, toBackendError, type FaceClone, type FaceStatus } from "@/lib/api";
 import { acknowledgeFace, clearFaceError, useCloneJobs } from "@/lib/clone-jobs";
 import { formatDateTime } from "@/lib/format";
 import { isPreview } from "@/lib/preview-flag";
@@ -83,7 +83,7 @@ export function FacePage({
     }
   }
 
-  const previewUrl = clone?.previewPath && !isPreview ? `${convertFileSrc(clone.previewPath)}?v=${clone.createdAt}` : null;
+  const previewUrl = clone?.previewPath && !isPreview ? `${fileUrl(clone.previewPath)}?v=${clone.createdAt}` : null;
 
   return (
     <>

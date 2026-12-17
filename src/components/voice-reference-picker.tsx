@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, BookHeart, Check, Loader2, MessagesSquare, Pause, Play, RotateCcw, SearchX } from "lucide-react";
 
-import { api, convertFileSrc, type AnswerDto, type MemoryDto } from "@/lib/api";
+import { api, fileUrl, type AnswerDto, type MemoryDto } from "@/lib/api";
 import { formatClock, formatInteger } from "@/lib/format";
 import { memoryLabel } from "@/lib/memory-when";
 import { isPreview } from "@/lib/preview-flag";
@@ -144,7 +144,7 @@ function usePreviewPlayer() {
       const path = candidate.kind === "answer" ? await api.recordingFile(candidate.key) : await api.memoryRecordingFile(candidate.key);
       if (!path) throw new Error("missing");
       if (mine !== token.current) return;
-      audio.src = convertFileSrc(path);
+      audio.src = fileUrl(path);
       await audio.play();
       if (mine === token.current) setPlayingId(candidate.id);
     } catch {

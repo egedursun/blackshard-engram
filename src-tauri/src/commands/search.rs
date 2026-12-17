@@ -7,14 +7,14 @@ use crate::error::{AppError, AppResult};
 use crate::search::SearchStatus;
 use crate::state::AppState;
 
-#[tauri::command]
+#[crate::command]
 pub async fn search_status(state: State<'_, AppState>) -> AppResult<SearchStatus> {
     Ok({
     state.search.status()
 })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn search_retry(state: State<'_, AppState>) -> AppResult<SearchStatus> {
     Ok({
     state.search.retry();
@@ -22,7 +22,7 @@ pub async fn search_retry(state: State<'_, AppState>) -> AppResult<SearchStatus>
 })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn brain_stats(state: State<'_, AppState>) -> AppResult<BrainStats> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -33,7 +33,7 @@ pub async fn brain_stats(state: State<'_, AppState>) -> AppResult<BrainStats> {
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn brain_card_save(app: AppHandle, request: Request<'_>) -> AppResult<Option<String>> {
     use tauri_plugin_dialog::DialogExt;
     let bytes = raw_body(&request, || crate::t!("core.commands.brain.card_raw_body"))?;
@@ -56,12 +56,12 @@ fn vision_status_or_err(state: &AppState) -> AppResult<crate::vision::Status> {
     state.search.vision_status().ok_or_else(|| AppError::Internal(crate::t!("core.search.vision_paths_missing")))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn vision_status(state: State<'_, AppState>) -> AppResult<crate::vision::Status> {
     vision_status_or_err(&state)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn vision_install(state: State<'_, AppState>) -> AppResult<crate::vision::Status> {
     let search = state.search.clone();
     search.resume_vision();

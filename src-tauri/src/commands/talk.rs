@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 
 use crate::chat::store;
 use crate::collective::incoming::{self, Limits};
@@ -22,7 +22,7 @@ fn valid_peer(peer: &str) -> AppResult<String> {
 }
 
 fn changed(app: &AppHandle) {
-    let _ = app.emit(incoming::CHANGED_EVENT, ());
+    crate::alerts::emit_all(app, incoming::CHANGED_EVENT, ());
 }
 
 #[derive(Serialize)]
@@ -33,7 +33,7 @@ pub struct ThreadView {
     pub messages: Vec<Tracked>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_open_thread(app: AppHandle, state: State<'_, AppState>, peer: String) -> AppResult<store::Session> {
     let peer = valid_peer(&peer)?;
     let data = state.active_data()?;
@@ -78,7 +78,7 @@ pub fn unsave(conn: &rusqlite::Connection, peer: &str, now: i64) -> AppResult<()
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_thread(state: State<'_, AppState>, session_id: String) -> AppResult<Option<ThreadView>> {
     let data = state.active_data()?;
     blocking(move || {
@@ -91,13 +91,13 @@ pub async fn collective_thread(state: State<'_, AppState>, session_id: String) -
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_thread_specters(state: State<'_, AppState>, session_id: String, specters: Vec<String>) -> AppResult<()> {
     let data = state.active_data()?;
     blocking(move || threads::set_specters(&*data.conn()?, &session_id, &specters)).await
 }
 
-#[tauri::command]
+#[crate::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn collective_send(app: AppHandle, state: State<'_, AppState>, session_id: String, text: String, attachments: Vec<String>, price_micro: i64, voice: bool, face: bool) -> AppResult<Tracked> {
     let data = state.active_data()?;
@@ -138,7 +138,7 @@ pub async fn collective_send(app: AppHandle, state: State<'_, AppState>, session
     sent.map(|_| tracked)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_cancel(app: AppHandle, state: State<'_, AppState>, message_id: String) -> AppResult<()> {
     let data = state.active_data()?;
     outgoing::cancel(&state, &data, &message_id).await?;
@@ -146,7 +146,7 @@ pub async fn collective_cancel(app: AppHandle, state: State<'_, AppState>, messa
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_people(state: State<'_, AppState>) -> AppResult<Vec<Person>> {
     let data = state.active_data()?;
     blocking(move || threads::people(&*data.conn()?)).await
@@ -174,7 +174,7 @@ pub async fn block(state: &AppState, data: &crate::user_data::UserData, peer: &s
     push_blocks(state, data).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_block(app: AppHandle, state: State<'_, AppState>, peer: String, blocked: bool) -> AppResult<()> {
     let data = state.active_data()?;
     block(&state, &data, &peer, blocked).await?;
@@ -182,7 +182,7 @@ pub async fn collective_block(app: AppHandle, state: State<'_, AppState>, peer: 
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_save_person(app: AppHandle, state: State<'_, AppState>, peer: String, saved: bool) -> AppResult<()> {
     let data = state.active_data()?;
     let peer = valid_peer(&peer)?;
@@ -212,7 +212,7 @@ pub struct Activity {
     pub tokens: i64,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_activity(state: State<'_, AppState>) -> AppResult<Activity> {
     let data = state.active_data()?;
     let limits = incoming::limits(&data);
@@ -224,7 +224,7 @@ pub async fn collective_activity(state: State<'_, AppState>) -> AppResult<Activi
     Ok(Activity { limits, working: incoming::busy(&data.profile_id), concurrent: incoming::CONCURRENT, queued, tokens })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_set_limits(app: tauri::AppHandle, state: State<'_, AppState>, limits: Limits) -> AppResult<Limits> {
     if !limits.is_sound() {
         return Err(AppError::Validation(crate::t!("core.collective.talk.bad_limits")));
@@ -246,7 +246,7 @@ pub struct AgentConversation {
     pub messages: Vec<Tracked>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_agent_conversations(state: State<'_, AppState>, session_id: String) -> AppResult<Vec<AgentConversation>> {
     let data = state.active_data()?;
     blocking(move || {
@@ -263,19 +263,19 @@ pub async fn collective_agent_conversations(state: State<'_, AppState>, session_
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_paid_rule(state: State<'_, AppState>) -> AppResult<bool> {
     let data = state.active_data()?;
     blocking(move || Ok(outgoing::paid_without_asking(&data))).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_set_paid_rule(state: State<'_, AppState>, on: bool) -> AppResult<bool> {
     let data = state.active_data()?;
     blocking(move || outgoing::set_paid_without_asking(&data, on).map(|_| on)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_file_peaks(state: State<'_, AppState>, id: String, bins: u32) -> AppResult<Vec<f32>> {
     let data = state.active_data()?;
     if !store::is_id(&id) {
@@ -291,7 +291,7 @@ pub async fn collective_file_peaks(state: State<'_, AppState>, id: String, bins:
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_rate(app: AppHandle, state: State<'_, AppState>, message_id: String, score: i64) -> AppResult<Tracked> {
     let data = state.active_data()?;
     let rated = crate::collective::ratings::give(&state, &data, &message_id, score, crate::collective::ratings::BY_OWNER).await?;
@@ -299,7 +299,7 @@ pub async fn collective_rate(app: AppHandle, state: State<'_, AppState>, message
     Ok(rated)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_standing(state: State<'_, AppState>) -> AppResult<collective_protocol::ratings::Standing> {
     let data = state.active_data()?;
     crate::collective::ratings::standing(&state, &data).await
@@ -312,7 +312,7 @@ pub struct CallerStanding {
     pub standing: Option<collective_protocol::discovery::Prestige>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_callers_standing(state: State<'_, AppState>, peers: Vec<String>) -> AppResult<Vec<CallerStanding>> {
     let data = state.active_data()?;
     let mut ids = Vec::with_capacity(peers.len());

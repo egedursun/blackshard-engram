@@ -1,0 +1,17 @@
+[package]
+name = "blackshard-command"
+version = "0.1.0"
+description = "Runs every BlackShard command on behalf of the profile of whoever called it."
+authors = ["Ege Dogan Dursun"]
+license = "Apache-2.0"
+repository = "https://github.com/egedursun/blackshard-engram"
+edition = "2021"
+rust-version = "1.99"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+syn = { version = "2", features = ["full"] }
+quote = "1"
+proc-macro2 = "1"

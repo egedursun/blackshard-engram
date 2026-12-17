@@ -128,13 +128,13 @@ pub fn add_files(tenant: &UserData, paths: &[PathBuf], owner_kind: &str, owner_k
     out
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn media_list(state: State<'_, AppState>) -> AppResult<Vec<MediaDto>> {
     let tenant = state.active_data()?;
     blocking(move || Ok(db::list_media(&*tenant.conn()?)?.into_iter().map(|row| dto(row, &tenant.media_dir)).collect())).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn attachments_add(app: AppHandle, state: State<'_, AppState>, owner_kind: String, owner_key: String) -> AppResult<Added> {
     validate_owner(&owner_kind, &owner_key)?;
     let tenant = state.active_data()?;
@@ -164,7 +164,7 @@ pub struct Picked {
     pub candidates: Vec<Candidate>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn media_pick(app: AppHandle, state: State<'_, AppState>, kind: String) -> AppResult<Option<Picked>> {
     if kind != "video" && kind != "audio" {
         return Err(AppError::Validation(crate::t!("core.media.unsupported")));
@@ -207,7 +207,7 @@ pub struct StandaloneItem {
     pub taken_on: Option<String>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn media_add_standalone(state: State<'_, AppState>, token: String, items: Vec<StandaloneItem>) -> AppResult<Added> {
     let mut checked = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -246,7 +246,7 @@ fn valid_media(id: &str) -> AppResult<()> {
     validate_id(id, || crate::t!("core.media.not_found"))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn media_update_caption(state: State<'_, AppState>, media_id: String, caption: Option<String>) -> AppResult<MediaDto> {
     valid_media(&media_id)?;
     let caption = photo::normalize_caption(caption)?;
@@ -258,7 +258,7 @@ pub async fn media_update_caption(state: State<'_, AppState>, media_id: String, 
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn media_update_date(state: State<'_, AppState>, media_id: String, taken_on: Option<String>) -> AppResult<MediaDto> {
     valid_media(&media_id)?;
     let taken_on = photo::validate_taken_on(taken_on)?;
@@ -270,7 +270,7 @@ pub async fn media_update_date(state: State<'_, AppState>, media_id: String, tak
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn media_delete(state: State<'_, AppState>, media_id: String) -> AppResult<()> {
     valid_media(&media_id)?;
     let tenant = state.active_data()?;

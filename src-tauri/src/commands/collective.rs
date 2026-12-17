@@ -1,5 +1,5 @@
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 use zeroize::Zeroizing;
 
 use super::common::now_ms;
@@ -57,12 +57,12 @@ fn status_of(state: &AppState) -> AppResult<Status> {
     })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_status(state: State<'_, AppState>) -> AppResult<Status> {
     status_of(&state)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_credit_key_new(state: State<'_, AppState>, email: String) -> AppResult<()> {
     let data = state.active_data()?;
     setup::new_credit_key(&data.profile_id, &email).await
@@ -74,7 +74,7 @@ fn resume(app: &AppHandle, state: &AppState) {
     }
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_credit_key_verify(app: AppHandle, state: State<'_, AppState>, code: String) -> AppResult<setup::KeyOutcome> {
     let data = state.active_data()?;
     let outcome = setup::verify_credit_key(&state, &data.vault, &code).await?;
@@ -82,7 +82,7 @@ pub async fn collective_credit_key_verify(app: AppHandle, state: State<'_, AppSt
     Ok(outcome)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_credit_key_use(app: AppHandle, state: State<'_, AppState>, key: String) -> AppResult<setup::KeyOutcome> {
     let data = state.active_data()?;
     let outcome = setup::use_credit_key(&state, &data.vault, &key).await?;
@@ -90,13 +90,13 @@ pub async fn collective_credit_key_use(app: AppHandle, state: State<'_, AppState
     Ok(outcome)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_credits(state: State<'_, AppState>, offset: Option<u64>) -> AppResult<Option<Credits>> {
     let data = state.active_data()?;
     Ok(setup::balance(&state, &data.vault, offset.unwrap_or(0)).await?.map(|(balance, ledger)| Credits { balance: balance.into(), ledger: ledger.into() }))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_top_up(app: AppHandle, state: State<'_, AppState>, credits: i64, key: Option<String>) -> AppResult<BalanceView> {
     let data = state.active_data()?;
     let balance = setup::top_up(&state, &data.vault, credits, key.as_deref()).await?;
@@ -104,7 +104,7 @@ pub async fn collective_top_up(app: AppHandle, state: State<'_, AppState>, credi
     Ok(balance.into())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_start(app: AppHandle, state: State<'_, AppState>, password: String) -> AppResult<Status> {
     let password = Zeroizing::new(password);
     let data = state.active_data()?;
@@ -120,59 +120,59 @@ pub async fn collective_start(app: AppHandle, state: State<'_, AppState>, passwo
     status_of(&state)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_sync_now(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
     let data = state.active_data()?;
     collective::request(&app, &data.profile_id);
     status_of(&state)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_cancel_sync(state: State<'_, AppState>) -> AppResult<()> {
     let data = state.active_data()?;
     collective::cancel(&data.profile_id);
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_open(id: String, password: String, recovered: Option<bool>) -> AppResult<open::Card> {
     let password = Zeroizing::new(password);
     open::open(&id, &password, recovered.unwrap_or(false)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_recovery_start(email: String) -> AppResult<()> {
     recovery::start(&email).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_recovery_verify(email: String, code: String) -> AppResult<()> {
     recovery::verify(&email, &code).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_recovery_finish() {
     recovery::finish();
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_recovery_reveal(password: String) -> AppResult<Vec<recovery::Revealed>> {
     let password = Zeroizing::new(password);
     recovery::reveal(&password).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_recovery_copies() -> AppResult<Vec<recovery::CopyView>> {
     recovery::copies().await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_recovery_keys(state: State<'_, AppState>) -> AppResult<Vec<recovery::KeyView>> {
     let data = state.active_data()?;
     recovery::keys(&state, &data.vault).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_recovery_use(app: AppHandle, state: State<'_, AppState>, key_id: String) -> AppResult<setup::KeyOutcome> {
     let data = state.active_data()?;
     let outcome = recovery::use_key(&state, &data.vault, &key_id).await?;
@@ -180,7 +180,7 @@ pub async fn collective_recovery_use(app: AppHandle, state: State<'_, AppState>,
     Ok(outcome)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_recovery_rotate(app: AppHandle, state: State<'_, AppState>, key_id: String) -> AppResult<recovery::Renewed> {
     let data = state.active_data()?;
     let renewed = recovery::rotate(&state, &data.vault, &key_id).await?;
@@ -188,46 +188,46 @@ pub async fn collective_recovery_rotate(app: AppHandle, state: State<'_, AppStat
     Ok(renewed)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_email_change_start(state: State<'_, AppState>) -> AppResult<()> {
     let data = state.active_data()?;
     recovery::email_change_start(&state, &data.vault).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_email_change(state: State<'_, AppState>, code: String, email: String) -> AppResult<()> {
     let data = state.active_data()?;
     recovery::email_change(&state, &data.vault, &code, &email).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_email_change_confirm(state: State<'_, AppState>, code: String) -> AppResult<String> {
     let data = state.active_data()?;
     recovery::email_change_confirm(&state, &data.vault, &code).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_recovery_email(state: State<'_, AppState>) -> AppResult<Option<String>> {
     let data = state.active_data()?;
     recovery::recovery_email(&state, &data.vault).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_open_close(id: String) {
     open::close(&id);
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_open_descendants(id: String) -> AppResult<u64> {
     open::descendants(&id).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_open_delete(state: State<'_, AppState>, id: String) -> AppResult<u64> {
     open::delete(&state, &id).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_leave_sync(app: AppHandle, state: State<'_, AppState>, all: bool) -> AppResult<Vec<String>> {
     let profiles: Vec<String> = if all { state.open_runtimes().iter().map(|r| r.data.profile_id.clone()).collect() } else { vec![state.active_data()?.profile_id.clone()] };
     let syncing = collective::syncing_on_leave(&state, profiles);
@@ -237,23 +237,23 @@ pub async fn collective_leave_sync(app: AppHandle, state: State<'_, AppState>, a
     Ok(syncing)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_running(profiles: Vec<String>) -> Vec<String> {
     profiles.into_iter().filter(|p| collective::running(p)).collect()
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_packages() -> AppResult<PackagesView> {
     Ok(setup::packages().await?.into())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_purchase(state: State<'_, AppState>, package: String, waive_withdrawal: bool, key: Option<String>) -> AppResult<PurchaseView> {
     let data = state.active_data()?;
     Ok(setup::purchase(&state, &data.vault, &package, waive_withdrawal, key.as_deref()).await?.into())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_credit_key_finish(app: AppHandle, state: State<'_, AppState>) -> AppResult<setup::KeyOutcome> {
     let data = state.active_data()?;
     let outcome = setup::finish_waiting_key(&state, &data.vault).await?;
@@ -261,19 +261,19 @@ pub async fn collective_credit_key_finish(app: AppHandle, state: State<'_, AppSt
     Ok(outcome)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_credit_key_drop(state: State<'_, AppState>) -> AppResult<()> {
     let data = state.active_data()?;
     setup::drop_waiting_key(&data.profile_id);
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_open_purchase(id: String, package: String, waive_withdrawal: bool) -> AppResult<PurchaseView> {
     Ok(open::purchase(&id, &package, waive_withdrawal).await?.into())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_purchase_status(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<PurchaseView> {
     let purchase = setup::purchase_status(&id).await?;
     if purchase.status == collective_protocol::api::PurchaseStatus::Paid {
@@ -282,7 +282,7 @@ pub async fn collective_purchase_status(app: AppHandle, state: State<'_, AppStat
     Ok(purchase.into())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_simulate_payment(app: AppHandle, state: State<'_, AppState>, id: String, approve: bool, authenticated: bool) -> AppResult<PurchaseView> {
     let purchase = setup::simulate_payment(&id, approve, authenticated).await?;
     if purchase.status == collective_protocol::api::PurchaseStatus::Paid {
@@ -291,22 +291,22 @@ pub async fn collective_simulate_payment(app: AppHandle, state: State<'_, AppSta
     Ok(purchase.into())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_prices() -> AppResult<PricesView> {
     Ok(setup::prices().await?.into())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_open_top_up(id: String, credits: i64) -> AppResult<BalanceView> {
     open::top_up(&id, credits).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_open_download(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Profile> {
     let source = id.clone();
     let emitter = app.clone();
     open::download(&state, &id, move |done, total| {
-        let _ = emitter.emit(DOWNLOAD_EVENT, Download { id: source.clone(), done, total });
+        crate::alerts::emit_all(&emitter, DOWNLOAD_EVENT, Download { id: source.clone(), done, total });
     })
     .await
     .map_err(|e| match e {
@@ -315,14 +315,14 @@ pub async fn collective_open_download(app: AppHandle, state: State<'_, AppState>
     })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_search(state: State<'_, AppState>, request: collective_protocol::discovery::SearchRequest) -> AppResult<serde_json::Value> {
     let tenant = state.active_data()?;
     let result = crate::collective::discovery::search(&state, &tenant, &request).await?;
     Ok(crate::tools::collective::for_agent(&result, crate::i18n::current()))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_inspect(state: State<'_, AppState>, ids: Vec<String>) -> AppResult<collective_protocol::discovery::Inspected> {
     let tenant = state.active_data()?;
     let mut ids: Vec<String> = ids.into_iter().map(|i| i.trim().to_lowercase()).filter(|i| crate::profiles::is_valid_id(i)).collect();
@@ -333,7 +333,7 @@ pub async fn collective_inspect(state: State<'_, AppState>, ids: Vec<String>) ->
     crate::collective::discovery::inspect(&state, &tenant, ids).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_payouts(state: State<'_, AppState>, offset: Option<u64>) -> AppResult<collective::payouts::PayoutsView> {
     let data = state.active_data()?;
     collective::payouts::list(&state, &data.vault, offset.unwrap_or(0)).await
@@ -346,45 +346,45 @@ pub struct PayoutAccountView {
     pub onboarding_url: Option<String>,
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_payout_account(state: State<'_, AppState>) -> AppResult<PayoutAccountView> {
     let data = state.active_data()?;
     let (status, onboarding_url) = collective::payouts::open_account(&state, &data.vault).await?;
     Ok(PayoutAccountView { status, onboarding_url })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_simulate_payout_account(state: State<'_, AppState>, approve: bool) -> AppResult<PayoutAccountView> {
     let data = state.active_data()?;
     let status = collective::payouts::simulate_account(&state, &data.vault, approve).await?;
     Ok(PayoutAccountView { status, onboarding_url: None })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_payout_quote(state: State<'_, AppState>, credits_micro: i64) -> AppResult<collective::payouts::QuoteView> {
     let data = state.active_data()?;
     collective::payouts::quote(&state, &data.vault, credits_micro).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_withdraw(state: State<'_, AppState>, credits_micro: i64, net_cents: i64) -> AppResult<collective::payouts::PayoutView> {
     let data = state.active_data()?;
     collective::payouts::withdraw(&state, &data.vault, credits_micro, net_cents).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_payout_status(state: State<'_, AppState>, id: String) -> AppResult<collective::payouts::PayoutView> {
     let data = state.active_data()?;
     collective::payouts::status(&state, &data.vault, &id).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_simulate_mature(state: State<'_, AppState>) -> AppResult<()> {
     let data = state.active_data()?;
     collective::payouts::simulate_mature(&state, &data.vault).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn collective_simulate_payout(id: String, paid: bool) -> AppResult<()> {
     collective::payouts::simulate(&id, paid).await
 }

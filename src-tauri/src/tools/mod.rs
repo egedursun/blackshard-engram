@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 
 use rmcp::model::{CallToolResult, ContentBlock as Content, Tool};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::Caller;
@@ -287,7 +287,7 @@ impl Hub {
 
     fn changed(&self) {
         if let Some(app) = self.0.app.get() {
-            let _ = app.emit(CHANGED_EVENT, ());
+            crate::alerts::emit_all(app, CHANGED_EVENT, ());
         }
     }
 

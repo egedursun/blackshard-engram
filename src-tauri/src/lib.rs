@@ -1,4 +1,5 @@
 mod audio;
+mod caller;
 mod collective;
 mod commands;
 mod db;
@@ -52,12 +53,14 @@ mod lenient;
 mod persona_seed;
 mod tray;
 mod desktop;
+mod mobile;
 mod terms;
 pub mod i18n;
 
 pub const VERSION: &str = env!("BLACKSHARD_VERSION");
 
 use tauri::Manager;
+pub(crate) use blackshard_command::command;
 
 use state::AppState;
 
@@ -99,6 +102,7 @@ pub fn run() {
             desktop::install(app.handle(), tray::installed());
             collective::spawn_scheduler(app.handle().clone());
             external::watch(app.handle().clone());
+            mobile::start(app.handle().clone());
             #[cfg(debug_assertions)]
             commands::account::dev_sign_in(app.handle().clone());
             Ok(())
@@ -170,6 +174,11 @@ pub fn run() {
             commands::answers::recording_file,
             commands::answers::recording_peaks,
             commands::memories::list_memories,
+            commands::mobile::mobile_overview,
+            commands::mobile::mobile_invite,
+            commands::mobile::mobile_cancel_invite,
+            commands::mobile::mobile_set_mode,
+            commands::mobile::mobile_unpair,
             commands::memories::memory_save_recording,
             commands::memories::memory_transcribe,
             commands::memories::memory_save_edit,

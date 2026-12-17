@@ -53,14 +53,32 @@ pub fn save(data: &UserData, settings: &Settings) -> AppResult<Settings> {
 }
 
 pub fn shown<R: Runtime>(app: &AppHandle<R>, profile: &str) -> bool {
-    app.try_state::<AppState>().and_then(|s| s.active_profile_id().ok().flatten()).as_deref() == Some(profile)
+    app.try_state::<AppState>().and_then(|s| s.screen_profile_id()).as_deref() == Some(profile)
 }
 
 pub fn emit_shown<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, profile: &str, event: &str, payload: S) {
+    crate::mobile::forward(Some(profile), event, &payload);
     if shown(app, profile) {
         use tauri::Emitter;
         let _ = app.emit(event, payload);
     }
+}
+
+pub fn emit_for<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, profile: &str, event: &str, payload: S) {
+    crate::mobile::forward(Some(profile), event, &payload);
+    use tauri::Emitter;
+    let _ = app.emit(event, payload);
+}
+
+pub fn emit_desktop<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &str, payload: S) {
+    use tauri::Emitter;
+    let _ = app.emit(event, payload);
+}
+
+pub fn emit_all<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &str, payload: S) {
+    crate::mobile::forward(None, event, &payload);
+    use tauri::Emitter;
+    let _ = app.emit(event, payload);
 }
 
 pub fn send<R: Runtime>(app: &AppHandle<R>, profile: &str, kind: Kind, title: &str, body: &str) {
@@ -80,4 +98,34 @@ pub fn send<R: Runtime>(app: &AppHandle<R>, profile: &str, kind: Kind, title: &s
 
 pub fn unfocused<R: Runtime>(app: &AppHandle<R>) -> bool {
     !app.webview_windows().values().any(|w| w.is_focused().unwrap_or(false))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_event_leaves_through_these_helpers_so_a_phone_hears_only_its_own_profile() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut stack = vec![root.clone()];
+        let mut raw = Vec::new();
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                let rel = path.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+                if path.extension().is_none_or(|e| e != "rs") || rel == "alerts.rs" || rel == "serve/stdio.rs" {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).unwrap();
+                for (n, line) in text.lines().enumerate() {
+                    if line.contains(".emit(") || line.contains("Emitter::emit(") || line.contains(".emit_to(") {
+                        raw.push(format!("{rel}:{}", n + 1));
+                    }
+                }
+            }
+        }
+        assert!(raw.is_empty(), "emit through crate::alerts (emit_all, emit_for, emit_shown or emit_desktop): {raw:?}");
+    }
 }

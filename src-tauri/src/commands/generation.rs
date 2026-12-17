@@ -1,7 +1,7 @@
 use std::sync::atomic::Ordering;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Runtime, State};
+use tauri::{AppHandle, Runtime, State};
 
 use super::common::Busy;
 use crate::error::{AppError, AppResult};
@@ -77,15 +77,15 @@ fn current(app: &AppHandle, state: &AppState) -> GenerationStatus {
 }
 
 fn announce(app: &AppHandle, state: &AppState) {
-    let _ = app.emit(CHANGED_EVENT, current(app, state));
+    crate::alerts::emit_all(app, CHANGED_EVENT, current(app, state));
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn generation_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
     Ok(current(&app, &state))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn generation_image_install(app: AppHandle, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
     let inner = state.clone_inner();
     let data = state.active_data()?;
@@ -112,7 +112,7 @@ pub async fn generation_image_install(app: AppHandle, state: State<'_, AppState>
     Ok(current(&app, &state))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn generation_image_set(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> AppResult<GenerationStatus> {
     let data = state.active_data()?;
     if enabled && !imagegen::ready(&app, &state.models_dir) {
@@ -126,7 +126,7 @@ pub async fn generation_image_set(app: AppHandle, state: State<'_, AppState>, en
     Ok(current(&app, &state))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn generation_image_remove(app: AppHandle, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
     if state.image_installing.load(Ordering::SeqCst) {
         return Err(AppError::Validation(crate::t!("core.image.busy")));
@@ -139,7 +139,7 @@ pub async fn generation_image_remove(app: AppHandle, state: State<'_, AppState>)
     Ok(current(&app, &state))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn generation_music_install(app: AppHandle, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
     let inner = state.clone_inner();
     let data = state.active_data()?;
@@ -166,7 +166,7 @@ pub async fn generation_music_install(app: AppHandle, state: State<'_, AppState>
     Ok(current(&app, &state))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn generation_music_set(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> AppResult<GenerationStatus> {
     let data = state.active_data()?;
     if enabled && !musicgen::ready(&app, &state.models_dir) {
@@ -180,7 +180,7 @@ pub async fn generation_music_set(app: AppHandle, state: State<'_, AppState>, en
     Ok(current(&app, &state))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn generation_music_remove(app: AppHandle, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
     if state.music_installing.load(Ordering::SeqCst) {
         return Err(AppError::Validation(crate::t!("core.music.busy")));

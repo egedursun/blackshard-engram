@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 
 use super::audio_in::{self, AUDIO_EXTENSIONS};
 use super::parse::{self, Transcript};
@@ -82,10 +82,10 @@ fn editable(conn: &rusqlite::Connection, id: &str) -> AppResult<()> {
 }
 
 fn changed(app: &AppHandle, id: &str) {
-    let _ = app.emit(CHANGED_EVENT, id);
+    crate::alerts::emit_all(app, CHANGED_EVENT, id);
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experiences_list(state: State<'_, AppState>) -> AppResult<ExperienceList> {
     let tenant = state.active_data()?;
     let progress = state.experiences.progress();
@@ -95,14 +95,14 @@ pub async fn experiences_list(state: State<'_, AppState>) -> AppResult<Experienc
     Ok(ExperienceList { items, progress, models_ready, transcriber_ready })
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experience_get(state: State<'_, AppState>, id: String) -> AppResult<ExperienceDetail> {
     valid_id(&id)?;
     let tenant = state.active_data()?;
     blocking(move || detail(&tenant, &id)).await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experience_pick_files(app: AppHandle, state: State<'_, AppState>) -> AppResult<Vec<PickedFile>> {
     use tauri_plugin_dialog::DialogExt;
     let owner = persona(&state)?.name;
@@ -197,7 +197,7 @@ fn save_transcript(data: &UserData, transcript: &Transcript, date: &str, time: O
     Ok(id)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experience_import_file(app: AppHandle, state: State<'_, AppState>, path: String, date: String, time: Option<String>) -> AppResult<Vec<String>> {
     let tenant = state.active_data()?;
     let owner = persona(&state)?.name;
@@ -260,7 +260,7 @@ pub async fn experience_import_file(app: AppHandle, state: State<'_, AppState>, 
     Ok(ids)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experience_import_text(app: AppHandle, state: State<'_, AppState>, text: String, date: String, time: Option<String>) -> AppResult<String> {
     let tenant = state.active_data()?;
     let owner = persona(&state)?.name;
@@ -279,7 +279,7 @@ pub async fn experience_import_text(app: AppHandle, state: State<'_, AppState>, 
     Ok(id)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experience_update_when(app: AppHandle, state: State<'_, AppState>, id: String, date: String, time: Option<String>) -> AppResult<ExperienceDetail> {
     valid_id(&id)?;
     store::valid_date(&date)?;
@@ -296,7 +296,7 @@ pub async fn experience_update_when(app: AppHandle, state: State<'_, AppState>, 
     Ok(out)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experience_update_segment(app: AppHandle, state: State<'_, AppState>, id: String, seq: i64, text: Option<String>, speaker: Option<String>, clear_speaker: Option<bool>) -> AppResult<()> {
     valid_id(&id)?;
     if text.as_ref().map(|t| t.len() > 1_000_000).unwrap_or(false) {
@@ -340,7 +340,7 @@ pub async fn experience_update_segment(app: AppHandle, state: State<'_, AppState
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experience_new_speaker(state: State<'_, AppState>, id: String) -> AppResult<String> {
     valid_id(&id)?;
     let tenant = state.active_data()?;
@@ -361,7 +361,7 @@ pub async fn experience_new_speaker(state: State<'_, AppState>, id: String) -> A
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn experience_set_speaker(app: AppHandle, state: State<'_, AppState>, id: String, key: String, name: Option<String>, person_id: Option<String>, is_self: bool, remember: bool) -> AppResult<ExperienceDetail> {
     valid_id(&id)?;
@@ -440,7 +440,7 @@ pub async fn experience_set_speaker(app: AppHandle, state: State<'_, AppState>, 
     Ok(out)
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experience_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
     valid_id(&id)?;
     let tenant = state.active_data()?;
@@ -467,7 +467,7 @@ pub async fn experience_delete(app: AppHandle, state: State<'_, AppState>, id: S
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experience_retry(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
     valid_id(&id)?;
     let tenant = state.active_data()?;
@@ -486,7 +486,7 @@ pub async fn experience_retry(app: AppHandle, state: State<'_, AppState>, id: St
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experience_resume(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
     if state.active_data().is_ok() {
         Worker::kick(state.inner().clone(), app);
@@ -494,7 +494,7 @@ pub async fn experience_resume(app: AppHandle, state: State<'_, AppState>) -> Ap
     Ok(())
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn experience_search(state: State<'_, AppState>, query: String) -> AppResult<Vec<String>> {
     let tenant = state.active_data()?;
     let terms: Vec<String> = query.split_whitespace().filter(|t| t.chars().count() >= 2).take(6).map(|t| format!("%{}%", t.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"))).collect();
@@ -511,7 +511,7 @@ pub async fn experience_search(state: State<'_, AppState>, query: String) -> App
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn people_list(state: State<'_, AppState>) -> AppResult<Vec<Person>> {
     let tenant = state.active_data()?;
     blocking(move || store::people(&*tenant.conn()?)).await

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use rusqlite::{params, Connection};
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::chat::store;
 use crate::error::AppResult;
@@ -413,7 +413,7 @@ fn finish<R: Runtime>(app: &AppHandle<R>, wrote: AppResult<bool>) -> bool {
     match wrote {
         Ok(true) => {
             state.search.agent_changed();
-            let _ = app.emit(super::CHANGED_EVENT, ());
+            crate::alerts::emit_all(app, super::CHANGED_EVENT, ());
             true
         }
         Ok(false) | Err(_) => false,

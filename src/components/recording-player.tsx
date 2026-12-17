@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 
-import { convertFileSrc, toBackendError } from "@/lib/api";
+import { fileUrl, toBackendError } from "@/lib/api";
 import type { EntryAdapter } from "@/lib/entries";
 import { formatClock } from "@/lib/format";
 import { isPreview } from "@/lib/preview-flag";
@@ -55,7 +55,7 @@ export function RecordingPlayer({ adapter, version, autoPlay = false }: Props) {
           setError(t.questions.player.notFound);
           return;
         }
-        setSrc(`${convertFileSrc(path)}?v=${version}`);
+        setSrc(`${fileUrl(path)}?v=${version}`);
         setPeaks(wave);
       })
       .catch((err) => {

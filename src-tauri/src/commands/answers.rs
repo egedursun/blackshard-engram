@@ -1,5 +1,5 @@
 use serde::Serialize;
-use tauri::{ipc::Request, AppHandle, Emitter, State};
+use tauri::{ipc::Request, AppHandle, State};
 
 use super::common::{
     audio_body, blocking, clean_text, decoded_header, file_in, header, now_ms, path_string, peak_bins, poking, recording_of, remove_entry_files, remove_files_in,
@@ -65,7 +65,7 @@ fn reload(conn: &rusqlite::Connection, question_id: &str, missing: impl FnOnce()
         .ok_or_else(|| AppError::Internal(missing()))
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn list_answers(state: State<'_, AppState>) -> AppResult<Vec<AnswerDto>> {
     let tenant = state.active_data()?;
     blocking(move || {
@@ -75,7 +75,7 @@ pub async fn list_answers(state: State<'_, AppState>) -> AppResult<Vec<AnswerDto
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn save_recording(state: State<'_, AppState>, request: Request<'_>) -> AppResult<AnswerDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -94,7 +94,7 @@ pub async fn save_recording(state: State<'_, AppState>, request: Request<'_>) ->
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn import_answer_audio(state: State<'_, AppState>, request: Request<'_>) -> AppResult<AnswerDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -114,7 +114,7 @@ pub async fn import_answer_audio(state: State<'_, AppState>, request: Request<'_
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn transcribe_answer(app: AppHandle, state: State<'_, AppState>, question_id: String, force: bool) -> AppResult<AnswerDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -127,7 +127,7 @@ pub async fn transcribe_answer(app: AppHandle, state: State<'_, AppState>, quest
         blocking(move || {
             let path = recording_of(&tenant, row.audio_file.as_deref())?;
             let emit = move |percent: i32| {
-                let _ = app.emit(PROGRESS_EVENT, Progress { question_id: question_id.clone(), percent: percent.clamp(0, 100) as u8 });
+                crate::alerts::emit_all(&app, PROGRESS_EVENT, Progress { question_id: question_id.clone(), percent: percent.clamp(0, 100) as u8 });
             };
             emit(0);
             let transcript = transcribe_recording(&inner, &path, emit)?;
@@ -145,7 +145,7 @@ pub async fn transcribe_answer(app: AppHandle, state: State<'_, AppState>, quest
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn save_edit(state: State<'_, AppState>, question_id: String, text: String) -> AppResult<AnswerDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -161,7 +161,7 @@ pub async fn save_edit(state: State<'_, AppState>, question_id: String, text: St
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn save_answer_text(state: State<'_, AppState>, question_id: String, text: String) -> AppResult<AnswerDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -180,7 +180,7 @@ pub async fn save_answer_text(state: State<'_, AppState>, question_id: String, t
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn remove_answer_audio(state: State<'_, AppState>, question_id: String) -> AppResult<Option<AnswerDto>> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -209,7 +209,7 @@ pub async fn remove_answer_audio(state: State<'_, AppState>, question_id: String
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn delete_answer(state: State<'_, AppState>, question_id: String) -> AppResult<()> {
     poking(&state, async {
         let tenant = state.active_data()?;
@@ -231,7 +231,7 @@ pub async fn delete_answer(state: State<'_, AppState>, question_id: String) -> A
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn recording_file(state: State<'_, AppState>, question_id: String) -> AppResult<Option<String>> {
     let tenant = state.active_data()?;
     validate_question_id(&question_id)?;
@@ -243,7 +243,7 @@ pub async fn recording_file(state: State<'_, AppState>, question_id: String) -> 
     .await
 }
 
-#[tauri::command]
+#[crate::command]
 pub async fn recording_peaks(state: State<'_, AppState>, question_id: String, bins: u32) -> AppResult<Vec<f32>> {
     let tenant = state.active_data()?;
     validate_question_id(&question_id)?;

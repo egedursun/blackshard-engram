@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ArrowLeftRight, Lock, Power, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Lock, Power, Smartphone, UserRound, type LucideIcon } from "lucide-react";
 
 import { leaveAfterSync } from "@/lib/leave";
 import { api, toBackendError, type Profile } from "@/lib/api";
@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import { ShardAvatar } from "@/components/icons";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { LockProfileDialog } from "@/components/profile/lock-profile-dialog";
+import { MobileDialog } from "@/components/profile/mobile-dialog";
+import { isRemote } from "@/lib/preview-flag";
 
 function initialOf(name: string) {
   return name.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
@@ -49,9 +51,11 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
   const M = t.shell.accountMenu;
   const [others, setOthers] = useState<{ profile: Profile; runtime: ProfileRuntime }[]>([]);
   const [confirmLock, setConfirmLock] = useState(false);
+  const [pairing, setPairing] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (isRemote) return;
     let alive = true;
     const refresh = () =>
       void Promise.all([api.listProfiles(), api.profileRuntimes()])
@@ -127,6 +131,7 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
             </div>
             <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
             <Item icon={UserRound} label={M.account} onSelect={onOpenAccount} />
+            {!isRemote && <Item icon={Smartphone} label={t.mobile.menu} onSelect={() => setPairing(true)} />}
             {others.length > 0 && (
               <>
                 <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
@@ -145,14 +150,19 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
               </>
             )}
             <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
-            <Item icon={ArrowLeftRight} label={M.switchProfile} onSelect={() => void leave(false)} />
+            {!isRemote && <Item icon={ArrowLeftRight} label={M.switchProfile} onSelect={() => void leave(false)} />}
             <Item icon={Lock} label={M.lock} onSelect={() => setConfirmLock(true)} />
-            <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
-            <Item icon={Power} label={M.quit} onSelect={() => void api.quitApp().catch((err) => onError(toBackendError(err).message))} />
+            {!isRemote && (
+              <>
+                <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
+                <Item icon={Power} label={M.quit} onSelect={() => void api.quitApp().catch((err) => onError(toBackendError(err).message))} />
+              </>
+            )}
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
       <LockProfileDialog open={confirmLock} onOpenChange={setConfirmLock} onConfirm={() => void leave(true)} />
+      {!isRemote && <MobileDialog open={pairing} onClose={() => setPairing(false)} />}
     </>
   );
 }
