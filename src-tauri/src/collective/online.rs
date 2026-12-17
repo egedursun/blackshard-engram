@@ -77,6 +77,7 @@ async fn session(app: &tauri::AppHandle, state: &AppState, data: &std::sync::Arc
     }
     let (mut socket, _) = tokio_tungstenite::connect_async(upgrade).await.map_err(|e| e.to_string())?;
     super::discovery::refresh_languages(state, data).await;
+    super::ratings::flush(state, data).await;
     let mut check = tokio::time::interval(CHECK_EVERY);
     let mut watch = tokio::time::interval(WATCH_EVERY);
     let mut reported: Option<bool> = None;
@@ -91,6 +92,7 @@ async fn session(app: &tauri::AppHandle, state: &AppState, data: &std::sync::Arc
                     let _ = socket.close(None).await;
                     return Ok(());
                 }
+                super::ratings::flush(state, data).await;
             }
             _ = check.tick() => {
                 let ok = model_ok(data).await;
