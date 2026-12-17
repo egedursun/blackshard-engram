@@ -1,14 +1,18 @@
 use serde::{Deserialize, Serialize};
 
+use crate::rules::RULES;
+
 pub const MICRO_PER_CREDIT: i64 = 1_000_000;
 pub const MAX_CHUNK_BYTES: u64 = 16 << 20;
 pub const CREDIT_KEY_HEADER: &str = "x-blackshard-credit-key";
 pub const RECOVERY_HEADER: &str = "x-blackshard-recovery";
 pub const MAX_PROFILE_NAME_CHARS: usize = 40;
 pub const MAX_PROFILE_PHOTO_BYTES: usize = 128 << 10;
-pub const MAX_SPECTERS: usize = 20;
-pub const DESCRIPTION_MIN_CHARS: usize = 100;
-pub const DESCRIPTION_MAX_CHARS: usize = 300;
+pub const MAX_SPECTERS: usize = RULES.max_specters as usize;
+pub const MAX_CUSTOM: usize = RULES.max_custom as usize;
+pub const DESCRIPTION_MIN_CHARS: usize = RULES.description_min_chars as usize;
+pub const DESCRIPTION_MAX_CHARS: usize = RULES.description_max_chars as usize;
+pub const PRICE_STEP_MICRO: i64 = MICRO_PER_CREDIT * RULES.price_step_hundredths / 100;
 
 pub fn description_fits(text: &str) -> bool {
     let count = text.trim().chars().count();

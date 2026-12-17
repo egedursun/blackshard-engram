@@ -1,14 +1,14 @@
 use serde::{Deserialize, Serialize};
 
 use crate::discovery::Prestige;
+use crate::rules::RULES;
 
-pub const WINDOW_MONTHS: u32 = 6;
-pub const WINDOW_DAYS: i64 = 183;
-pub const WINDOW_MS: i64 = WINDOW_DAYS * 24 * 60 * 60 * 1000;
-pub const MIN_SCORE: u8 = 1;
-pub const MAX_SCORE: u8 = 5;
+pub const WINDOW_MONTHS: u32 = RULES.rating_window_months as u32;
+pub const WINDOW_MS: i64 = RULES.rating_window_ms();
+pub const MIN_SCORE: u8 = RULES.rating_min as u8;
+pub const MAX_SCORE: u8 = RULES.rating_max as u8;
 pub const MAX_CALLERS: usize = 100;
-pub const HISTORY_MONTHS: usize = 12;
+pub const HISTORY_MONTHS: usize = RULES.rating_history_months as usize;
 
 pub mod paths {
     pub fn rating(message: &str) -> String {

@@ -1,11 +1,13 @@
 use serde::{Deserialize, Serialize};
+
+use crate::rules::RULES;
 use sha2::{Digest, Sha256};
 
-pub const PAGE_SIZE: usize = 10;
-pub const TOP_DOCS: usize = 10_000;
-pub const MAX_INSPECT: usize = 10;
-pub const MAX_CRITERIA: usize = 8;
-pub const MAX_RANK_TERMS: usize = 16;
+pub const PAGE_SIZE: usize = RULES.results_per_page as usize;
+pub const TOP_DOCS: usize = RULES.top_docs as usize;
+pub const MAX_INSPECT: usize = RULES.max_inspect as usize;
+pub const MAX_CRITERIA: usize = RULES.max_criteria as usize;
+pub const MAX_RANK_TERMS: usize = RULES.max_rank_terms as usize;
 pub const MAX_EXPRESSION_CHARS: usize = 2_000;
 pub const MAX_PLAN_DOCS: usize = 2_000;
 pub const MAX_DOC_BATCH_BYTES: usize = 8 << 20;

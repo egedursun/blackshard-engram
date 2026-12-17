@@ -11,6 +11,7 @@ pub mod headers {
     pub const PROTOCOL: &str = "x-blackshard-protocol";
     pub const ID: &str = "x-blackshard-id";
     pub const APP_VERSION: &str = "x-blackshard-app-version";
+    pub const RULES: &str = "x-blackshard-rules";
     pub const TIMESTAMP: &str = "x-blackshard-timestamp";
     pub const NONCE: &str = "x-blackshard-nonce";
     pub const CONTENT_SHA256: &str = "x-blackshard-content-sha256";

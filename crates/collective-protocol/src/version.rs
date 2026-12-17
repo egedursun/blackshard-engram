@@ -16,9 +16,11 @@ impl Supported {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ServerInfo {
     pub protocol: Supported,
+    #[serde(default)]
+    pub rules: Option<String>,
 }
 
 #[cfg(test)]

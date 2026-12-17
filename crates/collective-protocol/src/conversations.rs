@@ -1,18 +1,19 @@
 use serde::{Deserialize, Serialize};
 
+use crate::rules::RULES;
+
 use crate::api::MICRO_PER_CREDIT;
 
-pub const MAX_MESSAGE_BYTES: u64 = 250 * 1024 * 1024;
+pub const MAX_MESSAGE_BYTES: u64 = RULES.max_message_bytes();
 pub const PART_BYTES: u64 = 8 * 1024 * 1024;
-pub const REPLY_TRAFFIC_HOLD_MICRO: i64 = MICRO_PER_CREDIT;
-pub const OWNER_SHARE_PERCENT: i64 = 80;
-pub const EARNING_HOLD_DAYS: i64 = 30;
-pub const MAX_SPECTERS: usize = 20;
-pub const DEFAULT_PER_ENGRAM: u32 = 10;
-pub const DEFAULT_TOTAL: u32 = 100;
-pub const DEFAULT_TTL_HOURS: u32 = 24;
-pub const MAX_TTL_HOURS: u32 = 24 * 30;
-pub const MAX_QUEUE: u32 = 1000;
+pub const REPLY_TRAFFIC_HOLD_MICRO: i64 = RULES.reply_traffic_hold_credits * MICRO_PER_CREDIT;
+pub const OWNER_SHARE_PERCENT: i64 = RULES.owner_share_percent;
+pub use crate::api::MAX_SPECTERS;
+pub const DEFAULT_PER_ENGRAM: u32 = RULES.queue_per_engram as u32;
+pub const DEFAULT_TOTAL: u32 = RULES.queue_total as u32;
+pub const DEFAULT_TTL_HOURS: u32 = RULES.queue_ttl_hours as u32;
+pub const MAX_TTL_HOURS: u32 = (RULES.max_queue_ttl_days * 24) as u32;
+pub const MAX_QUEUE: u32 = RULES.max_queue as u32;
 
 pub mod paths {
     pub const MESSAGES: &str = "/v1/messages";

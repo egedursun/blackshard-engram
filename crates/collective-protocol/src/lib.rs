@@ -4,6 +4,7 @@ pub mod discovery;
 pub mod earnings;
 pub mod expr;
 pub mod ratings;
+pub mod rules;
 mod error;
 mod signing;
 mod version;
