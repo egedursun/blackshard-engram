@@ -265,7 +265,7 @@ let bodyPhotos: (string | null)[] = (() => {
   const pool = [PHOTO.still, PHOTO.city, PHOTO.sea, PHOTO.sunset, PHOTO.aurora];
   return Array.from({ length: 8 }, (_, i) => (i < filled ? pool[i % pool.length] : null));
 })();
-let profilePhoto: ProfilePhoto | null = null;
+let profilePhoto: ProfilePhoto | null = new URLSearchParams(window.location.search).has("photo") ? { path: "http://localhost:1420/preview/portrait.jpg", width: 1448, height: 1086, crop: { x: 0.125, y: 0, width: 0.75, height: 1 }, quality: null, source: "upload", updatedAt: 1 } : null;
 let voiceSamples: VoiceSample[] = Array.from({ length: 57 }, (_, i) => ({
   id: (i + 1).toString(16).padStart(32, "a"),
   text: ["Merhaba, ben dijital ikizinim. Bugün seninle biraz sohbet etmek istiyorum.", "Sabah kahvemi içmeden kimseyle konuşamam, bunu artık herkes biliyor.", "Hayatımda beni en çok etkileyen şey, insanların küçük iyiliklerinin ne kadar büyük izler bırakabildiği oldu."][i % 3] + ` (${i + 1})`,

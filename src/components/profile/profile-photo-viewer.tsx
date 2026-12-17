@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Loader2, Play, RotateCcw, ScanFace } from "lucide-react";
 
 import { api, fileUrl, toBackendError, type ProfilePhoto, type TalkSample } from "@/lib/api";
-import { profilePhotoUrl } from "@/lib/profile-photo";
+import { cropStyle, profilePhotoUrl } from "@/lib/profile-photo";
 import { formatTotalDuration } from "@/lib/format";
 import { useTalkStatus } from "@/lib/use-talk-status";
 import { t } from "@/i18n";
@@ -204,15 +204,17 @@ export function ProfilePhotoViewer({
         )}
         <div className={`${STAGE} shrink-0 overflow-hidden rounded-xl ring-1 ring-inset ring-border/70 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)]`}>
           {showVideo ? (
-            <video
-              key={`${video.path}:${replays}`}
-              src={fileUrl(video.path)}
-              muted
-              autoPlay
-              playsInline
-              aria-label={copy.video}
-              className="block aspect-square h-[min(60vh,calc(100vh-22rem))] max-w-[min(88vw,1100px)] bg-black object-cover"
-            />
+            <div style={cropStyle(profilePhotoUrl(photo), photo.crop)}>
+              <video
+                key={`${video.path}:${replays}`}
+                src={fileUrl(video.path)}
+                muted
+                autoPlay
+                playsInline
+                aria-label={copy.video}
+                className="block aspect-square h-[min(60vh,calc(100vh-22rem))] max-w-[min(88vw,1100px)] object-cover"
+              />
+            </div>
           ) : (
             <img src={profilePhotoUrl(photo)} alt={copy.label} draggable={false} className={`block w-auto ${STAGE} object-contain`} />
           )}

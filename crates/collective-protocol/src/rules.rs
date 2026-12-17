@@ -161,6 +161,7 @@ const _: () = {
     assert!(RULES.queue_ttl_hours <= RULES.max_queue_ttl_days * 24);
     assert!(RULES.payout_micro_usd_per_credit * RULES.owner_share_percent <= CHEAPEST_NET_MICRO_USD_PER_CREDIT * 100);
     assert!(RULES.price_step_hundredths > 0 && RULES.reply_traffic_hold_credits > 0);
+    assert!(RULES.max_message_mb * RULES.traffic_credits_per_gb <= RULES.reply_traffic_hold_credits * 1024);
     assert!(RULES.storage_reservation_credits_per_gb * RULES.days_per_billing_month == RULES.storage_credits_per_gb_month * RULES.balance_grace_days);
     assert!(RULES.index_reservation_credits_per_gb * RULES.days_per_billing_month == RULES.index_credits_per_gb_month * RULES.balance_grace_days);
 };

@@ -235,6 +235,8 @@ pub fn run() {
             commands::face::delete_face_clone,
             commands::face::cancel_face,
             commands::face::talk_status,
+            commands::face::talk_sample,
+            commands::face::talk_sample_cached,
             commands::profile_photo::get_profile_photo,
             commands::profile_photo::save_profile_photo,
             commands::profile_photo::set_profile_photo_crop,

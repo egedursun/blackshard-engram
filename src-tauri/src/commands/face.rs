@@ -196,3 +196,57 @@ pub async fn talk_status(app: AppHandle, state: State<'_, AppState>) -> AppResul
     })
     .await
 }
+
+#[derive(Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TalkSampleDto {
+    pub path: String,
+    pub duration_ms: i64,
+    pub generation_ms: i64,
+}
+
+fn sample_files(tenant: &UserData, stamp: &str) -> (PathBuf, PathBuf) {
+    let dir = crate::profile_photo::talk_dir(tenant);
+    (dir.join(format!("sample-{stamp}.mp4")), dir.join(format!("sample-{stamp}.json")))
+}
+
+fn cached_sample(tenant: &UserData) -> AppResult<Option<TalkSampleDto>> {
+    let Some((_, stamp)) = crate::profile_photo::talk_face(tenant)? else { return Ok(None) };
+    let (video, meta) = sample_files(tenant, &stamp);
+    if !video.is_file() {
+        return Ok(None);
+    }
+    let Ok(stored) = fs::read(&meta).map_err(drop).and_then(|bytes| serde_json::from_slice::<TalkSampleDto>(&bytes).map_err(drop)) else { return Ok(None) };
+    Ok(Some(TalkSampleDto { path: path_string(&video), ..stored }))
+}
+
+#[tauri::command]
+pub async fn talk_sample_cached(state: State<'_, AppState>) -> AppResult<Option<TalkSampleDto>> {
+    let tenant = state.active_data()?;
+    blocking(move || cached_sample(&tenant)).await
+}
+
+#[tauri::command]
+pub async fn talk_sample(app: AppHandle, state: State<'_, AppState>) -> AppResult<TalkSampleDto> {
+    let tenant = state.active_data()?;
+    let inner = state.clone_inner();
+    blocking(move || {
+        let _job = inner.talk_job.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(found) = cached_sample(&tenant)? {
+            return Ok(found);
+        }
+        let (photo, stamp) = crate::profile_photo::talk_face(&tenant)?.ok_or_else(|| AppError::Validation(crate::t!("core.profile_photo.missing")))?;
+        let (video, meta) = sample_files(&tenant, &stamp);
+        let staging = video.with_extension("part.mp4");
+        let _ = fs::remove_file(&staging);
+        let started = Instant::now();
+        let spoken = crate::talk::speak_sample(&app, &inner.talk_engine, &inner.models_dir, &photo, &staging).inspect_err(|_| {
+            let _ = fs::remove_file(&staging);
+        })?;
+        fs::rename(&staging, &video)?;
+        let sample = TalkSampleDto { path: path_string(&video), duration_ms: spoken.duration_ms, generation_ms: started.elapsed().as_millis() as i64 };
+        fs::write(&meta, serde_json::to_vec(&sample).map_err(|e| AppError::Internal(e.to_string()))?)?;
+        Ok(sample)
+    })
+    .await
+}

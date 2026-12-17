@@ -522,6 +522,17 @@ pub fn prepare<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Pat
     Ok(())
 }
 
+const SAMPLE_TEXT: &str = "When other pleasures palled he took a theatre, and posed as a munificent patron of the dramatic art.";
+
+pub fn speak_sample<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Path, photo: &Path, output: &Path) -> AppResult<Spoken> {
+    let root = engine_dir(app).ok_or_else(|| AppError::Model(crate::t!("core.talk.engine_missing")))?;
+    let audio = root.join("sample").join("speech.wav");
+    if !audio.is_file() {
+        return Err(AppError::Model(crate::t!("core.talk.engine_missing")));
+    }
+    speak_at(&root, engine, models_dir, photo, &audio, SAMPLE_TEXT, output, None)
+}
+
 pub struct Chain<'a> {
     pub key: &'a str,
     pub index: usize,
