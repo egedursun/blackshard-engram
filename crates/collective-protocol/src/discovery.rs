@@ -14,7 +14,7 @@ pub const MAX_DOC_BATCH_BYTES: usize = 8 << 20;
 pub const MAX_CONTENT_CHARS: usize = 40_000;
 pub const MAX_CARD_CHARS: usize = 400_000;
 pub const MAX_MODEL_CHARS: usize = 120;
-pub const MAX_QUOTES: usize = 3;
+pub const MAX_QUOTES: usize = crate::rules::RULES.max_quotes as usize;
 
 pub mod paths {
     pub const SEARCH: &str = "/v1/discovery/search";

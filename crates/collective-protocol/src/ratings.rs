@@ -9,6 +9,7 @@ pub const MIN_SCORE: u8 = RULES.rating_min as u8;
 pub const MAX_SCORE: u8 = RULES.rating_max as u8;
 pub const MAX_CALLERS: usize = 100;
 pub const HISTORY_MONTHS: usize = RULES.rating_history_months as usize;
+pub const SCALE: usize = (MAX_SCORE - MIN_SCORE + 1) as usize;
 
 pub mod paths {
     pub fn rating(message: &str) -> String {
@@ -59,7 +60,7 @@ pub struct Point {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Detail {
     pub prestige: Option<Prestige>,
-    pub spread: [u64; 5],
+    pub spread: [u64; SCALE],
     pub history: Vec<Point>,
 }
 
@@ -108,10 +109,10 @@ pub fn standing(provider_votes: &[f64]) -> Option<Prestige> {
     mean(provider_votes).map(|score| Prestige { score, raters: provider_votes.len() as u64 })
 }
 
-pub fn spread(votes: &[f64]) -> [u64; 5] {
-    let mut out = [0u64; 5];
+pub fn spread(votes: &[f64]) -> [u64; SCALE] {
+    let mut out = [0u64; SCALE];
     for vote in votes {
-        let bucket = vote.round().clamp(MIN_SCORE as f64, MAX_SCORE as f64) as usize - 1;
+        let bucket = vote.round().clamp(MIN_SCORE as f64, MAX_SCORE as f64) as usize - MIN_SCORE as usize;
         out[bucket] += 1;
     }
     out

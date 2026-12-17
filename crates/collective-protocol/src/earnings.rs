@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 
 use crate::api::MICRO_PER_CREDIT;
-use crate::rules::{MINUTE_MS, RULES};
+use crate::rules::RULES;
 
 pub const BLOCK_MS: i64 = RULES.earning_block_ms();
 pub const PAYOUT_MICRO_USD_PER_CREDIT: i64 = RULES.payout_micro_usd_per_credit;
-pub const QUOTE_MS: i64 = 10 * MINUTE_MS;
+pub const QUOTE_MS: i64 = RULES.quote_ms();
 pub const PAYOUT_PAGE: u64 = 20;
 
 pub mod paths {

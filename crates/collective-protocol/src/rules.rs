@@ -42,6 +42,9 @@ pub struct Rules {
     pub lock_base_seconds: i64,
     pub lock_max_minutes: i64,
     pub code_minutes: i64,
+    pub quote_minutes: i64,
+    pub name_max_chars: i64,
+    pub max_quotes: i64,
 }
 
 pub const RULES: Rules = Rules {
@@ -84,6 +87,9 @@ pub const RULES: Rules = Rules {
     lock_base_seconds: 30,
     lock_max_minutes: 15,
     code_minutes: 15,
+    quote_minutes: 10,
+    name_max_chars: 40,
+    max_quotes: 3,
 };
 
 pub const SECOND_MS: i64 = 1000;
@@ -129,6 +135,10 @@ impl Rules {
         self.code_minutes * MINUTE_MS
     }
 
+    pub const fn quote_ms(&self) -> i64 {
+        self.quote_minutes * MINUTE_MS
+    }
+
     pub fn fingerprint(&self) -> String {
         hex::encode(Sha256::digest(serde_json::to_vec(self).unwrap_or_default()))
     }
@@ -167,4 +177,30 @@ mod tests {
         let changed = Rules { earning_block_days: RULES.earning_block_days + 1, ..RULES };
         assert_ne!(changed.fingerprint(), RULES.fingerprint(), "any change to a rule changes the fingerprint");
     }
+
+    const TECHNICAL: [&str; 17] = ["SCALE", "MICRO_PER_CREDIT", "CREDIT_KEY_GROUPS", "CREDIT_KEY_GROUP", "PROTOCOL", "MAX_EXPRESSION_CHARS", "MAX_PLAN_DOCS", "MAX_DOC_BATCH_BYTES", "MAX_CONTENT_CHARS", "MAX_CARD_CHARS", "MAX_MODEL_CHARS", "PAYOUT_PAGE", "MAX_SKEW_SECS", "MAX_CALLERS", "MAX_CHUNK_BYTES", "MAX_PROFILE_PHOTO_BYTES", "PART_BYTES"];
+
+    #[test]
+    fn the_contract_keeps_its_business_numbers_in_the_rules() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.file_name().is_some_and(|n| n == "rules.rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            for (n, line) in text.lines().enumerate() {
+                let Some(rest) = line.trim().strip_prefix("pub const ").or_else(|| line.trim().strip_prefix("const ")) else { continue };
+                let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+                let value = rest.split_once('=').map(|(_, v)| v).unwrap_or("");
+                let literal = value.char_indices().any(|(i, c)| c.is_ascii_digit() && !value[..i].chars().last().is_some_and(|p| p.is_ascii_alphanumeric() || p == '_'));
+                if literal && !value.contains("RULES") && !value.contains('"') && !TECHNICAL.contains(&name.as_str()) && name.chars().all(|c| !c.is_ascii_lowercase()) {
+                    found.push(format!("{}:{}: {}", path.display(), n + 1, line.trim()));
+                }
+            }
+        }
+        assert!(found.is_empty(), "a business number belongs in RULES; a technical one goes in TECHNICAL:\n{}", found.join("\n"));
+    }
 }
+
