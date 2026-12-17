@@ -13,7 +13,8 @@ import { NOT_ARCHIVE, archivePreview, clearSentPreview } from "./preview-archive
 import { NOT_DNA, dnaPreview } from "./preview-dna";
 import { NOT_COLLECTIVE, collectivePreview, previewSpecterGate } from "./preview-collective";
 import { APP_VERSION } from "@/lib/version";
-import type { AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, SpecterReason, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
+import { LOCAL_RULES } from "@/lib/rules.generated";
+import type { AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, InnerDraft, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, SpecterReason, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
 import { ALL_QUESTIONS } from "@/lib/questions";
 import { compareMemories, parseWhen, resolveWhen } from "@/lib/memory-when";
 
@@ -748,7 +749,7 @@ const previewConversations = [
   ...[{ sessionId: "s-pro-deniz", person: "Deniz", messages: 1, updatedAt: Date.now() - 3_600_000 }, { sessionId: "s-pro", person: null, messages: 1, updatedAt: Date.now() - 86_400_000 }],
   ...Array.from({ length: Number(new URLSearchParams(window.location.search).get("reach") ?? "0") }, (_, i) => ({ sessionId: `s-pro-${i}`, person: `Kişi ${i + 1}`, messages: (i % 7) + 1, updatedAt: Date.now() - (i + 2) * 86_400_000 })),
 ];
-let previewProactive: ProactiveView = { settings: { enabled: false, every: 4, unit: "hour", quietFrom: 22, quietTo: 9 }, sessionId: null, nextAt: null, lastAt: Date.now() - 7_200_000, lastOutcome: "silent", lastError: null, lastReasons: [{ person: null, reason: "Gece yarısı; yazacak tanıdık biri ya da bekleyen bir söz yok, son konuşanla iyi geceler dileşip vedalaştık." }, { person: "Deniz", reason: "Dün zaten yazdım ve cevap gelmedi; şimdi yeni bir mesaj atmak üstüne gitmek olur, kendisi yazarsa buradayım." }], checks: 3, reached: 2, running: false };
+let previewProactive: ProactiveView = { settings: { enabled: false, every: 4, unit: "hour", quietFrom: 22, quietTo: 9 }, sessionId: null, nextAt: null, lastAt: Date.now() - 7_200_000, lastOutcome: "silent", lastError: null, lastReasons: [{ person: null, reason: "Gece yarısı; yazacak tanıdık biri ya da bekleyen bir söz yok, son konuşanla iyi geceler dileşip vedalaştık." }, { person: "Deniz", reason: "Dün zaten yazdım ve cevap gelmedi; şimdi yeni bir mesaj atmak üstüne gitmek olur, kendisi yazarsa buradayım." }], checks: 3, reached: 2, running: false, inner: [{ id: "in".repeat(16), kind: "feeling", text: "İçimde tatlı bir özlem var; bugün herkese biraz daha yumuşak bakıyorum.", once: false, createdAt: Date.now() - 86_400_000, updatedAt: Date.now() - 86_400_000 }, { id: "it".repeat(16), kind: "intent", text: "Deniz'in doğum günü için ona küçük bir şarkı yapmak istiyorum.", once: true, createdAt: Date.now() - 3_600_000, updatedAt: Date.now() - 3_600_000 }] };
 
 async function previewAsk(sid: string, reply: ChatMessage) {
   const push = (blocks: NonNullable<ChatMessage["content"]["blocks"]>, status: ChatMessage["status"], extra: Partial<ChatMessage["content"]> = {}) => {
@@ -1621,6 +1622,20 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       previewEmit("proactive://changed", null);
       return previewProactive;
     }
+    case "proactive_inner_add": {
+      const draft = args?.draft as InnerDraft;
+      if (previewProactive.inner.length >= LOCAL_RULES.innerStates) throw { code: "validation", message: `En çok ${LOCAL_RULES.innerStates} iç hal tutulabilir; yenisini eklemek için birini sil.` };
+      previewProactive = { ...previewProactive, inner: [...previewProactive.inner, { id: crypto.randomUUID().replaceAll("-", ""), ...draft, text: draft.text.trim(), createdAt: Date.now(), updatedAt: Date.now() }] };
+      return previewProactive;
+    }
+    case "proactive_inner_edit": {
+      const draft = args?.draft as InnerDraft;
+      previewProactive = { ...previewProactive, inner: previewProactive.inner.map((i) => (i.id === args?.id ? { ...i, ...draft, text: draft.text.trim(), updatedAt: Date.now() } : i)) };
+      return previewProactive;
+    }
+    case "proactive_inner_delete":
+      previewProactive = { ...previewProactive, inner: previewProactive.inner.filter((i) => i.id !== args?.id) };
+      return previewProactive;
     case "proactive_run":
       previewProactive = { ...previewProactive, running: true };
       previewEmit("proactive://changed", null);

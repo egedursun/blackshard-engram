@@ -114,6 +114,7 @@ pub struct View {
     #[serde(flatten)]
     pub stored: Stored,
     pub running: bool,
+    pub inner: Vec<super::inner::Inner>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -144,7 +145,7 @@ pub fn store(data: &UserData, stored: &Stored) -> AppResult<()> {
 }
 
 pub fn view(data: &UserData) -> AppResult<View> {
-    Ok(View { stored: load(data)?, running: is_running(&data.profile_id) })
+    Ok(View { stored: load(data)?, running: is_running(&data.profile_id), inner: super::inner::load(data)? })
 }
 
 pub fn conversations(data: &UserData, offset: usize, limit: usize) -> AppResult<ReachPage> {
@@ -429,7 +430,12 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
     let now = crate::commands::now_ms();
     let mut reasons = Vec::new();
     let since = now - crate::rules::LOCAL.reach_lookback_ms();
-    let outcome = check(app, data, since, now, &mut reasons).await;
+    let inner = super::inner::load(data).unwrap_or_default();
+    let mut felt = false;
+    let outcome = check(app, data, &inner, since, now, &mut reasons, &mut felt).await;
+    if felt {
+        let _ = super::inner::spend(data, &inner);
+    }
     let Ok(mut stored) = load(data) else { return };
     stored.last_reasons = reasons;
     stored.last_at = Some(now);
@@ -454,14 +460,14 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
     let _ = app.emit(CHANGED_EVENT, ());
 }
 
-async fn check(app: &AppHandle, data: &Arc<UserData>, since: i64, now: i64, reasons: &mut Vec<Silence>) -> AppResult<Option<String>> {
+async fn check(app: &AppHandle, data: &Arc<UserData>, inner: &[super::inner::Inner], since: i64, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool) -> AppResult<Option<String>> {
     let mut targets: Vec<Option<String>> = vec![None];
     targets.extend(people(&*data.conn()?, since, now)?.into_iter().map(Some));
     let mut spoke = None;
     let mut failure = None;
     let mut fine = false;
     for person in targets {
-        match check_one(app, data, person.as_deref(), now, reasons).await {
+        match check_one(app, data, inner, person.as_deref(), now, reasons, felt).await {
             Ok(Some(text)) => {
                 fine = true;
                 spoke.get_or_insert(text);
@@ -500,7 +506,7 @@ fn written_call(text: &str) -> Option<&str> {
     (!name.is_empty() && !body.contains("<invoke") && !body.contains("</invoke>")).then_some(name)
 }
 
-async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, now: i64, reasons: &mut Vec<Silence>) -> AppResult<Option<String>> {
+async fn check_one(app: &AppHandle, data: &Arc<UserData>, inner: &[super::inner::Inner], person: Option<&str>, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool) -> AppResult<Option<String>> {
     let target = person.map(str::to_string);
     let state = app.state::<AppState>();
     let session = {
@@ -519,7 +525,7 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     let caller = Caller::Agent(session.clone(), LANE.into());
     let backend = crate::commands::chat::backend_for(&state, data, &settings, caller.clone()).await?;
     let viewer = caller.viewer(&*data.conn()?)?;
-    let prompt = crate::specters::render_prompt(&state, data, &persona, &settings, true, &viewer).await?;
+    let prompt = format!("{}{}", crate::specters::render_prompt(&state, data, &persona, &settings, true, &viewer).await?, super::inner::rules(inner));
     let dir = crate::chat::chat_dir(data);
     let workdir = crate::chat::turn_dir(data);
     let prompt_path = dir.join(format!("system-proactive-{now}-{}.md", &session[..8]));
@@ -529,7 +535,7 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     let send = if tool_on(crate::agent::conversation::REACH) { crate::t!("ai.proactive.send_tool") } else { crate::t!("ai.proactive.send_text") };
     let quiet = if tool_on(crate::agent::conversation::SILENT) { crate::t!("ai.proactive.quiet_tool") } else { crate::t!("ai.proactive.quiet_text") };
     let person = person.map(|name| crate::t!("ai.proactive.person", name = name)).unwrap_or_else(|| crate::t!("ai.proactive.person_anonymous"));
-    let input = TurnInput { text: crate::t!("ai.proactive.prompt", now = when, person = person, last = last, send = send, quiet = quiet, earlier = recent), images: Vec::new(), history: None };
+    let input = TurnInput { text: format!("{}{}", super::inner::block(inner), crate::t!("ai.proactive.prompt", now = when, person = person, last = last, send = send, quiet = quiet, earlier = recent)), images: Vec::new(), history: None };
     let started = crate::commands::now_ms();
     let mut words: Vec<String> = Vec::new();
     let mut sent: Option<String> = None;
@@ -550,6 +556,7 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
         _ => {}
     };
     let outcome = crate::chat::run_backend(&backend, &rc, None, input, Vec::new(), &mut on_event).await;
+    *felt |= outcome.ok;
     let _ = std::fs::remove_file(&prompt_path);
     if let Ok(hub) = state.tools_for(&data.profile_id) {
         hub.end_lane(&session, LANE);

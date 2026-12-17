@@ -894,7 +894,13 @@
     "session_title": "Kendiliğinden",
     "invalid": "Geçerli bir aralık ve 0 ile 23 arasında sessiz saatler seç.",
     "failed": "Kontrol tamamlanamadı.",
-    "session_title_for": "Kendiliğinden · {name}"
+    "session_title_for": "Kendiliğinden · {name}",
+    "inner": {
+      "empty": "Boş bir iç hal eklenemez; bir şey yaz.",
+      "too_long": "Bir iç hal en çok {max} karakter olabilir.",
+      "full": "En çok {max} iç hal tutulabilir; yenisini eklemek için birini sil.",
+      "not_found": "Bu iç hal artık yok."
+    }
   },
   "profile_photo": {
     "too_large": "Fotoğraf en fazla 40 MB olabilir.",

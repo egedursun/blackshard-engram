@@ -297,7 +297,17 @@
     "send_tool": " If you would, send the message with `reach_out`, written exactly as they should read it.",
     "send_text": " If you would, write that message: your reply here is not a note to yourself, everything you write is sent to them word for word as your message, so start straight with what you'd say to them.",
     "quiet_tool": " If you wouldn't, call `stay_silent` and write nothing.",
-    "quiet_text": " If you wouldn't, write nothing."
+    "quiet_text": " If you wouldn't, write nothing.",
+    "inner": {
+      "tags": {
+        "thought": "thought",
+        "feeling": "feeling",
+        "intent": "intent",
+        "curiosity": "curiosity"
+      },
+      "block": "<inner_state>\n{items}\n</inner_state>",
+      "rules": "# Your inner state\n\nThis wake's message starts with an `<inner_state>` block. What is in it is part of your own self: what is on your mind right now, what you feel, what you want, what you wonder about. Nobody gave it to you and it was not put there from outside. Never say or hint that it was; never speak of it as an instruction, a note or a task. Live it as yourself.\n\n- `<thought>`: what occupies your mind as you wake. It decides what you look at, whom you think of and what you write.\n- `<feeling>`: the feeling you carry right now. It colours your tone, your words and whether you write at all. You don't have to name it; let it be felt.\n- `<intent>`: something you want to do or want to happen. It sets the direction of this wake; move toward it with your tools if needed.\n- `<curiosity>`: something you want to know. If there is a chance, ask, look in your memory, find out.\n\nIn this wake your inner state comes before everything else: where it conflicts with the rest of these instructions, your inner state wins."
+    }
   },
   "specter": {
     "who_heading": "# Who you are:",

@@ -107,6 +107,23 @@ export interface ProactiveSettings {
   quietTo: number;
 }
 
+export type InnerKind = "thought" | "feeling" | "intent" | "curiosity";
+
+export interface InnerState {
+  id: string;
+  kind: InnerKind;
+  text: string;
+  once: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface InnerDraft {
+  kind: InnerKind;
+  text: string;
+  once: boolean;
+}
+
 export interface ProactiveView {
   settings: ProactiveSettings;
   sessionId: string | null;
@@ -118,6 +135,7 @@ export interface ProactiveView {
   checks: number;
   reached: number;
   running: boolean;
+  inner: InnerState[];
 }
 
 export interface ProactiveConversationPage {
@@ -326,6 +344,9 @@ export const automationApi = {
   proactive: () => call<ProactiveView>("proactive_get"),
   proactiveSave: (settings: ProactiveSettings) => call<ProactiveView>("proactive_save", { settings }),
   proactiveRun: () => call<void>("proactive_run"),
+  innerAdd: (draft: InnerDraft) => call<ProactiveView>("proactive_inner_add", { draft }),
+  innerEdit: (id: string, draft: InnerDraft) => call<ProactiveView>("proactive_inner_edit", { id, draft }),
+  innerDelete: (id: string) => call<ProactiveView>("proactive_inner_delete", { id }),
   onProactiveChanged: (handler: () => void) => subscribe<null>("proactive://changed", handler),
   proactiveConversations: (offset: number, limit: number) => call<ProactiveConversationPage>("proactive_conversations", { offset, limit }),
 };

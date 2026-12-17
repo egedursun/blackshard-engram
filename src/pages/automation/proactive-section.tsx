@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
+import { Advanced } from "./inner-states";
 import { EmptyState } from "./panel";
 
 const UNITS: ProactiveUnit[] = ["minute", "hour", "day", "week", "month"];
@@ -207,6 +208,7 @@ export function ProactivePanel({ name, state, onOpenChat }: { name: string; stat
           </Row>
         </div>
         {!view.running && view.lastOutcome === "silent" && reasons.length > 0 && <Reasons reasons={reasons} />}
+        <Advanced name={name} items={view.inner ?? []} onView={setView} />
         {(error || (view.lastOutcome === "error" && view.lastError)) && <div className="pb-4">{<ErrorNote>{error ?? view.lastError}</ErrorNote>}</div>}
       </div>
       <div className="flex h-[420px] flex-col border-t border-border/60 lg:h-auto lg:min-h-[280px] lg:border-t-0 lg:border-l">

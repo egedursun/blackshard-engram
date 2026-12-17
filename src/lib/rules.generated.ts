@@ -57,6 +57,8 @@ export const LOCAL_RULES = {
   compactionPercent: 80,
   maxMessageFiles: 10,
   reachLookbackDays: 7,
+  innerStates: 10,
+  innerStateChars: 1000,
 } as const;
 
 export const MICRO_PER_CREDIT = 1000000;

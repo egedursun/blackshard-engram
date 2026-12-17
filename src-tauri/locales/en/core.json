@@ -894,7 +894,13 @@
     "session_title": "Reaching out",
     "invalid": "Choose a valid interval and quiet hours between 0 and 23.",
     "failed": "The check-in didn't finish.",
-    "session_title_for": "Reaching out · {name}"
+    "session_title_for": "Reaching out · {name}",
+    "inner": {
+      "empty": "An inner state can't be empty; write something.",
+      "too_long": "An inner state can be at most {max} characters.",
+      "full": "At most {max} inner states can be kept; delete one to add another.",
+      "not_found": "This inner state no longer exists."
+    }
   },
   "profile_photo": {
     "too_large": "The photo can be at most 40 MB.",

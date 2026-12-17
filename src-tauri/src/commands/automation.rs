@@ -3,7 +3,7 @@ use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::common::{blocking, now_ms};
-use crate::agent::{proactive, tasks, triggers};
+use crate::agent::{inner, proactive, tasks, triggers};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
@@ -245,6 +245,32 @@ pub async fn proactive_save(app: AppHandle, state: State<'_, AppState>, settings
     let tenant = state.active_data()?;
     let view = blocking(move || {
         proactive::save(&tenant, settings, now_ms())?;
+        proactive::view(&tenant)
+    })
+    .await?;
+    changed(&app, proactive::CHANGED_EVENT);
+    Ok(view)
+}
+
+#[tauri::command]
+pub async fn proactive_inner_add(app: AppHandle, state: State<'_, AppState>, draft: inner::Draft) -> AppResult<proactive::View> {
+    inner_change(app, state, move |tenant| inner::add(tenant, &draft, now_ms()).map(|_| ())).await
+}
+
+#[tauri::command]
+pub async fn proactive_inner_edit(app: AppHandle, state: State<'_, AppState>, id: String, draft: inner::Draft) -> AppResult<proactive::View> {
+    inner_change(app, state, move |tenant| inner::edit(tenant, &id, &draft, now_ms()).map(|_| ())).await
+}
+
+#[tauri::command]
+pub async fn proactive_inner_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<proactive::View> {
+    inner_change(app, state, move |tenant| inner::remove(tenant, &id).map(|_| ())).await
+}
+
+async fn inner_change(app: AppHandle, state: State<'_, AppState>, edit: impl FnOnce(&crate::user_data::UserData) -> AppResult<()> + Send + 'static) -> AppResult<proactive::View> {
+    let tenant = state.active_data()?;
+    let view = blocking(move || {
+        edit(&tenant)?;
         proactive::view(&tenant)
     })
     .await?;

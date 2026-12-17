@@ -3,6 +3,7 @@ pub mod artifacts;
 pub mod conversation;
 pub mod drawings;
 pub mod songs;
+pub mod inner;
 pub mod proactive;
 pub mod subagents;
 pub mod tasks;
