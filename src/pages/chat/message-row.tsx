@@ -207,6 +207,15 @@ function Sources({ list }: { list: Source[] }) {
   );
 }
 
+function Retrying({ retry }: { retry: { attempt: number; of: number; seconds: number } }) {
+  return (
+    <div className="flex items-center gap-2 py-1 text-[12.5px] text-warning" role="status">
+      <RotateCcw className="size-3.5 shrink-0 animate-spin [animation-direction:reverse] [animation-duration:2s]" aria-hidden="true" />
+      {t.chat.page.retrying(retry.seconds, retry.attempt, retry.of)}
+    </div>
+  );
+}
+
 function Thinking() {
   return (
     <div className="flex items-center gap-2 py-1 text-[12.5px] text-muted-foreground" role="status">
@@ -358,7 +367,8 @@ export const AssistantMessage = memo(function AssistantMessage({
           ),
         )}
         {!silent && (message.content.attachments ?? []).length > 0 && <ReceivedFiles items={message.content.attachments ?? []} autoPlay={playFiles && isLast && Date.now() - message.createdAt < 30_000} />}
-        {streaming && !silent && segments.length === 0 && <Thinking />}
+        {streaming && !silent && segments.length === 0 && !message.content.retry && <Thinking />}
+        {streaming && message.content.retry && <Retrying retry={message.content.retry} />}
         {!silent && !streaming && sources.list.length > 0 && <Sources list={sources.list} />}
         {message.status === "error" && message.error && (
           <div className="space-y-2.5 rounded-xl bg-destructive/[0.06] px-3.5 py-3 text-[12.5px] text-destructive ring-1 ring-inset ring-destructive/25" role="alert">

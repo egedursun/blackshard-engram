@@ -40,7 +40,7 @@ dirs = "7"
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "wav", "pcm", "ogg", "vorbis", "alac", "adpcm", "mkv"] }
 rubato = "0.16"
 rustfft = "6"
-tokio = { version = "1", features = ["sync", "time", "macros", "rt", "net", "process"] }
+tokio = { version = "1", features = ["sync", "time", "macros", "rt", "net", "process", "signal"] }
 tokio-util = "0.7"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 flate2 = "1"
@@ -86,15 +86,22 @@ tauri = { version = "2", features = ["protocol-asset", "test"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 whisper-rs = { version = "0.14", features = ["metal"] }
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSNotification", "NSString", "NSOperation"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSWorkspace"] }
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 whisper-rs = { version = "0.14" }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+auto-launch = "0.6"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "3.1"
+zbus = "5"
 
 [features]
 default = []

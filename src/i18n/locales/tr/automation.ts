@@ -1,4 +1,5 @@
 import { plural } from "@/i18n/runtime";
+import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const automation = {
   title: "Görevler",
@@ -108,7 +109,7 @@ export const automation = {
   },
   proactive: {
     title: "Kendiliğinden ulaşma",
-    hint: (name: string) => `Açarsan ${name} belli aralıklarla kendi kendine düşünür. Vakti gelen bir söz, yaklaşan önemli bir gün ya da anlatılan bir şeyin devamı gibi yazmak isteyeceği bir şey olduğunda yazar ve bildirim gönderir; yoksa sessiz kalır. Seni ve son bir haftada konuştuğu kişileri ayrı ayrı düşünür; her birine yazdıkları kendi konuşmasında durur.`,
+    hint: (name: string) => `Açarsan ${name} belli aralıklarla kendi kendine düşünür ve tıpkı kendisi gibi, içinden gelirse yazar; yazdığında bildirim gelir. Seni ve son ${LR.reachLookbackDays} günde konuştuğu herkesi her seferinde ayrı ayrı düşünür; her birine yazdıkları kendi konuşmasında durur.`,
     enable: "Kendiliğinden yazabilsin",
     enableHint: "Kapalı: yalnızca biri ona yazınca cevap verir.",
     enableOn: "Açık: aşağıdaki sıklıkla kendi kendine düşünür, sessiz saatlerde hiç yazmaz.",
@@ -135,7 +136,7 @@ export const automation = {
     loadingConversations: "Konuşmalar yükleniyor",
     conversationsHint: "Konuştuğu kişilere kendiliğinden yazdıkları, kişi başına ayrı bir konuşmada durur. Adını söylemeyenlere yazdıkları Anonim altında toplanır.",
     noConversations: "Henüz kimseye kendiliğinden yazmadı.",
-    panelHint: "Açarsan dijital ikizin belirlediğin aralıklarla kendi kendine düşünür ve yazmak isteyeceği bir şey olduğunda son bir haftada konuştuğu kişilere yazar; yoksa sessiz kalır.",
+    panelHint: `Açarsan dijital ikizin belirlediğin aralıklarla kendi kendine düşünür; son ${LR.reachLookbackDays} günde konuştuğu kişilere içinden gelirse yazar.`,
     you: "Anonim",
     messageCount: (n: number) => `${n} mesaj`,
     openChat: "Konuşmayı aç",

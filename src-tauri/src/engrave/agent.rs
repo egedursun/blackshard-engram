@@ -119,7 +119,7 @@ impl Answer {
                 self.blocks.clear();
                 self.deltas.clear();
             }
-            crate::chat::TurnEvent::ToolResult { .. } | crate::chat::TurnEvent::ToolStart { .. } | crate::chat::TurnEvent::ToolInput { .. } => {}
+            crate::chat::TurnEvent::ToolResult { .. } | crate::chat::TurnEvent::ToolStart { .. } | crate::chat::TurnEvent::ToolInput { .. } | crate::chat::TurnEvent::Retry { .. } => {}
         }
     }
 

@@ -388,6 +388,7 @@
       "max_turns": "Tur sınırı 1 ile 100 arasında olmalı.",
       "query_count": "Sorgu sınırı 1 ile 10 arasında olmalı.",
       "retrieval_size": "Sonuç sayısı 3 ile 50 arasında olmalı.",
+      "association_size": "Serbest çağrışımdaki parça sayısı 1 ile 10 arasında olmalı.",
       "summary_every": "Özet her 1 ile 50 cevap arasında bir yazılabilir.",
       "specter": "Seçilen Specter tanınmadı."
     },
@@ -457,7 +458,8 @@
       "runaway": "Model kontrolden çıkıp durmadan yazmaya başladı; yanıt kesildi. Başka bir model seçmeyi dene.",
       "idle_timeout": "Model 5 dakika boyunca yanıt vermedi.",
       "response_unreadable": "Model yanıtı okunamadı: {detail}",
-      "response_cut": "Model yanıtı yarıda kesildi; yeniden dene."
+      "response_cut": "Model yanıtı yarıda kesildi; yeniden dene.",
+      "retried": "{detail}\n\n({count} kez yeniden denendi.)"
     },
     "run_failed": "{name} çalıştırılamadı: {detail}",
     "install_error": "{name} kurulamadı.\n{detail}",
@@ -1106,6 +1108,10 @@
     "unreadable_source": "“{name}” okunamadı.",
     "upload_lost": "Yükleme yarıda kaldı; dosyayı yeniden ekle.",
     "remove_busy": "Bir DNA dosyası inceleniyor; veriyi inceleme bitince kaldırabilirsin."
+  },
+  "desktop": {
+    "awake_reason": "Specter'ların açıkken onlara ulaşılabilsin diye BlackShard bilgisayarı uyanık tutuyor.",
+    "ending_reason": "BlackShard, bilgisayar kapanmadan önce açık profilleri kilitliyor."
   },
   "tray": {
     "open": "BlackShard'ı aç",

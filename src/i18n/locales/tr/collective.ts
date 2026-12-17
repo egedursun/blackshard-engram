@@ -335,8 +335,8 @@ export const collective = {
   specters: {
     pause: {
       label: "Specter'ları duraklat",
-      off: "Bir süre ulaşılmak istemezsen duraklat. Anında işler; istediğin an geri alırsın.",
-      on: "Duraklatıldı: Specter'ların aramada görünmüyor ve kimse onlarla konuşamıyor. Ayarların ve kartların olduğu gibi duruyor.",
+      off: "Bir süre ulaşılmak istemezsen duraklat. Anında işler; istediğin an geri alırsın. Açık bir Specter'ın varken bilgisayarın boşta uykuya geçmez ki sana ulaşılabilsin; ekran yine kapanır, kapağı kapatınca uyur.",
+      on: "Duraklatıldı: Specter'ların aramada görünmüyor ve kimse onlarla konuşamıyor. Ayarların ve kartların olduğu gibi duruyor; bilgisayarın da yine her zamanki gibi uyur.",
     },
     kinds: {
       legacy: { name: "Legacy", who: "Aile, sonraki kuşaklar, insanlık", rule: "Her şey", about: "Aile, sonraki kuşaklar ve hatırasını yaşatmak isteyenler için. Hayatının ve kişiliğinin tamamını bilir: anılar, ilişkiler, sağlık, inanç ve DNA dahil hiçbir alanı kapalı değildir." },

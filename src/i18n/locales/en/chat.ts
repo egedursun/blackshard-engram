@@ -26,6 +26,7 @@ export const chat: Messages["chat"] = {
     suggestions: ["Can you tell me a memory from your childhood?", "What's been on your mind lately?", "Who are the most important people in your life?", "Shall we look at one of your photos together?"],
     twin: {
       label: "Digital clone",
+      enlarge: "Enlarge photo",
       notConnected: "Not connected",
       memoryPreparing: "Preparing memory",
       speaking: "Speaking",
@@ -54,6 +55,7 @@ export const chat: Messages["chat"] = {
     memoryPreparing: "Preparing memory",
     stopped: "Stopped",
     recalling: "Trying to remember",
+    retrying: (seconds: number, attempt: number, of: number) => `The model didn't respond; trying again in ${seconds} s (${attempt}/${of})`,
     fixConnection: "Fix connection",
     changeModel: "Change model",
     regenerate: "Regenerate",
@@ -352,6 +354,11 @@ export const chat: Messages["chat"] = {
       hint: "How much your digital clone searches its memory before replying, and how much of the conversation it keeps in mind.",
       queries: { label: "Query limit", hint: "The most angles it searches from on the first pass; it decides how many the question needs" },
       results: { label: "Results per query", hint: "How many memories and writings each search brings back" },
+      association: {
+        label: "Free association",
+        hint: "Fragments of memory that come to your digital clone's mind on their own as it reads each message, without searching. It still does deeper research itself.",
+        size: { label: "Fragments that come to mind", hint: "The most memory fragments that can come to mind on their own with each message" },
+      },
       turns: { label: "Step limit", hint: "The most research steps it can take for a single reply" },
       context: {
         label: "Context size",
@@ -1065,7 +1072,7 @@ export const chat: Messages["chat"] = {
           stay_silent: { title: "Staying silent", note: "Writes nothing when it chooses not to answer; when to do so is up to its own character." },
           proactive_update: { title: "Adjust writing first", note: "Changes how often it writes to you on its own and its quiet hours when you ask." },
           reach_out: { title: "Write on its own", note: "Writes to you in the moments it thinks things over on its own, or when something you should know comes up during a task, a trigger or a helper's work; you get a notification too." },
-          reach_out_list: { title: "Messages it sent", note: "Looks at what it wrote to you on its own before, so it doesn't say the same thing twice." },
+          reach_out_list: { title: "Messages it sent", note: "Looks at what it wrote to you on its own before." },
         },
       },
       agents: {

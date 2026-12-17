@@ -420,7 +420,7 @@ impl Answer {
                 self.researched = true;
                 None
             }
-            TurnEvent::ToolStart { .. } | TurnEvent::ToolInput { .. } => None,
+            TurnEvent::ToolStart { .. } | TurnEvent::ToolInput { .. } | TurnEvent::Retry { .. } => None,
         }
     }
 

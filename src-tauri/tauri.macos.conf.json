@@ -21,7 +21,8 @@
       "entitlements": "./Entitlements.plist",
       "files": {
         "Resources/en.lproj/InfoPlist.strings": "./macos/en.lproj/InfoPlist.strings",
-        "Resources/tr.lproj/InfoPlist.strings": "./macos/tr.lproj/InfoPlist.strings"
+        "Resources/tr.lproj/InfoPlist.strings": "./macos/tr.lproj/InfoPlist.strings",
+        "Library/LaunchAgents/com.blackshard.desktop.autostart.plist": "./macos/autostart.plist"
       }
     }
   }

@@ -13,12 +13,28 @@ const APP_QUIT: &str = "app-quit";
 const CLOSE_NOTE: &str = ".close-note-shown";
 
 static TRAY: AtomicBool = AtomicBool::new(false);
+
+pub fn installed() -> bool {
+    TRAY.load(Ordering::SeqCst)
+}
 static QUITTING: AtomicBool = AtomicBool::new(false);
 
 fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let open = MenuItem::with_id(app, "open", crate::t!("core.tray.open"), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", crate::t!("core.tray.quit"), true, None::<&str>)?;
     Menu::with_items(app, &[&open, &quit])
+}
+
+#[cfg(target_os = "linux")]
+fn shown() -> bool {
+    let Ok(session) = zbus::blocking::Connection::session() else { return false };
+    let Ok(bus) = zbus::blocking::fdo::DBusProxy::new(&session) else { return false };
+    zbus::names::BusName::try_from("org.kde.StatusNotifierWatcher").ok().and_then(|name| bus.name_has_owner(name).ok()).unwrap_or(false)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn shown() -> bool {
+    true
 }
 
 pub fn install<R: Runtime>(app: &AppHandle<R>) {
@@ -44,7 +60,7 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) {
         }
         builder.build(app)
     });
-    TRAY.store(built.is_ok(), Ordering::SeqCst);
+    TRAY.store(built.is_ok() && shown(), Ordering::SeqCst);
     #[cfg(target_os = "macos")]
     let _ = install_app_menu(app);
 }
@@ -135,6 +151,10 @@ pub fn request_quit<R: Runtime>(app: &AppHandle<R>) {
 }
 
 fn quit<R: Runtime>(app: &AppHandle<R>) {
+    if crate::desktop::ending::ending() {
+        quit_now(app);
+        return;
+    }
     let waiting = app.try_state::<AppState>().map(|s| crate::collective::syncing_on_leave(&s, s.open_runtimes().iter().map(|r| r.data.profile_id.clone()))).unwrap_or_default();
     if waiting.is_empty() {
         quit_now(app);
@@ -152,6 +172,10 @@ pub fn quit_now<R: Runtime>(app: &AppHandle<R>) {
 
 pub fn on_exit_requested<R: Runtime>(app: &AppHandle<R>, api: &tauri::ExitRequestApi) {
     if QUITTING.load(Ordering::SeqCst) {
+        return;
+    }
+    if crate::desktop::ending::ending() {
+        QUITTING.store(true, Ordering::SeqCst);
         return;
     }
     api.prevent_exit();

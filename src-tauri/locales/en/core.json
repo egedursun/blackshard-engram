@@ -388,6 +388,7 @@
       "max_turns": "The turn limit must be between 1 and 100.",
       "query_count": "The query limit must be between 1 and 10.",
       "retrieval_size": "The number of results must be between 3 and 50.",
+      "association_size": "The number of free association fragments must be between 1 and 10.",
       "summary_every": "Summaries can be written every 1 to 50 replies.",
       "specter": "The chosen Specter isn't recognised."
     },
@@ -457,7 +458,8 @@
       "runaway": "The model got stuck writing without stopping, so the reply was cut off. Try choosing a different model.",
       "idle_timeout": "The model didn't respond for 5 minutes.",
       "response_unreadable": "Couldn't read the model's reply: {detail}",
-      "response_cut": "The model's reply was cut off. Try again."
+      "response_cut": "The model's reply was cut off. Try again.",
+      "retried": "{detail}\n\n(Retried {count} times.)"
     },
     "run_failed": "Couldn't run {name}: {detail}",
     "install_error": "Couldn't install {name}.\n{detail}",
@@ -1106,6 +1108,10 @@
     "unreadable_source": "“{name}” could not be read.",
     "upload_lost": "The upload was interrupted; add the file again.",
     "remove_busy": "A DNA file is being analysed; remove the data once it is done."
+  },
+  "desktop": {
+    "awake_reason": "BlackShard keeps the computer awake while your Specters are open, so people can reach them.",
+    "ending_reason": "BlackShard is locking open profiles before the computer shuts down."
   },
   "tray": {
     "open": "Open BlackShard",

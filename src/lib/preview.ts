@@ -394,7 +394,7 @@ const previewModels: ApiModel[] = [
 ];
 const serveReady = new URLSearchParams(window.location.search).get("serve") === "ok";
 let talkSample: { path: string; durationMs: number; generationMs: number } | null = null;
-let chatSettings: ChatSettings = { provider: serveReady ? "api" : "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: serveReady ? "openrouter/x-ai/grok-4.7" : "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: new URLSearchParams(window.location.search).get("specter") ?? "" };
+let chatSettings: ChatSettings = { provider: serveReady ? "api" : "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: serveReady ? "openrouter/x-ai/grok-4.7" : "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, association: true, associationSize: 5, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: new URLSearchParams(window.location.search).get("specter") ?? "" };
 const chatNow = Date.now();
 let previewWorkLimit = 20;
 const ENGRAVE_TOTAL = 45;

@@ -12555,6 +12555,10 @@ components:
           type: number
         retrievalSize:
           type: number
+        association:
+          type: boolean
+        associationSize:
+          type: number
         autoSpeak:
           type: boolean
         talkingFace:
@@ -12575,6 +12579,8 @@ components:
         - maxTurns
         - queryCount
         - retrievalSize
+        - association
+        - associationSize
         - autoSpeak
         - talkingFace
         - summaryEvery

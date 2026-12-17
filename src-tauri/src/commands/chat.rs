@@ -476,6 +476,7 @@ pub(crate) async fn send_as(app: &AppHandle, state: &AppState, tenant: Arc<UserD
     let data = Arc::clone(&tenant);
     let sid = session_id.clone();
     let title_text = text.clone();
+    let query = text.clone();
     let attached = !attachments.is_empty();
     let (session, user, assistant, input, history, provisional) = blocking(move || {
         let (mut stored, mut input) = chat::prepare_turn(&data, &sid, &text, &attachments, artifact.as_ref())?;
@@ -514,7 +515,7 @@ pub(crate) async fn send_as(app: &AppHandle, state: &AppState, tenant: Arc<UserD
         let source = if title_text.is_empty() { provisional.clone() } else { title_text };
         chat::spawn_title(app.clone(), Arc::clone(&tenant), chat::title_backend(&backend, &settings), session_id.clone(), source, provisional);
     }
-    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard }, session_id, assistant.clone(), input, history);
+    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard, query }, session_id, assistant.clone(), input, history);
     Ok(ChatSendResult { session, user, assistant })
 }
 
@@ -557,6 +558,7 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
     let data = Arc::clone(&tenant);
     let session_id = target.session_id.clone();
     let emitter = app.clone();
+    let query = user.content.get("text").and_then(serde_json::Value::as_str).unwrap_or("").to_string();
     let (assistant, input, history) = blocking(move || {
         let input = chat::input_for(&data, &target.session_id, &user.content)?;
         let transcripts = chat::transcript_dirs(&data);
@@ -598,7 +600,7 @@ pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: 
     })
     .await?;
     state.search.agent_changed();
-    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard }, session_id, assistant.clone(), input, history);
+    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard, query }, session_id, assistant.clone(), input, history);
     Ok(assistant)
 }
 

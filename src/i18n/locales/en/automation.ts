@@ -1,4 +1,5 @@
 import { plural } from "@/i18n/runtime";
+import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 import type { Messages } from "../tr";
 
@@ -110,7 +111,7 @@ export const automation: Messages["automation"] = {
   },
   proactive: {
     title: "Reaching out",
-    hint: (name: string) => `When it's on, ${name} thinks things over on their own from time to time. When there's something they'd want to write about, such as a promise that's due, an important day coming up or a follow-up to something they were told, they write and you get a notification; otherwise they stay quiet. They think of you and of the people they talked with in the last week separately; what they write to each stays in its own conversation.`,
+    hint: (name: string) => `When it's on, ${name} thinks things over on their own from time to time and, just as they would, writes when they feel like it; you get a notification when they do. Each time they think of you and of everyone they talked with in the last ${LR.reachLookbackDays} days separately; what they write to each stays in its own conversation.`,
     enable: "Let them write first",
     enableHint: "Off: they only answer when someone writes to them.",
     enableOn: "On: they think things over at the interval below and never write during quiet hours.",
@@ -137,7 +138,7 @@ export const automation: Messages["automation"] = {
     loadingConversations: "Loading conversations",
     conversationsHint: "What it writes on its own to the people it talks with stays in a separate conversation per person. What it writes to people who didn't give a name is grouped under Anonymous.",
     noConversations: "It hasn't written to anyone on its own yet.",
-    panelHint: "When it's on, your digital clone thinks things over on its own at the interval you set and writes to the people it talked with in the last week when there's something it would say; otherwise it stays quiet.",
+    panelHint: `When it's on, your digital clone thinks things over on its own at the interval you set and writes to the people it talked with in the last ${LR.reachLookbackDays} days when it feels like it.`,
     you: "Anonymous",
     messageCount: (n: number) => (n === 1 ? "1 message" : `${n} messages`),
     openChat: "Open the conversation",

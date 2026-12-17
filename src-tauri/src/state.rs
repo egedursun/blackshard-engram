@@ -366,10 +366,12 @@ impl Inner {
         let runtime = Arc::new(Runtime::new(data, lang, tools));
         write(&self.runtimes).insert(profile_id.to_string(), Arc::clone(&runtime));
         self.search.open_profile(Arc::clone(&runtime.data), lang);
+        crate::desktop::awake::nudge();
         Ok(runtime)
     }
 
     fn close_runtime(&self, profile_id: &str) {
+        crate::desktop::awake::nudge();
         self.release_profile_work(profile_id);
         if let Some(runtime) = write(&self.runtimes).remove(profile_id) {
             runtime.tools.reset();

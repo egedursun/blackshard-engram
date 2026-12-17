@@ -1,4 +1,5 @@
 pub mod api;
+pub mod association;
 mod attachments;
 pub mod claude;
 pub mod codex;
@@ -56,6 +57,8 @@ pub struct ChatSettings {
     pub max_turns: u32,
     pub query_count: u32,
     pub retrieval_size: u32,
+    pub association: bool,
+    pub association_size: u32,
     pub auto_speak: bool,
     pub talking_face: Option<bool>,
     pub summary_every: u32,
@@ -74,6 +77,8 @@ impl Default for ChatSettings {
             max_turns: 24,
             query_count: 5,
             retrieval_size: 10,
+            association: true,
+            association_size: 5,
             auto_speak: false,
             talking_face: None,
             summary_every: 5,
@@ -111,6 +116,9 @@ impl ChatSettings {
         }
         if !(3..=50).contains(&self.retrieval_size) {
             return Err(AppError::Validation(crate::t!("core.chat.settings.retrieval_size")));
+        }
+        if !(1..=10).contains(&self.association_size) {
+            return Err(AppError::Validation(crate::t!("core.chat.settings.association_size")));
         }
         if !(1..=50).contains(&self.summary_every) {
             return Err(AppError::Validation(crate::t!("core.chat.settings.summary_every")));
@@ -416,6 +424,7 @@ struct Live {
     live_text: Option<usize>,
     partial: HashMap<String, (String, bool)>,
     silent: bool,
+    retry: Option<Value>,
 }
 
 fn short_tool_name(name: &str) -> String {
@@ -440,7 +449,12 @@ impl Live {
     }
 
     fn apply(&mut self, event: TurnEvent) -> bool {
+        let waited = self.retry.take().is_some();
         match event {
+            TurnEvent::Retry { attempt, of, seconds } => {
+                self.retry = Some(json!({ "attempt": attempt, "of": of, "seconds": seconds }));
+                true
+            }
             TurnEvent::TextDelta(delta) => {
                 match self.live_text {
                     Some(i) => {
@@ -453,7 +467,7 @@ impl Live {
                         self.live_text = Some(self.blocks.len() - 1);
                     }
                 }
-                false
+                waited
             }
             TurnEvent::TextBlock(full) => {
                 match self.live_text.take() {
@@ -474,7 +488,7 @@ impl Live {
                     raw.push_str(&delta);
                     *dirty = true;
                 }
-                false
+                waited
             }
             TurnEvent::ToolUse { id, name, input } => {
                 self.live_text = None;
@@ -518,6 +532,7 @@ impl Live {
     }
 
     fn close_running(&mut self, reason: &str) {
+        self.retry = None;
         for block in self.blocks.iter_mut() {
             if block.get("type") == Some(&json!("tool")) && block.get("status") == Some(&json!("running")) {
                 block["status"] = json!("error");
@@ -535,11 +550,14 @@ impl Live {
             .filter(|b| b.get("type") != Some(&json!("text")) || b.get("text").and_then(Value::as_str).map(|t| !t.is_empty()).unwrap_or(false))
             .cloned()
             .collect();
+        let mut content = json!({ "blocks": blocks });
         if self.silent {
-            json!({ "blocks": blocks, "silent": true })
-        } else {
-            json!({ "blocks": blocks })
+            content["silent"] = json!(true);
         }
+        if let Some(retry) = &self.retry {
+            content["retry"] = retry.clone();
+        }
+        content
     }
 }
 
@@ -576,6 +594,7 @@ pub struct TurnContext {
     pub settings: ChatSettings,
     pub persona: Persona,
     pub guard: TurnGuard,
+    pub query: String,
 }
 
 fn now_ms() -> i64 {
@@ -698,7 +717,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let prompt_path = chat_dir(&ctx.data).join(format!("system-{}.md", assistant.id));
         let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None, present: true, replies: true , works: false, specters: None });
         let state = tauri::Manager::state::<crate::state::AppState>(&ctx.app);
-        let rendered = crate::specters::render_prompt(&state, &ctx.data, &ctx.persona, &ctx.settings, true, &viewer).await;
+        let (rendered, recalled) = tokio::join!(crate::specters::render_prompt(&state, &ctx.data, &ctx.persona, &ctx.settings, true, &viewer), association::recall(&state.search, &ctx.data, &ctx.settings, &viewer, &ctx.query));
         let summaries = &state.summaries;
         if let Ok(prompt) = &rendered {
             summaries.note_prompt(&session, prompt);
@@ -733,7 +752,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let outcome = match rendered {
             Err(e) => TurnOutcome { error: Some(e.to_string()), ..Default::default() },
             Ok(prompt) => {
-                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder: turn_reminder() };
+                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder: format!("{recalled}{}", turn_reminder()) };
                 let first = run_backend(&ctx.backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
                 if !first.ok && !first.stopped && parent.is_some() && missing_session(&first) {
                     crate::collective::incoming::count_usage(&ctx.data, &session, first.usage.as_ref());

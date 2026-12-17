@@ -66,6 +66,7 @@ pub enum TurnEvent {
     ToolInput { id: String, delta: String },
     ToolUse { id: String, name: String, input: Value },
     ToolResult { id: String, text: String, is_error: bool },
+    Retry { attempt: u32, of: u32, seconds: u64 },
 }
 
 pub fn partial_json(raw: &str) -> Option<Value> {

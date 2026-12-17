@@ -428,6 +428,7 @@ pub struct Hit {
     pub window: Option<(i64, i64)>,
     pub modality: Option<String>,
     pub path: Option<String>,
+    pub score: f64,
 }
 
 pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Query<'_>) -> AppResult<(Vec<Hit>, usize)> {
@@ -490,6 +491,7 @@ pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Quer
                         window: src.get("window_start_ms").and_then(Value::as_i64).zip(src.get("window_end_ms").and_then(Value::as_i64)),
                         modality: text("modality"),
                         path: text("path"),
+                        score: h.get("_score").and_then(Value::as_f64).unwrap_or(0.0),
                     })
                 })
                 .collect()

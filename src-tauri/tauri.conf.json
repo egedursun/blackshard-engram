@@ -18,7 +18,8 @@
         "height": 860,
         "minWidth": 1040,
         "minHeight": 700,
-        "center": true
+        "center": true,
+        "visible": false
       }
     ],
     "security": {
@@ -73,6 +74,7 @@
     "linux": {
       "deb": {
         "section": "utils",
+        "postRemoveScript": "./linux/postrm.sh",
         "depends": [
           "libc6 (>= 2.39)",
           "libwebkit2gtk-4.1-0",
@@ -87,6 +89,7 @@
         ]
       },
       "rpm": {
+        "postRemoveScript": "./linux/postrm.sh",
         "depends": [
           "glibc >= 2.39",
           "webkit2gtk4.1",

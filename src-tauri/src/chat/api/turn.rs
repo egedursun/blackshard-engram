@@ -11,6 +11,16 @@ use crate::chat::engine::{TurnEvent, TurnInput, TurnOutcome};
 
 const MAX_OUTPUT_TOKENS: u32 = 8192;
 const MAX_PENDING_BYTES: usize = 8 * 1024 * 1024;
+pub const RETRY_WAITS: [u64; 3] = [2, 4, 12];
+
+pub fn transient(status: u16) -> bool {
+    matches!(status, 408 | 429 | 500 | 502 | 503 | 504 | 529)
+}
+
+fn log_failure(model: &str, status: Option<u16>, attempt: usize, message: &str) {
+    let status = status.map(|s| s.to_string()).unwrap_or_else(|| "-".into());
+    eprintln!("model call failed: model={model} status={status} attempt={}/{} error={}", attempt + 1, RETRY_WAITS.len() + 1, message.trim());
+}
 
 const EFFORT_ORDER: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
@@ -149,6 +159,7 @@ struct Step {
     text: String,
     calls: HashMap<usize, ToolCall>,
     error: Option<String>,
+    retryable: bool,
     finished: bool,
     cut: bool,
     input_tokens: u64,
@@ -175,6 +186,7 @@ impl Step {
         let Ok(event) = serde_json::from_str::<Value>(data) else { return false };
         if let Some(message) = error_message(&event).filter(|_| event.get("error").is_some()) {
             self.error = Some(message);
+            self.retryable = true;
             return true;
         }
         if let Some(usage) = event.get("usage").filter(|u| !u.is_null()) {
@@ -300,6 +312,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let mut scale = (counted as f64 / (estimate(&messages) + tool_estimate).max(1) as f64).max(1.0);
     let mut steps = 0u32;
     let mut warmups = 0u32;
+    let mut retries = 0usize;
     let mut carried = String::new();
     let ours = spec.options.max_output_tokens.is_none_or(|m| m > MAX_OUTPUT_TOKENS);
     loop {
@@ -328,33 +341,43 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             _ = cancel.cancelled() => { outcome.stopped = true; break; }
             r = request => r,
         };
-        let response = match response {
+        let failed = match response {
+            Ok(r) if r.status().is_success() => Ok(r),
+            Ok(r) => {
+                let status = r.status();
+                let body: Value = r.json().await.unwrap_or(Value::Null);
+                Err((Some(status.as_u16()), error_message(&body).unwrap_or_else(|| status.to_string())))
+            }
+            Err(e) => Err((None, e.to_string())),
+        };
+        let response = match failed {
             Ok(r) => r,
-            Err(e) => {
-                let (text, login) = friendly(0, &e.to_string());
-                outcome.error = Some(text);
+            Err((status, message)) => {
+                if message.contains("failed to get config for provider") && warmups < 15 {
+                    warmups += 1;
+                    steps -= 1;
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    continue;
+                }
+                log_failure(&spec.model, status, retries, &message);
+                if status.is_none_or(transient) && retries < RETRY_WAITS.len() {
+                    if !pause(&cancel, retries, &mut on_event).await {
+                        outcome.stopped = true;
+                        break;
+                    }
+                    retries += 1;
+                    steps -= 1;
+                    continue;
+                }
+                let (text, login) = friendly(status.unwrap_or(0), &message);
+                outcome.error = Some(gave_up(text, retries));
                 outcome.needs_login = login;
                 break;
             }
         };
-        let status = response.status();
-        if !status.is_success() {
-            let body: Value = response.json().await.unwrap_or(Value::Null);
-            let message = error_message(&body).unwrap_or_else(|| status.to_string());
-            if message.contains("failed to get config for provider") && warmups < 15 {
-                warmups += 1;
-                steps -= 1;
-                tokio::time::sleep(Duration::from_secs(1)).await;
-                continue;
-            }
-            let (text, login) = friendly(status.as_u16(), &message);
-            outcome.error = Some(text);
-            outcome.needs_login = login;
-            break;
-        }
         let mut stream = response.bytes_stream();
         let mut buffer: Vec<u8> = Vec::new();
-        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, cut: false, input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
+        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, retryable: false, finished: false, cut: false, input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
         'read: loop {
             let chunk = tokio::select! {
                 _ = cancel.cancelled() => { outcome.stopped = true; break 'read; }
@@ -378,6 +401,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 }
                 Ok(Some(Err(e))) => {
                     step.error = Some(crate::t!("core.chat.api.response_unreadable", detail = e));
+                    step.retryable = true;
                     break;
                 }
                 Ok(Some(Ok(bytes))) => {
@@ -405,6 +429,24 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         if !outcome.stopped && step.error.is_none() && !step.finished {
             step.error = Some(crate::t!("core.chat.api.response_cut"));
+            step.retryable = true;
+        }
+        if let Some(message) = step.error.as_deref().filter(|_| !outcome.stopped) {
+            log_failure(&spec.model, None, retries, message);
+            if step.retryable && step.text.is_empty() && step.calls.is_empty() && retries < RETRY_WAITS.len() {
+                if !pause(&cancel, retries, &mut on_event).await {
+                    outcome.stopped = true;
+                    if !carried.is_empty() {
+                        on_event(TurnEvent::TextBlock(std::mem::take(&mut carried)));
+                    }
+                    break;
+                }
+                retries += 1;
+                steps -= 1;
+                continue;
+            }
+        } else if !outcome.stopped {
+            retries = 0;
         }
         let step_cut = step.cut;
         let cut = step_cut && ours;
@@ -423,7 +465,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 on_event(TurnEvent::TextBlock(text));
             }
             let (t, login) = friendly(0, &message);
-            outcome.error = Some(t);
+            outcome.error = Some(gave_up(t, retries));
             outcome.needs_login = login;
             break;
         }
@@ -498,6 +540,23 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     outcome
 }
 
+async fn pause(cancel: &CancellationToken, retries: usize, on_event: &mut impl FnMut(TurnEvent)) -> bool {
+    let seconds = RETRY_WAITS[retries];
+    on_event(TurnEvent::Retry { attempt: retries as u32 + 1, of: RETRY_WAITS.len() as u32, seconds });
+    tokio::select! {
+        _ = cancel.cancelled() => false,
+        _ = tokio::time::sleep(Duration::from_secs(seconds)) => true,
+    }
+}
+
+fn gave_up(text: String, retries: usize) -> String {
+    if retries == 0 {
+        text
+    } else {
+        crate::t!("core.chat.api.retried", detail = text, count = retries)
+    }
+}
+
 pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, system: &str, input: &str, max_tokens: Option<u32>, timeout: Duration) -> Option<crate::chat::Completed> {
     let mut body = json!({
         "model": model,
@@ -510,8 +569,25 @@ pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option
         body["reasoning_effort"] = json!(effort);
     }
     let client = reqwest::Client::builder().timeout(timeout).build().ok()?;
-    let response = client.post(format!("{}/v1/chat/completions", endpoint.base)).header("x-bf-vk", endpoint.vk.as_str()).json(&body).send().await.ok()?;
-    let value: Value = response.json().await.ok()?;
+    let mut attempt = 0;
+    let value: Value = loop {
+        let (status, message) = match client.post(format!("{}/v1/chat/completions", endpoint.base)).header("x-bf-vk", endpoint.vk.as_str()).json(&body).send().await {
+            Ok(r) if r.status().is_success() => break r.json().await.ok()?,
+            Ok(r) => {
+                let status = r.status();
+                let body: Value = r.json().await.unwrap_or(Value::Null);
+                (Some(status.as_u16()), error_message(&body).unwrap_or_else(|| status.to_string()))
+            }
+            Err(e) if e.is_timeout() => return None,
+            Err(e) => (None, e.to_string()),
+        };
+        log_failure(model, status, attempt, &message);
+        if !status.is_none_or(transient) || attempt >= RETRY_WAITS.len() {
+            return None;
+        }
+        tokio::time::sleep(Duration::from_secs(RETRY_WAITS[attempt])).await;
+        attempt += 1;
+    };
     let n = |k: &str| value.pointer(&format!("/usage/{k}")).and_then(Value::as_i64).unwrap_or(0);
     let tokens = crate::chat::counted(n("prompt_tokens"), n("prompt_tokens_details/cached_tokens"), n("completion_tokens"));
     value.pointer("/choices/0/message/content").and_then(Value::as_str).map(|text| crate::chat::Completed { text: text.to_string(), tokens })
@@ -566,9 +642,121 @@ mod tests {
         assert!(take_lines(&mut buffer).is_empty());
         buffer.extend_from_slice(&bytes[split..]);
         let lines = take_lines(&mut buffer);
-        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, finished: false, cut: false, input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
+        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, retryable: false, finished: false, cut: false, input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
         let mut noop = |_e: TurnEvent| {};
         step.handle(&lines[0], &mut noop);
         assert_eq!(step.text, "ş");
     }
+
+    struct NoMemory;
+
+    impl crate::search::photo_mcp::PhotoBackend for NoMemory {
+        fn active_data(&self) -> Option<std::sync::Arc<crate::user_data::UserData>> {
+            None
+        }
+        fn client(&self) -> Option<crate::search::indexer::Client> {
+            None
+        }
+        fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<std::sync::Arc<crate::vision::Embedder>, String>> + Send + '_>> {
+            Box::pin(async { Err("no image model in tests".to_string()) })
+        }
+        fn bridge(&self) -> Option<std::sync::Arc<crate::search::bridge::Bridge>> {
+            None
+        }
+    }
+
+    async fn gateway(replies: Vec<String>) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let served = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = std::sync::Arc::clone(&served);
+        tokio::spawn(async move {
+            for reply in replies {
+                let Ok((mut socket, _)) = listener.accept().await else { return };
+                let mut seen = Vec::new();
+                let mut chunk = [0u8; 8192];
+                loop {
+                    let n = socket.read(&mut chunk).await.unwrap_or(0);
+                    seen.extend_from_slice(&chunk[..n]);
+                    let text = String::from_utf8_lossy(&seen).to_string();
+                    if let Some(end) = text.find("\r\n\r\n") {
+                        let length = text[..end].lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0))).unwrap_or(0);
+                        if seen.len() >= end + 4 + length {
+                            break;
+                        }
+                    }
+                    if n == 0 {
+                        break;
+                    }
+                }
+                count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let _ = socket.write_all(reply.as_bytes()).await;
+                let _ = socket.shutdown().await;
+            }
+        });
+        (base, served)
+    }
+
+    fn status(code: u16, message: &str) -> String {
+        let body = json!({ "error": { "message": message } }).to_string();
+        format!("HTTP/1.1 {code} Error\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+    }
+
+    fn stream(events: &[Value], done: bool) -> String {
+        let mut body: String = events.iter().map(|e| format!("data: {e}\n\n")).collect();
+        if done {
+            body.push_str("data: [DONE]\n\n");
+        }
+        format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n{body}")
+    }
+
+    async fn run(base: String) -> (TurnOutcome, Vec<TurnEvent>) {
+        let spec = TurnSpec {
+            endpoint: Endpoint { base, vk: zeroize::Zeroizing::new("vk".to_string()) },
+            model: "test/model".into(),
+            model_info: None,
+            effort: "low".into(),
+            system_prompt: "s".into(),
+            history: Vec::new(),
+            input: TurnInput { text: "selam".into(), images: Vec::new(), history: None },
+            reminder: String::new(),
+            tools: std::sync::Arc::new(crate::tools::Toolbox::memory_only(crate::search::photo_mcp::PhotoTools::new(std::sync::Arc::new(NoMemory)))),
+            max_turns: 5,
+            context_tokens: 200_000,
+            options: TurnOptions::default(),
+        };
+        let mut events = Vec::new();
+        let outcome = run_turn(spec, CancellationToken::new(), |e| events.push(e)).await;
+        (outcome, events)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_passing_gateway_failure_is_retried_but_a_real_error_or_a_half_written_answer_is_not() {
+        let answer = [json!({ "choices": [{ "delta": { "content": "Merhaba" } }] }), json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] })];
+        let retries = |events: &[TurnEvent]| events.iter().filter_map(|e| if let TurnEvent::Retry { attempt, of, seconds } = e { Some((*attempt, *of, *seconds)) } else { None }).collect::<Vec<_>>();
+
+        let (base, served) = gateway(vec![status(502, "upstream failed"), stream(&answer, true)]).await;
+        let started = Instant::now();
+        let (outcome, events) = run(base).await;
+        assert!(outcome.ok, "{:?}", outcome.error);
+        assert_eq!(retries(&events), vec![(1, 3, RETRY_WAITS[0])]);
+        assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 2);
+        assert!(started.elapsed() >= Duration::from_secs(RETRY_WAITS[0]));
+        assert!(events.iter().any(|e| matches!(e, TurnEvent::TextBlock(t) if t == "Merhaba")));
+
+        let (base, served) = gateway(vec![status(400, "bad request")]).await;
+        let (outcome, events) = run(base).await;
+        assert!(!outcome.ok && retries(&events).is_empty() && served.load(std::sync::atomic::Ordering::SeqCst) == 1);
+        assert!(outcome.error.unwrap_or_default().contains("bad request"));
+
+        let half = [json!({ "choices": [{ "delta": { "content": "Yarım" } }] }), json!({ "error": { "message": "overloaded" } })];
+        let (base, served) = gateway(vec![stream(&half, false), stream(&answer, true)]).await;
+        let (outcome, events) = run(base).await;
+        assert!(!outcome.ok && retries(&events).is_empty() && served.load(std::sync::atomic::Ordering::SeqCst) == 1, "text already shown is never sent twice");
+
+        assert_eq!(RETRY_WAITS.iter().scan(0, |total, w| { *total += w; Some(*total) }).collect::<Vec<_>>(), vec![2, 6, 18]);
+        assert!(transient(502) && transient(529) && transient(429) && !transient(400) && !transient(401) && !transient(404));
+    }
 }
+

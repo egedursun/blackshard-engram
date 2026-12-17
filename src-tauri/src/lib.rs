@@ -51,6 +51,7 @@ mod lenient;
 #[cfg(test)]
 mod persona_seed;
 mod tray;
+mod desktop;
 mod terms;
 pub mod i18n;
 
@@ -95,6 +96,7 @@ pub fn run() {
             state.triggers.start(app.handle().clone());
             app.manage(state);
             tray::install(app.handle());
+            desktop::install(app.handle(), tray::installed());
             collective::spawn_scheduler(app.handle().clone());
             external::watch(app.handle().clone());
             #[cfg(debug_assertions)]
@@ -492,25 +494,32 @@ pub fn run() {
                 tray::on_exit_requested(app, api);
             }
             if let tauri::RunEvent::Exit = event {
-                if let Some(state) = app.try_state::<AppState>() {
-                    state.voice_engine.shutdown();
-                    state.face_engine.shutdown();
-                    state.talk_engine.shutdown();
-                    state.body_engine.shutdown();
-                    state.dna_engine.shutdown();
-                    state.image_engine.shutdown();
-                    state.music_engine.shutdown();
-                    state.perception_engine.shutdown();
-                    state.lock_all();
-                    state.engrave.stop_all();
-                    state.serve.stop();
-                    state.chat.stop_all();
-                    state.chat.claude_login.cancel();
-                    state.chat.codex_login.cancel();
-                    state.search.shutdown();
-                }
+                release(app);
             }
         });
+}
+
+pub(crate) fn release<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    static RELEASED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if RELEASED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let Some(state) = app.try_state::<AppState>() else { return };
+    state.voice_engine.shutdown();
+    state.face_engine.shutdown();
+    state.talk_engine.shutdown();
+    state.body_engine.shutdown();
+    state.dna_engine.shutdown();
+    state.image_engine.shutdown();
+    state.music_engine.shutdown();
+    state.perception_engine.shutdown();
+    state.lock_all();
+    state.engrave.stop_all();
+    state.serve.stop();
+    state.chat.stop_all();
+    state.chat.claude_login.cancel();
+    state.chat.codex_login.cancel();
+    state.search.shutdown();
 }
 
 #[cfg(target_os = "linux")]

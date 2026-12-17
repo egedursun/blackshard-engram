@@ -1,8 +1,12 @@
+import { useState } from "react";
+import { Maximize2 } from "lucide-react";
+
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { profilePhotoUrl, useProfilePhoto } from "@/lib/profile-photo";
 import { CroppedPhoto } from "@/components/profile-avatar";
 import { ShardAvatar } from "@/components/icons";
+import { LightboxShell } from "@/components/lightbox-shell";
 
 export type TwinTone = "muted" | "busy" | "live" | "ready";
 
@@ -41,13 +45,17 @@ export function TwinCard({
   hasVoice: boolean;
 }) {
   const { photo } = useProfilePhoto(profileId);
+  const [viewing, setViewing] = useState(false);
   const P = t.chat.page;
+  const Frame = photo ? "button" : "div";
   return (
     <div className="flex gap-4 rounded-2xl bg-card/40 p-3 ring-1 ring-inset ring-border/70">
-      <div
+      <Frame
+        {...(photo ? { type: "button" as const, onClick: () => setViewing(true), "aria-label": P.twin.enlarge, title: P.twin.enlarge } : {})}
         className={cn(
-          "relative aspect-square w-[112px] shrink-0 self-start overflow-hidden rounded-xl bg-background/60 ring-1 transition-shadow duration-500",
+          "group relative aspect-square w-[112px] shrink-0 self-start overflow-hidden rounded-xl bg-background/60 ring-1 transition-shadow duration-500",
           speaking ? "neon-speaking ring-brand-pink/80" : "ring-inset ring-white/10",
+          photo && "cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-ring",
         )}
       >
         {photo ? (
@@ -67,7 +75,21 @@ export function TwinCard({
               className={cn("absolute inset-0 size-full object-cover", talking ? (slot === index ? "z-10 opacity-100" : "z-0 opacity-100") : "opacity-0 transition-opacity duration-300")}
             />
           ))}
-      </div>
+        {photo && (
+          <span className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-black/0 text-white opacity-0 transition duration-200 group-hover:bg-black/30 group-hover:opacity-100 group-focus-visible:bg-black/30 group-focus-visible:opacity-100">
+            <Maximize2 className="size-5 drop-shadow" />
+          </span>
+        )}
+      </Frame>
+      {viewing && photo && (
+        <LightboxShell label={name} onClose={() => setViewing(false)} leading={<span className="text-[12.5px] text-muted-foreground">{name}</span>}>
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 pb-8 scrollbar-thin">
+            <div className="max-h-[min(80vh,calc(100vh-10rem))] max-w-[min(88vw,1100px)] shrink-0 overflow-hidden rounded-xl ring-1 ring-inset ring-border/70 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)]">
+              <img src={profilePhotoUrl(photo)} alt={name} draggable={false} className="block max-h-[min(80vh,calc(100vh-10rem))] w-auto max-w-[min(88vw,1100px)] object-contain" />
+            </div>
+          </div>
+        </LightboxShell>
+      )}
       <div className="flex min-w-0 flex-1 flex-col py-1">
         <p className="text-[11.5px] font-medium text-muted-foreground">{P.twin.label}</p>
         <p className="mt-0.5 line-clamp-2 text-[16px] leading-tight font-semibold text-foreground [overflow-wrap:anywhere]">{name}</p>

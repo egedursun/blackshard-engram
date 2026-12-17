@@ -24,6 +24,7 @@ export const chat = {
     suggestions: ["Çocukluğundan aklında kalan bir anıyı anlatır mısın?", "Bugünlerde neler düşünüyorsun?", "Hayatındaki en önemli insanlar kimler?", "Fotoğraflarından birine birlikte bakalım mı?"],
     twin: {
       label: "Dijital ikiz",
+      enlarge: "Fotoğrafı büyüt",
       notConnected: "Bağlı değil",
       memoryPreparing: "Hafıza hazırlanıyor",
       speaking: "Konuşuyor",
@@ -52,6 +53,7 @@ export const chat = {
     memoryPreparing: "Hafıza hazırlanıyor",
     stopped: "Durduruldu",
     recalling: "Hatırlamaya çalışıyor",
+    retrying: (seconds: number, attempt: number, of: number) => `Model şu an yanıt vermedi; ${seconds} sn sonra yeniden deneniyor (${attempt}/${of})`,
     fixConnection: "Bağlantıyı düzelt",
     changeModel: "Modeli değiştir",
     regenerate: "Yeniden üret",
@@ -350,6 +352,11 @@ export const chat = {
       hint: "Dijital ikizin bir mesaja cevap vermeden önce hafızasında ne kadar araştıracağı ve ne kadarını aklında tutacağı.",
       queries: { label: "Sorgu sınırı", hint: "İlk aramada soruyu en fazla kaç farklı açıdan arayacağı; kaçının gerektiğine kendisi karar verir" },
       results: { label: "Sorgu başına sonuç", hint: "Her aramanın getireceği anı ve yazı sayısı" },
+      association: {
+        label: "Serbest çağrışım",
+        hint: "Dijital ikizin her mesajı okurken, aramaya gerek kalmadan aklına kendiliğinden gelen anı kırıntıları. Daha derin araştırmayı yine kendisi yapar.",
+        size: { label: "Aklına gelen parça", hint: "Her mesajda kendiliğinden aklına gelebilecek en fazla anı parçası" },
+      },
       turns: { label: "Tur sınırı", hint: "Bir cevapta en fazla kaç araştırma adımı atabileceği" },
       context: {
         label: "Bağlam boyutu",
@@ -1063,7 +1070,7 @@ export const chat = {
           stay_silent: { title: "Sessiz kalma", note: "Cevap vermemeyi seçtiğinde hiçbir şey yazmaz; ne zaman susacağına kendi kişiliğiyle karar verir." },
           proactive_update: { title: "Önce yazmayı ayarlama", note: "Sen isteyince kendiliğinden yazma sıklığını ve sessiz saatlerini değiştirir." },
           reach_out: { title: "Kendiliğinden yazma", note: "Kendiliğinden düşündüğü anlarda ya da bir görev, tetikleyici veya yardımcının işi sırasında hemen bilmen gereken bir şey çıkınca sana yazar; bildirim de gelir." },
-          reach_out_list: { title: "Gönderdiği mesajlar", note: "Daha önce kendiliğinden yazdıklarına bakar; aynı şeyi iki kez söylemez." },
+          reach_out_list: { title: "Gönderdiği mesajlar", note: "Daha önce kendiliğinden yazdıklarına bakar." },
         },
       },
       agents: {

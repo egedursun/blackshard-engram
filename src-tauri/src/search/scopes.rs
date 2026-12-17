@@ -303,7 +303,7 @@ impl Service {
         self.scope(profile_id)?.mcp_url()
     }
 
-    async fn specter_client(&self, profile_id: &str, specters: &[String]) -> AppResult<Option<indexer::Client>> {
+    pub(crate) async fn specter_client(&self, profile_id: &str, specters: &[String]) -> AppResult<Option<indexer::Client>> {
         let (Some(credentials), Some(base)) = (self.specter_credentials(profile_id, specters).await?, self.base_url()) else { return Ok(None) };
         indexer::Client::new(base, Some(credentials)).map(Some)
     }

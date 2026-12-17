@@ -358,6 +358,36 @@ fn people(conn: &rusqlite::Connection, since: i64, now: i64) -> AppResult<Vec<St
     Ok(out)
 }
 
+fn last_talk(conn: &rusqlite::Connection, person: Option<&str>, now: i64) -> AppResult<Option<(i64, bool)>> {
+    let mut stmt = conn.prepare(
+        "SELECT s.speaker, m.role, m.created_at FROM chat_sessions s JOIN chat_messages m ON m.session_id = s.id
+         WHERE m.seq = (SELECT MAX(x.seq) FROM chat_messages x WHERE x.session_id = s.id AND x.created_at <= ?1
+                          AND NOT (x.role = 'user' AND (CASE WHEN json_valid(x.content) THEN json_extract(x.content, '$.origin') END) IS NOT NULL))
+           AND NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id)",
+    )?;
+    let rows: Vec<(Option<String>, String, i64)> = stmt.query_map([now], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+    let wanted = person.map(super::speaker_key);
+    Ok(rows
+        .into_iter()
+        .filter(|(speaker, _, _)| speaker.as_deref().map(super::speaker_key) == wanted)
+        .max_by_key(|(_, _, at)| *at)
+        .map(|(_, role, at)| (at, role == "user")))
+}
+
+fn last_line(talk: Option<(i64, bool)>) -> String {
+    match talk {
+        None => crate::t!("ai.proactive.last_never"),
+        Some((at, theirs)) => {
+            let when = Local.timestamp_millis_opt(at).single().map(|d| d.format("%A %Y-%m-%d %H:%M").to_string()).unwrap_or_default();
+            if theirs {
+                crate::t!("ai.proactive.last_theirs", when = when)
+            } else {
+                crate::t!("ai.proactive.last_yours", when = when)
+            }
+        }
+    }
+}
+
 fn earlier(conn: &rusqlite::Connection, session: &str) -> String {
     let rows: Vec<(String, i64)> = conn
         .prepare(
@@ -398,7 +428,7 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
     let _ = app.emit(CHANGED_EVENT, ());
     let now = crate::commands::now_ms();
     let mut reasons = Vec::new();
-    let since = load(data).ok().and_then(|s| s.last_at).unwrap_or(now);
+    let since = now - crate::rules::LOCAL.reach_lookback_ms();
     let outcome = check(app, data, since, now, &mut reasons).await;
     let Ok(mut stored) = load(data) else { return };
     stored.last_reasons = reasons;
@@ -483,6 +513,7 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
         return Ok(None);
     }
     let recent = earlier(&*data.conn()?, &session);
+    let last = last_line(last_talk(&*data.conn()?, person, now)?);
     let settings = crate::chat::load_settings(data)?;
     let persona = crate::commands::common::persona_of(&state, &data.profile_id)?;
     let caller = Caller::Agent(session.clone(), LANE.into());
@@ -497,8 +528,8 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, 
     let tool_on = |name: &str| crate::tools::registry::conversation_tool_on(data, name);
     let send = if tool_on(crate::agent::conversation::REACH) { crate::t!("ai.proactive.send_tool") } else { crate::t!("ai.proactive.send_text") };
     let quiet = if tool_on(crate::agent::conversation::SILENT) { crate::t!("ai.proactive.quiet_tool") } else { crate::t!("ai.proactive.quiet_text") };
-    let person = person.map(|name| crate::t!("ai.proactive.person", name = name)).unwrap_or_default();
-    let input = TurnInput { text: crate::t!("ai.proactive.prompt", now = when, person = person, send = send, quiet = quiet, earlier = recent), images: Vec::new(), history: None };
+    let person = person.map(|name| crate::t!("ai.proactive.person", name = name)).unwrap_or_else(|| crate::t!("ai.proactive.person_anonymous"));
+    let input = TurnInput { text: crate::t!("ai.proactive.prompt", now = when, person = person, last = last, send = send, quiet = quiet, earlier = recent), images: Vec::new(), history: None };
     let started = crate::commands::now_ms();
     let mut words: Vec<String> = Vec::new();
     let mut sent: Option<String> = None;
@@ -650,8 +681,12 @@ mod tests {
         said("Can", "assistant", json!({ "blocks": [], "origin": { "kind": "proactive" } }), now - 3_600_000);
         said("Eda", "user", json!({ "text": "eski" }), now - 10 * 86_400_000);
         said("deniz", "user", json!({ "text": "yine ben" }), now - 7_200_000);
-        assert_eq!(people(&conn, now - 86_400_000, now).unwrap(), vec!["Deniz".to_string()], "triggers, the clone's own messages and talks before the last check don't count, and a person is checked once");
-        assert!(people(&conn, now - 1_000, now).unwrap().is_empty(), "nobody who was already thought about comes back for the same reason");
+        let week = now - crate::rules::LOCAL.reach_lookback_ms();
+        assert_eq!(people(&conn, week, now).unwrap(), vec!["Deniz".to_string()], "triggers and the clone's own messages don't count, someone quiet for longer than the look-back isn't picked, and a person is checked once");
+        assert_eq!(people(&conn, week, now).unwrap(), vec!["Deniz".to_string()], "someone already thought about is thought about again at the next check");
+        assert_eq!(last_talk(&conn, Some("DENIZ"), now).unwrap(), Some((now - 3_600_000, true)), "the last talk is the newest one with that person, and they wrote it");
+        assert_eq!(last_talk(&conn, Some("Can"), now).unwrap(), Some((now - 3_600_000, false)), "a message the clone sent on its own makes it the last to write");
+        assert_eq!(last_talk(&conn, Some("Ali"), now).unwrap(), None, "a trigger's message is not the person talking");
         let caller = "ab".repeat(16);
         said(&caller, "user", json!({ "text": "merhaba" }), now - 600);
         let incoming = conn.query_row("SELECT id FROM chat_sessions WHERE speaker = ?1", [&caller], |r| r.get::<_, String>(0)).unwrap();
@@ -697,8 +732,10 @@ mod tests {
             for (send, quiet) in [("send_tool", "quiet_tool"), ("send_text", "quiet_text")] {
                 let person = tf_in(lang, "ai.proactive.person", &[("name", &"Deniz")]);
                 let (send, quiet) = (t_in(lang, &format!("ai.proactive.{send}")), t_in(lang, &format!("ai.proactive.{quiet}")));
-                let text = tf_in(lang, "ai.proactive.prompt", &[("now", &"now"), ("person", &person), ("send", &send), ("quiet", &quiet), ("earlier", &"-")]);
-                assert!(!text.contains('{') && text.contains("Deniz") && text.contains(&send) && text.contains(&quiet), "{lang:?}: {text}");
+                for last in [tf_in(lang, "ai.proactive.last_theirs", &[("when", &"w")]), tf_in(lang, "ai.proactive.last_yours", &[("when", &"w")]), t_in(lang, "ai.proactive.last_never"), t_in(lang, "ai.proactive.person_anonymous")] {
+                    let text = tf_in(lang, "ai.proactive.prompt", &[("now", &"now"), ("person", &person), ("last", &last), ("send", &send), ("quiet", &quiet), ("earlier", &"-")]);
+                    assert!(!text.contains('{') && !last.contains('{') && text.contains("Deniz") && text.contains(&last) && text.contains(&send) && text.contains(&quiet), "{lang:?}: {text}");
+                }
             }
         }
     }

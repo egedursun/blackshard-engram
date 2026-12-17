@@ -83,6 +83,7 @@ async fn change(app: &AppHandle, state: &AppState, tenant: Arc<UserData>, reinde
     })
     .await?;
     state.search.specters_changed(&tenant.profile_id);
+    crate::desktop::awake::nudge();
     let _ = collective::presence::push(state, &tenant, true, false).await;
     if reindex {
         collective::request(app, &tenant.profile_id);

@@ -1,4 +1,4 @@
-use collective_protocol::rules::{HOUR_MS, MINUTE_MS, SECOND_MS};
+use collective_protocol::rules::{DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS};
 use collective_protocol::rules::RULES;
 use serde::Serialize;
 
@@ -18,9 +18,10 @@ pub struct LocalRules {
     pub summary_idle_minutes: i64,
     pub compaction_percent: i64,
     pub max_message_files: i64,
+    pub reach_lookback_days: i64,
 }
 
-pub const LOCAL: LocalRules = LocalRules { engram_tokens_per_hour: 1_000_000, total_tokens_per_hour: 3_000_000, concurrent_turns: 4, work_disk_gb: 20, cached_input_divisor: 10, sync_every_minutes: 60, recording_minutes: 15, voice_sample_seconds: 30, experience_audio_hours: 24, summary_idle_minutes: 15, compaction_percent: 80, max_message_files: 10 };
+pub const LOCAL: LocalRules = LocalRules { engram_tokens_per_hour: 1_000_000, total_tokens_per_hour: 3_000_000, concurrent_turns: 4, work_disk_gb: 20, cached_input_divisor: 10, sync_every_minutes: 60, recording_minutes: 15, voice_sample_seconds: 30, experience_audio_hours: 24, summary_idle_minutes: 15, compaction_percent: 80, max_message_files: 10, reach_lookback_days: 7 };
 
 impl LocalRules {
     pub const fn sync_every_ms(&self) -> i64 {
@@ -41,6 +42,10 @@ impl LocalRules {
 
     pub const fn summary_idle_ms(&self) -> i64 {
         self.summary_idle_minutes * MINUTE_MS
+    }
+
+    pub const fn reach_lookback_ms(&self) -> i64 {
+        self.reach_lookback_days * DAY_MS
     }
 }
 
@@ -187,6 +192,7 @@ mod tests {
         unit(&[LOCAL.recording_minutes, LOCAL.summary_idle_minutes], &[" minutes"], &[" dakika"]);
         unit(&[LOCAL.voice_sample_seconds], &[" seconds"], &[" saniye"]);
         unit(&[LOCAL.max_message_files], &[" files"], &[" dosya"]);
+        unit(&[LOCAL.reach_lookback_days], &[" days"], &[" gün"]);
         unit(&[r.max_inspect], &[" people"], &[" kişi"]);
         unit(&[r.results_per_page], &[" results", " a page"], &[" sonuç"]);
         unit(&[r.max_criteria], &[" criteria"], &[" kriter"]);
@@ -239,7 +245,8 @@ mod tests {
         text[start..end].trim().to_string()
     }
 
-    const NOT_RULES: [(&str, &str, &str); 17] = [
+    const NOT_RULES: [(&str, &str, &str); 18] = [
+        ("chat.ts", "lastWeek", "date group of the conversation list"),
         ("core.json", "too_many_attachments", "attachments of a chat message"),
         ("dna.ts", "bandRange", "population bands of a polygenic score"),
         ("dna.ts", "statAlarming", "population band of a polygenic score"),
@@ -321,6 +328,8 @@ mod tests {
         vec![
             format!("(up to {} minutes, rejected if it is silent)", l.recording_minutes),
             format!("quiet for {} minutes, the memory", l.summary_idle_minutes),
+            format!("everyone it talked with in the last {} days", l.reach_lookback_days),
+            format!("son {} günde konuştuğu ya da", l.reach_lookback_days),
             format!("passes {}% of the context size", l.compaction_percent),
             format!("rate the other once from {} to {}:", r.rating_min, r.rating_max),
             format!("together: {} a minute per engram", r.search_per_minute),
@@ -400,7 +409,7 @@ mod tests {
         ]
     }
 
-    const DOCS_NOT_RULES: [&str; 5] = ["**Active for:**", "**Geçerlilik süresi:**", "Only the pieces Collective is missing are uploaded", "A message carries at most", "Bir mesaj en fazla"];
+    const DOCS_NOT_RULES: [&str; 8] = ["**Active for:**", "**Geçerlilik süresi:**", "Only the pieces Collective is missing are uploaded", "A message carries at most", "Bir mesaj en fazla", "missed times of the last seven days", "son yedi günde kaçan zamanlar", "PreventUserIdleSystemSleep"];
 
     fn grouped(n: i64, mark: char) -> String {
         let text = n.to_string();

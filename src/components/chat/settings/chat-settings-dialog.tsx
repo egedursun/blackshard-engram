@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ApiConnectionsSection, SubscriptionCard } from "@/components/chat/connections/connections-panel";
 import { ErrorNote } from "@/components/chat/shared";
+import { Toggle } from "@/components/chat/toggle";
 import { ToolsPanel } from "@/components/chat/tools/tools-panel";
 import { Field, Stepper } from "./fields";
 import { GenerationTab } from "./generation-tab";
@@ -22,7 +23,7 @@ import { SpecterTab } from "./specter-tab";
 
 const CONTEXT_MIN = 200_000;
 const CONTEXT_MAX = 1_000_000;
-const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: "" };
+const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, association: true, associationSize: 5, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: "" };
 
 export type SettingsTab = "connection" | "model" | "specter" | "tools" | "generation" | "research" | "media" | "server";
 
@@ -225,6 +226,26 @@ export function ChatSettingsDialog({
                   <div className="grid gap-3">
                     <Stepper label={L.research.queries.label} hint={L.research.queries.hint} value={draft.queryCount} min={1} max={10} onChange={(queryCount) => patch({ queryCount })} unit="1 – 10" />
                     <Stepper label={L.research.results.label} hint={L.research.results.hint} value={draft.retrievalSize} min={3} max={50} onChange={(retrievalSize) => patch({ retrievalSize })} unit="3 – 50" />
+                    <Stepper
+                      label={L.research.association.size.label}
+                      hint={L.research.association.size.hint}
+                      value={draft.associationSize}
+                      min={1}
+                      max={10}
+                      onChange={(associationSize) => patch({ associationSize })}
+                      unit="1 – 10"
+                      top={
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="min-w-0 space-y-1">
+                            <h3 className="text-[13px] font-medium text-foreground/90">{L.research.association.label}</h3>
+                            <p className="text-[11.5px] leading-4 text-muted-foreground">{L.research.association.hint}</p>
+                          </div>
+                          <div className="shrink-0 pt-0.5">
+                            <Toggle hideLabel checked={draft.association} onChange={(association) => patch({ association })} label={L.research.association.label} />
+                          </div>
+                        </div>
+                      }
+                    />
                     <Stepper label={L.research.turns.label} hint={L.research.turns.hint} value={draft.maxTurns} min={1} max={100} onChange={(maxTurns) => patch({ maxTurns })} unit="1 – 100" />
                     <Stepper
                       label={L.research.context.label}
