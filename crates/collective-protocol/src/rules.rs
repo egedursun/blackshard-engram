@@ -149,7 +149,7 @@ pub fn fingerprint() -> &'static str {
     FINGERPRINT.get_or_init(|| RULES.fingerprint())
 }
 
-const CHEAPEST_NET_MICRO_USD_PER_CREDIT: i64 = 71_000;
+const CHEAPEST_NET_MICRO_USD_PER_CREDIT: i64 = 70_952;
 
 const _: () = {
     assert!(RULES.owner_share_percent > 0 && RULES.owner_share_percent < 100);
