@@ -158,7 +158,7 @@ impl Client {
     }
 
     fn unsigned(&self, method: Method, path: &str) -> reqwest::RequestBuilder {
-        self.http.request(method, format!("{}{path}", self.base)).header(collective_protocol::headers::PROTOCOL, PROTOCOL.to_string()).header(collective_protocol::headers::APP_VERSION, crate::VERSION)
+        self.http.request(method, format!("{}{path}", self.base)).header(collective_protocol::headers::PROTOCOL, PROTOCOL.to_string()).header(collective_protocol::headers::APP_VERSION, crate::VERSION).header(collective_protocol::headers::RULES, collective_protocol::rules::fingerprint())
     }
 
     pub async fn json<B: Serialize, R: DeserializeOwned>(&self, method: Method, path: &str, headers: &[(&str, &str)], body: Option<&B>) -> Result<R> {

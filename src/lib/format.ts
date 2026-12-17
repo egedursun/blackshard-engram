@@ -1,4 +1,5 @@
 import { locale, t } from "@/i18n";
+import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
 
 const cache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();
 
@@ -60,11 +61,11 @@ export function formatInteger(n: number): string {
 }
 
 export function formatCredits(micro: number): string {
-  return numberFormat("credits", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(micro / 1_000_000);
+  return numberFormat("credits", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(micro / MICRO_PER_CREDIT);
 }
 
 export function formatLedgerCredits(micro: number): string {
-  const credits = Math.abs(micro) / 1_000_000;
+  const credits = Math.abs(micro) / MICRO_PER_CREDIT;
   if (credits > 0 && credits < 0.01) return numberFormat("credits-small", { maximumSignificantDigits: 2 }).format(credits);
   return formatCredits(Math.abs(micro));
 }

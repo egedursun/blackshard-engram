@@ -121,7 +121,7 @@ export interface CollectiveRenewed {
   balance: CollectiveBalance;
 }
 
-export const MICRO_PER_CREDIT = 1_000_000;
+export { MICRO_PER_CREDIT } from "@/lib/rules.generated";
 
 export type SearchPrestige = "new" | { score: number; raters: number };
 

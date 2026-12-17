@@ -11,6 +11,7 @@ import { ShardAvatar } from "@/components/icons";
 import { SpecterArt } from "@/pages/collective/specter-art";
 import { useProfiles } from "@/pages/collective/use-specters";
 import { CopyId, TalkInPerson, PrestigeBadge, describeSpecter, shortId, specterTitle, useLive } from "./shared";
+import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
 
 export interface Seen {
   id: string;
@@ -51,7 +52,7 @@ function outline(card: string): string[] {
 
 function price(credits: number): string {
   const I = t.chat.collective.inspect;
-  return credits <= 0 ? I.free : t.collective.credits(formatCredits(Math.round(credits * 1_000_000)));
+  return credits <= 0 ? I.free : t.collective.credits(formatCredits(Math.round(credits * MICRO_PER_CREDIT)));
 }
 
 function Stat({ label, value, hint, muted = false }: { label: string; value: string; hint?: string; muted?: boolean }) {

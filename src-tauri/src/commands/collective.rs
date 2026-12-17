@@ -332,3 +332,47 @@ pub async fn collective_inspect(state: State<'_, AppState>, ids: Vec<String>) ->
     }
     crate::collective::discovery::inspect(&state, &tenant, ids).await
 }
+
+#[tauri::command]
+pub async fn collective_payouts(state: State<'_, AppState>, offset: Option<u64>) -> AppResult<collective::payouts::PayoutsView> {
+    let data = state.active_data()?;
+    collective::payouts::list(&state, &data.vault, offset.unwrap_or(0)).await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PayoutAccountView {
+    pub status: &'static str,
+    pub onboarding_url: Option<String>,
+}
+
+#[tauri::command]
+pub async fn collective_payout_account(state: State<'_, AppState>) -> AppResult<PayoutAccountView> {
+    let data = state.active_data()?;
+    let (status, onboarding_url) = collective::payouts::open_account(&state, &data.vault).await?;
+    Ok(PayoutAccountView { status, onboarding_url })
+}
+
+#[tauri::command]
+pub async fn collective_simulate_payout_account(state: State<'_, AppState>, approve: bool) -> AppResult<PayoutAccountView> {
+    let data = state.active_data()?;
+    let status = collective::payouts::simulate_account(&state, &data.vault, approve).await?;
+    Ok(PayoutAccountView { status, onboarding_url: None })
+}
+
+#[tauri::command]
+pub async fn collective_payout_quote(state: State<'_, AppState>, credits_micro: i64) -> AppResult<collective::payouts::QuoteView> {
+    let data = state.active_data()?;
+    collective::payouts::quote(&state, &data.vault, credits_micro).await
+}
+
+#[tauri::command]
+pub async fn collective_withdraw(state: State<'_, AppState>, credits_micro: i64, net_cents: i64) -> AppResult<collective::payouts::PayoutView> {
+    let data = state.active_data()?;
+    collective::payouts::withdraw(&state, &data.vault, credits_micro, net_cents).await
+}
+
+#[tauri::command]
+pub async fn collective_simulate_payout(id: String, paid: bool) -> AppResult<()> {
+    collective::payouts::simulate(&id, paid).await
+}

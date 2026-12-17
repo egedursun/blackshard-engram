@@ -12,11 +12,11 @@ use crate::error::AppResult;
 use crate::state::AppState;
 use crate::user_data::UserData;
 
-pub const IDLE: Duration = Duration::from_secs(15 * 60);
+pub const IDLE: Duration = Duration::from_millis(crate::rules::LOCAL.summary_idle_ms() as u64);
 const SWEEP_EVERY: Duration = Duration::from_secs(120);
 const FIRST_SWEEP: Duration = Duration::from_secs(20);
 const SWEEP_BATCH: usize = 12;
-const TRIGGER_PERCENT: usize = 80;
+const TRIGGER_PERCENT: usize = crate::rules::LOCAL.compaction_percent as usize;
 const COMPACT_PERCENT: usize = 35;
 
 #[derive(Default)]

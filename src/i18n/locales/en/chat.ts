@@ -1,6 +1,8 @@
 import { plural } from "@/i18n/runtime";
 
 import type { Messages } from "../tr";
+import { LOCAL_RULES as LR, RULES as R } from "@/lib/rules.generated";
+import { RATING_RANGE } from "./rule-words";
 
 export const chat: Messages["chat"] = {
   linkFailed: "Couldn't open the link",
@@ -359,7 +361,7 @@ export const chat: Messages["chat"] = {
       tokenRange: (min: string, max: string) => `${min} – ${max} tokens`,
       summary: {
         label: "Conversation summary",
-        hint: "After how many replies your digital clone summarizes the newest part of the conversation and adds it to its memory. It is also added once the conversation has been quiet for 15 minutes.",
+        hint: `After how many replies your digital clone summarizes the newest part of the conversation and adds it to its memory. It is also added once the conversation has been quiet for ${LR.summaryIdleMinutes} minutes.`,
         unit: "every 1 – 50 replies",
       },
     },
@@ -409,14 +411,14 @@ export const chat: Messages["chat"] = {
         engramTokens: "Tokens per person (hourly)",
         engramTokensHint: "The most tokens one person can use in an hour. The job one message starts, with its helpers and the work it hands on, also spends at most this many tokens.",
         totalTokens: "Tokens in total (hourly)",
-        totalTokensHint: "The most tokens all incoming conversations can use in an hour. Input the model reads back from its cache counts a tenth toward both limits.",
+        totalTokensHint: `The most tokens all incoming conversations can use in an hour. Input the model reads back from its cache counts as 1/${LR.cachedInputDivisor} toward both limits.`,
         perEngram: "Queue per person",
         perEngramHint: "How many messages one person can have waiting at once.",
         total: "Queue in total",
         totalHint: "How many messages can wait in the queue at once.",
         ttl: "Time a message waits (hours)",
         ttlHint: "A message not handled in this time is dropped and refunded to the caller.",
-        fixed: "At most 4 conversations are handled at once. A message, attachments included, can be at most 250 MB; that is Collective's setting.",
+        fixed: `At most ${LR.concurrentTurns} conversations are handled at once. A message, attachments included, can be at most ${R.maxMessageMb} MB; that is Collective's setting.`,
         workingLabel: "Processing",
         queuedLabel: "Queued",
         tokensLabel: "Tokens this hour",
@@ -652,17 +654,17 @@ export const chat: Messages["chat"] = {
       agent: "Your agent's rating",
       clone: "Your clone's rating of the caller",
       ownerProvider: "Your rating of the caller",
-      hintCaller: "Rate this reply from 1 to 5. The other side never sees single ratings, only the average; you can change it for 6 months after the reply.",
-      hintProvider: "Rate the caller from 1 to 5 for this reply. They never see single ratings, only their average; you can change it for 6 months.",
+      hintCaller: `Rate this reply from ${RATING_RANGE}. The other side never sees single ratings, only the average; you can change it for ${R.ratingWindowMonths} months after the reply.`,
+      hintProvider: `Rate the caller from ${RATING_RANGE} for this reply. They never see single ratings, only their average; you can change it for ${R.ratingWindowMonths} months.`,
       star: (n: number) => `${n} of 5`,
       pending: "Will be sent when Collective is reachable",
       refused: "Couldn't be sent",
-      closed: "Older than 6 months; can't be changed anymore",
+      closed: `Older than ${R.ratingWindowMonths} months; can't be changed anymore`,
       stripTitle: "Rate this reply",
-      stripAsk: "Give the reply 1 to 5",
+      stripAsk: `Give the reply ${RATING_RANGE}`,
       stripAgent: (n: number) => `Your agent gave ${n}; change it if you like`,
       stripMine: (n: number) => `You gave ${n}; change it if you like`,
-      stripNote: "the other side never sees single ratings, and you can change it for 6 months",
+      stripNote: `the other side never sees single ratings, and you can change it for ${R.ratingWindowMonths} months`,
     },
     tabs: { own: "Mine", out: "Outgoing", in: "Incoming" },
     tabsLabel: "Chat type",
@@ -739,9 +741,9 @@ export const chat: Messages["chat"] = {
     partial: "No full match; showing people who meet some of the criteria.",
     met: (met: number, of: number) => `${met}/${of} criteria`,
     prestige: (score: string, raters: string) => `${score} · ${raters} people`,
-    prestigeHint: (raters: string) => `Average of ratings from ${raters} people over the last 6 months`,
+    prestigeHint: (raters: string) => `Average of ratings from ${raters} people over the last ${R.ratingWindowMonths} months`,
     isNew: "New",
-    standingHint: (score: string, raters: string) => `Standing ${score}: the average of the ratings ${raters} providers gave this person over the last 6 months`,
+    standingHint: (score: string, raters: string) => `Standing ${score}: the average of the ratings ${raters} providers gave this person over the last ${R.ratingWindowMonths} months`,
     standingNew: "New customer",
     standingNewHint: "No provider has rated this person yet",
     fields: "Matched fields",
@@ -1158,7 +1160,7 @@ export const chat: Messages["chat"] = {
         notReady: "These tools open on a profile whose Cloud Sync is started and whose balance is above zero.",
         tools: {
           engram_search: { title: "Search people on Collective", note: "Searches with the criteria the agent writes; results carry the name, prestige, matched fields and quotes from Specter cards, never anyone's records." },
-          engram_inspect: { title: "Inspect Specters", note: "Brings up to 10 people's Specters you may reach with their descriptions, card sections, price per reply, model and whether they are online." },
+          engram_inspect: { title: "Inspect Specters", note: `Brings up to ${R.maxInspect} people's Specters you may reach with their descriptions, card sections, price per reply, model and whether they are online.` },
           engram_card: { title: "Read a Specter's card", note: "Reads an inspected Specter's card section by section; long sections come page by page." },
           engram_contact: { title: "Write to Specters", note: "Sends a message to the chosen Specters; the reply comes into this chat later. Before writing to a paid Specter it asks you, unless you turned the permission rule on." },
           engram_save: { title: "Save a person", note: "Adds someone from Collective to your people; it gives no extra access." },

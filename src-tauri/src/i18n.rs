@@ -123,15 +123,15 @@ const SOURCES: &[(Lang, &[(&str, &str)])] = &[
     (Lang::En, &[("core", include_str!("../locales/en/core.json")), ("ai", include_str!("../locales/en/ai.json"))]),
 ];
 
-fn flatten(prefix: &str, value: &Value, out: &mut HashMap<String, String>) {
+fn flatten(lang: Lang, prefix: &str, value: &Value, out: &mut HashMap<String, String>) {
     match value {
         Value::Object(map) => {
             for (k, v) in map {
-                flatten(&format!("{prefix}.{k}"), v, out);
+                flatten(lang, &format!("{prefix}.{k}"), v, out);
             }
         }
         Value::String(s) => {
-            out.insert(prefix.to_string(), s.clone());
+            out.insert(prefix.to_string(), crate::rules::fill(lang, s));
         }
         other => {
             out.insert(prefix.to_string(), other.to_string());
@@ -149,7 +149,7 @@ fn catalogs() -> &'static Vec<HashMap<String, String>> {
                 if let Some((_, files)) = SOURCES.iter().find(|(l, _)| l == lang) {
                     for (ns, raw) in files.iter() {
                         let value: Value = serde_json::from_str(raw).unwrap_or(Value::Null);
-                        flatten(ns, &value, &mut out);
+                        flatten(*lang, ns, &value, &mut out);
                     }
                 }
                 out

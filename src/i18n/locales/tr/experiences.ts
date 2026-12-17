@@ -1,3 +1,5 @@
+import { LOCAL_RULES as LR } from "@/lib/rules.generated";
+
 export const experiences = {
   me: "Ben",
   speakerN: (n: number) => `Konuşmacı ${n}`,
@@ -81,7 +83,7 @@ export const experiences = {
     title: "Gündelik hayatın, olduğu gibi",
     body: "Anı, bir günü sonradan anlatmandır; yaşantı ise o anın kendisi. Omi gibi bir cihazla ya da telefonunla kaydettiğin konuşmaları ekle; dijital ikizin kimle nasıl konuştuğunu, sana ne dendiğini ve senin ne dediğini öğrensin.",
     audioTitle: "Ses kaydı",
-    audioBody: "wav, mp3, m4a, flac, ogg · 24 saate kadar",
+    audioBody: `wav, mp3, m4a, flac, ogg · ${LR.experienceAudioHours} saate kadar`,
     transcriptTitle: "Döküm",
     transcriptBody: "Omi dışa aktarımı, altyazı, docx, pdf, txt…",
     speakersTitle: "Konuşmacılar",

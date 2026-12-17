@@ -15,7 +15,7 @@ use crate::pyengine::{run_uv, Spec, Texts};
 pub const INSTALL_EVENT: &str = "voice://install-progress";
 pub const SYNTHESIS_PROGRESS_EVENT: &str = "voice://synthesis-progress";
 pub const MIN_REFERENCE_MS: i64 = 3_000;
-pub const MAX_REFERENCE_MS: i64 = 30_000;
+pub const MAX_REFERENCE_MS: i64 = crate::rules::LOCAL.voice_sample_ms();
 pub const MAX_REFERENCE_TEXT_CHARS: usize = 2_000;
 pub const MAX_TEXT_CHARS: usize = 5_000;
 pub const MAX_CLIP_MS: i64 = 25_000;

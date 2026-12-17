@@ -8,7 +8,7 @@ use crate::agent::{artifacts, drawings, songs};
 use crate::error::AppResult;
 use crate::user_data::UserData;
 
-pub const MAX_FILES: usize = 10;
+pub const MAX_FILES: usize = crate::rules::LOCAL.max_message_files as usize;
 const ROOM: u64 = MAX_MESSAGE_BYTES - 1024 * 1024;
 const FILE_OVERHEAD: u64 = 512;
 const ARTIFACT_WRITES: [&str; 3] = ["artifact_create", "artifact_str_replace", "artifact_insert"];

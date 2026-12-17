@@ -19,7 +19,7 @@ pub struct Limits {
 
 impl Default for Limits {
     fn default() -> Self {
-        Self { work_disk_gb: 20 }
+        Self { work_disk_gb: crate::rules::LOCAL.work_disk_gb as u32 }
     }
 }
 

@@ -14,7 +14,7 @@ use crate::state::AppState;
 use crate::user_data::UserData;
 
 const MAX_AUDIO_BYTES: u64 = 4 * 1024 * 1024 * 1024;
-const MAX_AUDIO_MS: i64 = 24 * 60 * 60 * 1000;
+const MAX_AUDIO_MS: i64 = crate::rules::LOCAL.experience_audio_ms();
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

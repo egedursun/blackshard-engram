@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { RULES as R } from "@/lib/rules.generated";
+import { SYNC_EVERY, PRICE_STEP } from "./rule-words";
 
 export const collective = {
   title: "Collective",
@@ -32,7 +34,7 @@ export const collective = {
     },
   },
   hints: {
-    sync: "Cloud Sync profilin açıkken saatte bir, kilitlerken ve uygulamadan çıkarken çalışır. Yalnızca değişen parçalar yüklenir.",
+    sync: `Cloud Sync profilin açıkken ${SYNC_EVERY}, kilitlerken ve uygulamadan çıkarken çalışır. Yalnızca değişen parçalar yüklenir.`,
     credits: "Krediler bir hesaba değil, kredi anahtarına yüklenir. Aynı anahtarı birden fazla profile girebilirsin; bakiyeyi paylaşırlar.",
   },
   sync: {
@@ -45,8 +47,8 @@ export const collective = {
       body: "Bilgisayarın bozulsa, kaybolsa ya da yansa da profilini Collective'den yeni bir profil olarak geri indirebilirsin. Asıl kopya her zaman bu bilgisayardadır; Collective yalnızca son hâli tutar.",
       points: {
         private: "Uçtan uca şifreli: kopyanı Collective dahil kimse okuyamaz; yalnızca senin şifrenle açılır.",
-        changes: "Yalnızca değişenler gider: saatte bir, kilitlerken ve çıkarken, arka planda.",
-        credits: "Kredilerle çalışır: depolama, aylık sunucu payı ve 90 günlük depolama güvencesi.",
+        changes: `Yalnızca değişenler gider: ${SYNC_EVERY}, kilitlerken ve çıkarken, arka planda.`,
+        credits: `Kredilerle çalışır: depolama, aylık sunucu payı ve ${R.balanceGraceDays} günlük depolama güvencesi.`,
       },
     },
     state: {
@@ -101,8 +103,8 @@ export const collective = {
       key: { title: "Kredi anahtarı ve bakiye", done: "Anahtar hazır; kullanılabilir bakiye" },
       sync: { title: "Cloud Sync", body: "Şifreni gir; ilk yükleme arka planda başlar ve kesilirse kaldığı yerden devam eder." },
     },
-    reservation: (needed: ReactNode, size: ReactNode): ReactNode[] => ["Engramın yaklaşık ", size, ". Bunun için ", needed, " rezerve edilir; bakiye bittikten sonraki 90 günün depolama bedelidir."],
-    short: (missing: ReactNode): ReactNode[] => ["Başlamak için ", missing, " daha gerekiyor: engramının 90 günlük depolama güvencesi bakiyeden ayrılır."],
+    reservation: (needed: ReactNode, size: ReactNode): ReactNode[] => ["Engramın yaklaşık ", size, ". Bunun için ", needed, ` rezerve edilir; bakiye bittikten sonraki ${R.balanceGraceDays} günün depolama bedelidir.`],
+    short: (missing: ReactNode): ReactNode[] => ["Başlamak için ", missing, ` daha gerekiyor: engramının ${R.balanceGraceDays} günlük depolama güvencesi bakiyeden ayrılır.`],
     password: "Hesap şifren",
     start: "Başlat",
     started: "Cloud Sync başladı. İlk yükleme arka planda sürüyor.",
@@ -144,7 +146,7 @@ export const collective = {
     resendIn: (seconds: number) => `Kodu yeniden gönder (${seconds} sn)`,
     sent: (email: ReactNode): ReactNode[] => ["Kodu ", email, " adresine gönderdik."],
     resent: (email: ReactNode, time: string): ReactNode[] => ["Yeni kodu ", email, ` adresine gönderdik (${time}). Önceki kod artık geçersiz.`],
-    sentHint: "Kod 15 dakika geçerli. Gelmediyse istenmeyen e-posta klasörüne de bak.",
+    sentHint: `Kod ${R.codeMinutes} dakika geçerli. Gelmediyse istenmeyen e-posta klasörüne de bak.`,
     changeEmail: "Adresi değiştir",
   },
   credit: {
@@ -155,7 +157,7 @@ export const collective = {
     hide: "Gizle",
     balance: "Bakiye",
     reserved: "Rezervde",
-    reservedSub: "90 günlük depolama güvencesi",
+    reservedSub: `${R.balanceGraceDays} günlük depolama güvencesi`,
     balanceSub: "Rezerv dahil toplam",
     available: "Kullanılabilir",
     topUp: "Kredi yükle",
@@ -176,10 +178,10 @@ export const collective = {
   states: {
     retry: "Yeniden dene",
     unreachable: { title: "Collective'e ulaşılamıyor", body: (detail: string) => `${detail} Bağlantı gelince bu sayfa kendiliğinden yenilenir.` },
-    balanceOut: { title: "Bakiyen bittiği için sync durdu", body: "Kopyan silinmez; depolaması rezervasyondan ödenir. Kredi yükleyince sync kaldığı yerden devam eder. 90 gün içinde kredi yüklenmezse bu anahtarın ödediği kopyalar silinir." },
+    balanceOut: { title: "Bakiyen bittiği için sync durdu", body: `Kopyan silinmez; depolaması rezervasyondan ödenir. Kredi yükleyince sync kaldığı yerden devam eder. ${R.balanceGraceDays} gün içinde kredi yüklenmezse bu anahtarın ödediği kopyalar silinir.` },
     reservationShort: { title: "Bakiyen yetmediği için sync durdu", body: "Kopyanın yeni boyutu için depolama rezervasyonu ayrılamadı, bu yüzden hiçbir şey yüklenmedi. Kredi yükleyince sync kaldığı yerden devam eder." },
     remoteDeleted: { title: "Collective'deki kopyan başka bir yerden silindi", body: "Bilgisayarındaki profil olduğu gibi duruyor. İstersen Cloud Sync'i yeniden başlatıp her şeyi baştan yükleyebilirsin." },
-    expired: { title: "Bakiyen bittiği için Collective'deki kopyan silindi", body: "Bakiye 90 gün boyunca yüklenmediği için kopya silindi. Profilin bilgisayarında duruyor; kredi yükleyip Cloud Sync'i yeniden başlatabilirsin." },
+    expired: { title: "Bakiyen bittiği için Collective'deki kopyan silindi", body: `Bakiye ${R.balanceGraceDays} gün boyunca yüklenmediği için kopya silindi. Profilin bilgisayarında duruyor; kredi yükleyip Cloud Sync'i yeniden başlatabilirsin.` },
     ancestorDeleted: { title: "Atan kopyasını sildi, seninki de onunla gitti", body: "Bir atan Collective'deki kopyasını sildiğinde ondan türeyen kopyalar da silinir. O ata Cloud Sync'i yeniden başlatmadıkça bu profil Collective'e dönemez. Bilgisayarındaki profil olduğu gibi duruyor." },
     removed: { title: "Collective'den kaldırıldın", body: "Nedeni kredi anahtarının kurtarma e-postasına gönderildi. Bu profil ve ondan türeyen kopyalar Collective'e dönemez; bilgisayarındaki profil etkilenmez. İtiraz etmek için o e-postayı yanıtlayabilirsin." },
     keyRotated: { title: "Bu profilin kredi anahtarı yenilendi", body: "Anahtar başka bir yerden yenilendiği için eski anahtar artık kabul edilmiyor. Yeni anahtarı gir; sync kaldığı yerden devam eder, kopyan silinmez.", find: "Yeni anahtarı bulamıyorum" },
@@ -201,7 +203,7 @@ export const collective = {
     open: "Kurtarma e-postasıyla bul",
     email: "Kurtarma e-postası",
     emailHint: "Kurtarma e-postası bu adres olan kredi anahtarları listelenir. Bir anahtara kredi yüklemiş olmak kurtarma yetkisi vermez; yalnızca anahtarın kurtarma e-postası sayılır.",
-    codeHint: "Kod 15 dakika geçerli. Bu adres hiçbir kredi anahtarının kurtarma e-postası değilse kod gelmez.",
+    codeHint: `Kod ${R.codeMinutes} dakika geçerli. Bu adres hiçbir kredi anahtarının kurtarma e-postası değilse kod gelmez.`,
     keysTitle: "Kurtarma e-postası bu adres olan anahtarlar",
     none: "Bu adres hiçbir kredi anahtarının kurtarma e-postası değil.",
     inThisProfile: "Bu profilde",
@@ -251,15 +253,15 @@ export const collective = {
     providerCount: (n: string) => `${n} sağlayıcı`,
     ratersLabel: "Puan veren",
     period: "Dönem",
-    periodValue: "Son 6 ay",
+    periodValue: `Son ${R.ratingWindowMonths} ay`,
     change: "Geçen aya göre",
     steady: "Değişmedi",
     details: "Ayrıntı",
     none: "Henüz puan yok",
-    noneBody: "Son 6 ayda kimse puan vermedi; arayanlar \"Yeni\" görür.",
+    noneBody: `Son ${R.ratingWindowMonths} ayda kimse puan vermedi; arayanlar "Yeni" görür.`,
     spread: "Kişi başına puanlar",
-    spreadHint: "Her kişinin son 6 aydaki ortalaması, ağırlıksız",
-    history: "Son 12 ay",
+    spreadHint: `Her kişinin son ${R.ratingWindowMonths} aydaki ortalaması, ağırlıksız`,
+    history: `Son ${R.ratingHistoryMonths} ay`,
     historyHint: "Her ayın sonundaki değer",
     historyEmpty: "Bu dönemde henüz değer yok.",
     loading: "Puanlar yükleniyor…",
@@ -380,7 +382,7 @@ export const collective = {
       free: "Ücretsiz",
       freeNote: "Ücretsiz bir Specter'ın cevaplarının model maliyetini sen ödersin.",
       paidNote: "Arayan her cevap için bu kadar kredi öder. Kartı etkilemez.",
-      bad: "Fiyat 0 ya da 0,01 kredinin katı olmalı.",
+      bad: `Fiyat 0 ya da ${PRICE_STEP} kredinin katı olmalı.`,
     },
     access: {
       label: "Erişim",

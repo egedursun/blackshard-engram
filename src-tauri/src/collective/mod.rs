@@ -6,6 +6,7 @@ pub mod keys;
 pub mod letters;
 pub mod online;
 pub mod open;
+pub mod payouts;
 pub mod presence;
 pub mod ratings;
 pub mod recovery;
@@ -30,7 +31,7 @@ use crate::state::AppState;
 
 pub const LOCAL_DIR: &str = "sync";
 pub const SYNC_EVENT: &str = "collective://sync";
-pub const SYNC_EVERY_MS: i64 = 60 * 60_000;
+pub const SYNC_EVERY_MS: i64 = crate::rules::LOCAL.sync_every_ms();
 pub const MANIFEST_FORMAT: u16 = 1;
 
 pub fn random<const N: usize>() -> [u8; N] {
@@ -119,11 +120,28 @@ pub struct BalanceView {
     pub copies: u64,
     pub bytes: u64,
     pub index_bytes: u64,
+    pub purchased_micro: i64,
+    pub withdrawable_micro: i64,
+    pub blocked_micro: i64,
+    pub next_release_at: Option<i64>,
+    pub next_release_micro: i64,
 }
 
 impl From<collective_protocol::api::Balance> for BalanceView {
     fn from(b: collective_protocol::api::Balance) -> Self {
-        Self { balance_micro: b.balance_micro, reserved_micro: b.reserved_micro, available_micro: b.available_micro, copies: b.copies, bytes: b.bytes, index_bytes: b.index_bytes }
+        Self {
+            balance_micro: b.balance_micro,
+            reserved_micro: b.reserved_micro,
+            available_micro: b.available_micro,
+            copies: b.copies,
+            bytes: b.bytes,
+            index_bytes: b.index_bytes,
+            purchased_micro: b.purchased_micro,
+            withdrawable_micro: b.withdrawable_micro,
+            blocked_micro: b.blocked_micro,
+            next_release_at: b.next_release_at,
+            next_release_micro: b.next_release_micro,
+        }
     }
 }
 

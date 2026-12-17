@@ -19,6 +19,7 @@ import {
   type TalkMessage,
 } from "@/lib/api";
 import { formatInteger } from "@/lib/format";
+import { RULES } from "@/lib/rules.generated";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tip";
 import {
@@ -28,7 +29,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const SCORES = [1, 2, 3, 4, 5] as const;
+const SCORES = Array.from({ length: RULES.ratingMax - RULES.ratingMin + 1 }, (_, i) => RULES.ratingMin + i);
 
 export function formatScore(score: number): string {
   return score.toLocaleString(locale(), {
@@ -381,7 +382,7 @@ function Chart({
   onActive?: (i: number | null) => void;
 }) {
   const gradient = useId().replace(/:/g, "");
-  const months = useMemo(() => lastMonths(12), []);
+  const months = useMemo(() => lastMonths(RULES.ratingHistoryMonths), []);
   const width = compact ? 300 : 560;
   const pad = compact
     ? { left: 16, right: 30, top: 10, bottom: 20 }
@@ -412,7 +413,7 @@ function Chart({
     const yearChange = i === 0 || m.slice(0, 4) !== months[i - 1].slice(0, 4);
     return yearChange ? `${monthLabel(m)} ${yearOf(m)}` : monthLabel(m);
   };
-  const shownLabels = compact ? [0, 3, 6, 9, 11] : months.map((_, i) => i);
+  const shownLabels = months.map((_, i) => i).filter((i) => !compact || i % 3 === 0 || i === months.length - 1);
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
@@ -578,7 +579,7 @@ function Spread({
   return (
     <ul className={compact ? "space-y-1" : "space-y-2"}>
       {[5, 4, 3, 2, 1].map((score) => {
-        const count = spread[score - 1];
+        const count = spread[score - RULES.ratingMin];
         const share = total > 0 ? Math.round((count / total) * 100) : 0;
         return (
           <li
@@ -757,7 +758,7 @@ function Panel({
 function HistoryPanel({ detail }: { detail: StandingDetail }) {
   const S = t.collective.standing;
   const [active, setActive] = useState<number | null>(null);
-  const months = useMemo(() => lastMonths(12), []);
+  const months = useMemo(() => lastMonths(RULES.ratingHistoryMonths), []);
   const point =
     active !== null
       ? detail.history.find((p) => p.month === months[active])

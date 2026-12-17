@@ -2,22 +2,24 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type CollectiveBalance, type CollectiveCredits, type CollectivePrices, type CollectiveStatus, type CollectiveSyncProgress } from "@/lib/api";
 import { errorText } from "@/lib/use-action";
+import { RULES } from "@/lib/rules.generated";
 
 const GB = 1024 ** 3;
+const PPM = 1_000_000;
 
 export function reservationMicro(prices: CollectivePrices, bytes: number): number {
   return Math.ceil((bytes / GB) * prices.reservationMicroPerGb);
 }
 
 export function indexDisk(prices: CollectivePrices, indexBytes: number): number {
-  return indexBytes * ((prices.indexDiskPpm || 1_000_000) / 1_000_000);
+  return indexBytes * ((prices.indexDiskPpm || PPM) / PPM);
 }
 
 export function dailyMicro(prices: CollectivePrices, paying: { copies: number; bytes: number; indexBytes?: number }, joining: number | null): number {
   const copies = paying.copies + (joining !== null ? 1 : 0);
   const bytes = paying.bytes + (joining ?? 0);
   const index = indexDisk(prices, paying.indexBytes ?? 0);
-  return ((bytes / GB) * prices.storageMonthMicroPerGb + (index / GB) * prices.indexMonthMicroPerGb + copies * prices.serverShareMonthMicro) / 30;
+  return ((bytes / GB) * prices.storageMonthMicroPerGb + (index / GB) * prices.indexMonthMicroPerGb + copies * prices.serverShareMonthMicro) / RULES.daysPerBillingMonth;
 }
 
 export function daysLeft(prices: CollectivePrices, balance: CollectiveBalance): number | null {

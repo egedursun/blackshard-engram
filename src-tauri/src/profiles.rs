@@ -59,9 +59,9 @@ pub struct Credentials {
     pub locked_until: Option<i64>,
 }
 
-const LOCK_FREE_ATTEMPTS: i64 = 5;
-const LOCK_BASE_MS: i64 = 30_000;
-const LOCK_MAX_MS: i64 = 15 * 60_000;
+const LOCK_FREE_ATTEMPTS: i64 = collective_protocol::rules::RULES.lock_free_attempts;
+const LOCK_BASE_MS: i64 = collective_protocol::rules::RULES.lock_base_ms();
+const LOCK_MAX_MS: i64 = collective_protocol::rules::RULES.lock_max_ms();
 
 const MIGRATIONS: &[(i64, &str)] = &[(
     1,

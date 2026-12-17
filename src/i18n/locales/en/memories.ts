@@ -1,5 +1,6 @@
 import type { Messages } from "../tr";
 import { plural } from "@/i18n/runtime";
+import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const memories: Messages["memories"] = {
   sorts: {
@@ -39,7 +40,7 @@ export const memories: Messages["memories"] = {
   },
   entry: {
     audioTitle: "Spoken account",
-    audioDescription: "Tell your memory out loud, up to 15 minutes. Audio is processed only on this computer.",
+    audioDescription: `Tell your memory out loud, up to ${LR.recordingMinutes} minutes. Audio is processed only on this computer.`,
     textPlaceholder: "Write your memory here",
     photosHint: "To add attachments, first record or write something for this memory.",
     deleteTitle: "Delete this memory entirely?",

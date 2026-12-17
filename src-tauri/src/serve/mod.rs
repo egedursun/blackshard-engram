@@ -36,7 +36,7 @@ pub use store::{Config, CreatedKey, KeyLimits, KeyView};
 
 pub const STATUS_EVENT: &str = "serve://status";
 const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
-const MAX_CONCURRENT: usize = 4;
+const MAX_CONCURRENT: usize = crate::rules::LOCAL.concurrent_turns as usize;
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]

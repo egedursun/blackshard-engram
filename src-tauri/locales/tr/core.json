@@ -259,7 +259,7 @@
     "updated_unreadable": "Yazıt güncellendi ama okunamadı."
   },
   "audio": {
-    "too_long": "Kayıt süresi en fazla 15 dakika olabilir.",
+    "too_long": "Kayıt süresi en fazla {rules.recording_minutes} dakika olabilir.",
     "misaligned": "Ses verisi bozuk (hizalama hatası).",
     "empty": "Ses kaydı boş.",
     "recording_unrecognized": "Kayıt dosyası tanınmıyor.",
@@ -294,7 +294,7 @@
     "field_empty": "{label} boş olamaz.",
     "field_too_long": "{label} en fazla {max} karakter olabilir.",
     "sample_too_short": "Ses örneği en az 3 saniye olmalı.",
-    "sample_too_long": "Ses örneği en fazla 30 saniye olabilir. Daha kısa bir kayıt seç."
+    "sample_too_long": "Ses örneği en fazla {rules.voice_sample_seconds} saniye olabilir. Daha kısa bir kayıt seç."
   },
   "memory": {
     "needs_transcript": "Düzenlemeden önce bu anı metne dönüştürülmelidir.",
@@ -478,7 +478,7 @@
     "filter_all": "Ses ve metin",
     "filter_audio": "Ses kayıtları",
     "audio_too_large": "Ses dosyası en fazla 4 GB olabilir.",
-    "audio_too_long": "Bir yaşantı en fazla 24 saatlik ses olabilir.",
+    "audio_too_long": "Bir yaşantı en fazla {rules.experience_audio_hours} saatlik ses olabilir.",
     "text_too_large": "Metin dosyası en fazla 100 MB olabilir.",
     "file_not_found": "Dosya bulunamadı.",
     "line_too_long": "Satır çok uzun.",
@@ -1160,7 +1160,7 @@
     "recovery_key_unavailable": "Bu anahtar sunucuda okunabilir halde saklanmıyor; onun yerine Yenile'yi kullan.",
     "changed_during_download": "Kopya indirilirken Collective'de güncellendi. İndirmeyi yeniden başlat; yeni sürüm baştan iner.",
     "search": {
-      "rate_limited": "Collective'de arama sınırına ulaşıldı (dakikada 100 arama ve inceleme). {seconds} saniye sonra yeniden dene.",
+      "rate_limited": "Collective'de arama sınırına ulaşıldı (dakikada {rules.search_per_minute} arama ve inceleme). {seconds} saniye sonra yeniden dene.",
       "balance_out": "Bakiye bittiği için Collective'de arama yapılamıyor. Kredi yükleyince yeniden açılır.",
       "needs_sync": "Collective'de arama için bu profilin Cloud Sync'i başlatılmış olmalı.",
       "criteria_count": "En az 1, en fazla {max} kriter yaz.",
@@ -1184,11 +1184,11 @@
       "contact_incomplete": "Kime, hangi Specter'lara, ne yazacağını ve inceleme sonucunda gördüğün fiyatı belirt.",
       "contact_ask": "{name} adlı kişinin Specter'larına yazmak: cevap başına {price} kredi",
       "contact_denied": "Sahibin bu ücretli mesaja izin vermedi; gönderilmedi.",
-      "contact_too_large": "Bu dosyalar mesaja sığmadı: {names}. Mesaj ekleriyle en fazla 250 MB olabilir; büyük şeyleri bağlantı olarak gönder.",
+      "contact_too_large": "Bu dosyalar mesaja sığmadı: {names}. Mesaj ekleriyle en fazla {rules.max_message_mb} MB olabilir; büyük şeyleri bağlantı olarak gönder.",
       "contact_missing_files": "files içindeki kimliklerin bazıları bu sohbette bulunamadı; engram_contact'ı yalnızca bu sohbetteki dosya, çizim, şarkı ve artifact kimlikleriyle çağır.",
       "card_unknown": "Bu kişide bu Specter yok ya da artık sana açık değil; engram_inspect ile yeniden bak.",
       "contact_free": "Bu Specter ücretsiz olduğu için iş devredemezsin: devretmenin bedeli, arayanın bu iş için ödediği tutardan karşılanır. İşi kendi çalışma alanında yap ve gerekiyorsa arayana bunu söyle.",
-      "contact_budget": "Bu gönderim ({cost} kredi: fiyat, trafik ve cevap için ayrılan 1 kredi) bu iş için kalan bütçeyi ({left} kredi) aşıyor; gönderilmedi, ücret alınmadı. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle.",
+      "contact_budget": "Bu gönderim ({cost} kredi: fiyat, trafik ve cevap için ayrılan tutar) bu iş için kalan bütçeyi ({left} kredi) aşıyor; gönderilmedi, ücret alınmadı. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle.",
       "remote_chat": "{name} · {via}",
       "contact_file_name": "Her dosyanın name alanı olmalı: uzantısıyla dosya adı, örneğin rapor.pdf.",
       "contact_file_data": "{name} için data, dosyanın baytları base64 olarak verilmeli."
@@ -1197,7 +1197,7 @@
       "unreachable": "Bu kişiye şu an ulaşılamıyor; seçtiğin Specter'lar sana açık değil ya da kişi duraklatmış.",
       "price_changed": "Fiyat değişti; yeni fiyatı görüp yeniden gönder.",
       "queue_full": "Bu kişinin kuyruğu dolu; biraz sonra yeniden dene.",
-      "too_large": "Mesaj, ekleriyle birlikte en fazla 250 MB olabilir.",
+      "too_large": "Mesaj, ekleriyle birlikte en fazla {rules.max_message_mb} MB olabilir.",
       "already_started": "Mesaj işlenmeye başladı; artık iptal edilemez.",
       "rate_limited": "Çok sık istek gönderildi; biraz bekleyip yeniden dene.",
       "self": "Kendine yazamazsın.",
@@ -1210,11 +1210,19 @@
       "extra_balance": "Arayanın bakiyesi bu mesajın trafiğine yetmediği için iletilmedi."
     },
     "rating": {
-      "score": "Puan 1 ile 5 arasında bir tam sayıdır.",
+      "score": "Puan {rules.rating_min} ile {rules.rating_max} arasında bir tam sayıdır.",
       "not_found": "Bu mesaj artık bu profilde yok.",
       "not_yet": "Yalnızca gelmiş bir cevap puanlanabilir.",
-      "closed": "Bu puan artık sayılmıyor: puan, cevaptan sonra 6 ay boyunca değiştirilebilir.",
+      "closed": "Bu puan artık sayılmıyor: puan, cevaptan sonra {rules.rating_window_months} ay boyunca değiştirilebilir.",
       "same_key": "Aynı kredi anahtarını kullanan profiller birbirini puanlayamaz."
+    },
+    "payouts": {
+      "unavailable": "Çekim henüz kullanılamıyor: bağlı bir ödeme sağlayıcısı yok.",
+      "insufficient": "Bu, çekilebilir kazancından fazla. Yalnızca {rules.earning_block_days} günü dolmuş kazanç çekilebilir; satın alınmış kredi hiçbir zaman çekilemez.",
+      "account_missing": "Önce ödeme hesabını kur.",
+      "below_fee": "Bu tutar ödeme sağlayıcısının ücretini karşılamıyor, sana hiçbir şey ulaşmaz. Daha fazla çek.",
+      "quote_changed": "Tutar, gördüğünden beri değişti. Yeniden bak ve onayla.",
+      "not_permitted": "Bu çekim artık değiştirilemez."
     }
   },
   "tagging": {
@@ -1223,7 +1231,7 @@
   },
   "specters": {
     "unknown": "Bu Specter bulunamadı.",
-    "bad_price": "Fiyat 0 ya da daha büyük olmalı ve 0,01 kredilik adımlarla girilmeli.",
+    "bad_price": "Fiyat 0 ya da daha büyük olmalı ve {rules.price_step} kredilik adımlarla girilmeli.",
     "too_many": "En fazla {max} Custom Specter oluşturabilirsin.",
     "bad_name": "Custom Specter'a 1 ile {max} karakter arasında bir ad ver.",
     "name_taken": "Bu adda bir Custom Specter zaten var.",

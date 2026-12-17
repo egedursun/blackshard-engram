@@ -1,5 +1,6 @@
 import type { Messages } from "../tr";
 import { plural } from "@/i18n/runtime";
+import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const experiences: Messages["experiences"] = {
   me: "Me",
@@ -85,7 +86,7 @@ export const experiences: Messages["experiences"] = {
     title: "Your everyday life, as it happens",
     body: "A memory is you telling a day afterwards; an experience is the moment itself. Add conversations you recorded with a device like Omi or your phone, and your digital clone will learn who you talk to and how, what people say to you, and what you say.",
     audioTitle: "Recording",
-    audioBody: "wav, mp3, m4a, flac, ogg · up to 24 hours",
+    audioBody: `wav, mp3, m4a, flac, ogg · up to ${LR.experienceAudioHours} hours`,
     transcriptTitle: "Transcript",
     transcriptBody: "Omi exports, subtitles, docx, pdf, txt…",
     speakersTitle: "Speakers",

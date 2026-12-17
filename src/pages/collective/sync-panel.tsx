@@ -14,9 +14,10 @@ import { Section } from "@/components/ui/section";
 import { RemoveCopyDialog } from "./remove-copy-dialog";
 import { SetupWizard } from "./setup-wizard";
 import type { CollectiveState } from "./use-collective";
+import { LOCAL_RULES, MINUTE_MS } from "@/lib/rules.generated";
 
 
-const HOUR = 60 * 60_000;
+const SYNC_EVERY_MS = LOCAL_RULES.syncEveryMinutes * MINUTE_MS;
 
 const formatTime = (ms: number) => new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit" }).format(ms);
 
@@ -78,7 +79,7 @@ function Running({ state }: { state: CollectiveState }) {
   const halted = !busy && status.note !== null;
   const phase = progress?.phase ?? "scan";
   const pct = progress && progress.total > 0 ? (progress.done / progress.total) * 100 : 0;
-  const next = status.lastSyncAt ? Math.max(status.lastSyncAt + HOUR, Date.now()) : null;
+  const next = status.lastSyncAt ? Math.max(status.lastSyncAt + SYNC_EVERY_MS, Date.now()) : null;
   const title = busy ? S.syncing : halted ? S.halted : status.lastSyncAt ? S.current : S.waiting;
   const body = busy ? S.syncingBody : halted ? S.haltedBody : status.lastSyncAt ? S.currentBody : S.waitingBody;
 

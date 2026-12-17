@@ -259,7 +259,7 @@
     "updated_unreadable": "The writing was updated but couldn't be read back."
   },
   "audio": {
-    "too_long": "Recordings can be up to 15 minutes long.",
+    "too_long": "Recordings can be up to {rules.recording_minutes} minutes long.",
     "misaligned": "The audio data is corrupted (misaligned samples).",
     "empty": "The recording is empty.",
     "recording_unrecognized": "The recording file isn't recognized.",
@@ -294,7 +294,7 @@
     "field_empty": "{label} can't be empty.",
     "field_too_long": "{label} can't be longer than {max} characters.",
     "sample_too_short": "The voice sample must be at least 3 seconds long.",
-    "sample_too_long": "The voice sample can be up to 30 seconds long. Choose a shorter recording."
+    "sample_too_long": "The voice sample can be up to {rules.voice_sample_seconds} seconds long. Choose a shorter recording."
   },
   "memory": {
     "needs_transcript": "Transcribe this memory before editing it.",
@@ -478,7 +478,7 @@
     "filter_all": "Audio and text",
     "filter_audio": "Audio recordings",
     "audio_too_large": "Audio files can be up to 4 GB.",
-    "audio_too_long": "An experience can hold up to 24 hours of audio.",
+    "audio_too_long": "An experience can hold up to {rules.experience_audio_hours} hours of audio.",
     "text_too_large": "Text files can be up to 100 MB.",
     "file_not_found": "File not found.",
     "line_too_long": "This line is too long.",
@@ -1160,7 +1160,7 @@
     "recovery_key_unavailable": "This key isn't stored in a readable form on the server; use Renew instead.",
     "changed_during_download": "The copy changed on Collective during the download. Start the download again; the new version downloads from the start.",
     "search": {
-      "rate_limited": "The Collective search limit is reached (100 searches and inspections a minute). Try again in {seconds} seconds.",
+      "rate_limited": "The Collective search limit is reached ({rules.search_per_minute} searches and inspections a minute). Try again in {seconds} seconds.",
       "balance_out": "Collective can't be searched because the balance ran out. It opens again once credits are added.",
       "needs_sync": "Searching Collective needs this profile's Cloud Sync to be started.",
       "criteria_count": "Write at least 1 and at most {max} criteria.",
@@ -1184,11 +1184,11 @@
       "contact_incomplete": "Say who to write to, which Specters, what to write and the price you saw when inspecting.",
       "contact_ask": "Write to {name}'s Specters: {price} credits per reply",
       "contact_denied": "Your owner didn't allow this paid message; it wasn't sent.",
-      "contact_too_large": "These files don't fit in the message: {names}. A message with its files can be at most 250 MB; send larger things as links.",
+      "contact_too_large": "These files don't fit in the message: {names}. A message with its files can be at most {rules.max_message_mb} MB; send larger things as links.",
       "contact_missing_files": "Some ids in files weren't found in this chat; call engram_contact only with ids of files, drawings, songs and artifacts from this chat.",
       "card_unknown": "This person has no such Specter, or it is no longer open to you; look again with engram_inspect.",
       "contact_free": "You can't hand work on from this Specter because it is free: handing work on is paid from what the caller paid for this job. Do the work in your own workspace and tell the caller if needed.",
-      "contact_budget": "This send ({cost} credits: the price, traffic and 1 credit held for the reply) goes over what is left for this job ({left} credits); it wasn't sent and nothing was charged. The budget is the owner's share of what the caller paid for this job. Do the work yourself or tell the caller.",
+      "contact_budget": "This send ({cost} credits: the price, traffic and what is held for the reply) goes over what is left for this job ({left} credits); it wasn't sent and nothing was charged. The budget is the owner's share of what the caller paid for this job. Do the work yourself or tell the caller.",
       "remote_chat": "{name} · {via}",
       "contact_file_name": "Each file needs a name: the file name with its extension, such as report.pdf.",
       "contact_file_data": "{name} needs data: the file's bytes as base64."
@@ -1197,7 +1197,7 @@
       "unreachable": "This person can't be reached right now; the Specters you chose aren't open to you or they paused.",
       "price_changed": "The price changed; look at the new price and send again.",
       "queue_full": "This person's queue is full; try again a little later.",
-      "too_large": "A message, attachments included, can be at most 250 MB.",
+      "too_large": "A message, attachments included, can be at most {rules.max_message_mb} MB.",
       "already_started": "The message is being worked on; it can't be cancelled anymore.",
       "rate_limited": "Too many requests; wait a moment and try again.",
       "self": "You can't write to yourself.",
@@ -1210,11 +1210,19 @@
       "extra_balance": "It wasn't delivered because the caller's balance didn't cover its traffic."
     },
     "rating": {
-      "score": "A rating is a whole number from 1 to 5.",
+      "score": "A rating is a whole number from {rules.rating_min} to {rules.rating_max}.",
       "not_found": "This message isn't in this profile anymore.",
       "not_yet": "Only a reply that arrived can be rated.",
-      "closed": "This rating no longer counts: a rating can be changed for 6 months after the reply.",
+      "closed": "This rating no longer counts: a rating can be changed for {rules.rating_window_months} months after the reply.",
       "same_key": "Profiles that use the same credit key can't rate each other."
+    },
+    "payouts": {
+      "unavailable": "Withdrawing isn't available yet: no payout provider is connected.",
+      "insufficient": "That's more than your withdrawable earnings. Only earnings out of their {rules.earning_block_days} days can be withdrawn; purchased credit never can.",
+      "account_missing": "Set up your payout account first.",
+      "below_fee": "This amount doesn't cover the payout provider's fee, so nothing would reach you. Withdraw more.",
+      "quote_changed": "The amount changed since you saw it. Look at it again and confirm.",
+      "not_permitted": "This payout can't be changed anymore."
     }
   },
   "tagging": {
@@ -1223,7 +1231,7 @@
   },
   "specters": {
     "unknown": "This Specter wasn't found.",
-    "bad_price": "The price must be 0 or more, in steps of 0.01 credits.",
+    "bad_price": "The price must be 0 or more, in steps of {rules.price_step} credits.",
     "too_many": "You can make at most {max} Custom Specters.",
     "bad_name": "Give the Custom Specter a name of 1 to {max} characters.",
     "name_taken": "There's already a Custom Specter with this name.",

@@ -1,3 +1,5 @@
+import { LOCAL_RULES as LR } from "@/lib/rules.generated";
+
 export const memories = {
   sorts: {
     newest: "En yeni",
@@ -36,7 +38,7 @@ export const memories = {
   },
   entry: {
     audioTitle: "Sesli anlatım",
-    audioDescription: "Anını sesli anlat; en fazla 15 dakika. Ses yalnızca bu bilgisayarda işlenir.",
+    audioDescription: `Anını sesli anlat; en fazla ${LR.recordingMinutes} dakika. Ses yalnızca bu bilgisayarda işlenir.`,
     textPlaceholder: "Anını buraya yaz",
     photosHint: "Ek eklemek için önce bu anıya sesli anlatım ya da metin ekle.",
     deleteTitle: "Anı tamamen silinsin mi?",

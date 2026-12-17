@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use collective_protocol::api::{SpecterPerson, SpecterSetting, SpecterSettings, MAX_PROFILE_NAME_CHARS, MICRO_PER_CREDIT};
+use collective_protocol::api::{SpecterPerson, SpecterSetting, SpecterSettings, MAX_PROFILE_NAME_CHARS};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
@@ -9,8 +9,7 @@ use crate::error::{AppError, AppResult};
 
 pub const SETTING: &str = "specters";
 pub const HIDDEN: &str = "specters.hidden";
-pub const MAX_CUSTOM: usize = 16;
-pub const PRICE_STEP_MICRO: i64 = MICRO_PER_CREDIT / 100;
+pub use collective_protocol::api::{MAX_CUSTOM, PRICE_STEP_MICRO};
 pub const PRESETS: [Kind; 4] = [Kind::Legacy, Kind::Bond, Kind::Expert, Kind::Probe];
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]

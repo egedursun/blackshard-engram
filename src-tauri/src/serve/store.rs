@@ -12,7 +12,7 @@ pub const MAX_KEYS: usize = 50;
 const KEY_PREFIX: &str = "bsk_";
 const MAX_NAME_CHARS: usize = 60;
 pub const MAX_RATE_LIMIT: u32 = 10_000;
-const MINUTE_MS: i64 = 60_000;
+use collective_protocol::rules::MINUTE_MS;
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]

@@ -23,7 +23,7 @@ BlackShard, bir insanın sahip olabileceği en kişisel verileri tutar: sesini, 
 
 - Her kullanıcının en az 8 karakterlik bir şifresi vardır. Şifre hiçbir yerde saklanmaz.
 - Her kullanıcı için rastgele 32 baytlık bir **veri anahtarı** üretilir ve sarılmış olarak saklanır: `Argon2id(şifre, tuz; 64 MiB, 3 geçiş, 1 şerit)` bir anahtar şifreleme anahtarı türetir, XChaCha20-Poly1305 de veri anahtarını, kullanıcı kimliğini ilişkili veri olarak kullanarak şifreler. Sarılmış anahtar `profiles.db` dosyasındadır.
-- Beş yanlış şifreden sonra giriş 30 saniye kilitlenir; sonraki her hatada süre iki katına çıkar, en fazla 15 dakikaya kadar.
+- 5 yanlış şifreden sonra giriş 30 saniye kilitlenir; sonraki her hatada süre iki katına çıkar, en fazla 15 dakikaya kadar.
 - Şifre değiştirmek yalnızca veri anahtarını yeniden sarar; hiçbir verinin yeniden şifrelenmesi gerekmez.
 - Her profilin bir Ed25519 **kimlik anahtar çifti** vardır; profil doğarken (daha önceki profiller için bir sonraki kilit açılışında) üretilir. Açık anahtar ve veri anahtarıyla şifrelenmiş gizli anahtar `profiles.db` içinde durur; ikisi de engrama yazılmaz.
 - Bir kullanıcıyı silmek o kullanıcının şifresini gerektirir ve klasörünü, veritabanını ve hatırlanan ayarlarını kaldırır.

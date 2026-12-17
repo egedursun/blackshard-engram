@@ -15,7 +15,7 @@ use crate::error::AppResult;
 use crate::state::AppState;
 use crate::user_data::UserData;
 
-pub const CONCURRENT: usize = 4;
+pub const CONCURRENT: usize = crate::rules::LOCAL.concurrent_turns as usize;
 pub const CHANGED_EVENT: &str = "collective://threads";
 const LIMITS: &str = "collective.incoming";
 
@@ -32,7 +32,7 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         let queue = InboxLimits::default();
-        Self { engram_tokens: 1_000_000, total_tokens: 3_000_000, per_engram: queue.per_engram, total: queue.total, ttl_hours: queue.ttl_hours }
+        Self { engram_tokens: crate::rules::LOCAL.engram_tokens_per_hour, total_tokens: crate::rules::LOCAL.total_tokens_per_hour, per_engram: queue.per_engram, total: queue.total, ttl_hours: queue.ttl_hours }
     }
 }
 

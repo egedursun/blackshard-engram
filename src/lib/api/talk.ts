@@ -58,7 +58,7 @@ export interface StandingPoint {
 
 export interface StandingDetail {
   prestige: Prestige | null;
-  spread: [number, number, number, number, number];
+  spread: number[];
   history: StandingPoint[];
 }
 

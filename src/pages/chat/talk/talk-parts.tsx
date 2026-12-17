@@ -20,6 +20,7 @@ import { PersonPicker } from "@/components/chat/collective/person-picker";
 import { formatScore } from "@/components/chat/collective/rating";
 import { SpecterPanel } from "@/components/chat/collective/inspect-frame";
 import { ProfileAvatar } from "@/components/profile-avatar";
+import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
 
 export function priceText(micro: number): string {
   return micro <= 0 ? t.chat.talk.free : t.collective.credits(formatCredits(micro));
@@ -454,7 +455,7 @@ export function ThreadEmpty({ kind, person, peer, specters, me, chosen = [], onC
                     key={s.id}
                     seed={peer}
                     selected={on}
-                    specter={{ ...s, price_per_reply_credits: s.price_micro / 1_000_000, prestige: s.prestige ?? "new" }}
+                    specter={{ ...s, price_per_reply_credits: s.price_micro / MICRO_PER_CREDIT, prestige: s.prestige ?? "new" }}
                     action={
                       onChoose && (
                         <Button type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} onClick={() => onChoose(on ? chosen.filter((c) => c !== s.id) : [...chosen, s.id])} className="h-7 gap-1 px-2.5 text-[12px]">

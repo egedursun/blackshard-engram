@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type PublicProfile, type Specter, type SpecterBook, type SpecterSchema } from "@/lib/api";
 import { language, t } from "@/i18n";
 import { errorText } from "@/lib/use-action";
+import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
 
 export function specterName(specter: Specter): string {
   return specter.kind === "custom" ? (specter.name ?? "") : t.collective.specters.kinds[specter.kind].name;
@@ -99,11 +100,10 @@ export function useProfiles(ids: string[], enabled: boolean) {
   return known;
 }
 
-const MICRO = 1_000_000;
 
 export function microToInput(micro: number | null): string {
   if (micro === null) return "";
-  return new Intl.NumberFormat(language() === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false }).format(micro / MICRO);
+  return new Intl.NumberFormat(language() === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false }).format(micro / MICRO_PER_CREDIT);
 }
 
 export function inputToMicro(text: string, step: number): number | null | "bad" {
@@ -111,6 +111,6 @@ export function inputToMicro(text: string, step: number): number | null | "bad" 
   if (!trimmed) return null;
   const normalized = trimmed.replace(",", ".");
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return "bad";
-  const micro = Math.round(Number(normalized) * MICRO);
+  const micro = Math.round(Number(normalized) * MICRO_PER_CREDIT);
   return micro % step === 0 ? micro : "bad";
 }

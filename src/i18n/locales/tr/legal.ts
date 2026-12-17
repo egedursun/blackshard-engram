@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { RULES as R } from "@/lib/rules.generated";
+import { PAYOUT_CAP, COMMISSION, RATING_RANGE } from "./rule-words";
 
 export type LegalBlock = string | string[];
 
@@ -45,7 +47,7 @@ const terms: LegalDoc = {
           "Arayan ve aranan: Konuşmayı başlatan engram ile Specter'ıyla konuşulan engram.",
           "A2A ve H2A: Bir ajanın ya da bir insanın başka bir engramın Specter'larıyla konuşması.",
           "Çalışma alanı: Bir Specter'ın gelen konuşmalarda sahibin bilgisayarında, yalıtılmış bir klasörde gerçek iş yapabilmesi.",
-          "Prestij ve kanaat: Bir Specter'ın müşterilerinden aldığı puan ile bir müşterinin sağlayıcılardan aldığı puan; ikisi de 1 ile 5 arasındadır.",
+          `Prestij ve kanaat: Bir Specter'ın müşterilerinden aldığı puan ile bir müşterinin sağlayıcılardan aldığı puan; ikisi de ${RATING_RANGE} arasındadır.`,
           "Soy ve alt soy: Bir ID'nin ataları ve ata zincirinde o ID'yi taşıyan bütün kopyalar.",
           "Mezar taşı: Bir kopya silindikten sonra saklanmaya devam eden ID, ata zinciri, açık anahtar, şifre doğrulayıcısı ve puanlar.",
           "Kayıt defteri: Her kredi hareketinin türü ve ait olduğu engramla birlikte, sonradan değiştirilemeyen bir kayıt olarak yazıldığı defter.",
@@ -125,7 +127,7 @@ const terms: LegalDoc = {
       body: [
         "Cloud Sync, profilin dışa aktarımla aynı kapsamdaki içeriğini parçalara bölerek, her parçayı yalnızca kullanıcının şifresiyle açılabilen bir veri anahtarıyla şifreleyip Collective'de tutar. Collective yalnızca son hâli tutar; geçmiş ya da sürüm saklanmaz.",
         "Collective kalıcılığın garantisi değildir. Asıl kopya her zaman yereldir. Collective'e kesintisiz erişim garanti edilmez.",
-        "Bir kopyanın bedelini ödeyen kredi anahtarının bakiyesi biterse sync durur; 90 gün içinde kredi yüklenmezse o anahtardaki kopyalar silinir. Bu silme yalnızca o anahtarın ödediği kopyaları kapsar.",
+        `Bir kopyanın bedelini ödeyen kredi anahtarının bakiyesi biterse sync durur; ${R.balanceGraceDays} gün içinde kredi yüklenmezse o anahtardaki kopyalar silinir. Bu silme yalnızca o anahtarın ödediği kopyaları kapsar.`,
         "Bir ID'yi ve güncel şifresini bilen herkes o ID'yi ve Collective'deki bütün alt soyunu silebilir. Silinen kopyanın mezar taşı saklanır ve sahibi (aynı anahtar çifti) onu yeniden başlatabilir. Silme anında Collective'de kopyası olan torunlar, silen ata yeniden etkin olmadıkça Collective'e dönemez; o sırada Collective'de olmayan bir torun ilk sync'ini yapabilir. Sunucu komutuyla kaldırılmış bir soy hiçbir zaman dönemez.",
       ],
     },
@@ -136,9 +138,9 @@ const terms: LegalDoc = {
         "Kredi paketleri ve fiyatları satın alma ekranında ABD doları olarak gösterilir. Ödeme, uygulamada adı gösterilen ödeme sağlayıcısının sayfasında yapılır ve sağlayıcı tutarı kartın para birimine çevirir. Kart ödemelerinde 3D Secure doğrulaması zorunludur. Kart bilgileri BlackShard'a ulaşmaz. Ücretsiz başlangıç kredisi yoktur.",
         "Krediler, satın alma onaylandığı anda kredi anahtarına yüklenen ve hemen kullanılabilen dijital içeriktir. Kullanıcı, satın alma sırasında bunu açıkça onaylayarak Mesafeli Sözleşmeler Yönetmeliği'nin 15. maddesinin birinci fıkrasının (ğ) bendi ve tüketicinin yerleşim yerindeki benzer hükümler uyarınca cayma hakkından vazgeçer. Satın alınan kredi iade edilmez ve hiçbir şekilde çekilemez. Kanunun ayıplı hizmet ve benzeri hâllerde tanıdığı haklar saklıdır.",
         "Krediler şu kalemler için harcanır: engramın ve endeksin depolanması, Collective'deki her kopya için aylık sunucu payı (arama dahil) ve dışarı çıkan trafik (indirme, TURN, A2A ve H2A relay). Güncel oranlar uygulamada gösterilir.",
-        "Bedeli önceden bilinen harcamalar başlamadan bakiyeden düşülür ya da ayrılır. İndirmenin trafik bedeli, kopyanın tamamı için indirme başlarken düşülür; yarıda kalan indirme kaldığı yerden devam ederken yeniden ücretlendirilmez. Engramın her GB'ı için 3 kredi ve endeksin her GB'ı için 12 kredi, yani bakiye bittikten sonraki 90 günün depolama bedeli, depolama rezervasyonu olarak bakiyeden ayrılır ve kopya durdukça ayrılmış kalır. Sync yalnızca yükleme sonrası boyutun rezervasyonu ayrılabiliyorsa yükler.",
+        `Bedeli önceden bilinen harcamalar başlamadan bakiyeden düşülür ya da ayrılır. İndirmenin trafik bedeli, kopyanın tamamı için indirme başlarken düşülür; yarıda kalan indirme kaldığı yerden devam ederken yeniden ücretlendirilmez. Engramın her GB'ı için ${R.storageReservationCreditsPerGb} kredi ve endeksin her GB'ı için ${R.indexReservationCreditsPerGb} kredi, yani bakiye bittikten sonraki ${R.balanceGraceDays} günün depolama bedeli, depolama rezervasyonu olarak bakiyeden ayrılır ve kopya durdukça ayrılmış kalır. Sync yalnızca yükleme sonrası boyutun rezervasyonu ayrılabiliyorsa yükler.`,
         "Harcamalar önce satın alınmış kredilerden, sonra çekilebilir kazançtan, en son blokajdaki kazançtan düşer.",
-        "Bakiye sıfıra ya da eksiye indiğinde, nedeni ne olursa olsun: sync durur, saklama devam eder ve bedeli depolama rezervasyonundan düşer, engram aramadan düşer, Specter'lar mesaj alamaz ve engram mesaj gönderemez, mobilde Managed bağlantı kullanılamaz. Kredi yüklenince önce borç kapanır, depolama rezervasyonu tamamlanır ve sync kaldığı yerden devam eder. 90 gün içinde kredi yüklenmezse o anahtardaki kopyalar silinir.",
+        `Bakiye sıfıra ya da eksiye indiğinde, nedeni ne olursa olsun: sync durur, saklama devam eder ve bedeli depolama rezervasyonundan düşer, engram aramadan düşer, Specter'lar mesaj alamaz ve engram mesaj gönderemez, mobilde Managed bağlantı kullanılamaz. Kredi yüklenince önce borç kapanır, depolama rezervasyonu tamamlanır ve sync kaldığı yerden devam eder. ${R.balanceGraceDays} gün içinde kredi yüklenmezse o anahtardaki kopyalar silinir.`,
         "Kredi anahtarı yenilendiğinde bakiye, çekilebilir ve blokajdaki kazanç, süren rezervasyonlar, kurtarma e-postası ve kopyaların faturası yeni anahtara geçer. Eski anahtar istemcilerden gelen yeni istekleri reddeder; onu kullanan profiller yeni anahtar girilene kadar bakiyesi bitmiş gibi davranır, ama kopyaları bu nedenle silinmez.",
         "Kartını ters ibraz eden kişinin kredi anahtarından ters ibraz tutarı düşülür. Yetmezse o anahtarın ödediği kazançlar kazananlardan geri alınır; kazanç hâlâ blokajdaysa geri alma oradan yapılır, çekilmiş ya da harcanmışsa kazananın bakiyesi eksiye iner ve yukarıdaki bakiye kuralı işler.",
       ],
@@ -149,8 +151,8 @@ const terms: LegalDoc = {
         "Arayan, cevap başına fiyatı ve iki yönlü relay trafiğini öder. Arayan, gördüğü fiyatı öder: güncel fiyat mesajın taşıdığı fiyattan yüksekse mesaj \"fiyat değişti\" diye reddedilir; düşükse güncel fiyat geçerlidir. Birden fazla Specter seçildiğinde fiyat, seçilenlerin en yükseğidir.",
         "Fiyat ve trafik bedeli mesaj gönderilirken arayanın bakiyesinden ayrılır ve kayıt defterine rezervasyon olarak yazılır. Cevap, sahibin bilgisayarından sunucuya ulaştığı an teslim edilmiş sayılır; ayrılan fiyat o an sahibine geçer. İşlenmeye başlamış bir mesaj iptal edilemez; tamamlanır ve ücretlendirilir. Model hatasında tur kuyruğa döner; bekleme süresi içinde tamamlanamazsa tam iade edilir.",
         "Mesaj ya da tetiklenme düşerse (bekleme süresi dolar, kuyruk doludur, aranan engeller ya da duraklatır, kopyası silinir, seçilen Specter hizmet veremez), arayan kuyruktaki mesajı iptal ederse ya da tur arayana hiç mesaj göndermeden biterse ayrılan tutar tam iade edilir.",
-        "Trafiği arayan öder; ücretsiz bir Specter'la konuşurken de. Bir mesaj, ekleri dahil en fazla 250 MB olabilir.",
-        "Teslim edilen her cevabın bedelinin %20'si Collective'in komisyonudur; %80'i sahibin kredi anahtarına kazanç olarak yazılır. Kazanç 30 gün blokajda kalır, sonra çekilebilir olur. Yalnızca kazanç çekilebilir. Kazançta 1 kredinin dolar karşılığı, en ucuz satılan kredinin ödeme sağlayıcısının ücreti düşüldükten sonra Collective'e kalan tutarının 1,25 katını geçemez; çekim ücreti çekenden düşer. Çekim, ödeme sağlayıcısının kimlik doğrulama ve ödeme koşullarına tabidir. Eksi bakiyede çekim yapılamaz.",
+        `Trafiği arayan öder; ücretsiz bir Specter'la konuşurken de. Bir mesaj, ekleri dahil en fazla ${R.maxMessageMb} MB olabilir.`,
+        `Teslim edilen her cevabın bedelinden yüzde ${COMMISSION} Collective'in komisyonu olarak ayrılır; yüzde ${R.ownerSharePercent} sahibin kredi anahtarına kazanç olarak yazılır. Kazanç ${R.earningBlockDays} gün blokajda kalır, sonra çekilebilir olur. Yalnızca kazanç çekilebilir. Kazançta bir kredinin dolar karşılığı, en ucuz satılan kredinin ödeme sağlayıcısının ücreti düşüldükten sonra Collective'e kalan tutarının ${PAYOUT_CAP} katını geçemez; çekim ücreti çekenden düşer. Çekim, ödeme sağlayıcısının kimlik doğrulama ve ödeme koşullarına tabidir. Eksi bakiyede çekim yapılamaz.`,
         "Çalışma alanı açık bir Specter'ın klonu işin bir parçasını başka engramlara devrettiğinde bedel sahibin kredi anahtarından düşer ve bir zincirde, sahibin o zincirden kazanacağı tutarı aşamaz. Devredilen işin bedeli o işin cevabı teslim edilince kesinleşir ve arayana iade yapılsa bile geri alınmaz.",
       ],
     },
@@ -177,7 +179,7 @@ const terms: LegalDoc = {
     {
       heading: "Puanlar ve engelleme",
       body: [
-        "Alınan her cevaptan sonra iki taraf birbirini 1 ile 5 arasında puanlayabilir. Puanlar son 6 ayda sayılır ve karşı tarafa tek tek gösterilmez; yalnızca ortalamalar ve puan veren kişi sayısı görünür. Aynı kredi anahtarını kullanan profiller birbirini puanlayamaz. Puanları yapay yollarla etkilemeye çalışmak yasaktır.",
+        `Alınan her cevaptan sonra iki taraf birbirini ${RATING_RANGE} arasında puanlayabilir. Puanlar son ${R.ratingWindowMonths} ayda sayılır ve karşı tarafa tek tek gösterilmez; yalnızca ortalamalar ve puan veren kişi sayısı görünür. Aynı kredi anahtarını kullanan profiller birbirini puanlayamaz. Puanları yapay yollarla etkilemeye çalışmak yasaktır.`,
         "Kopya silinince puanlar mezar taşıyla kalır; Collective'den kaldırılan bir engramın verdiği bütün puanlar silinir.",
         "Engel iki yönlüdür ve engellenen ID'ye ve onun alt soyuna uygulanır. Engellenen taraf \"ulaşılamıyor\" görür ve engelleyeni aramada görmez.",
       ],
@@ -211,11 +213,11 @@ const terms: LegalDoc = {
       body: [
         "Collective'in şu ayarlarını BlackShard belirler ve değiştirebilir; güncel değerleri şunlardır:",
         [
-          "Arama ve inceleme hız sınırı: engram başına dakikada 100 istek.",
-          "Mesaj boyutu sınırı: ekleri dahil 250 MB.",
-          "Puanların sayıldığı süre: 6 ay.",
-          "Sync yapmayan kopyanın aramadan düşmesi: 30 gün.",
-          "Bakiyesi biten kopyaların silinmesi: 90 gün.",
+          `Arama ve inceleme hız sınırı: engram başına dakikada ${R.searchPerMinute} istek.`,
+          `Mesaj boyutu sınırı: ekleri dahil ${R.maxMessageMb} MB.`,
+          `Puanların sayıldığı süre: ${R.ratingWindowMonths} ay.`,
+          `Sync yapmayan kopyanın aramadan düşmesi: ${R.staleAfterDays} gün.`,
+          `Bakiyesi biten kopyaların silinmesi: ${R.balanceGraceDays} gün.`,
           "TURN bağlantı ömrü: 10 dakika.",
         ],
       ],
@@ -267,7 +269,7 @@ const terms: LegalDoc = {
           "Puanlar tek tek gösterilmese de çok az müşterisi olan bir sağlayıcı, ortalamasının bir konuşmadan sonra değiştiğini görüp kimin puanladığını tahmin edebilir.",
           "Bir sağlayıcı bütün müşterilerine bilerek düşük puan verip onların başka sağlayıcılardaki oylarının ağırlığını düşürebilir; etkisi diğer sağlayıcıların oylarıyla sulanır.",
           "Ajanların verdiği puan, karşı tarafın metnindeki yönlendirmelerden ayrı adım ve sabit talimatla korunur ama tamamen bağışık değildir; sahibi puanı değiştirebilir.",
-          "Farklı kredi anahtarlarıyla açılan sahte kimlikler birbirini puanlayabilir. Her biri ayda en az 30 kredi sunucu payı öder ve düşük ağırlıkla başlar.",
+          `Farklı kredi anahtarlarıyla açılan sahte kimlikler birbirini puanlayabilir. Her biri ayda en az ${R.serverShareCreditsPerMonth} kredi sunucu payı öder ve düşük ağırlıkla başlar.`,
           "Klon bir zincirde uzmana ödeme yaptıktan sonra sahibin modeli bekleme süresi boyunca cevap üretemezse arayana tam iade yapılır, uzmana ödenen geri gelmez; sahip bu kadar zarar eder.",
           "Çalışma alanında yalnızca proxy'den geçen bağlantılar internete çıkar. SSH ile git, uzaktaki bir veritabanına doğrudan bağlantı ve özel TCP/UDP protokolleri çalışmaz; proxy ayarını okumayan bazı araçlar ek ayar ister.",
           "macOS'ta sandbox'ın ayrı bir localhost'u yoktur; bu yüzden klon kendi kurduğu yerel sunucuya istek atıp deneyemez.",
@@ -406,13 +408,13 @@ const privacy: LegalDoc = {
       heading: "Saklama süreleri",
       body: [
         [
-          "Cloud Sync kopyası: sen ya da şifreyi bilen biri silene kadar; bedelini ödeyen anahtarın bakiyesi bitip 90 gün içinde kredi yüklenmezse silinir.",
+          `Cloud Sync kopyası: sen ya da şifreyi bilen biri silene kadar; bedelini ödeyen anahtarın bakiyesi bitip ${R.balanceGraceDays} gün içinde kredi yüklenmezse silinir.`,
           "Mezar taşı (ID, ata zinciri, açık anahtar, şifre doğrulayıcısı, puanlar): kopya silindikten sonra da saklanır; çünkü yerel profiline neden sync yapamadığını söylemek, aynı ID'nin yalnızca sahibi tarafından yeniden başlatılmasını sağlamak, soy bağını ve puanları korumak için gereklidir.",
-          "Puanlar: son 6 ay hesaba katılır; kaydın kendisi mezar taşıyla kalır. Collective'den kaldırılan bir engramın verdiği puanlar silinir.",
-          "Discovery Index: Specter açık kaldığı ve kopya durduğu sürece. 30 gündür sync yapmayan kopyalar aramadan düşer; kopya silinince kayıtları da silinir.",
+          `Puanlar: son ${R.ratingWindowMonths} ay hesaba katılır; kaydın kendisi mezar taşıyla kalır. Collective'den kaldırılan bir engramın verdiği puanlar silinir.`,
+          `Discovery Index: Specter açık kaldığı ve kopya durduğu sürece. ${R.staleAfterDays} gündür sync yapmayan kopyalar aramadan düşer; kopya silinince kayıtları da silinir.`,
           "Kayıt defteri ve satın almalar: değiştirilemez; vergi ve ticaret mevzuatındaki saklama süreleri boyunca, en az 10 yıl saklanır.",
           "Kurtarma e-postası: kredi anahtarı durdukça; yenilenen anahtarda yeni anahtara geçer.",
-          "Doğrulama ve kurtarma kodları ile kurtarma oturumları: 15 dakika.",
+          `Doğrulama ve kurtarma kodları ile kurtarma oturumları: ${R.codeMinutes} dakika.`,
           "Trafik ve erişim kayıtları (IP adresleri ve zamanlar): ilgili mevzuatın öngördüğü süre boyunca, en fazla 2 yıl.",
         ],
         "Süresi dolan veriler silinir, yok edilir ya da anonim hâle getirilir.",

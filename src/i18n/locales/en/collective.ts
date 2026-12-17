@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { Messages } from "../tr";
+import { RULES as R } from "@/lib/rules.generated";
+import { SYNC_EVERY, PRICE_STEP } from "./rule-words";
 
 export const collective: Messages["collective"] = {
   title: "Collective",
@@ -33,7 +35,7 @@ export const collective: Messages["collective"] = {
     },
   },
   hints: {
-    sync: "Cloud Sync runs every hour while your profile is open, and when you lock it or quit. Only the pieces that changed are uploaded.",
+    sync: `Cloud Sync runs ${SYNC_EVERY} while your profile is open, and when you lock it or quit. Only the pieces that changed are uploaded.`,
     credits: "Credits go onto a credit key, not an account. You can enter the same key in more than one profile; they share its balance.",
   },
   sync: {
@@ -46,8 +48,8 @@ export const collective: Messages["collective"] = {
       body: "If your computer breaks, goes missing or burns, you can download your profile from Collective as a new profile. The main copy is always on this computer; Collective keeps only its latest state.",
       points: {
         private: "End-to-end encrypted: nobody, Collective included, can read your copy; only your password opens it.",
-        changes: "Only changes go: every hour, when you lock and when you quit, in the background.",
-        credits: "Runs on credits: storage, a monthly server share and a 90-day storage guarantee.",
+        changes: `Only changes go: ${SYNC_EVERY}, when you lock and when you quit, in the background.`,
+        credits: `Runs on credits: storage, a monthly server share and a ${R.balanceGraceDays}-day storage guarantee.`,
       },
     },
     state: {
@@ -102,8 +104,8 @@ export const collective: Messages["collective"] = {
       key: { title: "Credit key and balance", done: "Key ready; available balance" },
       sync: { title: "Cloud Sync", body: "Enter your password; the first upload starts in the background and picks up where it left off if it's interrupted." },
     },
-    reservation: (needed: ReactNode, size: ReactNode): ReactNode[] => ["Your engram is about ", size, ". ", needed, " is reserved for it: the storage cost for 90 days after your balance runs out."],
-    short: (missing: ReactNode): ReactNode[] => ["You need ", missing, " more to start: your engram's 90-day storage guarantee is set aside from the balance."],
+    reservation: (needed: ReactNode, size: ReactNode): ReactNode[] => ["Your engram is about ", size, ". ", needed, ` is reserved for it: the storage cost for ${R.balanceGraceDays} days after your balance runs out.`],
+    short: (missing: ReactNode): ReactNode[] => ["You need ", missing, ` more to start: your engram's ${R.balanceGraceDays}-day storage guarantee is set aside from the balance.`],
     password: "Your account password",
     start: "Start",
     started: "Cloud Sync started. The first upload is running in the background.",
@@ -145,7 +147,7 @@ export const collective: Messages["collective"] = {
     resendIn: (seconds: number) => `Send the code again (${seconds}s)`,
     sent: (email: ReactNode): ReactNode[] => ["We sent the code to ", email, "."],
     resent: (email: ReactNode, time: string): ReactNode[] => ["We sent a new code to ", email, ` (${time}). The previous code no longer works.`],
-    sentHint: "The code works for 15 minutes. If it hasn't arrived, check your spam folder too.",
+    sentHint: `The code works for ${R.codeMinutes} minutes. If it hasn't arrived, check your spam folder too.`,
     changeEmail: "Change address",
   },
   credit: {
@@ -156,7 +158,7 @@ export const collective: Messages["collective"] = {
     hide: "Hide",
     balance: "Balance",
     reserved: "Reserved",
-    reservedSub: "90-day storage guarantee",
+    reservedSub: `${R.balanceGraceDays}-day storage guarantee`,
     balanceSub: "Total, reserve included",
     available: "Available",
     topUp: "Add credits",
@@ -177,10 +179,10 @@ export const collective: Messages["collective"] = {
   states: {
     retry: "Try again",
     unreachable: { title: "Collective can't be reached", body: (detail: string) => `${detail} This page refreshes on its own once the connection is back.` },
-    balanceOut: { title: "Sync stopped because your balance ran out", body: "Your copy isn't deleted; its storage is paid from the reservation. Once you add credits, sync continues where it stopped. If no credits are added within 90 days, the copies this key pays for are deleted." },
+    balanceOut: { title: "Sync stopped because your balance ran out", body: `Your copy isn't deleted; its storage is paid from the reservation. Once you add credits, sync continues where it stopped. If no credits are added within ${R.balanceGraceDays} days, the copies this key pays for are deleted.` },
     reservationShort: { title: "Sync stopped because your balance isn't enough", body: "The storage reservation for your copy's new size couldn't be held, so nothing was uploaded. Once you add credits, sync continues where it stopped." },
     remoteDeleted: { title: "Your copy on Collective was deleted from somewhere else", body: "The profile on your computer is untouched. If you like, start Cloud Sync again to upload everything from the start." },
-    expired: { title: "Your copy on Collective was deleted because your balance ran out", body: "No credits were added for 90 days, so the copy was deleted. Your profile is still on your computer; add credits and start Cloud Sync again." },
+    expired: { title: "Your copy on Collective was deleted because your balance ran out", body: `No credits were added for ${R.balanceGraceDays} days, so the copy was deleted. Your profile is still on your computer; add credits and start Cloud Sync again.` },
     ancestorDeleted: { title: "An ancestor deleted its copy, and yours went with it", body: "When an ancestor deletes its copy on Collective, the copies that came from it are deleted too. This profile can't return to Collective unless that ancestor starts Cloud Sync again. The profile on your computer is untouched." },
     removed: { title: "You were removed from Collective", body: "The reason was sent to your credit key's recovery email. This profile and the copies that came from it can't return to Collective; the profile on your computer isn't affected. To appeal, reply to that email." },
     keyRotated: { title: "This profile's credit key was renewed", body: "The key was renewed somewhere else, so the old one is no longer accepted. Enter the new key; sync continues where it stopped and your copy isn't deleted.", find: "I can't find the new key" },
@@ -202,7 +204,7 @@ export const collective: Messages["collective"] = {
     open: "Find with recovery email",
     email: "Recovery email",
     emailHint: "The credit keys whose recovery email is this address are listed. Having added credits to a key doesn't give recovery rights; only the key's recovery email counts.",
-    codeHint: "The code works for 15 minutes. If this address isn't the recovery email of any credit key, no code arrives.",
+    codeHint: `The code works for ${R.codeMinutes} minutes. If this address isn't the recovery email of any credit key, no code arrives.`,
     keysTitle: "Keys with this recovery email",
     none: "This address isn't the recovery email of any credit key.",
     inThisProfile: "In this profile",
@@ -252,15 +254,15 @@ export const collective: Messages["collective"] = {
     providerCount: (n: string) => `${n} providers`,
     ratersLabel: "Rated by",
     period: "Period",
-    periodValue: "Last 6 months",
+    periodValue: `Last ${R.ratingWindowMonths} months`,
     change: "Since last month",
     steady: "No change",
     details: "Details",
     none: "No ratings yet",
-    noneBody: "Nobody rated in the last 6 months; callers see \"New\".",
+    noneBody: `Nobody rated in the last ${R.ratingWindowMonths} months; callers see "New".`,
     spread: "Ratings by person",
-    spreadHint: "Each person's average over the last 6 months, unweighted",
-    history: "Last 12 months",
+    spreadHint: `Each person's average over the last ${R.ratingWindowMonths} months, unweighted`,
+    history: `Last ${R.ratingHistoryMonths} months`,
     historyHint: "The value at the end of each month",
     historyEmpty: "No value in this period yet.",
     loading: "Loading ratings…",
@@ -381,7 +383,7 @@ export const collective: Messages["collective"] = {
       free: "Free",
       freeNote: "You pay the model cost of a free Specter's replies.",
       paidNote: "The caller pays this many credits for each reply. It doesn't affect the card.",
-      bad: "The price must be 0 or a multiple of 0.01 credits.",
+      bad: `The price must be 0 or a multiple of ${PRICE_STEP} credits.`,
     },
     access: {
       label: "Access",

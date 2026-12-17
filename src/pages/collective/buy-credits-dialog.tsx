@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { CreditChip, Price, formatUsd } from "./credit-chip";
 import { dailyMicro } from "./use-collective";
+import { RULES } from "@/lib/rules.generated";
 
 type Step = { kind: "choose" } | { kind: "checkout"; purchase: CollectivePurchase } | { kind: "paid"; credits: number } | { kind: "failed" };
 
@@ -186,10 +187,10 @@ export function BuyCreditsDialog({ open, target, balance, joining, onClose, onPa
   const savingOf = (pkg: CollectivePackage) => (priciest ? Math.round((1 - pkg.priceCents / pkg.credits / priciest) * 100) : null);
   const lastsOf = (pkg: CollectivePackage) => {
     if (!prices || (joining && size === null)) return null;
-    const monthly = dailyMicro(prices, balance ?? { copies: 0, bytes: 0 }, joining ? size : null) * 30;
+    const monthly = dailyMicro(prices, balance ?? { copies: 0, bytes: 0 }, joining ? size : null) * RULES.daysPerBillingMonth;
     if (monthly <= 0) return null;
     const months = (pkg.credits * MICRO_PER_CREDIT) / monthly;
-    return months >= 1 ? B.lasts(Math.floor(months)) : B.lastsDays(Math.floor(months * 30));
+    return months >= 1 ? B.lasts(Math.floor(months)) : B.lastsDays(Math.floor(months * RULES.daysPerBillingMonth));
   };
 
   function settle(result: CollectivePurchase) {

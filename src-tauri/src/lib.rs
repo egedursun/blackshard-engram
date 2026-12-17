@@ -2,6 +2,7 @@ mod audio;
 mod collective;
 mod commands;
 mod db;
+mod rules;
 mod memory;
 mod people;
 mod media;
@@ -303,6 +304,12 @@ pub fn run() {
             commands::collective::collective_open_purchase,
             commands::collective::collective_purchase_status,
             commands::collective::collective_simulate_payment,
+            commands::collective::collective_payouts,
+            commands::collective::collective_payout_account,
+            commands::collective::collective_simulate_payout_account,
+            commands::collective::collective_payout_quote,
+            commands::collective::collective_withdraw,
+            commands::collective::collective_simulate_payout,
             commands::collective::collective_leave_sync,
             commands::collective::collective_running,
             commands::legal::terms_status,

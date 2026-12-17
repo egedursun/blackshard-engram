@@ -1,3 +1,4 @@
+use collective_protocol::rules::RULES;
 use std::sync::Arc;
 
 use collective_protocol::discovery::Prestige;
@@ -92,8 +93,8 @@ pub async fn flush(state: &AppState, data: &UserData) {
 
 fn parse(text: &str) -> Option<u8> {
     text.chars()
-        .find(|c| ('1'..='5').contains(c))
-        .and_then(|c| c.to_digit(10))
+        .filter_map(|c| c.to_digit(10))
+        .find(|d| (RULES.rating_min..=RULES.rating_max).contains(&i64::from(*d)))
         .map(|d| d as u8)
 }
 

@@ -1,4 +1,5 @@
 import { plural } from "@/i18n/runtime";
+import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const questions = {
   page: {
@@ -36,7 +37,7 @@ export const questions = {
   },
   answer: {
     audioTitle: "Sesli anlatım",
-    audioDescription: "Yanıtını sesli anlat; en fazla 15 dakika. Ses yalnızca bu bilgisayarda işlenir.",
+    audioDescription: `Yanıtını sesli anlat; en fazla ${LR.recordingMinutes} dakika. Ses yalnızca bu bilgisayarda işlenir.`,
     textPlaceholder: "Yanıtını buraya yaz",
     photosHint: "Ek eklemek için önce bu soruya sesli anlatım ya da metin ekle.",
     deleteTitle: "Cevap tamamen silinsin mi?",
@@ -95,7 +96,7 @@ export const questions = {
     },
     importing: {
       audio: "Kayıtlı sesli anlatımı yükle",
-      audioHint: "Daha önce kaydedilmiş bir anlatımı ya da sesli mesajı yükle; metne dönüştürülür. MP3, M4A, WAV, OGG, FLAC ve benzerleri, en fazla 15 dakika. Şarkı ya da ortam sesi gibi metne dönüşmeyecek kayıtlar için aşağıdaki Ekler bölümünü kullan.",
+      audioHint: `Daha önce kaydedilmiş bir anlatımı ya da sesli mesajı yükle; metne dönüştürülür. MP3, M4A, WAV, OGG, FLAC ve benzerleri, en fazla ${LR.recordingMinutes} dakika. Şarkı ya da ortam sesi gibi metne dönüşmeyecek kayıtlar için aşağıdaki Ekler bölümünü kullan.`,
       document: "Belgeden al",
       documentHint: "Word, PDF, metin ve benzeri bir belgeden metni al.",
       decoding: "Ses dosyası hazırlanıyor…",

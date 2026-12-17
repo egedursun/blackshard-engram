@@ -1,3 +1,5 @@
+import { LOCAL_RULES as LR } from "@/lib/rules.generated";
+
 export const voice = {
   title: "Ses klonu",
   description: "Kendi sesinin bir klonunu oluştur ve yazdığın metinleri bu sesle dinle. Model, ses örneği ve üretilen sesler bilgisayarında kalır.",
@@ -79,7 +81,7 @@ export const voice = {
     rerecord: "Yeniden kaydet",
     saveAsSample: "Ses örneği olarak kaydet",
     start: "Kaydı başlat",
-    startHint: "Sessiz bir ortamda metni okuyup bitirince durdur. En fazla 30 saniye.",
+    startHint: `Sessiz bir ortamda metni okuyup bitirince durdur. En fazla ${LR.voiceSampleSeconds} saniye.`,
   },
   scripts: [
     "Merhaba, bu benim sesim. Bugün hava çok güzel; pencereden içeri giren güneş odayı ısıtıyor. Kahvemi alıp biraz kitap okumayı, sonra da yürüyüşe çıkmayı düşünüyorum.",

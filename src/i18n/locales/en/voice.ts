@@ -1,6 +1,7 @@
 import { plural } from "@/i18n/runtime";
 
 import type { Messages } from "../tr";
+import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const voice: Messages["voice"] = {
   title: "Voice clone",
@@ -83,7 +84,7 @@ export const voice: Messages["voice"] = {
     rerecord: "Record again",
     saveAsSample: "Save as voice sample",
     start: "Start recording",
-    startHint: "Find a quiet spot, read the passage, then stop when you're done. Up to 30 seconds.",
+    startHint: `Find a quiet spot, read the passage, then stop when you're done. Up to ${LR.voiceSampleSeconds} seconds.`,
   },
   scripts: [
     "Hello, this is my voice. The weather is lovely today, and the sunlight pouring through the window is warming the whole room. I think I'll make a coffee, read a few pages of my book, and then go out for a walk.",

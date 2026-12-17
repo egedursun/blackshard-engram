@@ -5,8 +5,9 @@ import { MIN_DURATION_MS, SAMPLE_RATE } from "@/lib/constants";
 import { PcmRecorder } from "@/lib/recorder";
 import { REFERENCE_MIN_MS } from "@/components/voice-reference-picker";
 import { t } from "@/i18n";
+import { LOCAL_RULES } from "@/lib/rules.generated";
 
-export const MAX_RECORD_MS = 30_000;
+export const MAX_RECORD_MS = LOCAL_RULES.voiceSampleSeconds * 1000;
 const QUIET_PEAK = 0.02;
 const QUIET_AFTER_MS = 2_500;
 const QUIET_WINDOW = 20;

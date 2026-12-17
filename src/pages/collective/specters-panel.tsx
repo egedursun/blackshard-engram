@@ -20,13 +20,14 @@ import { SpecterDelete } from "./specter-delete";
 import { SpecterSettings } from "./specter-settings";
 import type { CollectiveState } from "./use-collective";
 import { specterName, type SpectersState } from "./use-specters";
+import { RULES } from "@/lib/rules.generated";
 
 function ready(state: CollectiveState, r: SpecterReadiness): boolean {
   const funded = Boolean(state.status?.creditKey) && (state.credits?.balance.availableMicro ?? 0) > 0;
   return funded && r.started && r.tagging && r.connection === null && r.card;
 }
 
-const emptyDetail: StandingDetail = { prestige: null, spread: [0, 0, 0, 0, 0], history: [] };
+const emptyDetail: StandingDetail = { prestige: null, spread: Array<number>(RULES.ratingMax - RULES.ratingMin + 1).fill(0), history: [] };
 
 function Heading({ title, body }: { title: string; body: string }) {
   return (

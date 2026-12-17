@@ -1,6 +1,7 @@
 import { plural } from "@/i18n/runtime";
 
 import type { Messages } from "../tr";
+import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const questions: Messages["questions"] = {
   page: {
@@ -38,7 +39,7 @@ export const questions: Messages["questions"] = {
   },
   answer: {
     audioTitle: "Spoken account",
-    audioDescription: "Talk through your answer, up to 15 minutes. Audio is processed only on this computer.",
+    audioDescription: `Talk through your answer, up to ${LR.recordingMinutes} minutes. Audio is processed only on this computer.`,
     textPlaceholder: "Write your answer here",
     photosHint: "To add attachments, first record or write an answer to this question.",
     deleteTitle: "Delete this answer entirely?",
@@ -97,7 +98,7 @@ export const questions: Messages["questions"] = {
     },
     importing: {
       audio: "Upload a recorded account",
-      audioHint: "Upload an account you recorded earlier, or a voice message; it is turned into text. MP3, M4A, WAV, OGG, FLAC and similar, up to 15 minutes. For recordings that shouldn't become text, such as a song or the sound of a place, use Attachments below.",
+      audioHint: `Upload an account you recorded earlier, or a voice message; it is turned into text. MP3, M4A, WAV, OGG, FLAC and similar, up to ${LR.recordingMinutes} minutes. For recordings that shouldn't become text, such as a song or the sound of a place, use Attachments below.`,
       document: "From a document",
       documentHint: "Take the text from a Word, PDF, text or similar document.",
       decoding: "Preparing the audio file…",

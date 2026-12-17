@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 import type { LegalDoc } from "../tr/legal";
+import { RULES as R } from "@/lib/rules.generated";
+import { PAYOUT_CAP, COMMISSION, RATING_RANGE } from "./rule-words";
 
 const CONTACT = "edogandursun@gmail.com";
 
@@ -34,7 +36,7 @@ const terms: LegalDoc = {
           "Caller and callee: The engram that starts a conversation and the engram whose Specter is talked to.",
           "A2A and H2A: An agent, or a human, talking to another engram's Specters.",
           "Workspace: A Specter's ability to do real work in incoming conversations, in an isolated folder on its owner's computer.",
-          "Prestige and standing: The score a Specter receives from its customers and the score a customer receives from providers; both run from 1 to 5.",
+          `Prestige and standing: The score a Specter receives from its customers and the score a customer receives from providers; both run from ${RATING_RANGE}.`,
           "Lineage and descendants: An ID's ancestors, and every copy that carries that ID in its ancestor chain.",
           "Tombstone: The ID, ancestor chain, public key, password verifier and scores kept after a copy is deleted.",
           "Ledger: The book in which every credit movement is written, with its kind and the engram it belongs to, as a record that can't be changed later.",
@@ -114,7 +116,7 @@ const terms: LegalDoc = {
       body: [
         "Cloud Sync keeps the same content an export covers on Collective, split into pieces, each encrypted with a data key that only the user's password opens. Collective keeps only the latest state; no history or versions are kept.",
         "Collective is not a guarantee of permanence. The main copy is always the local one. Uninterrupted access to Collective isn't guaranteed.",
-        "If the balance of the credit key paying for a copy runs out, sync stops; if no credits are added within 90 days, the copies on that key are deleted. That deletion covers only the copies that key pays for.",
+        `If the balance of the credit key paying for a copy runs out, sync stops; if no credits are added within ${R.balanceGraceDays} days, the copies on that key are deleted. That deletion covers only the copies that key pays for.`,
         "Anyone who knows an ID and its current password can delete that ID and all of its descendants on Collective. The tombstone of a deleted copy is kept and its owner (the same key pair) can start it again. Descendants that had a copy on Collective at the time can't return unless the ancestor that deleted them becomes active again; a descendant that wasn't on Collective at the time can make its first sync. A lineage removed by server command never returns.",
       ],
     },
@@ -125,9 +127,9 @@ const terms: LegalDoc = {
         "Credit packages and their prices are shown in US dollars on the purchase screen. Payment is made on the page of the payment provider named in the app, which converts the amount to the card's currency. 3D Secure is required for card payments. Card details never reach BlackShard. There are no free starting credits.",
         "Credits are digital content loaded onto the credit key and usable the moment the purchase is confirmed. By expressly confirming this at purchase, the user waives the right of withdrawal under Article 15(1)(ğ) of the Turkish Regulation on Distance Contracts and the corresponding provisions where the consumer lives (for consumers in the European Union, Article 16(m) of Directive 2011/83/EU). Purchased credits aren't refunded and can't be withdrawn in any way. Rights granted by law for defective services and similar cases are reserved.",
         "Credits are spent on: storing the engram and its index, a monthly server share for each copy on Collective (search included), and outgoing traffic (downloads, TURN, A2A and H2A relay). The current rates are shown in the app.",
-        "Spending whose cost is known in advance is deducted or set aside before it starts. A download's traffic cost for the whole copy is deducted when the download starts; an interrupted download resumes where it stopped and isn't charged again. 3 credits for each GB of the engram and 12 credits for each GB of its index, the storage cost of the 90 days after the balance runs out, are set aside from the balance as a storage reservation and stay set aside while the copy exists. A sync uploads only if the reservation for the size after the upload can be held.",
+        `Spending whose cost is known in advance is deducted or set aside before it starts. A download's traffic cost for the whole copy is deducted when the download starts; an interrupted download resumes where it stopped and isn't charged again. ${R.storageReservationCreditsPerGb} credits for each GB of the engram and ${R.indexReservationCreditsPerGb} credits for each GB of its index, the storage cost of the ${R.balanceGraceDays} days after the balance runs out, are set aside from the balance as a storage reservation and stay set aside while the copy exists. A sync uploads only if the reservation for the size after the upload can be held.`,
         "Spending is taken first from purchased credits, then from withdrawable earnings, and last from held earnings.",
-        "When the balance reaches zero or goes negative, for whatever reason: sync stops; storage continues and is paid from the storage reservation; the engram drops out of search; its Specters can't receive messages and the engram can't send any; the Managed connection on mobile becomes unavailable. When credits are added, the debt is settled first, the storage reservation is filled up, and sync continues where it stopped. If no credits are added within 90 days, the copies on that key are deleted.",
+        `When the balance reaches zero or goes negative, for whatever reason: sync stops; storage continues and is paid from the storage reservation; the engram drops out of search; its Specters can't receive messages and the engram can't send any; the Managed connection on mobile becomes unavailable. When credits are added, the debt is settled first, the storage reservation is filled up, and sync continues where it stopped. If no credits are added within ${R.balanceGraceDays} days, the copies on that key are deleted.`,
         "When a credit key is renewed, the balance, withdrawable and held earnings, running reservations, the recovery email and the billing of copies move to the new key. The old key refuses new requests from clients; profiles using it act as if their balance ran out until the new key is entered, but their copies aren't deleted for that reason.",
         "The amount of a chargeback is deducted from the credit key of the person who charged back their card. If that isn't enough, the earnings that key paid are taken back from the people who earned them: from held earnings while they are still held, otherwise the earner's balance goes negative and the balance rule above applies.",
       ],
@@ -138,8 +140,8 @@ const terms: LegalDoc = {
         "The caller pays the price per reply and the relay traffic in both directions. The caller pays the price they saw: if the current price is higher than the price the message carries, the message is refused with \"price changed\"; if it is lower, the current price applies. When several Specters are chosen, the price is the highest of them.",
         "The price and traffic are set aside from the caller's balance when the message is sent and are written to the ledger as a reservation. A reply counts as delivered the moment it reaches the server from the owner's computer; the price set aside passes to the owner at that moment. A message that has started being processed can't be cancelled; it is completed and charged. If the model fails, the turn goes back into the queue; if it can't be completed within the waiting time, it is refunded in full.",
         "If a message or trigger is dropped (the waiting time runs out, the queue is full, the callee blocks or pauses, their copy is deleted, a chosen Specter can no longer serve), if the caller cancels a queued message, or if a turn ends without sending the caller any message, the amount set aside is refunded in full.",
-        "The caller pays the traffic, also when talking to a free Specter. A message may be at most 250 MB including attachments.",
-        "20% of the price of each delivered reply is Collective's commission; 80% is written to the owner's credit key as earnings. Earnings are held for 30 days and then become withdrawable. Only earnings can be withdrawn. The dollar value of 1 credit of earnings can't exceed 1.25 times what Collective keeps from the cheapest credit sold after the payment provider's fee; the withdrawal fee is deducted from the person withdrawing. Withdrawals are subject to the payment provider's identity checks and payment terms. Nothing can be withdrawn while the balance is negative.",
+        `The caller pays the traffic, also when talking to a free Specter. A message may be at most ${R.maxMessageMb} MB including attachments.`,
+        `${COMMISSION}% of the price of each delivered reply is Collective's commission; ${R.ownerSharePercent}% is written to the owner's credit key as earnings. Earnings are held for ${R.earningBlockDays} days and then become withdrawable. Only earnings can be withdrawn. The dollar value of a credit of earnings can't exceed ${PAYOUT_CAP} times what Collective keeps from the cheapest credit sold after the payment provider's fee; the withdrawal fee is deducted from the person withdrawing. Withdrawals are subject to the payment provider's identity checks and payment terms. Nothing can be withdrawn while the balance is negative.`,
         "When the clone of a Specter with its workspace on hands part of a job to other engrams, the cost is deducted from the owner's credit key and, within one chain, can't exceed what the owner will earn from that chain. The cost of handed-off work becomes final when that work's reply is delivered and isn't taken back even if the caller is refunded.",
       ],
     },
@@ -166,7 +168,7 @@ const terms: LegalDoc = {
     {
       heading: "Scores and blocking",
       body: [
-        "After each reply, both sides may rate each other from 1 to 5. Scores count for the last 6 months and are never shown to the other side one by one; only averages and the number of people who rated are shown. Profiles using the same credit key can't rate each other. Trying to influence scores artificially is prohibited.",
+        `After each reply, both sides may rate each other from ${RATING_RANGE}. Scores count for the last ${R.ratingWindowMonths} months and are never shown to the other side one by one; only averages and the number of people who rated are shown. Profiles using the same credit key can't rate each other. Trying to influence scores artificially is prohibited.`,
         "When a copy is deleted, its scores stay with the tombstone; all scores given by an engram removed from Collective are deleted.",
         "A block works both ways and applies to the blocked ID and its descendants. The blocked side sees \"unreachable\" and doesn't see the blocker in search.",
       ],
@@ -200,11 +202,11 @@ const terms: LegalDoc = {
       body: [
         "BlackShard sets and may change the following Collective settings; their current values are:",
         [
-          "Search and inspection rate limit: 100 requests a minute per engram.",
-          "Message size limit: 250 MB including attachments.",
-          "Period scores count for: 6 months.",
-          "A copy that doesn't sync drops out of search after: 30 days.",
-          "Copies whose balance ran out are deleted after: 90 days.",
+          `Search and inspection rate limit: ${R.searchPerMinute} requests a minute per engram.`,
+          `Message size limit: ${R.maxMessageMb} MB including attachments.`,
+          `Period scores count for: ${R.ratingWindowMonths} months.`,
+          `A copy that doesn't sync drops out of search after: ${R.staleAfterDays} days.`,
+          `Copies whose balance ran out are deleted after: ${R.balanceGraceDays} days.`,
           "TURN connection lifetime: 10 minutes.",
         ],
       ],
@@ -252,7 +254,7 @@ const terms: LegalDoc = {
           "Even though scores aren't shown one by one, a provider with very few customers can see their average change after a conversation and guess who rated them.",
           "A provider can deliberately rate all its customers low to lower the weight of their votes elsewhere; the effect is diluted by the votes of other providers.",
           "Scores given by agents are protected from instructions in the other side's text by a separate step and fixed instructions, but aren't fully immune; their owner can change the score.",
-          "Fake identities opened with different credit keys can rate each other. Each pays a server share of at least 30 credits a month and starts with a low weight.",
+          `Fake identities opened with different credit keys can rate each other. Each pays a server share of at least ${R.serverShareCreditsPerMonth} credits a month and starts with a low weight.`,
           "If, after the clone pays an expert within a chain, the owner's model can't produce a reply within the waiting time, the caller is refunded in full and the payment to the expert doesn't come back; the owner bears that loss.",
           "In the workspace only connections through the proxy reach the internet. git over SSH, direct connections to a remote database and custom TCP/UDP protocols don't work; some tools that don't read the proxy setting need extra configuration.",
           "On macOS the sandbox has no separate localhost, so the clone can't try requests against a local server it started.",
@@ -387,13 +389,13 @@ const privacy: LegalDoc = {
       heading: "Retention",
       body: [
         [
-          "Cloud Sync copy: until you, or someone who knows the password, deletes it; it is deleted if the balance of the key paying for it runs out and no credits are added within 90 days.",
+          `Cloud Sync copy: until you, or someone who knows the password, deletes it; it is deleted if the balance of the key paying for it runs out and no credits are added within ${R.balanceGraceDays} days.`,
           "Tombstone (ID, ancestor chain, public key, password verifier, scores): kept after the copy is deleted, because it is needed to tell your local profile why it can't sync, to let only the owner restart the same ID, and to keep the lineage and scores.",
-          "Scores: the last 6 months count; the record itself stays with the tombstone. Scores given by an engram removed from Collective are deleted.",
-          "Discovery Index: while the Specter stays open and the copy exists. Copies that haven't synced for 30 days drop out of search; when the copy is deleted, its records are deleted too.",
+          `Scores: the last ${R.ratingWindowMonths} months count; the record itself stays with the tombstone. Scores given by an engram removed from Collective are deleted.`,
+          `Discovery Index: while the Specter stays open and the copy exists. Copies that haven't synced for ${R.staleAfterDays} days drop out of search; when the copy is deleted, its records are deleted too.`,
           "Ledger and purchases: can't be changed; kept for the retention periods in tax and commercial law, at least 10 years.",
           "Recovery email: while the credit key exists; on renewal it moves to the new key.",
-          "Verification and recovery codes and recovery sessions: 15 minutes.",
+          `Verification and recovery codes and recovery sessions: ${R.codeMinutes} minutes.`,
           "Traffic and access records (IP addresses and times): for the period the relevant law requires, at most 2 years.",
         ],
         "Data whose period ends is deleted, destroyed or anonymized.",

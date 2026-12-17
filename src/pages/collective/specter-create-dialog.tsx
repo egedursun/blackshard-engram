@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Segmented } from "@/components/ui/segmented";
 import { ModePicker } from "./specter-mode";
 import { localized, useSpecterSchema } from "./use-specters";
+import { RULES } from "@/lib/rules.generated";
 
 type Template = "none" | "legacy" | "bond" | "expert" | "probe";
 const TEMPLATES: Template[] = ["none", "legacy", "bond", "expert", "probe"];
@@ -114,8 +115,8 @@ function Sections({ schema, chosen, setChosen, query }: { schema: SpecterSchema;
   );
 }
 
-export const ABOUT_MIN = 100;
-export const ABOUT_MAX = 300;
+export const ABOUT_MIN = RULES.descriptionMinChars;
+export const ABOUT_MAX = RULES.descriptionMaxChars;
 
 export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open: boolean; maxName: number; onClose: () => void; onCreate: (name: string, description: string, fields: number[], mode: SpecterMode) => void }) {
   const C = t.collective.specters.create;
