@@ -80,9 +80,9 @@ export function QuestionView({
       <div ref={sentinelRef} aria-hidden="true" className="h-px" />
       <header
         className={cn(
-          "sticky top-0 z-10 -mx-3 flex items-center justify-between gap-6 rounded-xl px-3 py-2.5 transition-[background-color,box-shadow,backdrop-filter] duration-200",
+          "sticky top-0 z-10 -mx-3 flex items-center justify-between gap-6 rounded-xl px-3 py-2.5 transition-[background-color,box-shadow,backdrop-filter] duration-200 max-md:-mx-4 max-md:gap-3 max-md:rounded-none max-md:px-4",
           stuck
-            ? "bg-[color-mix(in_oklab,var(--card)_82%,transparent)] shadow-[0_8px_24px_-16px_rgb(0_0_0/0.8)] ring-1 ring-inset ring-border/60 backdrop-blur-xl"
+            ? "bg-[color-mix(in_oklab,var(--card)_82%,transparent)] shadow-[0_8px_24px_-16px_rgb(0_0_0/0.8)] ring-1 ring-inset ring-border/60 backdrop-blur-xl max-md:bg-[color-mix(in_oklab,var(--card)_96%,transparent)] max-md:ring-0 max-md:border-b max-md:border-border/60"
             : "bg-transparent",
         )}
       >

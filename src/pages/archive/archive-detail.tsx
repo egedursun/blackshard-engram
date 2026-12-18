@@ -261,6 +261,7 @@ export function SentBody({ item }: { item: ArchiveItem }) {
   if (needsText) {
     if (textFailed) return <Notice>{D.loadFailed}</Notice>;
     if (text === null) return <Notice icon={<Loader2 className="size-4 animate-spin" />}>{D.loading}</Notice>;
+    if (!text.trim()) return <Notice>{D.noText}</Notice>;
     return (
       <div className="space-y-3">
         {item.textOnly && <p className="text-[12px] text-muted-foreground">{D.documentNote}</p>}

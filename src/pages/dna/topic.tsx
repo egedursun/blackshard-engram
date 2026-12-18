@@ -130,12 +130,12 @@ export type Tone = keyof typeof TONES;
 export function Insight({ tone = "calm", title, meta, aside, children, footer }: { tone?: Tone; title: ReactNode; meta?: ReactNode; aside?: ReactNode; children?: ReactNode; footer?: ReactNode }) {
   return (
     <li className={cn("rounded-xl px-4 py-3 ring-1 ring-inset", TONES[tone])}>
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p className="truncate text-[14.5px] leading-5 font-semibold text-foreground">{title}</p>
-          {meta && <div className="mt-0.5 truncate text-[12px] leading-4 text-muted-foreground">{meta}</div>}
+      <div className="flex items-center justify-between gap-4 max-md:flex-col max-md:items-start max-md:gap-2">
+        <div className="min-w-0 max-md:w-full">
+          <p className="truncate text-[14.5px] leading-5 font-semibold text-foreground max-md:whitespace-normal">{title}</p>
+          {meta && <div className="mt-0.5 truncate text-[12px] leading-4 text-muted-foreground max-md:whitespace-normal">{meta}</div>}
         </div>
-        {aside && <div className="flex shrink-0 items-center gap-2">{aside}</div>}
+        {aside && <div className="flex shrink-0 flex-wrap items-center gap-2">{aside}</div>}
       </div>
       {children && <div className="mt-2 text-[13px] leading-5 text-foreground/80">{children}</div>}
       {footer && <div className="mt-2">{footer}</div>}

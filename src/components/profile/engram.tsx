@@ -231,7 +231,7 @@ export function EngramSection({ profile }: { profile: Profile }) {
 
   return (
     <Section title={t.engram.section.title} description={t.engram.section.description}>
-      <div className="flex items-center justify-between gap-6 rounded-xl bg-background/30 px-4 py-3.5 ring-1 ring-inset ring-border/60">
+      <div className="flex items-center justify-between gap-6 rounded-xl bg-background/30 px-4 py-3.5 ring-1 ring-inset ring-border/60 max-md:flex-col max-md:items-stretch max-md:gap-3">
         <div className="flex min-w-0 items-center gap-3.5">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-cyan/10 text-brand-cyan ring-1 ring-inset ring-brand-cyan/20">
             <FileArchive className="size-[18px]" aria-hidden="true" />
@@ -247,7 +247,7 @@ export function EngramSection({ profile }: { profile: Profile }) {
             )}
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="shrink-0">
+        <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="shrink-0 max-md:h-10">
           <Upload /> {t.engram.section.action}
         </Button>
       </div>

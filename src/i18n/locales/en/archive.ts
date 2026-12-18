@@ -108,6 +108,7 @@ export const archive: Messages["archive"] = {
     documentNote: "This document was sent before original files were kept, so only its text is here. A copy is saved as text.",
     loading: "Loading…",
     loadFailed: "The content couldn't be loaded.",
+    noText: "No readable text was found in this document. Save a copy to open it in its own app.",
     transcript: "What was heard",
     speaker: (n: string) => `Speaker ${n}`,
     language: "Language",

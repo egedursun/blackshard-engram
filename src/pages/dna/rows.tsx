@@ -62,7 +62,7 @@ export function FindingRow({ finding }: { finding: ClinvarFinding }) {
     <Insight
       tone={findingTone(finding)}
       title={
-        <span className="flex min-w-0 items-baseline gap-2.5">
+        <span className="flex min-w-0 items-baseline gap-2.5 max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-0.5">
           <span className="shrink-0">{finding.gene}</span>
           <Conditions list={finding.conditions} />
         </span>

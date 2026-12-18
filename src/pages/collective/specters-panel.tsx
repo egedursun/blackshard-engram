@@ -167,15 +167,15 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
           </div>
           <PrismArt className="hidden h-full w-full md:block" />
         </div>
-        <div id="specters-pause" className={cn("flex items-center gap-4 border-t px-6 py-4 transition-colors", book.paused ? "border-warning/30 bg-warning/[0.07]" : "border-border/60 bg-background/30")}>
-          <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset", book.paused ? "bg-warning/12 text-warning ring-warning/30" : "bg-success/12 text-success ring-success/30")}>
-            {book.paused ? <PauseCircle className="size-5" /> : <Radio className="size-5" />}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[14px] font-semibold text-foreground">{L.pause.label}</p>
-            <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{book.paused ? L.pause.on : L.pause.off}</p>
+        <div id="specters-pause" className={cn("border-t px-6 py-4 transition-colors max-md:px-4", book.paused ? "border-warning/30 bg-warning/[0.07]" : "border-border/60 bg-background/30")}>
+          <div className="flex items-center gap-4 max-md:gap-3">
+            <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset", book.paused ? "bg-warning/12 text-warning ring-warning/30" : "bg-success/12 text-success ring-success/30")}>
+              {book.paused ? <PauseCircle className="size-5" /> : <Radio className="size-5" />}
+            </span>
+            <p className="min-w-0 flex-1 text-[14px] font-semibold text-foreground">{L.pause.label}</p>
+            <Toggle hideLabel checked={book.paused} disabled={busy} label={L.pause.label} onChange={(paused) => void run(() => apply(() => api.spectersSetPaused(paused)))} />
           </div>
-          <Toggle hideLabel checked={book.paused} disabled={busy} label={L.pause.label} onChange={(paused) => void run(() => apply(() => api.spectersSetPaused(paused)))} />
+          <p className="mt-2 text-[12.5px] leading-5 text-muted-foreground md:pr-16 md:pl-14">{book.paused ? L.pause.on : L.pause.off}</p>
         </div>
       </section>
 

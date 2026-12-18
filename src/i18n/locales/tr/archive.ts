@@ -106,6 +106,7 @@ export const archive = {
     documentNote: "Bu belge, özgün dosyalar saklanmaya başlamadan önce gönderildi; yalnızca metni var. Kopyası metin olarak kaydedilir.",
     loading: "Yükleniyor…",
     loadFailed: "İçerik yüklenemedi.",
+    noText: "Bu belgede okunabilir metin bulunamadı. Kopyasını kaydedip kendi uygulamasıyla açabilirsin.",
     transcript: "Duyulanlar",
     speaker: (n: string) => `Konuşmacı ${n}`,
     language: "Dil",
