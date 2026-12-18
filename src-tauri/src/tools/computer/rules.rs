@@ -123,26 +123,77 @@ fn glob(pattern: &str, text: &str, slash_bounded: bool) -> bool {
 }
 
 pub fn parts(command: &str) -> Vec<String> {
+    split_command(command, !cfg!(windows))
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Quote {
+    Single,
+    Double,
+    Ansi,
+}
+
+fn split_command(command: &str, bash: bool) -> Vec<String> {
+    let escape = if bash { '\\' } else { '`' };
     let mut out = Vec::new();
     let mut current = String::new();
-    let mut quote: Option<char> = None;
+    let mut quote: Option<Quote> = None;
     let chars: Vec<char> = command.chars().collect();
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
-        match quote {
-            Some(q) if c == q => quote = None,
-            Some(_) => {}
-            None if c == '\'' || c == '"' => quote = Some(c),
-            None if c == ';' || c == '\n' || c == '|' || c == '&' || (c == '$' && chars.get(i + 1) == Some(&'(')) || c == '`' => {
-                out.push(std::mem::take(&mut current));
-                while i + 1 < chars.len() && matches!(chars[i + 1], '&' | '|') {
-                    i += 1;
+        let next = chars.get(i + 1).copied();
+        let substitution = (c == '$' && next == Some('(')) || (bash && c == '`');
+        let escaped = match quote {
+            None | Some(Quote::Double) => c == escape,
+            Some(Quote::Ansi) => c == '\\',
+            Some(Quote::Single) => false,
+        };
+        if escaped {
+            current.push(c);
+            if let Some(n) = next {
+                current.push(n);
+            }
+            i += 2;
+            continue;
+        }
+        let split = match quote {
+            Some(Quote::Single) | Some(Quote::Ansi) => {
+                if c == '\'' {
+                    quote = None;
                 }
-                i += 1;
+                false
+            }
+            Some(Quote::Double) => {
+                if c == '"' {
+                    quote = None;
+                }
+                substitution
+            }
+            None if bash && c == '$' && next == Some('\'') => {
+                quote = Some(Quote::Ansi);
+                current.push(c);
+                current.push('\'');
+                i += 2;
                 continue;
             }
-            None => {}
+            None if c == '\'' => {
+                quote = Some(Quote::Single);
+                false
+            }
+            None if c == '"' => {
+                quote = Some(Quote::Double);
+                false
+            }
+            None => matches!(c, ';' | '\n' | '|' | '&' | '(') || substitution,
+        };
+        if split {
+            out.push(std::mem::take(&mut current));
+            while i + 1 < chars.len() && matches!(chars[i + 1], '&' | '|') {
+                i += 1;
+            }
+            i += 1;
+            continue;
         }
         current.push(c);
         i += 1;
@@ -206,6 +257,14 @@ mod tests {
         assert!(allows(&rules, Kind::Shell, "ls -la && git status"));
         assert!(!allows(&rules, Kind::Shell, "git status && rm -rf ~"), "every part of a command must be allowed");
         assert!(!allows(&rules, Kind::Shell, "ls $(rm -rf ~)"));
+        for hidden in ["ls \"$(rm -rf ~)\"", "ls \"`rm -rf ~`\"", "ls <(rm -rf ~)", "ls \\'$(rm -rf ~)\\'", "ls $'\\'' ; rm -rf ~ ; echo ''"] {
+            assert!(!split_command(hidden, true).iter().all(|piece| glob("ls *", piece, false)), "bash runs the hidden command in {hidden}");
+        }
+        for hidden in ["ls (Remove-Item -Recurse ~)", "ls \"$(Remove-Item ~)\"", "ls \"a\\\" ; Remove-Item ~ ; \"", "ls @(Remove-Item ~)"] {
+            assert!(!split_command(hidden, false).iter().all(|piece| glob("ls *", piece, false)), "PowerShell runs the hidden command in {hidden}");
+        }
+        assert_eq!(split_command("python3 -c \"print(1)\" && echo 'a;b'", true), vec!["python3 -c \"print(1)\"", "echo 'a;b'"]);
+        assert_eq!(split_command("find . -name x -exec echo {} \\;", true), vec!["find . -name x -exec echo {} \\;"]);
         assert!(!allows(&rules, Kind::Shell, "git push"));
         assert!(allows(&rules, Kind::Write, "/Users/elif/Notlar/2026/aralik.md"));
         assert!(!allows(&rules, Kind::Write, "/Users/elif/Notlar-eski/a.md"));
