@@ -72,7 +72,7 @@ function Qr({ invitation }: { invitation: MobileInvitation | null }) {
   );
 }
 
-function FirewallCard({ firewall, onChange }: { firewall: MobileFirewall; onChange: (next: MobileFirewall) => void }) {
+function FirewallCard({ firewall, onChange, onManaged }: { firewall: MobileFirewall; onChange: (next: MobileFirewall) => void; onManaged?: () => void }) {
   const F = t.mobile.dialog.firewall;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: "success" | "muted" | "destructive"; text: string } | null>(null);
@@ -108,8 +108,8 @@ function FirewallCard({ firewall, onChange }: { firewall: MobileFirewall; onChan
         <div className="min-w-0 flex-1 space-y-3">
           <div className="space-y-1">
             <h3 id="firewall-title" className="text-[15px] font-semibold text-foreground">{firewall.state === "blocked" ? F.blockedTitle : F.askTitle}</h3>
-            <p className="text-[13px] leading-relaxed text-muted-foreground">{(firewall.state === "ask" ? F.askBody[firewall.guard] : undefined) ?? F.body[firewall.guard] ?? F.body.macos}</p>
-            <p className="text-[12.5px] leading-relaxed text-muted-foreground/90">{F.scope}</p>
+            <p className="text-[13px] leading-relaxed text-muted-foreground">{firewall.locked ? (F.lockedBody[firewall.guard] ?? F.lockedBody.macos) : ((firewall.state === "ask" ? F.askBody[firewall.guard] : undefined) ?? F.body[firewall.guard] ?? F.body.macos)}</p>
+            {!firewall.locked && <p className="text-[12.5px] leading-relaxed text-muted-foreground/90">{F.scope}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             {firewall.canAllow && (
@@ -118,13 +118,45 @@ function FirewallCard({ firewall, onChange }: { firewall: MobileFirewall; onChan
                 {busy ? F.waiting : F.allow}
               </Button>
             )}
+            {firewall.locked && onManaged && (
+              <Button onClick={onManaged}>
+                <Globe2 /> {F.useManaged}
+              </Button>
+            )}
             {firewall.canOpenSettings && (
               <Button variant="outline" onClick={() => void api.mobileFirewallSettings().catch((err) => setNote({ tone: "destructive", text: toBackendError(err).message }))} disabled={busy}>
                 <Settings2 /> {F.settings}
               </Button>
             )}
           </div>
+          {firewall.managed && !firewall.locked && firewall.guard === "macos" && (
+            <ol className="space-y-2.5 rounded-xl bg-background/50 p-4 ring-1 ring-inset ring-border/70">
+              <p className="pb-1 text-[12.5px] font-medium text-foreground/90">{F.managedTitle}</p>
+              {F.managedSteps.map((step, index) => (
+                <li key={step} className="flex items-start gap-3 text-[13px] leading-snug text-foreground/85">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-warning/15 text-[11.5px] font-semibold text-warning tabular-nums">{index + 1}</span>
+                  <span className="min-w-0 pt-0.5">{step}</span>
+                </li>
+              ))}
+              {firewall.appPath && (
+                <li className="flex flex-wrap items-center gap-2 pt-1 pl-9">
+                  <code className="min-w-0 truncate rounded-md bg-muted/60 px-2 py-1 font-mono text-[11.5px] text-muted-foreground" title={firewall.appPath}>{firewall.appPath}</code>
+                  <Button size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(firewall.appPath ?? "").then(() => setNote({ tone: "muted", text: F.pathCopied }))}>
+                    <Copy /> {F.copyPath}
+                  </Button>
+                </li>
+              )}
+            </ol>
+          )}
           {busy && <p className="text-[12.5px] text-muted-foreground">{F.waitingHint[firewall.guard] ?? F.waitingHint.macos}</p>}
+          {!firewall.locked && onManaged && (
+            <p className="text-[12.5px] leading-snug text-muted-foreground">
+              {F.orManaged}{" "}
+              <button type="button" onClick={onManaged} className="cursor-pointer font-medium text-brand-cyan underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                {F.useManaged}
+              </button>
+            </p>
+          )}
           {note && <p role="status" className={cn("text-[12.5px] leading-snug", note.tone === "destructive" ? "text-destructive" : "text-muted-foreground")}>{note.text}</p>}
         </div>
       </div>
@@ -364,7 +396,7 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
             )}
             {firewall && (
               <div className="mb-7 empty:hidden">
-                <FirewallCard firewall={firewall} onChange={setFirewall} />
+                <FirewallCard firewall={firewall} onChange={setFirewall} onManaged={mode === "local" ? () => choose("managed") : undefined} />
               </div>
             )}
 

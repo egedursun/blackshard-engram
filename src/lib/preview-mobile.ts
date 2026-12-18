@@ -63,10 +63,10 @@ export function mobilePreview(cmd: string, args?: Record<string, unknown>): unkn
       return { devices: paired, mode, keychain: true, managed: managedState(mode) };
     case "mobile_firewall": {
       const query = new URLSearchParams(window.location.search);
-      return { state: query.get("firewall") ?? "open", guard: query.get("guard") ?? "macos", canAllow: true, canOpenSettings: query.get("guard") !== "ufw" };
+      return { state: query.get("firewall") ?? "open", guard: query.get("guard") ?? "macos", canAllow: query.get("managed") === null, canOpenSettings: query.get("guard") !== "ufw" && query.get("locked") === null, managed: query.get("managed") !== null, locked: query.get("locked") !== null, appPath: "/Applications/BlackShard.app" };
     }
     case "mobile_firewall_allow":
-      return new Promise((resolve) => setTimeout(() => resolve({ state: "open", guard: new URLSearchParams(window.location.search).get("guard") ?? "macos", canAllow: true, canOpenSettings: true }), 1500));
+      return new Promise((resolve) => setTimeout(() => resolve({ state: "open", guard: new URLSearchParams(window.location.search).get("guard") ?? "macos", canAllow: true, canOpenSettings: true, managed: false, locked: false, appPath: "/Applications/BlackShard.app" }), 1500));
     case "mobile_firewall_settings":
       return undefined;
     case "mobile_unpair":

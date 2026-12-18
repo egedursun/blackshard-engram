@@ -4,6 +4,7 @@ use crate::error::{AppError, AppResult};
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
+#[allow(dead_code)]
 pub enum State {
     Open,
     Blocked,
@@ -22,13 +23,16 @@ pub enum Guard {
     None,
 }
 
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Firewall {
     pub state: State,
     pub guard: Guard,
     pub can_allow: bool,
     pub can_open_settings: bool,
+    pub managed: bool,
+    pub locked: bool,
+    pub app_path: Option<String>,
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -93,6 +97,7 @@ mod platform {
     use std::process::Command;
 
     const TOOL: &str = "/usr/libexec/ApplicationFirewall/socketfilterfw";
+    const MANAGED: &str = "/Library/Managed Preferences/com.apple.security.firewall.plist";
 
     fn run(args: &[&str]) -> String {
         Command::new(TOOL).args(args).output().map(|o| format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))).unwrap_or_default()
@@ -124,7 +129,10 @@ mod platform {
     pub fn check(_port: u16) -> Firewall {
         let developer = target().is_some_and(|t| developer_id(&t));
         let state = mac_state(&run(&["--getglobalstate"]), &run(&["--getblockall"]), &run(&["--listapps"]), &run(&["--getallowsigned"]), &paths(), developer);
-        Firewall { state, guard: Guard::Macos, can_allow: true, can_open_settings: true }
+        let managed = std::path::Path::new(MANAGED).exists();
+        let locked = managed && Command::new("/usr/bin/defaults").args(["read", MANAGED.trim_end_matches(".plist"), "BlockAllIncoming"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "1");
+        let state = if locked { State::Blocked } else { state };
+        Firewall { state, guard: Guard::Macos, can_allow: !managed, can_open_settings: !locked, managed, locked, app_path: target().map(|t| t.display().to_string()) }
     }
 
     fn applescript_text(text: &str) -> String {
@@ -139,6 +147,9 @@ mod platform {
             applescript_text(prompt)
         );
         let output = Command::new("/usr/bin/osascript").arg("-e").arg(script).output()?;
+        if String::from_utf8_lossy(&output.stdout).contains("cannot be modified") || String::from_utf8_lossy(&output.stderr).contains("cannot be modified") {
+            return Err(AppError::Validation(crate::t!("core.mobile.firewall.managed")));
+        }
         if output.status.success() {
             return Ok(());
         }
@@ -178,13 +189,15 @@ mod platform {
     pub fn check(_port: u16) -> Firewall {
         let profiles = powershell("(Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object { $_.Enabled -eq 'True' } | Measure-Object).Count").map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
         let actions = powershell(&format!(
-            "Get-NetFirewallApplicationFilter -Program {} -ErrorAction SilentlyContinue | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object {{ $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' }} | ForEach-Object {{ $_.Action.ToString() }}",
+            "Get-NetFirewallApplicationFilter -PolicyStore ActiveStore -Program {} -ErrorAction SilentlyContinue | Get-NetFirewallRule -PolicyStore ActiveStore -ErrorAction SilentlyContinue | Where-Object {{ $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' }} | ForEach-Object {{ $_.Action.ToString() }}",
             quoted(&exe())
         ))
         .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
         .unwrap_or_default();
+        let ignored = powershell("(Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object { $_.Enabled -eq 'True' -and $_.AllowLocalFirewallRules -eq 'False' } | Measure-Object).Count").map(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u32>().unwrap_or(0) > 0).unwrap_or(false);
         let state = if profiles.trim().is_empty() { State::Unknown } else { windows_state(&profiles, &actions) };
-        Firewall { state, guard: Guard::Windows, can_allow: true, can_open_settings: true }
+        let locked = ignored && state != State::Open;
+        Firewall { state, guard: Guard::Windows, can_allow: !ignored, can_open_settings: !ignored, managed: ignored, locked, app_path: Some(exe()) }
     }
 
     pub fn allow(_port: u16, _prompt: &str) -> AppResult<()> {
@@ -225,13 +238,13 @@ mod platform {
                 Ok(_) => State::Blocked,
                 Err(_) => State::Ask,
             };
-            return Firewall { state, guard: Guard::Ufw, can_allow: has_pkexec, can_open_settings: false };
+            return Firewall { state, guard: Guard::Ufw, can_allow: has_pkexec, can_open_settings: false, managed: false, locked: false, app_path: None };
         }
         if firewalld_running() {
             let open = Command::new("firewall-cmd").arg(format!("--query-port={port}/udp")).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "yes");
-            return Firewall { state: if open { State::Open } else { State::Blocked }, guard: Guard::Firewalld, can_allow: has_pkexec, can_open_settings: false };
+            return Firewall { state: if open { State::Open } else { State::Blocked }, guard: Guard::Firewalld, can_allow: has_pkexec, can_open_settings: false, managed: false, locked: false, app_path: None };
         }
-        Firewall { state: State::Open, guard: Guard::None, can_allow: false, can_open_settings: false }
+        Firewall { state: State::Open, guard: Guard::None, can_allow: false, can_open_settings: false, managed: false, locked: false, app_path: None }
     }
 
     pub fn allow(port: u16, _prompt: &str) -> AppResult<()> {

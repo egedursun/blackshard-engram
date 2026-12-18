@@ -1288,7 +1288,8 @@
     "firewall": {
       "prompt": "BlackShard needs a firewall exception so your phone can reach this computer on the same network.",
       "cancelled": "Permission wasn't given. You can try again any time.",
-      "no_settings": "This system has no window for firewall settings."
+      "no_settings": "This system has no window for firewall settings.",
+      "managed": "This Mac is managed by an organisation profile, so apps can't be added to the firewall by command. Add BlackShard with + in the firewall options."
     }
   }
 }

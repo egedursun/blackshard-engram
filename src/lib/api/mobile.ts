@@ -27,6 +27,9 @@ export interface MobileFirewall {
   guard: FirewallGuard;
   canAllow: boolean;
   canOpenSettings: boolean;
+  managed: boolean;
+  locked: boolean;
+  appPath: string | null;
 }
 
 export interface MobileInvitation {

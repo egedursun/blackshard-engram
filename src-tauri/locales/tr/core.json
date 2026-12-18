@@ -1288,7 +1288,8 @@
     "firewall": {
       "prompt": "BlackShard, telefonunun bu bilgisayara aynı ağdan bağlanabilmesi için güvenlik duvarında izin istiyor.",
       "cancelled": "İzin verilmedi. İstediğin zaman yeniden deneyebilirsin.",
-      "no_settings": "Bu sistemde güvenlik duvarı ayarları için bir pencere yok."
+      "no_settings": "Bu sistemde güvenlik duvarı ayarları için bir pencere yok.",
+      "managed": "Bu Mac bir kurum profiliyle yönetiliyor; güvenlik duvarına komutla uygulama eklenemiyor. BlackShard'ı Güvenlik Duvarı seçeneklerinde + ile ekle."
     }
   }
 }
