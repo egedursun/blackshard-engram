@@ -225,7 +225,7 @@ const terms: LegalDoc = {
     {
       heading: "Bildirimler",
       body: [
-        "Hesap olmadığı için BlackShard kullanıcıya yalnızca uygulamanın içinden ve kredi anahtarının kurtarma e-postasıyla ulaşır. O adres yalnızca anahtar kurtarma, \"ID'mi bilmiyorum\" akışı ve Collective'den kaldırma bildirimi için kullanılır.",
+        "Hesap olmadığı için BlackShard kullanıcıya yalnızca uygulamanın içinden ve kredi anahtarının kurtarma e-postasıyla ulaşır. O adres yalnızca anahtar kurtarma, \"ID'mi bilmiyorum\" akışı, Collective'den kaldırma bildirimi, destek ekibinin yazışması ve hukuki silme talebinde sahipliği doğrulayan kod için kullanılır.",
       ],
     },
     {
@@ -395,7 +395,7 @@ const privacy: LegalDoc = {
         "Verileri yalnızca şu alıcılara aktarırız:",
         [
           "Altyapı sağlayıcıları: sunucuların ve şifreli depolamanın barındırıldığı bulut hizmeti.",
-          "E-posta gönderim hizmeti: doğrulama ve kurtarma kodlarının ve kaldırma bildirimlerinin gönderilmesi için yalnızca e-posta adresi ve iletinin kendisi.",
+          "E-posta gönderim hizmeti: doğrulama ve kurtarma kodlarının, kaldırma bildirimlerinin ve destek yazışmalarının gönderilmesi için yalnızca e-posta adresi ve iletinin kendisi.",
           "Ödeme sağlayıcısı: satın alma için paket, tutar ve işlem bilgisi.",
           "Yetkili kamu kurum ve kuruluşları ile yargı mercileri: hukuken zorunlu olduğu hâllerde.",
           "Diğer kullanıcılar: açtığın Specter'ların kart satırları, aramada eşleşen alanlar ve kartlardan alıntılar, erişim tablona göre seni bulabilen kişilere görünür. Chunk metni arayana hiçbir zaman gösterilmez.",
