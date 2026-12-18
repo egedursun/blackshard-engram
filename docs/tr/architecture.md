@@ -54,7 +54,7 @@ flowchart LR
 | Bifrost ağ geçidi | API anahtarı veya yerel model bağlantısı kullanıldığında | OpenRouter, OpenAI, Anthropic, Gemini, Ollama, vLLM, SGLang ve diğer sunucuların önünde tek bir OpenAI uyumlu uç nokta. |
 | Claude Code veya Codex CLI | Abonelik sağlayıcısıyla yapılan bir sohbet turu sırasında | Turu kullanıcının kendi aboneliğiyle çalıştırır. |
 
-Her alt süreç `procs` modülüne kaydedilir; uygulama çökerse onu sonlandıran küçük bir bekçi süreç tarafından izlenir ve çıkışta, iptalde ya da çökmede toplanır. Whisper (konuşma tanıma) çekirdek sürecin içinde çalışır ve beş dakika kullanılmazsa bellekten kaldırılır.
+Her alt süreç `procs` modülüne kaydedilir; uygulama çökerse onu sonlandıran küçük bir bekçi süreç tarafından izlenir ve çıkışta, iptalde ya da çökmede toplanır. Whisper (konuşma tanıma) çekirdek sürecin içinde çalışır ve 30 dakika kullanılmazsa bellekten kaldırılır.
 
 ## Arayüz
 
