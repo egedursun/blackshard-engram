@@ -1434,7 +1434,7 @@ mod tests {
         state.sign_out().unwrap();
         state.sign_in(&profile.id, password, 4).unwrap();
         let source = state.active_data().unwrap();
-        assert!(crate::serve::store::load_config(&*source.conn().unwrap()).unwrap().enabled, "the source profile keeps its settings");
+        assert!(crate::serve::store::load_config(&source.conn().unwrap()).unwrap().enabled, "the source profile keeps its settings");
         drop(source);
         state.sign_out().unwrap();
         let _ = fs::remove_dir_all(&dir);
