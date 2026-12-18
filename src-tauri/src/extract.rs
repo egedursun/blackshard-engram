@@ -263,6 +263,22 @@ fn tidy_document(text: &str) -> String {
     out.trim().to_string()
 }
 
+const EXTRACTION_STACK_BYTES: usize = 16 * 1024 * 1024;
+
+fn drive<F>(future: F) -> std::thread::Result<F::Output>
+where
+    F: std::future::Future + Send,
+    F::Output: Send,
+{
+    if tokio::runtime::Handle::try_current().is_err() {
+        return panic::catch_unwind(AssertUnwindSafe(|| tauri::async_runtime::block_on(future)));
+    }
+    std::thread::scope(|scope| match std::thread::Builder::new().name("blackshard-extract".into()).stack_size(EXTRACTION_STACK_BYTES).spawn_scoped(scope, || tauri::async_runtime::block_on(future)) {
+        Ok(worker) => worker.join(),
+        Err(e) => Err(Box::new(e) as Box<dyn std::any::Any + Send>),
+    })
+}
+
 fn extract_document(file_name: &str, bytes: &[u8]) -> AppResult<String> {
     let input = xberg::ExtractInput {
         kind: xberg::ExtractInputKind::Bytes,
@@ -279,9 +295,7 @@ fn extract_document(file_name: &str, bytes: &[u8]) -> AppResult<String> {
         escape_markdown: false,
         ..Default::default()
     };
-    let outcome = panic::catch_unwind(AssertUnwindSafe(|| {
-        tauri::async_runtime::block_on(xberg::extract(input, &config))
-    }));
+    let outcome = drive(xberg::extract(input, &config));
     let primary = match outcome {
         Ok(Ok(result)) => {
             let joined = result
@@ -335,7 +349,7 @@ fn system_fallback(file_name: &str, bytes: &[u8]) -> Option<String> {
     let marked = html.and_then(|bytes| {
         let input = xberg::ExtractInput { kind: xberg::ExtractInputKind::Bytes, bytes: Some(bytes), filename: Some("converted.html".to_string()), ..Default::default() };
         let config = xberg::ExtractionConfig { use_cache: false, disable_ocr: true, extraction_timeout_secs: Some(60), output_format: xberg::OutputFormat::Markdown, escape_markdown: false, ..Default::default() };
-        let result = panic::catch_unwind(AssertUnwindSafe(|| tauri::async_runtime::block_on(xberg::extract(input, &config)))).ok()?.ok()?;
+        let result = drive(xberg::extract(input, &config)).ok()?.ok()?;
         let text = tidy_document(&result.results.iter().map(|d| d.content.as_str()).collect::<Vec<_>>().join("\n\n"));
         (!text.trim().is_empty()).then_some(text)
     });
@@ -387,6 +401,20 @@ pub fn extract(file_name: &str, bytes: &[u8]) -> AppResult<Extracted> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_document_attached_from_inside_the_runtime_is_still_read_as_text() {
+        let root = std::env::temp_dir().join(format!("bs-extract-runtime-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Deniz", 1).unwrap().id;
+        let mail = b"From: Deniz <deniz@example.com>\r\nTo: Ali <ali@example.com>\r\nSubject: Rapor\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nMerhaba, rapor ektedir.\r\n";
+        let attached = crate::chat::attach(&data, &session, "rapor.eml", "message/rfc822", mail).unwrap();
+        assert_eq!(attached.kind, "document", "extraction never blocks on the runtime it is called from");
+        drop(data);
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     #[test]
     fn converter_metadata_never_becomes_document_text() {
