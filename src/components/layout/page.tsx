@@ -52,6 +52,17 @@ export function Page({
   children: ReactNode;
   contentClassName?: string;
 }) {
+  const phone = useIsPhone();
+  if (phone) {
+    return (
+      <div ref={scrollRef} className="h-full min-h-0 overflow-y-auto scrollbar-thin">
+        <div className={cn(PAGE_CONTAINER, "pt-5")}>
+          <PageHeader title={title} description={description} />
+        </div>
+        <div className={cn(PAGE_CONTAINER, "flex flex-col gap-8 pt-4 pb-10", contentClassName)}>{children}</div>
+      </div>
+    );
+  }
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className={cn(PAGE_CONTAINER, "shrink-0 pt-5 md:pt-12")}>

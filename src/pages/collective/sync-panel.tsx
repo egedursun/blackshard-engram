@@ -85,7 +85,7 @@ function Running({ state }: { state: CollectiveState }) {
 
   return (
     <section className="overflow-hidden rounded-2xl bg-card/40 ring-1 ring-inset ring-border/70">
-      <div className="flex flex-wrap items-center gap-4 px-5 py-4">
+      <div className="flex flex-wrap items-center gap-4 px-4 py-4 max-md:[&>button]:w-full md:px-5">
         <span
           className={cn(
             "grid size-11 shrink-0 place-items-center rounded-xl ring-1 ring-inset",
@@ -94,7 +94,7 @@ function Running({ state }: { state: CollectiveState }) {
         >
           {busy ? <Loader2 className="size-5 animate-spin" /> : halted ? <PauseCircle className="size-5" /> : <CircleCheck className="size-5" />}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[12rem] flex-1">
           <h3 className="text-[15px] font-semibold text-foreground">{title}</h3>
           <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{body}</p>
         </div>

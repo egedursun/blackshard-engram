@@ -48,7 +48,7 @@ function DialogContent({
         {!hideClose && (
           <DialogPrimitive.Close
             aria-label={t.common.close}
-            className="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:top-3 max-md:right-3 max-md:size-9 max-md:rounded-full max-md:bg-popover/85 max-md:text-foreground/80 max-md:ring-1 max-md:ring-border/60 max-md:backdrop-blur"
           >
             <X className="size-4" />
           </DialogPrimitive.Close>

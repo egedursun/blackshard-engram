@@ -21,7 +21,7 @@ import { describeSpecter } from "@/components/chat/collective/shared";
 
 function Block({ title, body, children, tone }: { title: string; body: string; children: ReactNode; tone?: "danger" }) {
   return (
-    <section className={cn("rounded-2xl px-5 py-4 ring-1 ring-inset", tone === "danger" ? "bg-destructive/[0.04] ring-destructive/25" : "bg-card/40 ring-border/70")}>
+    <section className={cn("rounded-2xl px-4 py-4 ring-1 ring-inset md:px-5", tone === "danger" ? "bg-destructive/[0.04] ring-destructive/25" : "bg-card/40 ring-border/70")}>
       <h3 className={cn("text-[14px] font-semibold", tone === "danger" ? "text-destructive" : "text-foreground")}>{title}</h3>
       <p className="mt-0.5 mb-3.5 text-[12.5px] leading-5 text-muted-foreground">{body}</p>
       {children}
@@ -189,21 +189,25 @@ export function SpecterSettings({
         {specter && (
           <div className="min-h-0 overflow-y-auto scrollbar-thin">
             <div className="relative">
-              <SpecterArt kind={specter.kind} seed={specter.id} className="block aspect-[16/6] w-full" />
-              <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-popover via-popover/30 to-transparent" />
-              <div className="absolute inset-x-6 bottom-4 flex items-end justify-between gap-4">
+              <SpecterArt kind={specter.kind} seed={specter.id} className="block aspect-[16/9] w-full md:aspect-[16/6]" />
+              <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-popover via-popover/45 to-transparent" />
+              <div className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-4 md:inset-x-6 md:bottom-4">
                 <div className="min-w-0">
                   <DialogTitle className="truncate text-[24px] font-semibold tracking-tight">{name}</DialogTitle>
                   <DialogDescription className="mt-1 text-[13px] text-foreground/75">{L.kinds[specter.kind].who}</DialogDescription>
                 </div>
-                <div className="flex shrink-0 items-center gap-3 rounded-full bg-background/70 py-1.5 pr-2 pl-3.5 ring-1 ring-inset ring-border/70 backdrop-blur">
+                <div className="flex shrink-0 items-center gap-3 rounded-full bg-background/70 py-1.5 pr-2 pl-3.5 ring-1 ring-inset ring-border/70 backdrop-blur max-md:hidden">
                   <span className={cn("text-[12px]", state === "unreachable" ? "font-medium text-warning" : "text-foreground/85")}>{L.state[state]}</span>
                   {turning ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <Toggle hideLabel checked={specter.on} disabled={busy} onChange={onToggle} label={specter.on ? L.turnOff(name) : L.turnOn(name)} />}
                 </div>
               </div>
             </div>
+            <div className="mx-4 mt-2 flex items-center justify-between gap-3 rounded-xl bg-card/50 py-2.5 pr-2.5 pl-4 ring-1 ring-inset ring-border/70 md:hidden">
+              <span className={cn("min-w-0 text-[13px]", state === "unreachable" ? "font-medium text-warning" : "text-foreground/85")}>{L.state[state]}</span>
+              {turning ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <Toggle hideLabel checked={specter.on} disabled={busy} onChange={onToggle} label={specter.on ? L.turnOff(name) : L.turnOn(name)} />}
+            </div>
 
-            <div className="space-y-3 px-6 pt-2 pb-6">
+            <div className="space-y-3 px-4 pt-2 pb-6 md:px-6">
               <div className="flex min-h-5 items-center justify-end text-[12px]" aria-live="polite">
                 {saving ? (
                   <span className="flex items-center gap-1.5 text-muted-foreground">

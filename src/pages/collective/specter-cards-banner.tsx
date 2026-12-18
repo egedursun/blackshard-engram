@@ -11,9 +11,9 @@ type Tone = "work" | "warn" | "plain";
 
 function Frame({ tone, icon, title, body, children }: { tone: Tone; icon: React.ReactNode; title: string; body: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <section className={cn("flex flex-wrap items-center gap-4 rounded-2xl px-5 py-4 ring-1 ring-inset", tone === "warn" ? "bg-warning/[0.06] ring-warning/30" : tone === "work" ? "bg-brand-violet/[0.06] ring-brand-violet/30" : "bg-card/40 ring-border/70")}>
+    <section className={cn("flex flex-wrap items-center gap-4 rounded-2xl px-4 py-4 ring-1 ring-inset max-md:[&>button]:w-full md:px-5", tone === "warn" ? "bg-warning/[0.06] ring-warning/30" : tone === "work" ? "bg-brand-violet/[0.06] ring-brand-violet/30" : "bg-card/40 ring-border/70")}>
       <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset", tone === "warn" ? "bg-warning/12 text-warning ring-warning/30" : "bg-brand-violet/15 text-brand-lavender ring-brand-violet/35")}>{icon}</span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[12rem] flex-1">
         <p className="text-[14px] font-semibold text-foreground">{title}</p>
         <div className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{body}</div>
       </div>
