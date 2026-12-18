@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
 
-const SETTING: &str = "computer.rules";
+pub const SETTING: &str = "computer.rules";
 const APPS: &str = "computer.apps";
 const MAX_RULES: usize = 200;
 

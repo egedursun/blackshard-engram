@@ -161,8 +161,20 @@ const MIGRATIONS: &[(i64, &str)] = &[(
     ",
 )];
 
+fn latest() -> i64 {
+    MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
+}
+
+pub fn newer_than_app(path: &Path) -> bool {
+    path.is_file()
+        && rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .and_then(|conn| conn.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0)))
+            .is_ok_and(|version| version > latest())
+}
+
 pub fn open(path: &Path) -> AppResult<Connection> {
     let conn = crate::db::connect(path)?;
+    crate::db::refuse_newer(&conn, latest())?;
     crate::db::migrate(&conn, MIGRATIONS)?;
     secure_legacy(&conn)?;
     Ok(conn)

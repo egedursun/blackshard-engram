@@ -85,4 +85,23 @@ export const engram = {
     bodyYes: "Beden klonu var",
     bodyNo: "Beden klonu yok",
   },
+  switchedOff: {
+    title: "Bazı şeyler kapalı geldi",
+    body: "Bir dosyadan ya da Collective'den gelen profil, sen açmadan bilgisayarında hiçbir şey çalıştıramaz ve dışarıya açılamaz. Bu profilde şunlar kapatıldı:",
+    specters: "Specter'lar kapalı.",
+    server: "API ve MCP sunucusu ile yerel ağ erişimi kapalı.",
+    keys: (n: number) => `${n} API anahtarının süresi doldu; yeniden kullanmak için süre ver.`,
+    computer: "Bilgisayar araçları (kabuk, dosyalar, ekran) kapalı; açılınca her adımda izin isteyecekler. Çalışma klasörü Belgeler/BlackShard oldu.",
+    servers: (n: number) => `${n} MCP sunucusu kapalı.`,
+    triggers: (n: number) => `${n} tetikleyici duraklatıldı.`,
+    rules: (n: number) => `Engramla ${n} kalıcı izin geldi; bilgisayar araçlarını açmadan önce gözden geçir.`,
+    where: {
+      specters: "Collective → Specter'lar",
+      server: "Sohbet ayarları → API ve MCP",
+      tools: "Sohbet ayarları → Araçlar",
+      triggers: "Görevler → Tetikleyiciler",
+    },
+    open: "Aç",
+    done: "Anladım",
+  },
 };

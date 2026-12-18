@@ -57,6 +57,12 @@ impl Default for Settings {
     }
 }
 
+#[cfg(test)]
+fn default_workspace() -> PathBuf {
+    std::env::temp_dir().join(format!("bs-default-workspace-{}", std::process::id())).join("BlackShard")
+}
+
+#[cfg(not(test))]
 fn default_workspace() -> PathBuf {
     dirs::document_dir().or_else(dirs::home_dir).unwrap_or_else(std::env::temp_dir).join("BlackShard")
 }

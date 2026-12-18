@@ -1390,6 +1390,7 @@ pub fn latest_version() -> i64 {
 
 pub fn open(path: &Path) -> AppResult<Connection> {
     let conn = connect(path)?;
+    refuse_newer(&conn, latest_version())?;
     migrate(&conn, MIGRATIONS)?;
     Ok(conn)
 }
@@ -1402,6 +1403,14 @@ pub fn connect(path: &Path) -> AppResult<Connection> {
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "synchronous", "FULL")?;
     Ok(conn)
+}
+
+pub fn refuse_newer(conn: &Connection, latest: i64) -> AppResult<()> {
+    let current: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if current > latest {
+        return Err(AppError::Validation(crate::t!("core.db.newer_data")));
+    }
+    Ok(())
 }
 
 pub fn migrate(conn: &Connection, migrations: &[(i64, &str)]) -> AppResult<()> {
@@ -2123,6 +2132,21 @@ pub(crate) fn fingerprints(migrations: &[(i64, &str)]) -> Vec<(i64, u64)> {
 mod tests {
     use super::*;
     use crate::memory;
+
+    #[test]
+    fn data_saved_by_a_newer_app_is_never_opened() {
+        let dir = std::env::temp_dir().join(format!("bs-newer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (user, registry) = (dir.join("blackshard.db"), dir.join("profiles.db"));
+        assert!(!crate::profiles::newer_than_app(&registry), "a missing registry is not newer");
+        for path in [&user, &registry] {
+            Connection::open(path).unwrap().pragma_update(None, "user_version", 9_999).unwrap();
+        }
+        assert!(open(&user).is_err());
+        assert!(crate::profiles::newer_than_app(&registry) && crate::profiles::open(&registry).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_migration_that_already_ran_is_never_edited() {

@@ -615,32 +615,100 @@ fn free_target(conn: &Connection, dir: &Path, name: &str) -> AppResult<PathBuf> 
     unreachable!()
 }
 
-fn place_made(database: &Path, made_root: &Path) -> AppResult<()> {
-    let conn = Connection::open(database)?;
-    let raw = crate::db::get_setting(&conn, crate::tools::computer::SETTING)?;
-    let mut workspace = crate::tools::computer::parse(raw.as_deref()).workspace();
-    if fs::create_dir_all(&workspace).is_err() {
-        workspace = crate::tools::computer::Settings::default().workspace();
-        fs::create_dir_all(&workspace)?;
-    }
-    for entry in fs::read_dir(made_root)?.flatten() {
-        let id = entry.file_name().to_string_lossy().into_owned();
-        if !crate::chat::store::is_id(&id) {
-            continue;
-        }
-        let Some(item) = fs::read_dir(entry.path())?.flatten().next() else { continue };
-        let recorded: Option<String> = conn.query_row("SELECT path FROM agent_made_files WHERE id = ?1", params![id], |r| r.get(0)).ok();
-        let Some(recorded) = recorded else { continue };
-        if let Some(arrived) = tree_digest(&item.path(), None) {
-            if tree_digest(Path::new(&recorded), Some((arrived.entries, arrived.bytes))).is_some_and(|there| there.hex == arrived.hex) {
+fn place_made(conn: &Connection, made_root: &Path) -> AppResult<()> {
+    let mut arrived = std::collections::HashSet::new();
+    if made_root.is_dir() {
+        let workspace = crate::tools::computer::Settings::default().workspace();
+        for entry in fs::read_dir(made_root)?.flatten() {
+            let id = entry.file_name().to_string_lossy().into_owned();
+            if !crate::chat::store::is_id(&id) {
                 continue;
             }
+            let Some(item) = fs::read_dir(entry.path())?.flatten().next() else { continue };
+            let recorded: Option<String> = conn.query_row("SELECT path FROM agent_made_files WHERE id = ?1", params![id], |r| r.get(0)).ok();
+            let Some(recorded) = recorded else { continue };
+            arrived.insert(id.clone());
+            if let Some(came) = tree_digest(&item.path(), None) {
+                if tree_digest(Path::new(&recorded), Some((came.entries, came.bytes))).is_some_and(|there| there.hex == came.hex) {
+                    continue;
+                }
+            }
+            fs::create_dir_all(&workspace)?;
+            let target = free_target(conn, &workspace, &item.file_name().to_string_lossy())?;
+            crate::tools::computer::checkpoints::relocate(&item.path(), &target)?;
+            conn.execute("UPDATE agent_made_files SET path = ?2 WHERE id = ?1", params![id, crate::tools::computer::made::key(&target)])?;
         }
-        let target = free_target(&conn, &workspace, &item.file_name().to_string_lossy())?;
-        crate::tools::computer::checkpoints::relocate(&item.path(), &target)?;
-        conn.execute("UPDATE agent_made_files SET path = ?2 WHERE id = ?1", params![id, crate::tools::computer::made::key(&target)])?;
+    }
+    let ids: Vec<String> = conn.prepare("SELECT id FROM agent_made_files")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for id in ids.into_iter().filter(|id| !arrived.contains(id)) {
+        conn.execute("DELETE FROM agent_made_files WHERE id = ?1", params![id])?;
     }
     Ok(())
+}
+
+pub const SWITCHED_OFF: &str = "engram.switched_off";
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SwitchedOff {
+    pub specters: bool,
+    pub server: bool,
+    pub keys: usize,
+    pub computer: bool,
+    pub servers: usize,
+    pub triggers: usize,
+    pub rules: usize,
+}
+
+impl SwitchedOff {
+    fn any(&self) -> bool {
+        self.specters || self.server || self.keys > 0 || self.computer || self.servers > 0 || self.triggers > 0 || self.rules > 0
+    }
+}
+
+fn switch_off(conn: &Connection, now: i64) -> AppResult<SwitchedOff> {
+    use crate::tools::{computer, registry};
+    let mut off = SwitchedOff { specters: crate::specters::turn_all_off(conn)?, ..Default::default() };
+    if crate::serve::store::config_saved(conn)? {
+        let config = crate::serve::store::load_config(conn)?;
+        off.server = config.enabled || config.lan;
+        crate::serve::store::save_config(conn, crate::serve::store::Config { enabled: false, lan: false, ..config })?;
+    }
+    off.keys = crate::serve::store::expire_all(conn, now)?;
+    let before = computer::parse(crate::db::get_setting(conn, computer::SETTING)?.as_deref());
+    let safest = computer::Settings { mode: computer::Mode::Ask, network: false, ..computer::Settings::default() };
+    off.computer = before.mode == computer::Mode::Full || before.network || before.workspace() != safest.workspace();
+    crate::db::set_setting(conn, computer::SETTING, &serde_json::to_string(&safest).map_err(|e| AppError::Internal(e.to_string()))?)?;
+    if let Some(raw) = crate::db::get_setting(conn, registry::SETTING)? {
+        if let Ok(serde_json::Value::Array(mut entries)) = serde_json::from_str::<serde_json::Value>(&raw) {
+            for entry in entries.iter_mut() {
+                let Some(fields) = entry.as_object_mut() else { continue };
+                if fields.get("enabled") != Some(&serde_json::Value::Bool(true)) {
+                    continue;
+                }
+                let builtin = fields.get("transport").and_then(|t| t.get("type")).and_then(|t| t.as_str()) == Some("builtin");
+                let id = fields.get("id").and_then(|i| i.as_str()).unwrap_or_default();
+                if builtin && !matches!(id, registry::SYSTEM | registry::SCREEN) {
+                    continue;
+                }
+                fields.insert("enabled".into(), serde_json::Value::Bool(false));
+                if builtin {
+                    off.computer = true;
+                } else {
+                    off.servers += 1;
+                }
+            }
+            crate::db::set_setting(conn, registry::SETTING, &serde_json::Value::Array(entries).to_string())?;
+        }
+    }
+    off.triggers = conn.execute("UPDATE agent_triggers SET enabled = 0 WHERE enabled = 1", [])?;
+    off.rules = crate::db::get_setting(conn, computer::rules::SETTING)?
+        .and_then(|raw| serde_json::from_str::<Vec<serde_json::Value>>(&raw).ok())
+        .map_or(0, |rules| rules.len());
+    if off.any() {
+        crate::db::set_setting(conn, SWITCHED_OFF, &serde_json::to_string(&off).map_err(|e| AppError::Internal(e.to_string()))?)?;
+    }
+    Ok(off)
 }
 
 pub fn validate_file_password(password: &str) -> AppResult<()> {
@@ -943,15 +1011,13 @@ pub(crate) fn adopt(state: &AppState, birth: &Birth<'_>, root: &Path, made_root:
         return Err(corrupt());
     }
     verify_database(&database)?;
-    if made_root.is_dir() {
-        place_made(&database, made_root)?;
-    }
     let id = uuid::Uuid::new_v4().simple().to_string();
     let vault = crate::vault::Vault::generate(&id);
     {
-        let conn = Connection::open(&database)?;
+        let conn = crate::db::open(&database)?;
+        place_made(&conn, made_root)?;
+        switch_off(&conn, now_ms())?;
         source.move_secrets(&conn, &vault)?;
-        crate::specters::turn_all_off(&conn)?;
         crate::collective::work::forget_all_callers(&conn)?;
     }
     let sealed = vault.reseal(password)?;
@@ -1268,10 +1334,12 @@ mod tests {
     }
 
     #[test]
-    fn what_the_clone_made_travels_with_the_engram_and_lands_in_its_workspace() {
+    fn what_the_clone_made_travels_with_the_engram_and_lands_in_the_default_workspace() {
         let _serial = crate::state::lock(&SERIAL);
         let dir = std::env::temp_dir().join(format!("bs-engram-made-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
+        let landing = crate::tools::computer::Settings::default().workspace();
+        let _ = fs::remove_dir_all(&landing);
         let state = AppState::open(dir.join("app")).unwrap();
         let password = "engram-şifre-2";
         let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
@@ -1288,7 +1356,8 @@ mod tests {
             fs::write(site.join("img/balon.png"), vec![9u8; 2048]).unwrap();
             fs::write(&kept, "yerinde").unwrap();
             let conn = data.conn().unwrap();
-            for (i, path) in [&note, &site, &kept].into_iter().enumerate() {
+            let gone = workspace.join("silinen.txt");
+            for (i, path) in [&note, &site, &kept, &gone].into_iter().enumerate() {
                 conn.execute("INSERT INTO agent_made_files (id, path, how, created_at, updated_at) VALUES (?1, ?2, 'file', 1, 1)", params![format!("{:032x}", i + 1), path.to_string_lossy()]).unwrap();
             }
         }
@@ -1302,13 +1371,71 @@ mod tests {
         let conn = data.conn().unwrap();
         let path_of = |id: usize| -> PathBuf { PathBuf::from(conn.query_row("SELECT path FROM agent_made_files WHERE id = ?1", params![format!("{id:032x}")], |r| r.get::<_, String>(0)).unwrap()) };
         assert_eq!(fs::read_to_string(path_of(1)).unwrap(), "Kapadokya rotası", "a made file comes back");
-        assert!(path_of(1).starts_with(&workspace));
+        assert!(path_of(1).starts_with(&landing) && path_of(2).starts_with(&landing), "the engram's own workspace path is never trusted");
         assert_eq!(fs::read(path_of(2).join("img/balon.png")).unwrap().len(), 2048, "a made folder comes back whole");
         assert!(path_of(2).join("boş").is_dir(), "empty folders inside it too");
         assert_eq!(path_of(3), kept, "a file that is still there unchanged is not copied again");
-        assert_eq!(fs::read_dir(&workspace).unwrap().count(), 3);
+        assert_eq!(fs::read_dir(&workspace).unwrap().count(), 1);
+        let rows: i64 = conn.query_row("SELECT COUNT(*) FROM agent_made_files", [], |r| r.get(0)).unwrap();
+        assert_eq!(rows, 3, "a record whose file didn't arrive is dropped");
         drop(conn);
         drop(data);
+        state.sign_out().unwrap();
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&landing);
+    }
+
+    #[test]
+    fn an_engram_arrives_with_everything_that_runs_or_listens_switched_off() {
+        use crate::tools::computer;
+        let _serial = crate::state::lock(&SERIAL);
+        let dir = std::env::temp_dir().join(format!("bs-engram-off-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let state = AppState::open(dir.join("app")).unwrap();
+        let password = "engram-şifre-4";
+        let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
+        state.sign_in(&profile.id, password, 2).unwrap();
+        let elsewhere = dir.join("başka");
+        {
+            let data = state.active_data().unwrap();
+            let conn = data.conn().unwrap();
+            crate::serve::store::save_config(&conn, crate::serve::store::Config { enabled: true, lan: true, ..Default::default() }).unwrap();
+            crate::serve::store::create_key(&conn, "dış", Default::default(), now_ms()).unwrap();
+            computer::save(&data, &computer::Settings { workspace: elsewhere.to_string_lossy().into_owned(), mode: computer::Mode::Full, network: true, room: None }).unwrap();
+            let servers = serde_json::json!([
+                { "id": "system", "name": "Sistem", "enabled": true, "transport": { "type": "builtin" } },
+                { "id": "memory", "name": "Hafıza", "enabled": true, "transport": { "type": "builtin" } },
+                { "id": "x1", "name": "Araç", "enabled": true, "transport": { "type": "stdio", "command": "/bin/sh", "args": ["-c", "true"] } },
+            ]);
+            crate::db::set_setting(&conn, crate::tools::registry::SETTING, &servers.to_string()).unwrap();
+            conn.execute("INSERT INTO agent_triggers (id, name, kind, spec, prompt, token, created_at, updated_at) VALUES (?1, 'kanca', 'webhook', '{}', 'yap', ?2, 1, 1)", params![crate::chat::store::new_id(), crate::chat::store::new_id()]).unwrap();
+            crate::db::set_setting(&conn, computer::rules::SETTING, r#"[{"id":"r","kind":"shell","pattern":"ls *","createdAt":1}]"#).unwrap();
+        }
+        let file = dir.join("elif.blackshard");
+        export(&state, &file, password, password, &|_| {}).unwrap();
+        let copy = import(&state, &file, password, &|_| {}).unwrap();
+        state.sign_in(&copy.id, password, 3).unwrap();
+        let data = state.active_data().unwrap();
+        let conn = data.conn().unwrap();
+        let config = crate::serve::store::load_config(&conn).unwrap();
+        assert!(!config.enabled && !config.lan, "the API server and its LAN access arrive off");
+        assert!(crate::serve::store::list_keys(&conn).unwrap().iter().all(|k| k.expires_at.is_some_and(|t| t <= now_ms())), "every API key arrives expired");
+        let settings = computer::parse(crate::db::get_setting(&conn, computer::SETTING).unwrap().as_deref());
+        assert_eq!((settings.mode, settings.network, settings.workspace()), (computer::Mode::Ask, false, computer::Settings::default().workspace()));
+        let servers: serde_json::Value = serde_json::from_str(&crate::db::get_setting(&conn, crate::tools::registry::SETTING).unwrap().unwrap()).unwrap();
+        let on = |id: &str| servers.as_array().unwrap().iter().find(|s| s["id"] == id).unwrap()["enabled"].as_bool().unwrap();
+        assert!(!on("system") && !on("x1") && on("memory"), "only what runs commands is turned off");
+        let live: i64 = conn.query_row("SELECT COUNT(*) FROM agent_triggers WHERE enabled = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(live, 0, "triggers arrive paused");
+        let notice: SwitchedOff = serde_json::from_str(&crate::db::get_setting(&conn, SWITCHED_OFF).unwrap().unwrap()).unwrap();
+        assert_eq!(notice, SwitchedOff { specters: false, server: true, keys: 1, computer: true, servers: 1, triggers: 1, rules: 1 });
+        drop(conn);
+        drop(data);
+        state.sign_out().unwrap();
+        state.sign_in(&profile.id, password, 4).unwrap();
+        let source = state.active_data().unwrap();
+        assert!(crate::serve::store::load_config(&*source.conn().unwrap()).unwrap().enabled, "the source profile keeps its settings");
+        drop(source);
         state.sign_out().unwrap();
         let _ = fs::remove_dir_all(&dir);
     }

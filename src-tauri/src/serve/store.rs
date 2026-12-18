@@ -200,6 +200,19 @@ pub fn revoke_key(conn: &Connection, id: &str) -> AppResult<Vec<KeyView>> {
     Ok(keys.iter().map(view).collect())
 }
 
+pub fn expire_all(conn: &Connection, now: i64) -> AppResult<usize> {
+    let mut keys = load_keys(conn)?;
+    let mut expired = 0;
+    for key in keys.iter_mut().filter(|k| k.expires_at.is_none_or(|t| t > now)) {
+        key.expires_at = Some(now);
+        expired += 1;
+    }
+    if expired > 0 {
+        save_keys(conn, &keys)?;
+    }
+    Ok(expired)
+}
+
 pub fn work_session(conn: &Connection, key: &str, speaker: Option<&str>, now: i64) -> AppResult<String> {
     let setting = format!("serve.work.{key}");
     let existing = crate::db::get_setting(conn, &setting)?.filter(|id| crate::chat::store::get_session(conn, id).ok().flatten().is_some());

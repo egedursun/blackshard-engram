@@ -7,7 +7,7 @@ BlackShard, bir insanın sahip olabileceği en kişisel verileri tutar: sesini, 
 - **Önce yerel.** Veriler kullanıcının bilgisayarında saklanır ve işlenir. Dışarıya yalnızca bulut modelle yapılan sohbet bir şey gönderir; o da klonun o anki cevap için ihtiyaç duyduğu kadarını.
 - **En az yetki.** Arayüz yalnızca Rust çekirdeğinin açıkça sunduklarını yapabilir, web görünümünün yetkileri uygulamanın kullandıklarıyla sınırlıdır ve dosya erişimi kullanıcının klasörüyle sınırlandırılmıştır.
 - **Güvenilmeyen girdi yalnızca veridir.** İçe aktarılan dosyalar, web sayfaları, araç çıktıları ve model çıktıları asla talimat ya da güvenilir yol olarak ele alınmaz.
-- **Şüphede reddet.** Bilinmeyen biçimler, tutmayan sağlama toplamları, beklenmeyen arşiv girdileri ve daha yeni veritabanı sürümleri reddedilir.
+- **Şüphede reddet.** Bilinmeyen biçimler, tutmayan sağlama toplamları, beklenmeyen arşiv girdileri ve daha yeni veritabanı sürümleri reddedilir. BlackShard'ın daha yeni bir sürümünün kaydettiği kullanıcı veritabanı girişte açılmaz; kullanıcı kaydı daha yeniyse uygulama yalnızca güncellemeyi isteyen bir ekran gösterir.
 
 ## Tehdit modeli
 
@@ -36,7 +36,7 @@ API anahtarları, MCP ortam değişkenleri ve başlıkları `secrets` tablosunda
 
 ## Engramlar
 
-Engramlar, kişinin hesap şifresini doğruladıktan sonra dışa aktarırken seçtiği bir dosya şifresiyle (256 MiB bellek maliyetli Argon2id) şifrelenir ve XChaCha20-Poly1305 ile parça parça doğrulanır; başlık her parçaya bağlıdır. İçe aktarma kurcalanmış, kesilmiş ya da sırası değiştirilmiş dosyaları reddeder, anahtar türetme maliyetini sınırlar, her arşiv girdisini doğrular ve veritabanını kullanmadan önce denetler. İçe aktarılan bir engram her zaman yeni bir kimlik, yeni bir veri anahtarı ve yeni bir kimlik anahtar çiftiyle yeni bir profil olur; bu yüzden yalnızca dosya şifresini bilen biri kaynak profile ulaşamaz. Ayrıntılar [Engram formatı](engram-format.md) belgesindedir.
+Engramlar, kişinin hesap şifresini doğruladıktan sonra dışa aktarırken seçtiği bir dosya şifresiyle (256 MiB bellek maliyetli Argon2id) şifrelenir ve XChaCha20-Poly1305 ile parça parça doğrulanır; başlık her parçaya bağlıdır. İçe aktarma kurcalanmış, kesilmiş ya da sırası değiştirilmiş dosyaları reddeder, anahtar türetme maliyetini sınırlar, her arşiv girdisini doğrular ve veritabanını kullanmadan önce denetler. İçe aktarılan bir engram her zaman yeni bir kimlik, yeni bir veri anahtarı ve yeni bir kimlik anahtar çiftiyle yeni bir profil olur; bu yüzden yalnızca dosya şifresini bilen biri kaynak profile ulaşamaz. Engram birinin verisidir, güvenilir bir yapılandırma değildir: klonun oluşturduğu dosyalar dosyanın söylediği klasöre değil varsayılan çalışma klasörüne konur; API sunucusu, API anahtarları, bilgisayar araçları, eklenen MCP sunucuları, tetikleyiciler ve Specter'lar kapalı gelir. Collective'den indirilen kopya için de aynısı geçerlidir. İlk giriş neyin kapatıldığını ve nereden yeniden açılacağını gösterir. Ayrıntılar [Engram formatı](engram-format.md) belgesindedir.
 
 ## IPC yüzeyi
 

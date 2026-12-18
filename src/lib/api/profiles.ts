@@ -21,6 +21,7 @@ export type Gender = "male" | "female" | "other";
 export const GENDERS: Gender[] = ["male", "female", "other"];
 
 export const profileApi = {
+  startupStatus: () => call<{ newerData: boolean }>("startup_status"),
   listProfiles: () => call<Profile[]>("list_profiles"),
   createProfile: (name: string, birthDate: string, gender: Gender, password: string, language: string) => call<Profile>("create_profile", { name, birthDate, gender, password, language }),
   setUiLanguage: (language: string) => call<void>("set_ui_language", { language }),

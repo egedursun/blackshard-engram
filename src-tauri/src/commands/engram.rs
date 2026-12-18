@@ -4,7 +4,7 @@ use tauri::{AppHandle, State};
 use zeroize::Zeroizing;
 
 use super::common::{blocking, now_ms, path_string};
-use crate::engram::{self, Estimate, Preview, Progress, EXTENSION};
+use crate::engram::{self, Estimate, Preview, Progress, SwitchedOff, EXTENSION};
 use crate::error::{AppError, AppResult};
 use crate::profiles::Profile;
 use crate::state::AppState;
@@ -117,4 +117,19 @@ pub async fn engram_reveal(app: AppHandle, path: String) -> AppResult<()> {
         return Err(invalid_path());
     }
     app.opener().reveal_item_in_dir(&path).map_err(|e| AppError::Internal(e.to_string()))
+}
+
+#[crate::command]
+pub async fn engram_switched_off(state: State<'_, AppState>) -> AppResult<Option<SwitchedOff>> {
+    let data = state.active_data()?;
+    let conn = data.conn()?;
+    let raw = crate::db::get_setting(&conn, engram::SWITCHED_OFF)?;
+    Ok(raw.and_then(|r| serde_json::from_str(&r).ok()))
+}
+
+#[crate::command]
+pub async fn engram_switched_off_seen(state: State<'_, AppState>) -> AppResult<()> {
+    let data = state.active_data()?;
+    let conn = data.conn()?;
+    crate::db::delete_setting(&conn, engram::SWITCHED_OFF)
 }

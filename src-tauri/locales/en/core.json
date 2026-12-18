@@ -270,6 +270,7 @@
     "unsupported_format": "Unsupported audio format."
   },
   "db": {
+    "newer_data": "This user's data was saved by a newer version of BlackShard. Update BlackShard to open it.",
     "migration_inconsistent": "The database update found inconsistent data.",
     "changed_during_transcription": "The recording changed while it was being transcribed, so the new text wasn't saved. You can transcribe it again.",
     "answer_needs_transcript": "Transcribe this answer before editing it.",

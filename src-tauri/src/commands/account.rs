@@ -13,6 +13,11 @@ fn validate_profile_id(id: &str) -> AppResult<()> {
 }
 
 #[crate::command]
+pub async fn startup_status(startup: State<'_, crate::state::Startup>) -> AppResult<crate::state::Startup> {
+    Ok(*startup.inner())
+}
+
+#[crate::command]
 pub async fn list_profiles(state: State<'_, AppState>) -> AppResult<Vec<Profile>> {
     state.list_profiles()
 }

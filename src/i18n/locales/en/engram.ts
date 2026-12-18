@@ -88,4 +88,23 @@ export const engram: Messages["engram"] = {
     bodyYes: "Body clone included",
     bodyNo: "No body clone",
   },
+  switchedOff: {
+    title: "Some things arrived switched off",
+    body: "A profile that comes from a file or from Collective can't run anything on your computer or open it to others until you say so. In this profile these were switched off:",
+    specters: "Specters are off.",
+    server: "The API and MCP server and its local network access are off.",
+    keys: (n: number) => (n === 1 ? "1 API key has expired; give it a new validity to use it again." : `${n} API keys have expired; give them a new validity to use them again.`),
+    computer: "The computer tools (shell, files, screen) are off, and once on they ask before every step. The workspace folder is now Documents/BlackShard.",
+    servers: (n: number) => (n === 1 ? "1 MCP server is off." : `${n} MCP servers are off.`),
+    triggers: (n: number) => (n === 1 ? "1 trigger is paused." : `${n} triggers are paused.`),
+    rules: (n: number) => (n === 1 ? "1 lasting permission came with the engram; review it before turning the computer tools on." : `${n} lasting permissions came with the engram; review them before turning the computer tools on.`),
+    where: {
+      specters: "Collective → Specters",
+      server: "Chat settings → API & MCP",
+      tools: "Chat settings → Tools",
+      triggers: "Tasks → Triggers",
+    },
+    open: "Open",
+    done: "Got it",
+  },
 };

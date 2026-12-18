@@ -270,6 +270,7 @@
     "unsupported_format": "Desteklenmeyen ses biçimi."
   },
   "db": {
+    "newer_data": "Bu kullanıcının verileri BlackShard'ın daha yeni bir sürümüyle kaydedilmiş. Açmak için BlackShard'ı güncelle.",
     "migration_inconsistent": "Veritabanı güncellemesinde tutarsızlık bulundu.",
     "changed_during_transcription": "Kayıt dönüştürme sırasında değişti; yeni metin kaydedilmedi. İstersen tekrar dönüştür.",
     "answer_needs_transcript": "Düzenlemeden önce bu cevap metne dönüştürülmelidir.",

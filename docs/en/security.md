@@ -7,7 +7,7 @@ BlackShard holds some of the most personal data a person can have: their voice, 
 - **Local first.** Data is stored and processed on the user's computer. Only chat with a cloud model sends anything out, and only what the clone needs for the current answer.
 - **Least privilege.** The interface can do only what the Rust core explicitly exposes, the webview's capabilities are limited to what the app uses, and file access is confined to the user's folder.
 - **Untrusted input is data.** Imported files, web pages, tool output and model output are never treated as instructions or trusted paths.
-- **Fail closed.** Unknown formats, failed checksums, unexpected archive entries and newer database versions are refused.
+- **Fail closed.** Unknown formats, failed checksums, unexpected archive entries and newer database versions are refused. A user database saved by a newer BlackShard is not opened at sign-in, and if the users registry is newer the app shows only a screen asking to update.
 
 ## Threat model
 
@@ -36,7 +36,7 @@ API keys, MCP environment values and headers are stored in the `secrets` table, 
 
 ## Engrams
 
-Engrams are encrypted with a file password the person chooses while exporting, after confirming their account password (Argon2id with 256 MiB memory cost) and authenticated chunk by chunk with XChaCha20-Poly1305, with the header bound to every chunk. Import refuses tampered, truncated or reordered files, caps the key-derivation cost, validates every archive entry and checks the database before using it. An imported engram always becomes a new profile with a new id, a new data key and a new identity key pair, so someone who knows only the file password cannot reach the source profile. Details are in [Engram format](engram-format.md).
+Engrams are encrypted with a file password the person chooses while exporting, after confirming their account password (Argon2id with 256 MiB memory cost) and authenticated chunk by chunk with XChaCha20-Poly1305, with the header bound to every chunk. Import refuses tampered, truncated or reordered files, caps the key-derivation cost, validates every archive entry and checks the database before using it. An imported engram always becomes a new profile with a new id, a new data key and a new identity key pair, so someone who knows only the file password cannot reach the source profile. An engram is someone's data, not trusted configuration: files the clone made land in the default workspace folder, never a folder the file names, and the API server, API keys, computer tools, added MCP servers, triggers and Specters arrive switched off, the same for a copy downloaded from Collective. The first sign-in lists what was switched off and where to turn it back on. Details are in [Engram format](engram-format.md).
 
 ## The IPC surface
 
