@@ -32,6 +32,11 @@ export interface SpecterBook {
   workspaceSupported: boolean;
 }
 
+export interface SpecterSanctions {
+  locks: { specter: string; reason: string }[];
+  suspension: { until: number; reason: string } | null;
+}
+
 export interface SpecterPatch {
   mode?: SpecterMode;
   priceMicro?: number;
@@ -71,6 +76,7 @@ export interface WorkLimits {
 
 export const specterApi = {
   spectersGet: () => call<SpecterBook>("specters_get"),
+  spectersSanctions: () => call<SpecterSanctions>("specters_sanctions"),
   spectersSchema: () => call<SpecterSchema>("specters_schema"),
   spectersCreate: (name: string, description: string, fields: number[], mode: SpecterMode) => call<SpecterBook>("specters_create", { name, description, fields, mode }),
   spectersDelete: (id: string) => call<SpecterBook>("specters_delete", { id }),

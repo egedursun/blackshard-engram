@@ -603,6 +603,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_specter_setting_carries_its_mode_and_older_apps_may_leave_it_out() {
+        let old: SpecterSetting = serde_json::from_str(r#"{"id":"bond","kind":"bond","on":true,"price_micro":0,"everyone":true,"people":[],"workspace":false}"#).unwrap();
+        assert_eq!(old.mode, None);
+        assert!(!serde_json::to_string(&old).unwrap().contains("mode"), "an unset mode stays off the wire");
+        let hard: SpecterSetting = serde_json::from_str(r#"{"id":"expert","kind":"expert","on":true,"price_micro":0,"everyone":true,"people":[],"workspace":false,"mode":"hard"}"#).unwrap();
+        assert_eq!(hard.mode, Some(SpecterMode::Hard));
+        let later: SpecterSetting = serde_json::from_str(r#"{"id":"expert","on":true,"price_micro":0,"everyone":true,"people":[],"workspace":false,"mode":"strict"}"#).unwrap();
+        assert_eq!(later.mode, Some(SpecterMode::Unknown), "a mode a newer app invents doesn't break the server");
+    }
+
+    #[test]
     fn a_credit_key_reads_back_the_same_however_it_is_typed() {
         let key = credit_key_from_bytes([0xa5; 15]);
         assert_eq!(key.len(), 3 + CREDIT_KEY_GROUPS * (CREDIT_KEY_GROUP + 1));
@@ -662,6 +673,17 @@ pub struct SpecterSetting {
     pub everyone: bool,
     pub people: Vec<SpecterPerson>,
     pub workspace: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<SpecterMode>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SpecterMode {
+    Soft,
+    Hard,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

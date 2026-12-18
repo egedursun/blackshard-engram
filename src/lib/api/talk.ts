@@ -121,6 +121,25 @@ export interface InspectedPerson {
   specters: InspectedSpecter[];
 }
 
+export type ComplaintCategory = "illegal" | "impersonation" | "harassment" | "fraud" | "copyright" | "other";
+
+export interface KeptLetter {
+  id: string;
+  text: string;
+  files: { name: string; size: number; sha256: string }[];
+  signed: boolean;
+  receivedAt: number;
+}
+
+export interface ComplaintReport {
+  peer: string;
+  category: ComplaintCategory;
+  email: string;
+  text: string;
+  letters: string[];
+  language: string;
+}
+
 export const talkApi = {
   collectivePaidRule: () => call<boolean>("collective_paid_rule"),
   collectiveSetPaidRule: (on: boolean) => call<boolean>("collective_set_paid_rule", { on }),
@@ -133,6 +152,8 @@ export const talkApi = {
   collectiveCancel: (messageId: string) => call<void>("collective_cancel", { messageId }),
   collectivePeople: () => call<TalkPerson[]>("collective_people"),
   collectiveBlock: (peer: string, blocked: boolean) => call<void>("collective_block", { peer, blocked }),
+  collectiveLetters: (peer: string) => call<KeptLetter[]>("collective_letters", { peer }),
+  collectiveReport: (report: ComplaintReport) => call<{ reference: string; verified: number }>("collective_report", { report }),
   collectiveSavePerson: (peer: string, saved: boolean) => call<void>("collective_save_person", { peer, saved }),
   collectiveActivity: () => call<TalkActivity>("collective_activity"),
   collectiveSetLimits: (limits: TalkLimits) => call<TalkLimits>("collective_set_limits", { limits }),

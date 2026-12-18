@@ -199,6 +199,8 @@ async function spectersPreview(cmd: string, args: Record<string, unknown> | unde
       if (target) Object.assign(target, args?.patch ?? {});
       return withFields();
     }
+    case "specters_sanctions":
+      return new URLSearchParams(window.location.search).get("sanction") === "1" ? { locks: [{ specter: "expert", reason: "Sahte uzmanlık iddiası doğrulandı." }], suspension: { until: Date.now() + 9 * 86_400_000, reason: "Taciz şikâyeti inceleniyor." } } : { locks: [], suspension: null };
     case "specters_set_paused":
       book.paused = Boolean(args?.paused);
       return withFields();

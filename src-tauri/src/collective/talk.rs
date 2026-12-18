@@ -196,6 +196,10 @@ pub async fn rate(me: &Me, message: &str, score: u8) -> Result<Rating, Fail> {
     Client::new()?.signed(&me.signer(), Method::PUT, &rating_paths::rating(message), Some(&Rate { score })).await
 }
 
+pub async fn report(me: &Me, start: &collective_protocol::api::ComplaintStart) -> Result<collective_protocol::api::ComplaintOpened, Fail> {
+    Client::new()?.signed(&me.signer(), Method::POST, collective_protocol::api::paths::COMPLAINTS, Some(start)).await
+}
+
 pub async fn standing(me: &Me) -> Result<Standing, Fail> {
     Client::new()?.signed::<(), _>(&me.signer(), Method::GET, &rating_paths::standing(&me.id), None).await
 }

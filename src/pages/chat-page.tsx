@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ReportButton } from "@/pages/chat/talk/report-dialog";
 import { AlertCircle, ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff, X } from "lucide-react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 
@@ -395,6 +396,7 @@ export function ChatPage({
                     sub={threadKind === "in" ? [t.chat.talk.incoming, (thread?.view?.thread.specters ?? []).map((id) => chatSpecters.nameOf(id) ?? id).join(", ")].filter(Boolean).join(" · ") : thread && thread.chosen.length > 0 ? t.chat.talk.perReply(priceText(thread.price)) : thread?.specters && thread.specters.length === 0 ? t.chat.talk.noSpecter : t.chat.talk.noneChosen}
                   />
                   {threadKind === "h2a" && settings && thread?.specters?.length !== 0 && <ClipSwitches name={threadName} voice={settings.autoSpeak} face={settings.talkingFace ?? false} onChange={(patch) => void update(patch)} />}
+                  <ReportButton name={threadName} peer={activeSession.peer} />
                   <BlockButton
                     name={threadName}
                     blocked={threadPerson?.blocked ?? false}

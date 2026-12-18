@@ -95,6 +95,35 @@ pub fn keep_letter(conn: &Connection, letter_id: &str, message: &str, sender: &s
     Ok(())
 }
 
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptLetter {
+    pub id: String,
+    pub text: String,
+    pub files: Vec<collective_protocol::letters::FileDigest>,
+    pub signed: bool,
+    pub received_at: i64,
+}
+
+pub fn letters_from(conn: &Connection, sender: &str) -> AppResult<Vec<KeptLetter>> {
+    let mut stmt = conn.prepare("SELECT id, text, files, signature IS NOT NULL, received_at FROM collective_letters WHERE sender = ?1 ORDER BY received_at DESC")?;
+    let rows = stmt.query_map(params![sender], |r| {
+        let files: String = r.get(2)?;
+        Ok(KeptLetter { id: r.get(0)?, text: r.get(1)?, files: serde_json::from_str(&files).unwrap_or_default(), signed: r.get(3)?, received_at: r.get(4)? })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn proofs(conn: &Connection, sender: &str, ids: &[String]) -> AppResult<Vec<collective_protocol::letters::LetterProof>> {
+    let mut out = Vec::with_capacity(ids.len());
+    for id in ids {
+        let row: Option<(String, String, Option<String>)> = conn.query_row("SELECT text, files, signature FROM collective_letters WHERE id = ?1 AND sender = ?2", params![id, sender], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
+        let Some((text, files, Some(signature))) = row else { return Err(crate::error::AppError::Validation(crate::i18n::t("core.collective.report.unsigned"))) };
+        out.push(collective_protocol::letters::LetterProof { message: id.clone(), sender: sender.to_string(), text, files: serde_json::from_str(&files).unwrap_or_default(), signature });
+    }
+    Ok(out)
+}
+
 pub fn set_specters(conn: &Connection, session: &str, specters: &[String]) -> AppResult<()> {
     conn.execute("UPDATE collective_threads SET specters = ?2 WHERE session_id = ?1 AND kind IN ('h2a', 'in')", params![session, serde_json::to_string(specters).ok()])?;
     Ok(())
