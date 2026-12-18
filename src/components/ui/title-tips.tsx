@@ -50,6 +50,7 @@ export function TitleTips() {
       timer = window.setTimeout(() => current === el && el.isConnected && setShown(place(el)), delay);
     };
     const over = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
       const el = holderOf(e.target);
       if (el) open(el, DELAY);
       else if (current && !(e.target instanceof Node && current.contains(e.target))) clear();
