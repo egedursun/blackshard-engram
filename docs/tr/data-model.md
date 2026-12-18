@@ -29,6 +29,7 @@ com.blackshard.desktop/
 │       ├── chat/              Klona gönderilen bütün dosyalar ve belgelerle görsellerin özgünleri dahil ajan hafızası dosyaları (chat/memory), gerçek dosya olarak her yapıt (chat/artifacts), PNG olarak her çizim (chat/drawings), MP3 olarak her şarkı (chat/songs), insanların gönderdiği kayıtların Lighthouse arama öznitelikleri (chat/memory-features), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
 │       ├── sync/              Bu kullanıcının Cloud Sync durumu (bkz. Cloud Sync dosyaları)
 │       ├── specter-work/      Çalışma alanı açık bir Specter'la her konuşmaya bir oda: files/ ve tmp/; hiç eşitlenmez ve dışa aktarılmaz, konuşmayla silinir
+│       ├── engines/           Bu kullanıcının kendi Claude Code ve Codex klasörleri (engines/claude, engines/codex) ve oturumları; dışa aktarılmaz
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
 ├── models/                    İndirilen modeller ve çalışma ortamları; tüm kullanıcılar için ortak
 │   ├── ggml-large-v3-turbo-q5_0.bin   Konuşma tanıma
@@ -62,6 +63,7 @@ com.blackshard.desktop/
 | `ancestors` | Profilin soyundan geldiği kimliklerin JSON dizisi; doğrudan ebeveyn ilk sırada. Bu bilgisayarda oluşturulan profilde boştur. Arayüzde gösterilmez. |
 | `identity_public`, `identity_nonce`, `identity_secret` | Profilin Ed25519 kimlik anahtar çifti: açık anahtar ve veri anahtarıyla şifrelenmiş gizli anahtar. Bkz. [Güvenlik](security.md#kullanıcılar-ve-şifreler). |
 | `credit_key_nonce`, `credit_key_secret` | Profilin veri anahtarıyla şifrelenmiş kredi anahtarı; yalnızca sistemin anahtar zinciri çalışmadığında kullanılır. Diğer durumlarda boştur. |
+| `mobile_nonce`, `mobile_secret` | Profilin veri anahtarıyla şifrelenmiş telefon bağlantısı (anahtarı ve sertifikası, portu, modu ve eşleşmiş cihazlar); yalnızca sistemin anahtar zinciri çalışmadığında kullanılır. Diğer durumlarda boştur. |
 
 ## Kullanıcının veritabanı (`blackshard.db`)
 

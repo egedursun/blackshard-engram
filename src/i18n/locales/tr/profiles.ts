@@ -51,6 +51,7 @@ export const profiles = {
     title: (name: string) => `${name} kalıcı olarak silinsin mi?`,
     body: "Ses kayıtları, metinler, anılar, yazılar, fotoğraflar, sohbetler, ses ve yüz klonu ile API anahtarları bu bilgisayardan silinir. Geri alınamaz.",
     passwordLabel: (name: string) => `Onaylamak için ${name} kullanıcısının şifresini gir`,
+    passwordHint: "Silme yalnızca bu kullanıcının kendi şifresiyle onaylanır.",
     countdown: (seconds: number) => `Silme düğmesi ${seconds} saniye sonra etkinleşecek. Son bir kez düşün.`,
     ready: "Silme düğmesi etkin.",
     submit: "Kalıcı olarak sil",

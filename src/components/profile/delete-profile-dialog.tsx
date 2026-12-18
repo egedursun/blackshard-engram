@@ -70,6 +70,7 @@ export function DeleteProfileDialog({ profile, onClose, onDeleted }: { profile: 
               <PasswordInput
                 id="delete-password"
                 autoFocus
+                placeholder={t.ui.password.label}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -80,7 +81,7 @@ export function DeleteProfileDialog({ profile, onClose, onDeleted }: { profile: 
                 autoComplete="current-password"
               />
               <div className="min-h-[20px]" aria-live="assertive">
-                {error && <p className="text-[12.5px] leading-5 text-destructive">{error}</p>}
+                {error ? <p className="text-[12.5px] leading-5 text-destructive">{error}</p> : <p className="text-[11.5px] leading-5 text-muted-foreground">{t.profiles.remove.passwordHint}</p>}
               </div>
             </div>
 

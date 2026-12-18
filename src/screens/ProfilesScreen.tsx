@@ -27,6 +27,8 @@ import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { Segmented } from "@/components/ui/segmented";
 import { GENDERS, type Gender, type ProfileRuntime } from "@/lib/api/profiles";
+import { usePaged } from "@/lib/use-paged";
+import { LIST_PAGE, ListFooter } from "@/components/chat/settings/list-footer";
 
 function Avatar({ profile, unseen }: { profile: Profile; unseen: number }) {
   const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
@@ -82,6 +84,7 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
   const [toDelete, setToDelete] = useState<Profile | null>(null);
   const [engramPath, setEngramPath] = useState<string | null>(null);
   const [openingCollective, setOpeningCollective] = useState(false);
+  const pages = usePaged(profiles ?? [], LIST_PAGE);
   const [showAbout, setShowAbout] = useState(false);
   const [runtimes, setRuntimes] = useState<Record<string, ProfileRuntime>>({});
 
@@ -221,49 +224,52 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
               <Text variant="small">{t.profiles.users.emptyBody}</Text>
             </div>
           ) : (
-            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-              {profiles.map((p) => (
-                <li key={p.id} className="group flex items-center gap-3 bg-background/30 pr-2 transition-colors hover:bg-accent/40">
-                  <button
-                    type="button"
-                    onClick={() => setToSignIn(p)}
-                    disabled={busy !== null}
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 px-5 py-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
-                  >
-                    <Avatar profile={p} unseen={runtimes[p.id]?.unseen ?? 0} />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <span className="truncate text-[15px] font-medium text-foreground">{p.displayName}</span>
-                        {runtimes[p.id] && <RuntimeState open={runtimes[p.id].open} />}
+            <div className="overflow-hidden rounded-xl border border-border">
+              <ul className="divide-y divide-border">
+                {pages.visible.map((p) => (
+                  <li key={p.id} className="group flex items-center gap-3 bg-background/30 pr-2 transition-colors hover:bg-accent/40">
+                    <button
+                      type="button"
+                      onClick={() => setToSignIn(p)}
+                      disabled={busy !== null}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 px-5 py-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+                    >
+                      <Avatar profile={p} unseen={runtimes[p.id]?.unseen ?? 0} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <span className="truncate text-[15px] font-medium text-foreground">{p.displayName}</span>
+                          {runtimes[p.id] && <RuntimeState open={runtimes[p.id].open} />}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+                          {[
+                            p.birthDate ? t.profiles.users.born(formatMemoryDate(p.birthDate)) : null,
+                            p.lastSignedInAt ? t.profiles.users.lastSignIn(formatDateTime(p.lastSignedInAt)) : t.profiles.users.created(formatDateTime(p.createdAt)),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
                       </span>
-                      <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
-                        {[
-                          p.birthDate ? t.profiles.users.born(formatMemoryDate(p.birthDate)) : null,
-                          p.lastSignedInAt ? t.profiles.users.lastSignIn(formatDateTime(p.lastSignedInAt)) : t.profiles.users.created(formatDateTime(p.createdAt)),
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </span>
-                    {p.passwordChangeRequired && (
-                      <span className="hidden shrink-0 items-center gap-1 rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/25 sm:inline-flex">
-                        <KeyRound className="size-3" /> {t.profiles.users.passwordRenew}
-                      </span>
-                    )}
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setToDelete(p)}
-                    disabled={busy !== null}
-                    aria-label={t.profiles.users.deleteUser(p.displayName)}
-                    className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+                      {p.passwordChangeRequired && (
+                        <span className="hidden shrink-0 items-center gap-1 rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/25 sm:inline-flex">
+                          <KeyRound className="size-3" /> {t.profiles.users.passwordRenew}
+                        </span>
+                      )}
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setToDelete(p)}
+                      disabled={busy !== null}
+                      aria-label={t.profiles.users.deleteUser(p.displayName)}
+                      className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <ListFooter count={profiles.length} page={pages.page} pageCount={pages.pageCount} onPageChange={pages.setPage} />
+            </div>
           )}
           <div className="mt-4 flex items-center justify-between gap-6 rounded-xl border border-dashed border-border px-5 py-4">
             <div className="flex min-w-0 items-center gap-4">

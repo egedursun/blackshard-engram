@@ -125,14 +125,14 @@ export function NewPasswordFields({
         <label htmlFor={`${idPrefix}-new`} className="block text-[12.5px] font-medium text-muted-foreground">
           {label}
         </label>
-        <PasswordInput id={`${idPrefix}-new`} value={value} onChange={(e) => onChange(e.target.value)} autoFocus={autoFocus} disabled={disabled} autoComplete="new-password" />
+        <PasswordInput id={`${idPrefix}-new`} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} autoFocus={autoFocus} disabled={disabled} autoComplete="new-password" />
         <PasswordStrength value={value} />
       </div>
       <div className="space-y-1.5">
         <label htmlFor={`${idPrefix}-confirm`} className="block text-[12.5px] font-medium text-muted-foreground">
           {t.ui.password.confirm(label)}
         </label>
-        <PasswordInput id={`${idPrefix}-confirm`} value={confirm} onChange={(e) => onConfirmChange(e.target.value)} invalid={mismatch} disabled={disabled} autoComplete="new-password" />
+        <PasswordInput id={`${idPrefix}-confirm`} placeholder={t.ui.password.confirm(label)} value={confirm} onChange={(e) => onConfirmChange(e.target.value)} invalid={mismatch} disabled={disabled} autoComplete="new-password" />
         <p className={cn("text-[11.5px]", mismatch ? "text-destructive" : "text-muted-foreground")}>{mismatch ? t.ui.password.mismatch : t.ui.password.retype}</p>
       </div>
     </div>

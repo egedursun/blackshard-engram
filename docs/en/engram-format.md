@@ -79,8 +79,8 @@ The profile's identity key pair is never written to an engram.
 1. Take a snapshot: hard-link (or copy) the user's files into a temporary folder and write the database with `VACUUM INTO`, so export never blocks the app.
 2. Confirm the account password, check that the file password meets the password rules, and wrap the data key again with the file password.
 3. Check that the destination has room for the estimated size plus a margin.
-4. Stream `manifest.json`, `profile.db`, `files/` and `made/` through tar, zstd and the sealer, keyed by the file password, into a temporary file next to the destination, then rename it into place.
-5. Re-open the finished file and verify it end to end.
+4. Stream `manifest.json`, `profile.db`, `files/` and `made/` through tar, zstd and the sealer, keyed by the file password, into a temporary file next to the destination.
+5. Re-open the finished file with the file password and read it end to end, checking every entry and their count. Only then is it renamed into place; a file that fails is deleted.
 6. Record the export time, which the Overview page and the brain show.
 
 Progress is reported through the `engram://progress` event and the export can be cancelled at any time.
@@ -89,7 +89,7 @@ Progress is reported through the `engram://progress` event and the export can be
 
 1. Decrypt and read `manifest.json` with the file password. Refuse the file if it is not an engram, was made by a newer format or database version, or its id, ancestor ids, name or dates are invalid.
 2. Open the wrapped data key in `credentials` with the same password. An engram is always added as a new profile, so there is nothing to choose: the source profile on this computer, if there is one, stays as it is.
-3. Extract into a temporary folder. Only regular files under `files/`, files and folders under `made/<id>/`, `profile.db` and the manifest are accepted; absolute paths, `..` components, links and duplicate entries are rejected, and the total size and file count may not exceed what the manifest declares plus a margin.
+3. Extract into a temporary folder. Only regular files under `files/`, files and folders under `made/<id>/`, `profile.db` and the manifest are accepted; absolute paths, `..` components, links and duplicate entries are rejected, and the total size and file count may not exceed what the manifest declares plus a margin, with every folder entry counted against it. Entries for the folders that export leaves on the computer (`engines`, `bifrost`, `sync`, `specter-work`, `dna/work`, `dna/incoming`) are skipped, whatever their letter case.
 4. Check the database: `PRAGMA integrity_check` must pass, it may contain no triggers or views, and its schema version may not be newer than the app's. Then migrate it to the current version.
 5. Put back what the clone made. An item whose recorded file is still there with the same content (the same computer) is left as it is. Anything else goes into the imported user's workspace folder, under a free name if one is taken, and its record is updated to the new place.
 6. Give the new profile a new id, a new data key and a new identity key pair, re-encrypt every secret with the new data key, and wrap it with the file password, which becomes the new profile's password. Its ancestor chain is the source id followed by the manifest's `ancestors`. If the name is taken, ` (2)` is added to it. Register the profile and move the folder into place.

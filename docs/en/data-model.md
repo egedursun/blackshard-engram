@@ -29,6 +29,7 @@ com.blackshard.desktop/
 │       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), every drawing as a PNG (chat/drawings), every song as an MP3 (chat/songs), the Lighthouse search features of recordings people sent (chat/memory-features), attachments not sent yet (chat/staging) and the subscription providers' working folders
 │       ├── sync/              Cloud Sync state for this user (see Cloud Sync files)
 │       ├── specter-work/      A room for each conversation with a Specter whose workspace is on: files/ and tmp/; never synced or exported, deleted with the conversation
+│       ├── engines/           This user's own Claude Code and Codex homes (engines/claude, engines/codex) with their sign-ins; never exported
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition
@@ -62,6 +63,7 @@ com.blackshard.desktop/
 | `ancestors` | JSON array of the ids the profile descends from, its direct parent first. Empty for a profile created on this computer. Not shown in the interface. |
 | `identity_public`, `identity_nonce`, `identity_secret` | The profile's Ed25519 identity key pair: the public key, and the secret key encrypted with the data key. See [Security](security.md#users-and-passwords). |
 | `credit_key_nonce`, `credit_key_secret` | The profile's credit key encrypted with the data key, used only where the system keychain doesn't work. Empty otherwise. |
+| `mobile_nonce`, `mobile_secret` | The profile's phone connection (its key and certificate, port, mode and paired devices) encrypted with the data key, used only where the system keychain doesn't work. Empty otherwise. |
 
 ## The user's database (`blackshard.db`)
 

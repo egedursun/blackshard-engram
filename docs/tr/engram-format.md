@@ -79,8 +79,8 @@ Profilin kimlik anahtar çifti hiçbir zaman engrama yazılmaz.
 1. Anlık görüntü al: kullanıcının dosyalarını geçici bir klasöre sabit bağlantıyla (ya da kopyalayarak) yerleştir ve veritabanını `VACUUM INTO` ile yaz; dışa aktarma uygulamayı asla kilitlemez.
 2. Hesap şifresini doğrula, dosya şifresinin şifre kurallarına uyduğunu denetle ve veri anahtarını dosya şifresiyle yeniden sar.
 3. Hedefte tahmini boyut ve bir pay kadar boş alan olduğunu denetle.
-4. `manifest.json`, `profile.db`, `files/` ve `made/` girdilerini tar, zstd ve dosya şifresiyle anahtarlanan mühürleyiciden geçirerek hedefin yanındaki geçici bir dosyaya yaz, ardından yerine taşı.
-5. Bitmiş dosyayı yeniden aç ve baştan sona doğrula.
+4. `manifest.json`, `profile.db`, `files/` ve `made/` girdilerini tar, zstd ve dosya şifresiyle anahtarlanan mühürleyiciden geçirerek hedefin yanındaki geçici bir dosyaya yaz.
+5. Bitmiş dosyayı dosya şifresiyle yeniden aç ve baştan sona oku; her girdiyi ve girdi sayısını denetle. Dosya ancak bundan sonra yerine taşınır; doğrulanamayan dosya silinir.
 6. Genel bakış sayfasının ve beynin gösterdiği dışa aktarma zamanını kaydet.
 
 İlerleme `engram://progress` olayıyla bildirilir ve dışa aktarma her an iptal edilebilir.
@@ -89,7 +89,7 @@ Profilin kimlik anahtar çifti hiçbir zaman engrama yazılmaz.
 
 1. Dosya şifresiyle şifreyi çöz ve `manifest.json` dosyasını oku. Dosya engram değilse, daha yeni bir format ya da veritabanı sürümüyle oluşturulduysa veya kimliği, ata kimlikleri, adı ya da tarihleri geçersizse reddet.
 2. `credentials` içindeki sarılmış veri anahtarını aynı şifreyle aç. Engram her zaman yeni bir profil olarak eklendiği için seçilecek bir şey yoktur; bu bilgisayarda kaynak profil varsa olduğu gibi kalır.
-3. Geçici bir klasöre çıkar. Yalnızca `files/` altındaki normal dosyalar, `made/<kimlik>/` altındaki dosya ve klasörler, `profile.db` ve manifest kabul edilir; mutlak yollar, `..` bileşenleri, bağlantılar ve yinelenen girdiler reddedilir; toplam boyut ve dosya sayısı, manifestte bildirilenden bir payı aşamaz.
+3. Geçici bir klasöre çıkar. Yalnızca `files/` altındaki normal dosyalar, `made/<kimlik>/` altındaki dosya ve klasörler, `profile.db` ve manifest kabul edilir; mutlak yollar, `..` bileşenleri, bağlantılar ve yinelenen girdiler reddedilir; toplam boyut ve dosya sayısı, manifestte bildirilenden bir payı aşamaz ve her klasör girdisi de bu paydan düşer. Dışa aktarmanın bilgisayarda bıraktığı klasörlerin (`engines`, `bifrost`, `sync`, `specter-work`, `dna/work`, `dna/incoming`) girdileri, harf büyüklüğü ne olursa olsun atlanır.
 4. Veritabanını denetle: `PRAGMA integrity_check` başarılı olmalı, tetikleyici ya da görünüm içermemeli ve şema sürümü uygulamanınkinden yeni olmamalıdır. Ardından güncel sürüme geçir.
 5. Klonun oluşturduklarını geri koy. Kayıtlı dosyası hâlâ yerinde ve içeriği aynı olan öğeye (aynı bilgisayar) dokunulmaz. Diğerleri içe aktarılan kullanıcının çalışma klasörüne, ad doluysa boş bir adla konur ve kaydı yeni yere güncellenir.
 6. Yeni profile yeni bir kimlik, yeni bir veri anahtarı ve yeni bir kimlik anahtar çifti ver; her gizli bilgiyi yeni veri anahtarıyla yeniden şifrele ve anahtarı, yeni profilin şifresi olan dosya şifresiyle sar. Ata zinciri, kaynağın kimliği ve ardından manifestteki `ancestors` listesidir. Ad doluysa sonuna ` (2)` eklenir. Profili kaydet ve klasörü yerine taşı.
