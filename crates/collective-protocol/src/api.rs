@@ -284,6 +284,7 @@ pub enum LedgerKind {
     Chargeback,
     Clawback,
     ChargebackRecovered,
+    MobileTraffic,
     #[serde(other)]
     Unknown,
 }

@@ -3,6 +3,7 @@ pub mod conversations;
 pub mod discovery;
 pub mod earnings;
 pub mod expr;
+pub mod mobile;
 pub mod ratings;
 pub mod rules;
 mod error;
