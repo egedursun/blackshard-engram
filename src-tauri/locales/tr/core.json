@@ -635,7 +635,8 @@
     "archive_layout": "Arşivin içeriği beklenen biçimde değil.",
     "stopped": "İndirme durduruldu.",
     "no_space": "Yeterli disk alanı yok: {needed} gerekiyor, {free} boş. Yer açıp yeniden dene.",
-    "unknown_download": "Bilinmeyen indirme türü."
+    "unknown_download": "Bilinmeyen indirme türü.",
+    "disk_full": "Disk doldu. Biraz yer açıp indirmeyi sürdür; şimdiye kadar inen kısım korunur."
   },
   "extract": {
     "format": {

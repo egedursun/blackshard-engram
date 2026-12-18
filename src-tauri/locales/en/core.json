@@ -635,7 +635,8 @@
     "archive_layout": "The archive isn't laid out as expected.",
     "stopped": "Download stopped.",
     "no_space": "Not enough disk space: {needed} needed, {free} free. Free up some space and try again.",
-    "unknown_download": "Unknown download type."
+    "unknown_download": "Unknown download type.",
+    "disk_full": "The disk is full. Free up some space and resume the download; what has downloaded so far is kept."
   },
   "extract": {
     "format": {

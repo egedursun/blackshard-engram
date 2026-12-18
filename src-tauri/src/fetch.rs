@@ -109,6 +109,14 @@ pub fn ensure_space(dir: &Path, needed: u64) -> AppResult<()> {
     }
 }
 
+fn write_failed(e: std::io::Error) -> AppError {
+    if e.kind() == std::io::ErrorKind::StorageFull {
+        AppError::Model(crate::t!("core.fetch.disk_full"))
+    } else {
+        AppError::Io(e)
+    }
+}
+
 pub fn partial_len(dir: &Path, name: &str) -> u64 {
     fs::metadata(dir.join(format!("{name}.part"))).map(|m| m.len()).unwrap_or(0)
 }
@@ -178,7 +186,7 @@ pub async fn download_controlled(
             }
         };
         if transfer.is_some_and(Transfer::stopped) {
-            writer.flush()?;
+            writer.flush().map_err(write_failed)?;
             return Err(stopped());
         }
         received += chunk.len() as u64;
@@ -188,13 +196,13 @@ pub async fn download_controlled(
             return Err(AppError::Validation(crate::t!("core.fetch.too_large")));
         }
         hasher.update(&chunk);
-        writer.write_all(&chunk)?;
+        writer.write_all(&chunk).map_err(write_failed)?;
         if received - last >= 512 * 1024 {
             last = received;
             progress(received);
         }
     }
-    writer.flush()?;
+    writer.flush().map_err(write_failed)?;
     drop(writer);
     if received != bytes || hex::encode(hasher.finalize()) != sha256 {
         let _ = fs::remove_file(&partial);
