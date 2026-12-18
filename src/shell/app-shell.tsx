@@ -68,7 +68,7 @@ import { openGalleryTab } from "@/pages/gallery/gallery-view";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 import { useIsPhone } from "@/lib/use-phone";
-import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY, OPEN_MOBILE_EVENT } from "@/lib/open-page";
+import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY, OPEN_MOBILE_EVENT, PAGE_SHOWN_EVENT } from "@/lib/open-page";
 import { EngramSheet, PhoneTabBar, PhoneTopBar, type NavMark } from "./phone-nav";
 
 export type PageKey = "overview" | "chat" | "automation" | "archive" | "collective" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "about";
@@ -376,6 +376,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
 
   useEffect(() => {
     document.title = page === "about" ? "BlackShard" : `${t.shell.nav[page]} · BlackShard`;
+    window.dispatchEvent(new Event(PAGE_SHOWN_EVENT));
   }, [page]);
 
   useEffect(

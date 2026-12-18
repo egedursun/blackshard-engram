@@ -1,4 +1,4 @@
-import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY } from "@/lib/open-page";
+import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY, PAGE_SHOWN_EVENT } from "@/lib/open-page";
 import type { Link } from "./link";
 import { RemoteError } from "./link";
 
@@ -56,18 +56,55 @@ export function fileUrlFor(path: string): string {
   return new URL(`./__file/${encodeURIComponent(path)}`, document.baseURI).toString();
 }
 
+const TYPED = new Set(["text", "search", "email", "url", "tel", "password", "number", "date", "datetime-local", "time", "month", "week"]);
+
+function typing(el: Element | null): boolean {
+  if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled;
+  if (el instanceof HTMLInputElement) return TYPED.has(el.type) && !el.readOnly && !el.disabled;
+  return el instanceof HTMLElement && el.isContentEditable;
+}
+
+function unsentInput(): boolean {
+  if (typing(document.activeElement)) return true;
+  for (const el of document.querySelectorAll("input, textarea, [contenteditable]")) {
+    if (!typing(el)) continue;
+    const value = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : (el.textContent ?? "");
+    if (value.trim()) return true;
+  }
+  return false;
+}
+
+let reloadWanted = false;
+
+export function reloadWhenIdle(): boolean {
+  if (unsentInput()) {
+    reloadWanted = true;
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
+
+function reloadIfWanted(): void {
+  if (reloadWanted) reloadWhenIdle();
+}
+
 export async function registerWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
   try {
     const registration = await navigator.serviceWorker.register(new URL("./mobile-sw.js", document.baseURI), { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" });
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (hadController) window.location.reload();
+      if (hadController) reloadWhenIdle();
     });
+    window.addEventListener(PAGE_SHOWN_EVENT, reloadIfWanted);
     const check = () => void registration.update().catch(() => undefined);
     check();
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") check();
+      if (document.visibilityState === "visible") {
+        reloadIfWanted();
+        check();
+      }
     });
     if (!hadController) {
       await new Promise<void>((resolve) => {
