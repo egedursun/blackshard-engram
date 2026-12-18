@@ -14,6 +14,7 @@ pub const UPDATE: &str = "task_update";
 pub const LIST: &str = "task_list";
 pub const STATUSES: [&str; 4] = ["open", "in_progress", "done", "cancelled"];
 const ACTIVE: [&str; 2] = ["open", "in_progress"];
+const LIST_PAGE: usize = 100;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -270,7 +271,8 @@ pub fn tools() -> Vec<Tool> {
             schema(json!({ "type": "object", "properties": {
                 "id": { "type": "string", "description": "Read this task in full, with its notes." },
                 "status": { "type": "array", "items": { "type": "string", "enum": STATUSES }, "description": "Which statuses to list. Default open and in_progress." },
-                "query": { "type": "string", "description": "Words to look for in titles and details." }
+                "query": { "type": "string", "description": "Words to look for in titles and details." },
+                "offset": { "type": "integer", "description": crate::tools::pages::OFFSET }
             } })),
         )
         .with_title(crate::t!("core.tasks.tools.list"))
@@ -325,7 +327,11 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
                 if let Some(bad) = statuses.iter().find(|s| !STATUSES.contains(&s.as_str())) {
                     return fail(format!("Unknown status {bad}; use {}.", STATUSES.join(", ")));
                 }
-                list(&conn, Some(&viewer), &Filter { statuses, query: text(args, "query").map(str::to_string), limit: Some(100) }).map(|tasks| json!({ "tasks": tasks.iter().map(summary).collect::<Vec<_>>() }))
+                let skip = crate::tools::pages::offset(args);
+                list(&conn, Some(&viewer), &Filter { statuses, query: text(args, "query").map(str::to_string), limit: None }).map(|tasks| {
+                    let (page, next) = crate::tools::pages::slice(tasks, skip, LIST_PAGE);
+                    json!({ "tasks": page.iter().map(summary).collect::<Vec<_>>(), "next_offset": next })
+                })
             }
         },
         _ => return fail(format!("Unknown tool: {name}")),

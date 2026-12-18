@@ -351,7 +351,8 @@ async fn mcp_guard(State(ctx): State<Ctx>, request: axum::extract::Request, next
         Ok((_, key)) => {
             parts.extensions.insert(mcp::ClientKey(key));
             let forwarded = ["forwarded", "x-forwarded-for", "x-real-ip", "cf-connecting-ip", "true-client-ip"].iter().any(|h| parts.headers.contains_key(*h));
-            let local = !forwarded && parts.extensions.get::<axum::extract::ConnectInfo<SocketAddr>>().is_some_and(|c| c.0.ip().to_canonical().is_loopback());
+            let container = parts.headers.get(header::HOST).and_then(|v| v.to_str().ok()).is_some_and(|h| h.split(':').next().is_some_and(|name| name.eq_ignore_ascii_case("host.docker.internal")));
+            let local = !forwarded && !container && parts.extensions.get::<axum::extract::ConnectInfo<SocketAddr>>().is_some_and(|c| c.0.ip().to_canonical().is_loopback());
             parts.extensions.insert(mcp::Local(local));
         }
         Err(e) => return error_response(&e),

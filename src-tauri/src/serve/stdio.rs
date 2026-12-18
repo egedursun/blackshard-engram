@@ -221,7 +221,7 @@ impl Bridge {
 
 fn in_order(message: &Value) -> bool {
     let method = message.get("method").and_then(Value::as_str);
-    method == Some("initialize") || (method.is_some() && message.get("id").is_none())
+    method == Some("initialize") || (method.is_some_and(|m| m != "notifications/cancelled") && message.get("id").is_none())
 }
 
 pub fn run() -> i32 {
@@ -287,5 +287,6 @@ mod tests {
         assert!(in_order(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })));
         assert!(!in_order(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })));
         assert!(!in_order(&json!({ "jsonrpc": "2.0", "id": 3, "result": {} })));
+        assert!(!in_order(&json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 2 } })), "a cancellation must not wait for the call it cancels");
     }
 }

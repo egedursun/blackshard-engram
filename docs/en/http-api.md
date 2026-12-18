@@ -188,7 +188,7 @@ The clone works the same way as in the app: it searches its memory, may look at 
 | Tools | `memory_store`, `memory_update`, `memory_delete` | Save, rewrite and forget memories in the agent memory. Conversation summaries and the engram can't be changed. |
 | Tool | `speaker_set` | Records who is using this key; the clone's memories tied to that person then become visible, and new ones belong to them. The result also lists the people in the person's life with that name, while the People permission is on. The name is saved with the key, shown on its card under Chat settings → API & MCP where it can be removed, and forgotten when the key is revoked. The same name applies to API requests through that key that have no `user` field. |
 | Tools | `doc_outline`, `doc_search`, `doc_read`, `image_search`, `image_list`, `image_view` | Read the documents and images people showed the clone in its conversations. |
-| Tool | `file_send` | Give the clone a file, the way someone attaches one in its chat: `path` for a file on this computer (only when the connection comes from this computer) or `data` (base64) with `name`, and an optional `mime`. The file goes through the same steps as a chat attachment: it is kept in the archive and agent memory, tied to the key's person, a document's text is extracted, a recording or video is listened to, and an archive's file names are read. The result is what the file holds: the document's text (or its beginning, with the ids to read the rest), the image itself, what was said, or the files inside. |
+| Tool | `file_send` | Give the clone a file, the way someone attaches one in its chat: `path` for a file on this computer (only when the connection comes from this computer itself, not through a proxy or from a Docker container) or `data` (base64) with `name`, and an optional `mime`. The file goes through the same steps as a chat attachment: it is kept in the archive and agent memory, tied to the key's person, a document's text is extracted, a recording or video is listened to, and an archive's file names are read. The result is what the file holds: the document's text (or its beginning, with the ids to read the rest), the image itself, what was said, or the files inside. |
 | Tool | `draw` | Only while image generation is on: the clone draws a picture by hand (`prompt` in English, `title`, `orientation`: `landscape` 1280×720, `portrait` 720×1280 or `square` 1024×1024, optional `depicts`). The result is the drawing itself as an image, with its id; it is also kept in the archive. |
 | Tools | `drawing_list`, `drawing_search`, `drawing_view` | List every drawing the clone made, newest first, find one by what it shows and look at it again with its prompt. |
 | Tool | `compose` | Only while music generation is on: the clone composes and records a song (`title`, `style` in English, `lyrics` with section tags or `instrumental`, `own_voice`, optional `language`, `duration`, `bpm`, `key`, `time_signature` and `about`). When it sings itself and a voice clone is recorded, that recording gives the singer its timbre. The result is the song's id, length, tempo, key and time signature; the song is the resource `blackshard://song/<id>` and is kept in the archive. |
@@ -239,10 +239,10 @@ Errors use the OpenAI format:
 
 | Status | `code` | Meaning |
 |---|---|---|
-| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `too_many_images`, `invalid_message`, `invalid_role` | The request body is malformed. |
+| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `too_many_images`, `invalid_message`, `invalid_role`, `invalid_model` | The request body is malformed. |
 | 400 | `invalid_parameter` | A parameter has an invalid value. |
 | 400 | `unsupported_parameter` | The parameter is not supported (see above). |
-| 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_too_large` | An image could not be used. |
+| 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_url_unreachable` | An image could not be used. |
 | 400 | `unsupported_audio_format`, `invalid_input_audio` | An audio part could not be used. A recording that can't be listened to is not an error: the clone is told so and answers. |
 | 400 | `unsupported_file_id`, `invalid_file`, `too_many_files` | A file part could not be used or kept. An image that can't be decoded is kept as a plain file rather than refused. |
 | 401 | `invalid_api_key` | The key is missing, wrong or revoked. |
@@ -261,7 +261,6 @@ Messages are written in the app's current language.
 
 - Up to 4 requests run at the same time; others wait their turn.
 - Request bodies can be up to 64 MB.
-- Messages can be up to 100,000 characters.
 
 ## Security
 
@@ -269,7 +268,7 @@ Messages are written in the app's current language.
 - Keys are 192-bit random values. Only their SHA-256 fingerprints are stored, in the user's database, and they are compared in constant time. Keys can expire and carry a request limit.
 - The MCP server refuses browser requests from other sites, and accepts only local host names unless local network access is on.
 - Each server serves only its own profile's clone and stops when that profile is locked or BlackShard quits.
-- Requests cannot change BlackShard's settings, entries or chats; they only produce answers. The exceptions are the agent memory, where the clone saves, rewrites and forgets its own memories, and artifacts, which an MCP client can write and edit; turn **Agent memory** or **Artifacts** off under Chat settings → Tools to prevent that. Tools you have turned on, such as your own MCP servers, can be used by the clone during a request, exactly as in the app's chat. Send `tool_choice: "none"` or turn a tool off in the app to prevent that.
+- Requests cannot change BlackShard's settings or the engram. During a request the clone can do everything it can do in the app's chat with the tools turned on under **Chat settings → Tools**: save, rewrite and forget its own memories, write and edit artifacts, use your own MCP servers and, while the computer tools are on, run commands, change files and set up tasks and triggers on this computer. That work happens in the key's connection conversation, under the permission mode set there; in **Full access** a key's requests run commands and change files without asking. Send `tool_choice: "none"` or turn a tool off in the app to prevent that, and choose the permission mode with every key holder in mind.
 - With local network access on, anyone on the network who has a key can talk to your clone. Turn it on only on networks you trust, and revoke keys you no longer use.
 
 ## Using it from code

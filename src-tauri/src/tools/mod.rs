@@ -1266,6 +1266,12 @@ mod tests {
             let refused = hub.call(&data, &caller, "file_send", serde_json::json!({ "path": outside })).await;
             assert_eq!(refused.is_error, Some(true), "{outside} is not in the work folder");
         }
+        let probe = |old: &'static str| {
+            let (hub, data, caller, path) = (hub.clone(), Arc::clone(&data), caller.clone(), secret.to_string_lossy().into_owned());
+            async move { serde_json::to_string(&hub.call(&data, &caller, "file_str_replace", serde_json::json!({ "path": path, "old_str": old, "new_str": "x" })).await).unwrap() }
+        };
+        assert_eq!(probe("gizli").await, probe("başka").await, "editing a file outside the work folder reveals nothing about what it holds");
+        assert_eq!(std::fs::read_to_string(&secret).unwrap(), "gizli");
         assert_eq!(crate::agent::artifacts::without_extension("primes.py", &["py"]), "primes");
         assert_eq!(crate::agent::artifacts::without_extension("Rapor.PDF", &["pdf"]), "Rapor");
         assert_eq!(crate::agent::artifacts::without_extension(".py", &["py"]), ".py");
