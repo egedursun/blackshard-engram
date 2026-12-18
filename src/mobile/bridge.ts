@@ -59,8 +59,17 @@ export function fileUrlFor(path: string): string {
 export async function registerWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
   try {
-    const registration = await navigator.serviceWorker.register(new URL("./mobile-sw.js", document.baseURI), { scope: new URL("./", document.baseURI).pathname });
-    if (!navigator.serviceWorker.controller) {
+    const registration = await navigator.serviceWorker.register(new URL("./mobile-sw.js", document.baseURI), { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" });
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController) window.location.reload();
+    });
+    const check = () => void registration.update().catch(() => undefined);
+    check();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") check();
+    });
+    if (!hadController) {
       await new Promise<void>((resolve) => {
         const done = () => resolve();
         navigator.serviceWorker.addEventListener("controllerchange", done, { once: true });

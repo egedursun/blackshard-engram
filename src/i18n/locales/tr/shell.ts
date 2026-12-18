@@ -25,6 +25,7 @@ export const shell = {
     scrollDown: "Aşağıdaki sayfalar",
   },
   accountMenu: {
+    build: (version: string, build: string) => `Sürüm ${version} · ${build}`,
     label: "Profil menüsü",
     onScreen: "Ekrandaki profil",
     account: "Hesap",

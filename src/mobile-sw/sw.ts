@@ -2,8 +2,9 @@ export {};
 
 declare const self: ServiceWorkerGlobalScope;
 declare const __APP_VERSION__: string;
+declare const __BUILD_ID__: string;
 
-const CACHE = `blackshard-mobile-${__APP_VERSION__}`;
+const CACHE = `blackshard-mobile-${__APP_VERSION__}-${__BUILD_ID__}`;
 const RANGE_WINDOW = 2 * 1024 * 1024;
 
 self.addEventListener("install", () => {

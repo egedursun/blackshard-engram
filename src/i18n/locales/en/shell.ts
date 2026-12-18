@@ -27,6 +27,7 @@ export const shell: Messages["shell"] = {
     scrollDown: "Pages below",
   },
   accountMenu: {
+    build: (version: string, build: string) => `Version ${version} · ${build}`,
     label: "Profile menu",
     onScreen: "Profile on screen",
     account: "Account",

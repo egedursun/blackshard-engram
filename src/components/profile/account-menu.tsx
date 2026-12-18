@@ -167,6 +167,7 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
                 <Item icon={Power} label={M.quit} onSelect={() => void api.quitApp().catch((err) => onError(toBackendError(err).message))} />
               </>
             )}
+            <p className="px-2.5 pt-2 pb-1 text-[10.5px] text-muted-foreground/60 tabular-nums select-text">{M.build(__APP_VERSION__, __BUILD_ID__)}</p>
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>

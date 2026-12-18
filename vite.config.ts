@@ -3,13 +3,21 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 import { readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
 import { transformWithEsbuild, type Plugin } from "vite";
 
 const version: string = JSON.parse(readFileSync(path.resolve(__dirname, "package.json"), "utf8")).version;
+const build: string = (() => {
+  try {
+    return execSync("git rev-parse --short HEAD", { cwd: __dirname, stdio: ["ignore", "pipe", "ignore"] }).toString().trim() || "dev";
+  } catch {
+    return "dev";
+  }
+})();
 
 export function phoneApp({ emit }: { emit: boolean }): Plugin {
   const worker = path.resolve(__dirname, "src/mobile-sw/sw.ts");
-  const compile = async () => (await transformWithEsbuild(readFileSync(worker, "utf8"), worker, { loader: "ts", format: "iife", target: "es2021", define: { __APP_VERSION__: JSON.stringify(version) } })).code;
+  const compile = async () => (await transformWithEsbuild(readFileSync(worker, "utf8"), worker, { loader: "ts", format: "iife", target: "es2021", define: { __APP_VERSION__: JSON.stringify(version), __BUILD_ID__: JSON.stringify(build) } })).code;
   const manifest = JSON.stringify({
     name: "BlackShard",
     short_name: "BlackShard",
@@ -73,13 +81,13 @@ export const shared = {
   plugins: [avatarRendererFetch(), react(), tailwindcss()],
   optimizeDeps: { exclude: ["gaussian-splat-renderer-for-lam"] },
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __APP_VERSION__: JSON.stringify(version), __BUILD_ID__: JSON.stringify(build) },
   worker: { format: "es" as const },
 };
 
 export default defineConfig({
   plugins: [avatarRendererFetch(), react(), tailwindcss(), phoneApp({ emit: false })],
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __APP_VERSION__: JSON.stringify(version), __BUILD_ID__: JSON.stringify(build) },
   optimizeDeps: { exclude: ["gaussian-splat-renderer-for-lam"] },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
