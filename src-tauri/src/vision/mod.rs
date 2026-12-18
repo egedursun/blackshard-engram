@@ -158,8 +158,12 @@ impl Layout {
         self.root.join(format!(".{id}.done"))
     }
 
-    fn done(&self, id: &str) -> bool {
-        self.marker(id).is_file()
+    fn done(&self, asset: &Asset) -> bool {
+        self.marker(asset.id).is_file()
+            && match asset.place {
+                Place::File(rel) => fs::metadata(self.file(rel)).map(|m| m.is_file() && m.len() == asset.bytes).unwrap_or(false),
+                Place::Runtime { variant, .. } => caption::server_exe(&self.root.join("runtime").join(variant)).is_some(),
+            }
     }
 
     pub fn file(&self, rel: &str) -> PathBuf {
@@ -170,7 +174,7 @@ impl Layout {
         RUNTIMES
             .iter()
             .filter_map(|a| match a.place {
-                Place::Runtime { variant, .. } if self.done(a.id) => Some((variant.to_string(), self.root.join("runtime").join(variant))),
+                Place::Runtime { variant, .. } if self.done(a) => Some((variant.to_string(), self.root.join("runtime").join(variant))),
                 _ => None,
             })
             .collect()
@@ -197,7 +201,7 @@ pub fn downloaded_bytes(layout: &Layout) -> u64 {
     let dir = downloads(layout);
     assets()
         .map(|a| {
-            if layout.done(a.id) || fs::metadata(dir.join(format!("{}.bin", a.id))).map(|m| m.len() == a.bytes).unwrap_or(false) {
+            if layout.done(a) || fs::metadata(dir.join(format!("{}.bin", a.id))).map(|m| m.len() == a.bytes).unwrap_or(false) {
                 a.bytes
             } else {
                 crate::fetch::partial_len(&dir, a.id).min(a.bytes)
@@ -246,7 +250,7 @@ pub fn discard_partial(layout: &Layout) {
 }
 
 pub fn installed(layout: &Layout) -> bool {
-    supported() && assets().all(|a| layout.done(a.id))
+    supported() && assets().all(|a| layout.done(a))
 }
 
 pub async fn install(layout: &Layout, progress: &(dyn Fn(&str, u64, u64) + Sync), transfer: Option<&crate::fetch::Transfer>) -> AppResult<()> {
@@ -259,10 +263,10 @@ pub async fn install(layout: &Layout, progress: &(dyn Fn(&str, u64, u64) + Sync)
     let total = total_bytes();
     let downloads = downloads(layout);
     for asset in assets() {
-        if layout.done(asset.id) {
+        if layout.done(asset) {
             continue;
         }
-        let base: u64 = assets().filter(|a| layout.done(a.id)).map(|a| a.bytes).sum();
+        let base: u64 = assets().filter(|a| layout.done(a)).map(|a| a.bytes).sum();
         let report = |received: u64| progress("download", base + received.min(asset.bytes), total);
         let archive = crate::fetch::download_controlled(&client, asset.url, asset.bytes, asset.sha256, &downloads, asset.id, &report, transfer)
             .await
@@ -305,4 +309,35 @@ pub async fn install(layout: &Layout, progress: &(dyn Fn(&str, u64, u64) + Sync)
     let _ = fs::remove_dir_all(&downloads);
     progress("done", total, total);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn photo_models_count_as_installed_only_while_their_files_are_on_disk() {
+        let base = std::env::temp_dir().join(format!("bs-vision-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let layout = Layout::new(&base);
+        fs::create_dir_all(&layout.root).unwrap();
+        for asset in assets() {
+            fs::write(layout.marker(asset.id), "ok").unwrap();
+        }
+        assert!(!installed(&layout), "markers without files are not an installed model");
+        for asset in assets() {
+            let path = match asset.place {
+                Place::File(rel) => layout.file(rel),
+                Place::Runtime { variant, .. } => layout.root.join("runtime").join(variant).join(if cfg!(windows) { "llama-server.exe" } else { "llama-server" }),
+            };
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            let bytes = if matches!(asset.place, Place::File(_)) { asset.bytes } else { 1 };
+            fs::File::create(&path).unwrap().set_len(bytes).unwrap();
+        }
+        assert_eq!(installed(&layout), supported());
+        let model = layout.file("caption/model.gguf");
+        fs::File::create(&model).unwrap().set_len(1).unwrap();
+        assert!(!installed(&layout), "a truncated model sends the photo models back to download");
+        let _ = fs::remove_dir_all(&base);
+    }
 }

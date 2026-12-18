@@ -42,7 +42,7 @@ pub struct Captioner {
     http: reqwest::Client,
 }
 
-fn server_exe(dir: &Path) -> Option<PathBuf> {
+pub(super) fn server_exe(dir: &Path) -> Option<PathBuf> {
     let name = if cfg!(windows) { "llama-server.exe" } else { "llama-server" };
     let direct = dir.join(name);
     if direct.is_file() {
@@ -103,8 +103,8 @@ impl Captioner {
             .stderr(Stdio::from(log));
         let mut process = Managed::spawn(&mut command, Some(pid_file.to_path_buf()))
             .map_err(|e| AppError::Model(crate::t!("core.caption.start_failed", error = e)))?;
-        let http = reqwest::Client::builder().timeout(REQUEST_TIMEOUT).build()?;
-        let probe = reqwest::Client::builder().timeout(Duration::from_secs(3)).build()?;
+        let http = reqwest::Client::builder().no_proxy().timeout(REQUEST_TIMEOUT).build()?;
+        let probe = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(3)).build()?;
         let deadline = Instant::now() + READY_TIMEOUT;
         loop {
             if let Some(status) = process.exited() {
