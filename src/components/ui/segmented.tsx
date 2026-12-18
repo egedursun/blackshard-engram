@@ -49,7 +49,7 @@ export function Segmented<T extends string>({
       aria-label={label}
       aria-disabled={disabled || undefined}
       onKeyDown={onKeyDown}
-      className={cn("inline-flex max-w-full rounded-lg bg-input p-1 ring-1 ring-inset ring-border max-md:flex max-md:w-full max-md:overflow-x-auto max-md:scrollbar-none", className)}
+      className={cn("inline-flex max-w-full rounded-lg bg-input p-1 ring-1 ring-inset ring-border max-md:flex max-md:w-full max-md:flex-wrap max-md:gap-1", className)}
     >
       {options.map((option, index) => {
         const active = option.value === value;

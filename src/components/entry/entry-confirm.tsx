@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import { t } from "@/i18n";
-import { cn } from "@/lib/utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -65,7 +64,7 @@ export function EntryConfirm({ kind, context, onCancel, onConfirm }: { kind: Con
         <AlertDialogFooter>
           <AlertDialogCancel onClick={onCancel}>{t.questions.entry.cancel}</AlertDialogCancel>
           <AlertDialogAction
-            className={cn(active?.destructive && "bg-none bg-destructive text-white shadow-none hover:bg-destructive/90 hover:brightness-100")}
+            tone={active?.destructive ? "destructive" : "default"}
             onClick={() => kind && onConfirm(kind)}
           >
             {active?.action}

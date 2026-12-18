@@ -309,6 +309,7 @@ export function EngineSection<S>({ copy, engine, status, onStatus, children }: {
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
+              tone="default"
               disabled={spaceLow(space) || !status_.engineAvailable}
               onClick={() => {
                 setAsking(false);

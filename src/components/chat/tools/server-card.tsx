@@ -242,7 +242,7 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
 
       {server.enabled && server.state === "auth" && !server.builtin && (
         <div className="mx-3.5 mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-warning/[0.06] px-3 py-2 ring-1 ring-inset ring-warning/20">
-          <span className="min-w-0 flex-1 text-[12.5px] text-foreground/90">{L.signInPrompt}</span>
+          <span className="min-w-[11rem] flex-1 text-[12.5px] text-foreground/90">{L.signInPrompt}</span>
           <Button
             size="sm"
             onClick={() =>
@@ -261,7 +261,7 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
       {server.state === "authorizing" && (
         <div className="mx-3.5 mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-brand-cyan/[0.06] px-3 py-2 ring-1 ring-inset ring-brand-cyan/20" role="status">
           <Loader2 className="size-3.5 shrink-0 animate-spin text-brand-cyan" />
-          <span className="min-w-0 flex-1 text-[12.5px] text-foreground/90">{t.chat.connections.waitingBrowser}</span>
+          <span className="min-w-[11rem] flex-1 text-[12.5px] text-foreground/90">{t.chat.connections.waitingBrowser}</span>
           {loginUrl && (
             <>
             <LinkFailed show={link.failed !== null} />

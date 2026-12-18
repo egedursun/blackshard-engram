@@ -87,7 +87,7 @@ export function SubscriptionCard({
       {task === "login" && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-brand-cyan/[0.06] px-3 py-2 ring-1 ring-inset ring-brand-cyan/20" role="status">
           <Loader2 className="size-3.5 shrink-0 animate-spin text-brand-cyan" />
-          <span className="min-w-0 flex-1 text-[12.5px] text-foreground/90">{L.waitingBrowser}</span>
+          <span className="min-w-[11rem] flex-1 text-[12.5px] text-foreground/90">{L.waitingBrowser}</span>
           {conn.loginUrl && (
             <>
             <LinkFailed show={link.failed !== null} />

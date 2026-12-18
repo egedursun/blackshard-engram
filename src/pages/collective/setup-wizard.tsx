@@ -66,7 +66,7 @@ function Shortfall({ missing, onBuy }: { missing: number; onBuy: () => void }) {
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-pink/12 text-brand-pink ring-1 ring-inset ring-brand-pink/30">
         <Coins className="size-4" />
       </span>
-      <p className="min-w-0 flex-1 text-[13px] leading-5 text-foreground">{t.collective.setup.short(<CreditChip key="missing" micro={missing} tone="need" />)}</p>
+      <p className="min-w-[11rem] flex-1 text-[13px] leading-5 text-foreground">{t.collective.setup.short(<CreditChip key="missing" micro={missing} tone="need" />)}</p>
       <Button onClick={onBuy} className="shrink-0">
         <Plus /> {t.collective.credit.topUp}
       </Button>

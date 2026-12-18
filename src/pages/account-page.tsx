@@ -64,7 +64,7 @@ function IdentityCard({ profile, initial }: { profile: Profile; initial: string 
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/20 to-brand-cyan/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
             <Fingerprint className="size-[18px]" aria-hidden="true" />
           </span>
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="min-w-[11rem] flex-1 space-y-1">
             <p className="text-[12.5px] font-medium text-muted-foreground">{t.account.identity.title}</p>
             <p className="font-mono text-[15px] leading-6 tracking-wide break-all text-foreground select-all" aria-label={profile.id}>
               {groups.map((group, i) => (

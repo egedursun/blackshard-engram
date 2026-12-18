@@ -297,7 +297,7 @@ export function FilesSection({ files, best, progress, started, ready, status, on
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background/60 text-muted-foreground ring-1 ring-inset ring-border/70">
               <HardDrive className="size-4" />
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[11rem] flex-1">
               <p className="text-[13px] font-medium text-foreground">{F.data.title}</p>
               <p className="text-[12px] text-muted-foreground">{F.data.body(formatBytes(status.expectedBytes))}</p>
             </div>

@@ -193,8 +193,8 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
                 />
                 <p className="text-[12px] leading-5 text-muted-foreground">{t.engram.export.lockHint}</p>
               </div>
-              <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-4">
-                <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground tabular-nums">
+              <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-4 max-md:flex-col-reverse max-md:items-stretch">
+                <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground tabular-nums max-md:justify-center">
                   <ShieldCheck className="size-3.5 shrink-0 text-success" aria-hidden="true" />
                   {estimate ? t.engram.export.estimate(formatBytes(estimate.bytes)) : t.engram.measuring}
                 </p>

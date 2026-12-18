@@ -59,10 +59,11 @@ function AlertDialogDescription({
 
 function AlertDialogAction({
   className,
+  tone = "destructive",
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Action>) {
+}: React.ComponentProps<typeof AlertDialogPrimitive.Action> & { tone?: "destructive" | "default" }) {
   return (
-    <AlertDialogPrimitive.Action className={cn(buttonVariants({ variant: "destructive" }), className)} {...props} />
+    <AlertDialogPrimitive.Action className={cn(buttonVariants({ variant: tone }), className)} {...props} />
   );
 }
 

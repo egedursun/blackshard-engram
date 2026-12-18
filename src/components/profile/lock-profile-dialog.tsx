@@ -23,6 +23,7 @@ export function LockProfileDialog({ open, onOpenChange, onConfirm }: { open: boo
         <AlertDialogFooter>
           <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
           <AlertDialogAction
+            tone="default"
             onClick={() => {
               onOpenChange(false);
               onConfirm();

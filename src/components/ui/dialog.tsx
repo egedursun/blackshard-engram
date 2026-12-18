@@ -44,11 +44,22 @@ function DialogContent({
           )}
           {...props}
         >
+          {!hideClose && (
+            <div className="relative flex h-12 shrink-0 items-center justify-center border-b border-border/50 md:hidden">
+              <span aria-hidden="true" className="h-1 w-10 rounded-full bg-border" />
+              <DialogPrimitive.Close
+                aria-label={t.common.close}
+                className="absolute top-1.5 right-2.5 grid size-9 cursor-pointer place-items-center rounded-full bg-accent/60 text-foreground/85 ring-1 ring-inset ring-border/60 outline-none transition-colors active:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="size-4" />
+              </DialogPrimitive.Close>
+            </div>
+          )}
           <FloatingLayerContext.Provider value={layer}>{children}</FloatingLayerContext.Provider>
         {!hideClose && (
           <DialogPrimitive.Close
             aria-label={t.common.close}
-            className="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:top-3 max-md:right-3 max-md:size-9 max-md:rounded-full max-md:bg-popover/85 max-md:text-foreground/80 max-md:ring-1 max-md:ring-border/60 max-md:backdrop-blur"
+            className="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:hidden"
           >
             <X className="size-4" />
           </DialogPrimitive.Close>
@@ -60,7 +71,7 @@ function DialogContent({
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("space-y-1.5 border-b border-border/70 px-6 pt-5 pb-4 pr-14", className)} {...props} />;
+  return <div className={cn("space-y-1.5 border-b border-border/70 px-6 pt-5 pb-4 pr-14 max-md:px-5 max-md:pt-4 max-md:pr-5", className)} {...props} />;
 }
 
 function DialogBody({ className, ...props }: React.ComponentProps<"div">) {

@@ -80,7 +80,7 @@ export function RemoveCopyDialog({ profileId, open, onClose, onRemoved, onPause,
               {onPause && (
                 <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl bg-warning/[0.06] px-3.5 py-3 ring-1 ring-inset ring-warning/25">
                   <PauseCircle className="size-4 shrink-0 text-warning" aria-hidden="true" />
-                  <p className="min-w-0 flex-1 text-[13px] leading-5 text-foreground">{t.collective.specters.removeHint}</p>
+                  <p className="min-w-[12rem] flex-1 text-[13px] leading-5 text-foreground">{t.collective.specters.removeHint}</p>
                   <Button type="button" variant="outline" size="sm" onClick={onPause} disabled={action.busy}>
                     {t.collective.specters.pauseLink} <ArrowRight />
                   </Button>
