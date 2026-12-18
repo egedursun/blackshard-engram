@@ -5,7 +5,7 @@ const noun = (one: string, other: string) => (n: number) => plural(n, { one, oth
 
 export const engram: Messages["engram"] = {
   phase: {
-    export: { prepare: "Taking a snapshot", write: "Encrypting and writing", read: "Reading", finish: "Finishing up" },
+    export: { prepare: "Taking a snapshot", write: "Encrypting and writing", read: "Verifying the file", finish: "Finishing up" },
     import: { prepare: "Checking the password", write: "Writing", read: "Opening and verifying", finish: "Adding the user" },
     preparing: "Preparing",
     cancelling: "Cancelling",

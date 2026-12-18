@@ -344,6 +344,7 @@
     "corrupt": "The engram file is corrupted.",
     "path_unresolved": "Couldn't resolve a file path.",
     "export_no_space": "There isn't enough free space for the engram at the location you chose.",
+    "export_unverified": "The engram file that was written couldn't be verified, so it wasn't saved. Try exporting it again to another location.",
     "empty": "The engram file is empty.",
     "open_failed": "Couldn't open the file.",
     "no_free_name": "Couldn't find an available user name.",

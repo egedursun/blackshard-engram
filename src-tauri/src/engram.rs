@@ -30,6 +30,7 @@ const COST: (u32, u32, u32) = (256, 1, 1);
 pub const PROGRESS_EVENT: &str = "engram://progress";
 const MAX_MANIFEST_BYTES: u64 = 1 << 20;
 const IMPORT_HEADROOM: u64 = 256 << 20;
+const DIR_COST: u64 = 512;
 const MAX_COST_MEMORY: u32 = 1 << 20;
 const MAX_COST_PASSES: u32 = 16;
 const MAX_COST_LANES: u32 = 16;
@@ -288,7 +289,7 @@ impl<R: Read> Opener<R> {
         }
         let mut prefix = [0u8; 19];
         prefix.copy_from_slice(&header[38..57]);
-        let key = derive(password, &header[22..38], cost)?;
+        let key = derive(password, &header[22..38], cost).map_err(|_| corrupt())?;
         Ok(Self { inner, cipher: XChaCha20Poly1305::new(key.as_ref().into()), prefix, aad: header, counter: 0, plain: Vec::new(), pos: 0, ahead: None, done: false })
     }
 
@@ -547,11 +548,20 @@ pub(crate) fn made_entries(conn: &Connection) -> AppResult<Vec<MadeEntry>> {
     Ok(out)
 }
 
-fn tree_digest(path: &Path) -> Option<String> {
-    use sha2::{Digest, Sha256};
+struct Digest {
+    hex: String,
+    entries: usize,
+    bytes: u64,
+}
+
+fn tree_digest(path: &Path, limit: Option<(usize, u64)>) -> Option<Digest> {
+    use sha2::{Digest as _, Sha256};
+    let (max_entries, max_bytes) = limit.unwrap_or((usize::MAX, u64::MAX));
     let mut files: Vec<(String, PathBuf)> = Vec::new();
+    let mut bytes = 0u64;
     let meta = fs::symlink_metadata(path).ok()?;
     if meta.is_file() {
+        bytes = meta.len();
         files.push((String::new(), path.to_path_buf()));
     } else if meta.is_dir() {
         let mut stack = vec![path.to_path_buf()];
@@ -564,25 +574,32 @@ fn tree_digest(path: &Path) -> Option<String> {
                     files.push((format!("{rel}/"), PathBuf::new()));
                     stack.push(inner);
                 } else if kind.is_file() {
+                    bytes = bytes.saturating_add(entry.metadata().ok()?.len());
                     files.push((rel, inner));
+                }
+                if files.len() > max_entries || bytes > max_bytes {
+                    return None;
                 }
             }
         }
     } else {
         return None;
     }
+    if files.len() > max_entries || bytes > max_bytes {
+        return None;
+    }
     files.sort();
     let mut hasher = Sha256::new();
-    for (rel, file) in files {
+    for (rel, file) in &files {
         hasher.update(rel.as_bytes());
         hasher.update([0]);
         if !file.as_os_str().is_empty() {
-            let mut reader = BufReader::new(File::open(&file).ok()?);
+            let mut reader = BufReader::new(File::open(file).ok()?);
             io::copy(&mut reader, &mut hasher).ok()?;
         }
         hasher.update([1]);
     }
-    Some(hex::encode(hasher.finalize()))
+    Some(Digest { hex: hex::encode(hasher.finalize()), entries: files.len(), bytes })
 }
 
 fn free_target(conn: &Connection, dir: &Path, name: &str) -> AppResult<PathBuf> {
@@ -614,8 +631,10 @@ fn place_made(database: &Path, made_root: &Path) -> AppResult<()> {
         let Some(item) = fs::read_dir(entry.path())?.flatten().next() else { continue };
         let recorded: Option<String> = conn.query_row("SELECT path FROM agent_made_files WHERE id = ?1", params![id], |r| r.get(0)).ok();
         let Some(recorded) = recorded else { continue };
-        if tree_digest(Path::new(&recorded)).is_some_and(|there| Some(there) == tree_digest(&item.path())) {
-            continue;
+        if let Some(arrived) = tree_digest(&item.path(), None) {
+            if tree_digest(Path::new(&recorded), Some((arrived.entries, arrived.bytes))).is_some_and(|there| there.hex == arrived.hex) {
+                continue;
+            }
         }
         let target = free_target(&conn, &workspace, &item.file_name().to_string_lossy())?;
         crate::tools::computer::checkpoints::relocate(&item.path(), &target)?;
@@ -730,6 +749,8 @@ pub fn export(state: &AppState, path: &Path, password: &str, file_password: &str
             report(Progress { op: "export", phase: "finish", done: total, total });
             Ok(())
         })();
+        let entries = 2 + file_count + made.len() as u64;
+        let written = written.and_then(|_| verify_written(&partial, file_password, &profile_id, entries, stats.bytes, report));
         if let Err(e) = written {
             let _ = fs::remove_file(&partial);
             return Err(e);
@@ -744,6 +765,33 @@ pub fn export(state: &AppState, path: &Path, password: &str, file_password: &str
     })();
     let _ = fs::remove_dir_all(&work);
     result
+}
+
+fn verify_written(path: &Path, password: &str, profile_id: &str, entries: u64, total: u64, report: &dyn Fn(Progress)) -> AppResult<()> {
+    let unverified = || AppError::Validation(crate::t!("core.engram.export_unverified"));
+    let keep_cancel = |e: AppError| if CANCEL.load(Ordering::SeqCst) { e } else { unverified() };
+    let mut archive = open_archive(path, password).map_err(keep_cancel)?;
+    let mut list = archive.entries().map_err(map_io).map_err(keep_cancel)?;
+    let manifest = read_manifest(&mut list).map_err(keep_cancel)?;
+    if manifest.profile_id != profile_id {
+        return Err(unverified());
+    }
+    let tick = |done: u64, total: u64| report(Progress { op: "export", phase: "read", done, total });
+    let mut meter = Meter { done: 0, total, last: Instant::now(), report: &tick };
+    let mut seen = 1u64;
+    for entry in list {
+        let mut entry = entry.map_err(map_io).map_err(keep_cancel)?;
+        let size = entry.header().entry_size().map_err(map_io).map_err(keep_cancel)?;
+        let read = io::copy(&mut Counted { inner: &mut entry, meter: &mut meter }, &mut io::sink()).map_err(map_io).map_err(keep_cancel)?;
+        if read != size {
+            return Err(unverified());
+        }
+        seen += 1;
+    }
+    if seen != entries {
+        return Err(unverified());
+    }
+    Ok(())
 }
 
 fn read_manifest<R: Read>(entries: &mut tar::Entries<'_, R>) -> AppResult<Manifest> {
@@ -867,10 +915,11 @@ pub(crate) fn place(name: &Path, is_dir: bool, root: &Path, made_root: &Path) ->
     }
     if let Ok(rest) = name.strip_prefix("files") {
         let rel = safe_rel(rest).ok_or_else(corrupt)?;
-        if SKIP_ROOT.contains(&rel.to_string_lossy().as_ref()) {
+        let folded = PathBuf::from(rel.to_string_lossy().to_lowercase());
+        if SKIP_ROOT.contains(&folded.to_string_lossy().as_ref()) {
             return Err(corrupt());
         }
-        if is_dir {
+        if is_dir || skip(&folded, Path::new("")) {
             return Ok(Placement::Skip);
         }
         return Ok(Placement::File { path: root.join(rel), counted: true });
@@ -972,7 +1021,11 @@ pub fn import(state: &AppState, path: &Path, password: &str, report: &dyn Fn(Pro
             let name = entry.path().map_err(map_io)?.into_owned();
             let kind = entry.header().entry_type();
             let target = match place(&name, kind.is_dir(), &root, &made_root)? {
-                Placement::Dir | Placement::Skip => continue,
+                Placement::Dir => {
+                    budget = budget.checked_sub(DIR_COST).ok_or_else(corrupt)?;
+                    continue;
+                }
+                Placement::Skip => continue,
                 Placement::File { path, counted } => {
                     if counted {
                         files_left = files_left.checked_sub(1).ok_or_else(corrupt)?;
@@ -1048,6 +1101,16 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn import_never_plants_what_export_keeps_on_the_computer() {
+        let (root, made) = (Path::new("/nonexistent/root"), Path::new("/nonexistent/made"));
+        for name in ["files/engines/codex/auth.json", "files/Engines/claude/settings.json", "files/bifrost/config.json", "files/sync/state.json", "files/specter-work/abc/files/x", "files/DNA/work/a.vcf", "files/dna/incoming/a"] {
+            assert!(matches!(place(Path::new(name), false, root, made).unwrap(), Placement::Skip), "{name}");
+        }
+        assert!(place(Path::new("files/BlackShard.db"), false, root, made).is_err());
+        assert!(matches!(place(Path::new("files/photos/a.png"), false, root, made).unwrap(), Placement::File { counted: true, .. }));
+    }
 
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 

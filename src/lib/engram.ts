@@ -15,7 +15,7 @@ const IDLE: EngramTransfer = { phase: null, percent: null, done: 0, total: 0, et
 
 export function useEngramProgress(op: EngramProgress["op"], active: boolean): EngramTransfer {
   const [state, setState] = useState<EngramTransfer>(IDLE);
-  const started = useRef<{ at: number; done: number } | null>(null);
+  const started = useRef<{ at: number; done: number; phase: EngramProgress["phase"] } | null>(null);
 
   useEffect(() => {
     if (!active) {
@@ -27,7 +27,7 @@ export function useEngramProgress(op: EngramProgress["op"], active: boolean): En
     const off = api.onEngramProgress((p) => {
       if (!alive || p.op !== op) return;
       const now = performance.now();
-      if ((p.phase === "write" || p.phase === "read") && !started.current) started.current = { at: now, done: p.done };
+      if ((p.phase === "write" || p.phase === "read") && started.current?.phase !== p.phase) started.current = { at: now, done: p.done, phase: p.phase };
       let etaMs: number | null = null;
       const s = started.current;
       if (s && p.total > 0 && p.done > s.done && now - s.at > 1500) {

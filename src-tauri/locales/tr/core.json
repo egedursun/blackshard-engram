@@ -344,6 +344,7 @@
     "corrupt": "Engram dosyası bozuk.",
     "path_unresolved": "Yol çözümlenemedi.",
     "export_no_space": "Seçtiğin konumda engram için yeterli boş alan yok.",
+    "export_unverified": "Yazılan engram dosyası doğrulanamadı; kaydedilmedi. Dosyayı başka bir konuma yeniden dışa aktarmayı dene.",
     "empty": "Engram dosyası boş.",
     "open_failed": "Dosya açılamadı.",
     "no_free_name": "Uygun bir kullanıcı adı bulunamadı.",
