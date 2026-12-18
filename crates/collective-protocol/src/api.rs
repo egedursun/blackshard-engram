@@ -149,6 +149,14 @@ pub enum CopyStatus {
     Unknown,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DeletionReason {
+    KeyNotEntered,
+    #[serde(other)]
+    Unknown,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ChunkRef {
     pub id: String,
@@ -211,6 +219,8 @@ pub struct CopyState {
     pub reservation_micro: i64,
     #[serde(default)]
     pub deleted_by_ancestor: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deletion: Option<DeletionReason>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locks: Vec<SpecterLock>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -610,6 +620,10 @@ mod tests {
             assert_eq!(serde_json::to_string(&status).unwrap(), format!("\"{name}\""));
         }
         assert_eq!(serde_json::from_str::<CopyStatus>("\"frozen\"").unwrap(), CopyStatus::Unknown);
+        assert_eq!(serde_json::to_string(&DeletionReason::KeyNotEntered).unwrap(), "\"key_not_entered\"");
+        assert_eq!(serde_json::from_str::<DeletionReason>("\"lost_at_sea\"").unwrap(), DeletionReason::Unknown);
+        let older = r#"{"status":"expired","generation":3,"bytes":0,"last_sync_at":null,"balance":null}"#;
+        assert_eq!(serde_json::from_str::<CopyState>(older).unwrap().deletion, None, "a server that never names a reason reads as none");
         for (kind, name) in [(LedgerKind::Purchase, "purchase"), (LedgerKind::Storage, "storage"), (LedgerKind::ServerShare, "server_share"), (LedgerKind::Download, "download"), (LedgerKind::Refund, "refund"), (LedgerKind::Reservation, "reservation"), (LedgerKind::Transfer, "transfer"), (LedgerKind::Withdrawal, "withdrawal"), (LedgerKind::WithdrawalReturned, "withdrawal_returned"), (LedgerKind::Chargeback, "chargeback"), (LedgerKind::Clawback, "clawback"), (LedgerKind::ChargebackRecovered, "chargeback_recovered"), (LedgerKind::Correction, "correction")] {
             assert_eq!(serde_json::to_string(&kind).unwrap(), format!("\"{name}\""));
         }
