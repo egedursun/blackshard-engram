@@ -91,6 +91,38 @@ async fn change(app: &AppHandle, state: &AppState, tenant: Arc<UserData>, reinde
     Ok(result)
 }
 
+#[derive(Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SanctionsView {
+    pub locks: Vec<collective_protocol::api::SpecterLock>,
+    pub suspension: Option<collective_protocol::api::Suspension>,
+}
+
+#[crate::command]
+pub async fn specters_sanctions(state: State<'_, AppState>) -> AppResult<SanctionsView> {
+    let tenant = state.active_data()?;
+    let profile = tenant.profile_id.clone();
+    let mut local = collective::load(&state, &profile);
+    if !local.started {
+        return Ok(SanctionsView::default());
+    }
+    let fresh = async {
+        let key = collective::sync::signing_key(&state, &tenant.vault).ok()?;
+        let client = Client::new().ok()?;
+        client.signed::<(), collective_protocol::api::CopyState>(&Signer { id: &profile, key: &key }, Method::GET, &paths::state(&profile), None).await.ok()
+    }
+    .await;
+    if let Some(remote) = fresh {
+        if local.admin_locks != remote.locks || local.suspension != remote.suspension {
+            local.admin_locks = remote.locks;
+            local.suspension = remote.suspension;
+            collective::save(&state, &profile, &local)?;
+        }
+    }
+    let now = now_ms();
+    Ok(SanctionsView { locks: local.admin_locks, suspension: local.suspension.filter(|s| s.until > now) })
+}
+
 #[crate::command]
 pub async fn specters_get(state: State<'_, AppState>) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;

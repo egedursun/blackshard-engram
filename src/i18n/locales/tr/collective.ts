@@ -340,6 +340,13 @@ export const collective = {
       label: "Specter'ları duraklat",
       off: "Bir süre ulaşılmak istemezsen duraklat. Anında işler; istediğin an geri alırsın. Açık bir Specter'ın varken bilgisayarın boşta uykuya geçmez ki sana ulaşılabilsin; ekran yine kapanır, kapağı kapatınca uyur.",
       on: "Duraklatıldı: Specter'ların aramada görünmüyor ve kimse onlarla konuşamıyor. Ayarların ve kartların olduğu gibi duruyor; bilgisayarın da yine her zamanki gibi uyur.",
+      suspended: (until: string) => `Obsidian Collective Specter'larını ${until} tarihine kadar askıya aldı. Bu süre boyunca duraklatma kaldırılamaz; süre dolunca kendiliğinden kalkar.`,
+      reason: (reason: string) => `Neden: ${reason}`,
+    },
+    adminLock: {
+      label: "Admin kilidi",
+      body: "Obsidian Collective bu Specter'ı kilitledi; kilit kalkana kadar açılamaz.",
+      reason: (reason: string) => `Neden: ${reason}`,
     },
     kinds: {
       legacy: { name: "Legacy", who: "Aile, sonraki kuşaklar, insanlık", rule: "Her şey", about: "Aile, sonraki kuşaklar ve hatırasını yaşatmak isteyenler için. Hayatının ve kişiliğinin tamamını bilir: anılar, ilişkiler, sağlık, inanç ve DNA dahil hiçbir alanı kapalı değildir." },

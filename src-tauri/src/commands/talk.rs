@@ -183,6 +183,41 @@ pub async fn collective_block(app: AppHandle, state: State<'_, AppState>, peer: 
 }
 
 #[crate::command]
+pub async fn collective_letters(state: State<'_, AppState>, peer: String) -> AppResult<Vec<threads::KeptLetter>> {
+    let peer = valid_peer(&peer)?;
+    let data = state.active_data()?;
+    blocking(move || threads::letters_from(&*data.conn()?, &peer)).await
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    pub peer: String,
+    pub category: collective_protocol::api::ComplaintCategory,
+    pub email: String,
+    pub text: String,
+    pub letters: Vec<String>,
+    pub language: Option<String>,
+}
+
+#[crate::command]
+pub async fn collective_report(state: State<'_, AppState>, report: Report) -> AppResult<collective_protocol::api::ComplaintOpened> {
+    let peer = valid_peer(&report.peer)?;
+    let data = state.active_data()?;
+    let email = report.email.trim().to_lowercase();
+    if !email.contains('@') || report.text.trim().is_empty() {
+        return Err(AppError::Validation(crate::i18n::t("core.collective.report.incomplete")));
+    }
+    let me = Me::for_settings(&state, &data)?;
+    let reader = Arc::clone(&data);
+    let ids = report.letters.clone();
+    let sender = peer.clone();
+    let evidence = blocking(move || threads::proofs(&*reader.conn()?, &sender, &ids)).await?;
+    let start = collective_protocol::api::ComplaintStart { email, category: report.category, engrams: vec![peer], text: report.text.trim().to_string(), evidence, language: report.language };
+    talk::report(&me, &start).await.map_err(talk::failure)
+}
+
+#[crate::command]
 pub async fn collective_save_person(app: AppHandle, state: State<'_, AppState>, peer: String, saved: bool) -> AppResult<()> {
     let data = state.active_data()?;
     let peer = valid_peer(&peer)?;

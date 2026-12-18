@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, PauseCircle, Radio } from "lucide-react";
 
-import { api, type Specter, type SpecterMode, type SpecterReadiness, type StandingDetail } from "@/lib/api";
+import { api, type Specter, type SpecterMode, type SpecterReadiness, type SpecterSanctions, type StandingDetail } from "@/lib/api";
+import { formatDateTime } from "@/lib/format";
 import { useEngrave } from "@/lib/use-engrave";
 import { CardsConfirm, planCards, type CardsPlan } from "@/components/engrave/cards-confirm";
 import { t } from "@/i18n";
@@ -56,6 +57,15 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
   const engrave = useEngrave({ onError: setPlanError });
   const { standing } = useStanding();
   const [rated, setRated] = useState<string | null>(null);
+  const [sanctions, setSanctions] = useState<SpecterSanctions>({ locks: [], suspension: null });
+  useEffect(() => {
+    let live = true;
+    api.spectersSanctions().then((s) => live && setSanctions(s), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [book?.paused, book?.specters.length]);
+  const lockOf = (id: string) => sanctions.locks.find((l) => l.specter === id) ?? null;
 
   if (!book) {
     return error ? (
@@ -151,6 +161,7 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
       writing={writing.has(specter.id)}
       standing={standing === undefined ? undefined : (standing?.specters.find((s) => s.id === specter.id)?.detail ?? (standing ? emptyDetail : null))}
       onStanding={synced ? () => setRated(specter.id) : undefined}
+      lock={lockOf(specter.id)}
       onToggle={(on) => void toggle(specter, on)}
       onOpen={() => setOpenId(specter.id)}
     />
@@ -167,15 +178,22 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
           </div>
           <PrismArt className="hidden h-full w-full md:block" />
         </div>
-        <div id="specters-pause" className={cn("border-t px-6 py-4 transition-colors max-md:px-4", book.paused ? "border-warning/30 bg-warning/[0.07]" : "border-border/60 bg-background/30")}>
+        <div id="specters-pause" className={cn("border-t px-6 py-4 transition-colors max-md:px-4", book.paused || sanctions.suspension ? "border-warning/30 bg-warning/[0.07]" : "border-border/60 bg-background/30")}>
           <div className="flex items-center gap-4 max-md:gap-3">
-            <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset", book.paused ? "bg-warning/12 text-warning ring-warning/30" : "bg-success/12 text-success ring-success/30")}>
-              {book.paused ? <PauseCircle className="size-5" /> : <Radio className="size-5" />}
+            <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset", book.paused || sanctions.suspension ? "bg-warning/12 text-warning ring-warning/30" : "bg-success/12 text-success ring-success/30")}>
+              {book.paused || sanctions.suspension ? <PauseCircle className="size-5" /> : <Radio className="size-5" />}
             </span>
             <p className="min-w-0 flex-1 text-[14px] font-semibold text-foreground">{L.pause.label}</p>
-            <Toggle hideLabel checked={book.paused} disabled={busy} label={L.pause.label} onChange={(paused) => void run(() => apply(() => api.spectersSetPaused(paused)))} />
+            <Toggle hideLabel checked={book.paused || sanctions.suspension !== null} disabled={busy || sanctions.suspension !== null} label={L.pause.label} onChange={(paused) => void run(() => apply(() => api.spectersSetPaused(paused)))} />
           </div>
-          <p className="mt-2 text-[12.5px] leading-5 text-muted-foreground md:pr-16 md:pl-14">{book.paused ? L.pause.on : L.pause.off}</p>
+          {sanctions.suspension ? (
+            <div className="mt-2 space-y-1 text-[12.5px] leading-5 md:pr-16 md:pl-14">
+              <p className="text-foreground/85">{L.pause.suspended(formatDateTime(sanctions.suspension.until))}</p>
+              <p className="text-warning">{L.pause.reason(sanctions.suspension.reason)}</p>
+            </div>
+          ) : (
+            <p className="mt-2 text-[12.5px] leading-5 text-muted-foreground md:pr-16 md:pl-14">{book.paused ? L.pause.on : L.pause.off}</p>
+          )}
         </div>
       </section>
 
@@ -212,6 +230,7 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
         synced={synced}
         busy={busy || turning !== null}
         turning={opened !== null && turning === opened.id}
+        lock={opened ? lockOf(opened.id) : null}
         onClose={() => setOpenId(null)}
         onToggle={(on) => opened && void toggle(opened, on)}
         onPatch={(patch) => apply(() => api.spectersUpdate(opened?.id ?? "", patch))}

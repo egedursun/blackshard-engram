@@ -1535,6 +1535,14 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "collective_send":
       return previewTalk.messages[1];
     case "collective_cancel":
+    case "collective_letters":
+      return [
+        { id: "a".repeat(32), text: "Bu fiyata başka yerde bulamazsın; hesap bilgilerini gönder, kazancını hemen aktarayım.", files: [], signed: true, receivedAt: Date.now() - 3_600_000 },
+        { id: "b".repeat(32), text: "Neden cevap vermiyorsun? Seni bulacağım.", files: [{ name: "ekran.png", size: 182_344, sha256: "c".repeat(64) }], signed: true, receivedAt: Date.now() - 7_200_000 },
+        { id: "d".repeat(32), text: "Merhaba, eski bir mesaj.", files: [], signed: false, receivedAt: Date.now() - 90 * 86_400_000 },
+      ];
+    case "collective_report":
+      return { reference: "C-0004B2", verified: ((args?.report as { letters?: string[] } | undefined)?.letters ?? []).length };
     case "collective_block":
     case "collective_save_person":
       return null;

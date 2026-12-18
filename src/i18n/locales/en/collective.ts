@@ -341,6 +341,13 @@ export const collective: Messages["collective"] = {
       label: "Pause Specters",
       off: "Pause if you'd rather not be reached for a while. It takes effect at once, and you can undo it whenever you like. While a Specter is on, your computer doesn't go to sleep when idle, so people can reach you; the screen still turns off and closing the lid still puts it to sleep.",
       on: "Paused: your Specters don't show up in search and no one can talk to them. Your settings and cards stay as they are, and your computer sleeps as usual again.",
+      suspended: (until: string) => `Obsidian Collective suspended your Specters until ${until}. The pause can't be lifted until then; it ends by itself.`,
+      reason: (reason: string) => `Reason: ${reason}`,
+    },
+    adminLock: {
+      label: "Admin lock",
+      body: "Obsidian Collective locked this Specter; it can't be turned on until the lock is lifted.",
+      reason: (reason: string) => `Reason: ${reason}`,
     },
     kinds: {
       legacy: { name: "Legacy", who: "Family, later generations, humanity", rule: "Everything", about: "For family, later generations and anyone keeping their memory alive. Knows their whole life and character: memories, relationships, health, beliefs and DNA included; no field is closed." },

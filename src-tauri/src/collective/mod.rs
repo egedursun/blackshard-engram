@@ -78,6 +78,10 @@ pub struct Local {
     pub blocks_pending: bool,
     #[serde(default)]
     pub limits_pending: bool,
+    #[serde(default)]
+    pub admin_locks: Vec<collective_protocol::api::SpecterLock>,
+    #[serde(default)]
+    pub suspension: Option<collective_protocol::api::Suspension>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

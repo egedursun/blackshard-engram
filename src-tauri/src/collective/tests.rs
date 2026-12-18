@@ -698,6 +698,12 @@ fn a_received_letter_is_checked_against_its_sender_and_kept_as_proof() {
     let proof = LetterProof { message: letter, sender: sender.clone(), text, files: serde_json::from_str::<Vec<FileDigest>>(&files).unwrap(), signature: signature.unwrap() };
     assert!(proof.verify(&ali.verifying_key()), "what is kept is enough to prove the letter later");
     assert!(kept[1].3.is_none(), "an unsigned letter is kept as unsigned");
+    let listed = super::threads::letters_from(&conn, &sender).unwrap();
+    assert_eq!(listed.iter().map(|l| (l.id.as_str(), l.signed)).collect::<Vec<_>>(), vec![("d4".repeat(16).as_str(), false), (id.as_str(), true)], "the report picker lists the newest first and says which are signed");
+    let proofs = super::threads::proofs(&conn, &sender, std::slice::from_ref(&id)).unwrap();
+    assert!(proofs[0].verify(&ali.verifying_key()), "a report carries a proof the server can check");
+    assert!(super::threads::proofs(&conn, &sender, &["d4".repeat(16)]).is_err(), "an unsigned letter can't be attached");
+    assert!(super::threads::proofs(&conn, &"e5".repeat(16), std::slice::from_ref(&id)).is_err(), "a letter is attached only against its own sender");
     drop(conn);
     let _ = fs::remove_dir_all(dir);
 }

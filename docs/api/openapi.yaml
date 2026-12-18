@@ -10391,6 +10391,26 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/specters_sanctions":
+    post:
+      tags:
+        - Specters
+      operationId: specters_sanctions
+      summary: Specters sanctions
+      x-client-method: api.spectersSanctions
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/SpecterSanctions"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/specters_schema":
     post:
       tags:
@@ -12578,6 +12598,8 @@ components:
           type: boolean
         path:
           type: string
+        missing:
+          type: boolean
       required:
         - mime
         - bytes
@@ -12611,6 +12633,10 @@ components:
           type: boolean
         path:
           type: string
+        bytes:
+          type: number
+        missing:
+          type: boolean
       required:
         - id
         - kind
@@ -12806,6 +12832,11 @@ components:
                 - attempt
                 - of
                 - seconds
+            issue:
+              type: string
+              enum:
+                - connection
+                - model
         status:
           type: string
           enum:
@@ -13638,6 +13669,7 @@ components:
             - remoteDeleted
             - ancestorDeleted
             - expired
+            - keyNotEntered
             - removed
             - balanceOut
             - reservationShort
@@ -16605,6 +16637,36 @@ components:
         - connection
         - engraved
         - card
+    SpecterSanctions:
+      type: object
+      properties:
+        locks:
+          type: array
+          items:
+            type: object
+            properties:
+              specter:
+                type: string
+              reason:
+                type: string
+            required:
+              - specter
+              - reason
+        suspension:
+          type:
+            - object
+            - "null"
+          properties:
+            until:
+              type: number
+            reason:
+              type: string
+          required:
+            - until
+            - reason
+      required:
+        - locks
+        - suspension
     SpecterSchema:
       type: object
       properties:
@@ -16852,6 +16914,7 @@ components:
         scope:
           type: string
           enum:
+            - open
             - shell
             - read
             - write

@@ -115,6 +115,7 @@ export function SpecterSettings({
   busy,
   turning,
   onClose,
+  lock = null,
   onToggle,
   onPatch,
   onDelete,
@@ -127,6 +128,7 @@ export function SpecterSettings({
   busy: boolean;
   turning: boolean;
   onClose: () => void;
+  lock?: { reason: string } | null;
   onToggle: (on: boolean) => void;
   onPatch: (patch: SpecterPatch) => Promise<unknown>;
   onDelete: () => void;
@@ -198,16 +200,23 @@ export function SpecterSettings({
                 </div>
                 <div className="flex shrink-0 items-center gap-3 rounded-full bg-background/70 py-1.5 pr-2 pl-3.5 ring-1 ring-inset ring-border/70 backdrop-blur max-md:hidden">
                   <span className={cn("text-[12px]", state === "unreachable" ? "font-medium text-warning" : "text-foreground/85")}>{L.state[state]}</span>
-                  {turning ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <Toggle hideLabel checked={specter.on} disabled={busy} onChange={onToggle} label={specter.on ? L.turnOff(name) : L.turnOn(name)} />}
+                  {turning ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <Toggle hideLabel checked={specter.on && !lock} disabled={busy || !!lock} onChange={onToggle} label={lock ? L.adminLock.label : specter.on ? L.turnOff(name) : L.turnOn(name)} />}
                 </div>
               </div>
             </div>
             <div className="mx-4 mt-2 flex items-center justify-between gap-3 rounded-xl bg-card/50 py-2.5 pr-2.5 pl-4 ring-1 ring-inset ring-border/70 md:hidden">
               <span className={cn("min-w-0 text-[13px]", state === "unreachable" ? "font-medium text-warning" : "text-foreground/85")}>{L.state[state]}</span>
-              {turning ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <Toggle hideLabel checked={specter.on} disabled={busy} onChange={onToggle} label={specter.on ? L.turnOff(name) : L.turnOn(name)} />}
+              {turning ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <Toggle hideLabel checked={specter.on && !lock} disabled={busy || !!lock} onChange={onToggle} label={lock ? L.adminLock.label : specter.on ? L.turnOff(name) : L.turnOn(name)} />}
             </div>
 
             <div className="space-y-3 px-4 pt-2 pb-6 md:px-6">
+              {lock && (
+                <div role="status" className="mt-2 rounded-xl bg-destructive/[0.07] px-4 py-3 ring-1 ring-inset ring-destructive/25">
+                  <p className="text-[13px] font-medium text-foreground">{L.adminLock.label}</p>
+                  <p className="mt-0.5 text-[12.5px] leading-5 text-foreground/80">{L.adminLock.body}</p>
+                  <p className="mt-0.5 text-[12.5px] leading-5 text-destructive">{L.adminLock.reason(lock.reason)}</p>
+                </div>
+              )}
               <div className="flex min-h-5 items-center justify-end text-[12px]" aria-live="polite">
                 {saving ? (
                   <span className="flex items-center gap-1.5 text-muted-foreground">

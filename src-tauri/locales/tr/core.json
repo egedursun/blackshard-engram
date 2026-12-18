@@ -1241,6 +1241,10 @@
       "below_fee": "Bu tutar ödeme sağlayıcısının ücretini karşılamıyor, sana hiçbir şey ulaşmaz. Daha fazla çek.",
       "quote_changed": "Tutar, gördüğünden beri değişti. Yeniden bak ve onayla.",
       "not_permitted": "Bu çekim artık değiştirilemez."
+    },
+    "report": {
+      "unsigned": "Yalnızca imzalı mesajlar şikâyete eklenebilir.",
+      "incomplete": "Şikâyet için e-posta adresini ve ne olduğunu yaz."
     }
   },
   "tagging": {

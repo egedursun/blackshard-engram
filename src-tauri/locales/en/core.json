@@ -1241,6 +1241,10 @@
       "below_fee": "This amount doesn't cover the payout provider's fee, so nothing would reach you. Withdraw more.",
       "quote_changed": "The amount changed since you saw it. Look at it again and confirm.",
       "not_permitted": "This payout can't be changed anymore."
+    },
+    "report": {
+      "unsigned": "Only signed messages can be attached to a complaint.",
+      "incomplete": "Write your email address and what happened."
     }
   },
   "tagging": {

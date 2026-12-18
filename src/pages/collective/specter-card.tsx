@@ -1,4 +1,4 @@
-import { Loader2, Plus, Settings2, UserX } from "lucide-react";
+import { Loader2, Plus, Settings2, UserX, Lock } from "lucide-react";
 
 import type { Specter, SpecterBook, StandingDetail } from "@/lib/api";
 import { PrestigeBadgeButton } from "@/components/chat/collective/rating";
@@ -27,7 +27,7 @@ function Fact({ label, value, warn = false }: { label: string; value: string; wa
   );
 }
 
-export function SpecterCard({ specter, book, busy, turning, writing = false, size = "lg", standing, onStanding, onToggle, onOpen }: { specter: Specter; book: SpecterBook; busy: boolean; turning: boolean; writing?: boolean; size?: "lg" | "sm"; standing?: StandingDetail | null; onStanding?: () => void; onToggle: (on: boolean) => void; onOpen: () => void }) {
+export function SpecterCard({ specter, book, busy, turning, writing = false, size = "lg", standing, lock = null, onStanding, onToggle, onOpen }: { specter: Specter; book: SpecterBook; busy: boolean; turning: boolean; writing?: boolean; size?: "lg" | "sm"; standing?: StandingDetail | null; lock?: { reason: string } | null; onStanding?: () => void; onToggle: (on: boolean) => void; onOpen: () => void }) {
   const L = t.collective.specters;
   const name = specterName(specter);
   const state = specterState(specter, book, writing);
@@ -76,11 +76,21 @@ export function SpecterCard({ specter, book, busy, turning, writing = false, siz
             </div>
           </div>
         )}
+        {lock && (
+          <div role="status" className="flex items-start gap-2.5 rounded-xl bg-destructive/[0.07] px-3 py-2.5 ring-1 ring-inset ring-destructive/25">
+            <Lock className="mt-0.5 size-4 shrink-0 text-destructive" />
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="text-[12px] font-medium text-foreground/90">{L.adminLock.label}</p>
+              <p className="text-[12px] leading-[1.45] text-foreground/80">{L.adminLock.body}</p>
+              <p className="text-[12px] leading-[1.45] text-destructive">{L.adminLock.reason(lock.reason)}</p>
+            </div>
+          </div>
+        )}
         <div className="mt-auto flex items-center justify-between gap-3">
           <button type="button" onClick={onOpen} className="flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 -ml-1.5 text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
             <Settings2 className="size-3.5" /> {L.settings}
           </button>
-          {turning ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.common.loading} /> : <Toggle hideLabel checked={specter.on} disabled={busy} onChange={onToggle} label={specter.on ? L.turnOff(name) : L.turnOn(name)} />}
+          {turning ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.common.loading} /> : <Toggle hideLabel checked={specter.on && !lock} disabled={busy || !!lock} onChange={onToggle} label={lock ? L.adminLock.label : specter.on ? L.turnOff(name) : L.turnOn(name)} />}
         </div>
       </div>
     </article>

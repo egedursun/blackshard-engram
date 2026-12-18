@@ -310,6 +310,11 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
             return Ok(idle);
         }
     }
+    if local.admin_locks != remote.locks || local.suspension != remote.suspension {
+        local.admin_locks = remote.locks.clone();
+        local.suspension = remote.suspension.clone();
+        super::save(state, &profile, &local)?;
+    }
     if remote.balance.is_some_and(|b| b.available_micro <= 0) {
         local.note = Some(Note::BalanceOut);
         super::save(state, &profile, &local)?;
