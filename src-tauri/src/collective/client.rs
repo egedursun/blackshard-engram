@@ -74,32 +74,38 @@ pub fn message(body: ErrorBody) -> String {
 
 const TLS_ONLY: bool = !cfg!(debug_assertions);
 
-const EMBEDDED_URL: Option<&str> = option_env!("BLACKSHARD_DEFAULT_COLLECTIVE_URL");
+const DEFAULT_URL: Option<&str> = option_env!("BLACKSHARD_DEFAULT_COLLECTIVE_URL");
+
+const DEBUG_URL: &str = "http://127.0.0.1:7900";
 
 fn acceptable(url: &str, tls_only: bool) -> bool {
     url.starts_with("https://") || (!tls_only && url.starts_with("http://"))
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum Address {
+    Found(String),
+    Insecure,
+    Missing,
+}
+
+fn pick(locked: Option<&str>, default: Option<&str>, tls_only: bool, debug: bool) -> Address {
+    let clean = |raw: Option<&str>| raw.map(|url| url.trim().trim_end_matches('/').to_string()).filter(|url| !url.is_empty());
+    match clean(locked).or_else(|| clean(default)) {
+        Some(url) if acceptable(&url, tls_only) => Address::Found(url),
+        Some(_) => Address::Insecure,
+        None if debug => Address::Found(DEBUG_URL.to_string()),
+        None => Address::Missing,
+    }
+}
+
 pub fn server_url() -> std::result::Result<String, AppError> {
-    if let Ok(url) = std::env::var("BLACKSHARD_COLLECTIVE_URL") {
-        let url = url.trim().trim_end_matches('/');
-        if !url.is_empty() {
-            if !acceptable(url, TLS_ONLY) {
-                return Err(AppError::Validation(crate::t!("core.collective.insecure_url")));
-            }
-            return Ok(url.to_string());
-        }
+    let locked = std::env::var("BLACKSHARD_COLLECTIVE_URL").ok();
+    match pick(locked.as_deref(), DEFAULT_URL, TLS_ONLY, cfg!(debug_assertions)) {
+        Address::Found(url) => Ok(url),
+        Address::Insecure => Err(AppError::Validation(crate::t!("core.collective.insecure_url"))),
+        Address::Missing => Err(AppError::Validation(crate::t!("core.collective.not_configured"))),
     }
-    if let Some(url) = EMBEDDED_URL.map(|url| url.trim().trim_end_matches('/')).filter(|url| !url.is_empty()) {
-        if !acceptable(url, true) {
-            return Err(AppError::Validation(crate::t!("core.collective.insecure_url")));
-        }
-        return Ok(url.to_string());
-    }
-    if cfg!(debug_assertions) {
-        return Ok("http://127.0.0.1:7900".into());
-    }
-    Err(AppError::Validation(crate::t!("core.collective.not_configured")))
 }
 
 #[derive(Clone)]
@@ -202,5 +208,18 @@ mod tests {
         assert!(!super::acceptable("http://collective.example", true));
         assert!(super::acceptable("http://127.0.0.1:7900", false));
         assert!(!super::acceptable("ftp://collective.example", false));
+    }
+
+    #[test]
+    fn the_run_time_address_locks_over_the_built_in_default_and_release_needs_https() {
+        use super::{pick, Address};
+        let found = |url: &str| Address::Found(url.to_string());
+        assert_eq!(pick(Some("https://kurum.example/collective/"), Some("https://collective.blackshard.example"), true, false), found("https://kurum.example/collective"));
+        assert_eq!(pick(Some("  "), Some("https://collective.blackshard.example/"), true, false), found("https://collective.blackshard.example"));
+        assert_eq!(pick(None, Some("http://collective.blackshard.example"), true, false), Address::Insecure);
+        assert_eq!(pick(Some("http://kurum.example"), None, true, false), Address::Insecure);
+        assert_eq!(pick(None, None, true, false), Address::Missing);
+        assert_eq!(pick(None, None, false, true), found(super::DEBUG_URL));
+        assert_eq!(pick(None, Some("http://127.0.0.1:7911"), false, true), found("http://127.0.0.1:7911"));
     }
 }

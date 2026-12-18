@@ -168,7 +168,7 @@ Before the profile screen, the app asks once for the statement "I am over 18. I 
 ## Running it locally
 
 1. Start the server from `blackshard-obsidian-collective`: `docker compose up -d` and `cargo run`. Mail lands in Mailpit at <http://localhost:8025>.
-2. Run the app with `npm run dev`. Without `BLACKSHARD_COLLECTIVE_URL` a development build connects to the local server.
+2. Run the app with `npm run dev`. Without `BLACKSHARD_COLLECTIVE_URL`, and unless it was built with `BLACKSHARD_DEFAULT_COLLECTIVE_URL`, a development build connects to the local server.
 3. The browser preview (`npm run web:dev`, then `?user&page=collective`) runs the whole interface against mocks in `src/lib/preview-collective.ts`; `?consent` shows the first-launch terms screen.
 
 The end-to-end test in `src-tauri/src/collective/tests.rs` runs against that server and Mailpit: `cargo test --lib collective::tests -- --ignored`. It makes a key, syncs, moves the copy to another key, finds the key and copy by recovery email, renews the key, changes the recovery email, downloads the copy as a new profile and deletes the original.

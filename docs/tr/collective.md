@@ -168,7 +168,7 @@ Uygulama, profil ekranından önce bir kez şu beyanı ister: "18 yaşından bü
 ## Yerelde çalıştırmak
 
 1. Sunucuyu `blackshard-obsidian-collective` deposundan başlat: `docker compose up -d` ve `cargo run`. E-postalar Mailpit'e düşer: <http://localhost:8025>.
-2. Uygulamayı `npm run dev` ile çalıştır. `BLACKSHARD_COLLECTIVE_URL` verilmezse geliştirme derlemesi yerel sunucuya bağlanır.
+2. Uygulamayı `npm run dev` ile çalıştır. `BLACKSHARD_COLLECTIVE_URL` verilmezse ve derleme `BLACKSHARD_DEFAULT_COLLECTIVE_URL` ile yapılmadıysa geliştirme derlemesi yerel sunucuya bağlanır.
 3. Tarayıcı önizlemesi (`npm run web:dev`, sonra `?user&page=collective`) bütün arayüzü `src/lib/preview-collective.ts` içindeki taklitlerle çalıştırır. `?consent` ilk açılıştaki koşullar ekranını gösterir.
 
 `src-tauri/src/collective/tests.rs` içindeki uçtan uca test bu sunucuya ve Mailpit'e karşı çalışır: `cargo test --lib collective::tests -- --ignored`. Test bir anahtar oluşturur, sync yapar, kopyayı başka bir anahtara taşır, anahtarı ve kopyayı kurtarma e-postasıyla bulur, anahtarı yeniler, kurtarma e-postasını değiştirir, kopyayı yeni bir profil olarak indirir ve aslını siler.
