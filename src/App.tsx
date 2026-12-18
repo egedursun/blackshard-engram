@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { BrandLoader } from "@/components/brand-loader";
 
 import { api, type Profile } from "@/lib/api";
 import { resetCloneJobs } from "@/lib/clone-jobs";
@@ -150,7 +150,7 @@ function Splash({ error = null, onRetry }: { error?: string | null; onRetry?: ()
   }
   return (
     <div role="status" className="grid h-full place-items-center">
-      <Loader2 className="size-6 animate-spin text-brand-cyan" aria-hidden="true" />
+      <BrandLoader />
       <span className="sr-only">{t.common.loading}</span>
     </div>
   );

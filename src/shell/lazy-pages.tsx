@@ -1,5 +1,5 @@
 import { lazy, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { BrandLoader } from "@/components/brand-loader";
 
 import { t } from "@/i18n";
 
@@ -49,7 +49,7 @@ export function PageFallback() {
   }, []);
   return (
     <div role="status" className="grid min-h-0 flex-1 place-items-center">
-      {visible && <Loader2 className="size-6 animate-spin text-brand-cyan" aria-hidden="true" />}
+      {visible && <BrandLoader />}
       <span className="sr-only">{t.common.loading}</span>
     </div>
   );

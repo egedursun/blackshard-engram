@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Archive, AudioLines, CloudUpload, BookHeart, Contact, Dna, Images, LayoutDashboard, ListTodo, Loader2, MessageCircleHeart, MessagesSquare, PersonStanding, ScanFace, ScrollText, Waves } from "lucide-react";
+import { BrandLoader } from "@/components/brand-loader";
+import { Archive, AudioLines, CloudUpload, BookHeart, Contact, Dna, Images, LayoutDashboard, ListTodo, MessageCircleHeart, MessagesSquare, PersonStanding, ScanFace, ScrollText, Waves } from "lucide-react";
 
 import {
   api,
@@ -475,8 +476,9 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
 
   if (loading) {
     return (
-      <div className="grid h-full place-items-center">
-        <Loader2 className="size-6 animate-spin text-brand-cyan" />
+      <div role="status" className="grid h-full place-items-center">
+        <BrandLoader />
+        <span className="sr-only">{t.common.loading}</span>
       </div>
     );
   }

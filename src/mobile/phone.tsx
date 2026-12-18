@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { BellRing, Loader2, LockKeyhole, RefreshCw, ScanLine, Share, SmartphoneNfc, WifiOff } from "lucide-react";
+import { BellRing, Loader2, LockKeyhole, Monitor, RefreshCw, ScanLine, Share, Smartphone, SmartphoneNfc, WifiOff } from "lucide-react";
 
 import { setLanguage, t, useLanguage } from "@/i18n";
 import { connectRemote, type UnlistenFn } from "@/lib/api/core";
 import { Aurora } from "@/components/ambient";
 import { ShardMark } from "@/components/icons";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import App from "@/App";
@@ -71,18 +72,63 @@ function refreshed(pairing: Pairing, hello: Hello): Pairing {
 
 const UPDATE_GUARD = "blackshard.mobile.updated";
 
-function Stage({ icon, title, body, children, busy }: { icon?: ReactNode; title: string; body?: ReactNode; children?: ReactNode; busy?: boolean }) {
+const RISE = "motion-safe:animate-[bs-rise_0.7s_cubic-bezier(0.2,0.8,0.2,1)_both]";
+
+function Crystal({ busy, icon }: { busy?: boolean; icon?: ReactNode }) {
   return (
-    <div className="relative flex min-h-full flex-col px-6 pt-[max(env(safe-area-inset-top),3rem)] pb-[max(env(safe-area-inset-bottom),2rem)]">
+    <span className={cn("relative grid size-[96px] place-items-center", !busy && "motion-safe:animate-[bs-float_6s_ease-in-out_infinite]")}>
+      <span aria-hidden="true" className="absolute -inset-6 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--brand-violet)_55%,transparent),transparent)] blur-xl motion-safe:animate-[bs-halo_3.2s_ease-in-out_infinite]" />
+      <span aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-[30px]">
+        <span className={cn("absolute -inset-[60%] bg-[conic-gradient(from_0deg,var(--brand-violet),var(--brand-cyan),var(--brand-pink),var(--brand-lavender),var(--brand-violet))]", busy ? "motion-safe:animate-[spin_2.4s_linear_infinite]" : "opacity-70 motion-safe:animate-[spin_9s_linear_infinite]")} />
+      </span>
+      <span className="relative grid size-[90px] place-items-center rounded-[27px] bg-[linear-gradient(150deg,#1d1745,#0b0e1f_60%,#1f0f29)] ring-1 ring-inset ring-white/10">
+        <span aria-hidden="true" className="absolute inset-x-4 top-1.5 h-4 rounded-full bg-white/10 blur-[4px]" />
+        {icon ?? <ShardMark className="h-11 w-auto" />}
+      </span>
+    </span>
+  );
+}
+
+function Link2Devices() {
+  const P = t.mobile.phone;
+  const node = (Icon: typeof Smartphone, label: string) => (
+    <span className="flex flex-col items-center gap-2">
+      <span className="grid size-11 place-items-center rounded-2xl bg-card/70 text-foreground/85 ring-1 ring-inset ring-border/70 backdrop-blur">
+        <Icon className="size-5" aria-hidden="true" />
+      </span>
+      <span className="text-[11.5px] text-muted-foreground">{label}</span>
+    </span>
+  );
+  return (
+    <div aria-hidden="true" className="flex items-start gap-3">
+      {node(Smartphone, P.phoneLabel)}
+      <span className="relative mt-[21px] h-[2px] w-28 overflow-hidden rounded-full bg-gradient-to-r from-brand-violet/35 via-brand-cyan/35 to-brand-pink/35">
+        <span className="absolute inset-y-0 left-0 w-1/4 rounded-full bg-gradient-to-r from-transparent via-white to-transparent shadow-[0_0_12px_rgba(255,255,255,.8)] motion-safe:animate-[bs-beam_1.8s_cubic-bezier(0.45,0,0.55,1)_infinite]" />
+        <span className="absolute inset-y-0 left-0 w-1/4 rounded-full bg-gradient-to-r from-transparent via-brand-cyan to-transparent motion-safe:animate-[bs-beam_1.8s_cubic-bezier(0.45,0,0.55,1)_0.9s_infinite]" />
+      </span>
+      {node(Monitor, P.desktopLabel)}
+    </div>
+  );
+}
+
+function Stage({ icon, title, body, children, busy, hint }: { icon?: ReactNode; title: string; body?: ReactNode; children?: ReactNode; busy?: boolean; hint?: string }) {
+  return (
+    <div className="relative flex min-h-full flex-col overflow-hidden px-6 pt-[max(env(safe-area-inset-top),3rem)] pb-[max(env(safe-area-inset-bottom),2rem)]">
       <Aurora />
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
-        <span className="grid size-[76px] place-items-center rounded-[26px] bg-gradient-to-br from-brand-violet/25 via-brand-violet/10 to-brand-cyan/15 ring-1 ring-inset ring-brand-violet/35 shadow-[0_18px_50px_-18px_var(--brand-violet)]">
-          {busy ? <Loader2 className="size-7 animate-spin text-brand-cyan" aria-hidden="true" /> : (icon ?? <ShardMark className="h-10 w-auto" />)}
+        <span className={RISE}>
+          <Crystal busy={busy} icon={icon} />
         </span>
-        <h1 className="mt-7 max-w-[22rem] text-[24px] leading-[1.15] font-semibold tracking-[-0.02em] text-foreground">{title}</h1>
-        {body && <div className="mt-3 max-w-[22rem] text-[14.5px] leading-6 text-muted-foreground">{body}</div>}
+        <h1 className={cn("mt-9 max-w-[22rem] text-[25px] leading-[1.15] font-semibold tracking-[-0.02em] text-foreground [animation-delay:90ms]", RISE)}>{title}</h1>
+        {body && <div className={cn("mt-3 max-w-[22rem] text-[14.5px] leading-6 text-muted-foreground [animation-delay:160ms]", RISE)}>{body}</div>}
+        {busy && (
+          <div className={cn("mt-10 flex flex-col items-center gap-5 [animation-delay:220ms]", RISE)}>
+            <Link2Devices />
+            {hint && <p className="max-w-[18rem] text-[12.5px] leading-5 text-muted-foreground/90">{hint}</p>}
+          </div>
+        )}
       </div>
-      {children && <div className="relative z-10 mx-auto flex w-full max-w-[22rem] flex-col gap-3">{children}</div>}
+      {children && <div className={cn("relative z-10 mx-auto flex w-full max-w-[22rem] flex-col gap-3 [animation-delay:260ms]", RISE)}>{children}</div>}
     </div>
   );
 }
@@ -296,14 +342,14 @@ export function Phone() {
   switch (screen.kind) {
     case "boot":
     case "connecting":
-      return <Stage busy title={P.connecting} />;
+      return <Stage busy title={P.connecting} hint={P.connectingHint} />;
     case "pairing":
-      return <Stage busy title={P.pairing} />;
+      return <Stage busy title={P.pairing} hint={P.pairingHint} />;
     case "updating":
-      return <Stage busy title={P.updating} />;
+      return <Stage busy title={P.updating} hint={P.updatingHint} />;
     case "install":
       return (
-        <Stage icon={<Share className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.installTitle} body={<p>{P.installBody}</p>}>
+        <Stage icon={<Share className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.installTitle} body={<p>{P.installBody}</p>}>
           <ol className="space-y-3 rounded-2xl bg-card/70 p-5 text-left text-[14px] leading-6 text-foreground/90 ring-1 ring-inset ring-border/70 backdrop-blur-xl">
             {P.installSteps.map((step, index) => (
               <li key={step} className="flex gap-3.5">
@@ -326,7 +372,7 @@ export function Phone() {
       return <Scanner message={screen.message} onCode={scanned} onCancel={() => setScreen(pairing ? { kind: "unreachable" } : { kind: "welcome" })} />;
     case "unreachable":
       return (
-        <Stage icon={<WifiOff className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.unreachableTitle} body={unreachableBody}>
+        <Stage icon={<WifiOff className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.unreachableTitle} body={unreachableBody}>
           <Button size="lg" className="h-12 rounded-xl text-[15px]" onClick={() => pairing && void open(pairing)}>
             <RefreshCw /> {P.retry}
           </Button>
@@ -337,7 +383,7 @@ export function Phone() {
       );
     case "unpaired":
       return (
-        <Stage icon={<SmartphoneNfc className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.unpairedTitle} body={<p>{P.unpairedBody}</p>}>
+        <Stage icon={<SmartphoneNfc className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.unpairedTitle} body={<p>{P.unpairedBody}</p>}>
           <Button size="lg" className="h-12 rounded-xl text-[15px]" onClick={() => setScreen({ kind: "scan", message: null })}>
             <ScanLine /> {P.rescan}
           </Button>
@@ -345,7 +391,7 @@ export function Phone() {
       );
     case "desktopOld":
       return (
-        <Stage icon={<RefreshCw className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.desktopOldTitle} body={<p>{P.desktopOldBody(__APP_VERSION__, screen.desktop)}</p>}>
+        <Stage icon={<RefreshCw className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.desktopOldTitle} body={<p>{P.desktopOldBody(__APP_VERSION__, screen.desktop)}</p>}>
           <Button size="lg" variant="outline" className="h-12 rounded-xl text-[15px]" onClick={() => pairing && void open(pairing)}>
             <RefreshCw /> {P.retry}
           </Button>
@@ -353,7 +399,7 @@ export function Phone() {
       );
     case "locked":
       return (
-        <Stage icon={<LockKeyhole className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.lockedTitle(screen.name)} body={<p>{P.lockedBody}</p>}>
+        <Stage icon={<LockKeyhole className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.lockedTitle(screen.name)} body={<p>{P.lockedBody}</p>}>
           <form onSubmit={(event) => void unlock(event)} className="flex flex-col gap-3">
             <PasswordInput autoFocus autoComplete="current-password" aria-label={P.password} placeholder={P.password} value={password} onChange={(event) => setPassword(event.target.value)} invalid={screen.error !== null} className="h-12 rounded-xl text-[15px]" />
             {screen.error && (
@@ -369,7 +415,7 @@ export function Phone() {
       );
     case "notify":
       return (
-        <Stage icon={<BellRing className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.notifyTitle} body={<p>{P.notifyBody}</p>}>
+        <Stage icon={<BellRing className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.notifyTitle} body={<p>{P.notifyBody}</p>}>
           <Button
             size="lg"
             className="h-12 rounded-xl text-[15px]"
