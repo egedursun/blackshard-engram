@@ -100,7 +100,7 @@ export function PersonPicker({
         </ul>
       )}
       {pages.pageCount > 1 && (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 max-md:h-auto max-md:flex-col max-md:items-center max-md:gap-2 max-md:py-2.5">
           <span className="text-[11px] text-muted-foreground tabular-nums">{t.common.range((pages.page - 1) * PAGE + 1, Math.min(matches.length, pages.page * PAGE), matches.length)}</span>
           <Pagination page={pages.page} pageCount={pages.pageCount} onPageChange={pages.setPage} className="scale-[0.85]" />
         </div>

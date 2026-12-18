@@ -96,16 +96,16 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
           <span className="flex items-center gap-2.5">
             {avatar("size-8")}
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="flex items-center gap-1.5 truncate text-[13px] font-semibold text-foreground">
+              <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-foreground">
                 <MessagesSquare className="size-3.5 shrink-0 text-brand-lavender" />
-                {C.with(name)}
+                <span className="min-w-0 truncate">{C.with(name)}</span>
               </span>
               <span className="block truncate text-[11px] text-muted-foreground">{[specterText, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</span>
             </span>
             {result.conversation && (
               <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-brand-lavender">
-                {C.open}
-                <ChevronRight className="size-3.5" />
+                <span className="max-md:sr-only">{C.open}</span>
+                <ChevronRight className="size-4" />
               </span>
             )}
           </span>

@@ -332,7 +332,7 @@ export const about: Messages["about"] = {
     },
     notFoundTitle: "Didn't find your answer?",
     notFoundBody: "You can send your question straight to the developer.",
-    placeholder: "For example: forgot my password, moving an engram, do I need internet",
+    placeholder: "For example: forgot my password",
     searchLabel: "Search the FAQ",
     clearSearch: "Clear search",
     results: (n: number) => `${plural(n, { one: "# result", other: "# results" })} · most relevant first`,

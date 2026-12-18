@@ -187,7 +187,7 @@ export function ModelTab({
       )}
 
       <Field title={L.effort} description={effortNote}>
-        <div role="radiogroup" aria-label={L.effort} className="grid grid-cols-5 gap-0.5 rounded-xl bg-input p-1 ring-1 ring-inset ring-border">
+        <div role="radiogroup" aria-label={L.effort} className="grid grid-cols-5 gap-0.5 rounded-xl bg-input p-1 ring-1 ring-inset ring-border max-md:grid-cols-3 max-md:gap-1">
           {efforts.map((e) => {
             const available = Boolean(supportedEfforts?.includes(e.value));
             const active = draft.effort === e.value;
@@ -202,7 +202,7 @@ export function ModelTab({
                 onClick={() => patch({ effort: e.value })}
                 title={e.note}
                 className={cn(
-                  "h-8 min-w-0 cursor-pointer truncate rounded-lg px-1 text-center text-[12.5px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-35",
+                  "h-8 min-w-0 cursor-pointer truncate rounded-lg px-1 text-center text-[12.5px] whitespace-nowrap outline-none max-md:h-9 transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-35",
                   active
                     ? available || supportedEfforts === null
                       ? "bg-accent font-medium text-foreground shadow-sm"

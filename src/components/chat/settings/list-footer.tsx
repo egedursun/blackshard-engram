@@ -18,7 +18,7 @@ export function ListFooter({
   const from = (page - 1) * LIST_PAGE + 1;
   const to = Math.min(count, page * LIST_PAGE);
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-border/60 px-3.5 py-2">
+    <div className="flex items-center justify-between gap-3 border-t border-border/60 px-3.5 py-2 max-md:h-auto max-md:flex-col max-md:items-center max-md:gap-2 max-md:py-2.5">
       <span className="text-[11.5px] text-muted-foreground tabular-nums">
         {t.common.range(from, to, count)}
       </span>

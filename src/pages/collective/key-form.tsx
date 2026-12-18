@@ -19,7 +19,7 @@ export function CopyableKey({ value, copyValue }: { value: string; copyValue?: s
   return (
     <div className="flex items-center gap-2 rounded-xl bg-background/60 py-2 pr-2 pl-3.5 ring-1 ring-inset ring-brand-violet/30">
       <KeyRound className="size-4 shrink-0 text-brand-lavender" aria-hidden="true" />
-      <code className="min-w-0 flex-1 font-mono text-[13.5px] tracking-wide break-all text-foreground select-all">{value}</code>
+      <code className="min-w-0 flex-1 font-mono text-[13.5px] tracking-wide break-all text-foreground select-all max-md:text-[12px] max-md:tracking-normal">{value}</code>
       <Button type="button" variant="outline" size="sm" onClick={() => copy(copyValue ?? value)} className={failed ? "shrink-0 text-destructive" : "shrink-0"}>
         {failed ? <X /> : copied ? <Check className="text-success" /> : <Copy />}
         <span role={failed ? "alert" : undefined} className="max-md:sr-only">{label}</span>

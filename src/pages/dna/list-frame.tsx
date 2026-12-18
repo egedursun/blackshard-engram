@@ -104,7 +104,7 @@ export function ListFrame({
       ) : (
         <ul className={cn(cards ? "space-y-2 p-3" : "divide-y divide-border/50")}>{children}</ul>
       )}
-      <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-t border-border/70 px-3 py-2">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-t border-border/70 px-3 py-2 max-md:h-auto max-md:flex-col max-md:items-center max-md:gap-2 max-md:py-2.5">
         <Text variant="caption" className="tabular-nums" aria-live="polite">
           {total === 0 ? t.dna.list.none : t.dna.list.range(formatInteger(from), formatInteger(to), formatInteger(total), noun(total))}
         </Text>

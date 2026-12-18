@@ -197,7 +197,7 @@ function History({
         )}
       </ul>
       {payouts && payouts.total > size && (
-        <div className="flex h-12 items-center justify-between gap-3 border-t border-border/50 px-4">
+        <div className="flex h-12 items-center justify-between gap-3 border-t border-border/50 px-4 max-md:h-auto max-md:flex-col max-md:items-center max-md:gap-2 max-md:py-2.5">
           <span className="text-[12px] text-muted-foreground tabular-nums">
             {E.range(
               formatInteger(first),

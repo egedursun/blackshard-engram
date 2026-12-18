@@ -139,7 +139,7 @@ function Ledger({ state, profileId }: { state: CollectiveState; profileId: strin
           ))
         )}
       </div>
-      <div className="flex h-12 items-center justify-between gap-3 border-t border-border/50 px-4">
+      <div className="flex h-12 items-center justify-between gap-3 border-t border-border/50 px-4 max-md:h-auto max-md:flex-col max-md:items-center max-md:gap-2 max-md:py-2.5">
         <span className="flex items-center gap-2 text-[12px] text-muted-foreground tabular-nums">
           {paging && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
           {ledger && ledger.total > 0 ? C.range(formatInteger(first), formatInteger(last), formatInteger(ledger.total)) : ""}

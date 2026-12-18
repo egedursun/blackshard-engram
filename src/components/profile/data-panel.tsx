@@ -280,7 +280,7 @@ export function MemorySection({ stats, onChanged }: { stats: DataStats | null; o
             </ul>
           )}
         </div>
-        <div className="flex h-12 items-center justify-between gap-3 border-t border-border/50 px-4">
+        <div className="flex h-12 items-center justify-between gap-3 border-t border-border/50 px-4 max-md:h-auto max-md:flex-col max-md:items-center max-md:gap-2 max-md:py-2.5">
           <span className="text-[12px] text-muted-foreground tabular-nums">{total > 0 ? L.range(formatInteger(first), formatInteger(last), formatInteger(total)) : ""}</span>
           <Pagination page={page} pageCount={pageCount} onPageChange={setPage} />
         </div>

@@ -40,7 +40,7 @@ export function MasterDetail({ toolbar, list, footer, detail }: { toolbar: React
 
 export function ListFooter({ range, page, pageCount, onPage }: { range: string; page: number; pageCount: number; onPage: (page: number) => void }) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex items-center justify-between gap-2 max-md:h-auto max-md:flex-col max-md:items-center max-md:gap-2 max-md:py-2.5">
       <span className="text-[11.5px] text-muted-foreground tabular-nums">{range}</span>
       <Pagination page={page} pageCount={pageCount} onPageChange={onPage} className="[&_button]:h-7 [&_button]:min-w-7 [&_button]:text-[12px]" />
     </div>

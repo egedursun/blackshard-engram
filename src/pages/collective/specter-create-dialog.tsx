@@ -240,10 +240,12 @@ export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open
           </div>
 
           <div className="flex flex-wrap items-center gap-3 border-t border-border/60 px-7 py-4">
-            <p role={message ? "alert" : undefined} className="min-w-[11rem] flex-1 text-[12.5px] leading-5 text-destructive">
-              {message}
-            </p>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={action.busy}>
+            {message && (
+              <p role="alert" className="basis-full text-[12.5px] leading-5 text-destructive md:min-w-0 md:flex-1 md:basis-auto">
+                {message}
+              </p>
+            )}
+            <Button type="button" variant="ghost" onClick={onClose} disabled={action.busy} className="ml-auto">
               {t.common.cancel}
             </Button>
             <Button type="submit" disabled={action.busy || !schema}>

@@ -103,7 +103,7 @@ function RecoveredKeys({ keys, busy, onUse, onRenew }: { keys: CollectiveRecover
         ))}
       </ul>
       {pages.pageCount > 1 && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 max-md:h-auto max-md:flex-col max-md:items-center max-md:gap-2 max-md:py-2.5">
           <span className="text-[11.5px] text-muted-foreground tabular-nums">{t.common.range((pages.page - 1) * KEY_PAGE + 1, Math.min(keys.length, pages.page * KEY_PAGE), keys.length)}</span>
           <Pagination page={pages.page} pageCount={pages.pageCount} onPageChange={pages.setPage} className="scale-90" />
         </div>

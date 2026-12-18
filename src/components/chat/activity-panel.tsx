@@ -6,6 +6,7 @@ import { api, type AgentTask, type HelperView, type ShellJob, type TaskStatus } 
 import { formatTotalDuration } from "@/lib/format";
 import { locale } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { useIsPhone } from "@/lib/use-phone";
 import { HelperStatusIcon, helperKey, helperLine } from "@/components/chat/agent-run";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -244,13 +245,14 @@ export function ActivityPanel({
   const doneTasks = tasks.filter((x) => x.status === "done" || x.status === "cancelled").length;
   const working = shownHelpers.filter((h) => h.status === "running").length + shownJobs.filter((j) => j.status === "running").length;
   const [open, setOpen] = useState(false);
+  const phone = useIsPhone();
   const [pending, setPending] = useState<Pending | null>(null);
   const seen = useRef("");
   const signature = `${openTasks}:${working}`;
   useEffect(() => {
-    if (seen.current && seen.current !== signature && (openTasks > 0 || working > 0) && !yielding) setOpen(true);
+    if (seen.current && seen.current !== signature && (openTasks > 0 || working > 0) && !yielding && !phone) setOpen(true);
     seen.current = signature;
-  }, [signature, openTasks, working, yielding]);
+  }, [signature, openTasks, working, yielding, phone]);
 
   useEffect(() => {
     if (yielding) setOpen(false);

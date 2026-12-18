@@ -189,7 +189,7 @@ export function ModelsCard({
                     {row.icon}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13.5px] leading-5 font-medium text-foreground">{name}</span>
+                    <span className="block truncate text-[13.5px] leading-5 font-medium text-foreground max-md:whitespace-normal">{name}</span>
                     <span className="block truncate text-[12px] leading-4 text-muted-foreground">{m.rows[row.key].models}</span>
                   </span>
                   <span className="hidden w-20 shrink-0 text-right text-[12.5px] text-muted-foreground tabular-nums sm:block">{formatBytes(row.total)}</span>
