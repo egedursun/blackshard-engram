@@ -260,9 +260,15 @@ async fn relocate_tracked(ctx: &Ctx<'_>, from: &Path, to: &Path) -> Result<(), S
 pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) -> CallToolResult {
     let Some(raw) = args.get("path").and_then(Value::as_str).filter(|p| !p.trim().is_empty()) else { return fail("path is required.") };
     let path: PathBuf = expand(raw, &settings.workspace());
+    if let Some(Err(e)) = in_room(settings, &path, false) {
+        return fail(e);
+    }
     match name {
         MOVE => {
             let Some(raw_to) = args.get("new_path").and_then(Value::as_str).filter(|p| !p.trim().is_empty()) else { return fail("new_path is required: the full new path, including the name.") };
+            if let Some(Err(e)) = in_room(settings, &expand(raw_to, &settings.workspace()), false) {
+                return fail(e);
+            }
             let (from, to) = match (guarded(ctx, settings, &path, true), guarded(ctx, settings, &expand(raw_to, &settings.workspace()), false)) {
                 (Ok(a), Ok(b)) => (a, b),
                 (Err(e), _) | (_, Err(e)) => return fail(e),
@@ -371,6 +377,12 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
             }
         }
         REPLACE | INSERT => {
+            let asked_first = settings.room.is_none() && settings.mode == Mode::Ask && !inside(&settings.workspace(), &path);
+            if asked_first {
+                if let Err(e) = allow_write(ctx, settings, name, &path).await {
+                    return fail(e);
+                }
+            }
             let (current, format) = match editable(&path) {
                 Ok(v) => v,
                 Err(e) => return fail(e),
@@ -387,8 +399,10 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
                 Ok(d) => d,
                 Err(e) => return fail(edit_message(e, &path)),
             };
-            if let Err(e) = allow_write(ctx, settings, name, &path).await {
-                return fail(e);
+            if !asked_first {
+                if let Err(e) = allow_write(ctx, settings, name, &path).await {
+                    return fail(e);
+                }
             }
             remember(ctx, &path);
             match write(&path, &done.text, format) {
