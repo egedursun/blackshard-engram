@@ -391,7 +391,7 @@ pub fn history(conn: &rusqlite::Connection, session: &str, before_seq: i64) -> A
     let compact = crate::agent::summary::compact_of(conn, session)?.filter(|c| c.to_seq < before_seq);
     let mut out: Vec<(String, String)> = Vec::new();
     for m in store::messages(conn, session)? {
-        if m.seq >= before_seq || (m.role == "assistant" && m.status == "error") {
+        if m.seq >= before_seq || (m.role == "assistant" && m.status == "error") || m.content.pointer("/origin/kind").and_then(Value::as_str) == Some("collective_notice") {
             continue;
         }
         let text = message_text(&m);

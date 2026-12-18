@@ -1383,6 +1383,21 @@ const MIGRATIONS: &[(i64, &str)] = &[
     DROP TABLE talked;
     ",
 ),
+(
+    50,
+    "
+    CREATE TABLE collective_letters (
+        id          TEXT    PRIMARY KEY CHECK (length(id) = 32),
+        message     TEXT    NOT NULL,
+        sender      TEXT    NOT NULL,
+        text        TEXT    NOT NULL,
+        files       TEXT    NOT NULL,
+        signature   TEXT,
+        received_at INTEGER NOT NULL
+    );
+    CREATE INDEX collective_letters_message ON collective_letters(message);
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)

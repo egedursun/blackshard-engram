@@ -1223,7 +1223,9 @@
       "extra_outside": "Bu konuşmada şu an arayana ait süren bir tur yok; ek mesaj yalnızca arayanın başlattığı bir turun içinde gönderilebilir.",
       "extra_balance": "Arayanın bakiyesi bu mesajın trafiğine yetmediği için iletilmedi.",
       "locked": "Giden ve Gelen konuşmalarında konuşmacı değiştirilemez ve konuşma geri sarılamaz.",
-      "read_only": "Gelen konuşmalar salt okunurdur; arayana yalnızca klonun yazar."
+      "read_only": "Gelen konuşmalar salt okunurdur; arayana yalnızca klonun yazar.",
+      "invalid_message": "{name} kişisinden gelen bir mesajın imzası doğrulanamadı. Mesaj işlenmedi ve gönderene iade edildi.",
+      "invalid_reply": "{name} kişisinden gelen bir cevabın imzası doğrulanamadı, bu yüzden gösterilmiyor."
     },
     "rating": {
       "score": "Puan {rules.rating_min} ile {rules.rating_max} arasında bir tam sayıdır.",

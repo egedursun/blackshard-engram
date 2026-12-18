@@ -121,6 +121,14 @@ async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me
         Happened::Closed => {}
         Happened::Reply { reply, parts, from_key, .. } => {
             let letter = talk::read_reply(me, &tracked.id, reply, *parts, from_key).await.map_err(talk::failure)?;
+            if letter.seal(reply, from_key) == super::letters::Seal::Invalid {
+                if let Some(thread) = thread.filter(|t| t.session_id == tracked.session_id) {
+                    let name = threads::name_of(&*data.conn()?, &tracked.peer).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| tracked.peer.chars().take(12).collect());
+                    notice_in(app, data, &thread.session_id, &tracked.peer, &tracked.id, &crate::t!("core.collective.talk.invalid_reply", name = name))?;
+                }
+                return Ok(());
+            }
+            threads::keep_letter(&*data.conn()?, reply, &tracked.id, &tracked.peer, &letter, now)?;
             threads::add_answered(&*data.conn()?, &tracked.id, &letter.head.text)?;
             if let Some(thread) = thread.filter(|t| t.session_id == tracked.session_id) {
                 arrive(app, state, data, &thread, &tracked, &letter).await?;
@@ -192,11 +200,15 @@ async fn arrive(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread:
 }
 
 fn notice(app: &AppHandle, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, text: &str) -> AppResult<()> {
+    notice_in(app, data, &thread.session_id, &tracked.peer, &tracked.id, text)
+}
+
+pub(super) fn notice_in(app: &AppHandle, data: &Arc<UserData>, session: &str, peer: &str, message: &str, text: &str) -> AppResult<()> {
     let conn = data.conn()?;
-    let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": "collective_notice", "peer": tracked.peer, "message": tracked.id } });
+    let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": "collective_notice", "peer": peer, "message": message } });
     let now = crate::commands::now_ms();
-    let stored = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &thread.session_id, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
-    crate::chat::store::touch_session(&conn, &thread.session_id, now)?;
+    let stored = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: session, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
+    crate::chat::store::touch_session(&conn, session, now)?;
     crate::chat::emit(app, &data.profile_id, &stored);
     Ok(())
 }

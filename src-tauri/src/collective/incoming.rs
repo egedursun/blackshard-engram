@@ -384,6 +384,19 @@ async fn begin(app: &AppHandle, data: &Arc<UserData>, incoming: &Incoming) -> Ap
         }
     };
     let now = crate::commands::now_ms();
+    if letter.seal(&incoming.id, &incoming.from_key) == super::letters::Seal::Invalid {
+        let _ = talk::finish(&me, &incoming.id, false).await;
+        with_desk(&data.profile_id, |d| {
+            d.asked.remove(&incoming.id);
+            d.running.remove(&incoming.id)
+        });
+        let thread = session_for(data, incoming, now)?;
+        let name = if incoming.name.trim().is_empty() { incoming.from.chars().take(12).collect() } else { incoming.name.clone() };
+        super::outgoing::notice_in(app, data, &thread.session_id, &incoming.from, &incoming.id, &crate::t!("core.collective.talk.invalid_message", name = name))?;
+        emit(app);
+        return Ok(());
+    }
+    threads::keep_letter(&*data.conn()?, &incoming.id, &incoming.id, &incoming.from, &letter, now)?;
     let thread = session_for(data, incoming, now)?;
     {
         let conn = data.conn()?;
