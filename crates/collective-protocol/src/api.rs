@@ -413,6 +413,7 @@ pub enum Checkout {
     Simulated,
     Hosted,
     Unavailable,
+    Internal,
     #[serde(other)]
     Unknown,
 }
@@ -640,6 +641,40 @@ mod tests {
             assert_eq!(serde_json::to_string(&kind).unwrap(), format!("\"{name}\""));
         }
         assert_eq!(serde_json::from_str::<LedgerKind>("\"bonus\"").unwrap(), LedgerKind::Unknown);
+    }
+
+    #[test]
+    fn the_internal_checkout_keeps_its_wire_name_and_an_older_app_reads_it_as_unknown() {
+        for (checkout, name) in [(Checkout::Simulated, "simulated"), (Checkout::Hosted, "hosted"), (Checkout::Unavailable, "unavailable"), (Checkout::Internal, "internal")] {
+            assert_eq!(serde_json::to_string(&checkout).unwrap(), format!("\"{name}\""));
+            assert_eq!(serde_json::from_str::<Checkout>(&format!("\"{name}\"")).unwrap(), checkout);
+        }
+        #[derive(Deserialize, Debug, PartialEq)]
+        #[serde(rename_all = "snake_case")]
+        enum OlderCheckout {
+            Simulated,
+            Hosted,
+            Unavailable,
+            #[serde(other)]
+            Unknown,
+        }
+        #[derive(Deserialize)]
+        struct OlderPackages {
+            packages: Vec<Package>,
+            checkout: OlderCheckout,
+        }
+        let wire = serde_json::to_string(&Packages { packages: vec![], checkout: Checkout::Internal, custom_amounts: false }).unwrap();
+        let older: OlderPackages = serde_json::from_str(&wire).unwrap();
+        assert_eq!(older.checkout, OlderCheckout::Unknown);
+        assert!(older.packages.is_empty());
+        #[derive(Deserialize, Debug, PartialEq)]
+        #[serde(rename_all = "snake_case")]
+        enum OlderLedgerKind {
+            Purchase,
+            #[serde(other)]
+            Unknown,
+        }
+        assert_eq!(serde_json::from_str::<OlderLedgerKind>(&serde_json::to_string(&LedgerKind::Correction).unwrap()).unwrap(), OlderLedgerKind::Unknown);
     }
 
     #[test]

@@ -62,6 +62,7 @@ fn provider_name(provider: Checkout) -> &'static str {
         Checkout::Simulated => "simulated",
         Checkout::Hosted => "hosted",
         Checkout::Unavailable => "unavailable",
+        Checkout::Internal => "internal",
         Checkout::Unknown => "unknown",
     }
 }

@@ -39,6 +39,8 @@ pub enum ErrorCode {
     PayoutAccountMissing,
     PayoutBelowFee,
     Maintenance,
+    LicenseExpired,
+    EngramLimitReached,
     #[serde(other)]
     Unknown,
 }
@@ -121,6 +123,8 @@ mod tests {
             (ErrorCode::InsufficientEarnings, "insufficient_earnings"),
             (ErrorCode::PayoutAccountMissing, "payout_account_missing"),
             (ErrorCode::PayoutBelowFee, "payout_below_fee"),
+            (ErrorCode::LicenseExpired, "license_expired"),
+            (ErrorCode::EngramLimitReached, "engram_limit_reached"),
         ];
         for (code, name) in wire {
             let json = format!(r#"{{"code":"{name}"}}"#);
@@ -132,5 +136,24 @@ mod tests {
         let locked = ErrorBody { code: ErrorCode::Locked, retry_after_secs: Some(30), maintenance: None };
         assert_eq!(serde_json::to_string(&locked).unwrap(), r#"{"code":"locked","retry_after_secs":30}"#);
         assert_eq!(serde_json::from_str::<ErrorBody>(r#"{"code":"locked","retry_after_secs":30}"#).unwrap(), locked);
+    }
+
+    #[test]
+    fn an_older_app_reads_the_license_codes_as_unknown() {
+        #[derive(Deserialize, Debug, PartialEq)]
+        #[serde(rename_all = "snake_case")]
+        enum OlderCode {
+            Maintenance,
+            #[serde(other)]
+            Unknown,
+        }
+        #[derive(Deserialize)]
+        struct OlderBody {
+            code: OlderCode,
+        }
+        for code in [ErrorCode::LicenseExpired, ErrorCode::EngramLimitReached] {
+            let wire = serde_json::to_string(&ErrorBody::new(code)).unwrap();
+            assert_eq!(serde_json::from_str::<OlderBody>(&wire).unwrap().code, OlderCode::Unknown);
+        }
     }
 }
