@@ -257,7 +257,9 @@
     content: "";
     position: absolute;
     inset: -40% -60%;
-    background: linear-gradient(115deg, transparent 42%, rgb(255 255 255 / 0.05) 45%, rgb(196 181 253 / 0.42) 49%, rgb(255 255 255 / 0.6) 50%, rgb(34 211 238 / 0.38) 51%, rgb(255 255 255 / 0.05) 55%, transparent 58%);
+    background: linear-gradient(115deg, transparent 42%, color-mix(in oklab, var(--brand-violet) 65%, transparent) 45%, color-mix(in oklab, var(--brand-cyan) 75%, transparent) 47.5%, rgb(255 255 255 / 0.6) 50%, color-mix(in oklab, var(--brand-pink) 75%, transparent) 52.5%, color-mix(in oklab, var(--brand-lavender) 55%, transparent) 55%, transparent 58%);
+    mix-blend-mode: screen;
+    filter: blur(1.5px) saturate(1.3);
     transform: translateX(-70%);
     animation: beacon-sheen 4.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
@@ -269,7 +271,7 @@
     height: 11px;
     pointer-events: none;
     opacity: 0;
-    filter: drop-shadow(0 0 3px #ffffff) drop-shadow(0 0 6px var(--brand-cyan));
+    filter: drop-shadow(0 0 3px #ffffff) drop-shadow(0 0 5px var(--brand-cyan)) drop-shadow(0 0 9px var(--brand-pink));
     animation: beacon-glint 4.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
   .beacon[data-strength="soft"] .beacon-sheen::after,
@@ -277,7 +279,7 @@
     animation-duration: 11s;
   }
   .beacon[data-strength="soft"] .beacon-sheen::after {
-    opacity: 0.55;
+    opacity: 0.6;
   }
   :root[data-awake="false"] .beacon-sheen::after,
   :root[data-awake="false"] .beacon-glint {
