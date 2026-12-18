@@ -19,7 +19,7 @@ function DialogContent({
   const [layer, setLayer] = React.useState<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm data-[state=open]:animate-overlay-in max-md:place-items-end max-md:p-0 max-md:pt-6">
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm data-[state=open]:animate-overlay-in max-md:place-items-end max-md:p-0">
         <DialogPrimitive.Content
           ref={setLayer}
           tabIndex={-1}
@@ -39,7 +39,7 @@ function DialogContent({
             onEscapeKeyDown?.(event);
           }}
           className={cn(
-            "relative flex max-h-[min(88vh,56rem)] w-[min(94vw,48rem)] flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl outline-none data-[state=open]:animate-dialog-in max-md:max-h-[94dvh] max-md:w-full max-md:max-w-none max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:pb-[env(safe-area-inset-bottom)] max-md:data-[state=open]:animate-sheet-in",
+            "relative flex max-h-[min(88vh,56rem)] w-[min(94vw,48rem)] flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl outline-none data-[state=open]:animate-dialog-in max-md:max-h-[calc(100dvh-max(var(--safe-top),1rem)-0.5rem)] max-md:w-full max-md:max-w-none max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:pb-[var(--safe-bottom)] max-md:data-[state=open]:animate-sheet-in",
             className,
           )}
           {...props}
