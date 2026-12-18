@@ -45,6 +45,7 @@ export const ui = {
     deniedMac: "Mikrofon erişimi reddedildi. Sistem Ayarları › Gizlilik ve Güvenlik › Mikrofon altından BlackShard'a izin ver.",
     deniedWindows: "Mikrofon erişimi reddedildi. Ayarlar › Gizlilik ve güvenlik › Mikrofon altından masaüstü uygulamalarının mikrofona erişimine izin ver.",
     deniedOther: "Mikrofon erişimi reddedildi. Sistem ayarlarında mikrofonun etkin olduğundan ve BlackShard'ın erişimine izin verildiğinden emin ol.",
+    deniedPhone: "Mikrofon erişimi reddedildi. Telefonun ayarlarından tarayıcıya ve BlackShard'a mikrofon izni ver.",
   },
   install: {
     pause: "Duraklat",

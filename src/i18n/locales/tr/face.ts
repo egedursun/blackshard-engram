@@ -97,6 +97,7 @@ export const face = {
       flat: "Yüz silik görünüyor; ışığı artır",
     },
     cameraError: "Kameraya erişilemedi. Sistem ayarlarından BlackShard'a kamera izni ver ya da fotoğraf yükle.",
+    cameraErrorPhone: "Kameraya erişilemedi. Telefonun ayarlarından tarayıcıya ve BlackShard'a kamera izni ver ya da fotoğraf yükle.",
     cameraNotFound: "Kamera bulunamadı. Bir kamera bağla ya da fotoğraf yükle.",
     cameraBusy: "Kamera başka bir uygulama tarafından kullanılıyor. O uygulamayı kapatıp tekrar dene ya da fotoğraf yükle.",
     cameraLost: "Kamera bağlantısı kesildi. Yeniden aç ya da başka bir kamera seç.",

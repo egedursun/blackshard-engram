@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import { isRemote } from "@/lib/preview-flag";
 
 export type Platform = "macos" | "windows" | "linux";
 
@@ -17,6 +18,7 @@ export function shortcutLabel(key: string): string {
 }
 
 export function microphoneDeniedMessage(): string {
+  if (isRemote) return t.ui.mic.deniedPhone;
   switch (platform) {
     case "macos":
       return t.ui.mic.deniedMac;

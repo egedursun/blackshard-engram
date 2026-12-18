@@ -47,6 +47,7 @@ export const ui: Messages["ui"] = {
     deniedMac: "Microphone access was denied. Allow BlackShard under System Settings › Privacy & Security › Microphone.",
     deniedWindows: "Microphone access was denied. Under Settings › Privacy & security › Microphone, let desktop apps access your microphone.",
     deniedOther: "Microphone access was denied. In your system settings, make sure the microphone is on and BlackShard is allowed to use it.",
+    deniedPhone: "Microphone access was denied. Allow the browser and BlackShard to use the microphone in your phone's settings.",
   },
   install: {
     pause: "Pause",

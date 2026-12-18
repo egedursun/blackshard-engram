@@ -20,6 +20,7 @@ import { Text } from "@/components/ui/typography";
 import { Page } from "@/components/layout/page";
 import { locale, t, type Language } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { isRemote } from "@/lib/preview-flag";
 import { LanguageSelect } from "@/i18n/language-select";
 import { Segmented } from "@/components/ui/segmented";
 import { GENDERS, type Gender } from "@/lib/api/profiles";
@@ -349,24 +350,28 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
 
         <Section title={t.account.session.title} description={t.account.session.description}>
           <div className="divide-y divide-border/50">
-            <div className="flex items-center justify-between gap-6 pb-3">
-              <Text variant="small">{t.account.session.switchNote}</Text>
-              <Button variant="outline" onClick={() => void leave(false)} disabled={busy} className="shrink-0">
-                {busy ? <Loader2 className="animate-spin" /> : <ArrowLeftRight />} {t.account.session.switchProfile}
-              </Button>
-            </div>
-            <div className="flex items-center justify-between gap-6 py-3">
+            {!isRemote && (
+              <div className="flex items-center justify-between gap-6 pb-3">
+                <Text variant="small">{t.account.session.switchNote}</Text>
+                <Button variant="outline" onClick={() => void leave(false)} disabled={busy} className="shrink-0">
+                  {busy ? <Loader2 className="animate-spin" /> : <ArrowLeftRight />} {t.account.session.switchProfile}
+                </Button>
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-6 py-3 first:pt-0 last:pb-0">
               <Text variant="small">{t.account.session.lockNote}</Text>
               <Button variant="outline" onClick={() => setConfirmLock(true)} disabled={busy} className="shrink-0">
                 <Lock /> {t.account.session.lock}
               </Button>
             </div>
-            <div className="flex items-center justify-between gap-6 pt-3">
-              <Text variant="small">{t.account.session.quitNote}</Text>
-              <Button variant="outline" onClick={() => void api.quitApp().catch((err) => setError(toBackendError(err).message))} disabled={busy} className="shrink-0">
-                <Power /> {t.account.session.quit}
-              </Button>
-            </div>
+            {!isRemote && (
+              <div className="flex items-center justify-between gap-6 pt-3">
+                <Text variant="small">{t.account.session.quitNote}</Text>
+                <Button variant="outline" onClick={() => void api.quitApp().catch((err) => setError(toBackendError(err).message))} disabled={busy} className="shrink-0">
+                  <Power /> {t.account.session.quit}
+                </Button>
+              </div>
+            )}
           </div>
         </Section>
 

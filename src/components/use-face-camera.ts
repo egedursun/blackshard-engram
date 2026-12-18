@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { t } from "@/i18n";
+import { isRemote } from "@/lib/preview-flag";
 
 type CameraState = "off" | "starting" | "live" | "error";
 
@@ -8,7 +9,7 @@ function cameraErrorMessage(err: unknown): string {
   const name = err instanceof DOMException ? err.name : "";
   if (name === "NotFoundError" || name === "OverconstrainedError") return t.face.capture.cameraNotFound;
   if (name === "NotReadableError" || name === "AbortError") return t.face.capture.cameraBusy;
-  return t.face.capture.cameraError;
+  return isRemote ? t.face.capture.cameraErrorPhone : t.face.capture.cameraError;
 }
 
 export function useFaceCamera(videoRef: RefObject<HTMLVideoElement | null>) {

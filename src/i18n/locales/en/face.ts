@@ -99,6 +99,7 @@ export const face: Messages["face"] = {
       flat: "Your face looks washed out; add more light",
     },
     cameraError: "Couldn't access the camera. Allow BlackShard to use the camera in your system settings, or upload a photo.",
+    cameraErrorPhone: "Couldn't access the camera. Allow the browser and BlackShard to use the camera in your phone's settings, or upload a photo.",
     cameraNotFound: "No camera found. Connect a camera, or upload a photo instead.",
     cameraBusy: "Another app is using the camera. Close it and try again, or upload a photo.",
     cameraLost: "The camera disconnected. Turn it back on, or choose another camera.",
