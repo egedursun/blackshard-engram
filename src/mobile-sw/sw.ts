@@ -46,7 +46,8 @@ async function kept(request: Request): Promise<Response> {
 
 async function file(event: FetchEvent): Promise<Response> {
   const url = new URL(event.request.url);
-  const path = url.searchParams.get("p") ?? "";
+  const marker = url.pathname.indexOf("/__file/");
+  const path = decodeURIComponent(url.pathname.slice(marker + "/__file/".length));
   const range = /bytes=(\d*)-(\d*)/.exec(event.request.headers.get("range") ?? "");
   const start = range?.[1] ? Number(range[1]) : 0;
   const end = range?.[2] ? Number(range[2]) : null;
@@ -89,7 +90,7 @@ async function file(event: FetchEvent): Promise<Response> {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.endsWith("/__file")) {
+  if (url.pathname.includes("/__file/")) {
     event.respondWith(file(event));
     return;
   }

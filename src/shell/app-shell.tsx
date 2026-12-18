@@ -584,33 +584,35 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         />
       )}
 
+      {!phone && (
       <nav
-        aria-label={t.shell.navLabel}
-        className="relative z-20 hidden w-[94px] shrink-0 md:flex flex-col items-center border-r border-border/60 bg-card/50 pt-[var(--titlebar-inset)] pb-4 backdrop-blur-xl"
-      >
-        <div className="mb-6 shrink-0 [@media(max-height:820px)]:mb-3">
-          <Beacon
-            strength={aboutSeen ? "soft" : "strong"}
-            label={t.shell.whatIs}
-            onClick={() => go("about")}
-            disabled={busy && page !== "about"}
-            className={cn("size-11 rounded-2xl bg-background/60 ring-1 ring-inset", page === "about" ? "ring-brand-violet/50" : "ring-white/10")}
-          >
-            <ShardMark className="h-8 w-auto" />
-          </Beacon>
-        </div>
-
-        <ul className="flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden px-2">
-          {AGENT_NAV.map((item) => renderNav(item))}
-          <EngramGroup onOpen={() => go("overview")} disabled={busy && page !== "overview"} activeKey={page}>
-            {(progress) => ENGRAM_NAV.map((item) => renderNav(item, item.key === "dna" ? (dna.best ? 1 : 0) : progress[item.key as EngramPage]))}
-          </EngramGroup>
-        </ul>
-
-        {!phone && <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />}
-
-        {!phone && <AccountMenu profile={profile} current={page === "account"} disabled={busy} onOpenAccount={() => go("account")} onLeave={onSignedOut} onError={setMenuError} />}
-      </nav>
+          aria-label={t.shell.navLabel}
+          className="relative z-20 hidden w-[94px] shrink-0 md:flex flex-col items-center border-r border-border/60 bg-card/50 pt-[var(--titlebar-inset)] pb-4 backdrop-blur-xl"
+        >
+          <div className="mb-6 shrink-0 [@media(max-height:820px)]:mb-3">
+            <Beacon
+              strength={aboutSeen ? "soft" : "strong"}
+              label={t.shell.whatIs}
+              onClick={() => go("about")}
+              disabled={busy && page !== "about"}
+              className={cn("size-11 rounded-2xl bg-background/60 ring-1 ring-inset", page === "about" ? "ring-brand-violet/50" : "ring-white/10")}
+            >
+              <ShardMark className="h-8 w-auto" />
+            </Beacon>
+          </div>
+  
+          <ul className="flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden px-2">
+            {AGENT_NAV.map((item) => renderNav(item))}
+            <EngramGroup onOpen={() => go("overview")} disabled={busy && page !== "overview"} activeKey={page}>
+              {(progress) => ENGRAM_NAV.map((item) => renderNav(item, item.key === "dna" ? (dna.best ? 1 : 0) : progress[item.key as EngramPage]))}
+            </EngramGroup>
+          </ul>
+  
+          <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />
+  
+          <AccountMenu profile={profile} current={page === "account"} disabled={busy} onOpenAccount={() => go("account")} onLeave={onSignedOut} onError={setMenuError} />
+        </nav>
+      )}
 
       <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
         {!phone && (

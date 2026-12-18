@@ -52,7 +52,7 @@ export function listenForPages(): () => void {
 }
 
 export function fileUrlFor(path: string): string {
-  return new URL(`./__file?p=${encodeURIComponent(path)}`, document.baseURI).toString();
+  return new URL(`./__file/${encodeURIComponent(path)}`, document.baseURI).toString();
 }
 
 export async function registerWorker(): Promise<ServiceWorkerRegistration | null> {
