@@ -1,4 +1,5 @@
 pub mod addrs;
+#[cfg(debug_assertions)]
 pub mod devtunnel;
 pub mod dispatch;
 pub mod firewall;
@@ -226,14 +227,18 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
         .map_err(|e| AppError::Internal(e.to_string()))?
         .with_other_transport(|k| -> Result<_, Box<dyn std::error::Error + Send + Sync>> {
             let webrtc = libp2p_webrtc::tokio::Transport::new(k.clone(), cert).map(|(p, c), _| (p, StreamMuxerBox::new(c)));
-            let websocket = libp2p::websocket::Config::new(tcp::tokio::Transport::new(tcp::Config::default()))
-                .upgrade(libp2p::core::upgrade::Version::V1)
-                .authenticate(noise::Config::new(k)?)
-                .multiplex(yamux::Config::default())
-                .map(|(p, c), _| (p, StreamMuxerBox::new(c)));
-            Ok(webrtc.or_transport(websocket).map(|either, _| match either {
-                futures_util::future::Either::Left(out) | futures_util::future::Either::Right(out) => out,
-            }))
+            #[cfg(debug_assertions)]
+            let webrtc = {
+                let websocket = libp2p::websocket::Config::new(tcp::tokio::Transport::new(tcp::Config::default()))
+                    .upgrade(libp2p::core::upgrade::Version::V1)
+                    .authenticate(noise::Config::new(k)?)
+                    .multiplex(yamux::Config::default())
+                    .map(|(p, c), _| (p, StreamMuxerBox::new(c)));
+                webrtc.or_transport(websocket).map(|either, _| match either {
+                    futures_util::future::Either::Left(out) | futures_util::future::Either::Right(out) => out,
+                })
+            };
+            Ok(webrtc)
         })
         .map_err(|e| AppError::Internal(e.to_string()))?
         .with_relay_client(noise::Config::new, yamux::Config::default)
@@ -247,12 +252,11 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
             let _ = swarm.listen_on(addr);
         }
     }
-    if cfg!(debug_assertions) {
-        if let Ok(addr) = format!("/ip4/127.0.0.1/tcp/{port}/ws").parse::<Multiaddr>() {
-            if swarm.listen_on(addr).is_ok() {
-                devtunnel::remember(profile, port);
-                devtunnel::ensure(port);
-            }
+    #[cfg(debug_assertions)]
+    if let Ok(addr) = format!("/ip4/127.0.0.1/tcp/{port}/ws").parse::<Multiaddr>() {
+        if swarm.listen_on(addr).is_ok() {
+            devtunnel::remember(profile, port);
+            devtunnel::ensure(port);
         }
     }
     let (orders, mut orders_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -413,12 +417,14 @@ pub fn notify(profile: &str, title: &str, body: &str, page: &str) {
     });
 }
 
+#[cfg(debug_assertions)]
 pub(crate) fn dev_tunnel(port: u16) -> Option<String> {
-    if cfg!(debug_assertions) {
-        devtunnel::host(port)
-    } else {
-        None
-    }
+    devtunnel::host(port)
+}
+
+#[cfg(not(debug_assertions))]
+pub(crate) fn dev_tunnel(_port: u16) -> Option<String> {
+    None
 }
 
 fn trusted_elsewhere<'a>(nodes: impl Iterator<Item = (&'a str, &'a Secrets)>, profile: &str, id: &str) -> Vec<String> {

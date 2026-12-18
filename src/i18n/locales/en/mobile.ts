@@ -70,6 +70,12 @@ export const mobile: typeof tr = {
         windows: "Windows Defender Firewall has no permission for BlackShard yet. Until it does, your phone can't reach this computer on the same network and says “Can't reach your computer”.",
         ufw: "It couldn't be read whether ufw on this computer opens BlackShard's UDP port. If your phone can't connect, allow it here.",
       } as Record<string, string>,
+      blockAllBody: {
+        macos: "The macOS firewall is set to block all incoming connections, so a permission for BlackShard alone has no effect. Turn off “Block all incoming connections” in the firewall options and your phone can connect over Wi-Fi.",
+        windows: "Windows Defender Firewall blocks every incoming connection on this network, allowed apps included, so a permission for BlackShard alone has no effect. Clear “Block all incoming connections, including those in the list of allowed apps” in the firewall settings and your phone can connect over Wi-Fi.",
+      } as Record<string, string>,
+      unverifiedTitle: "Your phone may still be stopped at this Mac's firewall",
+      unverifiedBody: "BlackShard is on the firewall's allowed list, but the organisation profile managing this Mac can still turn away connections to apps that aren't signed by an identified developer, and this copy isn't. Try connecting from your phone; if it says “Can't reach your computer”, Managed reaches this computer through Collective without the firewall.",
       managedTitle: "This Mac is managed by an organisation profile; you add the permission in Settings:",
       managedSteps: [
         "Click “Firewall settings” and open Options on that page.",
@@ -81,7 +87,7 @@ export const mobile: typeof tr = {
       pathCopied: "Path copied. Press ⌘⇧G in the Settings window and paste it.",
       lockedBody: {
         macos: "The organisation managing this Mac has closed all incoming connections. You can't open that from this computer, so your phone can't connect directly over Wi-Fi. With Managed, the phone reaches your computer through Collective and the firewall doesn't stand in the way.",
-        windows: "The firewall policy of the organisation managing this computer ignores permissions added on it. You can't open that from this computer, so your phone can't connect directly over Wi-Fi. With Managed, the phone reaches your computer through Collective and the firewall doesn't stand in the way.",
+        windows: "The firewall policy of the organisation managing this computer blocks incoming connections or ignores permissions added on it. You can't change that from this computer, so your phone can't connect directly over Wi-Fi. With Managed, the phone reaches your computer through Collective and the firewall doesn't stand in the way.",
       } as Record<string, string>,
       useManaged: "Switch to Managed",
       orManaged: "Or skip the permission:",
@@ -99,7 +105,7 @@ export const mobile: typeof tr = {
       stillClosed: "The permission was saved, but the firewall still looks closed. Check BlackShard's entry in the firewall settings.",
     },
     devTunnelTitle: "Development tunnel on",
-    devTunnelBody: "If the phone can't reach this computer over Wi-Fi, it connects through this address. It stays the same when the app restarts; if the Mac restarts it changes and you scan the code once more.",
+    devTunnelBody: "If the phone can't reach this computer over Wi-Fi, it connects through this address. It stays the same when the app restarts; if the computer restarts it changes and you scan the code once more.",
     noKeychain: "The keychain isn't available on this computer. After a restart the profile can't be unlocked from the phone; open it on the desktop.",
     awake: "While a phone is paired the computer doesn't sleep when idle; the screen still turns off and locks.",
   },

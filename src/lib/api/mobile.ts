@@ -30,6 +30,8 @@ export interface MobileFirewall {
   canOpenSettings: boolean;
   managed: boolean;
   locked: boolean;
+  blockAll: boolean;
+  unverified: boolean;
   appPath: string | null;
 }
 

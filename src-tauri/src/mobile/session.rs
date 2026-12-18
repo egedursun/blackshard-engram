@@ -24,6 +24,7 @@ const STAGED_PATHS: &[(&str, &str)] = &[
 
 const PHOTO_SIDE: u32 = 96;
 const JOIN_WAIT_STEPS: u32 = 50;
+#[cfg(debug_assertions)]
 const TUNNEL_WAIT_STEPS: u32 = 820;
 
 #[derive(Deserialize)]
@@ -293,9 +294,11 @@ async fn join(state: &AppState, current: &str, target: &str, remote: &PeerId, pa
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     let (peer, certhash) = ready.ok_or_else(|| error("internal", crate::t!("core.mobile.not_running")))?;
-    if cfg!(debug_assertions) {
+    #[cfg(debug_assertions)]
+    {
         for _ in 0..TUNNEL_WAIT_STEPS {
-            if super::port_of(target).and_then(super::dev_tunnel).is_some() {
+            let Some(port) = super::port_of(target) else { break };
+            if super::devtunnel::host(port).is_some() || !super::devtunnel::pending(port) {
                 break;
             }
             tokio::time::sleep(std::time::Duration::from_millis(500)).await;

@@ -6,12 +6,18 @@ const WAIT: Duration = Duration::from_secs(40);
 
 const PUBLISH_WAIT: Duration = Duration::from_secs(360);
 
+#[cfg(windows)]
+const BINARIES: [&str; 3] = ["cloudflared", "C:\\Program Files (x86)\\cloudflared\\cloudflared.exe", "C:\\Program Files\\cloudflared\\cloudflared.exe"];
+
+#[cfg(not(windows))]
 const BINARIES: [&str; 3] = ["cloudflared", "/opt/homebrew/bin/cloudflared", "/usr/local/bin/cloudflared"];
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Saved {
     pid: u32,
     host: String,
+    #[serde(default)]
+    ready: bool,
 }
 
 fn state_file(port: u16) -> PathBuf {
@@ -56,8 +62,19 @@ fn published(host: &str) -> bool {
         .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains("\"Answer\""))
 }
 
+fn is_cloudflared(listing: &str) -> bool {
+    listing.to_ascii_lowercase().contains("cloudflared")
+}
+
+#[cfg(unix)]
 fn alive(pid: u32) -> bool {
-    Command::new("kill").args(["-0", &pid.to_string()]).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+    Command::new("ps").args(["-p", &pid.to_string(), "-o", "comm="]).stderr(Stdio::null()).output().is_ok_and(|o| o.status.success() && is_cloudflared(&String::from_utf8_lossy(&o.stdout)))
+}
+
+#[cfg(windows)]
+fn alive(pid: u32) -> bool {
+    use std::os::windows::process::CommandExt;
+    Command::new("tasklist").args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"]).creation_flags(0x0800_0000).stderr(Stdio::null()).output().is_ok_and(|o| is_cloudflared(&String::from_utf8_lossy(&o.stdout)))
 }
 
 fn host_in(log: &str) -> Option<String> {
@@ -67,12 +84,26 @@ fn host_in(log: &str) -> Option<String> {
     })
 }
 
+fn saved(port: u16) -> Option<Saved> {
+    serde_json::from_slice(&std::fs::read(state_file(port)).ok()?).ok()
+}
+
+fn save(port: u16, saved: &Saved) {
+    if let Ok(bytes) = serde_json::to_vec(saved) {
+        let _ = std::fs::write(state_file(port), bytes);
+    }
+}
+
 pub fn host(port: u16) -> Option<String> {
-    let saved: Saved = serde_json::from_slice(&std::fs::read(state_file(port)).ok()?).ok()?;
-    alive(saved.pid).then_some(saved.host)
+    let saved = saved(port)?;
+    (saved.ready && alive(saved.pid)).then_some(saved.host)
 }
 
 static STARTING: std::sync::Mutex<std::collections::BTreeSet<u16>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+pub fn pending(port: u16) -> bool {
+    STARTING.lock().is_ok_and(|starting| starting.contains(&port))
+}
 
 pub fn ensure(port: u16) {
     if host(port).is_some() {
@@ -82,48 +113,64 @@ pub fn ensure(port: u16) {
         return;
     }
     std::thread::spawn(move || {
-        start(port);
+        if host(port).is_none() {
+            start(port);
+        }
         if let Ok(mut starting) = STARTING.lock() {
             starting.remove(&port);
         }
     });
 }
 
-fn start(port: u16) {
-    {
-        let log = log_file(port);
-        let Ok(out) = std::fs::File::create(&log) else { return };
-        let Ok(err) = out.try_clone() else { return };
-        let child = BINARIES.iter().find_map(|bin| {
-            let mut command = Command::new(bin);
-            command.args(["tunnel", "--no-autoupdate", "--url", &format!("http://127.0.0.1:{port}")]).stdin(Stdio::null()).stdout(Stdio::from(out.try_clone().ok()?)).stderr(Stdio::from(err.try_clone().ok()?));
-            #[cfg(unix)]
-            std::os::unix::process::CommandExt::process_group(&mut command, 0);
-            command.spawn().ok()
-        });
-        let Some(child) = child else {
-            eprintln!("dev tunnel: cloudflared is not installed");
-            return;
-        };
-        let started = Instant::now();
-        while started.elapsed() < WAIT {
-            std::thread::sleep(Duration::from_millis(500));
-            if let Some(found) = std::fs::read_to_string(&log).ok().as_deref().and_then(host_in) {
-                let waiting = Instant::now();
-                while !published(&found) && waiting.elapsed() < PUBLISH_WAIT {
-                    std::thread::sleep(Duration::from_secs(3));
-                }
-                let saved = Saved { pid: child.id(), host: found.clone() };
-                if let Ok(bytes) = serde_json::to_vec(&saved) {
-                    let _ = std::fs::write(state_file(port), bytes);
-                }
-                eprintln!("dev tunnel ready: {found}");
-                super::changed();
-                return;
-            }
-        }
-        eprintln!("dev tunnel: no address from cloudflared");
+fn announce(port: u16, pid: u32, host: String) {
+    let waiting = Instant::now();
+    while !published(&host) && waiting.elapsed() < PUBLISH_WAIT {
+        std::thread::sleep(Duration::from_secs(3));
     }
+    if !alive(pid) {
+        eprintln!("dev tunnel: cloudflared exited before {host} resolved");
+        return;
+    }
+    save(port, &Saved { pid, host: host.clone(), ready: true });
+    eprintln!("dev tunnel ready: {host}");
+    super::changed();
+}
+
+fn start(port: u16) {
+    if let Some(pending) = saved(port).filter(|s| !s.ready && alive(s.pid)) {
+        announce(port, pending.pid, pending.host);
+        return;
+    }
+    let log = log_file(port);
+    let Ok(out) = std::fs::File::create(&log) else { return };
+    let child = BINARIES.iter().find_map(|bin| {
+        let mut command = Command::new(bin);
+        command.args(["tunnel", "--no-autoupdate", "--url", &format!("http://127.0.0.1:{port}")]).stdin(Stdio::null()).stdout(Stdio::from(out.try_clone().ok()?)).stderr(Stdio::from(out.try_clone().ok()?));
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000 | 0x0000_0200);
+        command.spawn().ok()
+    });
+    let Some(mut child) = child else {
+        eprintln!("dev tunnel: cloudflared is not installed");
+        return;
+    };
+    let started = Instant::now();
+    while started.elapsed() < WAIT {
+        std::thread::sleep(Duration::from_millis(500));
+        if let Some(found) = std::fs::read_to_string(&log).ok().as_deref().and_then(host_in) {
+            save(port, &Saved { pid: child.id(), host: found.clone(), ready: false });
+            announce(port, child.id(), found);
+            return;
+        }
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            break;
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    eprintln!("dev tunnel: no address from cloudflared");
 }
 
 #[cfg(test)]
@@ -135,5 +182,6 @@ mod tests {
         let log = "INF see https://developers.cloudflare.com/x\nINF |  https://item-toolbar-wilderness-rolling.trycloudflare.com                    |\n";
         assert_eq!(host_in(log).as_deref(), Some("item-toolbar-wilderness-rolling.trycloudflare.com"));
         assert_eq!(host_in("INF see https://developers.cloudflare.com/x"), None);
+        assert!(is_cloudflared("\"cloudflared.exe\",\"4242\",\"Console\",\"1\",\"30,112 K\"") && !is_cloudflared("INFO: No tasks are running which match the specified criteria."));
     }
 }
