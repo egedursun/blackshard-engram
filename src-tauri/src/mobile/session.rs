@@ -268,6 +268,7 @@ async fn join(state: &AppState, current: &str, target: &str, remote: &PeerId, pa
         return Err(error("not_found", crate::t!("core.profile.not_found")));
     }
     unlock(state, target, password).await.map_err(|e| error("validation", e.to_string()))?;
+    super::ensure(state, target).map_err(|e| error("internal", e.to_string()))?;
     let mut ready = None;
     for _ in 0..JOIN_WAIT_STEPS {
         if let Some(found) = super::identity_of(target) {
