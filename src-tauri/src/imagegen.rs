@@ -431,6 +431,7 @@ pub fn draw<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Path, 
         "seed": request.seed,
         "output": request.output.to_string_lossy(),
     });
+    engine.arm();
     let reply = engine.run(&l, &engine_root, &log, body, |stage, value| {
         crate::alerts::emit_all(app, PROGRESS_EVENT, DrawProgress { job: job.to_string(), stage: stage.to_string(), progress: value });
     })?;
