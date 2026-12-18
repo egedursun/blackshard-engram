@@ -239,10 +239,10 @@ Errors use the OpenAI format:
 
 | Status | `code` | Meaning |
 |---|---|---|
-| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `too_many_images`, `invalid_message`, `invalid_role` | The request body is malformed. |
+| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `too_many_images`, `invalid_message`, `invalid_role`, `invalid_model` | The request body is malformed. |
 | 400 | `invalid_parameter` | A parameter has an invalid value. |
 | 400 | `unsupported_parameter` | The parameter is not supported (see above). |
-| 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_too_large` | An image could not be used. |
+| 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_url_unreachable` | An image could not be used. |
 | 400 | `unsupported_audio_format`, `invalid_input_audio` | An audio part could not be used. A recording that can't be listened to is not an error: the clone is told so and answers. |
 | 400 | `unsupported_file_id`, `invalid_file`, `too_many_files` | A file part could not be used or kept. An image that can't be decoded is kept as a plain file rather than refused. |
 | 401 | `invalid_api_key` | The key is missing, wrong or revoked. |
@@ -261,7 +261,6 @@ Messages are written in the app's current language.
 
 - Up to 4 requests run at the same time; others wait their turn.
 - Request bodies can be up to 64 MB.
-- Messages can be up to 100,000 characters.
 
 ## Security
 

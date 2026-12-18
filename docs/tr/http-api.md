@@ -239,10 +239,10 @@ Hatalar OpenAI biçimindedir:
 
 | Durum | `code` | Anlamı |
 |---|---|---|
-| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `too_many_images`, `invalid_message`, `invalid_role` | İstek gövdesi hatalı. |
+| 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `too_many_images`, `invalid_message`, `invalid_role`, `invalid_model` | İstek gövdesi hatalı. |
 | 400 | `invalid_parameter` | Bir parametrenin değeri geçersiz. |
 | 400 | `unsupported_parameter` | Parametre desteklenmiyor (yukarıya bak). |
-| 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_too_large` | Bir görsel kullanılamadı. |
+| 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_url_unreachable` | Bir görsel kullanılamadı. |
 | 400 | `unsupported_audio_format`, `invalid_input_audio` | Bir ses parçası kullanılamadı. Dinlenemeyen bir kayıt hata sayılmaz: ikize bu söylenir ve o cevap verir. |
 | 400 | `unsupported_file_id`, `invalid_file`, `too_many_files` | Bir dosya parçası kullanılamadı ya da saklanamadı. Çözülemeyen bir görsel reddedilmez, düz bir dosya olarak saklanır. |
 | 401 | `invalid_api_key` | Anahtar eksik, yanlış ya da iptal edilmiş. |
@@ -261,7 +261,6 @@ Mesajlar uygulamanın o anki dilinde yazılır.
 
 - Aynı anda en fazla 4 istek çalışır; diğerleri sırasını bekler.
 - İstek gövdesi en fazla 64 MB olabilir.
-- Mesajlar en fazla 100.000 karakter olabilir.
 
 ## Güvenlik
 
