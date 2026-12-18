@@ -14,6 +14,7 @@ import { Reader, sendBlob, sendBody, sendJson } from "./wire";
 const PROTOCOL = "/blackshard/mobile/1";
 const KEY_STORE = "blackshard.mobile.key";
 const PAIRING_STORE = "blackshard.mobile.pairing";
+const PAIRINGS_STORE = "blackshard.mobile.pairings";
 const DIAL_TIMEOUT_MS = 12_000;
 const MAX_STREAMS = 1024;
 
@@ -127,8 +128,44 @@ export function storedPairing(): Pairing | null {
   }
 }
 
+export function storedPairings(): Pairing[] {
+  const raw = readStore(PAIRINGS_STORE);
+  let list: Pairing[] = [];
+  try {
+    list = raw ? (JSON.parse(raw) as Pairing[]) : [];
+  } catch {
+    list = [];
+  }
+  const active = storedPairing();
+  if (active && !list.some((p) => p.profile === active.profile)) list = [active, ...list];
+  return list;
+}
+
 export function savePairing(pairing: Pairing | null): void {
   writeStore(PAIRING_STORE, pairing ? JSON.stringify(pairing) : null);
+  if (!pairing) return;
+  const others = storedPairings().filter((p) => p.profile !== pairing.profile);
+  writeStore(PAIRINGS_STORE, JSON.stringify([pairing, ...others]));
+}
+
+export function forgetPairing(profile: string): void {
+  writeStore(PAIRINGS_STORE, JSON.stringify(storedPairings().filter((p) => p.profile !== profile)));
+  if (storedPairing()?.profile === profile) writeStore(PAIRING_STORE, null);
+}
+
+export interface Account {
+  profile: string;
+  name: string;
+  photo: string | null;
+  paired: boolean;
+  locked: boolean;
+  current: boolean;
+}
+
+export interface Joined {
+  peer: string;
+  certhash: string;
+  hello: Hello;
 }
 
 async function deviceKey(): Promise<PrivateKey> {
@@ -296,6 +333,14 @@ export class Link {
 
   unlock(password: string): Promise<Hello> {
     return this.exchange<Hello>({ t: "unlock", password }) as Promise<Hello>;
+  }
+
+  accounts(): Promise<Account[]> {
+    return this.exchange<Account[]>({ t: "accounts" }) as Promise<Account[]>;
+  }
+
+  join(profile: string, password: string): Promise<Joined> {
+    return this.exchange<Joined>({ t: "join", profile, password }) as Promise<Joined>;
   }
 
   push(subscription: { endpoint: string; p256dh: string; auth: string }): Promise<unknown> {

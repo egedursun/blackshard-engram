@@ -11,6 +11,7 @@ import { ProfileAvatar, ProfileCardAvatar } from "@/components/profile-avatar";
 import { LockProfileDialog } from "@/components/profile/lock-profile-dialog";
 import { MobileDialog } from "@/components/profile/mobile-dialog";
 import { isRemote } from "@/lib/preview-flag";
+import { PHONE_SWITCH_EVENT } from "@/lib/open-page";
 import { useIsPhone } from "@/lib/use-phone";
 import { OPEN_MOBILE_EVENT } from "@/lib/open-page";
 
@@ -158,7 +159,7 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
               </>
             )}
             <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
-            {!isRemote && <Item icon={ArrowLeftRight} label={M.switchProfile} onSelect={() => void leave(false)} />}
+            <Item icon={ArrowLeftRight} label={M.switchProfile} onSelect={() => (isRemote ? window.dispatchEvent(new Event(PHONE_SWITCH_EVENT)) : void leave(false))} />
             <Item icon={Lock} label={M.lock} onSelect={() => setConfirmLock(true)} />
             {!isRemote && (
               <>

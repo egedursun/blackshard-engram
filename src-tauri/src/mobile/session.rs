@@ -22,6 +22,9 @@ const STAGED_PATHS: &[(&str, &str)] = &[
     ("engram_export", "path"),
 ];
 
+const PHOTO_SIDE: u32 = 96;
+const JOIN_WAIT_STEPS: u32 = 50;
+
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 enum Request {
@@ -31,6 +34,11 @@ enum Request {
         name: String,
     },
     Unlock {
+        password: String,
+    },
+    Accounts,
+    Join {
+        profile: String,
         password: String,
     },
     Call {
@@ -158,6 +166,14 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pi
                 Err(e) => reply::<()>(stream, Reply::Err(error("validation", e.to_string()))).await,
             }
         }
+        Request::Accounts => reply(stream, Reply::Ok(accounts(state, profile, &remote))).await,
+        Request::Join { profile: target, password } => {
+            let password = zeroize::Zeroizing::new(password);
+            match join(state, profile, &target, &remote, &password).await {
+                Ok(joined) => reply(stream, Reply::Ok(joined)).await,
+                Err(e) => reply::<()>(stream, Reply::Err(e)).await,
+            }
+        }
         Request::Push { endpoint, p256dh, auth } => {
             let id = remote.to_string();
             let saved = super::update_device(state, profile, &id, |device| device.push = Some(super::secrets::Push { endpoint, p256dh, auth }));
@@ -198,6 +214,74 @@ fn clean_name(raw: &str) -> String {
     } else {
         name.to_string()
     }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Account {
+    profile: String,
+    name: String,
+    photo: Option<String>,
+    paired: bool,
+    locked: bool,
+    current: bool,
+}
+
+fn photo_of(state: &AppState, profile: &str) -> Option<String> {
+    let (path, card) = crate::profile_photo::card(&state.users_root.join(profile))?;
+    let image = image::open(path).ok()?;
+    let (w, h) = (f64::from(image.width()), f64::from(image.height()));
+    let crop = card.crop;
+    let (x, y) = ((crop.x * w).max(0.0) as u32, (crop.y * h).max(0.0) as u32);
+    let (cw, ch) = ((crop.width * w).max(1.0) as u32, (crop.height * h).max(1.0) as u32);
+    let side = cw.min(ch).min(image.width().saturating_sub(x)).min(image.height().saturating_sub(y)).max(1);
+    let thumb = image.crop_imm(x, y, side, side).thumbnail(PHOTO_SIDE, PHOTO_SIDE).to_rgb8();
+    let mut bytes = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, 82).encode_image(&thumb).ok()?;
+    Some(format!("data:image/jpeg;base64,{}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes)))
+}
+
+fn accounts(state: &AppState, current: &str, remote: &PeerId) -> Vec<Account> {
+    let Ok(list) = state.list_profiles() else { return Vec::new() };
+    list.into_iter()
+        .map(|p| Account {
+            paired: super::device_of(&p.id, remote).is_some(),
+            locked: state.runtime(&p.id).is_none(),
+            current: p.id == current,
+            photo: photo_of(state, &p.id),
+            name: p.display_name,
+            profile: p.id,
+        })
+        .collect()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Joined {
+    peer: String,
+    certhash: String,
+    hello: Hello,
+}
+
+async fn join(state: &AppState, current: &str, target: &str, remote: &PeerId, password: &str) -> Result<Joined, serde_json::Value> {
+    if !state.list_profiles().map_err(|e| error("internal", e.to_string()))?.iter().any(|p| p.id == target) {
+        return Err(error("not_found", crate::t!("core.profile.not_found")));
+    }
+    unlock(state, target, password).await.map_err(|e| error("validation", e.to_string()))?;
+    let mut ready = None;
+    for _ in 0..JOIN_WAIT_STEPS {
+        if let Some(found) = super::identity_of(target) {
+            ready = Some(found);
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    let (peer, certhash) = ready.ok_or_else(|| error("internal", crate::t!("core.mobile.not_running")))?;
+    let now = crate::commands::now_ms();
+    let name = super::device_of(current, remote).map(|d| d.name).unwrap_or_default();
+    let device = super::Device { id: remote.to_string(), name, paired_at: now, last_seen: Some(now), push: None };
+    super::add_device(state, target, device).map_err(|e| error("internal", e.to_string()))?;
+    Ok(Joined { peer, certhash, hello: hello(state, target)? })
 }
 
 async fn unlock(state: &AppState, profile: &str, password: &str) -> crate::error::AppResult<()> {

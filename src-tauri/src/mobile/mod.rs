@@ -411,6 +411,13 @@ pub(crate) fn dev_tunnel(port: u16) -> Option<String> {
     }
 }
 
+pub(crate) fn identity_of(profile: &str) -> Option<(String, String)> {
+    let guard = inner().lock();
+    let node = guard.nodes.get(profile)?;
+    let certhash = node.certhash.lock().clone()?;
+    Some((node.peer.to_string(), certhash))
+}
+
 pub(crate) fn port_of(profile: &str) -> Option<u16> {
     inner().lock().nodes.get(profile).map(|node| node.port)
 }

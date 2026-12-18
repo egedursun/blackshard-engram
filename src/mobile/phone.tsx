@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { BellRing, Loader2, LockKeyhole, Monitor, RefreshCw, ScanLine, Share, Smartphone, SmartphoneNfc, WifiOff } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, BellRing, ChevronRight, KeyRound, Loader2, LockKeyhole, Monitor, RefreshCw, ScanLine, Share, Smartphone, SmartphoneNfc, Users, WifiOff } from "lucide-react";
 
 import { setLanguage, t, useLanguage } from "@/i18n";
 import { connectRemote, type UnlistenFn } from "@/lib/api/core";
@@ -11,8 +11,8 @@ import { PasswordInput } from "@/components/ui/password-input";
 import App from "@/App";
 
 import { fileUrlFor, listenForPages, registerWorker, serveFiles } from "./bridge";
-import { PHONE_SIGNED_OUT_EVENT } from "@/lib/open-page";
-import { Link, RemoteError, savePairing, storedPairing, ticketFrom, type Hello, type Pairing, type Ticket } from "./link";
+import { PHONE_SIGNED_OUT_EVENT, PHONE_SWITCH_EVENT } from "@/lib/open-page";
+import { Link, RemoteError, savePairing, storedPairing, storedPairings, ticketFrom, type Account, type Hello, type Joined, type Pairing, type Ticket } from "./link";
 import { Scanner } from "./scanner";
 import { allow, markAsked, register, shouldAsk } from "./push";
 
@@ -31,6 +31,8 @@ type Screen =
   | { kind: "updating" }
   | { kind: "unpaired" }
   | { kind: "notify"; vapid: string | null }
+  | { kind: "accounts"; list: Account[] | null; error: string | null }
+  | { kind: "join"; account: Account; error: string | null; busy: boolean }
   | { kind: "ready" };
 
 function standalone(): boolean {
@@ -110,6 +112,22 @@ function Link2Devices() {
       </span>
       {node(Monitor, P.desktopLabel)}
     </div>
+  );
+}
+
+function pairingOf(joined: Joined): Pairing {
+  const h = joined.hello;
+  return { profile: h.profile, name: h.name, peer: joined.peer, certhash: joined.certhash, port: h.port, ips: h.ips, mode: h.mode, keychain: h.keychain, relay: h.relay ?? [], stun: h.stun ?? [], collective: h.collective ?? null, tunnel: h.tunnel ?? null };
+}
+
+function AccountAvatar({ account }: { account: Pick<Account, "name" | "photo" | "profile"> }) {
+  let hue = 0;
+  for (const c of account.profile) hue = (hue * 31 + c.charCodeAt(0)) % 360;
+  if (account.photo) return <img src={account.photo} alt="" className="size-12 shrink-0 rounded-2xl object-cover ring-1 ring-white/15" />;
+  return (
+    <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-[18px] font-semibold text-white ring-1 ring-white/15" style={{ background: `linear-gradient(140deg, oklch(0.6 0.15 ${hue}), oklch(0.4 0.12 ${(hue + 50) % 360}))` }}>
+      {account.name.trim()[0]?.toUpperCase() ?? "?"}
+    </span>
   );
 }
 
@@ -329,6 +347,50 @@ export function Phone() {
     }
   };
 
+  const showAccounts = useCallback(async () => {
+    setScreen({ kind: "accounts", list: null, error: null });
+    try {
+      const list = (await link.current?.accounts()) ?? [];
+      setScreen({ kind: "accounts", list, error: null });
+    } catch (err) {
+      const known: Account[] = storedPairings().map((p) => ({ profile: p.profile, name: p.name, photo: null, paired: true, locked: true, current: p.profile === pairing?.profile }));
+      setScreen({ kind: "accounts", list: known, error: err instanceof RemoteError && err.message ? err.message : P.accountsOffline });
+    }
+  }, [P.accountsOffline, pairing?.profile]);
+
+  useEffect(() => {
+    const onSwitch = () => void showAccounts();
+    window.addEventListener(PHONE_SWITCH_EVENT, onSwitch);
+    return () => window.removeEventListener(PHONE_SWITCH_EVENT, onSwitch);
+  }, [showAccounts]);
+
+  const chooseAccount = (account: Account) => {
+    const saved = storedPairings().find((p) => p.profile === account.profile);
+    if (saved && account.paired) {
+      setPassword("");
+      void open(saved);
+      return;
+    }
+    setPassword("");
+    setScreen({ kind: "join", account, error: null, busy: false });
+  };
+
+  const joinAccount = async (event: FormEvent) => {
+    event.preventDefault();
+    if (screen.kind !== "join" || !link.current || !password) return;
+    setScreen({ ...screen, busy: true, error: null });
+    try {
+      const joined = await link.current.join(screen.account.profile, password);
+      setPassword("");
+      const next = pairingOf(joined);
+      savePairing(next);
+      setPairing(next);
+      void open(next);
+    } catch (err) {
+      setScreen({ ...screen, busy: false, error: err instanceof RemoteError && err.message ? err.message : P.joinFailed });
+    }
+  };
+
   const route = pairing ? { mode: pairing.mode, collective: pairing.collective ?? null, peer: pairing.peer } : pending ? { mode: pending.m, collective: pending.x ?? null, peer: pending.k } : null;
   const managed = route?.mode === "managed";
   const statusUrl = managed && route.collective ? `${route.collective}/v1/mobile/${encodeURIComponent(route.peer)}` : null;
@@ -434,6 +496,9 @@ export function Phone() {
             <Button type="submit" size="lg" className="h-12 rounded-xl text-[15px]" disabled={screen.busy || password.length === 0}>
               {screen.busy ? <Loader2 className="animate-spin" /> : <LockKeyhole />} {P.unlock}
             </Button>
+            <Button type="button" size="lg" variant="outline" className="h-12 rounded-xl text-[15px]" disabled={screen.busy} onClick={() => void showAccounts()}>
+              <ArrowLeftRight /> {P.switchAccount}
+            </Button>
           </form>
         </Stage>
       );
@@ -463,6 +528,59 @@ export function Phone() {
           >
             {P.notifyLater}
           </Button>
+        </Stage>
+      );
+    case "accounts":
+      return (
+        <Stage icon={<Users className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.accountsTitle} body={<p>{P.accountsBody}</p>}>
+          {screen.error && <p role="alert" className="rounded-xl bg-warning/10 px-4 py-3 text-left text-[13px] leading-5 text-warning ring-1 ring-inset ring-warning/30">{screen.error}</p>}
+          {screen.list === null ? (
+            <div role="status" className="flex items-center justify-center gap-2 py-6 text-[13.5px] text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" /> {P.accountsLoading}
+            </div>
+          ) : (
+            <ul className="max-h-[46vh] space-y-2 overflow-y-auto rounded-2xl bg-card/60 p-2 text-left ring-1 ring-inset ring-border/70 backdrop-blur-xl">
+              {screen.list.map((account) => (
+                <li key={account.profile}>
+                  <button type="button" onClick={() => chooseAccount(account)} className="flex w-full cursor-pointer items-center gap-3.5 rounded-xl px-3 py-3 text-left outline-none transition-colors active:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-ring">
+                    <AccountAvatar account={account} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15.5px] font-medium text-foreground">{account.name}</span>
+                      <span className={cn("block text-[12.5px]", !account.paired ? "text-brand-cyan" : account.locked ? "text-muted-foreground" : "text-success")}>
+                        {account.current && !account.locked ? P.accountHere : !account.paired ? P.accountAdd : account.locked ? P.accountLocked : P.accountOpen}
+                      </span>
+                    </span>
+                    {!account.paired ? <KeyRound className="size-4 shrink-0 text-brand-cyan" /> : <ChevronRight className="size-4 shrink-0 text-muted-foreground" />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-[12.5px] leading-5 text-muted-foreground">{P.accountsDesktop}</p>
+          {pairing && (
+            <Button size="lg" variant="outline" className="h-12 rounded-xl text-[15px]" onClick={() => void open(pairing)}>
+              <ArrowLeft /> {P.accountsBack}
+            </Button>
+          )}
+        </Stage>
+      );
+    case "join":
+      return (
+        <Stage icon={<AccountAvatar account={screen.account} />} title={P.joinTitle(screen.account.name)} body={<p>{P.joinBody}</p>}>
+          <form onSubmit={(event) => void joinAccount(event)} className="flex flex-col gap-3">
+            <PasswordInput autoFocus autoComplete="current-password" aria-label={P.password} placeholder={P.joinPlaceholder(screen.account.name)} value={password} onChange={(event) => setPassword(event.target.value)} invalid={screen.error !== null} className="h-12 rounded-xl text-[15px]" />
+            {screen.error && (
+              <p role="alert" className="text-left text-[13px] leading-5 text-destructive">
+                {screen.error}
+              </p>
+            )}
+            <Button type="submit" size="lg" className="h-12 rounded-xl text-[15px]" disabled={screen.busy || password.length === 0}>
+              {screen.busy ? <Loader2 className="animate-spin" /> : <ArrowLeftRight />} {screen.busy ? P.joining : P.join}
+            </Button>
+            <Button type="button" size="lg" variant="outline" className="h-12 rounded-xl text-[15px]" disabled={screen.busy} onClick={() => void showAccounts()}>
+              <ArrowLeft /> {P.accountsBack}
+            </Button>
+          </form>
         </Stage>
       );
     case "ready":
