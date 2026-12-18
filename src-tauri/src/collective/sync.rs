@@ -379,7 +379,7 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
     }
     let after = manifest_size + unique.values().sum::<u64>();
     if let Some(balance) = remote.balance {
-        let prices: collective_protocol::api::Prices = client.json::<(), _>(Method::GET, paths::PRICES, &[], None).await?;
+        let prices: collective_protocol::api::Prices = super::setup::prices_with(&client).await?;
         let needed = reservation_micro(after, prices.reservation_micro_per_gb) + reservation_micro(index_disk(index_bytes, prices.index_disk_ppm), prices.index_reservation_micro_per_gb);
         if !reservation_fits(needed, balance.available_micro, remote.reservation_micro) {
             local.note = Some(if balance.available_micro > 0 { Note::ReservationShort } else { Note::BalanceOut });

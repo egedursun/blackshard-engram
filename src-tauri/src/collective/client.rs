@@ -157,6 +157,11 @@ impl Client {
         Ok(Self { http, base: server_url()? })
     }
 
+    #[cfg(test)]
+    pub fn at(base: &str) -> Self {
+        Self { http: reqwest::Client::new(), base: base.trim_end_matches('/').to_string() }
+    }
+
     async fn read(response: reqwest::Response) -> Result<Vec<u8>> {
         let status = response.status();
         let bytes = response.bytes().await?.to_vec();
