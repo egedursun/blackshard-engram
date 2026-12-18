@@ -40,6 +40,7 @@ export const mobile: typeof tr = {
       sync: "Managed unavailable: Cloud Sync isn't started",
       rotated: "Managed unavailable: your credit key was renewed. Enter the new key in this profile and Managed works again.",
       offline: "Collective can't be reached. On the same network, your phone connects through local addresses.",
+      unreachable: "Collective is up, but its relay can't be reached from this computer, so your phone can't get through from outside. Retrying on its own; on the same network your phone connects through local addresses.",
     },
     managedNeeds: "Needs Cloud Sync started and a balance.",
     managedSetup: "Start setup",

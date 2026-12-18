@@ -10,7 +10,7 @@ export interface MobileDevice {
   connected: boolean;
 }
 
-export type ManagedState = "off" | "connecting" | "ready" | "balance" | "sync" | "rotated" | "offline";
+export type ManagedState = "off" | "connecting" | "ready" | "balance" | "sync" | "rotated" | "offline" | "unreachable";
 
 export interface MobileOverview {
   devices: MobileDevice[];

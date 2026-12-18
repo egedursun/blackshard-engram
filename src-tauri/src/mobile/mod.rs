@@ -1,4 +1,5 @@
 pub mod addrs;
+mod circuit;
 #[cfg(debug_assertions)]
 pub mod devtunnel;
 pub mod dispatch;
@@ -27,7 +28,6 @@ use crate::state::AppState;
 pub use secrets::{Device, Mode, Secrets, Store};
 
 pub const CHANGED_EVENT: &str = "mobile://changed";
-const RELAY_RETRY_SECS: u64 = 30;
 const FAREWELL_SECS: u64 = 3;
 
 pub trait Duplex: futures_util::AsyncRead + futures_util::AsyncWrite + Unpin + Send {}
@@ -208,21 +208,8 @@ pub(crate) fn ensure(state: &AppState, profile: &str) -> AppResult<()> {
     launch(state, profile, secrets, store)
 }
 
-fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -> AppResult<()> {
-    secrets::untrust_revoked(&*state.registry_conn()?, profile, &mut secrets)?;
-    let key = identity::Keypair::from_protobuf_encoding(&secrets.key).map_err(|e| AppError::Internal(e.to_string()))?;
-    let cert = libp2p_webrtc::tokio::Certificate::from_pem(&secrets.cert).map_err(|e| AppError::Internal(e.to_string()))?;
-    let port = free_port(Some(secrets.port));
-    if port != secrets.port || secrets.vapid.is_empty() {
-        secrets.port = port;
-        if secrets.vapid.is_empty() {
-            secrets.vapid = push::new_key();
-        }
-        secrets::save(state, profile, &secrets)?;
-    }
-    let peer = key.public().to_peer_id();
-    let (arrivals, mut incoming) = tokio::sync::mpsc::unbounded_channel();
-    let mut swarm = libp2p::SwarmBuilder::with_existing_identity(key)
+pub(crate) fn build(key: identity::Keypair, cert: libp2p_webrtc::tokio::Certificate, arrivals: tokio::sync::mpsc::UnboundedSender<inbound::Arrival>) -> AppResult<libp2p::Swarm<Behaviour>> {
+    let swarm = libp2p::SwarmBuilder::with_existing_identity(key)
         .with_tokio()
         .with_tcp(tcp::Config::default(), noise::Config::new, yamux::Config::default)
         .map_err(|e| AppError::Internal(e.to_string()))?
@@ -248,6 +235,24 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
         .unwrap_or_else(|never| match never {})
         .with_swarm_config(|c| c.with_idle_connection_timeout(std::time::Duration::from_secs(120)).with_max_negotiating_inbound_streams(1024))
         .build();
+    Ok(swarm)
+}
+
+fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -> AppResult<()> {
+    secrets::untrust_revoked(&*state.registry_conn()?, profile, &mut secrets)?;
+    let key = identity::Keypair::from_protobuf_encoding(&secrets.key).map_err(|e| AppError::Internal(e.to_string()))?;
+    let cert = libp2p_webrtc::tokio::Certificate::from_pem(&secrets.cert).map_err(|e| AppError::Internal(e.to_string()))?;
+    let port = free_port(Some(secrets.port));
+    if port != secrets.port || secrets.vapid.is_empty() {
+        secrets.port = port;
+        if secrets.vapid.is_empty() {
+            secrets.vapid = push::new_key();
+        }
+        secrets::save(state, profile, &secrets)?;
+    }
+    let peer = key.public().to_peer_id();
+    let (arrivals, mut incoming) = tokio::sync::mpsc::unbounded_channel();
+    let mut swarm = build(key, cert, arrivals)?;
     for listen in [format!("/ip4/0.0.0.0/udp/{port}/webrtc-direct"), format!("/ip6/::/udp/{port}/webrtc-direct")] {
         if let Ok(addr) = listen.parse::<Multiaddr>() {
             let _ = swarm.listen_on(addr);
@@ -260,7 +265,7 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
             devtunnel::ensure(port);
         }
     }
-    let (orders, mut orders_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (orders, orders_rx) = tokio::sync::mpsc::unbounded_channel();
     let node = Node {
         peer,
         certhash: Arc::new(Mutex::new(None)),
@@ -272,7 +277,7 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
         managed: managed::Shared::default(),
     };
     let shared_managed = node.managed.clone();
-    let (relay_orders, mut relay_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (relay_orders, relay_rx) = tokio::sync::mpsc::unbounded_channel();
     let certhash = Arc::clone(&node.certhash);
     let connected = Arc::clone(&node.connected);
     let shared = Arc::clone(&node.secrets);
@@ -293,71 +298,55 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
             tauri::async_runtime::spawn(session::serve(state_for_streams.clone(), streams_owner.clone(), remote, Box::new(stream)));
         }
     });
+    let circuit = circuit::Circuit::new(Arc::clone(&shared_managed.link), Arc::clone(&shared_managed.lost));
     tauri::async_runtime::spawn(managed::run(state.clone(), owner.clone(), peer, shared_managed, relay_orders));
     let state = state.clone();
-    tauri::async_runtime::spawn(async move {
-        let mut relay_addrs: Vec<Multiaddr> = Vec::new();
-        let mut relay_next: usize = 0;
-        let mut relay_listener: Option<libp2p::core::transport::ListenerId> = None;
-        let mut relay_retry = tokio::time::interval(std::time::Duration::from_secs(RELAY_RETRY_SECS));
-        loop {
-            tokio::select! {
-                order = orders_rx.recv() => match order {
-                    Some(Order::Disconnect(remote)) => { let _ = swarm.disconnect_peer_id(remote); }
-                    Some(Order::Stop) | None => break,
-                },
-                order = relay_rx.recv() => match order {
-                    Some(managed::Relay::Listen(addrs)) => {
-                        if let Some(id) = relay_listener.take() {
-                            swarm.remove_listener(id);
-                        }
-                        relay_listener = addrs.first().and_then(|addr| swarm.listen_on(addr.clone().with(Protocol::P2pCircuit)).ok());
-                        relay_addrs = addrs;
-                        relay_next = 1;
-                    }
-                    Some(managed::Relay::Stop) => {
-                        if let Some(id) = relay_listener.take() {
-                            swarm.remove_listener(id);
-                        }
-                        relay_addrs.clear();
-                    }
-                    None => {}
-                },
-                _ = relay_retry.tick() => {
-                    if relay_listener.is_none() && !relay_addrs.is_empty() {
-                        let addr = relay_addrs[relay_next % relay_addrs.len()].clone();
-                        relay_next = relay_next.wrapping_add(1);
-                        relay_listener = swarm.listen_on(addr.with(Protocol::P2pCircuit)).ok();
-                    }
-                }
-                event = swarm.select_next_some() => match event {
-                    SwarmEvent::ListenerClosed { listener_id, .. } if relay_listener == Some(listener_id) => {
-                        relay_listener = None;
-                    }
-                    SwarmEvent::NewListenAddr { address, .. } => {
-                        if let Some(hash) = address.iter().find_map(|p| match p { Protocol::Certhash(h) => Some(h), _ => None }) {
-                            let text = Protocol::Certhash(hash).to_string();
-                            *certhash.lock() = text.strip_prefix("/certhash/").map(str::to_string);
-                        }
-                    }
-                    SwarmEvent::ConnectionEstablished { peer_id, .. } => {
-                        connected.lock().insert(peer_id);
-                        seen(&state, &owner, &shared, &peer_id);
-                        changed();
-                    }
-                    SwarmEvent::ConnectionClosed { peer_id, num_established: 0, .. } => {
-                        connected.lock().remove(&peer_id);
-                        seen(&state, &owner, &shared, &peer_id);
-                        let _ = std::fs::remove_dir_all(staging_dir(&state, &owner).join(peer_id.to_string()));
-                        changed();
-                    }
-                    _ => {}
-                },
+    tauri::async_runtime::spawn(drive(swarm, orders_rx, relay_rx, circuit, move |event| match event {
+        SwarmEvent::NewListenAddr { address, .. } => {
+            if let Some(hash) = address.iter().find_map(|p| match p { Protocol::Certhash(h) => Some(h), _ => None }) {
+                let text = Protocol::Certhash(hash).to_string();
+                *certhash.lock() = text.strip_prefix("/certhash/").map(str::to_string);
             }
         }
-    });
+        SwarmEvent::ConnectionEstablished { peer_id, .. } => {
+            connected.lock().insert(*peer_id);
+            seen(&state, &owner, &shared, peer_id);
+            changed();
+        }
+        SwarmEvent::ConnectionClosed { peer_id, num_established: 0, .. } => {
+            connected.lock().remove(peer_id);
+            seen(&state, &owner, &shared, peer_id);
+            let _ = std::fs::remove_dir_all(staging_dir(&state, &owner).join(peer_id.to_string()));
+            changed();
+        }
+        _ => {}
+    }));
     crate::desktop::awake::nudge();
     Ok(())
+}
+
+type Event = SwarmEvent<combined::BehaviourEvent>;
+
+async fn drive(mut swarm: libp2p::Swarm<Behaviour>, mut orders_rx: tokio::sync::mpsc::UnboundedReceiver<Order>, mut relay_rx: tokio::sync::mpsc::UnboundedReceiver<managed::Relay>, mut circuit: circuit::Circuit, mut observe: impl FnMut(&Event) + Send) {
+    loop {
+        let due = circuit.due();
+        tokio::select! {
+            order = orders_rx.recv() => match order {
+                Some(Order::Disconnect(remote)) => { let _ = swarm.disconnect_peer_id(remote); }
+                Some(Order::Stop) | None => break,
+            },
+            order = relay_rx.recv() => match order {
+                Some(managed::Relay::Listen(addrs)) => circuit.listen(&mut swarm, addrs),
+                Some(managed::Relay::Stop) => circuit.stop(&mut swarm),
+                None => {}
+            },
+            _ = async { match due { Some(at) => tokio::time::sleep_until(at).await, None => std::future::pending().await } } => circuit.attempt(&mut swarm),
+            event = swarm.select_next_some() => {
+                circuit.on_event(&mut swarm, &event);
+                observe(&event);
+            }
+        }
+    }
 }
 
 fn seen(state: &AppState, profile: &str, shared: &Arc<Mutex<Secrets>>, peer: &PeerId) {
@@ -557,7 +546,7 @@ pub fn overview(state: &AppState, profile: &str) -> AppResult<Overview> {
             .iter()
             .map(|d| DeviceView { id: d.id.clone(), name: d.name.clone(), paired_at: d.paired_at, last_seen: d.last_seen, connected: d.id.parse::<PeerId>().is_ok_and(|p| connected.contains(&p) || over_managed.contains_key(&p)) })
             .collect();
-        return Ok(Overview { devices, mode: secrets.mode, keychain: node.store == Store::Keychain, managed: *node.managed.status.lock(), tunnel: dev_tunnel(node.port) });
+        return Ok(Overview { devices, mode: secrets.mode, keychain: node.store == Store::Keychain, managed: node.managed.state(), tunnel: dev_tunnel(node.port) });
     }
     drop(guard);
     let stored = secrets::load(state, profile)?;

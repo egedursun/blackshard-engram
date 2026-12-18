@@ -39,6 +39,7 @@ export const mobile = {
       sync: "Managed kullanılamıyor: Cloud Sync başlatılmamış",
       rotated: "Managed kullanılamıyor: kredi anahtarın yenilendi. Yeni anahtarı bu profile girince Managed yeniden çalışır.",
       offline: "Collective'e ulaşılamıyor. Telefon aynı ağdaysa yerel adreslerden bağlanır.",
+      unreachable: "Collective açık ama aktarıcısına bu bilgisayardan ulaşılamıyor; telefon dışarıdan bağlanamaz. Kendiliğinden yeniden deneniyor; telefon aynı ağdaysa yerel adreslerden bağlanır.",
     },
     managedNeeds: "Cloud Sync'in başlatılmış ve bakiyenin olması gerekir.",
     managedSetup: "Kurulumu başlat",
