@@ -38,6 +38,7 @@ use crate::proto::data::*;
 use crate::proto::lifetime::*;
 use crate::proto::peeraddr::*;
 use crate::proto::relayaddr::*;
+use crate::proto::reqfamily::{RequestedAddressFamily, REQUESTED_FAMILY_IPV6};
 use crate::proto::reqtrans::*;
 use crate::proto::PROTO_UDP;
 
@@ -511,23 +512,42 @@ impl ClientInternal {
 
     /// Sends a TURN allocation request to the given transport address.
     async fn allocate(&mut self) -> Result<RelayConnConfig> {
+        let ipv6 = self.conn.local_addr().is_ok_and(|local| local.is_ipv6());
+        match self.allocate_family(None).await {
+            Err(Refused::Code(_, code)) if ipv6 && code.code == CODE_ADDR_FAMILY_NOT_SUPPORTED => {
+                self.allocate_family(Some(REQUESTED_FAMILY_IPV6)).await.map_err(Refused::into_error)
+            }
+            other => other.map_err(Refused::into_error),
+        }
+    }
+
+    async fn allocate_family(
+        &mut self,
+        family: Option<RequestedAddressFamily>,
+    ) -> std::result::Result<RelayConnConfig, Refused> {
         {
             let read_ch_tx = self.read_ch_tx.lock().await;
             log::debug!("allocate check: read_ch_tx_opt = {}", read_ch_tx.is_some());
             if read_ch_tx.is_some() {
-                return Err(Error::ErrOneAllocateOnly);
+                return Err(Error::ErrOneAllocateOnly.into());
             }
         }
 
         let mut msg = Message::new();
-        msg.build(&[
-            Box::new(TransactionId::new()),
-            Box::new(MessageType::new(METHOD_ALLOCATE, CLASS_REQUEST)),
-            Box::new(RequestedTransport {
-                protocol: PROTO_UDP,
-            }),
-            Box::new(FINGERPRINT),
-        ])?;
+        {
+            let mut first: Vec<Box<dyn Setter>> = vec![
+                Box::new(TransactionId::new()),
+                Box::new(MessageType::new(METHOD_ALLOCATE, CLASS_REQUEST)),
+                Box::new(RequestedTransport {
+                    protocol: PROTO_UDP,
+                }),
+            ];
+            if let Some(family) = &family {
+                first.push(Box::new(RequestedAddressFamily(family.0)));
+            }
+            first.push(Box::new(FINGERPRINT));
+            msg.build(&first)?;
+        }
 
         log::debug!("client.Allocate call PerformTransaction 1");
         let tr_res = self
@@ -546,18 +566,26 @@ impl ClientInternal {
         );
 
         // Trying to authorize.
-        msg.build(&[
-            Box::new(TransactionId::new()),
-            Box::new(MessageType::new(METHOD_ALLOCATE, CLASS_REQUEST)),
-            Box::new(RequestedTransport {
-                protocol: PROTO_UDP,
-            }),
-            Box::new(self.username.clone()),
-            Box::new(self.realm.clone()),
-            Box::new(nonce.clone()),
-            Box::new(self.integrity.clone()),
-            Box::new(FINGERPRINT),
-        ])?;
+        {
+            let mut second: Vec<Box<dyn Setter>> = vec![
+                Box::new(TransactionId::new()),
+                Box::new(MessageType::new(METHOD_ALLOCATE, CLASS_REQUEST)),
+                Box::new(RequestedTransport {
+                    protocol: PROTO_UDP,
+                }),
+            ];
+            if let Some(family) = family {
+                second.push(Box::new(family));
+            }
+            second.extend([
+                Box::new(self.username.clone()) as Box<dyn Setter>,
+                Box::new(self.realm.clone()),
+                Box::new(nonce.clone()),
+                Box::new(self.integrity.clone()),
+                Box::new(FINGERPRINT),
+            ]);
+            msg.build(&second)?;
+        }
 
         log::debug!("client.Allocate call PerformTransaction 2");
         let tr_res = self
@@ -569,9 +597,9 @@ impl ClientInternal {
             let mut code = ErrorCodeAttribute::default();
             let result = code.get_from(&res);
             if result.is_err() {
-                return Err(Error::Other(format!("{}", res.typ)));
+                return Err(Error::Other(format!("{}", res.typ)).into());
             } else {
-                return Err(Error::Other(format!("{} (error {})", res.typ, code)));
+                return Err(Refused::Code(format!("{}", res.typ), code));
             }
         }
 
@@ -646,5 +674,31 @@ impl Client {
     pub async fn send_binding_request(&self) -> Result<SocketAddr> {
         let mut ci = self.client_internal.lock().await;
         ci.send_binding_request().await
+    }
+}
+
+enum Refused {
+    Code(String, ErrorCodeAttribute),
+    Error(Error),
+}
+
+impl Refused {
+    fn into_error(self) -> Error {
+        match self {
+            Refused::Code(typ, code) => Error::Other(format!("{typ} (error {code})")),
+            Refused::Error(error) => error,
+        }
+    }
+}
+
+impl From<Error> for Refused {
+    fn from(error: Error) -> Self {
+        Refused::Error(error)
+    }
+}
+
+impl From<stun::Error> for Refused {
+    fn from(error: stun::Error) -> Self {
+        Refused::Error(error.into())
     }
 }

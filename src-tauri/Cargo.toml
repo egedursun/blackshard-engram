@@ -122,6 +122,7 @@ cuda = ["whisper-rs/cuda"]
 
 [patch.crates-io]
 webrtc = { path = "../crates/webrtc" }
+turn = { path = "../crates/turn" }
 
 [profile.release]
 codegen-units = 1

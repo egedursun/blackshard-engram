@@ -189,3 +189,54 @@ async fn test_client_nonce_expiration() -> Result<()> {
 
     Ok(())
 }
+
+async fn turn_server_on_ipv6(relay: &str) -> Result<(Server, u16)> {
+    let conn = Arc::new(UdpSocket::bind("[::1]:0").await?);
+    let port = conn.local_addr()?.port();
+    let server = Server::new(ServerConfig {
+        conn_configs: vec![ConnConfig {
+            conn,
+            relay_addr_generator: Box::new(RelayAddressGeneratorStatic {
+                relay_address: IpAddr::from_str(relay)?,
+                address: relay.to_owned(),
+                net: Arc::new(Net::new(None)),
+            }),
+        }],
+        realm: "webrtc.rs".to_owned(),
+        auth_handler: Arc::new(TestAuthHandler {}),
+        channel_bind_timeout: Duration::from_secs(0),
+        alloc_close_notify: None,
+    })
+    .await?;
+    Ok((server, port))
+}
+
+async fn relayed_from(port: u16, local: &str) -> Result<SocketAddr> {
+    let client = Client::new(ClientConfig {
+        stun_serv_addr: format!("[::1]:{port}"),
+        turn_serv_addr: format!("[::1]:{port}"),
+        username: "foo".to_owned(),
+        password: "pass".to_owned(),
+        realm: String::new(),
+        software: String::new(),
+        rto_in_ms: 0,
+        conn: Arc::new(UdpSocket::bind(local).await?),
+        vnet: None,
+    })
+    .await?;
+    client.listen().await?;
+    let relayed = client.allocate().await?.local_addr()?;
+    client.close().await?;
+    Ok(relayed)
+}
+
+#[tokio::test]
+async fn test_client_asks_for_ipv6_only_when_an_ipv6_server_has_no_ipv4_relay() -> Result<()> {
+    let (v6, v6_port) = turn_server_on_ipv6("::1").await?;
+    assert_eq!(relayed_from(v6_port, "[::1]:0").await?.ip(), IpAddr::from_str("::1")?);
+    v6.close().await?;
+    let (v4, v4_port) = turn_server_on_ipv6("127.0.0.1").await?;
+    assert_eq!(relayed_from(v4_port, "[::1]:0").await?.ip(), IpAddr::from_str("127.0.0.1")?);
+    v4.close().await?;
+    Ok(())
+}
