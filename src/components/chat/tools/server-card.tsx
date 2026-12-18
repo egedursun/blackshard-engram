@@ -164,8 +164,8 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
   const canExpand = server.tools.length > 0;
 
   return (
-    <div className={cn("min-w-0 rounded-xl bg-background/40 ring-1 ring-inset transition-colors", server.enabled && server.state === "ready" ? "ring-border/70" : "ring-border/50")}>
-      <div className={cn("flex items-center gap-3 p-3.5 transition-opacity", (!server.enabled || specterOff) && "[&>*:not(:last-child)]:opacity-55")}>
+    <div className={cn("relative min-w-0 rounded-xl bg-background/40 ring-1 ring-inset transition-colors", server.enabled && server.state === "ready" ? "ring-border/70" : "ring-border/50")}>
+      <div className={cn("flex items-center gap-3 p-3.5 transition-opacity max-md:items-start", (!server.enabled || specterOff) && "[&>*:not(:last-child)]:opacity-55")}>
         {server.builtin ? (
           <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br ring-1 ring-inset ring-white/10", server.id === "web" ? "from-brand-cyan/25 to-success/15 text-brand-cyan" : server.id === "memory" ? "from-success/25 to-brand-violet/15 text-success" : "from-brand-violet/30 to-brand-cyan/20 text-brand-lavender")}>
             <Icon className="size-[18px]" />
@@ -174,7 +174,7 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
           <Monogram label={name} seed={server.id} />
         )}
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-md:pr-[5.75rem]">
             <h4 className="min-w-0 truncate text-[14px] font-semibold text-foreground" title={name}>
               {name}
             </h4>
@@ -192,14 +192,14 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
             )}
           </div>
           {meta ? (
-            <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-5 text-muted-foreground">{meta.description}</p>
+            <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-5 text-muted-foreground max-md:mt-1.5 max-md:line-clamp-3">{meta.description}</p>
           ) : (
             <p className="mt-0.5 truncate font-mono text-[11.5px] text-muted-foreground" title={summary}>
               {summary}
             </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1 max-md:absolute max-md:top-3 max-md:right-3">
           {canExpand && (
             <button
               type="button"

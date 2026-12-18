@@ -58,7 +58,7 @@ export function SubscriptionCard({
   const summary = conn.connected ? [account, plan, status?.version ? `${vendor} ${status.version}` : null].filter(Boolean).join(" · ") : status && !status.installed ? L.installHint(description) : description;
   return (
     <div className={cn("min-w-0 rounded-xl bg-background/40 p-4 ring-1 ring-inset transition-colors", conn.connected && selected ? "ring-success/40" : "ring-border/60")}>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 max-md:flex-wrap max-md:items-start">
         <Monogram label={title} seed={conn.kind} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -73,11 +73,11 @@ export function SubscriptionCard({
               <span className="rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-warning ring-1 ring-inset ring-warning/25">{L.signInRequired}</span>
             ) : null}
           </div>
-          <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-5 text-muted-foreground [overflow-wrap:anywhere]" title={summary}>
+          <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-5 text-muted-foreground [overflow-wrap:anywhere] max-md:line-clamp-none" title={summary}>
             {summary}
           </p>
         </div>
-        <div className="shrink-0">{action}</div>
+        <div className="shrink-0 max-md:basis-full max-md:pl-[3.25rem]">{action}</div>
       </div>
       {task === "installing" && (
         <p className="mt-3 flex items-center gap-2 rounded-lg bg-brand-cyan/[0.06] px-3 py-2 text-[12.5px] text-foreground/90 ring-1 ring-inset ring-brand-cyan/20" role="status">

@@ -531,11 +531,11 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
       <p className="text-[12.5px] leading-5 text-muted-foreground">{L.intro}</p>
 
       <section className="space-y-3 rounded-xl bg-background/40 p-4 ring-1 ring-inset ring-border/60">
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3 max-md:flex-col-reverse max-md:gap-2">
           <Toggle checked={enabled} onChange={(next) => void apply({ enabled: next })} disabled={busy} label={L.enable} description={L.enableHint} className="min-w-0 flex-1" />
           <span
             className={cn(
-              "mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset",
+              "mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset max-md:mt-0 max-md:self-end",
               tone === "ok" && "bg-success/10 text-success ring-success/30",
               tone === "blocked" && "bg-warning/10 text-warning ring-warning/30",
               tone === "error" && "bg-destructive/10 text-destructive ring-destructive/30",
@@ -579,7 +579,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
             {config.mcp && (
               <div className="space-y-2">
                 <p className="text-[12px] font-medium text-foreground/85">{L.mcpMode}</p>
-                <div className="grid gap-2" role="listbox" aria-label={L.mcpMode}>
+                <div className="grid min-w-0 grid-cols-1 gap-2" role="listbox" aria-label={L.mcpMode}>
                   {(["persona", "narrator"] as ServeMcpMode[]).map((mode) => (
                     <Choice key={mode} selected={config.mcpMode === mode} onSelect={() => config.mcpMode !== mode && void apply({ mcpMode: mode })} title={L.mcpModes[mode].title} note={L.mcpModes[mode].note} />
                   ))}

@@ -32,14 +32,14 @@ export function Choice({ selected, onSelect, title, note, meta }: { selected: bo
       aria-selected={selected}
       onClick={onSelect}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-3 text-left ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        "flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-3.5 py-3 max-md:items-start text-left ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
         selected ? "bg-brand-violet/[0.1] ring-brand-violet/50" : "bg-background/40 ring-border/60 hover:bg-accent/40",
       )}
     >
       <Radio selected={selected} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-medium text-foreground">{title}</span>
-        {note && <span className="block truncate text-[12px] text-muted-foreground">{note}</span>}
+        <span className="block truncate text-[13.5px] font-medium text-foreground max-md:whitespace-normal">{title}</span>
+        {note && <span className="block truncate text-[12px] text-muted-foreground max-md:whitespace-normal">{note}</span>}
       </span>
       {meta}
     </button>
