@@ -38,7 +38,7 @@ function Row({ active, busy, onSelect, actions, top, children }: { active: boole
         disabled={busy && !active}
         aria-current={active || undefined}
         className={cn(
-          "relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+          "relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [@media(hover:none)]:pr-[5.5rem]",
           active ? "bg-accent" : "hover:bg-accent/50",
         )}
       >
@@ -99,7 +99,7 @@ export const PersonList = memo(function PersonList({
               <span className="block truncate text-[12px] text-muted-foreground">{sub || " "}</span>
             </span>
             {(p.anecdotes > 0 || p.experiences > 0) && (
-              <span className="flex shrink-0 items-center gap-2 text-[11.5px] text-muted-foreground tabular-nums transition-opacity group-hover:opacity-0">
+              <span className="flex shrink-0 items-center gap-2 text-[11.5px] text-muted-foreground tabular-nums transition-opacity group-hover:opacity-0 [@media(hover:none)]:hidden">
                 {p.anecdotes > 0 && (
                   <span className="flex items-center gap-1" title={L.anecdotes(p.anecdotes)}>
                     <MessageSquareQuote className="size-3.5 text-brand-cyan/80" /> {p.anecdotes}
@@ -157,7 +157,7 @@ export const AnecdoteList = memo(function AnecdoteList({
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-[13.5px] font-medium text-foreground">{a.teller.name}</span>
-                <span className="shrink-0 text-[11.5px] text-muted-foreground tabular-nums transition-opacity group-hover:opacity-0">{whenLabel(a.when)}</span>
+                <span className="shrink-0 text-[11.5px] text-muted-foreground tabular-nums transition-opacity group-hover:opacity-0 [@media(hover:none)]:hidden">{whenLabel(a.when)}</span>
               </span>
               <span className={cn("mt-0.5 line-clamp-2 block text-[12.5px] leading-5", text ? "text-muted-foreground" : "text-muted-foreground/60 italic")}>{text || (a.hasAudio ? t.questions.entry.text.hintWithAudio : "…")}</span>
             </span>

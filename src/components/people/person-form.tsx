@@ -155,7 +155,7 @@ function PhotoSlot({ id, name, photo, preview, busy, onPick, onRemove }: { id: s
     <div className="group relative shrink-0">
       <button type="button" onClick={onPick} disabled={busy} aria-label={has ? F.changePhotoLabel : F.addPhoto} title={has ? F.changePhotoLabel : F.addPhoto} className="relative block cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait">
         {preview ? <img src={preview} alt="" className="size-24 rounded-2xl object-cover ring-1 ring-inset ring-white/10" /> : <PersonAvatar id={id} name={name} photo={photo} className="size-24 rounded-2xl text-[30px]" />}
-        <span className={cn("absolute inset-0 grid place-items-center rounded-2xl bg-black/55 text-white transition-opacity", busy ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}>
+        <span className={cn("pointer-events-none absolute inset-0 grid place-items-center rounded-2xl bg-black/55 text-white transition-opacity", busy ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}>
           {busy ? (
             <Loader2 className="size-5 animate-spin" />
           ) : (
