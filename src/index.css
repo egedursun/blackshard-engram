@@ -246,23 +246,48 @@
   .beacon {
     isolation: isolate;
   }
-  .beacon::before {
+  .beacon-sheen {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .beacon-sheen::after {
     content: "";
     position: absolute;
-    inset: -5px;
-    z-index: -1;
-    border-radius: inherit;
-    background: conic-gradient(from 210deg, #a78bfa, #22d3ee, #f472b6, #a78bfa);
-    filter: blur(10px);
-    opacity: 0.5;
-    will-change: opacity, transform;
-    animation: beacon-breathe 3.4s ease-in-out infinite;
+    inset: -40% -60%;
+    background: linear-gradient(115deg, transparent 42%, rgb(255 255 255 / 0.05) 45%, rgb(196 181 253 / 0.42) 49%, rgb(255 255 255 / 0.6) 50%, rgb(34 211 238 / 0.38) 51%, rgb(255 255 255 / 0.05) 55%, transparent 58%);
+    transform: translateX(-70%);
+    animation: beacon-sheen 4.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
-  .beacon[data-strength="soft"]::before {
-    animation-name: beacon-breathe-soft;
+  .beacon-glint {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 11px;
+    height: 11px;
+    pointer-events: none;
+    opacity: 0;
+    filter: drop-shadow(0 0 3px #ffffff) drop-shadow(0 0 6px var(--brand-cyan));
+    animation: beacon-glint 4.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
-  :root[data-awake="false"] .beacon::before {
+  .beacon[data-strength="soft"] .beacon-sheen::after,
+  .beacon[data-strength="soft"] .beacon-glint {
+    animation-duration: 11s;
+  }
+  .beacon[data-strength="soft"] .beacon-sheen::after {
+    opacity: 0.55;
+  }
+  :root[data-awake="false"] .beacon-sheen::after,
+  :root[data-awake="false"] .beacon-glint {
     animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .beacon-sheen::after,
+    .beacon-glint {
+      animation: none;
+    }
   }
   :root[data-awake="false"] .aurora__blob {
     animation-play-state: paused;
@@ -384,14 +409,15 @@
   }
 }
 
-@keyframes beacon-breathe {
-  0%, 100% { opacity: 0.4; transform: scale(0.95); }
-  50% { opacity: 0.95; transform: scale(1.05); }
+@keyframes beacon-sheen {
+  0%, 46% { transform: translateX(-70%); }
+  72%, 100% { transform: translateX(70%); }
 }
 
-@keyframes beacon-breathe-soft {
-  0%, 100% { opacity: 0.1; transform: scale(0.97); }
-  50% { opacity: 0.32; transform: scale(1.01); }
+@keyframes beacon-glint {
+  0%, 62% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  74% { opacity: 1; transform: scale(1) rotate(45deg); }
+  88%, 100% { opacity: 0; transform: scale(0.3) rotate(90deg); }
 }
 
 .shard-glow-base,

@@ -30,6 +30,10 @@ export function Beacon({
         className={cn("beacon relative grid cursor-pointer place-items-center outline-none transition-transform duration-200 hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50", className)}
       >
         {children}
+        <span className="beacon-sheen" aria-hidden="true" />
+        <svg viewBox="0 0 16 16" className="beacon-glint" aria-hidden="true">
+          <path d="M8 0 C8.4 5.6 10.4 7.6 16 8 C10.4 8.4 8.4 10.4 8 16 C7.6 10.4 5.6 8.4 0 8 C5.6 7.6 7.6 5.6 8 0 Z" fill="#ffffff" />
+        </svg>
       </button>
       <span
         role="tooltip"
