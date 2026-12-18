@@ -138,34 +138,37 @@ export function CollectiveServerDialog({ open, onClose, onSaved }: { open: boole
             <Loader2 className="mt-6 size-5 animate-spin text-muted-foreground" />
           ) : (
             <form onSubmit={(e) => void test(e)} className="mt-6 space-y-4">
-              {server.defaultUrl ? (
+              {server.defaultUrl && (
                 <div role="radiogroup" aria-label={S.title} className="grid gap-2">
                   <Option selected={choice === "official"} disabled={locked || testing || saving} title={S.official} note={hostOf(server.defaultUrl)} onSelect={() => pick("official")} />
                   <Option selected={choice === "custom"} disabled={locked || testing || saving} title={S.custom} onSelect={() => pick("custom")} />
                 </div>
-              ) : (
-                <label htmlFor="collective-server-address" className="-mb-2.5 block text-[12.5px] font-medium text-muted-foreground">
-                  {S.custom}
-                </label>
               )}
 
               {choice === "custom" && (
-                <Input
-                  id="collective-server-address"
-                  value={address}
-                  onChange={(e) => {
-                    setAddress(e.target.value);
-                    setTested(null);
-                    setError(null);
-                  }}
-                  placeholder={S.placeholder}
-                  aria-label={server.defaultUrl ? S.custom : undefined}
-                  inputMode="url"
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={locked || testing || saving}
-                  className={cn("h-10 animate-panel-in", locked && "opacity-45")}
-                />
+                <div className="space-y-1.5">
+                  {!server.defaultUrl && (
+                    <label htmlFor="collective-server-address" className="block text-[12.5px] font-medium text-muted-foreground">
+                      {S.custom}
+                    </label>
+                  )}
+                  <Input
+                    id="collective-server-address"
+                    value={address}
+                    onChange={(e) => {
+                      setAddress(e.target.value);
+                      setTested(null);
+                      setError(null);
+                    }}
+                    placeholder={S.placeholder}
+                    aria-label={server.defaultUrl ? S.custom : undefined}
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={locked || testing || saving}
+                    className={cn("h-10 animate-panel-in", locked && "opacity-45")}
+                  />
+                </div>
               )}
 
               {lockedByAdmin && (
