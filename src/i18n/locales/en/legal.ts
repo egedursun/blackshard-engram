@@ -213,7 +213,7 @@ const terms: LegalDoc = {
     },
     {
       heading: "Notices",
-      body: ["Since there are no accounts, BlackShard reaches the user only inside the app and through the credit key's recovery email. That address is used only for key recovery, the \"I don't know my ID\" flow and notices of removal from Collective."],
+      body: ["Since there are no accounts, BlackShard reaches the user only inside the app and through the credit key's recovery email. That address is used only for key recovery, the \"I don't know my ID\" flow, notices of removal from Collective, the support team's correspondence and the code that confirms ownership in a legal deletion request."],
     },
     {
       heading: "Evidence",
@@ -376,7 +376,7 @@ const privacy: LegalDoc = {
         "We transfer data only to these recipients:",
         [
           "Infrastructure providers: the cloud service hosting the servers and encrypted storage.",
-          "The email delivery service: only the email address and the message itself, to send verification and recovery codes and removal notices.",
+          "The email delivery service: only the email address and the message itself, to send verification and recovery codes, removal notices and support correspondence.",
           "The payment provider: the package, amount and transaction details of a purchase.",
           "Competent public authorities and courts: where the law requires it.",
           "Other users: the card lines of the Specters you open, the areas that match in search and quotes from cards are visible to people who can find you under your access table. Chunk text is never shown to a caller.",
