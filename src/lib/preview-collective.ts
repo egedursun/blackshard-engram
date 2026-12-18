@@ -1,5 +1,5 @@
 import type { CollectiveBalance, CollectiveLedgerItem, CollectivePayout, CollectivePayoutAccountStatus, CollectivePayoutProvider, CollectiveStatus, Profile, Specter, SpecterBook, SpecterSchema } from "@/lib/api";
-import { locale } from "@/i18n";
+import { locale, t } from "@/i18n";
 import { RULES } from "@/lib/rules.generated";
 
 export const NOT_COLLECTIVE = Symbol("not collective");
@@ -95,7 +95,7 @@ function seedLedger(profile: string) {
   payouts = Array.from({ length: Number(params.get("payouts_n")) || (many ? 1000 : 2) }, (_, i) => {
     const q = payoutQuote((10 + (i % 7) * 5) * MICRO);
     const at = now - (i + 1) * (many ? 3_600_000 : 14 * day);
-    return { id: (i + 4096).toString(16).padStart(32, "0"), creditsMicro: q.creditsMicro, grossCents: q.grossCents, feeCents: q.feeCents, netCents: q.netCents, status: i % 9 === 4 ? "failed" : "paid", createdAt: at, completedAt: at + 2 * 3_600_000 };
+    return { id: (i + 4096).toString(16).padStart(32, "0"), creditsMicro: q.creditsMicro, grossCents: q.grossCents, feeCents: q.feeCents, netCents: q.netCents, status: i === 0 ? "requested" : i % 9 === 4 ? "failed" : i % 11 === 7 ? "rejected" : "paid", createdAt: at, completedAt: i === 0 ? null : at + 2 * 3_600_000, reason: i % 11 === 7 ? t.collective.withdraw.previewReason : null };
   });
   if (params.get("earnings") === "debt") {
     ledger.unshift({ at: now - day, kind: "chargeback", amountMicro: -(balanceMicro + 140 * MICRO), copy: null });
@@ -402,7 +402,7 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       matureMicro -= micro;
       balanceMicro -= micro;
       ledger.unshift({ at: Date.now(), kind: "withdrawal", amountMicro: -micro, copy: null });
-      const payout: CollectivePayout = { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), creditsMicro: micro, grossCents: q.grossCents, feeCents: q.feeCents, netCents: q.netCents, status: "pending", createdAt: Date.now(), completedAt: null };
+      const payout: CollectivePayout = { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), creditsMicro: micro, grossCents: q.grossCents, feeCents: q.feeCents, netCents: q.netCents, status: "requested", createdAt: Date.now(), completedAt: null };
       payouts.unshift(payout);
       return payout;
     }
