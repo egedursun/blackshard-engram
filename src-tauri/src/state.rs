@@ -47,6 +47,7 @@ pub struct Inner {
     pub whisper_used: Mutex<std::time::Instant>,
     pub transcribe_gate: Mutex<()>,
     pub unlock_gate: Mutex<()>,
+    opening: Mutex<()>,
     pub pending: Mutex<Option<String>>,
     pub downloading: AtomicBool,
     pub voice_installing: AtomicBool,
@@ -321,10 +322,7 @@ impl Inner {
         if slot.take().is_some() {
             self.leave_screen();
         }
-        let runtime = match self.runtime(profile_id) {
-            Some(open) => open,
-            None => self.open_runtime(&profile, vault, now_ms)?,
-        };
+        let runtime = self.runtime_or_open(&profile, vault, now_ms)?;
         crate::i18n::set(runtime.lang());
         lock(&self.unseen).remove(profile_id);
         *slot = Some(Arc::clone(&runtime.data));
@@ -388,13 +386,19 @@ impl Inner {
         if profile.password_change_required {
             return Err(AppError::Validation(crate::t!("core.mobile.password_change_on_desktop")));
         }
-        match self.runtime(profile_id) {
+        self.runtime_or_open(&profile, vault, now_ms)
+    }
+
+    fn runtime_or_open(&self, profile: &Profile, vault: crate::vault::Vault, now_ms: i64) -> AppResult<Arc<Runtime>> {
+        let _opening = lock(&self.opening);
+        match self.runtime(&profile.id) {
             Some(open) => Ok(open),
-            None => self.open_runtime(&profile, vault, now_ms),
+            None => self.open_runtime(profile, vault, now_ms),
         }
     }
 
     fn close_runtime(&self, profile_id: &str) {
+        let _opening = lock(&self.opening);
         crate::desktop::awake::nudge();
         self.release_profile_work(profile_id);
         if let Some(runtime) = write(&self.runtimes).remove(profile_id) {
@@ -564,6 +568,7 @@ impl AppState {
                 whisper_used: Mutex::new(std::time::Instant::now()),
                 transcribe_gate: Mutex::new(()),
                 unlock_gate: Mutex::new(()),
+                opening: Mutex::new(()),
                 pending: Mutex::new(None),
                 downloading: AtomicBool::new(false),
                 voice_installing: AtomicBool::new(false),
