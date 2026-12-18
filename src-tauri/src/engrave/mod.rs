@@ -418,7 +418,7 @@ async fn run_section(shared: &Shared<'_>, section: &schema::Section) {
         if outcome.stopped || shared.stopped() {
             return;
         }
-        if outcome.needs_login {
+        if outcome.needs_login() {
             shared.fail(outcome.error.unwrap_or_else(|| crate::t!("core.engrave.model_unavailable")));
             return;
         }

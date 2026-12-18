@@ -126,14 +126,27 @@ pub fn partial_json(raw: &str) -> Option<Value> {
     serde_json::from_str(&text).ok()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Issue {
+    Connection,
+    Model,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct TurnOutcome {
     pub session: Option<String>,
     pub ok: bool,
     pub stopped: bool,
     pub error: Option<String>,
-    pub needs_login: bool,
+    pub issue: Option<Issue>,
     pub usage: Option<Value>,
+}
+
+impl TurnOutcome {
+    pub fn needs_login(&self) -> bool {
+        self.issue == Some(Issue::Connection)
+    }
 }
 
 pub fn hide(command: &mut Command) {

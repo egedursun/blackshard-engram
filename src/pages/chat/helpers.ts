@@ -85,17 +85,6 @@ export function groupSessions(list: ChatSession[]): [string, ChatSession[]][] {
   return buckets.map(([label, test]) => [label, list.filter((s) => test(s.updatedAt))] as [string, ChatSession[]]).filter(([, items]) => items.length > 0);
 }
 
-const CONNECTION_ERROR = /bağlı değil|bağlantısı yok|bağlantılar bölümü|giriş|oturumun süresi|anahtar|isn['’]t connected|not connected|session has expired|sign in|sign-in|log in|api key|no api connection|under connections/i;
-const MODEL_ERROR = /\bmodel/i;
-
-type ErrorAction = "connection" | "model" | null;
-
-export function errorAction(message: string): ErrorAction {
-  if (CONNECTION_ERROR.test(message)) return "connection";
-  if (MODEL_ERROR.test(message)) return "model";
-  return null;
-}
-
 export interface MessageArtifact {
   key: string;
   id: string | null;

@@ -780,6 +780,9 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let error = if outcome.stopped { None } else { outcome.error.clone() };
         live.close_running(&if outcome.stopped { crate::t!("core.chat.stopped") } else { crate::t!("core.chat.step_interrupted") });
         message.content = live.content();
+        if let (Some(issue), "error") = (outcome.issue, status) {
+            message.content["issue"] = json!(issue);
+        }
         message.status = status.into();
         message.error = error.clone();
         message.usage = outcome.usage.clone();

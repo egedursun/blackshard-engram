@@ -8,7 +8,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
-use super::engine::{hide, TurnEvent, TurnInput, TurnOutcome};
+use super::engine::{hide, Issue, TurnEvent, TurnInput, TurnOutcome};
 use crate::error::{AppError, AppResult};
 
 const LABEL: &str = "Codex";
@@ -193,18 +193,18 @@ pub struct TurnSpec {
     pub reminder: String,
 }
 
-fn friendly(error: &str) -> (String, bool) {
+fn friendly(error: &str) -> (String, Option<Issue>) {
     let lower = error.to_lowercase();
     if lower.contains("not logged in") || lower.contains("401") || lower.contains("unauthorized") || lower.contains("codex login") || lower.contains("refresh token") {
-        return (crate::t!("core.chat.codex.not_logged_in"), true);
+        return (crate::t!("core.chat.codex.not_logged_in"), Some(Issue::Connection));
     }
     if lower.contains("usage limit") || lower.contains("rate limit") || lower.contains("429") || lower.contains("quota") {
-        return (crate::t!("core.chat.codex.rate_limit", detail = error.trim()), false);
+        return (crate::t!("core.chat.codex.rate_limit", detail = error.trim()), None);
     }
     if lower.contains("model") && (lower.contains("not supported") || lower.contains("not found") || lower.contains("does not exist") || lower.contains("unknown")) {
-        return (crate::t!("core.chat.codex.model_unavailable", detail = error.trim()), false);
+        return (crate::t!("core.chat.codex.model_unavailable", detail = error.trim()), Some(Issue::Model));
     }
-    (error.trim().to_string(), false)
+    (error.trim().to_string(), None)
 }
 
 fn result_text(result: &Value) -> String {
@@ -360,7 +360,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 let message = event.pointer("/error/message").and_then(Value::as_str).map(str::to_string).or(last_error.clone()).unwrap_or_else(|| crate::t!("core.chat.codex.incomplete"));
                 let (text, login) = friendly(&message);
                 outcome.error = Some(text);
-                outcome.needs_login = login;
+                outcome.issue = login;
             }
             Some("turn.completed") => {
                 let usage = event.get("usage").cloned().unwrap_or(Value::Null);
@@ -383,7 +383,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         let source = last_error.unwrap_or(joined);
         let (text, login) = friendly(&if source.is_empty() { crate::t!("core.chat.stopped_unexpectedly", name = LABEL) } else { source });
         outcome.error = Some(text);
-        outcome.needs_login = login;
+        outcome.issue = login;
     }
     outcome
 }
