@@ -636,6 +636,39 @@ fn a_caller_never_sees_the_owners_own_tasks_or_triggers() {
 }
 
 #[test]
+fn a_caller_never_reaches_the_owners_own_pieces_or_a_specter_that_stopped_serving() {
+    use crate::agent::{artifacts, Author, Source};
+    let (dir, state) = fresh("owner-pieces");
+    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "parca-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+    let data = enter(&state, &profile.id, "parca-sifresi-1", 2);
+    let conn = data.conn().unwrap();
+    let (caller, stranger) = ("a1".repeat(16), "b2".repeat(16));
+    let piece = |speaker: Option<&str>| artifacts::create(&conn, &Author { source: Source::Chat, session: None, speaker: speaker.map(str::to_string) }, &artifacts::NewArtifact { kind: "document", language: None, title: "Not", content: "gizli" }, None, 3).unwrap().id;
+    let (owners, callers) = (piece(None), piece(Some(&caller)));
+    let as_caller = crate::agent::Viewer { session: None, speaker: Some(caller.clone()), present: true, replies: true, works: true, specters: Some(vec!["expert".into()]) };
+    assert!(artifacts::get(&conn, &as_caller, &owners).unwrap().is_none(), "the owner's own artifact never opens in a caller's turn");
+    assert!(artifacts::get(&conn, &as_caller, &callers).unwrap().is_some());
+    assert!(!super::cards::visible_to(&data, &as_caller, &owners).unwrap(), "the owner's artifact can't be handed on to another engram");
+    assert!(super::cards::visible_to(&data, &as_caller, &callers).unwrap());
+
+    crate::specters::update(&conn, &profile.id, "expert", crate::specters::Patch { people: Some(vec![crate::specters::Person { id: caller.clone(), price_micro: None }]), ..Default::default() }).unwrap();
+    let expert = vec!["expert".to_string()];
+    assert!(!super::incoming::serves(&data, &caller, &expert), "a Specter that is off serves no one, whatever the server still has");
+    crate::specters::set_on(&conn, "expert", true).unwrap();
+    assert!(super::incoming::serves(&data, &caller, &expert));
+    assert!(!super::incoming::serves(&data, &stranger, &expert), "someone off the access list is not served");
+    assert!(!super::incoming::serves(&data, &caller, &[]), "a message that names no Specter is not served");
+    super::threads::remember(&conn, &caller, "Ali", None, 4).unwrap();
+    super::threads::set_blocked(&conn, &caller, true, 4).unwrap();
+    assert!(!super::incoming::serves(&data, &caller, &expert), "a blocked caller is not served");
+    super::threads::set_blocked(&conn, &caller, false, 5).unwrap();
+    crate::specters::set_paused(&conn, true).unwrap();
+    assert!(!super::incoming::serves(&data, &caller, &expert), "paused Specters serve no one");
+    drop(conn);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
 fn every_collective_contact_becomes_an_owner_only_memory_with_its_id_and_what_you_talked_about() {
     use super::threads::{self, Thread};
     let (dir, state) = fresh("contacts");

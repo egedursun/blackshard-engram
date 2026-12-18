@@ -477,11 +477,21 @@ async fn contact_once(ctx: &Ctx<'_>, state: &AppState, args: &Value, made: &mut 
     if given.len() > crate::collective::cards::MAX_FILES {
         return fail(crate::t!("core.commands.chat.too_many_attachments"));
     }
+    let viewer = match ctx.data.conn().and_then(|c| ctx.caller.viewer(&c)) {
+        Ok(v) => v,
+        Err(e) => return fail(e.to_string()),
+    };
     let mut files: Vec<String> = Vec::new();
     for item in &given {
         match item {
-            Value::String(id) => files.push(id.trim().to_lowercase()),
-            Value::Object(_) => match carried(ctx, &session, item) {
+            Value::String(id) => {
+                let id = id.trim().to_lowercase();
+                if viewer.as_specter() && !crate::collective::cards::visible_to(ctx.data, &viewer, &id).unwrap_or(false) {
+                    return fail(crate::t!("core.collective.tools.contact_missing_files"));
+                }
+                files.push(id);
+            }
+            Value::Object(_) => match carried(ctx, &session, viewer.as_specter().then(|| viewer.speaker.clone()).flatten(), item) {
                 Ok(id) => files.push(id),
                 Err(e) => return fail(e),
             },
@@ -548,7 +558,7 @@ async fn contact_once(ctx: &Ctx<'_>, state: &AppState, args: &Value, made: &mut 
 
 const REMOTE_CONTACT: &str = "remote_contact";
 
-fn carried(ctx: &Ctx<'_>, session: &str, item: &Value) -> Result<String, String> {
+fn carried(ctx: &Ctx<'_>, session: &str, speaker: Option<String>, item: &Value) -> Result<String, String> {
     use base64::Engine as _;
     let name = item.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| crate::t!("core.collective.tools.contact_file_name"))?;
     let data = item.get("data").and_then(Value::as_str).unwrap_or("");
@@ -561,7 +571,7 @@ fn carried(ctx: &Ctx<'_>, session: &str, item: &Value) -> Result<String, String>
         return Err(crate::t!("core.chat.media_too_large", mb = crate::chat::MAX_MEDIA_BYTES / (1024 * 1024)));
     }
     let mime = item.get("mime").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| crate::chat::files::mime_of(name).to_string());
-    let owner = crate::agent::Owner { source: ctx.caller.source(), session: Some(session.to_string()), speaker: None };
+    let owner = crate::agent::Owner { source: ctx.caller.source(), session: Some(session.to_string()), speaker };
     crate::chat::ingest(ctx.data, &owner, name, &mime, &bytes).map(|a| a.id).map_err(|e| e.to_string())
 }
 

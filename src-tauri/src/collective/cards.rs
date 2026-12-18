@@ -63,6 +63,26 @@ fn source(data: &UserData, session: &str, id: &str) -> AppResult<Option<Source>>
 
 pub const IN_ROOM: &str = "room:";
 
+pub fn visible_to(data: &UserData, viewer: &crate::agent::Viewer, id: &str) -> AppResult<bool> {
+    if id.starts_with(IN_ROOM) {
+        return Ok(true);
+    }
+    let conn = data.conn()?;
+    if let Some(drawing) = drawings::get_any(&conn, id)? {
+        return Ok(drawings::sees(viewer, &drawing));
+    }
+    if let Some(song) = songs::get_any(&conn, id)? {
+        return Ok(songs::sees(viewer, &song));
+    }
+    if let Some(artifact) = artifacts::get_any(&conn, id)? {
+        return Ok(viewer.sees_speaker(artifact.speaker.as_deref()));
+    }
+    if let Some(record) = crate::agent::get_any(&conn, id)? {
+        return Ok(viewer.sees(&record));
+    }
+    Ok(true)
+}
+
 pub fn room_file(data: &UserData, session: &str, rel: &str) -> Option<PathBuf> {
     let base = crate::tools::computer::room::folder(data, session)?.join("files").canonicalize().ok()?;
     let given = Path::new(rel);
