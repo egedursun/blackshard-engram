@@ -120,8 +120,27 @@ pub async fn balance(state: &AppState, vault: &Vault, offset: u64) -> AppResult<
     Ok(Some((balance, ledger)))
 }
 
+async fn server_info(client: &Client) -> Option<collective_protocol::ServerInfo> {
+    client.json::<(), collective_protocol::ServerInfo>(Method::GET, collective_protocol::VERSION_PATH, &[], None).await.ok()
+}
+
+pub async fn packages_with(client: &Client) -> super::client::Result<api::Packages> {
+    let mut list: api::Packages = client.json::<(), _>(Method::GET, paths::PACKAGES, &[], None).await?;
+    if let Some(packages) = server_info(client).await.and_then(|info| info.packages).filter(|p| !p.is_empty()) {
+        list.packages = packages;
+    }
+    Ok(list)
+}
+
 pub async fn packages() -> AppResult<api::Packages> {
-    Ok(Client::new()?.json::<(), _>(Method::GET, paths::PACKAGES, &[], None).await?)
+    Ok(packages_with(&Client::new()?).await?)
+}
+
+pub async fn prices_with(client: &Client) -> super::client::Result<Prices> {
+    if let Some(prices) = server_info(client).await.and_then(|info| info.prices) {
+        return Ok(prices);
+    }
+    client.json::<(), _>(Method::GET, paths::PRICES, &[], None).await
 }
 
 pub async fn purchase(state: &AppState, vault: &Vault, package: &str, waive_withdrawal: bool, explicit: Option<&str>) -> AppResult<api::Purchase> {
@@ -166,7 +185,7 @@ pub async fn notices() -> AppResult<Notices> {
 }
 
 pub async fn prices() -> AppResult<Prices> {
-    Ok(Client::new()?.json::<(), _>(Method::GET, paths::PRICES, &[], None).await?)
+    Ok(prices_with(&Client::new()?).await?)
 }
 
 pub async fn top_up(state: &AppState, vault: &Vault, credits: i64, explicit: Option<&str>) -> AppResult<Balance> {
@@ -192,4 +211,48 @@ pub async fn register(state: &AppState, vault: &Vault, password: &str) -> AppRes
     super::save(state, profile, &Local { started: true, generation: copy.generation, specters_pending: true, profile_pending: true, ..Local::default() })?;
     let _ = std::fs::remove_file(super::local_dir(state, profile).join("cache.json"));
     Ok(copy)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::routing::get;
+
+    fn json(body: String) -> ([(axum::http::HeaderName, &'static str); 1], String) {
+        ([(axum::http::header::CONTENT_TYPE, "application/json")], body)
+    }
+
+    fn prices(storage: i64) -> Prices {
+        Prices { storage_month_micro_per_gb: storage, server_share_month_micro: 30_000_000, traffic_micro_per_gb: 4_000_000, reservation_micro_per_gb: 3_000_000, index_month_micro_per_gb: 4_000_000, index_reservation_micro_per_gb: 12_000_000, index_disk_ppm: 0 }
+    }
+
+    async fn serve(info: collective_protocol::ServerInfo) -> String {
+        let info = serde_json::to_string(&info).unwrap();
+        let old = serde_json::to_string(&prices(1_000_000)).unwrap();
+        let packages = serde_json::to_string(&api::Packages { packages: vec![api::Package { id: "credits-500".into(), credits: 500, price_cents: 4490, currency: "USD".into() }], checkout: api::Checkout::Hosted, custom_amounts: false }).unwrap();
+        let app = axum::Router::new()
+            .route(collective_protocol::VERSION_PATH, get(move || { let b = info.clone(); async move { json(b) } }))
+            .route(paths::PRICES, get(move || { let b = old.clone(); async move { json(b) } }))
+            .route(paths::PACKAGES, get(move || { let b = packages.clone(); async move { json(b) } }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{address}")
+    }
+
+    fn info(prices: Option<Prices>, packages: Option<Vec<api::Package>>) -> collective_protocol::ServerInfo {
+        collective_protocol::ServerInfo { protocol: collective_protocol::Supported { min: 1, max: 2 }, rules: None, prices, packages, support_address: None, maintenance: None }
+    }
+
+    #[tokio::test]
+    async fn prices_and_packages_come_from_the_version_answer_and_older_servers_still_work() {
+        let current = vec![api::Package { id: "credits-500".into(), credits: 500, price_cents: 4990, currency: "USD".into() }];
+        let client = Client::at(&serve(info(Some(prices(1_500_000)), Some(current.clone()))).await);
+        assert_eq!(prices_with(&client).await.unwrap().storage_month_micro_per_gb, 1_500_000, "the version answer wins");
+        let list = packages_with(&client).await.unwrap();
+        assert_eq!((list.packages, list.checkout), (current, api::Checkout::Hosted), "packages from the version answer, checkout from the packages answer");
+        let older = Client::at(&serve(info(None, None)).await);
+        assert_eq!(prices_with(&older).await.unwrap().storage_month_micro_per_gb, 1_000_000, "a server without prices in its version answer is read the old way");
+        assert_eq!(packages_with(&older).await.unwrap().packages[0].price_cents, 4490);
+    }
 }
