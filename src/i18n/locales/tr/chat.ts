@@ -719,6 +719,7 @@ export const chat = {
       text: "Ne oldu?",
       textPlaceholder: "Olanı kısaca anlat; tarih ve bağlam yardımcı olur.",
       textHint: "Şikâyet metniyle birlikte saklanır.",
+      textNeeded: "Göndermek için ne olduğunu kısaca yaz.",
       send: (n: number) => (n === 0 ? "Gönder" : `${n} mesajla gönder`),
       sent: (reference: string) => `Şikâyetin alındı · kayıt ${reference}`,
       sentBody: (verified: number) => (verified > 0 ? `${verified} mesajın imzası doğrulandı. Yazışma e-posta ile sürer; kayıt numarasını sakla.` : "Yazışma e-posta ile sürer; kayıt numarasını sakla."),

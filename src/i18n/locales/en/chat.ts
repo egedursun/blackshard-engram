@@ -721,6 +721,7 @@ export const chat: Messages["chat"] = {
       text: "What happened?",
       textPlaceholder: "Describe what happened; dates and context help.",
       textHint: "Kept with the report.",
+      textNeeded: "Write briefly what happened to send it.",
       send: (n: number) => (n === 0 ? "Send" : `Send with ${n} messages`),
       sent: (reference: string) => `Report received · record ${reference}`,
       sentBody: (verified: number) => (verified > 0 ? `The signature of ${verified} messages was verified. The conversation continues by email; keep the record number.` : "The conversation continues by email; keep the record number."),

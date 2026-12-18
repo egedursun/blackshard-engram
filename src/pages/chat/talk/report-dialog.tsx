@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Flag, Loader2, Paperclip, ShieldCheck, ShieldOff } from "lucide-react";
+import { Check, Flag, Loader2, Paperclip, ShieldCheck, ShieldOff } from "lucide-react";
 
 import { language, t } from "@/i18n";
 import { api, type ComplaintCategory, type KeptLetter } from "@/lib/api";
@@ -112,7 +112,10 @@ export function ReportButton({ name, peer }: { name: string; peer: string }) {
                         return (
                           <li key={letter.id}>
                             <label className={cn("flex gap-3 rounded-xl px-3.5 py-3 ring-1 ring-inset transition-colors", letter.signed ? "cursor-pointer" : "cursor-not-allowed opacity-60", on ? "bg-brand-violet/[0.08] ring-brand-violet/40" : "bg-card/40 ring-border/60")}>
-                              <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[var(--brand-violet)]" disabled={!letter.signed} checked={on} onChange={() => toggle(letter.id)} />
+                              <input type="checkbox" className="peer sr-only" disabled={!letter.signed} checked={on} onChange={() => toggle(letter.id)} />
+                              <span aria-hidden="true" className={cn("mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[5px] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring", on ? "border-brand-violet bg-brand-violet text-white" : "border-muted-foreground/60 bg-transparent")}>
+                                {on && <Check className="size-3.5" strokeWidth={3} />}
+                              </span>
                               <span className="min-w-0 flex-1 space-y-1">
                                 <span className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted-foreground">
                                   {letter.signed ? <ShieldCheck className="size-3.5 text-success" /> : <ShieldOff className="size-3.5" />}
@@ -143,7 +146,7 @@ export function ReportButton({ name, peer }: { name: string; peer: string }) {
                     <Input id="report-email" type="email" autoComplete="email" placeholder={R.emailPlaceholder} value={email} onChange={(e) => setEmail(e.target.value)} />
                   </Labelled>
                 </div>
-                <Labelled id="report-text" label={R.text} hint={R.textHint}>
+                <Labelled id="report-text" label={R.text} hint={text.trim() ? R.textHint : R.textNeeded}>
                   <Textarea id="report-text" rows={4} placeholder={R.textPlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
                 </Labelled>
                 {failure && <Alert tone="destructive">{failure}</Alert>}
