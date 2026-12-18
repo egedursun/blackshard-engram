@@ -1,5 +1,6 @@
 export const common = {
   cancel: "Vazgeç",
+  details: "Ayrıntılar",
   save: "Kaydet",
   saving: "Kaydediliyor…",
   delete: "Sil",

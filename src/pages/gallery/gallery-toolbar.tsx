@@ -78,7 +78,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
   return (
     <div className="flex flex-col gap-4 border-b border-border/60 pt-4">
       <div className="flex flex-col-reverse gap-3 border-b border-border/60 md:flex-row md:items-end md:justify-between md:gap-6">
-        <div role="tablist" aria-label={t.gallery.mediaTabsLabel} className="flex min-w-0 gap-x-7 overflow-x-auto [scrollbar-width:none]">
+        <div role="tablist" aria-label={t.gallery.mediaTabsLabel} className="flex min-w-0 gap-x-7 overflow-x-auto [scrollbar-width:none] max-md:gap-x-1">
           {MEDIA_TABS.map((m, i) => {
             const active = m === view.media;
             const Icon = MEDIA_ICONS[m];
@@ -97,11 +97,11 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
                 onClick={() => onChange({ media: m, partFilter: "", year: "" })}
                 onKeyDown={(e) => onMediaKeyDown(e, i)}
                 className={cn(
-                  "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:flex-1 max-md:justify-center max-md:gap-1.5 max-md:text-[14px]",
                   active ? "border-brand-violet font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
-                <Icon className={cn("size-4", active ? "text-brand-lavender" : "text-muted-foreground")} />
+                <Icon className={cn("size-4 max-md:hidden", active ? "text-brand-lavender" : "text-muted-foreground")} />
                 {t.gallery.mediaTabs[m]}
                 <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] tabular-nums", active ? "bg-brand-violet/15 text-brand-lavender" : "bg-accent text-muted-foreground")}>
                   {formatInteger(mediaCounts[m])}

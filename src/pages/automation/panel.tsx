@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { RotateCcw, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
@@ -6,19 +6,35 @@ import { cn } from "@/lib/utils";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useIsPhone } from "@/lib/use-phone";
 
 export const LIST_PAGE = 10;
 
+const OpenSheet = createContext<(() => void) | null>(null);
+
 export function MasterDetail({ toolbar, list, footer, detail }: { toolbar: ReactNode; list: ReactNode; footer?: ReactNode; detail: ReactNode }) {
+  const phone = useIsPhone();
+  const [open, setOpen] = useState(false);
   return (
-    <div className="grid overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70 lg:min-h-[600px] lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]">
-      <div className="flex min-h-0 flex-col border-b border-border/60 lg:border-r lg:border-b-0">
-        <div className="space-y-2.5 border-b border-border/60 p-3">{toolbar}</div>
-        <div className="max-h-[520px] min-h-[160px] flex-1 overflow-y-auto p-2 scrollbar-thin">{list}</div>
-        {footer && <div className="border-t border-border/60 px-3 py-2">{footer}</div>}
+    <OpenSheet.Provider value={phone ? () => setOpen(true) : null}>
+      <div className="grid overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70 lg:min-h-[600px] lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]">
+        <div className={cn("flex min-h-0 flex-col", !phone && "border-b border-border/60 lg:border-r lg:border-b-0")}>
+          <div className="space-y-2.5 border-b border-border/60 p-3">{toolbar}</div>
+          <div className={cn("min-h-[160px] flex-1 p-2", !phone && "max-h-[520px] overflow-y-auto scrollbar-thin")}>{list}</div>
+          {footer && <div className="border-t border-border/60 px-3 py-2">{footer}</div>}
+        </div>
+        {!phone && <div className="flex min-w-0 flex-col">{detail}</div>}
       </div>
-      <div className="flex min-w-0 flex-col">{detail}</div>
-    </div>
+      {phone && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle className="sr-only">{t.common.details}</DialogTitle>
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-thin">{detail}</div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </OpenSheet.Provider>
   );
 }
 
@@ -32,10 +48,11 @@ export function ListFooter({ range, page, pageCount, onPage }: { range: string; 
 }
 
 export function ListRow({ selected, onSelect, children, lead, aside }: { selected: boolean; onSelect: () => void; children: ReactNode; lead?: ReactNode; aside?: ReactNode }) {
+  const openSheet = useContext(OpenSheet);
   return (
     <li className={cn("group flex items-start rounded-lg transition-colors", selected ? "bg-accent ring-1 ring-inset ring-border" : "hover:bg-accent/50", aside && "items-center pr-2")}>
       {lead && <div className="shrink-0 py-2.5 pl-3">{lead}</div>}
-      <button type="button" onClick={onSelect} aria-current={selected || undefined} className={cn("flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-lg py-2.5 pr-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", lead ? "pl-3" : "pl-3")}>
+      <button type="button" onClick={() => { onSelect(); openSheet?.(); }} aria-current={selected || undefined} className={cn("flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-lg py-2.5 pr-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", lead ? "pl-3" : "pl-3")}>
         {children}
       </button>
       {aside}
@@ -58,7 +75,7 @@ export function EmptyState({ icon: Icon, title, body, action }: { icon: LucideIc
 
 export function DetailHeader({ icon, title, meta, actions, corner }: { icon: ReactNode; title: ReactNode; meta?: ReactNode; actions?: ReactNode; corner?: ReactNode }) {
   return (
-    <div className="border-b border-border/60 px-6 py-5">
+    <div className="border-b border-border/60 px-6 py-5 max-md:px-5 max-md:pt-4">
       <div className="flex items-start gap-3.5">
         {icon}
         <div className="min-w-0 flex-1">

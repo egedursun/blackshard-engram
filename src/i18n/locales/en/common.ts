@@ -2,6 +2,7 @@ import type { Messages } from "../tr";
 
 export const common: Messages["common"] = {
   cancel: "Cancel",
+  details: "Details",
   save: "Save",
   saving: "Saving…",
   delete: "Delete",

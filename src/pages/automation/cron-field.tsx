@@ -108,7 +108,7 @@ export function CronFields({ expr }: { expr: string }) {
       {FIELD_KEYS.map((key, i) => (
         <div key={key} className="min-w-0 rounded-md bg-background/50 px-2 py-1.5 text-center ring-1 ring-inset ring-border/60">
           <div className={cn("truncate font-mono text-[13px] font-medium", parts[i] ? FIELD_TONES[i] : "text-muted-foreground/50")}>{parts[i] ?? "·"}</div>
-          <div className="mt-0.5 truncate text-[10.5px] text-muted-foreground">{S.fields[key]}</div>
+          <div className="mt-0.5 truncate text-[10.5px] text-muted-foreground max-md:whitespace-normal max-md:leading-tight">{S.fields[key]}</div>
         </div>
       ))}
     </div>

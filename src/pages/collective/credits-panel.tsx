@@ -324,8 +324,8 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
                 </div>
               </div>
             )}
-            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] leading-6 text-muted-foreground">
-              <Users className="size-3.5" aria-hidden="true" />
+            <p className="text-[12.5px] leading-6 text-muted-foreground">
+              <Users className="mr-1.5 inline size-3.5 -translate-y-px align-middle" aria-hidden="true" />
               {credits.balance.copies > 0 ? C.payingFor(credits.balance.copies, <CreditChip key="daily" micro={Math.ceil(daily)} tone="plain" />) : C.payingNone}
             </p>
           </div>

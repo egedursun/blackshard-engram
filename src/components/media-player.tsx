@@ -39,7 +39,7 @@ export function AudioPlayer({ item, className, mediaRef, onTime, onFailed }: { i
   }
 
   return (
-    <div className={cn("flex items-center gap-3 rounded-xl bg-background/50 px-3 py-2 ring-1 ring-inset ring-border/70", className)}>
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-background/50 px-3 py-2 ring-1 ring-inset ring-border/70", className)}>
       {src && (
         <audio
           ref={(el) => {
@@ -90,9 +90,9 @@ export function AudioPlayer({ item, className, mediaRef, onTime, onFailed }: { i
             disabled={!src || !duration}
             aria-label={A.seek}
             aria-valuetext={`${formatClock(current * 1000)} / ${formatClock(duration * 1000)}`}
-            className="h-1 min-w-0 flex-1 cursor-pointer accent-[var(--brand-violet)]"
+            className="h-1 min-w-[4.5rem] flex-1 cursor-pointer accent-[var(--brand-violet)]"
           />
-          <span className="shrink-0 font-mono text-[12px] text-muted-foreground tabular-nums">
+          <span className="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground tabular-nums">
             {formatClock(current * 1000)} / {formatClock(duration * 1000)}
           </span>
         </>
