@@ -81,7 +81,7 @@ fastcdc = "5"
 keyring = "4"
 hmac = "0.12"
 crypto_box = { version = "0.9", features = ["chacha20", "std"] }
-libp2p = { version = "0.57", default-features = false, features = ["tokio", "macros", "ed25519", "tcp", "noise", "yamux", "relay", "dns"] }
+libp2p = { version = "0.57", default-features = false, features = ["tokio", "macros", "ed25519", "tcp", "noise", "yamux", "relay", "dns", "websocket"] }
 libp2p-webrtc = { version = "0.10.0-alpha", features = ["tokio", "pem"] }
 libp2p-webrtc-utils = "0.5"
 webrtc = "0.17"

@@ -410,6 +410,12 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
                     </span>
                   </Alert>
                 )}
+                {overview?.tunnel && (
+                  <p className="flex items-center gap-2 rounded-xl bg-brand-cyan/[0.07] px-3.5 py-2.5 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-brand-cyan/25">
+                    <Globe2 className="size-4 shrink-0 text-brand-cyan" aria-hidden="true" />
+                    <span className="min-w-0 truncate">{D.devTunnel(overview.tunnel)}</span>
+                  </p>
+                )}
                 <div className="grid gap-9 md:grid-cols-[264px_minmax(0,1fr)] md:items-start">
                   <Qr invitation={invitation} />
                   <div className="min-w-0 space-y-6">

@@ -98,6 +98,7 @@ export const mobile: typeof tr = {
       allowed: "The firewall now lets your phone in. Tap “Try again” on the phone.",
       stillClosed: "The permission was saved, but the firewall still looks closed. Check BlackShard's entry in the firewall settings.",
     },
+    devTunnel: (host: string) => `Development tunnel on: ${host}. If the phone can't reach this computer over Wi-Fi, it connects through here; the address stays the same across restarts.`,
     noKeychain: "The keychain isn't available on this computer. After a restart the profile can't be unlocked from the phone; open it on the desktop.",
     awake: "While a phone is paired the computer doesn't sleep when idle; the screen still turns off and locks.",
   },

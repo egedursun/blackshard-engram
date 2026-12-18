@@ -83,6 +83,7 @@ struct Hello {
     relay: Vec<String>,
     stun: Vec<String>,
     collective: Option<String>,
+    tunnel: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -116,6 +117,7 @@ fn hello(state: &AppState, profile: &str) -> Result<Hello, serde_json::Value> {
         relay: route.as_ref().map(|r| r.relay.clone()).unwrap_or_default(),
         stun: route.as_ref().map(|r| r.stun.clone()).unwrap_or_default(),
         collective: route.map(|r| r.collective),
+        tunnel: super::port_of(profile).and_then(super::dev_tunnel),
     })
 }
 

@@ -97,6 +97,7 @@ export const mobile = {
       allowed: "Güvenlik duvarı artık telefon bağlantılarına izin veriyor. Telefonda “Yeniden dene”ye bas.",
       stillClosed: "İzin kaydedildi ama güvenlik duvarı hâlâ kapalı görünüyor. Güvenlik duvarı ayarlarından BlackShard'ın durumuna bak.",
     },
+    devTunnel: (host: string) => `Geliştirme tüneli açık: ${host}. Telefon Wi-Fi'den ulaşamazsa buradan bağlanır; uygulama yeniden başlayınca adres aynı kalır.`,
     noKeychain: "Bu bilgisayarda anahtar zinciri kullanılamıyor. Bilgisayar yeniden başlayınca kilit telefondan açılamaz; profili masaüstünde açman gerekir.",
     awake: "Eşleşmiş telefon varken bilgisayar boştayken uyumaz; ekran yine kapanır ve kilitlenir.",
   },

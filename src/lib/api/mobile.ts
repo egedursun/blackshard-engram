@@ -17,6 +17,7 @@ export interface MobileOverview {
   mode: MobileMode;
   keychain: boolean;
   managed: ManagedState;
+  tunnel?: string | null;
 }
 
 export type FirewallState = "open" | "blocked" | "ask" | "unknown";

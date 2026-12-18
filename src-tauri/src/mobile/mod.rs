@@ -1,4 +1,5 @@
 pub mod addrs;
+pub mod devtunnel;
 pub mod dispatch;
 pub mod firewall;
 mod inbound;
@@ -221,8 +222,18 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
         .with_tokio()
         .with_tcp(tcp::Config::default(), noise::Config::new, yamux::Config::default)
         .map_err(|e| AppError::Internal(e.to_string()))?
-        .with_other_transport(|k| libp2p_webrtc::tokio::Transport::new(k.clone(), cert).map(|(p, c), _| (p, StreamMuxerBox::new(c))))
-        .unwrap_or_else(|never| match never {})
+        .with_other_transport(|k| -> Result<_, Box<dyn std::error::Error + Send + Sync>> {
+            let webrtc = libp2p_webrtc::tokio::Transport::new(k.clone(), cert).map(|(p, c), _| (p, StreamMuxerBox::new(c)));
+            let websocket = libp2p::websocket::Config::new(tcp::tokio::Transport::new(tcp::Config::default()))
+                .upgrade(libp2p::core::upgrade::Version::V1)
+                .authenticate(noise::Config::new(k)?)
+                .multiplex(yamux::Config::default())
+                .map(|(p, c), _| (p, StreamMuxerBox::new(c)));
+            Ok(webrtc.or_transport(websocket).map(|either, _| match either {
+                futures_util::future::Either::Left(out) | futures_util::future::Either::Right(out) => out,
+            }))
+        })
+        .map_err(|e| AppError::Internal(e.to_string()))?
         .with_relay_client(noise::Config::new, yamux::Config::default)
         .map_err(|e| AppError::Internal(e.to_string()))?
         .with_behaviour(|_, relay| Behaviour { inbound: inbound::Behaviour::new(arrivals), relay })
@@ -232,6 +243,13 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
     for listen in [format!("/ip4/0.0.0.0/udp/{port}/webrtc-direct"), format!("/ip6/::/udp/{port}/webrtc-direct")] {
         if let Ok(addr) = listen.parse::<Multiaddr>() {
             let _ = swarm.listen_on(addr);
+        }
+    }
+    if cfg!(debug_assertions) {
+        if let Ok(addr) = format!("/ip4/127.0.0.1/tcp/{port}/ws").parse::<Multiaddr>() {
+            if swarm.listen_on(addr).is_ok() {
+                devtunnel::ensure(port);
+            }
         }
     }
     let (orders, mut orders_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -389,6 +407,14 @@ pub fn notify(profile: &str, title: &str, body: &str, page: &str) {
     });
 }
 
+pub(crate) fn dev_tunnel(port: u16) -> Option<String> {
+    if cfg!(debug_assertions) {
+        devtunnel::host(port)
+    } else {
+        None
+    }
+}
+
 pub(crate) fn port_of(profile: &str) -> Option<u16> {
     inner().lock().nodes.get(profile).map(|node| node.port)
 }
@@ -455,6 +481,7 @@ pub struct Overview {
     pub mode: Mode,
     pub keychain: bool,
     pub managed: managed::Managed,
+    pub tunnel: Option<String>,
 }
 
 pub fn overview(state: &AppState, profile: &str) -> AppResult<Overview> {
@@ -468,7 +495,7 @@ pub fn overview(state: &AppState, profile: &str) -> AppResult<Overview> {
             .iter()
             .map(|d| DeviceView { id: d.id.clone(), name: d.name.clone(), paired_at: d.paired_at, last_seen: d.last_seen, connected: d.id.parse::<PeerId>().is_ok_and(|p| connected.contains(&p) || over_managed.contains_key(&p)) })
             .collect();
-        return Ok(Overview { devices, mode: secrets.mode, keychain: node.store == Store::Keychain, managed: *node.managed.status.lock() });
+        return Ok(Overview { devices, mode: secrets.mode, keychain: node.store == Store::Keychain, managed: *node.managed.status.lock(), tunnel: dev_tunnel(node.port) });
     }
     drop(guard);
     let stored = secrets::load(state, profile)?;
@@ -480,7 +507,7 @@ pub fn overview(state: &AppState, profile: &str) -> AppResult<Overview> {
         ),
         None => (Vec::new(), Mode::default(), true),
     };
-    Ok(Overview { devices, mode, keychain, managed: managed::Managed::Off })
+    Ok(Overview { devices, mode, keychain, managed: managed::Managed::Off, tunnel: None })
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -507,6 +534,8 @@ struct Ticket<'a> {
     s: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     x: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    w: Option<String>,
 }
 
 pub const PWA_URL: &str = match option_env!("BLACKSHARD_MOBILE_URL") {
@@ -552,6 +581,7 @@ pub async fn invite(state: &AppState, profile: &str, name: &str, mode: Mode) -> 
         r: route.as_ref().map(|r| r.relay.clone()).unwrap_or_default(),
         s: route.as_ref().map(|r| r.stun.clone()).unwrap_or_default(),
         x: route.map(|r| r.collective),
+        w: dev_tunnel(port),
     };
     let json = serde_json::to_vec(&ticket).map_err(|e| AppError::Internal(e.to_string()))?;
     let url = format!("{PWA_URL}#p={}", base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, json));

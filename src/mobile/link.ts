@@ -1,6 +1,7 @@
 import { createLibp2p, type Libp2p } from "libp2p";
 import { webRTC, webRTCDirect } from "@libp2p/webrtc";
 import { circuitRelayTransport } from "@libp2p/circuit-relay-v2";
+import { webSockets } from "@libp2p/websockets";
 import { noise } from "@chainsafe/libp2p-noise";
 import { yamux } from "@chainsafe/libp2p-yamux";
 import { identify } from "@libp2p/identify";
@@ -30,6 +31,7 @@ export interface Pairing {
   relay?: string[];
   stun?: string[];
   collective?: string | null;
+  tunnel?: string | null;
 }
 
 export interface Ticket {
@@ -45,6 +47,7 @@ export interface Ticket {
   r?: string[];
   s?: string[];
   x?: string;
+  w?: string;
 }
 
 export interface Hello {
@@ -61,6 +64,7 @@ export interface Hello {
   relay?: string[];
   stun?: string[];
   collective?: string | null;
+  tunnel?: string | null;
 }
 
 export class RemoteError extends Error {
@@ -141,7 +145,7 @@ async function deviceKey(): Promise<PrivateKey> {
   return key;
 }
 
-type Target = Pick<Pairing, "ips" | "port" | "certhash" | "peer" | "relay" | "stun">;
+type Target = Pick<Pairing, "ips" | "port" | "certhash" | "peer" | "relay" | "stun" | "tunnel">;
 
 function addresses(target: Target): Multiaddr[] {
   const direct = target.ips.map((ip) => multiaddr(`/${ip.includes(":") ? "ip6" : "ip4"}/${ip}/udp/${target.port}/webrtc-direct/certhash/${target.certhash}`));
@@ -152,7 +156,8 @@ function addresses(target: Target): Multiaddr[] {
       return [];
     }
   });
-  return [...direct, ...relayed];
+  const tunneled = target.tunnel ? [multiaddr(`/dns4/${target.tunnel}/tcp/443/wss/p2p/${target.peer}`)] : [];
+  return [...direct, ...relayed, ...tunneled];
 }
 
 async function race(node: Libp2p, targets: Multiaddr[], peer: string): Promise<Connection> {
@@ -206,7 +211,7 @@ export class Link {
 
   get target(): Target {
     const p = this.pairing;
-    return "k" in p ? { ips: p.i, port: p.o, certhash: p.c, peer: p.k, relay: p.r ?? [], stun: p.s ?? [] } : p;
+    return "k" in p ? { ips: p.i, port: p.o, certhash: p.c, peer: p.k, relay: p.r ?? [], stun: p.s ?? [], tunnel: p.w ?? null } : p;
   }
 
   onStatus(listener: (up: boolean) => void): () => void {
@@ -224,7 +229,7 @@ export class Link {
     const iceServers = (this.target.stun ?? []).map((urls) => ({ urls }));
     const node = await createLibp2p({
       privateKey: await deviceKey(),
-      transports: [webRTCDirect({ dataChannel }), circuitRelayTransport(), webRTC({ dataChannel, rtcConfiguration: { iceServers } })],
+      transports: [webRTCDirect({ dataChannel }), circuitRelayTransport(), webRTC({ dataChannel, rtcConfiguration: { iceServers } }), webSockets()],
       connectionEncrypters: [noise()],
       streamMuxers: [yamux()],
       services: { identify: identify({ runOnConnectionOpen: false }) },

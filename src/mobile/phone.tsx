@@ -64,12 +64,12 @@ function routeOf(fresh: string[] | undefined, kept: string[] | undefined): strin
 }
 
 function pairingFrom(ticket: Ticket, hello: Hello): Pairing {
-  return { profile: hello.profile, name: hello.name, peer: ticket.k, certhash: ticket.c, port: hello.port || ticket.o, ips: Array.from(new Set([...ticket.i, ...hello.ips])), mode: hello.mode, keychain: hello.keychain, relay: routeOf(hello.relay, ticket.r), stun: routeOf(hello.stun, ticket.s), collective: hello.collective ?? ticket.x ?? null };
+  return { profile: hello.profile, name: hello.name, peer: ticket.k, certhash: ticket.c, port: hello.port || ticket.o, ips: Array.from(new Set([...ticket.i, ...hello.ips])), mode: hello.mode, keychain: hello.keychain, relay: routeOf(hello.relay, ticket.r), stun: routeOf(hello.stun, ticket.s), collective: hello.collective ?? ticket.x ?? null, tunnel: hello.tunnel ?? ticket.w ?? null };
 }
 
 function refreshed(pairing: Pairing, hello: Hello): Pairing {
   const ips = Array.from(new Set([...pairing.ips, ...hello.ips]));
-  return { ...pairing, name: hello.name, port: hello.port || pairing.port, ips, mode: hello.mode, keychain: hello.keychain, relay: routeOf(hello.relay, pairing.relay), stun: routeOf(hello.stun, pairing.stun), collective: hello.collective ?? pairing.collective ?? null };
+  return { ...pairing, name: hello.name, port: hello.port || pairing.port, ips, mode: hello.mode, keychain: hello.keychain, relay: routeOf(hello.relay, pairing.relay), stun: routeOf(hello.stun, pairing.stun), collective: hello.collective ?? pairing.collective ?? null, tunnel: hello.tunnel ?? pairing.tunnel ?? null };
 }
 
 const UPDATE_GUARD = "blackshard.mobile.updated";

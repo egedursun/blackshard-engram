@@ -29,6 +29,7 @@
     "@libp2p/identify": "4.1.21",
     "@libp2p/peer-id": "6.0.19",
     "@libp2p/webrtc": "8.0.2",
+    "@libp2p/websockets": "10.1.29",
     "@multiformats/multiaddr": "13.0.3",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-alert-dialog": "^1.1.14",
