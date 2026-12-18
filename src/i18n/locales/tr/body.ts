@@ -13,7 +13,7 @@ export const body = {
   stageFallback: "Çalışıyor",
   installStages: {
     download: "Modeller indiriliyor",
-    runtime: "Python bileşenleri kuruluyor (yaklaşık 1 GB, birkaç dakika sürebilir)",
+    runtime: "Python bileşenleri kuruluyor (birkaç dakika sürebilir)",
     done: "Kurulum tamamlandı",
   },
   installFallback: "Kuruluyor",
@@ -26,7 +26,7 @@ export const body = {
   install: {
     title: "Beden motorunu kur",
     body: (size: string) =>
-      `SAM 3D Body beden modeli ve doku tamamlama modeli (${size}) ile yaklaşık 1 GB Python bileşeni bir kez indirilir; diskinde bunlar için yeterli boş yer olmalı. Her şey bilgisayarında çalışır; fotoğrafların ve klonun hiçbir yere gönderilmez.`,
+      `SAM 3D Body beden modeli ve doku tamamlama modeli (${size}) ile çalıştıkları Python bileşenleri bir kez indirilir; diskinde bunlar için yeterli boş yer olmalı. Her şey bilgisayarında çalışır; fotoğrafların ve klonun hiçbir yere gönderilmez.`,
     connecting: "Bağlanıyor…",
     speed: (value: string) => `${value}/sn`,
     elapsed: (time: string) => `${time} geçti`,

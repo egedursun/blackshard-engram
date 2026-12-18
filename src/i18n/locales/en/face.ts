@@ -17,7 +17,7 @@ export const face: Messages["face"] = {
   installStages: {
     download: "Downloading models",
     extract: "Unpacking files",
-    runtime: "Installing Python components (about 2 GB, this can take a few minutes)",
+    runtime: "Installing Python components (this can take a few minutes)",
     benchmark: "Measuring this computer's speed",
     done: "Installation complete",
   },
@@ -31,7 +31,7 @@ export const face: Messages["face"] = {
   install: {
     title: "Install the face engine",
     body: (size: string) =>
-      `The LAM face model and the talking-face model that animates your profile photo (${size}), plus about 2 GB of Python components, are downloaded once; make sure you have enough free disk space for them. Everything runs on your computer; your photo and your clone are never sent anywhere.`,
+      `The LAM face model and the talking-face model that animates your profile photo (${size}), plus the Python components they run on, are downloaded once; make sure you have enough free disk space for them. Everything runs on your computer; your photo and your clone are never sent anywhere.`,
     connecting: "Connecting…",
     speed: (value: string) => `${value}/s`,
     elapsed: (time: string) => `${time} elapsed`,
