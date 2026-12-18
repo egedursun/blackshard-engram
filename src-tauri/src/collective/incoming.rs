@@ -164,6 +164,12 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) -> bool {
         recover(&me, data).await;
     }
     super::ratings::flush(&state, data).await;
+    let local = super::load(&state, &data.profile_id);
+    if local.specters_pending || local.blocks_pending || local.limits_pending {
+        if let Ok(client) = super::client::Client::new() {
+            let _ = super::presence::send_pending(&client, &super::client::Signer { id: &me.id, key: &me.key }, &state, data).await;
+        }
+    }
     let waiting = talk::inbox(&me).await.unwrap_or_default();
     let limits = limits(data);
     let now = crate::commands::now_ms();
@@ -216,6 +222,9 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) -> bool {
         if with_desk(&data.profile_id, |d| d.running.contains_key(&incoming.id)) {
             continue;
         }
+        if !serves(data, &incoming.from, &incoming.specters) {
+            continue;
+        }
         let session = data.conn().ok().and_then(|c| threads::thread(&c, "in", &incoming.from, &incoming.conversation).ok().flatten()).map(|t| t.session_id);
         let verdict = allowed(&incoming.from, session.as_deref());
         match verdict {
@@ -246,6 +255,15 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) -> bool {
         });
     }
     held.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn serves(data: &UserData, from: &str, selection: &[String]) -> bool {
+    let Ok(conn) = data.conn() else { return false };
+    let Ok(book) = crate::specters::load(&conn) else { return false };
+    if book.paused || threads::blocked(&conn).map_or(true, |list| list.iter().any(|id| id == from)) {
+        return false;
+    }
+    !selection.is_empty() && selection.iter().all(|id| book.get(id).is_some_and(|s| s.on && (s.everyone || s.people.iter().any(|p| p.id == from))))
 }
 
 async fn run_owner(app: &AppHandle, data: &Arc<UserData>, turn: &threads::OwnerTurn) -> AppResult<()> {

@@ -1219,7 +1219,9 @@
       "job_no_balance": "Kurduğun bir iş tetiklendi ama bakiyen yetmediği için çalışmadı; ücret alınmadı.",
       "chain_full": "Bu iş için ayrılan sınır doldu; devam etmesi için yaz.",
       "extra_outside": "Bu konuşmada şu an arayana ait süren bir tur yok; ek mesaj yalnızca arayanın başlattığı bir turun içinde gönderilebilir.",
-      "extra_balance": "Arayanın bakiyesi bu mesajın trafiğine yetmediği için iletilmedi."
+      "extra_balance": "Arayanın bakiyesi bu mesajın trafiğine yetmediği için iletilmedi.",
+      "locked": "Giden ve Gelen konuşmalarında konuşmacı değiştirilemez ve konuşma geri sarılamaz.",
+      "read_only": "Gelen konuşmalar salt okunurdur; arayana yalnızca klonun yazar."
     },
     "rating": {
       "score": "Puan {rules.rating_min} ile {rules.rating_max} arasında bir tam sayıdır.",
