@@ -26,7 +26,7 @@ self.addEventListener("message", (event) => {
 async function fresh(request: Request): Promise<Response> {
   const cache = await caches.open(CACHE);
   try {
-    const response = await fetch(request);
+    const response = request.mode === "navigate" ? await fetch(request.url, { cache: "no-cache", credentials: "same-origin" }) : await fetch(request, { cache: "no-cache" });
     if (response.ok) void cache.put(request, response.clone());
     return response;
   } catch {
