@@ -101,6 +101,12 @@ impl Deref for AppState {
 
 pub const PROFILES_EVENT: &str = "profiles://changed";
 
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Startup {
+    pub newer_data: bool,
+}
+
 pub fn lang_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>, profile_id: &str) -> crate::i18n::Lang {
     use tauri::Manager;
     app.try_state::<AppState>().and_then(|state| state.runtime(profile_id)).map(|runtime| runtime.lang()).unwrap_or_else(crate::i18n::interface)

@@ -52,6 +52,7 @@ function checkPassword(id: string, password: unknown) {
   throw { code: "validation", message: left > 0 ? `Şifre yanlış. Geçici kilitlenmeden önce ${left} deneme hakkın kaldı.` : "Çok fazla hatalı deneme yapıldı. 30 saniye sonra yeniden dene." };
 }
 let active: Profile | null = null;
+let switchedOffSeen = false;
 const opened = new Set<string>();
 let autoSignedIn = false;
 
@@ -1128,6 +1129,13 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "terms_accept":
       termsAccepted = APP_VERSION;
       return { acceptedVersion: termsAccepted, currentVersion: APP_VERSION };
+    case "startup_status":
+      return { newerData: new URLSearchParams(window.location.search).has("newer") };
+    case "engram_switched_off":
+      return new URLSearchParams(window.location.search).has("imported") && !switchedOffSeen ? { specters: true, server: true, keys: 2, computer: true, servers: 1, triggers: 3, rules: 4 } : null;
+    case "engram_switched_off_seen":
+      switchedOffSeen = true;
+      return null;
     case "list_profiles":
       return profiles;
     case "active_profile":

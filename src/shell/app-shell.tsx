@@ -69,6 +69,8 @@ import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 import { useIsPhone } from "@/lib/use-phone";
 import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY, OPEN_MOBILE_EVENT, PAGE_SHOWN_EVENT } from "@/lib/open-page";
+import { requestSettings } from "@/lib/settings-request";
+import { SwitchedOffDialog } from "@/components/profile/switched-off-dialog";
 import { EngramSheet, PhoneTabBar, PhoneTopBar, type NavMark } from "./phone-nav";
 
 export type PageKey = "overview" | "chat" | "automation" | "archive" | "collective" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "about";
@@ -878,6 +880,14 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         </>
       )}
       <BrainDialog />
+      <SwitchedOffDialog
+        onOpenPlace={(place) => {
+          if (place === "specters") return go("collective");
+          if (place === "triggers") return go("automation");
+          requestSettings(place);
+          go("chat");
+        }}
+      />
     </div>
     </BrainProvider>
     </MediaProvider>

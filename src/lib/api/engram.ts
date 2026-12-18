@@ -2,6 +2,16 @@ import { call, subscribe, upload } from "./core";
 import { downloadPath, onPhone, pickAndStage } from "./phone-files";
 import type { Profile } from "./profiles";
 
+export interface SwitchedOff {
+  specters: boolean;
+  server: boolean;
+  keys: number;
+  computer: boolean;
+  servers: number;
+  triggers: number;
+  rules: number;
+}
+
 export interface BrainStats {
   answered: Record<string, number>;
   experienceWords: number;
@@ -91,5 +101,7 @@ export const engramApi = {
   engramImport: (path: string, password: string) => call<Profile>("engram_import", { path, password }),
   engramCancel: () => call<void>("engram_cancel"),
   engramReveal: (path: string) => call<void>("engram_reveal", { path }),
+  engramSwitchedOff: () => call<SwitchedOff | null>("engram_switched_off"),
+  engramSwitchedOffSeen: () => call<void>("engram_switched_off_seen"),
   onEngramProgress: (handler: (p: EngramProgress) => void) => subscribe<EngramProgress>("engram://progress", handler),
 };

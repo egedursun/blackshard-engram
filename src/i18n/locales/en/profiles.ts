@@ -50,6 +50,12 @@ export const profiles: Messages["profiles"] = {
     notStored: "Your password is never stored. It only unlocks your data.",
     saveAndContinue: "Save and continue",
   },
+  newerData: {
+    title: "Update BlackShard",
+    body: "The users on this computer were saved by a newer version of BlackShard. This version could damage their data by opening it, so it opens none of them.",
+    hint: "Install the latest BlackShard and open it again; your data is untouched.",
+    quit: "Quit",
+  },
   remove: {
     title: (name: string) => `Permanently delete ${name}?`,
     body: "Recordings, transcripts, memories, writings, photos, chats, the voice and face clones and API keys will be deleted from this computer. This can't be undone.",

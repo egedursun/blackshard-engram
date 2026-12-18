@@ -84,6 +84,12 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             enable_linux_microphone(app)?;
             let data_dir = app.path().app_data_dir()?;
+            if profiles::newer_than_app(&data_dir.join("profiles.db")) {
+                app.manage(state::Startup { newer_data: true });
+                tray::install(app.handle());
+                return Ok(());
+            }
+            app.manage(state::Startup { newer_data: false });
             let state = AppState::open(data_dir.clone())?;
             tools::computer::room::windows::configure(&data_dir);
             chat::claude::prepare_guard(&data_dir);
@@ -109,6 +115,7 @@ pub fn run() {
         })
         .on_window_event(tray::on_window_event)
         .invoke_handler(tauri::generate_handler![
+            commands::account::startup_status,
             commands::account::list_profiles,
             commands::account::create_profile,
             commands::account::set_ui_language,
@@ -486,6 +493,8 @@ pub fn run() {
             commands::engram::engram_verify,
             commands::engram::engram_cancel,
             commands::engram::engram_reveal,
+            commands::engram::engram_switched_off,
+            commands::engram::engram_switched_off_seen,
             experience::commands::experiences_list,
             experience::commands::experience_get,
             experience::commands::experience_pick_files,

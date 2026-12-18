@@ -13,6 +13,7 @@ import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 import { LeaveSyncDialog } from "@/components/profile/leave-sync-dialog";
 import { ConsentGate } from "@/components/legal/consent-gate";
+import { UpdateGate } from "@/screens/UpdateRequiredScreen";
 import { isRemote } from "@/lib/preview-flag";
 import { PHONE_SIGNED_OUT_EVENT } from "@/lib/open-page";
 
@@ -32,10 +33,12 @@ export default function App() {
       <LanguageSync />
       <I18nRoot>
         <ErrorBoundary fullScreen>
-          <ConsentGate>
-            <Screens />
-          </ConsentGate>
-          <LeaveSyncDialog />
+          <UpdateGate>
+            <ConsentGate>
+              <Screens />
+            </ConsentGate>
+            <LeaveSyncDialog />
+          </UpdateGate>
         </ErrorBoundary>
       </I18nRoot>
     </>

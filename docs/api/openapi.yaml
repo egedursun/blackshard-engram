@@ -400,6 +400,31 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/startup_status":
+    post:
+      tags:
+        - Users
+      operationId: startup_status
+      summary: Startup status
+      x-client-method: api.startupStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: object
+                properties:
+                  newerData:
+                    type: boolean
+                required:
+                  - newerData
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/update_birth_date":
     post:
       tags:
@@ -497,6 +522,39 @@ paths:
               schema:
                 oneOf:
                   - $ref: "#/components/schemas/ProfilePhoto"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/profile_photo_card":
+    post:
+      tags:
+        - Profile photo
+      operationId: profile_photo_card
+      summary: Profile photo card
+      x-client-method: api.profilePhotoCard
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                profileId:
+                  type: string
+              required:
+                - profileId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ProfilePhotoCard"
                   - type: "null"
         default:
           description: The command failed.
@@ -2640,8 +2698,8 @@ paths:
       tags:
         - DNA
       operationId: dna_add
-      summary: Dna add
-      x-client-method: api.dnaAdd
+      summary: Dna pick
+      x-client-method: api.dnaPick
       requestBody:
         required: true
         content:
@@ -2729,26 +2787,6 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/DnaStatus"
-        default:
-          description: The command failed.
-          content:
-            "application/json":
-              schema:
-                $ref: "#/components/schemas/AppError"
-  "/dna_pick":
-    post:
-      tags:
-        - DNA
-      operationId: dna_pick
-      summary: Dna pick
-      x-client-method: api.dnaPick
-      responses:
-        "200":
-          description: Success.
-          content:
-            "application/json":
-              schema:
-                $ref: "#/components/schemas/DnaAdded"
         default:
           description: The command failed.
           content:
@@ -8682,6 +8720,44 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/engram_switched_off":
+    post:
+      tags:
+        - Engram and brain
+      operationId: engram_switched_off
+      summary: Engram switched off
+      x-client-method: api.engramSwitchedOff
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/SwitchedOff"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/engram_switched_off_seen":
+    post:
+      tags:
+        - Engram and brain
+      operationId: engram_switched_off_seen
+      summary: Engram switched off seen
+      x-client-method: api.engramSwitchedOffSeen
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/engram_verify":
     post:
       tags:
@@ -13251,6 +13327,8 @@ components:
             - chargeback
             - clawback
             - chargeback_recovered
+            - mobile_traffic
+            - correction
             - unknown
         amountMicro:
           type: number
@@ -15782,6 +15860,19 @@ components:
         - quality
         - source
         - updatedAt
+    ProfilePhotoCard:
+      type: object
+      properties:
+        path:
+          type: string
+        crop:
+          $ref: "#/components/schemas/PhotoCrop"
+        updatedAt:
+          type: number
+      required:
+        - path
+        - crop
+        - updatedAt
     ProfileRuntime:
       type: object
       properties:
@@ -16589,6 +16680,31 @@ components:
         - index
         - caption
         - takenOn
+    SwitchedOff:
+      type: object
+      properties:
+        specters:
+          type: boolean
+        server:
+          type: boolean
+        keys:
+          type: number
+        computer:
+          type: boolean
+        servers:
+          type: number
+        triggers:
+          type: number
+        rules:
+          type: number
+      required:
+        - specters
+        - server
+        - keys
+        - computer
+        - servers
+        - triggers
+        - rules
     SynthesisSegment:
       type: object
       properties:

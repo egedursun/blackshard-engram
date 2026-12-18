@@ -47,6 +47,12 @@ export const profiles = {
     notStored: "Şifren hiçbir yere kaydedilmez; yalnızca kilidi açar.",
     saveAndContinue: "Kaydet ve devam et",
   },
+  newerData: {
+    title: "BlackShard'ı güncelle",
+    body: "Bu bilgisayardaki kullanıcılar BlackShard'ın daha yeni bir sürümüyle kaydedilmiş. Bu sürüm onları açarsa verileri bozabilir, bu yüzden hiçbirini açmıyor.",
+    hint: "BlackShard'ın son sürümünü kurup yeniden aç; verilerin olduğu gibi duruyor.",
+    quit: "Çık",
+  },
   remove: {
     title: (name: string) => `${name} kalıcı olarak silinsin mi?`,
     body: "Ses kayıtları, metinler, anılar, yazılar, fotoğraflar, sohbetler, ses ve yüz klonu ile API anahtarları bu bilgisayardan silinir. Geri alınamaz.",
