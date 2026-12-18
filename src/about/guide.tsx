@@ -1,4 +1,4 @@
-import { Archive, ArrowRight, AudioLines, BookHeart, Brain, Clock, CloudUpload, Contact, Dna, FileArchive, Ghost, Images, KeyRound, Lightbulb, ListTodo, MessageCircleHeart, MessagesSquare, Mic, PersonStanding, ScanFace, ScrollText, ShieldCheck, Sparkles, UserPlus, Volume2, Waves, type LucideIcon } from "lucide-react";
+import { Archive, ArrowRight, AudioLines, BookHeart, Brain, Clock, CloudUpload, Contact, Dna, FileArchive, Ghost, Images, KeyRound, Lightbulb, ListTodo, MessageCircleHeart, MessagesSquare, Mic, PersonStanding, ScanFace, ScrollText, ShieldCheck, Smartphone, Sparkles, UserPlus, Volume2, Waves, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 
 import { GenerationsArt } from "./gem-art";
 import { Kicker, SectionTitle, type GuideTarget } from "./shared";
+import { isRemote } from "@/lib/preview-flag";
 
 const JOURNEY = [
   { key: "account", icon: UserPlus },
@@ -15,7 +16,7 @@ const JOURNEY = [
   { key: "chat", icon: MessageCircleHeart },
 ] as const;
 
-type CardKey = "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "chat" | "tasks" | "archive" | "brain" | "engram" | "collective" | "specters";
+type CardKey = "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "chat" | "tasks" | "archive" | "brain" | "engram" | "collective" | "specters" | "mobile";
 
 type Card = { key: CardKey; icon: LucideIcon; target: GuideTarget };
 
@@ -50,6 +51,7 @@ const GROUPS: { key: "tell" | "identity" | "talk" | "keep"; tone: string; cards:
       { key: "tasks", icon: ListTodo, target: "automation" },
       { key: "archive", icon: Archive, target: "archive" },
       { key: "brain", icon: Brain, target: "overview" },
+      { key: "mobile", icon: Smartphone, target: "mobile" },
     ],
   },
   {
@@ -99,7 +101,7 @@ function GuideCard({ card, tone, wide, onNavigate }: { card: Card; tone: string;
         <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-amber-300" />
         {text.tip}
       </p>
-      {onNavigate && (
+      {onNavigate && !(isRemote && card.target === "mobile") && (
         <div className={cn("mt-4 flex justify-end", wide && "md:col-start-2")}>
           <Button variant="ghost" size="sm" onClick={() => onNavigate(card.target)} className="text-muted-foreground hover:text-foreground">
             {t.about.guide.goTo[card.target]} <ArrowRight />

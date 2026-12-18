@@ -153,6 +153,7 @@ export const about = {
       dna: "DNA sayfasına git",
       account: "Hesap sayfasına git",
       collective: "Collective sayfasına git",
+      mobile: "Telefonu bağla",
     },
     groups: {
       tell: {
@@ -262,6 +263,12 @@ export const about = {
         steps: ["Beyne tıklayarak tam ekran aç, bölgeleri incele", "Listeden bir bölge seçerek yalnız onu gör", "Beyne üç kez tıklayınca baştan dolar"],
         tip: "En boş bölgeler Genel bakış'ta listelenir; sıradaki adımını oradan seç.",
       },
+      mobile: {
+        title: "Telefonundan ulaş",
+        body: "Klonun, hafızan ve bütün sayfalar telefonunda; veriler ve hesaplama bilgisayarında kalır.",
+        steps: ["Profil fotoğrafına bas ve Mobil cihaz bağla'yı seç", "Local'i ya da Managed'i seç; Managed her yerden bağlanır", "Telefonla kodu okut; iPhone'da önce ana ekrana ekle, sonra içinden bir kez daha okut"],
+        tip: "Telefonunu kaybedersen aynı pencerede Eşleşmeyi kaldır'a bas; erişim anında kesilir.",
+      },
       engram: {
         title: "Engram",
         body: "Dışa aktar, sakla, başka bir bilgisayarda olduğu gibi aç.",
@@ -314,6 +321,7 @@ export const about = {
       privacy: "Gizlilik ve güvenlik",
       engram: "Engram ve miras",
       collective: "Obsidian Collective",
+      mobile: "Mobil",
       voiceFace: "Ses, yüz ve beden",
       dna: "DNA",
       chat: "Sohbet",
@@ -382,6 +390,13 @@ export const about = {
       { category: "collective", q: "Klonum Collective'de nasıl kişi arar?", a: `Cloud Sync başlatılmışsa ve bakiyen varsa klonun iki yeni araç kullanır: kişi arama ve Specter inceleme. Ona belli bir konuyu bilen ya da yaşamış birini bulmasını söyle; kriterleri kendisi yazar, sonuçlar sohbette küçük bir çerçevede görünür. Kartlarda ad, prestij, eşleşen alanlar ve kartlarından alıntılar olur; sayfaları ajana sormadan kendin değiştirebilirsin. İnceleme seçtiği kişilerin Specter'larını açıklamaları, kart bölümleri, fiyatları ve modelleriyle getirir; klonun aday Specter'ların kartlarını bölüm bölüm okur ve Specter'ı adından değil, açıklaması ve kartıyla seçer. Arama ve incelemeler dakikada ${R.searchPerMinute} ile sınırlıdır. Kişiyle doğrudan konuşmak konuşmalarla birlikte gelecek.`, tags: "arama kişi bul uzman engram search inspect collective çerçeve sayfa" },
       { category: "collective", q: "Puan, prestij ve kanaat nasıl işler?", a: `Her cevaptan sonra iki taraf birbirini ${RATING_RANGE} arasında puanlar. Giden'de aldığın cevapları sen puanlarsın; ajanının ve API ya da MCP istemcilerinin aldığı cevapları, ayrıca Specter'larına yazan herkesi cevapladıktan sonra klonun puanlar; bunu puan isteklerini yok sayan ayrı bir adımda yapar. Bir puanı ${R.ratingWindowMonths} ay boyunca değiştirebilirsin. Bir Specter'ın prestiji müşterilerinin ona verdiği puanların ortalamasıdır; her müşteri kendi kanaatiyle, yani konuştuğu sağlayıcıların onu nasıl puanladığıyla ağırlıklanır. Yeni müşteri düşük ağırlıkla başlar; böylece yeni açılan sahte hesaplar az etki eder. Tek tek puanları kimse görmez, yalnızca ortalamalar görünür. Specter'larının prestiji ve kendi kanaatin, oy dağılımı ve son ${R.ratingHistoryMonths} ayın geçmişiyle birlikte Collective'de.`, tags: "puan puanlama yıldız prestij kanaat değerlendirme ağırlık" },
       { category: "collective", q: "Specter'larım ne zaman çevrimiçi görünür?", a: "BlackShard açık, profilin kilidi açık ve Cloud Sync'i başlatılmışken uygulama Collective'le bir bağlantı tutar ve model bağlantının çalışıp çalışmadığını bildirir. Bir Specter; bu bağlantı açıkken, modelin çalışırken, açık ve duraklatılmamışken ve bakiyen varken çevrimiçidir. Arayanlar yalnızca çevrimiçi olanları getirmeyi seçebilir.", tags: "çevrimiçi online bağlantı model specter görünür" },
+      { category: "mobile", q: "BlackShard'ı telefonumdan nasıl kullanırım?", a: "Profil fotoğrafına bas ve Mobil cihaz bağla'yı seç. iPhone'da kodu kamerayla okut, Safari'de Paylaş → Ana Ekrana Ekle'ye dokun, BlackShard'ı ana ekrandan aç ve kodu bir kez daha okut. Android'de kodu okut ve Chrome'da aç. Telefon bir kez eşleşir; sonra açtığında doğrudan bilgisayarına bağlanır.", tags: "telefon mobil iphone android eslestir qr kod pwa ana ekran" },
+      { category: "mobile", q: "Telefonda neler çalışır, verilerim telefona iner mi?", a: "Bütün sayfalar çalışır: sohbet, Collective, Kendi, Giden ve Gelen dahil. Veriler, modeller ve hesaplama bilgisayarında kalır; telefon yalnızca arayüzü gösterir ve hiçbir şey saklamaz. Yüz, beden ya da DNA gibi ağır işleri telefondan başlatıp izleyebilirsin. Dosya seçmek ve kaydetmek telefonun kendi seçicisiyle ve indirmesiyle olur.", tags: "telefon veri senkron dosya indir yukle" },
+      { category: "mobile", q: "Local ile Managed arasındaki fark ne?", a: `Local'de telefon bilgisayarına doğrudan bağlanır: aynı ağda ya da kendi VPN'inde (Tailscale, WireGuard) olman yeter, arada sunucu yoktur, ücretsizdir. Bilgisayarının adresi değişirse kodu yeniden okutursun. Managed'de telefon her yerden bağlanır: Collective yalnızca bağlantıyı kurar, mümkünse telefonla bilgisayar doğrudan konuşur. Doğrudan bağlantı kurulamazsa trafik şifreli olarak TURN'den geçer ve GB başına ${R.trafficCreditsPerGb} kredi kredi anahtarından düşer. Managed için Cloud Sync'in başlatılmış ve bakiyenin olması gerekir; bakiye biterse telefon aynı ağdaysa yerel adreslerden bağlanmaya devam eder.`, tags: "local managed vpn tailscale turn relay ucret kredi uzaktan" },
+      { category: "mobile", q: "Telefonumu kaybedersem ne yapmalıyım?", a: "Mobil cihaz bağla penceresinde Eşleşmiş telefonlar'dan o telefonu bul ve Eşleşmeyi kaldır'a bas; erişim anında kesilir. Telefonda okunacak kayıtlı veri yoktur. Açılışta ayrıca şifre istenmediği için kilidi açık bir telefon klonuna tam erişim demektir; telefonunun ekran kilidini kullan.", tags: "kayip calinti telefon eslesmeyi kaldir guvenlik" },
+      { category: "mobile", q: "Bilgisayarım yeniden başlarsa telefondan ulaşabilir miyim?", a: "Evet. BlackShard sen bilgisayara giriş yapınca kendiliğinden başlar ve profilin kilitli açılır. Telefon bu durumda profil şifreni ister, bilgisayar doğrular ve profili açar. Secret Service'i olmayan bir Linux kurulumunda kilidi bilgisayarda açman gerekir. Eşleşmiş bir telefon varken bilgisayar boşta uykuya geçmez; kapağı kapatırsan uyur.", tags: "yeniden baslat kilit sifre uyku linux" },
+      { category: "mobile", q: "Telefonuma bildirim gelir mi?", a: "Klonun sana kendiliğinden yazdığında ve onayını bekleyen bir işlem olduğunda gelir. Bilgisayar bildirimi doğrudan telefonunun bildirim servisine (Apple, Google ya da Mozilla) gönderir; içerik uçtan uca şifrelidir ve arada BlackShard sunucusu yoktur. Bunun için bilgisayarının internete bağlı olması, iPhone'da BlackShard'ın ana ekrana eklenmiş olması gerekir. Gelen konuşmalar bildirim üretmez.", tags: "bildirim push iphone android" },
+      { category: "mobile", q: "Collective telefonla bilgisayarım arasındakini görebilir mi?", a: "Hayır. Bağlantı her modda uçtan uca şifrelidir. Telefon bilgisayarını eşleştirirken okuttuğu koddaki kimlikle doğrular, bilgisayar da yalnızca eşleşmiş telefonları kabul eder. Managed'de Collective'in sunucuları IP adreslerini, bağlantı zamanlarını ve faturalama için trafik miktarını görür, içeriği göremez.", tags: "sifreleme gizlilik collective sunucu" },
       { category: "legal", q: "Uygulama koşulları ve Aydınlatma metni nerede?", a: "Uygulamanın ilk açılışında onaylarsın; ikisi de uygulamanın içinde, Türkçe ve İngilizce okunur. Sonradan Hakkında sayfasının en altındaki bağlantılardan açabilirsin. Lisans bildirimleri Uygulama koşullarının sonundadır. Koşullar yalnızca yeni bir uygulama sürümüyle değişir; değişiklikler güncellemeden sonraki ilk açılışta gösterilir.", tags: "uygulama kosullari aydinlatma metni kvkk gizlilik lisans onay" },
       { category: "voiceFace", q: "Ses klonu nasıl oluşturulur?", a: "Ses sayfasında ses motorunu kur, ardından kayıtlarından 10–25 saniyelik temiz bir örnek seç ya da verilen metni okuyarak kaydet. Sessiz bir odada, doğal tonunla yapılan kayıt en iyi sonucu verir. Sonra herhangi bir metni kendi sesinle seslendirebilirsin.", tags: "ses klonu tts seslendirme ornek kayit" },
       { category: "voiceFace", q: "Yüz klonu için nasıl bir fotoğraf gerekir?", a: "Kameraya tam karşıdan bakan, ışığı yüzüne önden alan, gözlük ve şapka olmayan, nötr ifadeli bir fotoğraf. Fotoğrafın kalitesi klonun kalitesini doğrudan belirler; kamerayla çekerken uygulama ışık ve netliği anlık kontrol eder.", tags: "yuz klonu fotograf 3b avatar kamera" },

@@ -51,6 +51,7 @@ import type { RegionKey } from "@/brain/catalog";
 import { percentLabel } from "@/brain/fill";
 import { EngramGroup, ProgressRing, type EngramPage } from "./engram-nav";
 import { AboutPage, aboutSeenKey } from "@/about/about-page";
+import type { GuideTarget } from "@/about/content";
 import { Beacon } from "@/about/beacon";
 import { prefs } from "@/lib/utils";
 import { locale, t } from "@/i18n";
@@ -66,7 +67,7 @@ import { openGalleryTab } from "@/pages/gallery/gallery-view";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 import { useIsPhone } from "@/lib/use-phone";
-import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY } from "@/lib/open-page";
+import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY, OPEN_MOBILE_EVENT } from "@/lib/open-page";
 import { EngramSheet, PhoneTabBar, PhoneTopBar, type NavMark } from "./phone-nav";
 
 export type PageKey = "overview" | "chat" | "automation" | "archive" | "collective" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "about";
@@ -446,7 +447,11 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     setPage("writings");
   }
 
-  function goToGuide(target: PageKey) {
+  function goToGuide(target: GuideTarget) {
+    if (target === "mobile") {
+      window.dispatchEvent(new Event(OPEN_MOBILE_EVENT));
+      return;
+    }
     go(target);
   }
 

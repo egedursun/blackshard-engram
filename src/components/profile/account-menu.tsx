@@ -13,6 +13,7 @@ import { LockProfileDialog } from "@/components/profile/lock-profile-dialog";
 import { MobileDialog } from "@/components/profile/mobile-dialog";
 import { isRemote } from "@/lib/preview-flag";
 import { useIsPhone } from "@/lib/use-phone";
+import { OPEN_MOBILE_EVENT } from "@/lib/open-page";
 
 function initialOf(name: string) {
   return name.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
@@ -53,6 +54,12 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
   const [others, setOthers] = useState<{ profile: Profile; runtime: ProfileRuntime }[]>([]);
   const [confirmLock, setConfirmLock] = useState(false);
   const [pairing, setPairing] = useState(false);
+  useEffect(() => {
+    if (isRemote) return;
+    const open = () => setPairing(true);
+    window.addEventListener(OPEN_MOBILE_EVENT, open);
+    return () => window.removeEventListener(OPEN_MOBILE_EVENT, open);
+  }, []);
   const phone = useIsPhone();
   const [busy, setBusy] = useState(false);
 

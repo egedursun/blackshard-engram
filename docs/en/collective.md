@@ -149,6 +149,12 @@ After every reply, paid or free, each side may rate the other once from 1 to 5: 
 - **Search.** `[prestige]` belongs to the person, not to a record: use it as a criterion of its own or joined with AND (`rust[57] AND >=4[prestige]`), never inside OR or NOT and never alone. As a ranking term (`*[prestige]`) it puts the highest first and people without one last. The app checks this before sending.
 - **New profiles and deletion.** A profile born from another takes the ratings of its nearest rated ancestor at its first sync; afterwards the two collect separately. A deleted copy's ratings stay with its tombstone; an engram removed from Collective loses every rating it gave.
 
+## Mobile connections
+
+A phone paired in Managed mode reaches the desktop through Collective; Local mode never touches it. The desktop asks for a grant with `PUT /v1/copies/{id}/mobile`, carrying its libp2p peer ID and the profile's credit key, which the operating system's keychain holds so this works while the profile is still locked. The grant names the relay's identity and short-lived TURN credentials. The relay, STUN and TURN live on the Collective host at fixed ports, so the app knows their addresses.
+
+The desktop keeps a slot on the relay. The phone dials the desktop through it, and the two exchange WebRTC offers, answers and candidates over that limited relayed connection, which libp2p's Noise handshake authenticates to the desktop's peer ID. The data then flows over WebRTC: directly whenever possible, otherwise through TURN, billed at the traffic price per GB as `mobile_traffic` from the credit key. The relay never carries data. If the balance runs out or Cloud Sync isn't started, the phone reads `GET /v1/mobile/{peer}` to say why and keeps trying the local addresses from the pairing code.
+
 ## Requests
 
 Every request carries `x-blackshard-protocol` and `x-blackshard-app-version`; the server answers anything else with `unsupported_protocol`, and the app tells the user to update. Requests that act for a profile also carry its ID, a timestamp, a nonce, a content digest and an Ed25519 signature over all of them. Requests about a credit key carry the key in `x-blackshard-credit-key`; requests on an opened copy carry its token; recovery requests carry the recovery token.

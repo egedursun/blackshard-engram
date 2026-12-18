@@ -149,6 +149,12 @@ Biri, başka bir kişinin Specter'larıyla ya Giden sekmesinden bizzat (H2A) ya 
 - **Arama.** `[prestige]` bir kayda değil kişiye aittir: tek başına bir kriter olarak ya da VE ile bağlı kullanılır (`rust[57] AND >=4[prestige]`); VEYA ya da DEĞİL içinde ve tek kriter olarak kullanılamaz. Sıralama terimi olarak (`*[prestige]`) en yükseği öne, puanı olmayanları sona koyar. Uygulama bunu göndermeden önce denetler.
 - **Yeni profiller ve silme.** Bir profilden doğan profil, ilk sync'inde ata zincirindeki puanı olan en yakın atanın puanlarını devralır; sonrasında ikisi ayrı biriktirir. Silinen kopyanın puanları mezar taşıyla kalır; Collective'den kaldırılan engramın verdiği bütün puanlar silinir.
 
+## Mobil bağlantılar
+
+Managed modda eşleşmiş bir telefon masaüstüne Collective üzerinden ulaşır; Local mod Collective'e hiç dokunmaz. Masaüstü `PUT /v1/copies/{id}/mobile` ile izin ister ve isteğe libp2p peer ID'sini ve profilin kredi anahtarını koyar. Kredi anahtarı işletim sisteminin anahtar zincirinde durduğu için bu, profil kilitliyken de çalışır. İzin, relay'in kimliğini ve kısa ömürlü TURN bilgilerini içerir. Relay, STUN ve TURN, Collective sunucusunda sabit portlarda çalışır; adreslerini uygulama bilir.
+
+Masaüstü relay'de bir yer tutar. Telefon masaüstünü bu relay üzerinden arar ve iki taraf WebRTC teklifini, cevabını ve adaylarını süre ve veri sınırlı bu bağlantı üzerinden değiş tokuş eder; libp2p'nin Noise el sıkışması bu bağlantıyı masaüstünün peer ID'sine bağlar. Veri sonra WebRTC üzerinden akar: mümkünse doğrudan, değilse TURN üzerinden; TURN trafiği GB başına trafik fiyatıyla `mobile_traffic` olarak kredi anahtarından düşer. Relay hiçbir zaman veri taşımaz. Bakiye biterse ya da Cloud Sync başlatılmamışsa telefon nedenini `GET /v1/mobile/{peer}` ile öğrenip söyler ve eşleştirme kodundaki yerel adresleri denemeye devam eder.
+
 ## İstekler
 
 Her istek `x-blackshard-protocol` ve `x-blackshard-app-version` başlıklarını taşır. Sunucu bunlar olmadan gelen her isteğe `unsupported_protocol` ile cevap verir ve uygulama kullanıcıya güncellemesini söyler. Bir profil adına yapılan istekler ayrıca onun ID'sini, bir zaman damgasını, bir nonce'u, içerik özetini ve bunların hepsi üzerinde bir Ed25519 imzasını taşır. Kredi anahtarıyla ilgili istekler anahtarı `x-blackshard-credit-key` içinde, açılmış bir kopyadaki istekler onun jetonunu, kurtarma istekleri kurtarma jetonunu taşır.
