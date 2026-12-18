@@ -36,6 +36,9 @@ let termsAccepted: string | null = new URLSearchParams(window.location.search).h
 let profiles: Profile[] = [
   { id: "0123456789abcdef0123456789abcdef", displayName: "Elif Aksoy", createdAt: NOW - 45 * DAY, lastSignedInAt: NOW - 3_600_000, birthDate: "1992-03-14", passwordChangeRequired: false, language: "tr", gender: "female" },
   { id: "fedcba9876543210fedcba9876543210", displayName: "Ahmet Aksoy", createdAt: NOW - 30 * DAY, lastSignedInAt: NOW - 86_400_000, birthDate: "1964-09-02", passwordChangeRequired: true, language: "tr", gender: "male" },
+  ...(new URLSearchParams(window.location.search).has("many")
+    ? Array.from({ length: 998 }, (_, i): Profile => ({ id: (i + 4096).toString(16).padStart(8, "0").repeat(4), displayName: `Deneme ${i + 3}`, createdAt: NOW - (i + 60) * DAY, lastSignedInAt: null, birthDate: "1990-01-01", passwordChangeRequired: false, language: "tr", gender: "other" }))
+    : []),
 ];
 const passwords: Record<string, string> = { "0123456789abcdef0123456789abcdef": "Admin12345!", fedcba9876543210fedcba9876543210: "Admin12345!" };
 const failures: Record<string, number> = {};
