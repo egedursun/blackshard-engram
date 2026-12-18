@@ -3,8 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const THRESHOLD = 96;
 
 export function useStickToBottom(following: boolean) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null);
+  const scrollNode = useRef<HTMLDivElement | null>(null);
+  scrollNode.current = scrollEl;
   const stick = useRef(true);
   const pinnedUntil = useRef(0);
   const follow = useRef(following);
@@ -13,9 +15,10 @@ export function useStickToBottom(following: boolean) {
   const [atBottom, setAtBottom] = useState(true);
 
   useEffect(() => {
-    const el = scrollRef.current;
-    const content = contentRef.current;
+    const el = scrollEl;
+    const content = contentEl;
     if (!el || !content) return;
+    if (stick.current) el.scrollTop = el.scrollHeight;
     let last = el.scrollTop;
     const onScroll = () => {
       const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -40,22 +43,22 @@ export function useStickToBottom(following: boolean) {
       observer.disconnect();
       el.removeEventListener("scroll", onScroll);
     };
-  }, []);
+  }, [scrollEl, contentEl]);
 
   const pin = useCallback(() => {
     stick.current = true;
     pinnedUntil.current = performance.now() + 1500;
     setAtBottom(true);
-    const el = scrollRef.current;
+    const el = scrollNode.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, []);
 
   const scrollToBottom = useCallback(() => {
     stick.current = true;
     pinnedUntil.current = performance.now() + 800;
-    const el = scrollRef.current;
+    const el = scrollNode.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, []);
 
-  return { scrollRef, contentRef, atBottom, pin, scrollToBottom };
+  return { scrollRef: setScrollEl, contentRef: setContentEl, atBottom, pin, scrollToBottom };
 }
