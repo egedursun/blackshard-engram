@@ -49,7 +49,7 @@ export function ListToolbar<K extends string>({
     <div className="space-y-2.5">
       <div className="flex items-center gap-2">
         <SearchField value={query} onChange={onQueryChange} placeholder={placeholder} label={searchLabel} className="min-w-0 flex-1" />
-        {action}
+        {action && <div className="contents max-md:[&_button]:h-11 max-md:[&_button]:min-w-11 max-md:[&_button]:rounded-xl">{action}</div>}
       </div>
       {(sort || filters) && (
         <div className="flex items-center gap-2">
@@ -71,7 +71,7 @@ export function ListToolbar<K extends string>({
               aria-expanded={open}
               aria-controls={panelId}
               title={open ? t.common.filtersHide : t.common.filtersShow}
-              className={cn("h-9 shrink-0 gap-2 px-3 text-[13px]", !sort && "flex-1 justify-start", active > 0 && "text-foreground ring-brand-violet/45")}
+              className={cn("h-9 shrink-0 gap-2 px-3 text-[13px] max-md:h-11 max-md:rounded-xl max-md:text-[14px]", !sort && "flex-1 justify-start", active > 0 && "text-foreground ring-brand-violet/45")}
             >
               <SlidersHorizontal className="size-4" />
               {t.common.filters}
@@ -82,7 +82,7 @@ export function ListToolbar<K extends string>({
         </div>
       )}
       {filters && open && (
-        <div id={panelId} className="space-y-2 rounded-xl bg-card/40 p-2 ring-1 ring-inset ring-border/60">
+        <div id={panelId} className="space-y-2 rounded-xl bg-card p-2 shadow-[0_12px_30px_-18px_rgba(0,0,0,.8)] ring-1 ring-inset ring-border max-md:p-3">
           {filters.children}
         </div>
       )}

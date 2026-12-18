@@ -35,7 +35,7 @@ export function SearchField({
         placeholder={placeholder}
         aria-label={label}
         spellCheck={false}
-        className={cn("h-9 pr-9 pl-9 text-[13.5px] [&::-webkit-search-cancel-button]:hidden", inputClassName)}
+        className={cn("h-9 pr-9 pl-9 text-[13.5px] max-md:h-11 max-md:rounded-xl max-md:text-[15px] [&::-webkit-search-cancel-button]:hidden", inputClassName)}
       />
       {value && (
         <button
