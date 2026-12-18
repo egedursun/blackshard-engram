@@ -266,10 +266,7 @@ pub fn get_any(conn: &Connection, id: &str) -> AppResult<Option<Artifact>> {
 }
 
 pub fn get(conn: &Connection, viewer: &Viewer, id: &str) -> AppResult<Option<Artifact>> {
-    Ok(get_any(conn, id)?.filter(|a| match a.speaker.as_deref() {
-        None => true,
-        Some(owner) => viewer.key().as_deref() == Some(speaker_key(owner).as_str()),
-    }))
+    Ok(get_any(conn, id)?.filter(|a| viewer.sees_speaker(a.speaker.as_deref())))
 }
 
 fn visible(conn: &Connection, viewer: &Viewer, id: &str) -> AppResult<Artifact> {

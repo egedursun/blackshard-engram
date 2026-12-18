@@ -1221,7 +1221,9 @@
       "job_no_balance": "A job you set up was due but didn't run because your balance didn't cover it; nothing was charged.",
       "chain_full": "The limit set for this job has been reached; write to have it go on.",
       "extra_outside": "There's no turn of the caller's running in this conversation now; an extra message can only be sent inside a turn the caller started.",
-      "extra_balance": "It wasn't delivered because the caller's balance didn't cover its traffic."
+      "extra_balance": "It wasn't delivered because the caller's balance didn't cover its traffic.",
+      "locked": "In Outgoing and Incoming conversations the speaker can't be changed and the conversation can't be rewound.",
+      "read_only": "Incoming conversations are read-only; only your clone writes to the caller."
     },
     "rating": {
       "score": "A rating is a whole number from {rules.rating_min} to {rules.rating_max}.",

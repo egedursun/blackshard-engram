@@ -174,7 +174,7 @@ function SyncSteps({ state, onBuy, onStarted, children }: { state: CollectiveSta
                 {S.password}
               </label>
               <div className="flex max-w-xl gap-2 max-sm:flex-col [&>*:first-child]:flex-1">
-                <PasswordInput id="collective-start-password" value={password} onChange={(e) => setPassword(e.target.value)} invalid={action.error !== null} disabled={action.busy} autoComplete="current-password" />
+                <PasswordInput id="collective-start-password" value={password} onChange={(e) => setPassword(e.target.value)} invalid={action.error !== null} disabled={action.busy} autoComplete="current-password" placeholder={S.passwordPlaceholder} />
                 <Button type="submit" disabled={action.busy || missing === null || missing > 0} className="h-10 shrink-0 px-5">
                   {action.busy ? <Loader2 className="animate-spin" /> : <CloudUpload />} {S.start}
                 </Button>

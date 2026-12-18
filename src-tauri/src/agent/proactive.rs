@@ -314,11 +314,7 @@ pub fn sent(conn: &rusqlite::Connection, viewer: &super::Viewer, from: Option<i6
     let mut out = Vec::new();
     for (session, at, content, title) in rows {
         let speaker = super::session_speaker(conn, &session)?.map(|s| s.0);
-        let visible = match speaker.as_deref() {
-            None => true,
-            Some(owner) => viewer.key().as_deref() == Some(super::speaker_key(owner).as_str()),
-        };
-        if !visible {
+        if !viewer.sees_speaker(speaker.as_deref()) {
             continue;
         }
         let text = match serde_json::from_str::<Value>(&content) {

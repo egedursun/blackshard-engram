@@ -338,6 +338,9 @@ pub async fn chat_set_speaker(app: AppHandle, state: State<'_, AppState>, sessio
     let owner = tenant.profile_id.clone();
     let (session, changed) = blocking(move || {
         let conn = tenant.conn()?;
+        if crate::collective::threads::thread_of_session(&conn, &session_id)?.is_some() {
+            return Err(AppError::Validation(crate::t!("core.collective.talk.locked")));
+        }
         let change = crate::agent::set_session_speaker(&conn, &session_id, speaker.as_deref(), true, now_ms())?;
         let session = store::get_session(&conn, &session_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.session_not_found")))?;
         Ok((session, change == crate::agent::SpeakerChange::Changed))
@@ -438,6 +441,10 @@ pub async fn chat_attach(state: State<'_, AppState>, request: Request<'_>) -> Ap
 
 #[crate::command]
 pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>) -> AppResult<ChatSendResult> {
+    let tenant = state.active_data()?;
+    if crate::collective::threads::thread_of_session(&*tenant.conn()?, &session_id)?.is_some_and(|t| t.direction == "in") {
+        return Err(AppError::Validation(crate::t!("core.collective.talk.read_only")));
+    }
     send(&app, &state, session_id, text, attachments, artifact, None).await
 }
 
@@ -661,6 +668,9 @@ pub async fn chat_rewind(app: AppHandle, state: State<'_, AppState>, message_id:
         let target = store::get_message(&conn, &message_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.message_not_found")))?;
         if target.role != "user" {
             return Err(AppError::Validation(crate::t!("core.commands.chat.rewind_only_questions")));
+        }
+        if crate::collective::threads::thread_of_session(&conn, &target.session_id)?.is_some() {
+            return Err(AppError::Validation(crate::t!("core.collective.talk.locked")));
         }
         let restored = if mode != RewindMode::Chat { crate::tools::computer::checkpoints::restore(&conn, &target.session_id, target.created_at)? } else { Vec::new() };
         if mode != RewindMode::Files {

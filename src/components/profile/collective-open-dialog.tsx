@@ -279,6 +279,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
                       invalid={error !== null}
                       disabled={busy}
                       autoComplete="off"
+                      placeholder={O.passwordPlaceholder}
                       className="h-11 pl-10"
                     />
                   </div>
@@ -333,7 +334,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
                         {O.revealPassword}
                       </label>
                       <div className="flex gap-2 max-sm:flex-col [&>*:first-child]:flex-1">
-                        <PasswordInput id="collective-reveal-password" autoFocus value={pickPassword} onChange={(e) => setPickPassword(e.target.value)} disabled={revealing} autoComplete="off" className="h-10" />
+                        <PasswordInput id="collective-reveal-password" autoFocus value={pickPassword} onChange={(e) => setPickPassword(e.target.value)} disabled={revealing} autoComplete="off" placeholder={O.passwordPlaceholder} className="h-10" />
                         <Button type="submit" disabled={revealing} className="h-10 shrink-0">
                           {revealing ? <Loader2 className="animate-spin" /> : <KeyRound />} {O.reveal}
                         </Button>

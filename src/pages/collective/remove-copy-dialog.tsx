@@ -91,7 +91,7 @@ export function RemoveCopyDialog({ profileId, open, onClose, onRemoved, onPause,
                   <label htmlFor="collective-remove-password" className="block text-[12.5px] font-medium text-muted-foreground">
                     {R.password}
                   </label>
-                  <PasswordInput id="collective-remove-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} invalid={action.error !== null} disabled={action.busy} autoComplete="current-password" />
+                  <PasswordInput id="collective-remove-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} invalid={action.error !== null} disabled={action.busy} autoComplete="current-password" placeholder={R.passwordPlaceholder} />
                 </div>
               )}
               <div className="min-h-[20px]" aria-live="assertive">
