@@ -354,8 +354,8 @@ export const chat = {
       results: { label: "Sorgu başına sonuç", hint: "Her aramanın getireceği anı ve yazı sayısı" },
       association: {
         label: "Serbest çağrışım",
-        hint: "Dijital ikizin her mesajı okurken, aramaya gerek kalmadan aklına kendiliğinden gelen anı kırıntıları. Daha derin araştırmayı yine kendisi yapar.",
-        size: { label: "Aklına gelen parça", hint: "Her mesajda kendiliğinden aklına gelebilecek en fazla anı parçası" },
+        hint: "Dijital ikizin her mesajı okurken, aramaya gerek kalmadan aklına kendiliğinden gelen hafıza kırıntıları: cevaplar, anılar, yazılar, yaşantılar, kişiler ve anlattıkları, fotoğraflar, videolar, belgeler ve sohbetlerden kalanlar. Daha derin araştırmayı yine kendisi yapar.",
+        size: { label: "Aklına gelen parça", hint: "Her mesajda kendiliğinden aklına gelebilecek en fazla hafıza parçası" },
       },
       turns: { label: "Tur sınırı", hint: "Bir cevapta en fazla kaç araştırma adımı atabileceği" },
       context: {

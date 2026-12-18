@@ -356,7 +356,7 @@ export const chat: Messages["chat"] = {
       results: { label: "Results per query", hint: "How many memories and writings each search brings back" },
       association: {
         label: "Free association",
-        hint: "Fragments of memory that come to your digital clone's mind on their own as it reads each message, without searching. It still does deeper research itself.",
+        hint: "Fragments of memory that come to your digital clone's mind on their own as it reads each message, without searching: answers, memories, writings, experiences, people and what they told, photos, videos, documents and what is left of its conversations. It still does deeper research itself.",
         size: { label: "Fragments that come to mind", hint: "The most memory fragments that can come to mind on their own with each message" },
       },
       turns: { label: "Step limit", hint: "The most research steps it can take for a single reply" },

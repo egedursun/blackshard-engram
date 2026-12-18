@@ -49,56 +49,138 @@ fn line(reference: &str, parts: &[Option<String>], passage: &str) -> String {
     format!("- {meta}: «{}»", flat(passage))
 }
 
+fn field(src: &Value, key: &str) -> Option<String> {
+    src.get(key).and_then(Value::as_str).map(str::to_string)
+}
+
+fn fragment(hit: &Value, fields: &[&str]) -> Option<String> {
+    fields.iter().find_map(|f| hit.pointer(&format!("/highlight/{f}/0")).and_then(Value::as_str)).map(str::to_string)
+}
+
+fn period(src: &Value) -> Option<String> {
+    match (field(src, "event_date"), field(src, "event_end"), field(src, "event_precision")) {
+        (Some(start), Some(end), _) if start != end => Some(format!("{start}…{end}")),
+        (Some(start), _, Some(precision)) if precision != "day" => Some(format!("~{start}")),
+        (start, _, _) => start,
+    }
+}
+
+fn score(hit: &Value) -> f64 {
+    hit.get("_score").and_then(Value::as_f64).unwrap_or(0.0)
+}
+
+fn body(text: &str, size: usize, fields: &[&str], filter: Option<Value>, collapse: &str, highlight: &[&str], source: &[&str]) -> Value {
+    let mut query = json!({ "must": [{ "multi_match": { "query": text, "fields": fields, "type": "most_fields" } }] });
+    if let Some(filter) = filter {
+        query["filter"] = json!([filter]);
+    }
+    let lights: serde_json::Map<String, Value> = highlight.iter().map(|f| (f.to_string(), json!({}))).collect();
+    json!({
+        "size": size,
+        "query": { "bool": query },
+        "collapse": { "field": collapse },
+        "highlight": { "fields": lights, "require_field_match": false, "fragment_size": FRAGMENT, "number_of_fragments": 1, "pre_tags": [""], "post_tags": [""] },
+        "_source": source
+    })
+}
+
+async fn hits(client: &Client, index: &str, body: Value) -> Vec<Value> {
+    let Ok(value) = client.search_lenient(index, body).await else { return Vec::new() };
+    value.pointer("/hits/hits").and_then(Value::as_array).cloned().unwrap_or_default()
+}
+
+fn record(hit: &Value) -> Option<Found> {
+    let src = hit.get("_source")?;
+    let passage = fragment(hit, &["content.exact", "content.prefix", "content"])?;
+    let with = src.get("participants").and_then(Value::as_array).map(|p| p.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));
+    let reference = format!("record_key: {}", field(src, "record_key")?);
+    Some(Found { score: score(hit), line: line(&reference, &[field(src, "kind"), period(src), field(src, "title"), with], &passage) })
+}
+
+fn person(hit: &Value) -> Option<Found> {
+    let src = hit.get("_source")?;
+    let passage = fragment(hit, &["content.exact", "content.prefix", "content"]).or_else(|| field(src, "name"))?;
+    let reference = format!("record_key: {}", field(src, "record_key")?);
+    let who = field(src, "teller_name").or_else(|| field(src, "name"));
+    Some(Found { score: score(hit), line: line(&reference, &[field(src, "kind"), period(src), who], &passage) })
+}
+
+fn photo(hit: &Value) -> Option<Found> {
+    let src = hit.get("_source")?;
+    let passage = fragment(hit, &["user_caption.exact", "user_caption.prefix", "user_caption", "ai_caption.exact", "ai_caption"]).or_else(|| field(src, "user_caption")).or_else(|| field(src, "ai_caption"))?;
+    let reference = format!("photo_id: {}", field(src, "photo_id")?);
+    let owner = field(src, "record_key").map(|k| format!("record_key: {k}"));
+    Some(Found { score: score(hit), line: line(&reference, &[Some("photo".into()), field(src, "taken_on"), owner], &passage) })
+}
+
+fn window(hit: &Value) -> Option<Found> {
+    let src = hit.get("_source")?;
+    let passage = fragment(hit, &["content.exact", "content"])?;
+    let reference = format!("record_key: {}", field(src, "record_key")?);
+    let ms = |k: &str| src.get(k).and_then(Value::as_i64);
+    let span = ms("window_start_ms").zip(ms("window_end_ms")).map(|(a, b)| format!("window_ms: {a}–{b}"));
+    Some(Found { score: score(hit), line: line(&reference, &[field(src, "modality"), period(src), field(src, "name"), span], &passage) })
+}
+
 async fn engram(client: Option<Client>, profile_id: &str, text: &str, size: usize) -> Vec<Found> {
     let Some(client) = client else { return Vec::new() };
-    let body = json!({
-        "size": size,
-        "query": {
-            "bool": {
-                "must": [{ "multi_match": { "query": text, "fields": ["title^2", "title.exact^1.5", "content^3", "content.exact^2", "content.prefix"], "type": "most_fields" } }],
-                "filter": [{ "terms": { "kind": ENGRAM_KINDS } }]
-            }
-        },
-        "collapse": { "field": "record_key" },
-        "highlight": { "fields": { "content.exact": {}, "content.prefix": {}, "content": {} }, "require_field_match": false, "fragment_size": FRAGMENT, "number_of_fragments": 1, "pre_tags": [""], "post_tags": [""] },
-        "_source": ["kind", "record_key", "title", "event_date", "event_end", "event_precision", "participants"]
-    });
-    let Ok(value) = client.search_lenient(&crate::search::schema::text_alias(profile_id), body).await else { return Vec::new() };
-    value
-        .pointer("/hits/hits")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|h| {
-            let src = h.get("_source")?;
-            let field = |k: &str| src.get(k).and_then(Value::as_str).map(str::to_string);
-            let passage = ["content.exact", "content.prefix", "content"].iter().find_map(|f| h.pointer(&format!("/highlight/{f}/0")).and_then(Value::as_str))?;
-            let when = match (field("event_date"), field("event_end"), field("event_precision")) {
-                (Some(start), Some(end), _) if start != end => Some(format!("{start}…{end}")),
-                (Some(start), _, Some(precision)) if precision != "day" => Some(format!("~{start}")),
-                (start, _, _) => start,
-            };
-            let with = src.get("participants").and_then(Value::as_array).map(|p| p.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));
-            let reference = format!("record_key: {}", field("record_key")?);
-            Some(Found { score: h.get("_score").and_then(Value::as_f64).unwrap_or(0.0), line: line(&reference, &[field("kind"), when, field("title"), with], passage) })
-        })
-        .collect()
+    let records = body(
+        text,
+        size,
+        &["title^2", "title.exact^1.5", "content^3", "content.exact^2", "content.prefix"],
+        Some(json!({ "terms": { "kind": ENGRAM_KINDS } })),
+        "record_key",
+        &["content.exact", "content.prefix", "content"],
+        &["kind", "record_key", "title", "event_date", "event_end", "event_precision", "participants"],
+    );
+    let people = body(
+        text,
+        size,
+        &["content^3", "content.exact^2", "content.prefix", "name^2", "nickname^2", "relation", "title", "organization", "teller_name"],
+        None,
+        "record_key",
+        &["content.exact", "content.prefix", "content"],
+        &["kind", "record_key", "name", "teller_name", "event_date", "event_end", "event_precision"],
+    );
+    let photos = body(
+        text,
+        size,
+        &["user_caption^3", "user_caption.exact^2", "user_caption.prefix", "ai_caption", "ai_caption.exact"],
+        None,
+        "photo_id",
+        &["user_caption.exact", "user_caption.prefix", "user_caption", "ai_caption.exact", "ai_caption"],
+        &["photo_id", "record_key", "taken_on", "user_caption", "ai_caption"],
+    );
+    let media = body(text, size, &["content^2", "content.exact", "name"], None, "media_id", &["content.exact", "content"], &["record_key", "modality", "window_start_ms", "window_end_ms", "event_date", "event_end", "name"]);
+    let indices = [
+        crate::search::schema::text_alias(profile_id),
+        crate::search::people_index::alias(profile_id),
+        crate::search::photos::alias(profile_id),
+        crate::perception::index::alias(crate::perception::store::Scope::Engram, profile_id),
+    ];
+    let (records, people, photos, media) = tokio::join!(hits(&client, &indices[0], records), hits(&client, &indices[1], people), hits(&client, &indices[2], photos), hits(&client, &indices[3], media));
+    records.iter().filter_map(record).chain(people.iter().filter_map(person)).chain(photos.iter().filter_map(photo)).chain(media.iter().filter_map(window)).collect()
 }
 
 async fn agent(client: &Client, data: &UserData, viewer: &Viewer, text: &str, size: usize) -> Vec<Found> {
     if !crate::tools::registry::agent_memory_enabled(data) {
         return Vec::new();
     }
-    let kinds: Vec<Kind> = crate::agent::tools::SEARCHABLE.into_iter().chain(crate::tools::registry::artifacts_enabled(data).then_some(Kind::Artifact)).collect();
+    let kinds: Vec<Kind> = crate::agent::tools::SEARCHABLE.into_iter().chain([Kind::Document]).chain(crate::tools::registry::artifacts_enabled(data).then_some(Kind::Artifact)).collect();
     let q = index::Query { text, kinds: &kinds, from: None, to: None, record: None, limit: size, skip: 0, per_record: true };
-    let Ok((hits, _)) = index::search(client, &data.profile_id, viewer, &q).await else { return Vec::new() };
-    hits.into_iter()
-        .filter_map(|h| {
-            let passage = h.passages.first()?.clone();
-            let reference = format!("id: {}", h.id);
-            Some(Found { score: h.score, line: line(&reference, &[Some(h.kind), h.when.map(crate::chat::iso_day), h.title, h.speaker], &passage) })
-        })
-        .collect()
+    let image_query = crate::agent::images::ImageQuery { vector: None, text, limit: size, skip: 0, from: None, to: None };
+    let (records, images) = tokio::join!(index::search(client, &data.profile_id, viewer, &q), crate::agent::images::search(client, &data.profile_id, viewer, &image_query));
+    let records = records.map(|(hits, _)| hits).unwrap_or_default().into_iter().filter_map(|h| {
+        let passage = h.passages.first()?.clone();
+        let reference = format!("id: {}", h.id);
+        Some(Found { score: h.score, line: line(&reference, &[Some(h.kind), h.when.map(crate::chat::iso_day), h.title, h.speaker], &passage) })
+    });
+    let images = images.map(|(hits, _)| hits).unwrap_or_default().into_iter().filter_map(|h| {
+        let passage = h.ai_caption.clone().or_else(|| h.name.clone())?;
+        let reference = format!("id: {}", h.image_id);
+        Some(Found { score: h.score, line: line(&reference, &[Some(Kind::Image.as_str().into()), h.shown_on, h.name, h.shown_by], &passage) })
+    });
+    records.chain(images).collect()
 }
 
 #[cfg(test)]
