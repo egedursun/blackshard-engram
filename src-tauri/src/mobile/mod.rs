@@ -27,6 +27,7 @@ pub use secrets::{Device, Mode, Secrets, Store};
 
 pub const CHANGED_EVENT: &str = "mobile://changed";
 const RELAY_RETRY_SECS: u64 = 30;
+const FAREWELL_SECS: u64 = 3;
 
 pub trait Duplex: futures_util::AsyncRead + futures_util::AsyncWrite + Unpin + Send {}
 
@@ -178,11 +179,16 @@ pub fn profile_closed(_profile: &str) {
     changed();
 }
 
+fn halt(node: Node) {
+    let _ = node.orders.send(Order::Stop);
+    managed::close_all(&node.managed.connections);
+    node.managed.wake.notify_one();
+}
+
 fn stop(profile: &str) {
-    if let Some(node) = inner().lock().nodes.remove(profile) {
-        let _ = node.orders.send(Order::Stop);
-        managed::close_all(&node.managed.connections);
-        node.managed.wake.notify_one();
+    let node = inner().lock().nodes.remove(profile);
+    if let Some(node) = node {
+        halt(node);
     }
 }
 
@@ -346,6 +352,9 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
 }
 
 fn seen(state: &AppState, profile: &str, shared: &Arc<Mutex<Secrets>>, peer: &PeerId) {
+    if !inner().lock().nodes.get(profile).is_some_and(|node| Arc::ptr_eq(&node.secrets, shared)) {
+        return;
+    }
     let id = peer.to_string();
     let snapshot = {
         let mut secrets = shared.lock();
@@ -412,8 +421,22 @@ pub(crate) fn dev_tunnel(port: u16) -> Option<String> {
     }
 }
 
+fn trusted_elsewhere<'a>(nodes: impl Iterator<Item = (&'a str, &'a Secrets)>, profile: &str, id: &str) -> Vec<String> {
+    nodes.filter(|(other, secrets)| *other != profile && secrets.devices.iter().any(|d| d.id == id && d.trusted)).map(|(other, _)| other.to_string()).collect()
+}
+
 pub(crate) fn trust(state: &AppState, profile: &str, peer: &PeerId, trusted: bool) {
     let id = peer.to_string();
+    if trusted {
+        let others = {
+            let guard = inner().lock();
+            let locked: Vec<(&str, parking_lot::MutexGuard<'_, Secrets>)> = guard.nodes.iter().map(|(p, node)| (p.as_str(), node.secrets.lock())).collect();
+            trusted_elsewhere(locked.iter().map(|(p, s)| (*p, &**s)), profile, &id)
+        };
+        for other in others {
+            let _ = update_device(state, &other, &id, |device| device.trusted = false);
+        }
+    }
     if device_of(profile, peer).is_some_and(|d| d.trusted != trusted) {
         let _ = update_device(state, profile, &id, |device| device.trusted = trusted);
     }
@@ -678,8 +701,39 @@ pub fn unpair(state: &AppState, profile: &str, id: &str) -> AppResult<()> {
 }
 
 pub fn forget_profile(registry: &rusqlite::Connection, profile: &str) {
-    stop(profile);
-    inner().lock().pairing.remove(profile);
+    let node = {
+        let mut guard = inner().lock();
+        guard.pairing.remove(profile);
+        guard.nodes.remove(profile)
+    };
     let _ = secrets::forget(registry, profile);
+    if let Some(node) = node {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(FAREWELL_SECS)).await;
+            halt(node);
+        });
+    }
     changed();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Device, Secrets};
+
+    fn holding(trusted: &[(&str, bool)]) -> Secrets {
+        let devices = trusted.iter().map(|(id, trusted)| Device { id: (*id).to_string(), name: String::new(), paired_at: 0, last_seen: None, push: None, trusted: *trusted }).collect();
+        Secrets { devices, ..Secrets::default() }
+    }
+
+    #[test]
+    fn a_phone_trusted_in_one_profile_is_untrusted_everywhere_else_and_phone_management_stays_on_the_desktop() {
+        let (a, b, c) = (holding(&[("phone", true), ("other", true)]), holding(&[("phone", true)]), holding(&[("phone", false), ("other", true)]));
+        let nodes = [("a", &a), ("b", &b), ("c", &c)];
+        assert_eq!(super::trusted_elsewhere(nodes.into_iter(), "b", "phone"), vec!["a".to_string()]);
+        assert!(super::trusted_elsewhere(nodes.into_iter(), "a", "nobody").is_empty());
+        for cmd in ["mobile_invite", "mobile_cancel_invite", "mobile_set_mode", "mobile_unpair", "mobile_firewall", "mobile_firewall_allow", "mobile_firewall_settings", "sign_in", "list_profiles", "plugin:dialog|open"] {
+            assert!(super::dispatch::refused(cmd), "{cmd}");
+        }
+        assert!(!super::dispatch::refused("mobile_overview"));
+    }
 }
