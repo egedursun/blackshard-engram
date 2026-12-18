@@ -291,7 +291,8 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
     tauri::async_runtime::spawn(managed::run(state.clone(), owner.clone(), peer, shared_managed, relay_orders));
     let state = state.clone();
     tauri::async_runtime::spawn(async move {
-        let mut relay_addr: Option<Multiaddr> = None;
+        let mut relay_addrs: Vec<Multiaddr> = Vec::new();
+        let mut relay_next: usize = 0;
         let mut relay_listener: Option<libp2p::core::transport::ListenerId> = None;
         let mut relay_retry = tokio::time::interval(std::time::Duration::from_secs(RELAY_RETRY_SECS));
         loop {
@@ -301,24 +302,27 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
                     Some(Order::Stop) | None => break,
                 },
                 order = relay_rx.recv() => match order {
-                    Some(managed::Relay::Listen(addr)) => {
+                    Some(managed::Relay::Listen(addrs)) => {
                         if let Some(id) = relay_listener.take() {
                             swarm.remove_listener(id);
                         }
-                        relay_listener = swarm.listen_on(addr.clone().with(Protocol::P2pCircuit)).ok();
-                        relay_addr = Some(addr);
+                        relay_listener = addrs.first().and_then(|addr| swarm.listen_on(addr.clone().with(Protocol::P2pCircuit)).ok());
+                        relay_addrs = addrs;
+                        relay_next = 1;
                     }
                     Some(managed::Relay::Stop) => {
                         if let Some(id) = relay_listener.take() {
                             swarm.remove_listener(id);
                         }
-                        relay_addr = None;
+                        relay_addrs.clear();
                     }
                     None => {}
                 },
                 _ = relay_retry.tick() => {
-                    if let (Some(addr), None) = (relay_addr.as_ref(), relay_listener.as_ref()) {
-                        relay_listener = swarm.listen_on(addr.clone().with(Protocol::P2pCircuit)).ok();
+                    if relay_listener.is_none() && !relay_addrs.is_empty() {
+                        let addr = relay_addrs[relay_next % relay_addrs.len()].clone();
+                        relay_next = relay_next.wrapping_add(1);
+                        relay_listener = swarm.listen_on(addr.with(Protocol::P2pCircuit)).ok();
                     }
                 }
                 event = swarm.select_next_some() => match event {

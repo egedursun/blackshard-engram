@@ -82,20 +82,50 @@ fn credit_key(state: &AppState, profile: &str) -> Option<String> {
     }
 }
 
-async fn collective_ips(base: &str) -> Vec<IpAddr> {
-    let Ok(url) = reqwest::Url::parse(base) else { return Vec::new() };
-    let Some(host) = url.host_str() else { return Vec::new() };
-    let host = host.trim_start_matches('[').trim_end_matches(']').to_string();
-    if let Ok(ip) = host.parse::<IpAddr>() {
-        return vec![ip];
+async fn resolve(hosts: &[String]) -> Vec<IpAddr> {
+    let mut ips: Vec<IpAddr> = Vec::new();
+    for host in hosts {
+        let found: Vec<IpAddr> = match host.parse::<IpAddr>() {
+            Ok(ip) => vec![ip],
+            Err(_) => tokio::net::lookup_host((host.as_str(), 0)).await.map(|found| found.map(|a| a.ip()).collect()).unwrap_or_default(),
+        };
+        for ip in found {
+            if !ips.contains(&ip) {
+                ips.push(ip);
+            }
+        }
     }
-    let mut ips: Vec<IpAddr> = tokio::net::lookup_host((host.as_str(), 0)).await.map(|found| found.map(|a| a.ip()).collect()).unwrap_or_default();
     ips.sort_by_key(|ip| !ip.is_ipv4());
-    ips.dedup();
     ips
 }
 
-async fn grant(state: &AppState, profile: &str, peer: PeerId) -> Result<(Grant, Vec<IpAddr>, String), Managed> {
+fn hosts_of(grant: &Grant, base: &str) -> Vec<String> {
+    let mut hosts: Vec<String> = Vec::new();
+    for host in grant.relay_hosts.iter().filter_map(|h| proto::relay_host(h)) {
+        if !hosts.contains(&host) {
+            hosts.push(host);
+        }
+    }
+    if !hosts.is_empty() {
+        return hosts;
+    }
+    reqwest::Url::parse(base).ok().and_then(|url| url.host_str().and_then(proto::relay_host)).into_iter().collect()
+}
+
+fn routes(grant: &Grant, hosts: &[String], ips: &[IpAddr], collective: String) -> (Route, Vec<Multiaddr>) {
+    let route = Route {
+        relay: ips.iter().map(|ip| proto::relay_webrtc(*ip, &grant.relay_certhash, &grant.relay_peer)).collect(),
+        stun: hosts.iter().map(|h| proto::stun(h)).collect(),
+        turn: hosts.iter().map(|h| proto::turn(h)).collect(),
+        username: grant.turn_username.clone(),
+        credential: grant.turn_credential.clone(),
+        collective,
+    };
+    let tcp = ips.iter().filter_map(|ip| proto::relay_tcp(*ip, &grant.relay_peer).parse().ok()).collect();
+    (route, tcp)
+}
+
+async fn grant(state: &AppState, profile: &str, peer: PeerId) -> Result<(Grant, Vec<String>, Vec<IpAddr>, String), Managed> {
     let key = credit_key(state, profile).ok_or(Managed::Sync)?;
     let base = server_url().map_err(|_| Managed::Offline)?;
     let client = Client::new().map_err(|_| Managed::Offline)?;
@@ -103,12 +133,12 @@ async fn grant(state: &AppState, profile: &str, peer: PeerId) -> Result<(Grant, 
     let granted = client.json::<_, Grant>(reqwest::Method::PUT, &proto::paths::grant(profile), &[(CREDIT_KEY_HEADER, &key)], Some(&body)).await;
     match granted {
         Ok(grant) => {
-            let announced: Vec<IpAddr> = grant.relay_ips.iter().filter_map(|ip| ip.parse().ok()).collect();
-            let ips = if announced.is_empty() { collective_ips(&base).await } else { announced };
+            let hosts = hosts_of(&grant, &base);
+            let ips = resolve(&hosts).await;
             if ips.is_empty() {
                 return Err(Managed::Offline);
             }
-            Ok((grant, ips, base))
+            Ok((grant, hosts, ips, base))
         }
         Err(Fail::Api(body)) => Err(match body.code {
             ErrorCode::InsufficientBalance => Managed::Balance,
@@ -120,12 +150,12 @@ async fn grant(state: &AppState, profile: &str, peer: PeerId) -> Result<(Grant, 
 }
 
 pub enum Relay {
-    Listen(Multiaddr),
+    Listen(Vec<Multiaddr>),
     Stop,
 }
 
 pub async fn run(state: AppState, profile: String, peer: PeerId, shared: Shared, relay: mpsc::UnboundedSender<Relay>) {
-    let mut listening: Option<Multiaddr> = None;
+    let mut listening: Option<Vec<Multiaddr>> = None;
     loop {
         if relay.is_closed() {
             break;
@@ -143,18 +173,10 @@ pub async fn run(state: AppState, profile: String, peer: PeerId, shared: Shared,
             set(&shared, Managed::Connecting);
         }
         let wait = match grant(&state, &profile, peer).await {
-            Ok((grant, ips, collective)) => {
-                let tcp: Option<Multiaddr> = ips.first().and_then(|ip| proto::relay_tcp(*ip, &grant.relay_peer).parse().ok());
-                let route = Route {
-                    relay: ips.iter().map(|ip| proto::relay_webrtc(*ip, &grant.relay_certhash, &grant.relay_peer)).collect(),
-                    stun: ips.iter().map(|ip| proto::stun(*ip)).collect(),
-                    turn: ips.iter().map(|ip| proto::turn(*ip)).collect(),
-                    username: grant.turn_username.clone(),
-                    credential: grant.turn_credential.clone(),
-                    collective,
-                };
+            Ok((grant, hosts, ips, collective)) => {
+                let (route, tcp) = routes(&grant, &hosts, &ips, collective);
                 *shared.route.lock() = Some(route);
-                if let Some(tcp) = tcp.filter(|t| listening.as_ref() != Some(t)) {
+                if !tcp.is_empty() && listening.as_ref() != Some(&tcp) {
                     let _ = relay.send(Relay::Listen(tcp.clone()));
                     listening = Some(tcp);
                 }
@@ -404,5 +426,40 @@ pub fn close_all(connections: &Connections) {
         tauri::async_runtime::spawn(async move {
             let _ = pc.close().await;
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn grant(hosts: &[&str]) -> Grant {
+        Grant { relay_peer: "12D3KooWDpJ7As7BWAwRMfu1VU2WCqNjvq387JEYKDBj4kx6nXTN".into(), relay_certhash: "uEiAkH5a4DPGKUuOBjYw0CgwjvcJCJMD2K_1aluKR_tpevQ".into(), turn_username: "1:c".into(), turn_credential: "x".into(), expires_at: 0, relay_hosts: hosts.iter().map(|h| h.to_string()).collect() }
+    }
+
+    #[test]
+    fn a_mixed_host_list_gives_relay_addresses_for_every_ip_and_keeps_names_for_stun_and_turn() {
+        let g = grant(&["Collective.Example.com", "[2001:db8::7]", "bad host", "203.0.113.7", "collective.example.com"]);
+        let hosts = hosts_of(&g, "https://api.example.org");
+        assert_eq!(hosts, ["collective.example.com", "2001:db8::7", "203.0.113.7"]);
+        let ips: Vec<IpAddr> = ["198.51.100.4", "203.0.113.7", "2001:db8::7", "2001:db8::8"].iter().map(|i| i.parse().unwrap()).collect();
+        let (route, tcp) = routes(&g, &hosts, &ips, "https://api.example.org".into());
+        assert_eq!(route.relay.len(), 4);
+        assert!(route.relay[0].starts_with("/ip4/198.51.100.4/udp/4002/webrtc-direct/certhash/") && route.relay[3].starts_with("/ip6/2001:db8::8/udp/4002/webrtc-direct/certhash/"));
+        assert!(route.relay.iter().all(|r| r.parse::<Multiaddr>().is_ok()));
+        assert_eq!(route.stun, ["stun:collective.example.com:3478", "stun:[2001:db8::7]:3478", "stun:203.0.113.7:3478"]);
+        assert_eq!(route.turn[1], "turn:[2001:db8::7]:3478?transport=udp");
+        assert_eq!(tcp.len(), 4);
+        assert_eq!(tcp[2].to_string(), format!("/ip6/2001:db8::7/tcp/4001/p2p/{}", g.relay_peer));
+        assert_eq!(hosts_of(&grant(&[]), "https://collective.example.com:8443"), ["collective.example.com"]);
+        assert_eq!(hosts_of(&grant(&[]), "http://127.0.0.1:7900"), ["127.0.0.1"]);
+    }
+
+    #[tokio::test]
+    async fn resolving_puts_ipv4_first_and_drops_repeats() {
+        let ips = resolve(&["2001:db8::1".into(), "203.0.113.7".into(), "203.0.113.7".into(), "localhost".into()]).await;
+        assert_eq!(ips.iter().filter(|ip| **ip == "203.0.113.7".parse::<IpAddr>().unwrap()).count(), 1);
+        assert!(ips.windows(2).all(|w| w[0].is_ipv4() || !w[1].is_ipv4()));
+        assert!(ips.iter().any(IpAddr::is_loopback));
     }
 }
