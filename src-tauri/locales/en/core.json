@@ -1284,6 +1284,11 @@
     "unnamed_device": "Unnamed device",
     "file_forbidden": "This file can't be opened from the phone.",
     "file_missing": "File not found.",
-    "password_change_on_desktop": "This profile's password has to be changed. Change it on the desktop first."
+    "password_change_on_desktop": "This profile's password has to be changed. Change it on the desktop first.",
+    "firewall": {
+      "prompt": "BlackShard needs a firewall exception so your phone can reach this computer on the same network.",
+      "cancelled": "Permission wasn't given. You can try again any time.",
+      "no_settings": "This system has no window for firewall settings."
+    }
   }
 }

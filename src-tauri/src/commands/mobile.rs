@@ -43,3 +43,25 @@ pub async fn mobile_unpair(state: State<'_, AppState>, device: String) -> AppRes
     mobile::unpair(&state, &profile, &device)?;
     mobile::overview(&state, &profile)
 }
+
+fn port(state: &AppState) -> AppResult<u16> {
+    let (profile, _) = owner(state)?;
+    mobile::port_of(&profile).ok_or_else(|| AppError::Validation(crate::t!("core.mobile.not_running")))
+}
+
+#[crate::command]
+pub async fn mobile_firewall(state: State<'_, AppState>) -> AppResult<mobile::firewall::Firewall> {
+    let port = port(&state)?;
+    tauri::async_runtime::spawn_blocking(move || mobile::firewall::check(port)).await.map_err(|e| AppError::Internal(e.to_string()))
+}
+
+#[crate::command]
+pub async fn mobile_firewall_allow(state: State<'_, AppState>) -> AppResult<mobile::firewall::Firewall> {
+    let port = port(&state)?;
+    tauri::async_runtime::spawn_blocking(move || mobile::firewall::allow(port)).await.map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+#[crate::command]
+pub async fn mobile_firewall_settings() -> AppResult<()> {
+    tauri::async_runtime::spawn_blocking(mobile::firewall::open_settings).await.map_err(|e| AppError::Internal(e.to_string()))?
+}

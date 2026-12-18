@@ -61,6 +61,14 @@ export function mobilePreview(cmd: string, args?: Record<string, unknown>): unkn
     case "mobile_set_mode":
       mode = (args?.mode as "local" | "managed") ?? mode;
       return { devices: paired, mode, keychain: true, managed: managedState(mode) };
+    case "mobile_firewall": {
+      const query = new URLSearchParams(window.location.search);
+      return { state: query.get("firewall") ?? "open", guard: query.get("guard") ?? "macos", canAllow: true, canOpenSettings: query.get("guard") !== "ufw" };
+    }
+    case "mobile_firewall_allow":
+      return new Promise((resolve) => setTimeout(() => resolve({ state: "open", guard: new URLSearchParams(window.location.search).get("guard") ?? "macos", canAllow: true, canOpenSettings: true }), 1500));
+    case "mobile_firewall_settings":
+      return undefined;
     case "mobile_unpair":
       paired = paired.filter((device) => device.id !== args?.device);
       return { devices: paired, mode, keychain: true, managed: managedState(mode) };

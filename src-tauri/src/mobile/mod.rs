@@ -1,5 +1,6 @@
 pub mod addrs;
 pub mod dispatch;
+pub mod firewall;
 mod inbound;
 pub mod managed;
 pub mod push;

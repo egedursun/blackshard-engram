@@ -1284,6 +1284,11 @@
     "unnamed_device": "Adsız cihaz",
     "file_forbidden": "Bu dosyaya telefondan erişilemez.",
     "file_missing": "Dosya bulunamadı.",
-    "password_change_on_desktop": "Bu profilin şifresi değiştirilmeli. Şifreyi önce masaüstünde değiştir."
+    "password_change_on_desktop": "Bu profilin şifresi değiştirilmeli. Şifreyi önce masaüstünde değiştir.",
+    "firewall": {
+      "prompt": "BlackShard, telefonunun bu bilgisayara aynı ağdan bağlanabilmesi için güvenlik duvarında izin istiyor.",
+      "cancelled": "İzin verilmedi. İstediğin zaman yeniden deneyebilirsin.",
+      "no_settings": "Bu sistemde güvenlik duvarı ayarları için bir pencere yok."
+    }
   }
 }

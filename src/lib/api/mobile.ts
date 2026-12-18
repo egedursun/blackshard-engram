@@ -19,6 +19,16 @@ export interface MobileOverview {
   managed: ManagedState;
 }
 
+export type FirewallState = "open" | "blocked" | "ask" | "unknown";
+export type FirewallGuard = "macos" | "windows" | "ufw" | "firewalld" | "none";
+
+export interface MobileFirewall {
+  state: FirewallState;
+  guard: FirewallGuard;
+  canAllow: boolean;
+  canOpenSettings: boolean;
+}
+
 export interface MobileInvitation {
   url: string;
   svg: string;
@@ -30,5 +40,8 @@ export const mobileApi = {
   mobileCancelInvite: () => call<void>("mobile_cancel_invite"),
   mobileSetMode: (mode: MobileMode) => call<MobileOverview>("mobile_set_mode", { mode }),
   mobileUnpair: (device: string) => call<MobileOverview>("mobile_unpair", { device }),
+  mobileFirewall: () => call<MobileFirewall>("mobile_firewall"),
+  mobileFirewallAllow: () => call<MobileFirewall>("mobile_firewall_allow"),
+  mobileFirewallSettings: () => call<void>("mobile_firewall_settings"),
   onMobileChanged: (handler: () => void) => subscribe<null>("mobile://changed", () => handler()),
 };

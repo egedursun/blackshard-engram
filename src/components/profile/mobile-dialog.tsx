@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Camera, Check, CheckCircle2, Copy, MonitorSmartphone, Globe2, Link2, Loader2, MoonStar, PlusSquare, ScanLine, Share, ShieldCheck, Smartphone, Trash2, Wifi, type LucideIcon } from "lucide-react";
+import { BrickWall, Camera, Check, CheckCircle2, Copy, MonitorSmartphone, Globe2, Link2, Loader2, MoonStar, PlusSquare, ScanLine, Settings2, Share, ShieldCheck, Smartphone, Trash2, Wifi, type LucideIcon } from "lucide-react";
 
-import { api, toBackendError, type MobileDevice, type MobileInvitation, type ManagedState, type MobileMode, type MobileOverview } from "@/lib/api";
+import { api, toBackendError, type MobileDevice, type MobileFirewall, type MobileInvitation, type ManagedState, type MobileMode, type MobileOverview } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -69,6 +69,66 @@ function Qr({ invitation }: { invitation: MobileInvitation | null }) {
         </div>
       )}
     </figure>
+  );
+}
+
+function FirewallCard({ firewall, onChange }: { firewall: MobileFirewall; onChange: (next: MobileFirewall) => void }) {
+  const F = t.mobile.dialog.firewall;
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ tone: "success" | "muted" | "destructive"; text: string } | null>(null);
+  const allow = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const next = await api.mobileFirewallAllow();
+      onChange(next);
+      setNote(next.state === "open" ? { tone: "success", text: F.allowed } : { tone: "muted", text: F.stillClosed });
+    } catch (err) {
+      const failure = toBackendError(err);
+      setNote({ tone: failure.code === "cancelled" ? "muted" : "destructive", text: failure.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (firewall.state === "open" && note?.tone !== "success") return null;
+  if (firewall.state === "open" && note) {
+    return (
+      <Alert tone="success" onDismiss={() => setNote(null)}>
+        {note.text}
+      </Alert>
+    );
+  }
+  if (firewall.state === "unknown") return null;
+  return (
+    <section aria-labelledby="firewall-title" className="relative overflow-hidden rounded-2xl bg-[linear-gradient(135deg,color-mix(in_oklab,var(--warning)_12%,var(--card)),var(--card)_60%)] p-5 ring-1 ring-inset ring-warning/30">
+      <div className="flex items-start gap-4 max-sm:flex-col">
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-warning/30 to-warning/5 text-warning ring-1 ring-inset ring-warning/35">
+          <BrickWall className="size-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="space-y-1">
+            <h3 id="firewall-title" className="text-[15px] font-semibold text-foreground">{firewall.state === "blocked" ? F.blockedTitle : F.askTitle}</h3>
+            <p className="text-[13px] leading-relaxed text-muted-foreground">{(firewall.state === "ask" ? F.askBody[firewall.guard] : undefined) ?? F.body[firewall.guard] ?? F.body.macos}</p>
+            <p className="text-[12.5px] leading-relaxed text-muted-foreground/90">{F.scope}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {firewall.canAllow && (
+              <Button onClick={() => void allow()} disabled={busy}>
+                {busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
+                {busy ? F.waiting : F.allow}
+              </Button>
+            )}
+            {firewall.canOpenSettings && (
+              <Button variant="outline" onClick={() => void api.mobileFirewallSettings().catch((err) => setNote({ tone: "destructive", text: toBackendError(err).message }))} disabled={busy}>
+                <Settings2 /> {F.settings}
+              </Button>
+            )}
+          </div>
+          {busy && <p className="text-[12.5px] text-muted-foreground">{F.waitingHint[firewall.guard] ?? F.waitingHint.macos}</p>}
+          {note && <p role="status" className={cn("text-[12.5px] leading-snug", note.tone === "destructive" ? "text-destructive" : "text-muted-foreground")}>{note.text}</p>}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -180,7 +240,23 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [unpairing, setUnpairing] = useState<MobileDevice | null>(null);
   const [wizard, setWizard] = useState(false);
   const [buying, setBuying] = useState(false);
+  const [firewall, setFirewall] = useState<MobileFirewall | null>(null);
   const known = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setFirewall(null);
+      return;
+    }
+    let alive = true;
+    const look = () => void api.mobileFirewall().then((next) => alive && setFirewall(next)).catch(() => undefined);
+    look();
+    window.addEventListener("focus", look);
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", look);
+    };
+  }, [open]);
 
   const invite = useCallback(async (next: MobileMode) => {
     setInvitation(null);
@@ -285,6 +361,11 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
               <Alert tone="destructive" className="mb-5" onDismiss={() => setError(null)}>
                 {error}
               </Alert>
+            )}
+            {firewall && (
+              <div className="mb-7 empty:hidden">
+                <FirewallCard firewall={firewall} onChange={setFirewall} />
+              </div>
             )}
 
             {tab === "pair" ? (
