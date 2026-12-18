@@ -253,17 +253,17 @@ export function AudioSection<T extends EntryRecord>({
                 <MetricChip label={t.questions.entry.audio.speed} value={formatSpeed(recordedMs, transcriptionMs)} />
               )}
             </div>
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={onRemoveAudio} disabled={busy} className="hover:text-destructive">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-md:ml-0 max-md:grid max-md:w-full max-md:grid-cols-2 max-md:[&>button]:min-h-10 max-md:[&>button]:h-auto max-md:[&>button]:w-full max-md:[&>button]:justify-center max-md:[&>button]:py-2 max-md:[&>button]:text-center max-md:[&>button]:leading-tight max-md:[&>button]:whitespace-normal">
+              <Button variant="ghost" size="sm" onClick={onRemoveAudio} disabled={busy} className="hover:text-destructive max-md:order-4">
                 <Trash2 /> {t.questions.entry.audio.remove}
               </Button>
-              <Button variant="outline" size="sm" onClick={onImport} disabled={busy} title={t.questions.entry.importing.audioHint}>
+              <Button variant="outline" size="sm" onClick={onImport} disabled={busy} title={t.questions.entry.importing.audioHint} className="max-md:order-3">
                 <FileAudio /> {t.questions.entry.importing.audio}
               </Button>
-              <Button variant="outline" size="sm" onClick={onRerecord} disabled={busy}>
+              <Button variant="outline" size="sm" onClick={onRerecord} disabled={busy} className="max-md:order-2">
                 <Mic /> {t.questions.entry.audio.rerecord}
               </Button>
-              <Button variant={hasText ? "outline" : "default"} size="sm" onClick={onTranscribe} disabled={!modelReady || busy}>
+              <Button variant={hasText ? "outline" : "default"} size="sm" onClick={onTranscribe} disabled={!modelReady || busy} className="max-md:order-1">
                 <Wand2 /> {hasText ? t.questions.entry.audio.retranscribe : t.questions.entry.audio.transcribe}
               </Button>
             </div>
