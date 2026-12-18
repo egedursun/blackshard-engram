@@ -22,6 +22,7 @@ export const archive: Messages["archive"] = {
   searchPlaceholder: { sent: "Search by name, person, chat or something said inside", made: "Search by title, person, chat or something written inside" },
   person: { label: "Filter by person", all: "Everyone", unnamed: "People not yet known" },
   source: { label: "Filter by source", all: "Every source", chat: "Chat", api: "API", mcp: "MCP" },
+  filters: "Filters",
   sortLabel: "Sort",
   sorts: { newest: "Newest", oldest: "Oldest", updated: "Recently changed", name: "By name", largest: "Largest" },
   perPage: "Per page",

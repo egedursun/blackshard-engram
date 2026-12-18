@@ -1,5 +1,5 @@
-import { useRef, type KeyboardEvent } from "react";
-import { Inbox, Sparkles } from "lucide-react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { Inbox, SlidersHorizontal, Sparkles } from "lucide-react";
 
 import type { ArchiveCategory, ArchiveSide } from "@/lib/api";
 import { formatInteger } from "@/lib/format";
@@ -34,6 +34,8 @@ export function ArchiveToolbar({ view, sideCounts, counts, speakers, names, sour
   const sideRefs = useRef<Partial<Record<ArchiveSide, HTMLButtonElement | null>>>({});
   const categoryRefs = useRef<Partial<Record<ArchiveCategory, HTMLButtonElement | null>>>({});
   const categories = CATEGORIES;
+  const [more, setMore] = useState(false);
+  const refined = [view.person, view.source].filter(Boolean).length;
   const pickSide = (side: ArchiveSide) => onChange({ side, category: "all", person: "", source: "" });
 
   function onSideKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -87,7 +89,7 @@ export function ArchiveToolbar({ view, sideCounts, counts, speakers, names, sour
         })}
       </div>
 
-      <div role="radiogroup" aria-label={A.categoriesLabel} className="flex flex-wrap gap-2">
+      <div role="radiogroup" aria-label={A.categoriesLabel} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 scrollbar-none md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
         {categories.map((category, i) => {
           const active = category === view.category;
           const Icon = CATEGORY_ICONS[category];
@@ -104,7 +106,7 @@ export function ArchiveToolbar({ view, sideCounts, counts, speakers, names, sour
               onClick={() => onChange({ category })}
               onKeyDown={(e) => onCategoryKey(e, i)}
               className={cn(
-                "flex cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 active ? "bg-brand-violet/15 font-medium text-foreground ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70 hover:bg-accent/60 hover:text-foreground",
               )}
             >
@@ -118,8 +120,21 @@ export function ArchiveToolbar({ view, sideCounts, counts, speakers, names, sour
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 pb-5 md:grid-cols-4 xl:grid-cols-[minmax(0,1fr)_176px_150px_150px_128px] xl:items-center">
-        <SearchField value={view.query} onChange={(query) => onChange({ query })} placeholder={A.searchPlaceholder[view.side]} label={A.searchLabel} className="col-span-full xl:col-span-1" />
+      <div className="grid grid-cols-2 gap-3 pb-4 md:grid-cols-4 md:pb-5 xl:grid-cols-[minmax(0,1fr)_176px_150px_150px_128px] xl:items-center">
+        <div className="col-span-full flex gap-2 xl:col-span-1">
+          <SearchField value={view.query} onChange={(query) => onChange({ query })} placeholder={A.searchPlaceholder[view.side]} label={A.searchLabel} className="min-w-0 flex-1" />
+          <button
+            type="button"
+            onClick={() => setMore((v) => !v)}
+            aria-expanded={more}
+            aria-label={A.filters}
+            className={cn("relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring md:hidden", more || refined > 0 ? "bg-brand-violet/15 text-brand-lavender ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70")}
+          >
+            <SlidersHorizontal className="size-4" />
+            {refined > 0 && <span className="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-brand-violet text-[10px] font-semibold text-white tabular-nums">{refined}</span>}
+          </button>
+        </div>
+        <div className={cn("col-span-full grid grid-cols-2 gap-3 md:contents", !more && "max-md:hidden")}>
         <Select aria-label={A.person.label} value={view.person} onChange={(e) => onChange({ person: e.target.value })}>
           <option value="">{A.person.all}</option>
           <option value={UNNAMED}>{A.person.unnamed}</option>
@@ -152,6 +167,7 @@ export function ArchiveToolbar({ view, sideCounts, counts, speakers, names, sour
             </option>
           ))}
         </Select>
+        </div>
       </div>
     </div>
   );

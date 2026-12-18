@@ -13,6 +13,7 @@ function DialogContent({
   children,
   hideClose = false,
   onEscapeKeyDown,
+  onOpenAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { hideClose?: boolean }) {
   const [layer, setLayer] = React.useState<HTMLElement | null>(null);
@@ -21,6 +22,15 @@ function DialogContent({
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm data-[state=open]:animate-overlay-in max-md:place-items-end max-md:p-0 max-md:pt-6">
         <DialogPrimitive.Content
           ref={setLayer}
+          tabIndex={-1}
+          onOpenAutoFocus={(event) => {
+            if (onOpenAutoFocus) {
+              onOpenAutoFocus(event);
+              return;
+            }
+            event.preventDefault();
+            (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+          }}
           onEscapeKeyDown={(event) => {
             if (layer?.querySelector("[data-floating-panel]")) {
               event.preventDefault();

@@ -8,6 +8,7 @@ import { useScrollMemory } from "@/lib/use-scroll-memory";
 import { t } from "@/i18n";
 import { PageHeader } from "@/components/page-header";
 import { PAGE_CONTAINER } from "@/components/layout/page";
+import { useIsPhone } from "@/lib/use-phone";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/typography";
@@ -99,11 +100,10 @@ export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOp
   const chips = page?.counts.shown ?? last?.counts[view.side] ?? {};
   const sideEmpty = last !== null && sideCounts[view.side] === 0;
   const EmptyIcon = active ? SearchX : sideEmpty ? (view.side === "sent" ? Inbox : Sparkles) : CATEGORY_ICONS[view.category];
+  const phone = useIsPhone();
   const waiting = !page || (loading && items.length === 0);
-
-  return (
-    <div className="flex h-full flex-col">
-      <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-12")}>
+  const toolbar = (
+      <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-5 md:pt-12")}>
         <PageHeader title={A.title} description={A.description} />
         <ArchiveToolbar view={view} sideCounts={sideCounts} counts={chips} speakers={page?.speakers ?? []} names={page?.names ?? {}} sources={page?.sources ?? []} onChange={patch} />
         <InlineError message={openError} className="mb-2" />
@@ -145,9 +145,14 @@ export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOp
           </div>
         </div>
       </div>
+  );
 
+  return (
+    <div className="flex h-full flex-col">
+      {!phone && toolbar}
       <div ref={scrollRef} id="archive-panel" role="tabpanel" aria-labelledby={`archive-side-${view.side}`} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-        <div className={cn(PAGE_CONTAINER, "pt-6 pb-16")}>
+        {phone && toolbar}
+        <div className={cn(PAGE_CONTAINER, "pt-4 pb-16 md:pt-6")}>
           {error && !page ? (
             <div className="flex flex-col items-center gap-3 py-24 text-center">
               <Text variant="h3">{A.loadFailed}</Text>
@@ -176,7 +181,7 @@ export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOp
               )}
             </div>
           ) : (
-            <ul className={cn("grid gap-x-5 gap-y-8 transition-opacity sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4", loading && "opacity-70")}>
+            <ul className={cn("grid grid-cols-2 gap-x-3 gap-y-6 transition-opacity md:gap-x-5 md:gap-y-8 lg:grid-cols-3 2xl:grid-cols-4", loading && "opacity-70")}>
               {items.map((item) => (
                 <li key={`${item.side}:${item.id}`}>
                   <ArchiveCard item={item} onOpen={setOpened} />
@@ -188,7 +193,6 @@ export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOp
           {page && !waiting && total > 0 && <Pagination page={current} pageCount={pageCount} onPageChange={(p) => patch({ page: p })} className="mt-10" />}
         </div>
       </div>
-
       <ArchiveDetail
         item={opened}
         onClose={close}

@@ -20,6 +20,7 @@ export const archive = {
   searchPlaceholder: { sent: "Ad, kişi, sohbet ya da içinde geçen bir sözle ara", made: "Başlık, kişi, sohbet ya da içinde geçen bir sözle ara" },
   person: { label: "Kişiye göre süz", all: "Herkes", unnamed: "Kim olduğu bilinmeyenler" },
   source: { label: "Kaynağa göre süz", all: "Her kaynak", chat: "Sohbet", api: "API", mcp: "MCP" } as Record<string, string>,
+  filters: "Filtreler",
   sortLabel: "Sıralama",
   sorts: { newest: "En yeni", oldest: "En eski", updated: "Son değişen", name: "Ada göre", largest: "En büyük" },
   perPage: "Sayfa başına",

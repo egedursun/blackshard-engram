@@ -505,11 +505,11 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: Ar
           )}
           {error && <Text variant="small" className="text-destructive">{error}</Text>}
         </DialogBody>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => setConfirm(true)} disabled={busy} className="hover:text-destructive">
+        <DialogFooter className="max-md:flex-col-reverse max-md:items-stretch max-md:gap-2 max-md:px-4">
+          <Button variant="ghost" onClick={() => setConfirm(true)} disabled={busy} className="hover:text-destructive max-md:text-muted-foreground">
             {running === "delete" ? <Loader2 className="animate-spin" /> : <Trash2 />} {item.written ? D.forget : D.delete}
           </Button>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-md:flex-col-reverse max-md:items-stretch">
             {onOpenChat && item.sessionId && item.sessionTitle && (
               <Button variant="ghost" onClick={() => onOpenChat(item.sessionId as string)} disabled={busy}>
                 <MessageSquare /> {D.openChat}
