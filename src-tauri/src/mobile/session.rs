@@ -161,7 +161,7 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pi
         Request::Pair { .. } => Ok(()),
         Request::Hello => {
             if super::is_trusted(profile, &remote) {
-                super::trust(state, profile, &remote, true);
+                super::claim(state, profile, &remote);
             }
             reply(stream, hello(state, profile, &remote).map_or_else(Reply::Err, Reply::Ok)).await
         }

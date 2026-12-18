@@ -208,6 +208,7 @@ pub(crate) fn ensure(state: &AppState, profile: &str) -> AppResult<()> {
 }
 
 fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -> AppResult<()> {
+    secrets::untrust_revoked(&*state.registry_conn()?, profile, &mut secrets)?;
     let key = identity::Keypair::from_protobuf_encoding(&secrets.key).map_err(|e| AppError::Internal(e.to_string()))?;
     let cert = libp2p_webrtc::tokio::Certificate::from_pem(&secrets.cert).map_err(|e| AppError::Internal(e.to_string()))?;
     let port = free_port(Some(secrets.port));
@@ -421,24 +422,35 @@ pub(crate) fn dev_tunnel(port: u16) -> Option<String> {
     }
 }
 
-fn trusted_elsewhere<'a>(nodes: impl Iterator<Item = (&'a str, &'a Secrets)>, profile: &str, id: &str) -> Vec<String> {
-    nodes.filter(|(other, secrets)| *other != profile && secrets.devices.iter().any(|d| d.id == id && d.trusted)).map(|(other, _)| other.to_string()).collect()
+fn revoke(state: &AppState, profile: &str, id: &str) {
+    if let Ok(conn) = state.registry_conn() {
+        let _ = crate::profiles::revoke_mobile(&conn, profile, id);
+    }
+    let trusted = inner().lock().nodes.get(profile).is_some_and(|node| node.secrets.lock().devices.iter().any(|d| d.id == id && d.trusted));
+    if trusted {
+        let _ = update_device(state, profile, id, |device| device.trusted = false);
+    }
+}
+
+pub(crate) fn claim(state: &AppState, profile: &str, peer: &PeerId) {
+    let id = peer.to_string();
+    for other in state.list_profiles().unwrap_or_default().into_iter().filter(|p| p.id != profile) {
+        revoke(state, &other.id, &id);
+    }
 }
 
 pub(crate) fn trust(state: &AppState, profile: &str, peer: &PeerId, trusted: bool) {
     let id = peer.to_string();
-    if trusted {
-        let others = {
-            let guard = inner().lock();
-            let locked: Vec<(&str, parking_lot::MutexGuard<'_, Secrets>)> = guard.nodes.iter().map(|(p, node)| (p.as_str(), node.secrets.lock())).collect();
-            trusted_elsewhere(locked.iter().map(|(p, s)| (*p, &**s)), profile, &id)
-        };
-        for other in others {
-            let _ = update_device(state, &other, &id, |device| device.trusted = false);
-        }
+    if !trusted {
+        revoke(state, profile, &id);
+        return;
     }
-    if device_of(profile, peer).is_some_and(|d| d.trusted != trusted) {
-        let _ = update_device(state, profile, &id, |device| device.trusted = trusted);
+    claim(state, profile, peer);
+    if let Ok(conn) = state.registry_conn() {
+        let _ = crate::profiles::restore_mobile(&conn, profile, &id);
+    }
+    if device_of(profile, peer).is_some_and(|d| !d.trusted) {
+        let _ = update_device(state, profile, &id, |device| device.trusted = true);
     }
 }
 
@@ -678,6 +690,7 @@ pub fn set_mode(state: &AppState, profile: &str, mode: Mode) -> AppResult<()> {
 }
 
 pub fn unpair(state: &AppState, profile: &str, id: &str) -> AppResult<()> {
+    crate::profiles::revoke_mobile(&*state.registry_conn()?, profile, id)?;
     let (snapshot, peer, empty) = {
         let guard = inner().lock();
         let node = guard.nodes.get(profile).ok_or_else(|| AppError::Validation(crate::t!("core.mobile.not_running")))?;
@@ -720,19 +733,8 @@ pub fn forget_profile(registry: &rusqlite::Connection, profile: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Device, Secrets};
-
-    fn holding(trusted: &[(&str, bool)]) -> Secrets {
-        let devices = trusted.iter().map(|(id, trusted)| Device { id: (*id).to_string(), name: String::new(), paired_at: 0, last_seen: None, push: None, trusted: *trusted }).collect();
-        Secrets { devices, ..Secrets::default() }
-    }
-
     #[test]
-    fn a_phone_trusted_in_one_profile_is_untrusted_everywhere_else_and_phone_management_stays_on_the_desktop() {
-        let (a, b, c) = (holding(&[("phone", true), ("other", true)]), holding(&[("phone", true)]), holding(&[("phone", false), ("other", true)]));
-        let nodes = [("a", &a), ("b", &b), ("c", &c)];
-        assert_eq!(super::trusted_elsewhere(nodes.into_iter(), "b", "phone"), vec!["a".to_string()]);
-        assert!(super::trusted_elsewhere(nodes.into_iter(), "a", "nobody").is_empty());
+    fn phone_management_stays_on_the_desktop() {
         for cmd in ["mobile_invite", "mobile_cancel_invite", "mobile_set_mode", "mobile_unpair", "mobile_firewall", "mobile_firewall_allow", "mobile_firewall_settings", "sign_in", "list_profiles", "plugin:dialog|open"] {
             assert!(super::dispatch::refused(cmd), "{cmd}");
         }
