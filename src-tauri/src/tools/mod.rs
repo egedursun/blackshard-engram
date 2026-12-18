@@ -1107,7 +1107,8 @@ mod tests {
         assert!(!names.contains(&"web_search".to_string()), "arama kurulu değilken listelenmemeli");
         let outline = call(&client, "doc_outline", serde_json::json!({ "document_id": id })).await;
         assert!(outline.contains("Sonuç"), "{}", &outline[..outline.len().min(400)]);
-        let stranger = ().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(url.replace(&session, &other))).await.unwrap();
+        assert!(().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(url.replace(&session, &other))).await.is_err(), "one conversation's address never opens another conversation's tools");
+        let stranger = ().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(hub.endpoint(&data, &other).await.unwrap().unwrap())).await.unwrap();
         assert!(call(&stranger, "doc_read", serde_json::json!({ "document_id": id })).await.contains("uzun bir belge"), "anonymous documents follow the clone into other conversations");
 
         assert!(call(&client, "speaker_set", serde_json::json!({ "name": "Ayşe" })).await.contains("Ayşe"));

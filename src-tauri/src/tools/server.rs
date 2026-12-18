@@ -8,16 +8,36 @@ use rmcp::transport::streamable_http_server::session::local::LocalSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{ErrorData, ServerHandler};
 
+use axum::response::IntoResponse;
+
 use super::Hub;
 
 pub struct Running {
     port: u16,
-    secret: String,
+    master: Arc<[u8; 32]>,
 }
 
 impl Running {
     pub fn url(&self, session: &str) -> String {
-        format!("http://127.0.0.1:{}/{}/s/{}/mcp", self.port, self.secret, session)
+        format!("http://127.0.0.1:{}/{}/s/{}/mcp", self.port, token(&self.master, session), session)
+    }
+}
+
+fn token(master: &[u8; 32], session: &str) -> String {
+    use hmac::Mac;
+    let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(master).expect("any key length works");
+    mac.update(session.as_bytes());
+    hex::encode(mac.finalize().into_bytes())
+}
+
+fn admitted(master: &[u8; 32], path: &str) -> bool {
+    let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    match (segments.first(), segments.get(1), segments.get(2)) {
+        (Some(given), Some(&"s"), Some(session)) => {
+            let expected = token(master, session);
+            given.len() == expected.len() && given.bytes().zip(expected.bytes()).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0
+        }
+        _ => false,
     }
 }
 
@@ -73,17 +93,47 @@ pub async fn serve(hub: Hub) -> std::io::Result<Running> {
     let config = StreamableHttpServerConfig::default();
     let handler = Handler { hub };
     let http = StreamableHttpService::new(move || Ok(handler.clone()), Arc::new(LocalSessionManager::default()), config);
-    let secret = {
+    let master: Arc<[u8; 32]> = {
         use chacha20poly1305::aead::{rand_core::RngCore, OsRng};
-        let mut bytes = [0u8; 24];
+        let mut bytes = [0u8; 32];
         OsRng.fill_bytes(&mut bytes);
-        hex::encode(bytes)
+        Arc::new(bytes)
     };
-    let router = axum::Router::new().route_service(&format!("/{secret}/s/{{session}}/mcp"), http.clone()).route_service(&format!("/{secret}/s/{{session}}/a/{{lane}}/mcp"), http);
+    let gate = Arc::clone(&master);
+    let router = axum::Router::new()
+        .route_service("/{token}/s/{session}/mcp", http.clone())
+        .route_service("/{token}/s/{session}/a/{lane}/mcp", http)
+        .layer(axum::middleware::from_fn(move |request: axum::extract::Request, next: axum::middleware::Next| {
+            let open = admitted(&gate, request.uri().path());
+            async move {
+                if open {
+                    next.run(request).await
+                } else {
+                    axum::http::StatusCode::NOT_FOUND.into_response()
+                }
+            }
+        }));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let port = listener.local_addr()?.port();
     tauri::async_runtime::spawn(async move {
         let _ = axum::serve(listener, router).await;
     });
-    Ok(Running { port, secret })
+    Ok(Running { port, master })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_conversation_has_its_own_address_and_no_other_conversation_can_use_it() {
+        let running = Running { port: 1, master: Arc::new([7u8; 32]) };
+        let (a, b) = ("a".repeat(32), "b".repeat(32));
+        let mine = running.url(&a);
+        let path = mine.trim_start_matches("http://127.0.0.1:1");
+        assert!(admitted(&running.master, path) && admitted(&running.master, &path.replace("/mcp", "/a/r1-0/mcp")));
+        assert!(!admitted(&running.master, &path.replace(&a, &b)), "another conversation's address can't be made from this one");
+        assert!(!admitted(&running.master, &running.url(&b).trim_start_matches("http://127.0.0.1:1").replace(&b, &a)));
+        assert!(!admitted(&Arc::new([8u8; 32]), path), "a restarted server hands out new addresses");
+    }
 }
