@@ -27,8 +27,8 @@ export const mobile = {
       ],
     },
     mode: "Bağlantı",
-    local: { title: "Yerel ağ", body: "Aynı ağda ya da kendi VPN'inde doğrudan bağlanır. Arada sunucu yok, ücretsiz." },
-    managed: { title: "Collective", body: `Her yerden bağlanır. Doğrudan bağlantı kurulamazsa trafik şifreli olarak TURN'den geçer: GB başına ${R.trafficCreditsPerGb} kredi.` },
+    local: { title: "Local", body: "Aynı ağda ya da kendi VPN'inde doğrudan bağlanır. Arada sunucu yok, ücretsiz." },
+    managed: { title: "Managed", body: `Her yerden bağlanır. Doğrudan bağlantı kurulamazsa trafik şifreli olarak TURN'den geçer: GB başına ${R.trafficCreditsPerGb} kredi.` },
     managedState: {
       off: "",
       connecting: "Collective'e bağlanıyor…",

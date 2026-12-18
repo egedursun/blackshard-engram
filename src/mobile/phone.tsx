@@ -163,8 +163,10 @@ export function Phone() {
     [arrive, fail],
   );
 
+  const [pending, setPending] = useState<Ticket | null>(null);
   const pair = useCallback(
     async (ticket: Ticket) => {
+      setPending(ticket);
       setScreen({ kind: "pairing" });
       const next = new Link(ticket);
       try {
@@ -173,6 +175,7 @@ export function Phone() {
         const made = pairingFrom(ticket, hello);
         savePairing(made);
         setPairing(made);
+        setPending(null);
         history.replaceState(null, "", window.location.pathname + window.location.search);
         await open(made);
       } catch (err) {
@@ -261,21 +264,23 @@ export function Phone() {
     }
   };
 
-  const managed = pairing?.mode === "managed";
+  const route = pairing ? { mode: pairing.mode, collective: pairing.collective ?? null, peer: pairing.peer } : pending ? { mode: pending.m, collective: pending.x ?? null, peer: pending.k } : null;
+  const managed = route?.mode === "managed";
+  const statusUrl = managed && route.collective ? `${route.collective}/v1/mobile/${encodeURIComponent(route.peer)}` : null;
   const [managedIssue, setManagedIssue] = useState<"balance" | "sync" | null>(null);
   const unreachable = screen.kind === "unreachable";
   useEffect(() => {
-    if (!unreachable || !managed || !pairing?.collective) {
+    if (!unreachable || !statusUrl) {
       setManagedIssue(null);
       return;
     }
     const stop = new AbortController();
-    void fetch(`${pairing.collective}/v1/mobile/${encodeURIComponent(pairing.peer)}`, { signal: stop.signal })
+    void fetch(statusUrl, { signal: stop.signal })
       .then((response) => (response.ok ? (response.json() as Promise<{ availability?: string }>) : null))
       .then((status) => setManagedIssue(status?.availability === "balance" ? "balance" : status?.availability === "sync" ? "sync" : null))
       .catch(() => undefined);
     return () => stop.abort();
-  }, [unreachable, managed, pairing?.collective, pairing?.peer]);
+  }, [unreachable, statusUrl]);
   const unreachableBody = useMemo(
     () => (
       <>
