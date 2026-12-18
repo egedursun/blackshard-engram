@@ -74,6 +74,8 @@ pub fn message(body: ErrorBody) -> String {
 
 const TLS_ONLY: bool = !cfg!(debug_assertions);
 
+const EMBEDDED_URL: Option<&str> = option_env!("BLACKSHARD_COLLECTIVE_URL");
+
 fn acceptable(url: &str, tls_only: bool) -> bool {
     url.starts_with("https://") || (!tls_only && url.starts_with("http://"))
 }
@@ -87,6 +89,12 @@ pub fn server_url() -> std::result::Result<String, AppError> {
             }
             return Ok(url.to_string());
         }
+    }
+    if let Some(url) = EMBEDDED_URL.map(|url| url.trim().trim_end_matches('/')).filter(|url| !url.is_empty()) {
+        if !acceptable(url, true) {
+            return Err(AppError::Validation(crate::t!("core.collective.insecure_url")));
+        }
+        return Ok(url.to_string());
     }
     if cfg!(debug_assertions) {
         return Ok("http://127.0.0.1:7900".into());
