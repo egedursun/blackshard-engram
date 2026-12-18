@@ -22,12 +22,14 @@ use webrtc::peer_connection::peer_connection_state::RTCPeerConnectionState;
 use webrtc::peer_connection::sdp::session_description::RTCSessionDescription;
 use webrtc::peer_connection::RTCPeerConnection;
 
+use super::circuit::{Link, UNREACHABLE_AFTER};
 use crate::collective::client::{server_url, Client, Fail};
 use crate::state::AppState;
 
 pub const SIGNALING: StreamProtocol = StreamProtocol::new("/webrtc-signaling/0.0.1");
 const RENEW_SECS: u64 = 1800;
 const RETRY_SECS: u64 = 60;
+const REGRANT_SECS: u64 = 15;
 const SIGNAL_SECS: u64 = 30;
 const MAX_SIGNAL: usize = 64 * 1024;
 const OFFER: u8 = 0;
@@ -45,6 +47,7 @@ pub enum Managed {
     Sync,
     Rotated,
     Offline,
+    Unreachable,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -65,6 +68,22 @@ pub struct Shared {
     pub route: Arc<Mutex<Option<Route>>>,
     pub wake: Arc<Notify>,
     pub connections: Connections,
+    pub link: Arc<Mutex<Link>>,
+    pub lost: Arc<Notify>,
+}
+
+impl Shared {
+    pub fn state(&self) -> Managed {
+        let status = *self.status.lock();
+        if status != Managed::Ready {
+            return status;
+        }
+        match *self.link.lock() {
+            Link::Up => Managed::Ready,
+            Link::Trying(failures) if failures >= UNREACHABLE_AFTER => Managed::Unreachable,
+            _ => Managed::Connecting,
+        }
+    }
 }
 
 fn api() -> &'static API {
@@ -157,13 +176,14 @@ pub enum Relay {
 }
 
 pub async fn run(state: AppState, profile: String, peer: PeerId, shared: Shared, relay: mpsc::UnboundedSender<Relay>) {
-    let mut listening: Option<Vec<Multiaddr>> = None;
+    let mut listening = false;
+    let mut pause = Duration::from_secs(REGRANT_SECS);
     loop {
         if relay.is_closed() {
             break;
         }
         if super::mode_of(&profile) != super::Mode::Managed {
-            if listening.take().is_some() {
+            if std::mem::take(&mut listening) {
                 let _ = relay.send(Relay::Stop);
             }
             *shared.route.lock() = None;
@@ -174,20 +194,21 @@ pub async fn run(state: AppState, profile: String, peer: PeerId, shared: Shared,
         if *shared.status.lock() != Managed::Ready {
             set(&shared, Managed::Connecting);
         }
+        let asked = tokio::time::Instant::now();
         let wait = match grant(&state, &profile, peer).await {
             Ok((grant, hosts, ips, collective)) => {
                 let (route, tcp) = routes(&grant, &hosts, &ips, collective);
                 *shared.route.lock() = Some(route);
-                if !tcp.is_empty() && listening.as_ref() != Some(&tcp) {
-                    let _ = relay.send(Relay::Listen(tcp.clone()));
-                    listening = Some(tcp);
+                if !tcp.is_empty() {
+                    let _ = relay.send(Relay::Listen(tcp));
+                    listening = true;
                 }
                 set(&shared, Managed::Ready);
                 let left = u64::try_from((grant.expires_at - crate::commands::now_ms()) / 2_000).unwrap_or(0);
                 Duration::from_secs(left.clamp(RETRY_SECS, RENEW_SECS))
             }
             Err(kind) => {
-                if listening.take().is_some() {
+                if std::mem::take(&mut listening) {
                     let _ = relay.send(Relay::Stop);
                 }
                 *shared.route.lock() = None;
@@ -195,9 +216,18 @@ pub async fn run(state: AppState, profile: String, peer: PeerId, shared: Shared,
                 Duration::from_secs(RETRY_SECS)
             }
         };
+        if *shared.link.lock() == Link::Up {
+            pause = Duration::from_secs(REGRANT_SECS);
+        }
         tokio::select! {
             _ = tokio::time::sleep(wait) => {}
             _ = shared.wake.notified() => {}
+            _ = async {
+                shared.lost.notified().await;
+                tokio::time::sleep_until(asked + pause).await;
+            } => {
+                pause = (pause * 2).min(Duration::from_secs(RENEW_SECS));
+            }
         }
     }
 }
@@ -455,6 +485,19 @@ mod tests {
         assert_eq!(tcp[2].to_string(), format!("/ip6/2001:db8::7/tcp/4001/p2p/{}", g.relay_peer));
         assert_eq!(hosts_of(&grant(&[]), "https://collective.example.com:8443"), ["collective.example.com"]);
         assert_eq!(hosts_of(&grant(&[]), "http://127.0.0.1:7900"), ["127.0.0.1"]);
+    }
+
+    #[test]
+    fn a_granted_route_reads_ready_only_while_the_relay_holds_a_reservation() {
+        let shared = Shared::default();
+        *shared.status.lock() = Managed::Ready;
+        for (link, shown) in [(Link::Idle, Managed::Connecting), (Link::Trying(UNREACHABLE_AFTER - 1), Managed::Connecting), (Link::Trying(UNREACHABLE_AFTER), Managed::Unreachable), (Link::Up, Managed::Ready)] {
+            *shared.link.lock() = link;
+            assert_eq!(shared.state(), shown);
+        }
+        *shared.status.lock() = Managed::Balance;
+        assert_eq!(shared.state(), Managed::Balance);
+        assert_eq!(serde_json::to_string(&Managed::Unreachable).unwrap(), "\"unreachable\"");
     }
 
     #[tokio::test]
