@@ -472,6 +472,10 @@ impl Inner {
 
     pub fn delete_profile(&self, profile_id: &str, password: &str, now_ms: i64) -> AppResult<()> {
         self.unlock(profile_id, password, now_ms)?;
+        self.erase_profile(profile_id)
+    }
+
+    pub fn erase_profile(&self, profile_id: &str) -> AppResult<()> {
         let _gate = self.try_transcribe_lock(|| crate::t!("core.state.busy_delete"))?;
         let user_root = self.users_root.join(profile_id);
         let engines = rusqlite::Connection::open_with_flags(user_root.join("blackshard.db"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)

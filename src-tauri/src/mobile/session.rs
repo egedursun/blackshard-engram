@@ -121,7 +121,7 @@ fn hello(state: &AppState, profile: &str, remote: &PeerId) -> Result<Hello, serd
         keychain: super::store_of(profile) == Some(super::Store::Keychain),
         mode: super::mode_of(profile),
         port: super::port_of(profile).unwrap_or_default(),
-        ips: super::addrs::all().iter().map(ToString::to_string).collect(),
+        ips: super::addrs::all().iter().map(ToString::to_string).chain([std::net::Ipv4Addr::LOCALHOST.to_string()]).collect(),
         vapid: super::vapid_of(profile),
         relay: route.as_ref().map(|r| r.relay.clone()).unwrap_or_default(),
         stun: route.as_ref().map(|r| r.stun.clone()).unwrap_or_default(),

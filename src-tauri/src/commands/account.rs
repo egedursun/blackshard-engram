@@ -105,6 +105,24 @@ pub fn dev_sign_in(app: AppHandle) {
     let password = Zeroizing::new(password);
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>().inner().clone();
+        if let Ok(list) = std::env::var("BLACKSHARD_DEV_ERASE") {
+            let eraser = state.clone();
+            let _ = blocking(move || {
+                let profiles = eraser.list_profiles()?;
+                for prefix in list.split(',').map(str::trim).filter(|p| p.len() >= 8) {
+                    let found: Vec<_> = profiles.iter().filter(|p| p.id.starts_with(prefix)).collect();
+                    match found.as_slice() {
+                        [one] => match eraser.erase_profile(&one.id) {
+                            Ok(()) => eprintln!("dev erase: removed {prefix}"),
+                            Err(e) => eprintln!("dev erase: {prefix} failed: {e}"),
+                        },
+                        _ => eprintln!("dev erase: {prefix} matches {} profiles, skipped", found.len()),
+                    }
+                }
+                Ok(())
+            })
+            .await;
+        }
         let worker = state.clone();
         let signed = blocking(move || {
             let profile = worker.list_profiles()?.into_iter().find(|p| p.id == name || p.display_name.eq_ignore_ascii_case(&name)).ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
