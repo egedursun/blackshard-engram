@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 const WAIT: Duration = Duration::from_secs(40);
 
-const PUBLISH_WAIT: Duration = Duration::from_secs(180);
+const PUBLISH_WAIT: Duration = Duration::from_secs(360);
 
 const BINARIES: [&str; 3] = ["cloudflared", "/opt/homebrew/bin/cloudflared", "/usr/local/bin/cloudflared"];
 
