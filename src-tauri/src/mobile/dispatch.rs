@@ -19,8 +19,10 @@ const DESKTOP_DIALOGS: &[&str] = &["dna_pick", "media_pick", "experience_pick_fi
 
 const DESKTOP_SESSION: &[&str] = &["sign_in", "sign_out", "create_profile", "list_profiles", "dev_sign_in", "quit_app", "quit_now"];
 
+const DESKTOP_DEVICES: &[&str] = &["mobile_invite", "mobile_cancel_invite", "mobile_set_mode", "mobile_unpair", "mobile_firewall", "mobile_firewall_allow", "mobile_firewall_settings"];
+
 pub fn refused(cmd: &str) -> bool {
-    cmd.starts_with("plugin:") || HIDDEN.contains(&cmd) || DESKTOP_DIALOGS.contains(&cmd) || DESKTOP_SESSION.contains(&cmd)
+    cmd.starts_with("plugin:") || HIDDEN.contains(&cmd) || DESKTOP_DIALOGS.contains(&cmd) || DESKTOP_SESSION.contains(&cmd) || DESKTOP_DEVICES.contains(&cmd)
 }
 
 pub async fn invoke<R: Runtime>(app: &AppHandle<R>, profile: &str, cmd: &str, body: Body, headers: &serde_json::Map<String, serde_json::Value>) -> Answer {

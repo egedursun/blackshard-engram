@@ -61,6 +61,7 @@ struct Node {
     secrets: Arc<Mutex<Secrets>>,
     store: Store,
     connected: Arc<Mutex<HashSet<PeerId>>>,
+    trusted: Arc<Mutex<HashSet<PeerId>>>,
     orders: tokio::sync::mpsc::UnboundedSender<Order>,
     managed: managed::Shared,
 }
@@ -177,7 +178,10 @@ pub fn profile_opened(profile: &str) {
     changed();
 }
 
-pub fn profile_closed(_profile: &str) {
+pub fn profile_closed(profile: &str) {
+    if let Some(node) = inner().lock().nodes.get(profile) {
+        node.trusted.lock().clear();
+    }
     changed();
 }
 
@@ -257,6 +261,7 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
         secrets: Arc::new(Mutex::new(secrets)),
         store,
         connected: Arc::new(Mutex::new(HashSet::new())),
+        trusted: Arc::new(Mutex::new(HashSet::new())),
         orders,
         managed: managed::Shared::default(),
     };
@@ -385,7 +390,8 @@ pub fn notify(profile: &str, title: &str, body: &str, page: &str) {
         let guard = inner().lock();
         let Some(node) = guard.nodes.get(profile) else { return };
         let secrets = node.secrets.lock();
-        secrets.devices.iter().filter_map(|d| d.push.clone().map(|p| (d.id.clone(), p))).collect()
+        let trusted = node.trusted.lock();
+        secrets.devices.iter().filter(|d| d.id.parse::<PeerId>().is_ok_and(|p| trusted.contains(&p))).filter_map(|d| d.push.clone().map(|p| (d.id.clone(), p))).collect()
     };
     if targets.is_empty() {
         return;
@@ -414,6 +420,21 @@ pub(crate) fn dev_tunnel(_port: u16) -> Option<String> {
 
 fn ws_port_of_peer(peer: &str) -> Option<u16> {
     inner().lock().nodes.values().find(|node| node.peer.to_string() == peer).map(|node| node.port)
+}
+
+pub(crate) fn trust(profile: &str, peer: &PeerId, trusted: bool) {
+    if let Some(node) = inner().lock().nodes.get(profile) {
+        let mut set = node.trusted.lock();
+        if trusted {
+            set.insert(*peer);
+        } else {
+            set.remove(peer);
+        }
+    }
+}
+
+pub(crate) fn is_trusted(profile: &str, peer: &PeerId) -> bool {
+    inner().lock().nodes.get(profile).is_some_and(|node| node.trusted.lock().contains(peer))
 }
 
 pub(crate) fn identity_of(profile: &str) -> Option<(String, String)> {

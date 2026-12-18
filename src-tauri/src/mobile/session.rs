@@ -37,6 +37,7 @@ enum Request {
         password: String,
     },
     Accounts,
+    Leave,
     Join {
         profile: String,
         password: String,
@@ -107,7 +108,7 @@ fn error(code: &str, message: String) -> serde_json::Value {
     serde_json::json!({ "code": code, "message": message })
 }
 
-fn hello(state: &AppState, profile: &str) -> Result<Hello, serde_json::Value> {
+fn hello(state: &AppState, profile: &str, remote: &PeerId) -> Result<Hello, serde_json::Value> {
     let conn = state.registry_conn().map_err(|e| error("internal", e.to_string()))?;
     let found = crate::profiles::get(&conn, profile).map_err(|e| error("internal", e.to_string()))?.ok_or_else(|| error("not_found", crate::t!("core.profile.not_found")))?;
     let route = super::route_of(profile);
@@ -116,7 +117,7 @@ fn hello(state: &AppState, profile: &str) -> Result<Hello, serde_json::Value> {
         profile: found.id,
         name: found.display_name,
         language: found.language,
-        locked: state.runtime(profile).is_none(),
+        locked: state.runtime(profile).is_none() || !super::is_trusted(profile, remote),
         keychain: super::store_of(profile) == Some(super::Store::Keychain),
         mode: super::mode_of(profile),
         port: super::port_of(profile).unwrap_or_default(),
@@ -150,19 +151,27 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pi
         if let Err(e) = super::add_device(state, profile, device) {
             return reply::<()>(stream, Reply::Err(error("internal", e.to_string()))).await;
         }
-        return reply(stream, hello(state, profile).map_or_else(Reply::Err, Reply::Ok)).await;
+        super::trust(profile, &remote, true);
+        return reply(stream, hello(state, profile, &remote).map_or_else(Reply::Err, Reply::Ok)).await;
     }
     if !paired {
         return reply::<()>(stream, Reply::Err(error("unpaired", crate::t!("core.mobile.unpaired")))).await;
     }
     match request {
         Request::Pair { .. } => Ok(()),
-        Request::Hello => reply(stream, hello(state, profile).map_or_else(Reply::Err, Reply::Ok)).await,
+        Request::Hello => reply(stream, hello(state, profile, &remote).map_or_else(Reply::Err, Reply::Ok)).await,
+        Request::Leave => {
+            super::trust(profile, &remote, false);
+            reply(stream, Reply::Ok(())).await
+        }
         Request::Unlock { password } => {
             let password = zeroize::Zeroizing::new(password);
             let opened = unlock(state, profile, &password).await;
             match opened {
-                Ok(()) => reply(stream, hello(state, profile).map_or_else(Reply::Err, Reply::Ok)).await,
+                Ok(()) => {
+                    super::trust(profile, &remote, true);
+                    reply(stream, hello(state, profile, &remote).map_or_else(Reply::Err, Reply::Ok)).await
+                }
                 Err(e) => reply::<()>(stream, Reply::Err(error("validation", e.to_string()))).await,
             }
         }
@@ -174,12 +183,12 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pi
                 Err(e) => reply::<()>(stream, Reply::Err(e)).await,
             }
         }
+        _ if state.runtime(profile).is_none() || !super::is_trusted(profile, &remote) => reply::<()>(stream, Reply::Err(error("locked", crate::t!("core.mobile.locked")))).await,
         Request::Push { endpoint, p256dh, auth } => {
             let id = remote.to_string();
             let saved = super::update_device(state, profile, &id, |device| device.push = Some(super::secrets::Push { endpoint, p256dh, auth }));
             reply(stream, saved.map(|_| ()).map_err(|e| error("internal", e.to_string())).map_or_else(Reply::Err, Reply::Ok)).await
         }
-        _ if state.runtime(profile).is_none() => reply::<()>(stream, Reply::Err(error("locked", crate::t!("core.mobile.locked")))).await,
         Request::Call { cmd, args, headers, z } => {
             if let Err(e) = staged_only(state, profile, &cmd, &args) {
                 return reply::<()>(stream, Reply::Err(e)).await;
@@ -246,7 +255,7 @@ fn accounts(state: &AppState, current: &str, remote: &PeerId) -> Vec<Account> {
     list.into_iter()
         .map(|p| Account {
             paired: super::device_of(&p.id, remote).is_some(),
-            locked: state.runtime(&p.id).is_none(),
+            locked: state.runtime(&p.id).is_none() || !super::is_trusted(&p.id, remote),
             current: p.id == current,
             photo: photo_of(state, &p.id),
             name: p.display_name,
@@ -282,17 +291,20 @@ async fn join(state: &AppState, current: &str, target: &str, remote: &PeerId, pa
     let name = super::device_of(current, remote).map(|d| d.name).unwrap_or_default();
     let device = super::Device { id: remote.to_string(), name, paired_at: now, last_seen: Some(now), push: None };
     super::add_device(state, target, device).map_err(|e| error("internal", e.to_string()))?;
-    Ok(Joined { peer, certhash, hello: hello(state, target)? })
+    super::trust(target, remote, true);
+    super::trust(current, remote, false);
+    Ok(Joined { peer, certhash, hello: hello(state, target, remote)? })
 }
 
 async fn unlock(state: &AppState, profile: &str, password: &str) -> crate::error::AppResult<()> {
-    if state.runtime(profile).is_some() {
-        return Ok(());
-    }
+    let was_open = state.runtime(profile).is_some();
     let owned = state.clone();
     let id = profile.to_string();
     let secret = zeroize::Zeroizing::new(password.to_string());
     crate::commands::blocking(move || owned.open_in_background(&id, &secret, crate::commands::now_ms())).await?;
+    if was_open {
+        return Ok(());
+    }
     let Some(app) = super::app() else { return Ok(()) };
     crate::caller::on_behalf_of(Some(profile.to_string()), crate::commands::account::after_sign_in(app, state)).await;
     Ok(())

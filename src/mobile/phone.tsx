@@ -364,7 +364,8 @@ export function Phone() {
     return () => window.removeEventListener(PHONE_SWITCH_EVENT, onSwitch);
   }, [showAccounts]);
 
-  const chooseAccount = (account: Account) => {
+  const chooseAccount = async (account: Account) => {
+    if (!account.current) await link.current?.leave().catch(() => undefined);
     const saved = storedPairings().find((p) => p.profile === account.profile);
     if (saved && account.paired) {
       setPassword("");
@@ -542,7 +543,7 @@ export function Phone() {
             <ul className="max-h-[46vh] space-y-2 overflow-y-auto rounded-2xl bg-card/60 p-2 text-left ring-1 ring-inset ring-border/70 backdrop-blur-xl">
               {screen.list.map((account) => (
                 <li key={account.profile}>
-                  <button type="button" onClick={() => chooseAccount(account)} className="flex w-full cursor-pointer items-center gap-3.5 rounded-xl px-3 py-3 text-left outline-none transition-colors active:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-ring">
+                  <button type="button" onClick={() => void chooseAccount(account)} className="flex w-full cursor-pointer items-center gap-3.5 rounded-xl px-3 py-3 text-left outline-none transition-colors active:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-ring">
                     <AccountAvatar account={account} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[15.5px] font-medium text-foreground">{account.name}</span>

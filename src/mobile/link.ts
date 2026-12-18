@@ -335,6 +335,10 @@ export class Link {
     return this.exchange<Hello>({ t: "unlock", password }) as Promise<Hello>;
   }
 
+  leave(): Promise<unknown> {
+    return this.exchange({ t: "leave" });
+  }
+
   accounts(): Promise<Account[]> {
     return this.exchange<Account[]>({ t: "accounts" }) as Promise<Account[]>;
   }
