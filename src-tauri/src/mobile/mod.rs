@@ -174,11 +174,7 @@ pub fn profile_opened(profile: &str) {
     changed();
 }
 
-pub fn profile_closed(profile: &str) {
-    let sealed = inner().lock().nodes.get(profile).is_some_and(|node| node.store == Store::Sealed);
-    if sealed {
-        stop(profile);
-    }
+pub fn profile_closed(_profile: &str) {
     changed();
 }
 
