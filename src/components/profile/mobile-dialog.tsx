@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Camera, Check, CheckCircle2, Globe2, Link2, Loader2, MoonStar, PlusSquare, ScanLine, Share, ShieldCheck, Smartphone, Trash2, Wifi, type LucideIcon } from "lucide-react";
+import { Camera, Check, CheckCircle2, Copy, MonitorSmartphone, Globe2, Link2, Loader2, MoonStar, PlusSquare, ScanLine, Share, ShieldCheck, Smartphone, Trash2, Wifi, type LucideIcon } from "lucide-react";
 
 import { api, toBackendError, type MobileDevice, type MobileInvitation, type ManagedState, type MobileMode, type MobileOverview } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -37,6 +37,8 @@ function guessPlatform(): Platform {
 
 function Qr({ invitation }: { invitation: MobileInvitation | null }) {
   const D = t.mobile.dialog;
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [invitation]);
   return (
     <figure className="flex flex-col items-center gap-4">
       <div className="relative w-full max-w-[264px]">
@@ -56,6 +58,16 @@ function Qr({ invitation }: { invitation: MobileInvitation | null }) {
         <ShieldCheck className="mt-px size-3.5 shrink-0 text-brand-cyan" aria-hidden="true" />
         {D.qrCaption}
       </figcaption>
+      {invitation && (
+        <div className="flex w-full max-w-[264px] gap-2">
+          <Button variant="outline" size="sm" className="flex-1" onClick={() => void api.openExternal(invitation.url)}>
+            <MonitorSmartphone /> {D.openHere}
+          </Button>
+          <Button variant="ghost" size="sm" className="shrink-0" aria-label={D.copyLink} title={D.copyLink} onClick={() => void navigator.clipboard.writeText(invitation.url).then(() => setCopied(true))}>
+            {copied ? <Check className="text-success" /> : <Copy />}
+          </Button>
+        </div>
+      )}
     </figure>
   );
 }

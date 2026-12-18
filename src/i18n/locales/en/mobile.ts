@@ -30,6 +30,8 @@ export const mobile: typeof tr = {
     mode: "Connection",
     local: { title: "Local", body: "Connects directly on the same network or your own VPN. No server in between, free." },
     managed: { title: "Managed", body: `Connects from anywhere. If a direct connection can't be made, traffic travels encrypted over TURN: ${R.trafficCreditsPerGb} credits per GB.` },
+    openHere: "Open on this computer",
+    copyLink: "Copy the link",
     managedState: {
       off: "",
       connecting: "Connecting to Collective…",

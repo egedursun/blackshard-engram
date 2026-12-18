@@ -545,7 +545,7 @@ pub async fn invite(state: &AppState, profile: &str, name: &str, mode: Mode) -> 
         k: peer.to_string(),
         c: certhash,
         o: port,
-        i: addrs::all().iter().map(ToString::to_string).collect(),
+        i: addrs::all().iter().map(ToString::to_string).chain([std::net::Ipv4Addr::LOCALHOST.to_string()]).collect(),
         t: &token,
         m: mode,
         r: route.as_ref().map(|r| r.relay.clone()).unwrap_or_default(),
