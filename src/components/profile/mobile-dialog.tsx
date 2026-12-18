@@ -99,6 +99,13 @@ function FirewallCard({ firewall, onChange, onManaged }: { firewall: MobileFirew
     );
   }
   if (firewall.state === "unknown") return null;
+  const body = firewall.locked
+    ? (F.lockedBody[firewall.guard] ?? F.lockedBody.macos)
+    : firewall.unverified
+      ? F.unverifiedBody
+      : firewall.blockAll
+        ? (F.blockAllBody[firewall.guard] ?? F.body[firewall.guard] ?? F.body.macos)
+        : ((firewall.state === "ask" ? F.askBody[firewall.guard] : undefined) ?? F.body[firewall.guard] ?? F.body.macos);
   return (
     <section aria-labelledby="firewall-title" className="relative overflow-hidden rounded-2xl bg-[linear-gradient(135deg,color-mix(in_oklab,var(--warning)_12%,var(--card)),var(--card)_60%)] p-5 ring-1 ring-inset ring-warning/30">
       <div className="flex items-start gap-4 max-sm:flex-col">
@@ -107,9 +114,9 @@ function FirewallCard({ firewall, onChange, onManaged }: { firewall: MobileFirew
         </span>
         <div className="min-w-0 flex-1 space-y-3">
           <div className="space-y-1">
-            <h3 id="firewall-title" className="text-[15px] font-semibold text-foreground">{firewall.state === "blocked" ? F.blockedTitle : F.askTitle}</h3>
-            <p className="text-[13px] leading-relaxed text-muted-foreground">{firewall.locked ? (F.lockedBody[firewall.guard] ?? F.lockedBody.macos) : ((firewall.state === "ask" ? F.askBody[firewall.guard] : undefined) ?? F.body[firewall.guard] ?? F.body.macos)}</p>
-            {!firewall.locked && <p className="text-[12.5px] leading-relaxed text-muted-foreground/90">{F.scope}</p>}
+            <h3 id="firewall-title" className="text-[15px] font-semibold text-foreground">{firewall.unverified ? F.unverifiedTitle : firewall.state === "blocked" ? F.blockedTitle : F.askTitle}</h3>
+            <p className="text-[13px] leading-relaxed text-muted-foreground">{body}</p>
+            {!firewall.locked && !firewall.blockAll && !firewall.unverified && <p className="text-[12.5px] leading-relaxed text-muted-foreground/90">{F.scope}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             {firewall.canAllow && (
@@ -129,7 +136,7 @@ function FirewallCard({ firewall, onChange, onManaged }: { firewall: MobileFirew
               </Button>
             )}
           </div>
-          {firewall.managed && !firewall.locked && firewall.guard === "macos" && (
+          {firewall.managed && !firewall.locked && !firewall.unverified && !firewall.blockAll && firewall.guard === "macos" && (
             <ol className="space-y-2.5 rounded-xl bg-background/50 p-4 ring-1 ring-inset ring-border/70">
               <p className="pb-1 text-[12.5px] font-medium text-foreground/90">{F.managedTitle}</p>
               {F.managedSteps.map((step, index) => (

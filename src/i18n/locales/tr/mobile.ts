@@ -69,6 +69,12 @@ export const mobile = {
         windows: "Windows Defender Güvenlik Duvarı'nda BlackShard için henüz bir izin yok. İzin verilene kadar telefon bu bilgisayara aynı ağdan bağlanamaz ve “Bilgisayarına ulaşılamıyor” der.",
         ufw: "Bu bilgisayardaki ufw güvenlik duvarının BlackShard'ın UDP portunu açıp açmadığı okunamadı. Telefon bağlanamıyorsa buradan izin ver.",
       } as Record<string, string>,
+      blockAllBody: {
+        macos: "macOS güvenlik duvarı gelen bütün bağlantıları engelleyecek şekilde ayarlı; bu yüzden yalnızca BlackShard'a verilecek izin işe yaramaz. Güvenlik duvarı seçeneklerinde “Gelen tüm bağlantıları engelle”yi kapatırsan telefonun Wi-Fi'den bağlanır.",
+        windows: "Windows Defender Güvenlik Duvarı bu ağda, izin verilen uygulamalar dahil gelen bütün bağlantıları engelliyor; bu yüzden yalnızca BlackShard'a verilecek izin işe yaramaz. Güvenlik duvarı ayarlarında “İzin verilen uygulamalar listesindekiler dahil tüm gelen bağlantıları engelle” seçeneğini kaldırırsan telefonun Wi-Fi'den bağlanır.",
+      } as Record<string, string>,
+      unverifiedTitle: "Telefonun yine de bu Mac'in güvenlik duvarına takılabilir",
+      unverifiedBody: "BlackShard güvenlik duvarının izin listesinde, ama bu Mac'i yöneten kurum profili tanınmış bir geliştirici imzası taşımayan uygulamalara gelen bağlantıları yine de geri çevirebilir; bu kopya da öyle. Telefondan bağlanmayı dene; “Bilgisayarına ulaşılamıyor” derse Managed bağlantı bu bilgisayara güvenlik duvarına takılmadan Collective üzerinden ulaşır.",
       managedTitle: "Bu Mac bir kurum profiliyle yönetiliyor; izni ayarlardan sen eklersin:",
       managedSteps: [
         "“Güvenlik duvarı ayarları”na bas ve açılan sayfada Seçenekler'e gir.",
@@ -80,7 +86,7 @@ export const mobile = {
       pathCopied: "Yol kopyalandı. Ayarlardaki pencerede ⌘⇧G'ye basıp yapıştır.",
       lockedBody: {
         macos: "Bu Mac'i yöneten kurum gelen bütün bağlantıları kapatmış. Bunu bu bilgisayardan açamazsın; telefonun Wi-Fi'den doğrudan bağlanamaz. Managed bağlantıda telefon bilgisayarına Collective üzerinden ulaşır ve güvenlik duvarına takılmaz.",
-        windows: "Bu bilgisayarı yöneten kurumun güvenlik duvarı politikası, bilgisayarda eklenen izinleri uygulamıyor. Bunu bu bilgisayardan açamazsın; telefonun Wi-Fi'den doğrudan bağlanamaz. Managed bağlantıda telefon bilgisayarına Collective üzerinden ulaşır ve güvenlik duvarına takılmaz.",
+        windows: "Bu bilgisayarı yöneten kurumun güvenlik duvarı politikası gelen bağlantıları engelliyor ya da bilgisayarda eklenen izinleri uygulamıyor. Bunu bu bilgisayardan değiştiremezsin; telefonun Wi-Fi'den doğrudan bağlanamaz. Managed bağlantıda telefon bilgisayarına Collective üzerinden ulaşır ve güvenlik duvarına takılmaz.",
       } as Record<string, string>,
       useManaged: "Managed bağlantıya geç",
       orManaged: "Ya da izinle uğraşmadan:",
@@ -98,7 +104,7 @@ export const mobile = {
       stillClosed: "İzin kaydedildi ama güvenlik duvarı hâlâ kapalı görünüyor. Güvenlik duvarı ayarlarından BlackShard'ın durumuna bak.",
     },
     devTunnelTitle: "Geliştirme tüneli açık",
-    devTunnelBody: "Telefon bu bilgisayara Wi-Fi'den ulaşamazsa bu adres üzerinden bağlanır. Uygulama yeniden başlayınca adres aynı kalır; Mac yeniden başlarsa değişir ve kodu bir kez daha okutman gerekir.",
+    devTunnelBody: "Telefon bu bilgisayara Wi-Fi'den ulaşamazsa bu adres üzerinden bağlanır. Uygulama yeniden başlayınca adres aynı kalır; bilgisayar yeniden başlarsa değişir ve kodu bir kez daha okutman gerekir.",
     noKeychain: "Bu bilgisayarda anahtar zinciri kullanılamıyor. Bilgisayar yeniden başlayınca kilit telefondan açılamaz; profili masaüstünde açman gerekir.",
     awake: "Eşleşmiş telefon varken bilgisayar boştayken uyumaz; ekran yine kapanır ve kilitlenir.",
   },
