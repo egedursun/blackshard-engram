@@ -54,7 +54,7 @@ flowchart LR
 | Bifrost gateway | When an API-key or local model connection is used | One OpenAI-compatible endpoint in front of OpenRouter, OpenAI, Anthropic, Gemini, Ollama, vLLM, SGLang and other servers. |
 | Claude Code or Codex CLI | During a chat turn with a subscription provider | Runs the turn with the user's own subscription. |
 
-Every child process is registered with `procs`, watched by a small watchdog that kills it if the app dies, and reaped on exit, cancellation or crash. Whisper (speech recognition) runs inside the core process and is unloaded after 30 minutes of inactivity.
+Every child process is registered with `procs` and reaped on exit, cancellation or crash. The engines (the Python engines and their installer, the photo caption server, OpenSearch and its bridge, the API gateway) are also tied to the app's life: on macOS and Linux a small watchdog kills them if the app dies, and on Windows they are placed in a job object that Windows closes, killing them, when the app's process ends. Whisper (speech recognition) runs inside the core process and is unloaded after 30 minutes of inactivity.
 
 ## Frontend
 
