@@ -16,6 +16,8 @@ import { Link, RemoteError, savePairing, storedPairing, ticketFrom, type Hello, 
 import { Scanner } from "./scanner";
 import { allow, markAsked, register, shouldAsk } from "./push";
 
+const MIN_CONNECTING_MS = 1400;
+
 type Screen =
   | { kind: "boot" }
   | { kind: "install" }
@@ -23,7 +25,7 @@ type Screen =
   | { kind: "scan"; message: string | null }
   | { kind: "pairing" }
   | { kind: "connecting" }
-  | { kind: "unreachable" }
+  | { kind: "unreachable"; tries: number; at: number }
   | { kind: "locked"; name: string; error: string | null; busy: boolean }
   | { kind: "desktopOld"; desktop: string }
   | { kind: "updating" }
@@ -141,12 +143,23 @@ export function Phone() {
   const link = useRef<Link | null>(null);
   const files = useRef<UnlistenFn | null>(null);
   const [password, setPassword] = useState("");
+  const tries = useRef(0);
+  const connectStarted = useRef(0);
 
-  const fail = useCallback((err: unknown) => {
-    if (err instanceof RemoteError && err.code === "unpaired") setScreen({ kind: "unpaired" });
-    else if (err instanceof RemoteError && err.code === "locked") setScreen((current) => ({ kind: "locked", name: current.kind === "locked" ? current.name : (storedPairing()?.name ?? ""), error: null, busy: false }));
-    else setScreen({ kind: "unreachable" });
+  const unreachableNow = useCallback(() => {
+    tries.current += 1;
+    const wait = Math.max(0, MIN_CONNECTING_MS - (Date.now() - connectStarted.current));
+    window.setTimeout(() => setScreen({ kind: "unreachable", tries: tries.current, at: Date.now() }), wait);
   }, []);
+
+  const fail = useCallback(
+    (err: unknown) => {
+      if (err instanceof RemoteError && err.code === "unpaired") setScreen({ kind: "unpaired" });
+      else if (err instanceof RemoteError && err.code === "locked") setScreen((current) => ({ kind: "locked", name: current.kind === "locked" ? current.name : (storedPairing()?.name ?? ""), error: null, busy: false }));
+      else unreachableNow();
+    },
+    [unreachableNow],
+  );
 
   const arrive = useCallback(
     async (hello: Hello, current: Pairing) => {
@@ -178,6 +191,7 @@ export function Phone() {
         return;
       }
       if (link.current) void register(link.current, hello.vapid).catch(() => undefined);
+      tries.current = 0;
       setScreen({ kind: "ready" });
     },
     [],
@@ -185,6 +199,7 @@ export function Phone() {
 
   const open = useCallback(
     async (current: Pairing) => {
+      connectStarted.current = Date.now();
       setScreen({ kind: "connecting" });
       await link.current?.stop().catch(() => undefined);
       const next = new Link(current);
@@ -280,10 +295,13 @@ export function Phone() {
         void current
           .connect()
           .then(() => undefined)
-          .catch(() => setScreen({ kind: "unreachable" }));
+          .catch(() => {
+            connectStarted.current = Date.now();
+            unreachableNow();
+          });
       }, 600);
     });
-  }, [screen.kind]);
+  }, [screen.kind, unreachableNow]);
 
   const scanned = useCallback(
     (text: string) => {
@@ -334,15 +352,21 @@ export function Phone() {
         {managedIssue && <p className="mb-2 font-medium text-foreground">{managedIssue === "balance" ? P.managedBalance : P.managedSync}</p>}
         <p>{managed ? P.unreachableManaged : P.unreachableLocal}</p>
         {pairing && !pairing.keychain && <p className="mt-2">{P.unlockOnDesktop}</p>}
+        {screen.kind === "unreachable" && screen.tries > 1 && (
+          <p key={screen.at} role="status" className="mt-4 inline-flex animate-[bs-rise_0.45s_cubic-bezier(0.2,0.8,0.2,1)_both] items-center gap-2 rounded-full bg-warning/10 px-3.5 py-1.5 text-[12.5px] font-medium text-warning ring-1 ring-inset ring-warning/30">
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            {P.stillUnreachable(new Date(screen.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }), screen.tries)}
+          </p>
+        )}
       </>
     ),
-    [P, managed, managedIssue, pairing],
+    [P, managed, managedIssue, pairing, screen],
   );
 
   switch (screen.kind) {
     case "boot":
     case "connecting":
-      return <Stage busy title={P.connecting} hint={P.connectingHint} />;
+      return tries.current > 0 ? <Stage busy title={P.retrying} hint={P.retryingHint(tries.current + 1)} /> : <Stage busy title={P.connecting} hint={P.connectingHint} />;
     case "pairing":
       return <Stage busy title={P.pairing} hint={P.pairingHint} />;
     case "updating":
@@ -369,7 +393,7 @@ export function Phone() {
         </Stage>
       );
     case "scan":
-      return <Scanner message={screen.message} onCode={scanned} onCancel={() => setScreen(pairing ? { kind: "unreachable" } : { kind: "welcome" })} />;
+      return <Scanner message={screen.message} onCode={scanned} onCancel={() => setScreen(pairing ? { kind: "unreachable", tries: tries.current, at: Date.now() } : { kind: "welcome" })} />;
     case "unreachable":
       return (
         <Stage icon={<WifiOff className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.unreachableTitle} body={unreachableBody}>
