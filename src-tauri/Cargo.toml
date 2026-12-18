@@ -41,7 +41,7 @@ symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac
 rubato = "0.16"
 rustfft = "6"
 tokio = { version = "1", features = ["sync", "time", "macros", "rt", "net", "process", "signal"] }
-tokio-util = "0.7"
+tokio-util = { version = "0.7", features = ["compat"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 flate2 = "1"
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
@@ -81,8 +81,11 @@ fastcdc = "5"
 keyring = "4"
 hmac = "0.12"
 crypto_box = { version = "0.9", features = ["chacha20", "std"] }
-libp2p = { version = "0.57", default-features = false, features = ["tokio", "macros", "ed25519"] }
+libp2p = { version = "0.57", default-features = false, features = ["tokio", "macros", "ed25519", "tcp", "noise", "yamux", "relay", "dns"] }
 libp2p-webrtc = { version = "0.10.0-alpha", features = ["tokio", "pem"] }
+libp2p-webrtc-utils = "0.5"
+webrtc = "0.17"
+multistream-select = "0.14"
 if-addrs = "0.16"
 p256 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa", "std"] }
 hkdf = "0.12"
@@ -116,6 +119,9 @@ zbus = "5"
 default = []
 vulkan = ["whisper-rs/vulkan"]
 cuda = ["whisper-rs/cuda"]
+
+[patch.crates-io]
+webrtc = { path = "../crates/webrtc" }
 
 [profile.release]
 codegen-units = 1
