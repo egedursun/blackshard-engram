@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
-import { X } from "lucide-react";
+import { CameraOff, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,21 @@ export function Scanner({ onCode, onCancel, message }: { onCode: (text: string) 
     };
   }, [P.cameraDenied, P.cameraMissing]);
 
+  if (problem) {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background px-8 text-center">
+        <span className="grid size-[76px] place-items-center rounded-[26px] bg-gradient-to-br from-brand-violet/25 via-brand-violet/10 to-brand-cyan/15 ring-1 ring-inset ring-brand-violet/35">
+          <CameraOff className="size-7 text-brand-lavender" aria-hidden="true" />
+        </span>
+        <h1 className="mt-7 text-[22px] leading-tight font-semibold tracking-[-0.02em] text-foreground">{P.scannerTitle}</h1>
+        <p role="alert" className="mt-3 max-w-[20rem] text-[14.5px] leading-6 text-muted-foreground">{problem}</p>
+        <Button size="lg" variant="outline" className="mt-8 h-12 w-full max-w-[22rem] rounded-xl text-[15px]" onClick={onCancel}>
+          {P.cancel}
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black">
       <video ref={video} playsInline muted className="absolute inset-0 size-full object-cover" />
@@ -70,7 +85,7 @@ export function Scanner({ onCode, onCancel, message }: { onCode: (text: string) 
         </Button>
       </div>
       <div className="relative mt-auto px-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] text-center">
-        <p role="status" className="text-[14px] leading-6 text-white/85">{problem ?? message ?? P.scannerHint}</p>
+        <p role="status" className="text-[14px] leading-6 text-white/85">{message ?? P.scannerHint}</p>
       </div>
     </div>
   );
