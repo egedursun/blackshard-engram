@@ -152,9 +152,9 @@ export function ChatSettingsDialog({
           requestAnimationFrame(() => navRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true }));
         }}
       >
-        <div className="grid h-[min(660px,calc(100vh-6rem))] grid-cols-[208px_minmax(0,1fr)]">
-          <nav ref={navRef} className="flex min-h-0 flex-col gap-1 border-r border-border/70 bg-background/30 p-3" aria-label={L.sections} role="tablist" aria-orientation="vertical">
-            <div className="px-2.5 pt-2 pb-4">
+        <div className="grid h-[min(660px,calc(100vh-6rem))] grid-cols-[208px_minmax(0,1fr)] max-md:h-[88dvh] max-md:grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)]">
+          <nav ref={navRef} className="flex min-h-0 flex-col gap-1 border-r border-border/70 bg-background/30 p-3 max-md:flex-row max-md:gap-1.5 max-md:overflow-x-auto max-md:border-r-0 max-md:border-b max-md:px-4 max-md:pt-3.5 max-md:pr-16 max-md:pb-3 max-md:scrollbar-none max-md:[mask-image:linear-gradient(to_left,transparent_0,transparent_52px,black_84px)]" aria-label={L.sections} role="tablist" aria-orientation="vertical">
+            <div className="px-2.5 pt-2 pb-4 max-md:sr-only">
               <DialogTitle>{L.title}</DialogTitle>
               <DialogDescription className="mt-1 text-[12px]">{L.description}</DialogDescription>
             </div>
@@ -165,7 +165,7 @@ export function ChatSettingsDialog({
               return (
                 <Fragment key={item.key}>
                   {opens && (
-                    <div role="presentation" aria-hidden="true" className={cn("px-2.5 pb-1 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground/60 uppercase", index === 0 ? "pt-0" : "pt-4")}>
+                    <div role="presentation" aria-hidden="true" className={cn("px-2.5 pb-1 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground/60 uppercase max-md:hidden", index === 0 ? "pt-0" : "pt-4")}>
                       {L.tabGroups[item.group]}
                     </div>
                   )}
@@ -175,12 +175,12 @@ export function ChatSettingsDialog({
                     role="tab"
                     aria-selected={active}
                     className={cn(
-                      "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                      active ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                      "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:h-10 max-md:gap-2 max-md:rounded-full max-md:px-3.5 max-md:text-[14px] max-md:ring-1 max-md:ring-inset",
+                      active ? "bg-accent font-medium text-foreground max-md:bg-brand-violet/15 max-md:ring-brand-violet/40" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground max-md:ring-border/70",
                     )}
                   >
                     <Icon className="size-4 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate text-left">{L.tabs[item.key]}</span>
+                    <span className="min-w-0 flex-1 truncate text-left max-md:flex-none max-md:overflow-visible">{L.tabs[item.key]}</span>
                     {item.key === "connection" && connections.ready && <span className={cn("size-1.5 shrink-0 rounded-full", connections.anyConnected ? "bg-success" : "bg-warning")} aria-hidden="true" />}
                     {item.key === "model" && connections.ready && !providerReady && <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />}
                     {item.key === "tools" && tools.servers && <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{tools.activeCount}</span>}
@@ -192,10 +192,10 @@ export function ChatSettingsDialog({
           </nav>
 
           <div className="flex min-h-0 flex-col">
-            <div className="flex h-[60px] shrink-0 items-center border-b border-border/70 pr-16 pl-7">
+            <div className="flex h-[60px] shrink-0 items-center border-b border-border/70 pr-16 pl-7 max-md:hidden">
               <h2 className="truncate text-[15px] font-semibold text-foreground">{tab === "research" ? L.research.title : tab === "server" ? L.server.title : L.tabs[tab]}</h2>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-6 scrollbar-thin" role="tabpanel" aria-label={L.tabs[tab]}>
+            <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-6 scrollbar-thin max-md:px-4 max-md:pt-5" role="tabpanel" aria-label={L.tabs[tab]}>
               {tab === "connection" && (
                 <div className="space-y-7">
                   <Field title={L.subscriptions} description={L.subscriptionsHint}>
@@ -267,7 +267,7 @@ export function ChatSettingsDialog({
               {error && <ErrorNote className="mt-5">{error}</ErrorNote>}
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-border/70 px-7 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-7 py-4 max-md:px-4 max-md:py-3">
               {appliesLive ? (
                 <p className="min-w-0 text-[12px] text-muted-foreground">{tab === "tools" ? L.toolsApplied : tab === "server" ? L.server.applied : tab === "generation" ? L.generation.applied : L.connectionsApplied}</p>
               ) : (
