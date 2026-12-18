@@ -52,6 +52,8 @@ export type CollectiveLedgerKind =
   | "chargeback"
   | "clawback"
   | "chargeback_recovered"
+  | "mobile_traffic"
+  | "correction"
   | "unknown";
 
 export type CollectivePayoutProvider = "simulated" | "hosted" | "unavailable" | "unknown";
