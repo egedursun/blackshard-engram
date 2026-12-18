@@ -149,6 +149,16 @@ const MIGRATIONS: &[(i64, &str)] = &[(
     ALTER TABLE profiles ADD COLUMN mobile_nonce BLOB;
     ALTER TABLE profiles ADD COLUMN mobile_secret BLOB;
     ",
+),
+(
+    10,
+    "
+    CREATE TABLE mobile_revoked (
+        profile TEXT NOT NULL,
+        device TEXT NOT NULL,
+        PRIMARY KEY (profile, device)
+    );
+    ",
 )];
 
 pub fn open(path: &Path) -> AppResult<Connection> {
@@ -374,6 +384,27 @@ pub fn sealed_mobile(conn: &Connection, id: &str) -> AppResult<Option<(Vec<u8>, 
 pub fn store_sealed_mobile(conn: &Connection, id: &str, sealed: Option<(&[u8], &[u8])>) -> AppResult<()> {
     let (nonce, secret) = sealed.unzip();
     conn.execute("UPDATE profiles SET mobile_nonce = ?2, mobile_secret = ?3 WHERE id = ?1", params![id, nonce, secret])?;
+    Ok(())
+}
+
+pub fn revoke_mobile(conn: &Connection, profile: &str, device: &str) -> AppResult<()> {
+    conn.execute("INSERT OR IGNORE INTO mobile_revoked (profile, device) VALUES (?1, ?2)", params![profile, device])?;
+    Ok(())
+}
+
+pub fn restore_mobile(conn: &Connection, profile: &str, device: &str) -> AppResult<()> {
+    conn.execute("DELETE FROM mobile_revoked WHERE profile = ?1 AND device = ?2", params![profile, device])?;
+    Ok(())
+}
+
+pub fn revoked_mobile(conn: &Connection, profile: &str) -> AppResult<std::collections::HashSet<String>> {
+    let mut stmt = conn.prepare("SELECT device FROM mobile_revoked WHERE profile = ?1")?;
+    let rows = stmt.query_map(params![profile], |r| r.get::<_, String>(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn forget_mobile_revocations(conn: &Connection, profile: &str) -> AppResult<()> {
+    conn.execute("DELETE FROM mobile_revoked WHERE profile = ?1", params![profile])?;
     Ok(())
 }
 

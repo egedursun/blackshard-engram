@@ -4,6 +4,7 @@ use serde::Serialize;
 
 pub const PROTOCOL: libp2p::StreamProtocol = libp2p::StreamProtocol::new("/blackshard/mobile/1");
 pub const MAX_HEADER: usize = 64 * 1024 * 1024;
+pub const UNPAIRED_HEADER: usize = 16 * 1024;
 pub const CHUNK: usize = 64 * 1024;
 const MESSAGE: usize = 8000;
 
@@ -30,8 +31,8 @@ pub async fn write_frame<S: AsyncWrite + Unpin>(stream: &mut S, bytes: &[u8]) ->
     Ok(())
 }
 
-pub async fn read_json<T: DeserializeOwned, S: AsyncRead + Unpin>(stream: &mut S) -> std::io::Result<T> {
-    let bytes = read_frame(stream, MAX_HEADER).await?;
+pub async fn read_json<T: DeserializeOwned, S: AsyncRead + Unpin>(stream: &mut S, limit: usize) -> std::io::Result<T> {
+    let bytes = read_frame(stream, limit).await?;
     serde_json::from_slice(&bytes).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
@@ -70,7 +71,7 @@ mod tests {
         let body: Vec<u8> = (0..200_000u32).map(|n| (n % 251) as u8).collect();
         super::write_body(&mut wire, &body).await.unwrap();
         wire.set_position(0);
-        let header: serde_json::Value = super::read_json(&mut wire).await.unwrap();
+        let header: serde_json::Value = super::read_json(&mut wire, super::UNPAIRED_HEADER).await.unwrap();
         assert_eq!(header["cmd"], "chat_list");
         assert_eq!(super::read_body(&mut wire, 1 << 20).await.unwrap(), body);
         let mut big = futures_util::io::Cursor::new(Vec::new());
