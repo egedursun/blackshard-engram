@@ -141,14 +141,13 @@ pub async fn serve(state: AppState, profile: String, remote: PeerId, mut stream:
 }
 
 async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pipe) -> std::io::Result<()> {
-    let request: Request = wire::read_json(stream).await?;
     let paired = super::device_of(profile, &remote).is_some();
+    let request: Request = wire::read_json(stream, if paired { wire::MAX_HEADER } else { wire::UNPAIRED_HEADER }).await?;
     if let Request::Pair { token, name } = &request {
         if !super::take_pairing(profile, token) {
             return reply::<()>(stream, Reply::Err(error("pairing", crate::t!("core.mobile.qr_used")))).await;
         }
-        let now = crate::commands::now_ms();
-        let device = super::Device { id: remote.to_string(), name: clean_name(name), paired_at: now, last_seen: Some(now), push: None, trusted: true };
+        let device = scanned(super::device_of(profile, &remote), &remote, name, crate::commands::now_ms());
         if let Err(e) = super::add_device(state, profile, device) {
             return reply::<()>(stream, Reply::Err(error("internal", e.to_string()))).await;
         }
@@ -218,6 +217,13 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pi
         }
         Request::File { path, start, end } => send_file(state, profile, &path, start, end, stream).await,
         Request::Events => events(state, profile, &remote, stream).await,
+    }
+}
+
+fn scanned(known: Option<super::Device>, remote: &PeerId, name: &str, now: i64) -> super::Device {
+    match known {
+        Some(device) => super::Device { last_seen: Some(now), trusted: true, ..device },
+        None => super::Device { id: remote.to_string(), name: clean_name(name), paired_at: now, last_seen: Some(now), push: None, trusted: true },
     }
 }
 
@@ -467,4 +473,18 @@ async fn events(state: &AppState, profile: &str, remote: &PeerId, stream: &mut P
     }
     let _ = writer.close().await;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn scanning_the_qr_again_keeps_the_pairing_and_only_restores_trust() {
+        let phone = libp2p::identity::Keypair::generate_ed25519().public().to_peer_id();
+        let push = super::super::secrets::Push { endpoint: "https://push.example/x".into(), p256dh: "k".into(), auth: "a".into() };
+        let known = super::super::Device { id: phone.to_string(), name: "Kitchen iPhone".into(), paired_at: 10, last_seen: Some(20), push: Some(push.clone()), trusted: false };
+        let again = super::scanned(Some(known), &phone, "iPhone Safari", 99);
+        assert_eq!((again.name.as_str(), again.paired_at, again.push, again.last_seen, again.trusted), ("Kitchen iPhone", 10, Some(push), Some(99), true));
+        let first = super::scanned(None, &phone, "iPhone Safari", 99);
+        assert_eq!((first.name.as_str(), first.paired_at, first.push, first.trusted), ("iPhone Safari", 99, None, true));
+    }
 }

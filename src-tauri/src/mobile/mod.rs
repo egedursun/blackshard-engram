@@ -479,8 +479,10 @@ pub(crate) fn add_device(state: &AppState, profile: &str, device: Device) -> App
         let guard = inner().lock();
         let node = guard.nodes.get(profile).ok_or_else(|| AppError::Validation(crate::t!("core.mobile.not_running")))?;
         let mut secrets = node.secrets.lock();
-        secrets.devices.retain(|d| d.id != device.id);
-        secrets.devices.push(device);
+        match secrets.devices.iter_mut().find(|d| d.id == device.id) {
+            Some(slot) => *slot = device,
+            None => secrets.devices.push(device),
+        }
         secrets.clone()
     };
     secrets::save(state, profile, &snapshot)?;
