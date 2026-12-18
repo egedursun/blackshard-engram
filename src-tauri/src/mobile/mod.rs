@@ -423,13 +423,7 @@ struct Ticket<'a> {
 
 pub const PWA_URL: &str = match option_env!("BLACKSHARD_MOBILE_URL") {
     Some(url) => url,
-    None => {
-        if cfg!(debug_assertions) {
-            "http://localhost:1420/mobile.html"
-        } else {
-            "https://egedursun.github.io/blackshard-engram/m/"
-        }
-    }
+    None => "https://egedursun.github.io/blackshard-engram/m/",
 };
 
 pub async fn invite(state: &AppState, profile: &str, name: &str, mode: Mode) -> AppResult<Invitation> {
