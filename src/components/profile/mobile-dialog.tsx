@@ -138,7 +138,7 @@ function ModeCard({ icon: Icon, title, body, selected, onSelect, children }: { i
         </span>
       </div>
       <p className="relative mt-2.5 text-[12.5px] leading-5 text-muted-foreground">{body}</p>
-      {children && <div className="relative mt-3">{children}</div>}
+      {children && <div className="relative mt-auto pt-3">{children}</div>}
     </div>
   );
 }
@@ -318,7 +318,7 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
 
                 <section aria-label={D.mode} className="space-y-3">
                   <p className="text-[13px] font-medium text-foreground">{D.mode}</p>
-                  <div role="radiogroup" aria-label={D.mode} className="grid items-start gap-3 sm:grid-cols-2">
+                  <div role="radiogroup" aria-label={D.mode} className="grid items-stretch gap-3 sm:grid-cols-2">
                     <ModeCard icon={Wifi} title={D.local.title} body={D.local.body} selected={mode === "local"} onSelect={() => choose("local")} />
                     <ModeCard icon={Globe2} title={D.managed.title} body={D.managed.body} selected={mode === "managed"} onSelect={() => choose("managed")}>
                       {!managedReady && status !== null && (
