@@ -69,6 +69,8 @@ src/
 ├── about/                Yerleşik tanıtım, kılavuz, SSS ve Hakkında sekmesi
 ├── i18n/                 Dil kaydı, çalışma zamanı ve sözlükler
 ├── lib/                  API istemcisi, biçimlendirme, kayıt cihazı, kancalar, arka plan iş depoları
+├── mobile/               Telefon uygulaması (BlackShard Mobile): eşleştirme, bağlantı, dosya köprüsü, Web Push
+├── mobile-sw/            Telefon uygulamasının service worker'ı
 └── data/                 Soru setleri (Türkçe ve İngilizce)
 ```
 
@@ -110,6 +112,8 @@ src-tauri/src/
 ├── chat/               Sohbet oturumları, prompt, sağlayıcılar (Claude, Codex, API) ve akış
 ├── tools/              Yerleşik araçlar (belgeler, web) ve kullanıcının MCP sunucuları
 ├── engram.rs           Şifreli dışa ve içe aktarma
+├── mobile/             BlackShard Mobile: telefon dinleyicisi (libp2p WebRTC Direct, Collective üzerinden Managed), eşleştirme, komut dağıtıcı, Web Push ve kilit açılmadan önce gereken anahtarlar
+├── caller.rs, alerts.rs  Bir çağrının hangi profil adına çalıştığı; eşleşmiş telefonlara da giden event'ler ve bildirimler
 ├── brain.rs            Beyin görselleştirmesi için istatistikler
 ├── fetch.rs            Duraklatılabilen, doğrulanan, disk alanı denetimli, kaldığı yerden devam eden indirmeler
 ├── procs.rs            Alt süreç kaydı ve bekçi
@@ -124,13 +128,15 @@ src-tauri/src/
 3. **Çalışma.** Komutlar engelleyici işleri asenkron çalışma zamanında değil, Tauri'nin engelleyici iş havuzunda yürütür. Uzun işler ilerlemelerini olaylarla bildirir.
 4. **Profil değiştirme, kilitleme ve çıkış.** Profil değiştirmek yalnızca ekrandaki profili değiştirir; önceki profilin runtime'ı arka planda çalışmaya devam eder. Kilitlemek o profilin sohbet turlarını, sunucusunu, tetikleyicilerini, yaşantı, Engram ve DNA işlerini durdurur, runtime'ı kapatır ve kasa anahtarını bellekten siler. Uygulamadan çıkmak bütün profilleri kilitler; pencereyi kapatmak çıkmak değildir.
 5. **Masaüstü davranışı** (`src-tauri/src/desktop/`).
-   - **Uyku.** Açık profillerden birinde açık ve duraklatılmamış bir Specter varken uygulama sistemden boşta uyumamasını ister: macOS'ta `PreventUserIdleSystemSleep` türünde bir `IOPMAssertion`, Windows'ta `PowerRequestSystemRequired` güç isteği, Linux'ta masaüstü hangisini sunuyorsa askıya alma bayrağıyla `org.gnome.SessionManager.Inhibit` ya da `org.freedesktop.PowerManagement.Inhibit`. Her biri arayüz dilinde bir gerekçe taşır; `pmset -g assertions`, `powercfg /requests` ya da `gnome-session-inhibit --list` bunu gösterir. Yalnızca boşta uyku engellenir: ekran yine kapanır ve kilitlenir, kapağı kapatmak ya da uykuyu seçmek yine uyutur, logind hiç engellenmez. Koşul bir Specter açılıp kapanınca ya da duraklatılınca, bir profil açılıp kapanınca ve 30 saniyede bir yeniden denetlenir.
+   - **Uyku.** Eşleşmiş bir telefon ya da açık profillerden birinde açık ve duraklatılmamış bir Specter varken uygulama sistemden boşta uyumamasını ister: macOS'ta `PreventUserIdleSystemSleep` türünde bir `IOPMAssertion`, Windows'ta `PowerRequestSystemRequired` güç isteği, Linux'ta masaüstü hangisini sunuyorsa askıya alma bayrağıyla `org.gnome.SessionManager.Inhibit` ya da `org.freedesktop.PowerManagement.Inhibit`. Her biri arayüz dilinde bir gerekçe taşır; `pmset -g assertions`, `powercfg /requests` ya da `gnome-session-inhibit --list` bunu gösterir. Yalnızca boşta uyku engellenir: ekran yine kapanır ve kilitlenir, kapağı kapatmak ya da uykuyu seçmek yine uyutur, logind hiç engellenmez. Koşul bir Specter açılıp kapanınca ya da duraklatılınca, bir profil açılıp kapanınca ve 30 saniyede bir yeniden denetlenir.
    - **Oturum açılınca başlama.** Yayın sürümü ilk açılışında bir kez kaydolur ve veri klasörüne `.autostart-registered` yazar, bir daha kaydolmaz (kaldırınca kayıtla birlikte bu da silinir, yeni kurulum bir kez daha kaydolur); kullanıcı sistemin giriş öğeleri ayarından kapatırsa buna uyulur. macOS'ta uygulamanın içindeki `Contents/Library/LaunchAgents/com.blackshard.desktop.autostart.plist` ajanıyla `SMAppService` kullanılır, uygulama silinince sistem bu kaydı kaldırır; Windows'ta `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` altına `BlackShard` yazılır, kaldırıcı güncelleme dışında bunu siler; Linux'ta `~/.config/autostart/BlackShard.desktop` yazılır, deb ve rpm kaldırma betikleri bunu siler; `TryExec` satırı programı gösterir, böylece program yoksa (örneğin AppImage silindiyse) masaüstü bu kaydı atlar. Kayıt uygulamayı `--autostart` ile başlatır: pencere gizli kalır ve uygulama tepside bekler, tepsi yoksa pencere açılır.
    - **Kapanış ve oturum kapatma.** Uygulama sistemin kapanmasını ya da oturumun kapanmasını hiç geciktirmez ve soru sormaz: açık profiller hemen kilitlenir, motorlar durur, yarım kalan yükleme profil bir sonraki açıldığında kaldığı yerden sürer. macOS bunu `NSWorkspaceWillPowerOffNotification`, Windows `WM_QUERYENDSESSION` ve `WM_ENDSESSION`, Linux logind'in `PrepareForShutdown` sinyali (bir gecikme engelleyicisiyle) ve `SIGTERM` ile bildirir.
 
 ### Olaylar
 
 Çekirdek, ilerlemeyi ve değişiklikleri arayüze Tauri olaylarıyla iletir; örneğin `model://download-progress`, `experience://progress`, `chat://message` ve `brain://changed`. Yük şemalarıyla birlikte tam liste [`docs/api/openapi.yaml`](../api/openapi.yaml) dosyasında `webhooks` altındadır.
+
+Olaylar `src-tauri/src/alerts.rs` üzerinden eşleşmiş telefonlara da gider: bir profile ait olay yalnızca o profili kullanan telefonlara gider.
 
 ### Hatalar
 

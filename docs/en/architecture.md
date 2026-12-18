@@ -69,6 +69,8 @@ src/
 ├── about/                Built-in introduction, guide, FAQ and About tab
 ├── i18n/                 Language registry, runtime and dictionaries
 ├── lib/                  API client, formatting, recorder, hooks, background job stores
+├── mobile/               The phone app (BlackShard Mobile): pairing, connection, file bridge, Web Push
+├── mobile-sw/            The phone app's service worker
 └── data/                 Question sets (Turkish and English)
 ```
 
@@ -110,6 +112,8 @@ src-tauri/src/
 ├── chat/               Chat sessions, prompt, providers (Claude, Codex, API) and streaming
 ├── tools/              Built-in tools (documents, web) and the user's MCP servers
 ├── engram.rs           Encrypted export and import
+├── mobile/             BlackShard Mobile: the phone listener (libp2p WebRTC Direct, Managed through Collective), pairing, the command dispatcher, Web Push and the keys kept before unlock
+├── caller.rs, alerts.rs  Which profile a call acts for, and events and notifications that also reach paired phones
 ├── brain.rs            Statistics for the brain visualization
 ├── fetch.rs            Resumable, verified downloads with pause and disk-space checks
 ├── procs.rs            Child process registry and watchdog
@@ -124,13 +128,15 @@ src-tauri/src/
 3. **Work.** Commands run blocking work on Tauri's blocking pool, never on the async runtime. Long jobs report progress through events.
 4. **Switching, locking and quitting.** Switching profile only changes the profile on screen; the previous profile's runtime keeps running in the background. Locking stops that profile's chat turns, server, triggers and experience, Engram and DNA work, closes its runtime and wipes its vault key from memory. Quitting locks every profile; closing the window is not quitting.
 5. **Desktop behaviour** (`src-tauri/src/desktop/`).
-   - **Sleep.** While any open profile has a Specter that is on and not paused, the app asks the system not to sleep when idle: an `IOPMAssertion` of type `PreventUserIdleSystemSleep` on macOS, a `PowerRequestSystemRequired` power request on Windows, and on Linux `org.gnome.SessionManager.Inhibit` with the suspend flag or `org.freedesktop.PowerManagement.Inhibit`, whichever the desktop provides. Each carries a reason in the interface language, which `pmset -g assertions`, `powercfg /requests` or `gnome-session-inhibit --list` show. Only idle sleep is held back: the screen still turns off and locks, closing the lid or choosing sleep still sleeps, and logind is never blocked. The condition is checked again when a Specter is switched or paused, when a profile opens or closes, and every 30 seconds.
+   - **Sleep.** While a phone is paired or any open profile has a Specter that is on and not paused, the app asks the system not to sleep when idle: an `IOPMAssertion` of type `PreventUserIdleSystemSleep` on macOS, a `PowerRequestSystemRequired` power request on Windows, and on Linux `org.gnome.SessionManager.Inhibit` with the suspend flag or `org.freedesktop.PowerManagement.Inhibit`, whichever the desktop provides. Each carries a reason in the interface language, which `pmset -g assertions`, `powercfg /requests` or `gnome-session-inhibit --list` show. Only idle sleep is held back: the screen still turns off and locks, closing the lid or choosing sleep still sleeps, and logind is never blocked. The condition is checked again when a Specter is switched or paused, when a profile opens or closes, and every 30 seconds.
    - **Starting at sign-in.** A release build registers itself once, on its first start, and writes `.autostart-registered` in its data folder so it never registers again (uninstalling deletes it with the entry, so a new install registers once more); turning it off in the system's login items settings is respected. macOS uses `SMAppService` with the agent `Contents/Library/LaunchAgents/com.blackshard.desktop.autostart.plist` inside the app, which the system drops when the app is deleted; Windows writes `BlackShard` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, which the uninstaller removes except during an update; Linux writes `~/.config/autostart/BlackShard.desktop`, which the deb and rpm remove scripts delete; its `TryExec` names the program, so desktops skip the entry once the program is gone, as when an AppImage is deleted. The entry starts the app with `--autostart`: the window stays hidden and the app waits in the tray, or opens the window when there is no tray.
    - **Shutdown and sign-out.** The app never holds up a system shutdown or sign-out and asks nothing: open profiles are locked and engines stopped at once, and an unfinished upload resumes the next time the profile opens. macOS reports it with `NSWorkspaceWillPowerOffNotification`, Windows with `WM_QUERYENDSESSION` and `WM_ENDSESSION`, Linux with logind's `PrepareForShutdown` (under a delay inhibitor) and `SIGTERM`.
 
 ### Events
 
 The core pushes progress and changes to the interface with Tauri events, for example `model://download-progress`, `experience://progress`, `chat://message` and `brain://changed`. The full list, with payload schemas, is in [`docs/api/openapi.yaml`](../api/openapi.yaml) under `webhooks`.
+
+Events also reach paired phones through `src-tauri/src/alerts.rs`: an event that belongs to a profile goes only to phones using that profile.
 
 ### Errors
 

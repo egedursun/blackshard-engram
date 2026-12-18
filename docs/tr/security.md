@@ -134,9 +134,22 @@ Bir Specter'ın neyi görebileceğini prompt değil arama motoru zorlar (`src-ta
 - **Disk.** Bütün odalar tek bir sınırı paylaşır (varsayılan 20 GB, **Sohbet ayarları → API ve MCP**). Dolunca kabuk ve dosya araçları yazamaz, çalışan komut durdurulur.
 - **Tetikleyiciler** bir Specter turunda kurulduysa o Specter'ı korur, aynı konuşmaya düşer, çalışma alanı kapalıyken tetiklenmez, webhook olamaz, WebSocket adreslerini proxy gibi denetler ve Custom'ıyla birlikte silinir.
 
+## BlackShard Mobile
+
+Telefon ince bir istemcidir: arayüzü gösterir, gerisini bilgisayar yapar (`src-tauri/src/mobile/`).
+
+- **Eşleştirme.** **Mobil cihaz bağla** bir kod gösterir; kodda rastgele, tek kullanımlık bir jeton, bilgisayarın adresleri ve profile özel UDP portu, sertifika hash'i ve libp2p peer ID'si, Managed modda da relay ve STUN adresleri bulunur. Jetonu onu kullanan ilk telefon harcar; pencere kapanınca jeton düşer. Telefon kendi Ed25519 anahtarını tarayıcının depolamasında üretir; bilgisayar bu anahtarın peer ID'sini profilin eşleşmiş cihazlarına kaydeder.
+- **Bilgisayarın kimliği.** Local modda telefon bilgisayarın sertifikasını koddaki hash'le doğrular; iki modda da Noise el sıkışması bağlantıyı bilgisayarın peer ID'sine bağlar, böylece araya giren bir sunucu bilgisayarı taklit edemez. Hash'in geçerli kalması için sertifika profil başına saklanır.
+- **Telefonun kimliği.** Bilgisayar yalnızca profilin eşleşmiş cihazlarındaki peer ID'lerden gelen istekleri kabul eder; diğerleri `unpaired` alır. **Eşleşmeyi kaldır** cihazı siler ve bağlantılarını anında keser.
+- **Profil başına güven.** Telefon aynı bilgisayardaki birden fazla profille eşleşebilir ama aynı anda birine güvenilir. Başka bir profile geçmek her zaman o profilin şifresini ister; şifreyi bilgisayar, girişteki yanlış şifre beklemeleriyle doğrular ve önceki profil güvenilmez olur: güvenilmez ya da kilitli bir profil telefonun komutlarına `locked` diye cevap verir ve telefona bildirim göndermez. Bilgisayardaki oturum değişmez.
+- **Komutlar.** Telefonun çağrıları pencereyle aynı komut kaydından, telefonun profiliyle etiketlenerek geçer. Dosyayı Finder'da ya da Explorer'da gösteren, masaüstünde dosya penceresi açan, oturum açan, kapatan ya da profil oluşturan, uygulamadan çıkan ve telefonları yöneten (davet, mod, eşleşmeyi kaldırma, güvenlik duvarı) komutlar reddedilir. Dosya yolu alan komutlar yalnızca telefonun profilin hazırlık klasörüne yüklediği dosyaları kabul eder; telefon yalnızca kendi profil klasöründeki, asset protokolünün izin verdiği dosyaları okuyabilir. Bir profile ait event'ler telefona yalnızca o telefonun profiliyse gider.
+- **Kilit açılmadan önce gereken anahtarlar.** Eşleşmiş cihazlar, sertifika, peer ID anahtarı ve Web Push anahtarı işletim sisteminin anahtar zincirinde durur; böylece kilitli bir profile telefondan ulaşılıp kilidi açılabilir. Anahtar zinciri çalışmayan yerlerde bunlar kayıt defterinde profilin veri anahtarıyla şifreli tutulur ve yeniden başlatmadan sonra profilin kilidi bilgisayarda açılmalıdır. Geliştirme derlemeleri her zaman şifreli biçimi kullanır. Hiçbiri profilin `secrets` tablosuna, dışa aktarılan dosyaya ya da Cloud Sync'e girmez.
+- **Bildirimler.** Her profilin kendi VAPID anahtarı vardır. Bilgisayar her bildirimi Web Push standardıyla (`aes128gcm`) şifreler ve doğrudan telefonun bildirim servisine gönderir; arada BlackShard sunucusu yoktur. Yalnızca klonun kendiliğinden yazdığı mesajlar ve onay bekleyen işlemler, yalnızca güvenilen telefonlara gider.
+- **Telefonda kalanlar.** Tarayıcı depolamasında eşleşme bilgileri ve cihaz anahtarı, service worker önbelleğinde uygulamanın kendi dosyaları. Kayıtlar, medya ve dosyalar telefonda hiç saklanmaz. Kilidi açık bir telefon şifresiz açılır; önlem telefonun kendi ekran kilidi ve **Eşleşmeyi kaldır**'dır.
+
 ## Gizlilik
 
-BlackShard'da telemetri, çökme raporlama ya da analitik yoktur. Dışarıya giden bağlantılar yalnızca şunlardır: kullanıcının başlattığı model ve çalışma ortamı indirmeleri, kullanıcının bağladığı bulut sağlayıcıyla sohbet, kullanıcının açtığı web araçları, kullanıcının eklediği MCP sunucuları ve kullanıcı kullanmaya başladıktan sonra Obsidian Collective.
+BlackShard'da telemetri, çökme raporlama ya da analitik yoktur. Dışarıya giden bağlantılar yalnızca şunlardır: kullanıcının başlattığı model ve çalışma ortamı indirmeleri, kullanıcının bağladığı bulut sağlayıcıyla sohbet, kullanıcının açtığı web araçları, kullanıcının eklediği MCP sunucuları, eşleşmiş telefonun bildirim servisine giden bildirimler ve kullanıcı kullanmaya başladıktan sonra Obsidian Collective.
 
 ## Güvenlik açığı bildirmek
 
