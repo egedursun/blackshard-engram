@@ -16,6 +16,7 @@ export function Tip({ content, children, className, align = "end" }: { content: 
   const container = useFloatingContainer();
 
   const show = useCallback(() => {
+    if (!window.matchMedia("(hover: hover)").matches) return;
     const r = anchor.current?.getBoundingClientRect();
     if (!r) return;
     const above = r.bottom + GAP + 64 > window.innerHeight;

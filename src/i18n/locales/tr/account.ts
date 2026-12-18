@@ -97,6 +97,7 @@ export const account = {
   session: {
     title: "Oturum",
     description: "Başka bir profile geçebilir ya da bu profili kilitleyebilirsin. Veriler her durumda bu bilgisayarda kalır.",
+    descriptionPhone: "Bu profili kilitleyebilirsin; kilidini telefondan şifrenle yeniden açarsın. Veriler her durumda bilgisayarında kalır.",
     switchProfile: "Profil değiştir",
     switchNote: "Bu profil arka planda çalışmaya devam eder.",
     lock: "Kilitle",

@@ -410,7 +410,7 @@ export function CleanupSection({ stats, error, onDone }: { stats: DataStats | nu
       {CLEAR_ROWS.map(({ scope, icon: Icon, count }) => {
         const n = stats ? count(stats) : null;
         return (
-          <div key={scope} className="flex items-center justify-between gap-6 border-b border-border/50 py-4 first:pt-0">
+          <div key={scope} className="flex items-center justify-between gap-6 border-b border-border/50 py-4 first:pt-0 max-md:flex-col max-md:items-stretch max-md:gap-3">
             <div className="flex min-w-0 items-start gap-3">
               <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-accent/60 text-muted-foreground ring-1 ring-inset ring-border/60">
                 <Icon className="size-4" />
@@ -420,7 +420,7 @@ export function CleanupSection({ stats, error, onDone }: { stats: DataStats | nu
                 <Text variant="caption">{L.rows[scope].note}</Text>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-4">
+            <div className="flex shrink-0 items-center gap-4 max-md:justify-between max-md:pl-11">
               <span className="text-[13px] text-muted-foreground tabular-nums">{n === null ? "—" : L.count(scope, n)}</span>
               <Button variant="outline" size="sm" className="w-24 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setClearing(scope)} disabled={!n}>
                 <Trash2 /> {L.delete}
@@ -429,7 +429,7 @@ export function CleanupSection({ stats, error, onDone }: { stats: DataStats | nu
           </div>
         );
       })}
-      <div className="flex items-center justify-between gap-6 pt-5">
+      <div className="flex items-center justify-between gap-6 pt-5 max-md:flex-col max-md:items-stretch max-md:gap-3">
         <div className="min-w-0 space-y-1">
           <Text variant="label">{L.rows.all.title}</Text>
           <Text variant="caption">{anything || !stats ? L.rows.all.note : L.nothing}</Text>

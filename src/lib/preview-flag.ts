@@ -1,7 +1,9 @@
-export const isRemote = typeof window !== "undefined" && "__BLACKSHARD_REMOTE__" in window;
+const phoneApp = typeof window !== "undefined" && "__BLACKSHARD_REMOTE__" in window;
 
 export const isPreview =
-  import.meta.env.DEV && typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window) && !isRemote;
+  import.meta.env.DEV && typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window) && !phoneApp;
+
+export const isRemote = phoneApp || (isPreview && new URLSearchParams(window.location.search).has("remote"));
 
 export function previewParams(): { user: boolean; page: string | null; lang: string | null } {
   if (!isPreview) return { user: false, page: null, lang: null };

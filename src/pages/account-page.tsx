@@ -348,7 +348,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
 
         <NotificationsSection />
 
-        <Section title={t.account.session.title} description={t.account.session.description}>
+        <Section title={t.account.session.title} description={isRemote ? t.account.session.descriptionPhone : t.account.session.description}>
           <div className="divide-y divide-border/50">
             {!isRemote && (
               <div className="flex items-center justify-between gap-6 pb-3">

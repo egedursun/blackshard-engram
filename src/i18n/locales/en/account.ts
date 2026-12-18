@@ -99,6 +99,7 @@ export const account: Messages["account"] = {
   session: {
     title: "Session",
     description: "You can switch to another profile or lock this one. Your data stays on this computer either way.",
+    descriptionPhone: "You can lock this profile and unlock it again from your phone with your password. Your data stays on your computer either way.",
     switchProfile: "Switch profile",
     switchNote: "This profile keeps running in the background.",
     lock: "Lock",
