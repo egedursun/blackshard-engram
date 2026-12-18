@@ -1,4 +1,3 @@
-import { RULES as R } from "@/lib/rules.generated";
 
 export const mobile = {
   menu: "Mobil cihaz bağla",
@@ -28,7 +27,7 @@ export const mobile = {
     },
     mode: "Bağlantı",
     local: { title: "Local", body: "Aynı ağda ya da kendi VPN'inde doğrudan bağlanır. Arada sunucu yok, ücretsiz." },
-    managed: { title: "Managed", body: `Her yerden bağlanır. Doğrudan bağlantı kurulamazsa trafik şifreli olarak TURN'den geçer: GB başına ${R.trafficCreditsPerGb} kredi.` },
+    managed: { title: "Managed", body: `Her yerden bağlanır. Doğrudan bağlantı kurulamazsa trafik şifreli olarak TURN'den geçer ve GB başına ücretlenir; güncel fiyat Collective sayfasında görünür.` },
     openHere: "Bu bilgisayarda aç",
     copyLink: "Bağlantıyı kopyala",
     managedState: {

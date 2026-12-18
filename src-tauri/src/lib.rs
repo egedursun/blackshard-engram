@@ -304,6 +304,7 @@ pub fn run() {
             commands::collective::collective_open_download,
             commands::collective::collective_open_top_up,
             commands::collective::collective_prices,
+            commands::collective::collective_notices,
             commands::collective::collective_search,
             commands::collective::collective_inspect,
             commands::talk::collective_open_thread,

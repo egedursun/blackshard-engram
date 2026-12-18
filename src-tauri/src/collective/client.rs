@@ -68,7 +68,20 @@ pub fn message(body: ErrorBody) -> String {
         ErrorCode::WithdrawalNotWaived => crate::t!("core.collective.errors.withdrawal_not_waived"),
         ErrorCode::CreditKeyRotated => crate::t!("core.collective.errors.credit_key_rotated"),
         ErrorCode::LineageDeleted => crate::t!("core.collective.errors.lineage_deleted"),
+        ErrorCode::Maintenance => maintenance(body.maintenance.as_ref()),
         _ => crate::t!("core.collective.errors.unexpected"),
+    }
+}
+
+fn maintenance(notice: Option<&collective_protocol::Maintenance>) -> String {
+    let lang = if crate::i18n::current() == crate::i18n::Lang::Tr { "tr" } else { "en" };
+    let text = notice.map(|m| m.message.pick(lang).trim().to_string()).filter(|m| !m.is_empty());
+    let until = notice.and_then(|m| m.until).and_then(chrono::DateTime::from_timestamp_millis).map(|at| at.with_timezone(&chrono::Local).format("%H:%M").to_string());
+    match (text, until) {
+        (Some(text), Some(until)) => crate::t!("core.collective.errors.maintenance_until", message = text, until = until),
+        (Some(text), None) => crate::t!("core.collective.errors.maintenance_message", message = text),
+        (None, Some(until)) => crate::t!("core.collective.errors.maintenance_only_until", until = until),
+        (None, None) => crate::t!("core.collective.errors.maintenance"),
     }
 }
 

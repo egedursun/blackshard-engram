@@ -1167,7 +1167,11 @@
       "unknown_package": "Bu paket artık satılmıyor; listeyi yenile.",
       "withdrawal_not_waived": "Satın almak için cayma hakkından vazgeçtiğini onaylamalısın.",
       "credit_key_rotated": "Bu kredi anahtarı yenilendi. Yeni anahtarı bu profile gir.",
-      "lineage_deleted": "Bu kopyanın bir atası onu Collective'den sildi. O ata Cloud Sync'i yeniden başlatmadıkça bu profil Collective'e dönemez."
+      "lineage_deleted": "Bu kopyanın bir atası onu Collective'den sildi. O ata Cloud Sync'i yeniden başlatmadıkça bu profil Collective'e dönemez.",
+      "maintenance": "Collective şu an bakımda; birazdan yeniden dene.",
+      "maintenance_message": "Collective bakımda: {message}",
+      "maintenance_until": "Collective bakımda: {message} Tahmini bitiş {until}.",
+      "maintenance_only_until": "Collective bakımda; tahmini bitiş {until}."
     },
     "insecure_url": "Collective adresi https:// ile başlamalı; şifresiz bağlantıya izin verilmez.",
     "recovery_expired": "Kurtarma oturumunun süresi doldu. E-postanı yeniden girip yeni bir kod iste.",

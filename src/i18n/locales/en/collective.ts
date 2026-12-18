@@ -34,6 +34,13 @@ export const collective: Messages["collective"] = {
       renewedSub: "Link the new key to this profile",
     },
   },
+  notices: {
+    maintenanceTitle: "Collective is under maintenance",
+    maintenanceBody: "Collective is under maintenance for a short while. Sync, search and messages pause meanwhile; your copy and balance are not affected.",
+    until: (when: string) => `Expected end ${when}`,
+    dismiss: "Hide",
+    support: "Support:",
+  },
   hints: {
     sync: `Cloud Sync runs ${SYNC_EVERY} while your profile is open, and when you lock it or quit. Only the pieces that changed are uploaded.`,
     credits: "Credits go onto a credit key, not an account. You can enter the same key in more than one profile; they share its balance.",

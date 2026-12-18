@@ -15,6 +15,7 @@ import { SpectersPanel } from "./collective/specters-panel";
 import { SyncPanel } from "./collective/sync-panel";
 import { useSpecters } from "./collective/use-specters";
 import { daysLeft, useCollective } from "./collective/use-collective";
+import { ServerNotices, SupportLine, useServerNotices } from "./collective/server-notices";
 
 type Tab = "sync" | "credits" | "specters";
 const TABS: Tab[] = ["sync", "credits", "specters"];
@@ -28,6 +29,7 @@ export function CollectivePage({ profileId, onNavigate }: { profileId: string; o
   const L = t.collective;
   const state = useCollective();
   const specters = useSpecters();
+  const notices = useServerNotices();
   const { status, credits, prices, refresh } = state;
   const [tab, setTab] = useState<Tab>(() => {
     const saved = prefs.get(STORE);
@@ -64,6 +66,9 @@ export function CollectivePage({ profileId, onNavigate }: { profileId: string; o
 
   return (
     <Page title={L.title} description={L.description}>
+      <div className="mb-5 space-y-3 empty:hidden">
+        <ServerNotices notices={notices} />
+      </div>
       <div role="tablist" aria-label={L.title} className="grid gap-3 sm:grid-cols-3">
         <TabTile group="collective" id="sync" active={tab === "sync"} icon={CloudUpload} label={L.tiles.sync.label} value={started ? L.tiles.sync.on : L.tiles.sync.off} tone={started ? undefined : "muted"} sub={syncSub} onSelect={() => select("sync")} onKeyDown={onKeyDown} />
         <TabTile group="collective" id="credits" active={tab === "credits"} icon={Coins} label={L.tiles.credits.label} value={creditValue} tone={status?.creditKey ? undefined : "muted"} sub={creditSub} onSelect={() => select("credits")} onKeyDown={onKeyDown} />
@@ -79,6 +84,7 @@ export function CollectivePage({ profileId, onNavigate }: { profileId: string; o
         {tab === "specters" && <SpectersPanel state={state} specters={specters} onBuy={() => setBuying(true)} onNavigate={onNavigate} />}
       </div>
       <BuyCreditsDialog open={buying} target={BUY_TARGET} balance={balance ?? null} joining={!started} onClose={() => setBuying(false)} onPaid={() => void refresh()} />
+      <SupportLine notices={notices} />
     </Page>
   );
 }
