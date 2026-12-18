@@ -77,7 +77,7 @@ export function ModelTab({
   return (
     <div className="space-y-7">
       <Field title={L.provider} description={L.providerHint}>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 max-md:grid-cols-1">
           {PROVIDERS.map((key) => {
             const connected = connections.isConnected(key);
             const selected = draft.provider === key;
@@ -88,11 +88,11 @@ export function ModelTab({
                 onClick={() => patch({ provider: key })}
                 aria-pressed={selected}
                 className={cn(
-                  "flex min-w-0 cursor-pointer flex-col items-start gap-1 rounded-xl px-3.5 py-3 text-left ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex min-w-0 cursor-pointer flex-col items-start gap-1 rounded-xl px-3.5 py-3 text-left max-md:flex-row max-md:items-center max-md:justify-between max-md:gap-3 ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   selected ? "bg-brand-violet/[0.1] ring-brand-violet/50" : "bg-background/40 ring-border/60 hover:bg-accent/40",
                 )}
               >
-                <span className="flex w-full items-center justify-between gap-2">
+                <span className="flex w-full items-center justify-between gap-2 max-md:w-auto max-md:flex-row-reverse max-md:justify-end">
                   <span className="truncate text-[13.5px] font-medium text-foreground">{PROVIDER_LABEL[key]}</span>
                   <span className={cn("size-1.5 shrink-0 rounded-full", connected ? "bg-success" : "bg-muted-foreground/40")} aria-hidden="true" />
                 </span>

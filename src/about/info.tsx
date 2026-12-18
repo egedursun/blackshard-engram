@@ -114,7 +114,7 @@ function ReleaseAndLicense({ version }: { version: string }) {
             ].map(([label, value]) => (
               <div key={label} className="min-w-0">
                 <dt className="text-[11.5px] text-muted-foreground">{label}</dt>
-                <dd className="mt-0.5 truncate text-[13.5px] font-medium text-foreground">{value}</dd>
+                <dd className="mt-0.5 truncate text-[13.5px] font-medium text-foreground max-md:whitespace-normal max-md:leading-snug">{value}</dd>
               </div>
             ))}
           </dl>

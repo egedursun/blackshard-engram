@@ -152,8 +152,8 @@ export function ChatSettingsDialog({
           requestAnimationFrame(() => navRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true }));
         }}
       >
-        <div className="grid h-[min(660px,calc(100vh-6rem))] grid-cols-[208px_minmax(0,1fr)] max-md:h-[88dvh] max-md:grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)]">
-          <nav ref={navRef} className="flex min-h-0 flex-col gap-1 border-r border-border/70 bg-background/30 p-3 max-md:flex-row max-md:gap-1.5 max-md:overflow-x-auto max-md:border-r-0 max-md:border-b max-md:px-4 max-md:pt-3.5 max-md:pr-16 max-md:pb-3 max-md:scrollbar-none max-md:[mask-image:linear-gradient(to_left,transparent_0,transparent_52px,black_84px)]" aria-label={L.sections} role="tablist" aria-orientation="vertical">
+        <div className="grid h-[min(660px,calc(100vh-6rem))] grid-cols-[208px_minmax(0,1fr)] max-md:h-[calc(88dvh-3rem)] max-md:grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)]">
+          <nav ref={navRef} className="flex min-h-0 flex-col gap-1 border-r border-border/70 bg-background/30 p-3 max-md:flex-row max-md:gap-1.5 max-md:overflow-x-auto max-md:border-r-0 max-md:border-b max-md:px-4 max-md:pt-3.5 max-md:pr-4 max-md:pb-3 max-md:scrollbar-none max-md:[mask-image:linear-gradient(to_left,transparent_0,black_28px)]" aria-label={L.sections} role="tablist" aria-orientation="vertical">
             <div className="px-2.5 pt-2 pb-4 max-md:sr-only">
               <DialogTitle>{L.title}</DialogTitle>
               <DialogDescription className="mt-1 text-[12px]">{L.description}</DialogDescription>
