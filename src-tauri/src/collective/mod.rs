@@ -47,6 +47,7 @@ pub enum Note {
     RemoteDeleted,
     AncestorDeleted,
     Expired,
+    KeyNotEntered,
     Removed,
     BalanceOut,
     ReservationShort,

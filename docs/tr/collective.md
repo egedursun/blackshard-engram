@@ -35,7 +35,7 @@ Kilitlerken ve çıkarken süren bir sync beklenir ve ilerlemesi gösterilir; "B
 
 Şifre değişikliği, yeni sarılı anahtar ve şifre doğrulayıcısıyla birlikte ayrı, küçük ve imzalı bir istekle hemen Collective'e gider; bakiyeye ve süren bir sync'e bakmaz. Bilgisayar çevrimdışıysa `sync/password.sealed` içinde şifreli bekler ve bağlantı gelince gönderilir.
 
-Bir sync kopyasının gittiğini öğrenince Cloud Sync başlatılmamış duruma döner ve Senkronizasyon sekmesi nedenini söyler: başka bir yerden silindi, bakiye bittiği için silindi (`expired`) ya da Collective'den kaldırıldı (`removed`; yeniden başlatılamaz). Anahtarı başka bir yerden yenilenmiş kopya, yeni anahtar girilene kadar sync yapmaz (`keyRotated`).
+Bir sync kopyasının gittiğini öğrenince Cloud Sync başlatılmamış duruma döner ve Senkronizasyon sekmesi nedenini söyler: başka bir yerden silindi, bakiye bittiği için silindi (`expired`), anahtar yenilendi ama yeni anahtar 90 gün içinde girilmediği için silindi (`keyNotEntered`) ya da Collective'den kaldırıldı (`removed`; yeniden başlatılamaz). Anahtarı başka bir yerden yenilenmiş kopya, yeni anahtar girilene kadar sync yapmaz (`keyRotated`); bu arada sunucu payı işlemez, yeni anahtar 90 gün içinde girilmezse kopya silinir.
 
 ## Kopya açmak
 

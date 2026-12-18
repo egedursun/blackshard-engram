@@ -4,7 +4,7 @@ use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use collective_protocol::api::{paths, ChunkRef, Chunks, Commit, Committed, CopyState, CopyStatus, PasswordChange};
+use collective_protocol::api::{paths, ChunkRef, Chunks, Commit, Committed, CopyState, CopyStatus, DeletionReason, PasswordChange};
 use collective_protocol::{ErrorCode, SigningKey};
 use futures_util::stream::{self, TryStreamExt};
 use reqwest::Method;
@@ -298,7 +298,7 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
             return Ok(idle);
         }
         CopyStatus::Expired => {
-            reset(state, &data, Note::Expired)?;
+            reset(state, &data, if remote.deletion == Some(DeletionReason::KeyNotEntered) { Note::KeyNotEntered } else { Note::Expired })?;
             return Ok(idle);
         }
         _ if remote.deleted_by_ancestor => {

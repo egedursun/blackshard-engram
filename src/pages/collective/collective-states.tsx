@@ -16,6 +16,7 @@ const NOTES: Record<CollectiveNote, { tone: StateTone; icon: LucideIcon }> = {
   reservationShort: { tone: "warning", icon: Coins },
   remoteDeleted: { tone: "warning", icon: Trash2 },
   expired: { tone: "warning", icon: CloudOff },
+  keyNotEntered: { tone: "warning", icon: CloudOff },
   ancestorDeleted: { tone: "warning", icon: GitBranch },
   removed: { tone: "danger", icon: Ban },
   keyRotated: { tone: "brand", icon: KeyRound },

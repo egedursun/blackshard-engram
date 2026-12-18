@@ -35,7 +35,7 @@ Locking and quitting wait for a running sync and show its progress, with "Lock w
 
 A password change reaches Collective at once in a small signed request with the new wrapped key and password verifier, whatever the balance and even during a long sync. If the computer is offline it is kept sealed in `sync/password.sealed` and sent when the connection returns.
 
-When a sync learns that its copy is gone, Cloud Sync goes back to not started and the Sync tab says why: deleted from somewhere else, deleted because the balance ran out (`expired`), or removed from Collective (`removed`, which can't be restarted). A copy whose key was renewed elsewhere stops syncing until the new key is entered (`keyRotated`).
+When a sync learns that its copy is gone, Cloud Sync goes back to not started and the Sync tab says why: deleted from somewhere else, deleted because the balance ran out (`expired`), deleted because the renewed key wasn't entered within 90 days (`keyNotEntered`), or removed from Collective (`removed`, which can't be restarted). A copy whose key was renewed elsewhere stops syncing until the new key is entered (`keyRotated`); meanwhile no server share is charged, and if the new key isn't entered within 90 days the copy is deleted.
 
 ## Opening a copy
 
