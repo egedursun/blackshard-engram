@@ -160,7 +160,12 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pi
     }
     match request {
         Request::Pair { .. } => Ok(()),
-        Request::Hello => reply(stream, hello(state, profile, &remote).map_or_else(Reply::Err, Reply::Ok)).await,
+        Request::Hello => {
+            if super::is_trusted(profile, &remote) {
+                super::trust(state, profile, &remote, true);
+            }
+            reply(stream, hello(state, profile, &remote).map_or_else(Reply::Err, Reply::Ok)).await
+        }
         Request::Leave => {
             super::trust(state, profile, &remote, false);
             reply(stream, Reply::Ok(())).await
@@ -212,7 +217,7 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pi
             }
         }
         Request::File { path, start, end } => send_file(state, profile, &path, start, end, stream).await,
-        Request::Events => events(profile, stream).await,
+        Request::Events => events(state, profile, &remote, stream).await,
     }
 }
 
@@ -296,12 +301,13 @@ async fn join(state: &AppState, current: &str, target: &str, remote: &PeerId, pa
             tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         }
     }
-    let now = crate::commands::now_ms();
-    let name = super::device_of(current, remote).map(|d| d.name).unwrap_or_default();
-    let device = super::Device { id: remote.to_string(), name, paired_at: now, last_seen: Some(now), push: None, trusted: true };
-    super::add_device(state, target, device).map_err(|e| error("internal", e.to_string()))?;
+    if super::device_of(target, remote).is_none() {
+        let now = crate::commands::now_ms();
+        let name = super::device_of(current, remote).map(|d| d.name).unwrap_or_default();
+        let device = super::Device { id: remote.to_string(), name, paired_at: now, last_seen: Some(now), push: None, trusted: true };
+        super::add_device(state, target, device).map_err(|e| error("internal", e.to_string()))?;
+    }
     super::trust(state, target, remote, true);
-    super::trust(state, current, remote, false);
     Ok(Joined { peer, certhash, hello: hello(state, target, remote)? })
 }
 
@@ -427,7 +433,7 @@ struct Interest {
     off: Option<String>,
 }
 
-async fn events(profile: &str, stream: &mut Pipe) -> std::io::Result<()> {
+async fn events(state: &AppState, profile: &str, remote: &PeerId, stream: &mut Pipe) -> std::io::Result<()> {
     let mut deliveries = super::deliveries();
     let mut wanted: std::collections::HashSet<String> = std::collections::HashSet::new();
     let (mut reader, mut writer) = AsyncReadExt::split(stream);
@@ -446,7 +452,7 @@ async fn events(profile: &str, stream: &mut Pipe) -> std::io::Result<()> {
             delivery = deliveries.recv() => match delivery {
                 Ok(delivery) => {
                     let ours = delivery.profile.as_deref().is_none_or(|owner| owner == profile);
-                    if !ours || !wanted.contains(&delivery.event) {
+                    if !ours || !wanted.contains(&delivery.event) || state.runtime(profile).is_none() || !super::is_trusted(profile, remote) {
                         continue;
                     }
                     let message = format!("{{\"e\":{},\"p\":{}}}", serde_json::Value::String(delivery.event.clone()), delivery.json);
