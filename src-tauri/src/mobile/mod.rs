@@ -148,9 +148,6 @@ fn free_port(wanted: Option<u16>) -> u16 {
 
 pub fn start(app: AppHandle) {
     let _ = APP.set(app.clone());
-    if cfg!(debug_assertions) {
-        devtunnel::start_proxy(ws_port_of_peer);
-    }
     let Some(state) = app.try_state::<AppState>() else { return };
     let Ok(list) = state.list_profiles() else { return };
     for profile in list {
@@ -246,7 +243,9 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
     }
     if cfg!(debug_assertions) {
         if let Ok(addr) = format!("/ip4/127.0.0.1/tcp/{port}/ws").parse::<Multiaddr>() {
-            let _ = swarm.listen_on(addr);
+            if swarm.listen_on(addr).is_ok() {
+                devtunnel::ensure(port);
+            }
         }
     }
     let (orders, mut orders_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -404,16 +403,12 @@ pub fn notify(profile: &str, title: &str, body: &str, page: &str) {
     });
 }
 
-pub(crate) fn dev_tunnel(_port: u16) -> Option<String> {
+pub(crate) fn dev_tunnel(port: u16) -> Option<String> {
     if cfg!(debug_assertions) {
-        devtunnel::host(devtunnel::PROXY_PORT)
+        devtunnel::host(port)
     } else {
         None
     }
-}
-
-fn ws_port_of_peer(peer: &str) -> Option<u16> {
-    inner().lock().nodes.values().find(|node| node.peer.to_string() == peer).map(|node| node.port)
 }
 
 pub(crate) fn trust(state: &AppState, profile: &str, peer: &PeerId, trusted: bool) {

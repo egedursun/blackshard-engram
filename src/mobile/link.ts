@@ -193,7 +193,7 @@ function addresses(target: Target): Multiaddr[] {
       return [];
     }
   });
-  const tunneled = target.tunnel ? [multiaddr(`/dns4/${target.tunnel}/tcp/443/wss/http-path/${encodeURIComponent(`p/${target.peer}`)}/p2p/${target.peer}`)] : [];
+  const tunneled = target.tunnel ? [multiaddr(`/dns4/${target.tunnel}/tcp/443/wss/p2p/${target.peer}`)] : [];
   return [...direct, ...relayed, ...tunneled];
 }
 

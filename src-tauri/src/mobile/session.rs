@@ -24,6 +24,7 @@ const STAGED_PATHS: &[(&str, &str)] = &[
 
 const PHOTO_SIDE: u32 = 96;
 const JOIN_WAIT_STEPS: u32 = 50;
+const TUNNEL_WAIT_STEPS: u32 = 60;
 
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
@@ -287,6 +288,14 @@ async fn join(state: &AppState, current: &str, target: &str, remote: &PeerId, pa
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     let (peer, certhash) = ready.ok_or_else(|| error("internal", crate::t!("core.mobile.not_running")))?;
+    if cfg!(debug_assertions) {
+        for _ in 0..TUNNEL_WAIT_STEPS {
+            if super::port_of(target).and_then(super::dev_tunnel).is_some() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        }
+    }
     let now = crate::commands::now_ms();
     let name = super::device_of(current, remote).map(|d| d.name).unwrap_or_default();
     let device = super::Device { id: remote.to_string(), name, paired_at: now, last_seen: Some(now), push: None, trusted: true };
