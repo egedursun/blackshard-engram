@@ -15,7 +15,7 @@ export const mobile: typeof tr = {
       label: "iPhone",
       steps: [
         { title: "Scan the code", body: "Point the camera at the code and tap the link." },
-        { title: "Add to Home Screen", body: "In Safari, tap Share, then Add to Home Screen." },
+        { title: "Add to Home Screen", body: "In Safari, tap ••• → Share → Add to Home Screen, keep Open as Web App on and tap Add." },
         { title: "Open from the home screen", body: "Open BlackShard from the home screen and scan the code once more." },
       ],
     },
@@ -115,7 +115,12 @@ export const mobile: typeof tr = {
     scan: "Scan the code",
     installTitle: "Add to the home screen first",
     installBody: "On iPhone, BlackShard has to be opened from the home screen so the pairing is kept and notifications can arrive.",
-    installSteps: ["Tap the Share icon below.", "Choose \"Add to Home Screen\".", "Open BlackShard from the home screen and scan the code there."],
+    installSteps: [
+      "Tap the ••• button next to the address bar, then Share. If Safari shows a Share button directly, tap that.",
+      "Scroll down and tap \"Add to Home Screen\". If it isn't in the list, add it with \"Edit Actions\" at the bottom.",
+      "If you see \"Open as Web App\", keep it on, then tap \"Add\".",
+      "Open BlackShard from the home screen and scan the code there.",
+    ],
     scannerTitle: "Scan the code on the desktop",
     scannerHint: "Bring the code inside the frame.",
     cameraDenied: "The camera couldn't be reached. Allow camera access for this site in the browser settings.",

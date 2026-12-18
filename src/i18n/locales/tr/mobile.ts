@@ -14,7 +14,7 @@ export const mobile = {
       label: "iPhone",
       steps: [
         { title: "Kodu okut", body: "Kamerayı koda tut, çıkan bağlantıya dokun." },
-        { title: "Ana ekrana ekle", body: "Safari'de Paylaş'a, sonra Ana Ekrana Ekle'ye dokun." },
+        { title: "Ana ekrana ekle", body: "Safari'de ••• → Paylaş → Ana Ekrana Ekle'ye dokun; Web Uygulaması Olarak Aç açıkken Ekle'ye bas." },
         { title: "Ana ekrandan aç", body: "BlackShard'ı ana ekrandan aç ve kodu bir kez daha okut." },
       ],
     },
@@ -114,7 +114,12 @@ export const mobile = {
     scan: "Kodu okut",
     installTitle: "Önce ana ekrana ekle",
     installBody: "iPhone'da eşleşme bilgisinin kalıcı olması ve bildirimlerin gelebilmesi için BlackShard ana ekrandan açılmalı.",
-    installSteps: ["Alttaki Paylaş simgesine dokun.", "\"Ana Ekrana Ekle\"yi seç.", "Ana ekrandaki BlackShard'ı aç ve kodu oradan okut."],
+    installSteps: [
+      "Adres çubuğunun yanındaki ••• düğmesine, ardından Paylaş'a dokun. Safari'de Paylaş düğmesi doğrudan görünüyorsa ona dokun.",
+      "Listeyi aşağı kaydırıp \"Ana Ekrana Ekle\"ye dokun. Listede yoksa en alttaki \"Eylemleri Düzenle\"den ekle.",
+      "\"Web Uygulaması Olarak Aç\" seçeneği varsa açık olsun, sonra \"Ekle\"ye dokun.",
+      "Ana ekrandaki BlackShard'ı aç ve kodu oradan okut.",
+    ],
     scannerTitle: "Masaüstündeki kodu okut",
     scannerHint: "Kodu çerçevenin içine getir.",
     cameraDenied: "Kameraya erişilemedi. Tarayıcının ayarlarından bu siteye kamera izni ver.",
