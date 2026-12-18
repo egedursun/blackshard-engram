@@ -579,7 +579,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
     let session = &work;
     let in_app = matches!(ctx.caller, Caller::Chat(_));
     let state = app.state::<AppState>();
-    let cancel = state.chat.token(session).unwrap_or_default();
+    let cancel = ctx.caller.stop_token().or_else(|| state.chat.token(session)).unwrap_or_default();
     let owned = |run_id: &str| ctx.data.conn().ok().and_then(|c| of_run(&c, run_id).ok()).filter(|v| v.first().is_some_and(|h| &h.session_id == session));
     match name {
         WAIT => {

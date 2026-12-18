@@ -621,6 +621,7 @@ async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) ->
     let id = format!("chatcmpl-{}", crate::chat::store::new_id());
     let created = now_ms() / 1000;
     let token = ctx.cancel.child_token();
+    prepared.made.set_stop(Some(token.clone()));
     let made = Arc::clone(&prepared.made);
     let prepared_data = Arc::clone(&prepared.data);
     if !stream {

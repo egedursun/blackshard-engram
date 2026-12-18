@@ -215,8 +215,8 @@ impl Ctx<'_> {
     }
 
     pub fn cancel(&self) -> CancellationToken {
-        let token = self.session().zip(self.app).and_then(|(session, app)| app.state::<crate::state::AppState>().chat.token(&session));
-        token.unwrap_or_default()
+        let chat = || self.session().zip(self.app).and_then(|(session, app)| app.state::<crate::state::AppState>().chat.token(&session));
+        self.caller.stop_token().or_else(chat).unwrap_or_default()
     }
 
     pub async fn permit(&self, scope: Scope, tool: &str, detail: &str, cwd: Option<&Path>) -> Result<(), String> {

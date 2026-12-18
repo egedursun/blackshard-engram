@@ -428,6 +428,7 @@ impl ServerHandler for PersonaServer {
                 None => None,
             };
             let cell = crate::agent::SpeakerCell::new(known.clone(), false);
+            cell.set_stop(Some(context.ct.clone()));
             if let Some(id) = &key {
                 let work = store::work_session(&*s.data.conn().map_err(internal)?, id, known.as_deref(), crate::commands::now_ms()).map_err(internal)?;
                 cell.set_work(Some(work));
