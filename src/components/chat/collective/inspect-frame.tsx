@@ -88,8 +88,8 @@ export function SpecterPanel({ specter, seed, action, selected = false }: { spec
   };
   return (
     <div className={cn("rounded-xl ring-1 ring-inset transition-colors", selected ? "bg-brand-violet/[0.07] ring-brand-violet/45" : "bg-background/40 ring-border/50")}>
-      <div className="flex gap-3 p-2.5">
-        <SpecterArt kind={kind} seed={`${seed}:${specter.id}`} className="block aspect-[16/9] w-24 shrink-0 self-start rounded-lg" />
+      <div className="flex gap-3 p-2.5 max-sm:flex-col">
+        <SpecterArt kind={kind} seed={`${seed}:${specter.id}`} className="block aspect-[16/9] w-24 shrink-0 self-start rounded-lg max-sm:aspect-[21/8] max-sm:w-full" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate text-[14px] font-semibold text-foreground">{specterTitle(specter.kind, specter.name)}</p>

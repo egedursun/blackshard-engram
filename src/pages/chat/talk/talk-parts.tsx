@@ -134,9 +134,9 @@ export function BlockButton({ name, blocked, onBlock }: { name: string; blocked:
   };
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => (blocked ? void run(false) : setAsking(true))} className={cn("h-8 shrink-0 gap-1.5 text-[12px]", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive")}>
-        {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-3.5" />}
-        {blocked ? T.unblock : T.block}
+      <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => (blocked ? void run(false) : setAsking(true))} aria-label={blocked ? T.unblock : T.block} className={cn("h-8 shrink-0 gap-1.5 text-[12px] max-md:w-8 max-md:px-0", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive")}>
+        {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-4 md:size-3.5" />}
+        <span className="max-md:sr-only">{blocked ? T.unblock : T.block}</span>
       </Button>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
@@ -195,7 +195,7 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
   return (
     <div className="flex min-w-0 items-center gap-2">
       {none ? (
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[12.5px] font-medium text-brand-lavender">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[12.5px] font-medium text-brand-lavender max-md:hidden">
           <MousePointerClick className="size-3.5 shrink-0" />
           <span className="truncate">{T.pickPrompt}</span>
         </span>
@@ -213,7 +213,7 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
       )}
       <Menu.Root modal={false}>
         <Menu.Trigger asChild>
-          <Button type="button" size="sm" variant={none ? "default" : "outline"} className="h-8 shrink-0 gap-1.5 px-3 text-[12.5px]">
+          <Button type="button" size="sm" variant={none ? "default" : "outline"} className={cn("h-8 shrink-0 gap-1.5 px-3 text-[12.5px]", none && "max-md:h-10 max-md:flex-1 max-md:text-[13.5px]")}>
             {none ? T.pickButton(specters.length) : T.changeButton}
             <ChevronDown className="size-3.5" />
           </Button>

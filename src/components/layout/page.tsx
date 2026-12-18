@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { ChevronLeft } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -15,6 +15,29 @@ interface HeaderProps {
 }
 
 const PICK_WINDOW_MS = 1500;
+
+const OpenDetail = createContext<() => void>(() => undefined);
+
+const CloseDetail = createContext<{ close: () => void; title: string } | null>(null);
+
+export function DetailBack() {
+  const detail = useContext(CloseDetail);
+  if (!detail) return null;
+  return (
+    <button type="button" onClick={detail.close} aria-label={`${t.common.back}: ${detail.title}`} className="-ml-1.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-brand-lavender outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring">
+      <ChevronLeft className="size-5" aria-hidden="true" />
+    </button>
+  );
+}
+
+export function OpensDetail({ children }: { children: ReactNode }) {
+  const open = useContext(OpenDetail);
+  return (
+    <span className="contents" onClickCapture={open}>
+      {children}
+    </span>
+  );
+}
 
 const SCROLL_FADE = "[mask-image:linear-gradient(to_bottom,transparent,black_16px)]";
 
@@ -84,9 +107,16 @@ export function SplitPage({
         {footer && <div className="shrink-0">{footer}</div>}
       </>
     );
+    if (detail && framed) {
+      return (
+        <CloseDetail.Provider value={{ close: () => setDetail(false), title }}>
+          <section className="flex h-full min-h-0 w-full min-w-0 flex-col">{main}</section>
+        </CloseDetail.Provider>
+      );
+    }
     return detail ? (
       <div className="flex h-full min-h-0 flex-col">
-        <div className={cn(container, "flex shrink-0 items-center gap-1 pt-2 pb-2")}>
+        <div className={cn(container, "flex shrink-0 items-center gap-1 pt-1.5 pb-1.5")}>
           <button type="button" onClick={() => setDetail(false)} aria-label={`${t.common.back}: ${title}`} className="-ml-2 inline-flex h-10 cursor-pointer items-center gap-1 rounded-lg pr-3 pl-1 text-[15px] font-medium text-brand-lavender outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring">
             <ChevronLeft className="size-5" aria-hidden="true" />
             {title}
@@ -95,6 +125,7 @@ export function SplitPage({
         <section className={cn(container, "flex min-h-0 min-w-0 flex-1 flex-col pb-3")}>{main}</section>
       </div>
     ) : (
+      <OpenDetail.Provider value={() => setDetail(true)}>
       <div className="flex h-full min-h-0 flex-col">
         <div className={cn(container, "min-h-0 flex-1 overflow-y-auto scrollbar-thin", SCROLL_FADE)}>
           <div className="pt-5">
@@ -111,6 +142,7 @@ export function SplitPage({
           </aside>
         </div>
       </div>
+      </OpenDetail.Provider>
     );
   }
 

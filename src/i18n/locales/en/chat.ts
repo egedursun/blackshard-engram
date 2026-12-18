@@ -718,7 +718,7 @@ export const chat: Messages["chat"] = {
       face: "Talking face",
       faceHint: (on: boolean, name: string) => (on ? `On: if ${name} turned on the talking face, replies also come as a video of their face speaking. You pay the clip's traffic.` : `Off: no video. Turn on to also get replies as a video of ${name}'s face speaking, if they turned it on.`),
     },
-    pickFirst: "Choose at least one Specter to send.",
+    pickFirst: "Choose a Specter first",
     originDropped: (name: string) => `Couldn't reach ${name} · refunded`,
     contact: { title: "Conversation on Collective", with: (name: string) => `Talking with ${name}`, spent: (price: string) => `${price} spent`, open: "Open conversation", agent: "Your agent", files: (n: number) => `${n} ${n === 1 ? "file" : "files"} attached` },
     noneChosen: "No Specter chosen yet",

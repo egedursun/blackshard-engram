@@ -7,6 +7,7 @@ export const common = {
   close: "Kapat",
   continue: "Devam et",
   back: "Geri",
+  more: "Diğer seçenekler",
   retry: "Yeniden dene",
   loading: "Yükleniyor…",
   range: (from: number, to: number, total: number) => `${total} öğeden ${from}–${to}`,

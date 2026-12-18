@@ -21,7 +21,7 @@ import { Section } from "@/components/ui/section";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
-import { SplitPage } from "@/components/layout/page";
+import { OpensDetail, SplitPage } from "@/components/layout/page";
 import { PersonAvatar } from "@/components/people/person-avatar";
 import { PersonForm } from "@/components/people/person-form";
 import { PersonSearch } from "@/components/people/person-search";
@@ -360,9 +360,9 @@ export function PeoplePage({
       <ListToolbar
         action={
           <>
-            <Button variant={personId === NEW ? "secondary" : "default"} onClick={startPerson} disabled={busy} aria-label={P.page.newPerson} title={P.page.newPerson} className="shrink-0">
+            <OpensDetail><Button variant={personId === NEW ? "secondary" : "default"} onClick={startPerson} disabled={busy} aria-label={P.page.newPerson} title={P.page.newPerson} className="shrink-0">
               <Plus /> {t.common.add}
-            </Button>
+            </Button></OpensDetail>
             <Tip content={P.page.importContacts}>
               <Button variant="outline" size="icon" onClick={() => setImporting(true)} disabled={busy} aria-label={P.page.importContacts} className="shrink-0">
                 <Contact />

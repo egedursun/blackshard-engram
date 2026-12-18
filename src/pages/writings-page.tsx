@@ -21,7 +21,7 @@ import { DraftBadge, DraftDot } from "@/components/draft-badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
-import { SplitPage } from "@/components/layout/page";
+import { OpensDetail, SplitPage } from "@/components/layout/page";
 import { ListToolbar } from "@/components/list-toolbar";
 import { DateField } from "@/components/ui/date-field";
 import { experienceMonth, todayIso } from "@/lib/experiences";
@@ -262,10 +262,10 @@ export function WritingsPage({
         <>
           <ListToolbar
             action={
-              <Button onClick={() => setSelectedId(NEW_ID)} variant={editorId === NEW_ID ? "secondary" : "default"} aria-label={t.writings.page.newWriting} title={t.writings.page.newWriting} className="relative shrink-0">
+              <OpensDetail><Button onClick={() => setSelectedId(NEW_ID)} variant={editorId === NEW_ID ? "secondary" : "default"} aria-label={t.writings.page.newWriting} title={t.writings.page.newWriting} className="relative shrink-0">
                 <Plus /> {t.common.add}
                 {newHasDraft && <DraftDot label={t.writings.page.hasDraft} />}
-              </Button>
+              </Button></OpensDetail>
             }
             query={view.query}
             onQueryChange={(v) => patchView({ query: v })}

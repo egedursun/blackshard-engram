@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertCircle, ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, Settings2, UserPlus, Volume2, VolumeOff, X } from "lucide-react";
+import { AlertCircle, ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff, X } from "lucide-react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
 
 import { locale, t } from "@/i18n";
 import { api, toBackendError, type ChatMessage, type ChatSession, type ChatTab, type TalkPerson, type FaceStatus, type Photo, type RewindMode, type RewindPreview, type ShellJob, type VoiceClone, type Prestige } from "@/lib/api";
@@ -21,7 +22,7 @@ import { useArtifactPanel } from "@/components/chat/artifacts/use-artifact-panel
 import { ConnectGuide } from "@/components/chat/connect-guide";
 import { EngraveControl } from "@/components/chat/engrave-control";
 import { Composer } from "@/components/chat/composer";
-import { SplitPage } from "@/components/layout/page";
+import { DetailBack, SplitPage } from "@/components/layout/page";
 import { Tip } from "@/components/ui/tip";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
@@ -379,8 +380,9 @@ export function ChatPage({
     <>
       <SplitPage title={P.title} description={P.description(name)} aside={aside} mainKey={activeSession?.id ?? "new"} framed expanded={artifacts.view !== null}>
         <div className="flex min-h-0 flex-1 gap-4">
-          <div className="flex min-h-0 min-w-0 flex-[1_1_0] flex-col overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70 md:min-w-[400px]">
-            <header className="@container flex h-14 shrink-0 items-center gap-3 border-b border-border/60 px-5">
+          <div className="flex min-h-0 min-w-0 flex-[1_1_0] flex-col overflow-hidden md:min-w-[400px] md:rounded-2xl md:border-t-0 md:bg-card/30 md:ring-1 md:ring-inset md:ring-border/70">
+            <header className="@container flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-3 md:gap-3 md:px-5">
+              <DetailBack />
               {threadKind && activeSession?.peer ? (
                 <>
                   <ThreadTitle
@@ -421,7 +423,7 @@ export function ChatPage({
                 aria-pressed={artifacts.view !== null}
                 aria-label={t.chat.artifacts.open}
                 className={cn(
-                  "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:hidden",
                   artifacts.view ? "bg-brand-violet/15 text-brand-lavender ring-brand-violet/35" : "text-muted-foreground ring-border/80 hover:bg-accent/60 hover:text-foreground",
                 )}
               >
@@ -437,13 +439,38 @@ export function ChatPage({
                     aria-pressed={settings.autoSpeak}
                     aria-label={P.autoSpeak}
                     className={cn(
-                      "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                      "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:hidden",
                       settings.autoSpeak ? "bg-brand-violet/[0.14] text-[color-mix(in_oklab,var(--brand-violet),white_35%)] ring-brand-violet/40 hover:bg-brand-violet/[0.22]" : "text-muted-foreground ring-border/80 hover:bg-accent/60 hover:text-foreground",
                     )}
                   >
                     {settings.autoSpeak ? <Volume2 className="size-4" /> : <VolumeOff className="size-4" />}
                   </button>
                 </Tip>
+              )}
+              {!threadKind && (
+                <Menu.Root modal={false}>
+                  <Menu.Trigger asChild>
+                    <button type="button" aria-label={t.common.more} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/80 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:hidden">
+                      <MoreHorizontal className="size-4" />
+                    </button>
+                  </Menu.Trigger>
+                  <Menu.Portal>
+                    <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[150] min-w-[15rem] rounded-xl bg-popover p-1.5 shadow-lg ring-1 ring-border/70 outline-none">
+                      <Menu.Item onSelect={() => (artifacts.view ? artifacts.close() : artifacts.library())} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] text-foreground outline-none data-[highlighted]:bg-accent/70">
+                        <Library className="size-4 text-muted-foreground" /> {t.chat.artifacts.open}
+                      </Menu.Item>
+                      {voiceClone && settings && (
+                        <Menu.CheckboxItem checked={settings.autoSpeak} onSelect={() => void update({ autoSpeak: !settings.autoSpeak })} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] text-foreground outline-none data-[highlighted]:bg-accent/70">
+                          {settings.autoSpeak ? <Volume2 className="size-4 text-brand-lavender" /> : <VolumeOff className="size-4 text-muted-foreground" />}
+                          <span className="min-w-0 flex-1">
+                            <span className="block">{P.autoSpeakShort}</span>
+                            <span className="block text-[12px] text-muted-foreground">{P.autoSpeakState(settings.autoSpeak)}</span>
+                          </span>
+                        </Menu.CheckboxItem>
+                      )}
+                    </Menu.Content>
+                  </Menu.Portal>
+                </Menu.Root>
               )}
               {threadKind !== "h2a" && (
               <Tip content={<><span className="block font-medium">{P.settings}</span><span className="mt-0.5 block text-muted-foreground">{modelChip}</span></>} align="end">

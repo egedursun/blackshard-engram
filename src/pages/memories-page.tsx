@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
-import { SplitPage } from "@/components/layout/page";
+import { OpensDetail, SplitPage } from "@/components/layout/page";
 import { ListToolbar } from "@/components/list-toolbar";
 import { usePaged } from "@/lib/use-paged";
 import { Pagination } from "@/components/ui/pagination";
@@ -232,10 +232,10 @@ export function MemoriesPage({
 
           <ListToolbar
             action={
-              <Button variant={isNew ? "secondary" : "default"} onClick={startNew} disabled={busy || needsBirth} aria-pressed={isNew} aria-label={t.memories.page.newMemory} title={t.memories.page.newMemory} className="relative shrink-0">
+              <OpensDetail><Button variant={isNew ? "secondary" : "default"} onClick={startNew} disabled={busy || needsBirth} aria-pressed={isNew} aria-label={t.memories.page.newMemory} title={t.memories.page.newMemory} className="relative shrink-0">
                 <Plus /> {t.common.add}
                 {pendingDraft && <DraftDot label={t.questions.draft} />}
-              </Button>
+              </Button></OpensDetail>
             }
             query={view.query}
             onQueryChange={(v) => patchView({ query: v })}

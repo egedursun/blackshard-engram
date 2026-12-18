@@ -709,7 +709,7 @@ export const chat = {
     placeholder: (name: string) => `${name} ile seçtiğin Specter'lar üzerinden yaz`,
     sendPrice: (price: string) => `Gönder · ${price}`,
     readOnly: "Gelen konuşmalara yazamazsın; klonun seçilen Specter olarak senin yerine cevap veriyor.",
-    pickFirst: "Göndermek için önce en az bir Specter seç.",
+    pickFirst: "Önce bir Specter seç",
     reveal: "Dosyayı göster",
     clips: {
       voice: "Sesli cevap",
