@@ -40,6 +40,7 @@ pub enum Availability {
     Ready,
     Balance,
     Sync,
+    Rotated,
     #[serde(other)]
     Unknown,
 }
@@ -106,6 +107,7 @@ mod tests {
         assert_eq!(turn("203.0.113.7"), "turn:203.0.113.7:3478?transport=udp");
         assert_eq!(serde_json::to_string(&Availability::Balance).unwrap(), "\"balance\"");
         assert_eq!(serde_json::from_str::<Availability>("\"later\"").unwrap(), Availability::Unknown);
+        assert_eq!(serde_json::to_string(&Availability::Rotated).unwrap(), "\"rotated\"");
     }
 
     #[test]

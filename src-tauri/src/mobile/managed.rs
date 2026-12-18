@@ -43,6 +43,7 @@ pub enum Managed {
     Ready,
     Balance,
     Sync,
+    Rotated,
     Offline,
 }
 
@@ -142,6 +143,7 @@ async fn grant(state: &AppState, profile: &str, peer: PeerId) -> Result<(Grant, 
         }
         Err(Fail::Api(body)) => Err(match body.code {
             ErrorCode::InsufficientBalance => Managed::Balance,
+            ErrorCode::CreditKeyRotated => Managed::Rotated,
             ErrorCode::Unreachable | ErrorCode::RateLimited | ErrorCode::Unknown => Managed::Offline,
             _ => Managed::Sync,
         }),

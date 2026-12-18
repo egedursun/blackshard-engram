@@ -434,7 +434,7 @@ export function Phone() {
   const route = pairing ? { mode: pairing.mode, collective: pairing.collective ?? null, peer: pairing.peer } : pending ? { mode: pending.m, collective: pending.x ?? null, peer: pending.k } : null;
   const managed = route?.mode === "managed";
   const statusUrl = managed && route.collective ? `${route.collective}/v1/mobile/${encodeURIComponent(route.peer)}` : null;
-  const [managedIssue, setManagedIssue] = useState<"balance" | "sync" | null>(null);
+  const [managedIssue, setManagedIssue] = useState<"balance" | "sync" | "rotated" | null>(null);
   const unreachable = screen.kind === "unreachable";
   useEffect(() => {
     if (!unreachable || !statusUrl) {
@@ -444,14 +444,14 @@ export function Phone() {
     const stop = new AbortController();
     void fetch(statusUrl, { signal: stop.signal })
       .then((response) => (response.ok ? (response.json() as Promise<{ availability?: string }>) : null))
-      .then((status) => setManagedIssue(status?.availability === "balance" ? "balance" : status?.availability === "sync" ? "sync" : null))
+      .then((status) => setManagedIssue(status?.availability === "balance" ? "balance" : status?.availability === "sync" ? "sync" : status?.availability === "rotated" ? "rotated" : null))
       .catch(() => undefined);
     return () => stop.abort();
   }, [unreachable, statusUrl]);
   const unreachableBody = useMemo(
     () => (
       <>
-        {managedIssue && <p className="mb-2 font-medium text-foreground">{managedIssue === "balance" ? P.managedBalance : P.managedSync}</p>}
+        {managedIssue && <p className="mb-2 font-medium text-foreground">{managedIssue === "balance" ? P.managedBalance : managedIssue === "rotated" ? P.managedRotated : P.managedSync}</p>}
         <p>{managed ? P.unreachableManaged : P.unreachableLocal}</p>
         {pairing && !pairing.keychain && <p className="mt-2">{P.unlockOnDesktop}</p>}
         {screen.kind === "unreachable" && screen.tries > 1 && (
