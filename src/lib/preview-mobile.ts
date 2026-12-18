@@ -52,7 +52,7 @@ export function mobilePreview(cmd: string, args?: Record<string, unknown>): unkn
   paired ??= devices();
   switch (cmd) {
     case "mobile_overview":
-      return { devices: paired, mode, keychain: new URLSearchParams(window.location.search).get("keychain") !== "0", managed: managedState(mode) };
+      return { devices: paired, mode, keychain: new URLSearchParams(window.location.search).get("keychain") !== "0", managed: managedState(mode), tunnel: new URLSearchParams(window.location.search).get("tunnel") };
     case "mobile_invite":
       mode = (args?.mode as "local" | "managed") ?? mode;
       return { url: "https://egedursun.github.io/blackshard-engram/m/#p=preview", svg: previewQr() };
