@@ -47,6 +47,7 @@ export interface Hello {
   mode: Mode;
   port: number;
   ips: string[];
+  vapid?: string | null;
 }
 
 export class RemoteError extends Error {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Loader2, LockKeyhole, RefreshCw, ScanLine, Share, SmartphoneNfc, WifiOff } from "lucide-react";
+import { BellRing, Loader2, LockKeyhole, RefreshCw, ScanLine, Share, SmartphoneNfc, WifiOff } from "lucide-react";
 
 import { setLanguage, t, useLanguage } from "@/i18n";
 import { connectRemote, type UnlistenFn } from "@/lib/api/core";
@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import App from "@/App";
 
-import { fileUrlFor, registerWorker, serveFiles } from "./bridge";
+import { fileUrlFor, listenForPages, registerWorker, serveFiles } from "./bridge";
 import { Link, RemoteError, savePairing, storedPairing, ticketFrom, type Hello, type Pairing, type Ticket } from "./link";
 import { Scanner } from "./scanner";
+import { allow, markAsked, register, shouldAsk } from "./push";
 
 type Screen =
   | { kind: "boot" }
@@ -25,6 +26,7 @@ type Screen =
   | { kind: "desktopOld"; desktop: string }
   | { kind: "updating" }
   | { kind: "unpaired" }
+  | { kind: "notify"; vapid: string | null }
   | { kind: "ready" };
 
 function standalone(): boolean {
@@ -119,6 +121,11 @@ export function Phone() {
         setScreen({ kind: "locked", name: hello.name, error: null, busy: false });
         return;
       }
+      if (shouldAsk()) {
+        setScreen({ kind: "notify", vapid: hello.vapid ?? null });
+        return;
+      }
+      if (link.current) void register(link.current, hello.vapid).catch(() => undefined);
       setScreen({ kind: "ready" });
     },
     [],
@@ -176,6 +183,7 @@ export function Phone() {
   useEffect(() => {
     if (booted.current) return;
     booted.current = true;
+    listenForPages();
     void (async () => {
       await registerWorker();
       const ticket = ticketFrom(window.location.hash);
@@ -316,6 +324,34 @@ export function Phone() {
               {screen.busy ? <Loader2 className="animate-spin" /> : <LockKeyhole />} {P.unlock}
             </Button>
           </form>
+        </Stage>
+      );
+    case "notify":
+      return (
+        <Stage icon={<BellRing className="size-7 text-brand-lavender" aria-hidden="true" />} title={P.notifyTitle} body={<p>{P.notifyBody}</p>}>
+          <Button
+            size="lg"
+            className="h-12 rounded-xl text-[15px]"
+            onClick={() => {
+              const current = link.current;
+              const vapid = screen.vapid;
+              setScreen({ kind: "ready" });
+              if (current) void allow(current, vapid);
+            }}
+          >
+            <BellRing /> {P.notifyAllow}
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            className="h-12 rounded-xl text-[15px]"
+            onClick={() => {
+              markAsked();
+              setScreen({ kind: "ready" });
+            }}
+          >
+            {P.notifyLater}
+          </Button>
         </Stage>
       );
     case "ready":

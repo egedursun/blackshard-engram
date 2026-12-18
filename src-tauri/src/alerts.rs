@@ -88,6 +88,9 @@ pub fn send<R: Runtime>(app: &AppHandle<R>, profile: &str, kind: Kind, title: &s
     if !allowed || body.trim().is_empty() {
         return;
     }
+    if matches!(kind, Kind::Proactive | Kind::Waiting) {
+        crate::mobile::notify(profile, title, body, "chat");
+    }
     if !shown(app, profile) {
         state.note_unseen(profile);
         return;

@@ -1,6 +1,7 @@
 pub mod addrs;
 pub mod dispatch;
 mod inbound;
+pub mod push;
 pub mod secrets;
 mod session;
 pub mod wire;
@@ -106,7 +107,7 @@ pub fn outgoing(state: &AppState, profile: &str, name: &str) -> AppResult<std::p
 fn new_secrets() -> AppResult<Secrets> {
     let key = identity::Keypair::generate_ed25519().to_protobuf_encoding().map_err(|e| AppError::Internal(e.to_string()))?;
     let cert = libp2p_webrtc::tokio::Certificate::generate(&mut rand::rng()).map_err(|e| AppError::Internal(e.to_string()))?;
-    Ok(Secrets { key, cert: cert.serialize_pem(), port: free_port(None), mode: Mode::Local, vapid: Vec::new(), devices: Vec::new() })
+    Ok(Secrets { key, cert: cert.serialize_pem(), port: free_port(None), mode: Mode::Local, vapid: push::new_key(), devices: Vec::new() })
 }
 
 fn free_port(wanted: Option<u16>) -> u16 {
@@ -180,8 +181,11 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
     let key = identity::Keypair::from_protobuf_encoding(&secrets.key).map_err(|e| AppError::Internal(e.to_string()))?;
     let cert = libp2p_webrtc::tokio::Certificate::from_pem(&secrets.cert).map_err(|e| AppError::Internal(e.to_string()))?;
     let port = free_port(Some(secrets.port));
-    if port != secrets.port {
+    if port != secrets.port || secrets.vapid.is_empty() {
         secrets.port = port;
+        if secrets.vapid.is_empty() {
+            secrets.vapid = push::new_key();
+        }
         secrets::save(state, profile, &secrets)?;
     }
     let peer = key.public().to_peer_id();
@@ -275,6 +279,34 @@ pub(crate) fn device_of(profile: &str, peer: &PeerId) -> Option<Device> {
 
 pub(crate) fn store_of(profile: &str) -> Option<Store> {
     inner().lock().nodes.get(profile).map(|node| node.store)
+}
+
+pub(crate) fn vapid_of(profile: &str) -> Option<String> {
+    inner().lock().nodes.get(profile).and_then(|node| push::public_key(&node.secrets.lock().vapid).ok())
+}
+
+pub fn notify(profile: &str, title: &str, body: &str, page: &str) {
+    let targets: Vec<(String, secrets::Push)> = {
+        let guard = inner().lock();
+        let Some(node) = guard.nodes.get(profile) else { return };
+        let secrets = node.secrets.lock();
+        secrets.devices.iter().filter_map(|d| d.push.clone().map(|p| (d.id.clone(), p))).collect()
+    };
+    if targets.is_empty() {
+        return;
+    }
+    let Some(private) = inner().lock().nodes.get(profile).map(|node| node.secrets.lock().vapid.clone()) else { return };
+    let payload = serde_json::json!({ "title": title, "body": body, "page": page });
+    let owner = profile.to_string();
+    tauri::async_runtime::spawn(async move {
+        for (device, target) in targets {
+            if let Ok(push::Sent::Gone) = push::send(&private, &target, &payload, crate::commands::now_ms()).await {
+                if let Some(state) = app().and_then(|app| app.try_state::<AppState>()) {
+                    let _ = update_device(&state, &owner, &device, |d| d.push = None);
+                }
+            }
+        }
+    });
 }
 
 pub(crate) fn port_of(profile: &str) -> Option<u16> {

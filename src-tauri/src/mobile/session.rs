@@ -74,6 +74,7 @@ struct Hello {
     mode: super::Mode,
     port: u16,
     ips: Vec<String>,
+    vapid: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -101,6 +102,7 @@ fn hello(state: &AppState, profile: &str) -> Result<Hello, serde_json::Value> {
         mode: super::mode_of(profile),
         port: super::port_of(profile).unwrap_or_default(),
         ips: super::addrs::all().iter().map(ToString::to_string).collect(),
+        vapid: super::vapid_of(profile),
     })
 }
 

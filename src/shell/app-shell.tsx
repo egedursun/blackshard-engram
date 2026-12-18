@@ -66,6 +66,7 @@ import { openGalleryTab } from "@/pages/gallery/gallery-view";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 import { useIsPhone } from "@/lib/use-phone";
+import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY } from "@/lib/open-page";
 import { EngramSheet, PhoneTabBar, PhoneTopBar, type NavMark } from "./phone-nav";
 
 export type PageKey = "overview" | "chat" | "automation" | "archive" | "collective" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "about";
@@ -124,7 +125,24 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   const page: PageKey = storedPage;
   useEffect(() => {
     if (PAGE_KEYS.includes(requestedPage as PageKey)) setPage(requestedPage as PageKey);
+    try {
+      const pending = sessionStorage.getItem(OPEN_PAGE_KEY);
+      if (pending !== null) {
+        sessionStorage.removeItem(OPEN_PAGE_KEY);
+        if (isPageKey(pending)) setPage(pending);
+      }
+    } catch {
+      return;
+    }
   }, []);
+  useEffect(() => {
+    const open = (event: Event) => {
+      const next = (event as CustomEvent<unknown>).detail;
+      if (isPageKey(next)) setPage(next);
+    };
+    window.addEventListener(OPEN_PAGE_EVENT, open);
+    return () => window.removeEventListener(OPEN_PAGE_EVENT, open);
+  }, [setPage]);
   const [menuError, setMenuError] = useState<string | null>(null);
   const [memoryFocus, setMemoryFocus] = useState<string | undefined>(undefined);
   const [writingFocus, setWritingFocus] = useState<string | undefined>(undefined);

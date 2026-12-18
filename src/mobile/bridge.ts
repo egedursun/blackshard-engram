@@ -1,3 +1,4 @@
+import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY } from "@/lib/open-page";
 import type { Link } from "./link";
 import { RemoteError } from "./link";
 
@@ -25,6 +26,26 @@ export function serveFiles(link: Link): () => void {
       )
       .then(() => port.postMessage({ done: true }))
       .catch((err: unknown) => port.postMessage({ error: err instanceof Error ? err.message : String(err), status: err instanceof RemoteError ? err.code : "unknown" }));
+  };
+  navigator.serviceWorker.addEventListener("message", onMessage);
+  return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+}
+
+
+export function listenForPages(): () => void {
+  const hash = /[#&]open=([a-z]+)/.exec(window.location.hash);
+  if (hash) {
+    try {
+      sessionStorage.setItem(OPEN_PAGE_KEY, hash[1]);
+    } catch {
+      return () => undefined;
+    }
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+  if (!("serviceWorker" in navigator)) return () => undefined;
+  const onMessage = (event: MessageEvent) => {
+    const data = event.data as { type?: string; page?: string } | null;
+    if (data?.type === "blackshard-open" && data.page) window.dispatchEvent(new CustomEvent(OPEN_PAGE_EVENT, { detail: data.page }));
   };
   navigator.serviceWorker.addEventListener("message", onMessage);
   return () => navigator.serviceWorker.removeEventListener("message", onMessage);

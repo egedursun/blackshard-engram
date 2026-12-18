@@ -84,6 +84,9 @@ crypto_box = { version = "0.9", features = ["chacha20", "std"] }
 libp2p = { version = "0.57", default-features = false, features = ["tokio", "macros", "ed25519"] }
 libp2p-webrtc = { version = "0.10.0-alpha", features = ["tokio", "pem"] }
 if-addrs = "0.16"
+p256 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa", "std"] }
+hkdf = "0.12"
+aes-gcm = "0.10"
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 rand = "0.10"
 

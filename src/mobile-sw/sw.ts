@@ -96,3 +96,41 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(event.request.mode === "navigate" || url.pathname.endsWith(".html") ? fresh(event.request) : kept(event.request));
 });
+self.addEventListener("push", (event) => {
+  let data: { title?: string; body?: string; page?: string } = {};
+  try {
+    data = event.data?.json() ?? {};
+  } catch {
+    data = { body: event.data?.text() };
+  }
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      if (windows.some((client) => client.focused && client.visibilityState === "visible")) return;
+      await self.registration.showNotification(data.title || "BlackShard", {
+        body: data.body ?? "",
+        icon: new URL("./mobile/icon-192.png", self.registration.scope).toString(),
+        badge: new URL("./mobile/icon-192.png", self.registration.scope).toString(),
+        tag: data.page ?? "blackshard",
+        data: { page: data.page ?? "chat" },
+      });
+    })(),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const page = String((event.notification.data as { page?: string } | null)?.page ?? "chat");
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const open = windows[0];
+      if (open) {
+        open.postMessage({ type: "blackshard-open", page });
+        await open.focus();
+        return;
+      }
+      await self.clients.openWindow(new URL(`./#open=${encodeURIComponent(page)}`, self.registration.scope).toString());
+    })(),
+  );
+});
