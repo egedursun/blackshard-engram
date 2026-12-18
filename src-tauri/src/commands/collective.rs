@@ -292,6 +292,11 @@ pub async fn collective_simulate_payment(app: AppHandle, state: State<'_, AppSta
 }
 
 #[crate::command]
+pub async fn collective_notices() -> AppResult<setup::Notices> {
+    setup::notices().await
+}
+
+#[crate::command]
 pub async fn collective_prices() -> AppResult<PricesView> {
     Ok(setup::prices().await?.into())
 }

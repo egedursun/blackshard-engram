@@ -33,6 +33,13 @@ export const collective = {
       renewedSub: "Yeni anahtarı bu profile bağla",
     },
   },
+  notices: {
+    maintenanceTitle: "Collective bakımda",
+    maintenanceBody: "Collective kısa bir süre için bakımda. Bu sürede sync, arama ve mesajlar durur; kopyan ve bakiyen etkilenmez.",
+    until: (when: string) => `Tahmini bitiş ${when}`,
+    dismiss: "Gizle",
+    support: "Destek:",
+  },
   hints: {
     sync: `Cloud Sync profilin açıkken ${SYNC_EVERY}, kilitlerken ve uygulamadan çıkarken çalışır. Yalnızca değişen parçalar yüklenir.`,
     credits: "Krediler bir hesaba değil, kredi anahtarına yüklenir. Aynı anahtarı birden fazla profile girebilirsin; bakiyeyi paylaşırlar.",

@@ -1,4 +1,3 @@
-import { RULES as R } from "@/lib/rules.generated";
 import type { mobile as tr } from "../tr/mobile";
 
 export const mobile: typeof tr = {
@@ -29,7 +28,7 @@ export const mobile: typeof tr = {
     },
     mode: "Connection",
     local: { title: "Local", body: "Connects directly on the same network or your own VPN. No server in between, free." },
-    managed: { title: "Managed", body: `Connects from anywhere. If a direct connection can't be made, traffic travels encrypted over TURN: ${R.trafficCreditsPerGb} credits per GB.` },
+    managed: { title: "Managed", body: `Connects from anywhere. If a direct connection can't be made, traffic travels encrypted over TURN and is charged per GB; the Collective page shows the current price.` },
     openHere: "Open on this computer",
     copyLink: "Copy the link",
     managedState: {

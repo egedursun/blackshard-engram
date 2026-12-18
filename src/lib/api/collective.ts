@@ -137,6 +137,14 @@ export interface CollectiveSyncProgress {
   total: number;
 }
 
+export type CollectiveLocalized = { tr: string; en: string };
+
+export type CollectiveNotices = {
+  maintenance: { message: CollectiveLocalized; until: number | null } | null;
+  announcements: { id: number; title: CollectiveLocalized; body: CollectiveLocalized; starts_at: number; ends_at: number | null }[];
+  supportAddress: string | null;
+};
+
 export interface CollectivePrices {
   storageMonthMicroPerGb: number;
   serverShareMonthMicro: number;
@@ -252,6 +260,7 @@ export const collectiveApi = {
   collectivePurchaseStatus: (id: string) => call<CollectivePurchase>("collective_purchase_status", { id }),
   collectiveSimulatePayment: (id: string, approve: boolean, authenticated: boolean) => call<CollectivePurchase>("collective_simulate_payment", { id, approve, authenticated }),
   collectivePrices: () => call<CollectivePrices>("collective_prices"),
+  collectiveNotices: () => call<CollectiveNotices>("collective_notices"),
   collectivePayouts: (offset = 0) => call<CollectivePayouts>("collective_payouts", { offset }),
   collectivePayoutAccount: () => call<CollectivePayoutAccount>("collective_payout_account"),
   collectiveSimulatePayoutAccount: (approve: boolean) => call<CollectivePayoutAccount>("collective_simulate_payout_account", { approve }),

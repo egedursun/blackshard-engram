@@ -243,6 +243,8 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
   switch (cmd) {
     case "collective_status":
       return { ...status };
+    case "collective_notices":
+      return { maintenance: null, announcements: [], supportAddress: null };
     case "collective_prices":
       return { storageMonthMicroPerGb: MICRO, serverShareMonthMicro: 30 * MICRO, trafficMicroPerGb: 4 * MICRO, reservationMicroPerGb: 3 * MICRO, indexMonthMicroPerGb: 4 * MICRO, indexReservationMicroPerGb: 12 * MICRO, indexDiskPpm: 1_400_000 };
     case "collective_credit_key_new":

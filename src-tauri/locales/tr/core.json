@@ -1147,6 +1147,26 @@
     "start_again": "Doğrulama kodunu yeniden iste.",
     "invalid_credit_key": "Bu bir kredi anahtarı değil. Anahtar BSC- ile başlar.",
     "no_credit_key": "Önce bir kredi anahtarı gir ya da oluştur.",
+    "when": {
+      "today": "bugün {time}",
+      "tomorrow": "yarın {time}",
+      "date": "{day} {month} {time}",
+      "date_year": "{day} {month} {year} {time}",
+      "months": {
+        "m1": "Ocak",
+        "m2": "Şubat",
+        "m3": "Mart",
+        "m4": "Nisan",
+        "m5": "Mayıs",
+        "m6": "Haziran",
+        "m7": "Temmuz",
+        "m8": "Ağustos",
+        "m9": "Eylül",
+        "m10": "Ekim",
+        "m11": "Kasım",
+        "m12": "Aralık"
+      }
+    },
     "errors": {
       "wrong_password": "Şifre yanlış.",
       "locked_minutes": "Çok fazla yanlış deneme. {minutes} dakika sonra yeniden dene.",
@@ -1167,7 +1187,11 @@
       "unknown_package": "Bu paket artık satılmıyor; listeyi yenile.",
       "withdrawal_not_waived": "Satın almak için cayma hakkından vazgeçtiğini onaylamalısın.",
       "credit_key_rotated": "Bu kredi anahtarı yenilendi. Yeni anahtarı bu profile gir.",
-      "lineage_deleted": "Bu kopyanın bir atası onu Collective'den sildi. O ata Cloud Sync'i yeniden başlatmadıkça bu profil Collective'e dönemez."
+      "lineage_deleted": "Bu kopyanın bir atası onu Collective'den sildi. O ata Cloud Sync'i yeniden başlatmadıkça bu profil Collective'e dönemez.",
+      "maintenance": "Collective şu an bakımda; birazdan yeniden dene.",
+      "maintenance_message": "Collective bakımda: {message}",
+      "maintenance_until": "Collective bakımda: {message} Tahmini bitiş {until}.",
+      "maintenance_only_until": "Collective bakımda; tahmini bitiş {until}."
     },
     "insecure_url": "Collective adresi https:// ile başlamalı; şifresiz bağlantıya izin verilmez.",
     "recovery_expired": "Kurtarma oturumunun süresi doldu. E-postanı yeniden girip yeni bir kod iste.",

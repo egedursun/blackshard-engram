@@ -142,6 +142,29 @@ pub async fn simulate_payment(id: &str, approve: bool, authenticated: bool) -> A
     Ok(Client::new()?.json(Method::POST, &paths::simulate_payment(id), &[], Some(&api::SimulateCheckout { approve, authenticated })).await?)
 }
 
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Notices {
+    pub maintenance: Option<collective_protocol::Maintenance>,
+    pub announcements: Vec<api::Announcement>,
+    pub support_address: Option<String>,
+}
+
+pub async fn notices() -> AppResult<Notices> {
+    let client = Client::new()?;
+    let info: collective_protocol::ServerInfo = client.json::<(), _>(Method::GET, collective_protocol::VERSION_PATH, &[], None).await?;
+    let announcements = match info.maintenance {
+        Some(_) => Vec::new(),
+        None => match client.json::<(), api::Announcements>(Method::GET, paths::ANNOUNCEMENTS, &[], None).await {
+            Ok(list) => list.announcements,
+            Err(Fail::Api(_)) => Vec::new(),
+            Err(other) => return Err(other.into()),
+        },
+    };
+    let support_address = info.support_address.map(|a| a.trim().to_string()).filter(|a| !a.is_empty() && a.contains('@'));
+    Ok(Notices { maintenance: info.maintenance, announcements, support_address })
+}
+
 pub async fn prices() -> AppResult<Prices> {
     Ok(Client::new()?.json::<(), _>(Method::GET, paths::PRICES, &[], None).await?)
 }
