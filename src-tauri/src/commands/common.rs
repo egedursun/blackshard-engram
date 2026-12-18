@@ -64,6 +64,15 @@ where
         .map_err(|e| AppError::Internal(crate::t!("core.commands.common.thread_failed", error = e)))?
 }
 
+pub async fn off_worker<T, F>(f: F) -> AppResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> T + Send + 'static,
+{
+    let lang = crate::i18n::current();
+    blocking(move || Ok(crate::i18n::within(lang, f))).await
+}
+
 pub async fn poking<T>(state: &AppState, work: impl Future<Output = AppResult<T>>) -> AppResult<T> {
     let result = work.await;
     state.search.poke();

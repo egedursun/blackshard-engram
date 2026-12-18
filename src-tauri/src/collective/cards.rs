@@ -229,6 +229,8 @@ pub fn clip<R: tauri::Runtime>(app: &tauri::AppHandle<R>, data: &std::sync::Arc<
     Some(Clip { name: format!("{name}.wav"), mime: "audio/wav", kind: "voice", path: PathBuf::from(speech.path) })
 }
 
-pub fn stage(data: &UserData, session: &str, letter: &Letter) -> Vec<String> {
-    letter.head.files.iter().zip(&letter.files).take(MAX_FILES).filter_map(|(head, bytes)| crate::chat::attach(data, session, &head.name, &head.mime, bytes).ok().map(|a| a.id)).collect()
+pub async fn stage(data: &std::sync::Arc<UserData>, session: &str, letter: &Letter) -> Vec<String> {
+    let (data, session) = (std::sync::Arc::clone(data), session.to_string());
+    let files: Vec<(FileHead, Vec<u8>)> = letter.head.files.iter().cloned().zip(letter.files.iter().cloned()).take(MAX_FILES).collect();
+    crate::commands::off_worker(move || files.iter().filter_map(|(head, bytes)| crate::chat::attach(&data, &session, &head.name, &head.mime, bytes).ok().map(|a| a.id)).collect()).await.unwrap_or_default()
 }

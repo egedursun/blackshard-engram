@@ -130,6 +130,10 @@ enum Body {
     Binary(u64),
 }
 
+async fn off_worker<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    crate::commands::off_worker(work).await.map_err(|e| e.to_string()).and_then(|done| done)
+}
+
 fn read_body(path: &Path) -> Result<Body, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{} can't be read: {e}", path.display()))?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -354,7 +358,12 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
             if IMAGE_EXTS.contains(&extension(&path).as_str()) {
                 return image(&path).unwrap_or_else(fail);
             }
-            let body = match read_body(&path) {
+            let body = match off_worker({
+                let path = path.clone();
+                move || read_body(&path)
+            })
+            .await
+            {
                 Ok(b) => b,
                 Err(e) => return fail(e),
             };
@@ -387,7 +396,12 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
             }
             let existed = path.exists();
             remember(ctx, &path);
-            let format = match read_body(&path) {
+            let format = match off_worker({
+                let path = path.clone();
+                move || read_body(&path)
+            })
+            .await
+            {
                 Ok(Body::Text { format, .. }) if existed => Format { utf8: true, ..format },
                 _ => Format { utf8: true, ..Format::default() },
             };
@@ -410,7 +424,12 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
                     return fail(e);
                 }
             }
-            let (current, format) = match editable(&path) {
+            let (current, format) = match off_worker({
+                let path = path.clone();
+                move || editable(&path)
+            })
+            .await
+            {
                 Ok(v) => v,
                 Err(e) => return fail(e),
             };

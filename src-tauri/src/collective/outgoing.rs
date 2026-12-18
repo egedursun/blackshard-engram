@@ -173,7 +173,7 @@ async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me
 async fn arrive(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, letter: &Letter) -> AppResult<()> {
     let name = threads::name_of(&*data.conn()?, &tracked.peer).unwrap_or_default();
     let text = letter.head.text.clone();
-    let files = super::cards::stage(data, &thread.session_id, letter);
+    let files = super::cards::stage(data, &thread.session_id, letter).await;
     if thread.kind == "a2a" {
         let origin = json!({ "kind": "collective_reply", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "specters": tracked.specters });
         let text = if text.trim().is_empty() && files.is_empty() { "…".to_string() } else { text };

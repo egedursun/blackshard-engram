@@ -491,7 +491,7 @@ async fn contact_once(ctx: &Ctx<'_>, state: &AppState, args: &Value, made: &mut 
                 }
                 files.push(id);
             }
-            Value::Object(_) => match carried(ctx, &session, viewer.as_specter().then(|| viewer.speaker.clone()).flatten(), item) {
+            Value::Object(_) => match carried(ctx, &session, viewer.as_specter().then(|| viewer.speaker.clone()).flatten(), item).await {
                 Ok(id) => files.push(id),
                 Err(e) => return fail(e),
             },
@@ -558,7 +558,7 @@ async fn contact_once(ctx: &Ctx<'_>, state: &AppState, args: &Value, made: &mut 
 
 const REMOTE_CONTACT: &str = "remote_contact";
 
-fn carried(ctx: &Ctx<'_>, session: &str, speaker: Option<String>, item: &Value) -> Result<String, String> {
+async fn carried(ctx: &Ctx<'_>, session: &str, speaker: Option<String>, item: &Value) -> Result<String, String> {
     use base64::Engine as _;
     let name = item.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| crate::t!("core.collective.tools.contact_file_name"))?;
     let data = item.get("data").and_then(Value::as_str).unwrap_or("");
@@ -572,7 +572,8 @@ fn carried(ctx: &Ctx<'_>, session: &str, speaker: Option<String>, item: &Value) 
     }
     let mime = item.get("mime").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| crate::chat::files::mime_of(name).to_string());
     let owner = crate::agent::Owner { source: ctx.caller.source(), session: Some(session.to_string()), speaker };
-    crate::chat::ingest(ctx.data, &owner, name, &mime, &bytes).map(|a| a.id).map_err(|e| e.to_string())
+    let (data, name) = (Arc::clone(ctx.data), name.to_string());
+    crate::commands::off_worker(move || crate::chat::ingest(&data, &owner, &name, &mime, &bytes)).await.and_then(|made| made).map(|a| a.id).map_err(|e| e.to_string())
 }
 
 fn remote_session(ctx: &Ctx<'_>, to: &str, conversation: Option<&str>, fresh: bool, made: &mut Option<String>) -> crate::error::AppResult<String> {

@@ -406,7 +406,7 @@ async fn begin(app: &AppHandle, data: &Arc<UserData>, incoming: &Incoming) -> Ap
         threads::set_asked(&conn, &incoming.id, &letter.head.text)?;
     }
     emit(app);
-    let files = super::cards::stage(data, &thread.session_id, &letter);
+    let files = super::cards::stage(data, &thread.session_id, &letter).await;
     with_desk(&data.profile_id, |d| d.asked.insert(incoming.id.clone(), (letter.head.voice, letter.head.face)));
     let mut text = letter.head.text.clone();
     if text.trim().is_empty() && files.is_empty() {

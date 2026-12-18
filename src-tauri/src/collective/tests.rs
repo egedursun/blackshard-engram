@@ -21,6 +21,24 @@ fn the_local_sync_folder_never_travels_with_an_engram() {
     assert!(crate::engram::skip(std::path::Path::new("sync"), any));
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_document_in_a_letter_is_read_as_text_when_it_lands_from_an_async_task() {
+    let root = std::env::temp_dir().join(format!("bs-collective-stage-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let profile = "0123456789abcdef0123456789abcdef";
+    let data = Arc::new(crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+    let session = crate::chat::store::create_session(&data.conn().unwrap(), "Deniz", 1).unwrap().id;
+    let mail = b"From: Deniz <deniz@example.com>\r\nTo: Ali <ali@example.com>\r\nSubject: Rapor\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nMerhaba, rapor ektedir.\r\n".to_vec();
+    let mut letter = super::letters::Letter::text("Rapor ekte.");
+    letter.head.files.push(super::letters::FileHead { name: "rapor.eml".into(), mime: "message/rfc822".into(), size: mail.len() as u64, kind: None });
+    letter.files.push(mail);
+    let ids = super::cards::stage(&data, &session, &letter).await;
+    let (stored, _) = crate::chat::prepare_turn(&data, &session, "", &ids, None).unwrap();
+    assert_eq!(stored["attachments"][0]["kind"], "document", "the mail is read as text, not kept as an opaque file");
+    drop(data);
+    let _ = fs::remove_dir_all(root);
+}
+
 fn add_photo(data: &crate::user_data::UserData, id: &str, bytes: &[u8]) {
     let file_name = format!("{id}.png");
     fs::write(data.photos_dir.join(&file_name), bytes).unwrap();
@@ -338,7 +356,7 @@ async fn files_travel_both_ways_and_land_in_the_callers_memory() {
     let opened = super::talk::read(&owner_me, &incoming).await.unwrap();
     let owner_session = crate::chat::store::create_session(&owner.conn().unwrap(), "Mert", now).unwrap().id;
     crate::agent::set_session_speaker(&owner.conn().unwrap(), &owner_session, Some(&incoming.from), true, now).unwrap();
-    let ids = super::cards::stage(&owner, &owner_session, &opened);
+    let ids = super::cards::stage(&owner, &owner_session, &opened).await;
     assert_eq!(ids.len(), 2);
     let (stored, _) = crate::chat::prepare_turn(&owner, &owner_session, &opened.head.text, &ids, None).unwrap();
     for (a, original) in stored["attachments"].as_array().unwrap().iter().zip([&notes, &big]) {
@@ -361,7 +379,7 @@ async fn files_travel_both_ways_and_land_in_the_callers_memory() {
     let back = super::talk::read_reply(&caller_me, &id, &reply_id, parts, &from_key).await.unwrap();
     assert_eq!(back.head.files[0].name, "cevap.txt");
     assert_eq!(back.files, vec![answer.clone()]);
-    let landed = super::cards::stage(&caller, &caller_session, &back);
+    let landed = super::cards::stage(&caller, &caller_session, &back).await;
     let (_, _, path) = crate::chat::source_of(&caller, &caller_session, &landed[0]).unwrap();
     assert_eq!(fs::read(path).unwrap(), answer, "the caller opens the reply's file as it was made");
     for event in events {
