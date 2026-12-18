@@ -103,7 +103,8 @@ async fn grant(state: &AppState, profile: &str, peer: PeerId) -> Result<(Grant, 
     let granted = client.json::<_, Grant>(reqwest::Method::PUT, &proto::paths::grant(profile), &[(CREDIT_KEY_HEADER, &key)], Some(&body)).await;
     match granted {
         Ok(grant) => {
-            let ips = collective_ips(&base).await;
+            let announced: Vec<IpAddr> = grant.relay_ips.iter().filter_map(|ip| ip.parse().ok()).collect();
+            let ips = if announced.is_empty() { collective_ips(&base).await } else { announced };
             if ips.is_empty() {
                 return Err(Managed::Offline);
             }

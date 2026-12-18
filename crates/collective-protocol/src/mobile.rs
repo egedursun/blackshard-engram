@@ -30,6 +30,8 @@ pub struct Grant {
     pub turn_username: String,
     pub turn_credential: String,
     pub expires_at: i64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relay_ips: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
