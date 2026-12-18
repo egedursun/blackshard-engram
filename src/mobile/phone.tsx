@@ -115,6 +115,12 @@ function Link2Devices() {
   );
 }
 
+function sendError(err: unknown, fallback: string): string {
+  if (err instanceof RemoteError && err.code === "unreachable") return t.mobile.phone.sendUnreachable;
+  if (err instanceof RemoteError && err.message) return err.message;
+  return fallback;
+}
+
 function pairingOf(joined: Joined): Pairing {
   const h = joined.hello;
   return { profile: h.profile, name: h.name, peer: joined.peer, certhash: joined.certhash, port: h.port, ips: h.ips, mode: h.mode, keychain: h.keychain, relay: h.relay ?? [], stun: h.stun ?? [], collective: h.collective ?? null, tunnel: h.tunnel ?? null };
@@ -131,9 +137,21 @@ function AccountAvatar({ account }: { account: Pick<Account, "name" | "photo" | 
   );
 }
 
+function PasswordNote({ id, error, help }: { id: string; error: string | null; help: string }) {
+  return error ? (
+    <p id={id} role="alert" className="text-left text-[13px] leading-5 text-destructive">
+      {error}
+    </p>
+  ) : (
+    <p id={id} className="text-left text-[12.5px] leading-5 text-muted-foreground">
+      {help}
+    </p>
+  );
+}
+
 function Stage({ icon, title, body, children, busy, hint }: { icon?: ReactNode; title: string; body?: ReactNode; children?: ReactNode; busy?: boolean; hint?: string }) {
   return (
-    <div className="relative flex min-h-full flex-col overflow-hidden px-6 pt-[max(env(safe-area-inset-top),3rem)] pb-[max(env(safe-area-inset-bottom),2rem)]">
+    <div className="relative flex min-h-full flex-col overflow-hidden px-6 pt-[max(var(--safe-top),3rem)] pb-[max(var(--safe-bottom),2rem)]">
       <Aurora />
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
         <span className={RISE}>
@@ -342,8 +360,8 @@ export function Phone() {
       setPassword("");
       await arrive(hello, pairing);
     } catch (err) {
-      if (err instanceof RemoteError && err.code !== "unpaired") setScreen({ ...screen, busy: false, error: err.message });
-      else fail(err);
+      if (err instanceof RemoteError && err.code === "unpaired") fail(err);
+      else setScreen({ ...screen, busy: false, error: sendError(err, P.sendUnreachable) });
     }
   };
 
@@ -365,9 +383,9 @@ export function Phone() {
   }, [showAccounts]);
 
   const chooseAccount = async (account: Account) => {
-    if (!account.current) await link.current?.leave().catch(() => undefined);
     const saved = storedPairings().find((p) => p.profile === account.profile);
     if (saved && account.paired) {
+      if (!account.current) await link.current?.leave().catch(() => undefined);
       setPassword("");
       void open(saved);
       return;
@@ -388,7 +406,7 @@ export function Phone() {
       setPairing(next);
       void open(next);
     } catch (err) {
-      setScreen({ ...screen, busy: false, error: err instanceof RemoteError && err.message ? err.message : P.joinFailed });
+      setScreen({ ...screen, busy: false, error: sendError(err, P.joinFailed) });
     }
   };
 
@@ -488,12 +506,8 @@ export function Phone() {
       return (
         <Stage icon={<LockKeyhole className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.lockedTitle(screen.name)} body={<p>{P.lockedBody}</p>}>
           <form onSubmit={(event) => void unlock(event)} className="flex flex-col gap-3">
-            <PasswordInput autoFocus autoComplete="current-password" aria-label={P.password} placeholder={P.password} value={password} onChange={(event) => setPassword(event.target.value)} invalid={screen.error !== null} className="h-12 rounded-xl text-[15px]" />
-            {screen.error && (
-              <p role="alert" className="text-left text-[13px] leading-5 text-destructive">
-                {screen.error}
-              </p>
-            )}
+            <PasswordInput autoFocus autoComplete="current-password" aria-label={P.password} aria-describedby="phone-password-note" placeholder={P.password} value={password} onChange={(event) => setPassword(event.target.value)} invalid={screen.error !== null} className="h-12 rounded-xl text-[15px]" />
+            <PasswordNote id="phone-password-note" error={screen.error} help={P.passwordHelp(screen.name)} />
             <Button type="submit" size="lg" className="h-12 rounded-xl text-[15px]" disabled={screen.busy || password.length === 0}>
               {screen.busy ? <Loader2 className="animate-spin" /> : <LockKeyhole />} {P.unlock}
             </Button>
@@ -569,12 +583,8 @@ export function Phone() {
       return (
         <Stage icon={<AccountAvatar account={screen.account} />} title={P.joinTitle(screen.account.name)} body={<p>{P.joinBody}</p>}>
           <form onSubmit={(event) => void joinAccount(event)} className="flex flex-col gap-3">
-            <PasswordInput autoFocus autoComplete="current-password" aria-label={P.password} placeholder={P.joinPlaceholder(screen.account.name)} value={password} onChange={(event) => setPassword(event.target.value)} invalid={screen.error !== null} className="h-12 rounded-xl text-[15px]" />
-            {screen.error && (
-              <p role="alert" className="text-left text-[13px] leading-5 text-destructive">
-                {screen.error}
-              </p>
-            )}
+            <PasswordInput autoFocus autoComplete="current-password" aria-label={P.password} aria-describedby="phone-password-note" placeholder={P.password} value={password} onChange={(event) => setPassword(event.target.value)} invalid={screen.error !== null} className="h-12 rounded-xl text-[15px]" />
+            <PasswordNote id="phone-password-note" error={screen.error} help={P.passwordHelp(screen.account.name)} />
             <Button type="submit" size="lg" className="h-12 rounded-xl text-[15px]" disabled={screen.busy || password.length === 0}>
               {screen.busy ? <Loader2 className="animate-spin" /> : <ArrowLeftRight />} {screen.busy ? P.joining : P.join}
             </Button>
