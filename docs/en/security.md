@@ -134,9 +134,22 @@ A Specter whose workspace is on runs code for whoever talks to it, on the owner'
 - **Disk.** All rooms share a limit (20 GB by default, **Chat settings → API & MCP**). Once full, the shell and file tools can't write, and a running command is stopped.
 - **Triggers** set up in a Specter turn keep that Specter, fire into the same conversation, don't fire while its workspace is off, can't be webhooks, check WebSocket addresses the way the proxy does, and are deleted with their Custom.
 
+## BlackShard Mobile
+
+The phone is a thin client: it shows the interface and the computer does everything else (`src-tauri/src/mobile/`).
+
+- **Pairing.** **Connect a mobile device** shows a code that holds a random one-time token, the computer's addresses and per-profile UDP port, its certificate hash and libp2p peer ID, and in Managed mode the relay and STUN addresses. The token is spent by the first phone that uses it and dropped when the window closes. The phone makes its own Ed25519 key in the browser's storage; the computer records that key's peer ID in the profile's paired devices.
+- **Who the computer is.** In Local mode the phone checks the computer's certificate against the hash from the code; in both modes the Noise handshake binds the connection to the computer's peer ID, so a server in between can't pose as the computer. The certificate is kept per profile so the hash stays valid.
+- **Who the phone is.** The computer accepts requests only from peer IDs in the profile's paired devices; anything else gets `unpaired`. **Unpair** removes the device and drops its connections at once.
+- **Trust per profile.** A phone can be paired with several profiles on the same computer but trusts one at a time. Moving to another profile always takes that profile's password, checked on the computer under the same wrong-password waits as sign-in, and leaves the previous profile untrusted: while untrusted or locked, a profile answers the phone's commands with `locked` and sends it no notifications. The computer's own session doesn't change.
+- **Commands.** Phone calls go through the same command registry as the window, tagged with the phone's profile. Commands that reveal files in Finder or Explorer, open desktop file dialogs, sign in, out or create profiles, quit, or manage phones (invite, mode, unpair, firewall) are refused. Commands that take a file path accept only files the phone uploaded into the profile's staging folder, and the phone can read only files inside its profile folder that the asset protocol allows. Events tied to a profile reach a phone only when it is that phone's profile.
+- **Keys before unlock.** The paired devices, the certificate, the peer ID key and the Web Push key live in the system keychain so a locked profile can still be reached and unlocked from the phone. Where no keychain works they are sealed with the profile's data key in the registry, and after a restart the profile has to be unlocked on the computer. Development builds always use the sealed form. None of them enter the profile's `secrets` table, an export or Cloud Sync.
+- **Notifications.** Each profile has its own VAPID key. The computer encrypts each notification with the Web Push standard (`aes128gcm`) and posts it straight to the phone's push service; no BlackShard server is in between. Only messages the clone writes on its own and waiting approvals are sent, and only to trusted phones.
+- **What the phone keeps.** The pairing details and its device key in browser storage, and the app's own files in the service worker cache. Records, media and files are never stored on the phone. An unlocked phone opens without a password; the phone's own screen lock and **Unpair** are the safeguards.
+
 ## Privacy
 
-BlackShard has no telemetry, crash reporting or analytics. The only outgoing connections are model and runtime downloads the user starts, chat with a cloud provider the user connects, web tools the user enables, MCP servers the user adds, and Obsidian Collective once the user starts using it.
+BlackShard has no telemetry, crash reporting or analytics. The only outgoing connections are model and runtime downloads the user starts, chat with a cloud provider the user connects, web tools the user enables, MCP servers the user adds, notifications to a paired phone's push service, and Obsidian Collective once the user starts using it.
 
 ## Reporting a vulnerability
 
