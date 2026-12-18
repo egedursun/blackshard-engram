@@ -155,7 +155,8 @@ function PasswordSection({ onChanged }: { onChanged: (p: Profile) => void }) {
             <label htmlFor="current-password" className="block text-[12.5px] font-medium text-muted-foreground">
               {t.account.password.current}
             </label>
-            <PasswordInput id="current-password" autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} disabled={busy} autoComplete="current-password" />
+            <PasswordInput id="current-password" autoFocus placeholder={t.account.password.current} value={current} onChange={(e) => setCurrent(e.target.value)} disabled={busy} autoComplete="current-password" />
+            <p className="text-[11.5px] text-muted-foreground">{t.account.password.currentHint}</p>
           </div>
           <NewPasswordFields idPrefix="change-password" label={t.account.password.next} value={next} confirm={confirm} onChange={setNext} onConfirmChange={setConfirm} disabled={busy} />
           {error && <Alert tone="destructive" onDismiss={() => setError(null)}>{error}</Alert>}

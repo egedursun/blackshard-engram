@@ -54,6 +54,7 @@ export const profiles: Messages["profiles"] = {
     title: (name: string) => `Permanently delete ${name}?`,
     body: "Recordings, transcripts, memories, writings, photos, chats, the voice and face clones and API keys will be deleted from this computer. This can't be undone.",
     passwordLabel: (name: string) => `Enter ${name}'s password to confirm`,
+    passwordHint: "Only this user's own password can confirm the deletion.",
     countdown: (seconds: number) => `The delete button unlocks in ${plural(seconds, { one: "# second", other: "# seconds" })}. Take a moment to be sure.`,
     ready: "The delete button is now active.",
     submit: "Delete permanently",

@@ -93,6 +93,7 @@ export const account: Messages["account"] = {
     notStored: "Your password is never stored. It only unlocks this user.",
     change: "Change password",
     current: "Current password",
+    currentHint: "Confirms that you are the one making the change.",
     next: "New password",
     submit: "Update password",
   },

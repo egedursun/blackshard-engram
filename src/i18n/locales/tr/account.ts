@@ -91,6 +91,7 @@ export const account = {
     notStored: "Şifren hiçbir yere kaydedilmez; yalnızca bu kullanıcının kilidini açar.",
     change: "Şifreyi değiştir",
     current: "Mevcut şifre",
+    currentHint: "Değişikliği yapanın sen olduğunu doğrular.",
     next: "Yeni şifre",
     submit: "Şifreyi güncelle",
   },
