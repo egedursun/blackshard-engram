@@ -93,13 +93,13 @@ export function LightboxShell({
       role="dialog"
       aria-modal="true"
       aria-label={label}
-      className="fixed inset-0 z-50 flex flex-col bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl max-md:bg-background max-md:backdrop-blur-none"
+      className="fixed inset-0 z-50 flex flex-col bg-background/85 pb-[var(--safe-bottom)] backdrop-blur-xl max-md:bg-background max-md:backdrop-blur-none"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <FloatingLayerContext.Provider value={layer}>
-        <div className="flex items-center justify-between gap-4 px-6 py-4 max-md:px-4 max-md:pt-[max(env(safe-area-inset-top),0.75rem)] max-md:pb-3">
+        <div className="flex items-center justify-between gap-4 px-6 py-4 max-md:px-4 max-md:pt-[max(var(--safe-top),0.75rem)] max-md:pb-3">
           <div className="min-w-0">{leading}</div>
           <div className="flex items-center gap-2">
             {actions}

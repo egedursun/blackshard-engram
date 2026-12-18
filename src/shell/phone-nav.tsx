@@ -44,7 +44,7 @@ function Mark({ mark }: { mark: NavMark }) {
 
 export function PhoneTopBar({ aboutSeen, aboutOpen, onAbout, disabled, brain, trailing }: { aboutSeen: boolean; aboutOpen: boolean; onAbout: () => void; disabled: boolean; brain: ReactNode; trailing: ReactNode }) {
   return (
-    <header className="relative z-20 flex shrink-0 items-center gap-3 border-b border-border/50 bg-background px-4 pt-[max(env(safe-area-inset-top),calc(var(--titlebar-inset,0px)+0.25rem),0.625rem)] pb-2.5 md:hidden">
+    <header className="relative z-20 flex shrink-0 items-center gap-3 border-b border-border/50 bg-background px-4 pt-[max(var(--safe-top),calc(var(--titlebar-inset,0px)+0.25rem),0.625rem)] pb-2.5 md:hidden">
       <Beacon strength={aboutSeen ? "soft" : "strong"} label={t.shell.whatIs} onClick={onAbout} disabled={disabled} className={cn("size-10 rounded-xl bg-background/60 ring-1 ring-inset", aboutOpen ? "ring-brand-violet/50" : "ring-white/10")}>
         <ShardMark className="h-7 w-auto" />
       </Beacon>
@@ -110,7 +110,7 @@ export function PhoneTabBar<K extends string>({
   };
   const engramActive = engramPages.includes(page);
   return (
-    <nav aria-label={t.shell.navLabel} className="relative z-20 shrink-0 px-3 pt-1 pb-[max(env(safe-area-inset-bottom),0.625rem)] md:hidden">
+    <nav aria-label={t.shell.navLabel} className="relative z-20 shrink-0 px-3 pt-1 pb-[max(var(--safe-bottom),0.625rem)] md:hidden">
       <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-6 bottom-0 bg-gradient-to-t from-background via-background/85 to-transparent" />
       <div className="relative rounded-[24px] bg-card/80 shadow-[0_20px_44px_-20px_rgba(0,0,0,.9),0_0_0_1px_rgba(255,255,255,.07)_inset] backdrop-blur-2xl">
         <span aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
@@ -172,7 +172,7 @@ export function EngramSheet<K extends string>({
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm data-[state=open]:animate-overlay-in md:hidden" />
-        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto rounded-t-[28px] border-t border-border bg-popover px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl outline-none data-[state=open]:animate-sheet-in md:hidden">
+        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto rounded-t-[28px] border-t border-border bg-popover px-5 pt-3 pb-[max(var(--safe-bottom),1.25rem)] shadow-2xl outline-none data-[state=open]:animate-sheet-in md:hidden">
           <span aria-hidden="true" className="mx-auto mb-4 block h-1 w-10 rounded-full bg-border" />
           <div className="mb-4 flex items-center justify-between gap-3">
             <DialogPrimitive.Title className="text-[19px] font-semibold tracking-tight text-foreground">{t.shell.engram.label}</DialogPrimitive.Title>
