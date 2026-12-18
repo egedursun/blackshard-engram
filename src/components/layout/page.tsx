@@ -145,8 +145,10 @@ export function SplitPage({
           {banner && <div className="pb-4">{banner}</div>}
           <aside
             className="flex flex-col gap-4 pb-10"
-            onClickCapture={() => {
+            onClickCapture={(event) => {
               pickedAt.current = Date.now();
+              const target = event.target as HTMLElement;
+              if (!target.closest("[data-pagination]") && target.closest('[aria-current]:not([aria-current="false"]), [aria-selected="true"]')) setDetail(true);
             }}
           >
             {aside}

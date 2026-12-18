@@ -239,7 +239,7 @@ export function WritingEditor({
             </Button>
           </div>
         </div>
-        <Text variant="caption" className="block">
+        <Text variant="caption" className="block max-md:hidden">
           {t.writings.editor.shortcutHint(shortcutLabel("S"))}
         </Text>
       </BodyField>

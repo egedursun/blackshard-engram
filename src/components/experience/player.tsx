@@ -212,7 +212,7 @@ export const ExperiencePlayer = forwardRef<PlayerHandle, Props>(function Experie
       }}
     >
       <audio ref={audio} src={src || undefined} preload="metadata" className="hidden" />
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 max-md:flex-wrap max-md:gap-y-1.5">
         <button type="button" onClick={() => seek(current - SKIP_MS, playing)} aria-label={t.experiences.player.back10} title={t.experiences.player.back10Short} className={iconButton} disabled={!!error}>
           <RotateCcw className="size-4" />
         </button>
@@ -229,7 +229,7 @@ export const ExperiencePlayer = forwardRef<PlayerHandle, Props>(function Experie
           <RotateCw className="size-4" />
         </button>
 
-        <div className="mx-2 flex min-w-0 flex-1 flex-col gap-1">
+        <div className="mx-2 flex min-w-0 flex-1 flex-col gap-1 max-md:order-first max-md:mx-0 max-md:basis-full">
           <div
             ref={track}
             role="slider"
@@ -277,7 +277,7 @@ export const ExperiencePlayer = forwardRef<PlayerHandle, Props>(function Experie
           </div>
         </div>
 
-        <span className="shrink-0 font-mono text-[12px] whitespace-nowrap tabular-nums text-muted-foreground">
+        <span className="shrink-0 font-mono text-[12px] whitespace-nowrap tabular-nums text-muted-foreground max-md:ml-auto">
           <span className="text-foreground">{formatClock(current)}</span> / {formatClock(total)}
         </span>
         <button

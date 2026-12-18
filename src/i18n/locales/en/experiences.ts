@@ -148,7 +148,7 @@ export const experiences: Messages["experiences"] = {
     speakerTbd: "Speaker not yet identified",
     title: "Conversation",
     lineCount: (n: number) => plural(n, { one: "# line", other: "# lines" }),
-    editableHint: "hover over a line to fix it",
+    editableHint: "fix a line with the pencil beside it",
     editableLater: "you can edit once processing finishes",
     readOnly: "The conversation is read-only while the recording is processed. Speakers are identified once the whole recording is transcribed; then you can fix lines and name the speakers.",
     firstLinesSoon: "The first transcribed lines will appear here shortly.",

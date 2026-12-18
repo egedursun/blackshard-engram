@@ -105,7 +105,7 @@ export function TextSection({ entry, draft, placeholder, busy, locked, saving, o
         disabled={locked}
         className="min-h-60 rounded-xl bg-input px-5 py-4 text-[15px] leading-7"
       />
-      <Text variant="caption" className="mt-2 block">
+      <Text variant="caption" className="mt-2 block max-md:hidden">
         {text.shortcut(shortcutLabel("S"))}
       </Text>
     </Section>

@@ -192,6 +192,12 @@
   }
 }
 
+@media (hover: none) {
+  [class*="group-hover"][class*=":opacity-100"]:not([class*="pointer-events-none"]) {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

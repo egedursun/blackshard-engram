@@ -144,7 +144,7 @@ export const experiences = {
     speakerTbd: "Konuşmacı belirlenecek",
     title: "Konuşma",
     lineCount: (n: number) => `${n.toLocaleString("tr-TR")} satır`,
-    editableHint: "bir satırın üzerine gelip düzeltebilirsin",
+    editableHint: "bir satırı yanındaki kalemle düzeltebilirsin",
     editableLater: "işlem bitince düzenleyebilirsin",
     readOnly: "Kayıt işlenirken konuşma salt okunurdur. Kimin konuştuğu, kaydın tamamı çevrildikten sonra belirlenir; ardından satırları düzeltebilir, konuşmacılara isim verebilirsin.",
     firstLinesSoon: "Çevrilen ilk satırlar birazdan burada görünecek.",
