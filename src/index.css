@@ -65,6 +65,7 @@
   --animate-shimmer: shimmer 2.4s linear infinite;
   --animate-overlay-in: overlay-in 0.18s ease-out;
   --animate-dialog-in: dialog-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-in: sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-panel-in: panel-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-result-in: result-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-caret: caret 1s steps(1) infinite;
@@ -129,6 +130,15 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 @keyframes dialog-in {
   from { opacity: 0; scale: 0.97; }
   to { opacity: 1; scale: 1; }
@@ -281,6 +291,10 @@
 
 :root[data-platform="macos"] {
   --titlebar-inset: 48px;
+}
+
+:root:not([data-shell="desktop"]) {
+  --titlebar-inset: 0px;
 }
 
 .titlebar-drag {

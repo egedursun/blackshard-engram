@@ -1,14 +1,16 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { Text } from "@/components/ui/typography";
 import { BRAIN_BOX } from "@/brain/brain-widget";
 
+const ROOM = { "--brain-room": `${BRAIN_BOX + 40}px`, "--brain-box": `${BRAIN_BOX}px` } as CSSProperties;
+
 export function PageHeader({ title, description }: { title: string; description?: ReactNode }) {
   return (
-    <header className="pb-14" style={{ paddingRight: BRAIN_BOX + 40 }}>
-      <div className="min-w-0 space-y-3 pt-0.5" style={{ minHeight: BRAIN_BOX }}>
-        <h1 className="text-[30px] leading-[1.1] font-semibold tracking-[-0.025em] text-foreground">{title}</h1>
-        {description && <Text variant="small" className="max-w-2xl text-[14px]">{description}</Text>}
+    <header className="pb-5 md:pr-[var(--brain-room)] md:pb-14" style={ROOM}>
+      <div className="min-w-0 space-y-2 pt-0.5 md:min-h-[var(--brain-box)] md:space-y-3">
+        <h1 className="text-[25px] leading-[1.12] font-semibold tracking-[-0.025em] text-foreground md:text-[30px] md:leading-[1.1]">{title}</h1>
+        {description && <Text variant="small" className="max-w-2xl text-[13.5px] md:text-[14px]">{description}</Text>}
       </div>
     </header>
   );

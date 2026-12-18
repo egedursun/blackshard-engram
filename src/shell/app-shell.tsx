@@ -65,6 +65,8 @@ import { MediaProvider, type MediaStore } from "@/lib/media-context";
 import { openGalleryTab } from "@/pages/gallery/gallery-view";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
+import { useIsPhone } from "@/lib/use-phone";
+import { EngramSheet, PhoneTabBar, PhoneTopBar, type NavMark } from "./phone-nav";
 
 export type PageKey = "overview" | "chat" | "automation" | "archive" | "collective" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "about";
 
@@ -107,6 +109,8 @@ const ENGRAM_NAV: NavItem[] = [
   { key: "body", icon: PersonStanding },
   { key: "dna", icon: Dna },
 ];
+
+const ENGRAM_KEYS: readonly (NavKey | "about")[] = ["overview", ...ENGRAM_NAV.map((item) => item.key)];
 
 interface Props {
   profile: Profile;
@@ -179,6 +183,8 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   }, [dna.analyzing]);
 
   const [busy, setBusy] = useState(false);
+  const phone = useIsPhone();
+  const [engramOpen, setEngramOpen] = useState(false);
   const jobs = useCloneJobs();
   const chatUnread = useChatUnread(profile.id);
 
@@ -481,14 +487,18 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   };
 
 
+  const markOf = (key: PageKey): NavMark => {
+    const running = (key === "voice" && jobs.synthesis !== null) || (key === "face" && jobs.face !== null) || (key === "body" && jobs.body !== null) || (key === "dna" && dna.analyzing);
+    const failed = !running && ((key === "voice" && jobs.synthesisError !== null) || (key === "face" && jobs.faceError !== null) || (key === "body" && jobs.bodyError !== null));
+    return { running, failed, unread: key === "chat" ? chatUnread : 0 };
+  };
+
   const renderNav = (item: NavItem, progress?: number) => {
     const active = page === item.key;
     const locked = busy && !active;
     const Icon = item.icon;
     const label = t.shell.nav[item.key];
-    const running = (item.key === "voice" && jobs.synthesis !== null) || (item.key === "face" && jobs.face !== null) || (item.key === "body" && jobs.body !== null) || (item.key === "dna" && dna.analyzing);
-    const failed = !running && ((item.key === "voice" && jobs.synthesisError !== null) || (item.key === "face" && jobs.faceError !== null) || (item.key === "body" && jobs.bodyError !== null));
-    const unread = item.key === "chat" ? chatUnread : 0;
+    const { running, failed, unread } = markOf(item.key);
     const hint = running ? (item.key === "voice" ? t.shell.jobs.synthesis : item.key === "face" ? t.shell.jobs.face : item.key === "dna" ? t.shell.jobs.dna : t.shell.jobs.body) : failed ? t.shell.jobs.failed : unread > 0 ? t.shell.chatUnread(unread) : progress !== undefined ? t.shell.engram.filled(percentLabel(progress)) : null;
     return (
       <li key={item.key} className="w-full">
@@ -531,12 +541,34 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   return (
     <MediaProvider value={mediaStore}>
     <BrainProvider key={profile.id} onGoTo={goToRegion}>
-    <div className="relative flex h-full">
+    <div className="relative flex h-full flex-col md:flex-row">
       <Aurora />
+
+      {phone && (
+        <PhoneTopBar
+          aboutSeen={aboutSeen}
+          aboutOpen={page === "about"}
+          onAbout={() => go("about")}
+          disabled={busy && page !== "about"}
+          brain={
+            <div className="relative size-11 shrink-0">
+              <div className="absolute top-0 left-0 origin-top-left scale-[0.393]">
+                <BrainWidget />
+              </div>
+            </div>
+          }
+          trailing={
+            <>
+              <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />
+              <AccountMenu profile={profile} current={page === "account"} disabled={busy} onOpenAccount={() => go("account")} onLeave={onSignedOut} onError={setMenuError} />
+            </>
+          }
+        />
+      )}
 
       <nav
         aria-label={t.shell.navLabel}
-        className="relative z-20 flex w-[94px] shrink-0 flex-col items-center border-r border-border/60 bg-card/50 pt-[var(--titlebar-inset)] pb-4 backdrop-blur-xl"
+        className="relative z-20 hidden w-[94px] shrink-0 md:flex flex-col items-center border-r border-border/60 bg-card/50 pt-[var(--titlebar-inset)] pb-4 backdrop-blur-xl"
       >
         <div className="mb-6 shrink-0 [@media(max-height:820px)]:mb-3">
           <Beacon
@@ -557,17 +589,19 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </EngramGroup>
         </ul>
 
-        <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />
+        {!phone && <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />}
 
-        <AccountMenu profile={profile} current={page === "account"} disabled={busy} onOpenAccount={() => go("account")} onLeave={onSignedOut} onError={setMenuError} />
+        {!phone && <AccountMenu profile={profile} current={page === "account"} disabled={busy} onOpenAccount={() => go("account")} onLeave={onSignedOut} onError={setMenuError} />}
       </nav>
 
-      <main className="relative z-10 flex min-w-0 flex-1 flex-col">
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
-          <div className={cn(PAGE_CONTAINER, "flex justify-end pt-12")}>
-            <BrainWidget />
+      <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
+        {!phone && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
+            <div className={cn(PAGE_CONTAINER, "flex justify-end pt-12")}>
+              <BrainWidget />
+            </div>
           </div>
-        </div>
+        )}
         {menuError && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-40">
             <div className={cn(PAGE_CONTAINER, "pt-3")}>
@@ -792,6 +826,29 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         </Suspense>
         </ErrorBoundary>
       </main>
+      {phone && (
+        <>
+          <PhoneTabBar<NavKey | "about">
+            page={page}
+            engramPages={ENGRAM_KEYS}
+            disabled={(key) => busy && page !== key}
+            mark={markOf}
+            onGo={go}
+            onEngram={() => setEngramOpen(true)}
+          />
+          <EngramSheet<NavKey | "about">
+            open={engramOpen}
+            onOpenChange={setEngramOpen}
+            page={page}
+            overview={AGENT_NAV[0]}
+            items={ENGRAM_NAV}
+            dnaDone={Boolean(dna.best)}
+            mark={markOf}
+            disabled={(key) => busy && page !== key}
+            onGo={go}
+          />
+        </>
+      )}
       <BrainDialog />
     </div>
     </BrainProvider>

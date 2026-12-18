@@ -1,15 +1,20 @@
-import type { ReactNode, Ref } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { ChevronLeft } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
+import { useIsPhone } from "@/lib/use-phone";
 import { PageHeader } from "@/components/page-header";
 
-export const PAGE_CONTAINER = "mx-auto w-full max-w-6xl px-10";
+export const PAGE_CONTAINER = "mx-auto w-full max-w-6xl px-4 md:px-10";
 const ASIDE_WIDTH = "grid-cols-[320px_minmax(0,1fr)]";
 
 interface HeaderProps {
   title: string;
   description?: ReactNode;
 }
+
+const PICK_WINDOW_MS = 1500;
 
 const SCROLL_FADE = "[mask-image:linear-gradient(to_bottom,transparent,black_16px)]";
 
@@ -26,11 +31,11 @@ export function Page({
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={cn(PAGE_CONTAINER, "shrink-0 pt-12")}>
+      <div className={cn(PAGE_CONTAINER, "shrink-0 pt-5 md:pt-12")}>
         <PageHeader title={title} description={description} />
       </div>
       <div ref={scrollRef} className={cn("min-h-0 flex-1 overflow-y-auto scrollbar-thin", SCROLL_FADE)}>
-        <div className={cn(PAGE_CONTAINER, "flex flex-col gap-10 pt-4 pb-16", contentClassName)}>{children}</div>
+        <div className={cn(PAGE_CONTAINER, "flex flex-col gap-8 pt-4 pb-10 md:gap-10 md:pb-16", contentClassName)}>{children}</div>
       </div>
     </div>
   );
@@ -57,10 +62,61 @@ export function SplitPage({
   framed?: boolean;
   expanded?: boolean;
 }) {
-  const container = expanded ? "mx-auto w-full max-w-[1760px] px-10" : PAGE_CONTAINER;
+  const container = expanded ? "mx-auto w-full max-w-[1760px] px-4 md:px-10" : PAGE_CONTAINER;
+  const phone = useIsPhone();
+  const [detail, setDetail] = useState(false);
+  const shownKey = useRef(mainKey);
+  const pickedAt = useRef(0);
+  useEffect(() => {
+    if (shownKey.current === mainKey) return;
+    shownKey.current = mainKey;
+    if (Date.now() - pickedAt.current < PICK_WINDOW_MS) setDetail(true);
+  }, [mainKey]);
+
+  if (phone) {
+    const main = framed ? (
+      children
+    ) : (
+      <>
+        <div key={mainKey} ref={mainRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+          <div className={footer ? "pb-6" : "pb-10"}>{children}</div>
+        </div>
+        {footer && <div className="shrink-0">{footer}</div>}
+      </>
+    );
+    return detail ? (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className={cn(container, "flex shrink-0 items-center gap-1 pt-2 pb-2")}>
+          <button type="button" onClick={() => setDetail(false)} aria-label={`${t.common.back}: ${title}`} className="-ml-2 inline-flex h-10 cursor-pointer items-center gap-1 rounded-lg pr-3 pl-1 text-[15px] font-medium text-brand-lavender outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring">
+            <ChevronLeft className="size-5" aria-hidden="true" />
+            {title}
+          </button>
+        </div>
+        <section className={cn(container, "flex min-h-0 min-w-0 flex-1 flex-col pb-3")}>{main}</section>
+      </div>
+    ) : (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className={cn(container, "min-h-0 flex-1 overflow-y-auto scrollbar-thin", SCROLL_FADE)}>
+          <div className="pt-5">
+            <PageHeader title={title} description={description} />
+          </div>
+          {banner && <div className="pb-4">{banner}</div>}
+          <aside
+            className="flex flex-col gap-4 pb-10"
+            onClickCapture={() => {
+              pickedAt.current = Date.now();
+            }}
+          >
+            {aside}
+          </aside>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={cn(container, "shrink-0 pt-12")}>
+      <div className={cn(container, "shrink-0 pt-5 md:pt-12")}>
         <PageHeader title={title} description={description} />
       </div>
       {banner && <div className={cn(container, "shrink-0 pt-4")}>{banner}</div>}

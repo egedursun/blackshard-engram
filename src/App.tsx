@@ -16,7 +16,10 @@ import { ConsentGate } from "@/components/legal/consent-gate";
 
 const AppShell = lazy(() => import("@/shell/app-shell").then((m) => ({ default: m.AppShell })));
 
+const DESKTOP = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
 function WindowDragStrip() {
+  if (!DESKTOP) return null;
   return <div data-tauri-drag-region aria-hidden="true" className="titlebar-drag fixed inset-x-0 top-0 z-40 h-[var(--titlebar-inset)]" />;
 }
 

@@ -75,8 +75,8 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
 
   return (
     <div className="flex flex-col gap-4 border-b border-border/60 pt-4">
-      <div className="flex items-end justify-between gap-6 border-b border-border/60">
-        <div role="tablist" aria-label={t.gallery.mediaTabsLabel} className="flex min-w-0 gap-x-7">
+      <div className="flex flex-col-reverse gap-3 border-b border-border/60 md:flex-row md:items-end md:justify-between md:gap-6">
+        <div role="tablist" aria-label={t.gallery.mediaTabsLabel} className="flex min-w-0 gap-x-7 overflow-x-auto [scrollbar-width:none]">
           {MEDIA_TABS.map((m, i) => {
             const active = m === view.media;
             const Icon = MEDIA_ICONS[m];
@@ -108,7 +108,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
             );
           })}
         </div>
-        <Button size="sm" onClick={onAdd} className="mb-2.5 shrink-0">
+        <Button size="sm" onClick={onAdd} className="shrink-0 self-end md:mb-2.5">
           <AddIcon /> {t.gallery.addMemory[view.media]}
         </Button>
       </div>

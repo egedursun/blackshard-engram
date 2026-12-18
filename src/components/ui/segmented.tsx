@@ -49,7 +49,7 @@ export function Segmented<T extends string>({
       aria-label={label}
       aria-disabled={disabled || undefined}
       onKeyDown={onKeyDown}
-      className={cn("inline-flex rounded-lg bg-input p-1 ring-1 ring-inset ring-border", className)}
+      className={cn("inline-flex max-w-full rounded-lg bg-input p-1 ring-1 ring-inset ring-border max-md:flex max-md:w-full", className)}
     >
       {options.map((option, index) => {
         const active = option.value === value;
@@ -64,7 +64,7 @@ export function Segmented<T extends string>({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[13px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+              "flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[13px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 max-md:h-auto max-md:min-h-8 max-md:min-w-0 max-md:flex-1 max-md:justify-center max-md:px-2 max-md:py-1 max-md:text-center max-md:leading-tight max-md:whitespace-normal",
               active ? "bg-accent font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >

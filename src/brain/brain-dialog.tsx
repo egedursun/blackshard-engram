@@ -147,7 +147,7 @@ export function BrainDialog() {
       role="dialog"
       aria-modal="true"
       aria-label={t.brain.title}
-      className={cn("fixed inset-0 z-[70] grid grid-cols-[minmax(0,1fr)_380px] bg-[#05060d]/92 backdrop-blur-xl transition-opacity duration-200", open ? "opacity-100" : "opacity-0")}
+      className={cn("fixed inset-0 z-[70] grid grid-cols-[minmax(0,1fr)_380px] max-md:grid-cols-1 max-md:grid-rows-[44dvh_minmax(0,1fr)] bg-[#05060d]/92 backdrop-blur-xl transition-opacity duration-200", open ? "opacity-100" : "opacity-0")}
     >
       <div className="relative min-w-0" onClick={(e) => e.detail === 3 && e.target instanceof HTMLCanvasElement && setReplayKey((k) => k + 1)}>
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_46%,#161b38_0%,#0a0c1c_58%,transparent_100%)]" />
@@ -164,8 +164,8 @@ export function BrainDialog() {
           resetKey={resetKey}
           replayKey={replayKey}
         />
-        <div className="pointer-events-none absolute top-10 left-12 space-y-2">
-          <h2 className="text-[30px] leading-none font-semibold tracking-[-0.025em] text-foreground">{focused ? focused.name : t.brain.title}</h2>
+        <div className="pointer-events-none absolute top-10 left-12 space-y-2 max-md:top-[max(env(safe-area-inset-top),1.25rem)] max-md:left-5">
+          <h2 className="text-[30px] max-md:text-[24px] leading-none font-semibold tracking-[-0.025em] text-foreground">{focused ? focused.name : t.brain.title}</h2>
           <p className="text-[13.5px] text-muted-foreground">
             {t.brain.filled(
               <span key="pct" className="font-semibold text-foreground tabular-nums">
@@ -175,12 +175,12 @@ export function BrainDialog() {
             )}
           </p>
         </div>
-        <div className="absolute bottom-8 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/40 p-1 ring-1 ring-white/10 backdrop-blur">
+        <div className="absolute bottom-8 max-md:bottom-3 left-1/2 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1 rounded-full bg-black/40 p-1 ring-1 ring-white/10 backdrop-blur">
           <Button size="sm" variant="ghost" onClick={() => setRotating((r) => !r)} className="rounded-full" aria-pressed={!rotating}>
-            {rotating ? <Pause /> : <Play />} {rotating ? t.brain.dialog.pause : t.brain.dialog.rotate}
+            {rotating ? <Pause /> : <Play />} <span className="max-md:sr-only">{rotating ? t.brain.dialog.pause : t.brain.dialog.rotate}</span>
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setResetKey((k) => k + 1)} className="rounded-full">
-            <RotateCcw /> {t.brain.dialog.reset}
+            <RotateCcw /> <span className="max-md:sr-only">{t.brain.dialog.reset}</span>
           </Button>
           <ShareButton />
           {focus && (
@@ -191,8 +191,8 @@ export function BrainDialog() {
         </div>
       </div>
 
-      <aside className="relative flex min-h-0 flex-col border-l border-white/[0.07] bg-[#090b16]/80">
-        <div className="flex items-center justify-between px-6 pt-8 pb-4">
+      <aside className="relative flex min-h-0 flex-col border-l border-white/[0.07] bg-[#090b16]/80 max-md:border-t max-md:border-l-0">
+        <div className="flex items-center justify-between px-6 pt-8 pb-4 max-md:px-5 max-md:pt-4 max-md:pb-2">
           <div>
             <p className="text-[15px] font-semibold text-foreground">{t.brain.dialog.regions}</p>
             <p className="text-[12px] text-muted-foreground">{t.brain.dialog.regionsHint}</p>
@@ -201,7 +201,7 @@ export function BrainDialog() {
             <X className="size-4" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 scrollbar-thin">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 scrollbar-thin max-md:pb-[max(env(safe-area-inset-bottom),1.5rem)]">
           <p className="px-3 pt-2 pb-1.5 text-[11.5px] font-medium text-muted-foreground">{t.brain.groups.life}</p>
           <ul className="space-y-0.5">
             {life.map((r) => (

@@ -19,6 +19,7 @@ import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { Page } from "@/components/layout/page";
 import { locale, t, type Language } from "@/i18n";
+import { cn } from "@/lib/utils";
 import { LanguageSelect } from "@/i18n/language-select";
 import { Segmented } from "@/components/ui/segmented";
 import { GENDERS, type Gender } from "@/lib/api/profiles";
@@ -64,16 +65,16 @@ function IdentityCard({ profile, initial }: { profile: Profile; initial: string 
           </span>
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-[12.5px] font-medium text-muted-foreground">{t.account.identity.title}</p>
-            <p className="font-mono text-[15px] leading-6 tracking-wide text-foreground select-all" aria-label={profile.id}>
+            <p className="font-mono text-[15px] leading-6 tracking-wide break-all text-foreground select-all" aria-label={profile.id}>
               {groups.map((group, i) => (
-                <span key={i} className={i > 0 ? "ml-[0.55em]" : undefined}>
+                <span key={i} className={i < groups.length - 1 ? "mr-[0.55em] inline-block" : "inline-block"}>
                   {group}
                 </span>
               ))}
             </p>
             <p className="text-[12px] leading-5 text-muted-foreground">{t.account.identity.hint}</p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => copy(profile.id)} className={failed ? "shrink-0 text-destructive" : "shrink-0"}>
+          <Button variant="outline" size="sm" onClick={() => copy(profile.id)} className={cn("shrink-0 max-sm:w-full", failed && "text-destructive")}>
             {failed ? <X /> : copied ? <Check className="text-success" /> : <Copy />}
             <span role={failed ? "alert" : undefined}>{label}</span>
           </Button>

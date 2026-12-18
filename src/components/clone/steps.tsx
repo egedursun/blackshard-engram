@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export function Steps({ label, items }: { label: string; items: { label: string; done: boolean }[] }) {
   const currentIndex = items.findIndex((s) => !s.done);
   return (
-    <ol className="grid grid-cols-3 gap-3" aria-label={label}>
+    <ol className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3" aria-label={label}>
       {items.map((step, i) => {
         const current = i === currentIndex;
         return (

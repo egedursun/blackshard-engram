@@ -12,6 +12,7 @@ import { ProfileAvatar } from "@/components/profile-avatar";
 import { LockProfileDialog } from "@/components/profile/lock-profile-dialog";
 import { MobileDialog } from "@/components/profile/mobile-dialog";
 import { isRemote } from "@/lib/preview-flag";
+import { useIsPhone } from "@/lib/use-phone";
 
 function initialOf(name: string) {
   return name.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
@@ -52,6 +53,7 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
   const [others, setOthers] = useState<{ profile: Profile; runtime: ProfileRuntime }[]>([]);
   const [confirmLock, setConfirmLock] = useState(false);
   const [pairing, setPairing] = useState(false);
+  const phone = useIsPhone();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -104,7 +106,7 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
             aria-label={M.label}
             title={M.label}
             className={cn(
-              "relative mt-1 shrink-0 cursor-pointer rounded-xl p-1 outline-none ring-offset-2 ring-offset-card transition-shadow focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+              "relative shrink-0 cursor-pointer rounded-xl p-1 md:mt-1 outline-none ring-offset-2 ring-offset-card transition-shadow focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
               current ? "ring-2 ring-brand-violet/70" : "hover:ring-1 hover:ring-border data-[state=open]:ring-1 data-[state=open]:ring-border",
             )}
           >
@@ -116,7 +118,7 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content
-            side="right"
+            side={phone ? "bottom" : "right"}
             align="end"
             sideOffset={10}
             collisionPadding={12}

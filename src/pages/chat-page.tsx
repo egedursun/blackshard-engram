@@ -377,9 +377,9 @@ export function ChatPage({
 
   return (
     <>
-      <SplitPage title={P.title} description={P.description(name)} aside={aside} framed expanded={artifacts.view !== null}>
+      <SplitPage title={P.title} description={P.description(name)} aside={aside} mainKey={activeSession?.id ?? "new"} framed expanded={artifacts.view !== null}>
         <div className="flex min-h-0 flex-1 gap-4">
-          <div className="flex min-h-0 min-w-[400px] flex-[1_1_0] flex-col overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70">
+          <div className="flex min-h-0 min-w-0 flex-[1_1_0] flex-col overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70 md:min-w-[400px]">
             <header className="@container flex h-14 shrink-0 items-center gap-3 border-b border-border/60 px-5">
               {threadKind && activeSession?.peer ? (
                 <>

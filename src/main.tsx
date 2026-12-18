@@ -8,6 +8,7 @@ import { TitleTips } from "@/components/ui/title-tips";
 import { releaseStuckModals } from "@/lib/modal-guard";
 
 document.documentElement.dataset.platform = platform;
+if ("__TAURI_INTERNALS__" in window) document.documentElement.dataset.shell = "desktop";
 releaseStuckModals();
 
 const root = document.getElementById("root");
