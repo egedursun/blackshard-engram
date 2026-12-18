@@ -297,7 +297,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let pages_dir = spec.tools.pages_dir();
     let window = spec.model_info.as_ref().and_then(|m| m.context_length).map(|c| (c as usize).saturating_sub(MAX_OUTPUT_TOKENS as usize + 2_000)).unwrap_or(usize::MAX);
     let budget = ((spec.context_tokens as usize).saturating_mul(9) / 10).min(window).max(8_000);
-    let client = match reqwest::Client::builder().connect_timeout(Duration::from_secs(30)).build() {
+    let client = match reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(30)).build() {
         Ok(c) => c,
         Err(e) => {
             outcome.error = Some(e.to_string());
@@ -568,7 +568,7 @@ pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option
     if let Some(effort) = model_info.and_then(|m| map_effort("low", &m.efforts)) {
         body["reasoning_effort"] = json!(effort);
     }
-    let client = reqwest::Client::builder().timeout(timeout).build().ok()?;
+    let client = reqwest::Client::builder().no_proxy().timeout(timeout).build().ok()?;
     let mut attempt = 0;
     let value: Value = loop {
         let (status, message) = match client.post(format!("{}/v1/chat/completions", endpoint.base)).header("x-bf-vk", endpoint.vk.as_str()).json(&body).send().await {

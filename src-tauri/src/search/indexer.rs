@@ -215,7 +215,7 @@ pub struct Client {
 
 impl Client {
     pub fn new(base: String, auth: Option<super::secure::Credentials>) -> AppResult<Self> {
-        Ok(Self { http: reqwest::Client::builder().timeout(Duration::from_secs(60)).build()?, base, auth })
+        Ok(Self { http: reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(60)).build()?, base, auth })
     }
 
     fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
