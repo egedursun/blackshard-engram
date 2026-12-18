@@ -9,5 +9,6 @@ shutil.rmtree(out, ignore_errors=True)
 out.mkdir(parents=True)
 ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "*_test.py", "test_*.py", "tests")
 shutil.copytree(engine_src / "engine", out / "engine", ignore=ignore)
-shutil.copy(engine_src / "requirements.txt", out / "requirements.txt")
+for name in ("requirements.txt", "requirements.lock"):
+    shutil.copy(engine_src / name, out / name)
 print(f"dna engine prepared at {out}")

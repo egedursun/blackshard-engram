@@ -130,6 +130,7 @@ pub fn run_uv(uv: &Path, l: &Layout, args: &[&str], transfer: &crate::fetch::Tra
         command.creation_flags(0x0800_0000);
     }
     let mut child = command.spawn().map_err(|e| AppError::Model(crate::i18n::tf(texts.installer_start_failed, &[("error", &e)])))?;
+    crate::procs::adopt(child.id());
     let stderr = child.stderr.take();
     let tail = std::thread::spawn(move || {
         let mut out = String::new();
@@ -145,17 +146,29 @@ pub fn run_uv(uv: &Path, l: &Layout, args: &[&str], transfer: &crate::fetch::Tra
         if transfer.stopped() {
             let _ = child.kill();
             let _ = child.wait();
+            crate::procs::unregister(child.id());
             let _ = tail.join();
             return Err(crate::fetch::stopped());
         }
         std::thread::sleep(Duration::from_millis(200));
     };
+    crate::procs::unregister(child.id());
     let detail = tail.join().unwrap_or_default();
     if !status.success() {
         let tail: String = detail.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
         return Err(AppError::Model(crate::i18n::tf(texts.components_failed, &[("tail", &tail)])));
     }
     Ok(())
+}
+
+pub fn locked(requirements: &Path) -> PathBuf {
+    requirements.with_extension("lock")
+}
+
+pub fn pip_install(uv: &Path, l: &Layout, requirements: &Path, transfer: &crate::fetch::Transfer, texts: &Texts) -> AppResult<()> {
+    let python = l.python().to_string_lossy().into_owned();
+    let list = locked(requirements).to_string_lossy().into_owned();
+    run_uv(uv, l, &["pip", "install", "--quiet", "--python", &python, "--index-strategy", "unsafe-best-match", "--require-hashes", "-r", &list], transfer, texts)
 }
 
 pub fn extract_tar(archive: &Path, into: &Path) -> AppResult<()> {
@@ -614,5 +627,45 @@ mod tests {
         assert_eq!(engine.lock_child().as_ref().map(|c| c.id()), first, "the next queued file reuses the running worker");
         engine.shutdown();
         let _ = fs::remove_dir_all(&layout.base);
+    }
+}
+
+#[cfg(test)]
+mod lock_tests {
+    use std::collections::BTreeSet;
+
+    fn pin_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+        text.lines().enumerate().filter(|(_, line)| line.contains("==") && !line.starts_with([' ', '#', '-']))
+    }
+
+    fn pins(text: &str) -> BTreeSet<String> {
+        pin_lines(text)
+            .filter_map(|(_, line)| line.split_once("=="))
+            .map(|(name, rest)| {
+                let version = rest.split([' ', ';', '\\']).next().unwrap_or_default();
+                format!("{}=={}", name.trim().to_lowercase().replace('_', "-"), version.split('+').next().unwrap_or_default())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_engine_installs_from_a_hashed_lock_that_matches_its_requirements() {
+        let native = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../native");
+        let mut checked = 0;
+        for engine in std::fs::read_dir(&native).unwrap().flatten() {
+            for kind in ["requirements", "requirements-cuda"] {
+                let wanted = engine.path().join(format!("{kind}.txt"));
+                let Ok(text) = std::fs::read_to_string(&wanted) else { continue };
+                let lock = std::fs::read_to_string(super::locked(&wanted)).unwrap_or_else(|_| panic!("{} has no lock", wanted.display()));
+                let missing: Vec<_> = pins(&text).difference(&pins(&lock)).cloned().collect();
+                assert!(missing.is_empty(), "{}: the lock is out of date for {missing:?}", wanted.display());
+                let lines: Vec<&str> = lock.lines().collect();
+                for (at, line) in pin_lines(&lock) {
+                    assert!(lines.get(at + 1).is_some_and(|next| next.trim_start().starts_with("--hash=sha256:")), "{}: {line} has no hash", wanted.display());
+                }
+                checked += 1;
+            }
+        }
+        assert!(checked >= 13, "found {checked} requirement files");
     }
 }

@@ -390,20 +390,13 @@ pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: std::sync::A
     if !runtime_ready(&l, Some(&engine)) {
         let env = l.env.to_string_lossy().into_owned();
         let requirements = engine.join("requirements.txt").to_string_lossy().into_owned();
-        let python = l.python().to_string_lossy().into_owned();
         let uv_c = uv.clone();
         let layout_c = layout(&models_dir);
         let transfer_c = std::sync::Arc::clone(&transfer);
         tauri::async_runtime::spawn_blocking(move || -> AppResult<()> {
             let _ = fs::remove_dir_all(&layout_c.env);
             run_uv(&uv_c, &layout_c, &["venv", "--python", "3.10", "--seed", "--quiet", &env], &transfer_c, &SPEC.texts)?;
-            run_uv(
-                &uv_c,
-                &layout_c,
-                &["pip", "install", "--quiet", "--python", &python, "--index-strategy", "unsafe-best-match", "-r", &requirements],
-                &transfer_c,
-                &SPEC.texts,
-            )
+            crate::pyengine::pip_install(&uv_c, &layout_c, Path::new(&requirements), &transfer_c, &SPEC.texts)
         })
         .await
         .map_err(|e| AppError::Internal(e.to_string()))??;
