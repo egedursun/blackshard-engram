@@ -497,12 +497,11 @@ async fn runtime_at(engine: PathBuf, uv: PathBuf, models_dir: PathBuf, transfer:
     fs::create_dir_all(&l.base)?;
     let env = l.env.to_string_lossy().into_owned();
     let list = requirements(&engine, cuda).to_string_lossy().into_owned();
-    let python = l.python().to_string_lossy().into_owned();
     let layout_c = layout(&models_dir);
     tauri::async_runtime::spawn_blocking(move || -> AppResult<()> {
         let _ = fs::remove_dir_all(&layout_c.env);
         run_uv(&uv, &layout_c, &["venv", "--python", "3.11", "--seed", "--quiet", &env], &transfer, &SPEC.texts)?;
-        run_uv(&uv, &layout_c, &["pip", "install", "--quiet", "--python", &python, "--index-strategy", "unsafe-best-match", "-r", &list], &transfer, &SPEC.texts)
+        crate::pyengine::pip_install(&uv, &layout_c, Path::new(&list), &transfer, &SPEC.texts)
     })
     .await
     .map_err(|e| AppError::Internal(e.to_string()))??;

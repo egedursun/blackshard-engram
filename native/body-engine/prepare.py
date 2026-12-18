@@ -12,7 +12,8 @@ out.mkdir(parents=True)
 ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
 
 shutil.copytree(engine_src / "engine", out / "engine", ignore=ignore)
-shutil.copy(engine_src / "requirements.txt", out / "requirements.txt")
+for name in ("requirements.txt", "requirements.lock"):
+    shutil.copy(engine_src / name, out / name)
 sam = out / "sam3d"
 shutil.copytree(sam_src / "sam_3d_body", sam / "sam_3d_body", ignore=ignore)
 shutil.copy(sam_src / "LICENSE", sam / "LICENSE")

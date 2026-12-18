@@ -15,7 +15,7 @@ export const face = {
   installStages: {
     download: "Modeller indiriliyor",
     extract: "Dosyalar açılıyor",
-    runtime: "Python bileşenleri kuruluyor (yaklaşık 2 GB, birkaç dakika sürebilir)",
+    runtime: "Python bileşenleri kuruluyor (birkaç dakika sürebilir)",
     benchmark: "Bu bilgisayarın hızı ölçülüyor",
     done: "Kurulum tamamlandı",
   },
@@ -29,7 +29,7 @@ export const face = {
   install: {
     title: "Yüz motorunu kur",
     body: (size: string) =>
-      `LAM yüz modeli ve profil fotoğrafını konuşturan yüz modeli (${size}) ile yaklaşık 2 GB Python bileşeni bir kez indirilir; diskinde bunlar için yeterli boş yer olmalı. Her şey bilgisayarında çalışır; fotoğrafın ve klonun hiçbir yere gönderilmez.`,
+      `LAM yüz modeli ve profil fotoğrafını konuşturan yüz modeli (${size}) ile çalıştıkları Python bileşenleri bir kez indirilir; diskinde bunlar için yeterli boş yer olmalı. Her şey bilgisayarında çalışır; fotoğrafın ve klonun hiçbir yere gönderilmez.`,
     connecting: "Bağlanıyor…",
     speed: (value: string) => `${value}/sn`,
     elapsed: (time: string) => `${time} geçti`,

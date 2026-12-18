@@ -55,7 +55,7 @@ impl Bridge {
             .map_err(|e| AppError::Model(crate::t!("core.search.bridge_start_failed", detail = e)))?;
         let pid = transport.id();
         if let Some(pid) = pid {
-            procs::register(pid);
+            procs::adopt(pid);
             let _ = std::fs::write(&pid_file, pid.to_string());
         }
         let started = tokio::time::timeout(START_TIMEOUT, async {

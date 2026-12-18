@@ -15,7 +15,7 @@ export const body: Messages["body"] = {
   stageFallback: "Working",
   installStages: {
     download: "Downloading models",
-    runtime: "Installing Python components (about 1 GB, this can take a few minutes)",
+    runtime: "Installing Python components (this can take a few minutes)",
     done: "Installation complete",
   },
   installFallback: "Installing",
@@ -28,7 +28,7 @@ export const body: Messages["body"] = {
   install: {
     title: "Install the body engine",
     body: (size: string) =>
-      `The SAM 3D Body model and a texture completion model (${size}) are downloaded once, along with about 1 GB of Python components; your disk needs enough free space for them. Everything runs on your computer; your photos and your clone are never sent anywhere.`,
+      `The SAM 3D Body model and a texture completion model (${size}) are downloaded once, along with the Python components they run on; your disk needs enough free space for them. Everything runs on your computer; your photos and your clone are never sent anywhere.`,
     connecting: "Connecting…",
     speed: (value: string) => `${value}/s`,
     elapsed: (time: string) => `${time} elapsed`,

@@ -13,7 +13,8 @@ ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "*.cu", "*.
 
 shutil.copytree(engine_src / "engine", out / "engine", ignore=ignore)
 shutil.copytree(engine_src / "compat", out / "compat", ignore=ignore)
-shutil.copy(engine_src / "requirements.txt", out / "requirements.txt")
+for name in ("requirements.txt", "requirements.lock"):
+    shutil.copy(engine_src / name, out / name)
 
 lam = out / "lam"
 for part in ["lam", "vhap", "external", "configs"]:

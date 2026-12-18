@@ -13,7 +13,7 @@ export const voice = {
   model: {
     title: "Ses motorunu kur",
     body: (size: string) =>
-      `VoxCPM2 ses modeli (${size}) ile yaklaşık 1 GB Python bileşeni bir kez indirilir; diskinde bunlar için yeterli boş yer olmalı. Her şey bilgisayarında çalışır; ses örneğin ve ürettiğin sesler hiçbir yere gönderilmez.`,
+      `VoxCPM2 ses modeli (${size}) ile çalıştığı Python bileşenleri bir kez indirilir; diskinde bunlar için yeterli boş yer olmalı. Her şey bilgisayarında çalışır; ses örneğin ve ürettiğin sesler hiçbir yere gönderilmez.`,
     connecting: "Bağlanıyor…",
     speed: (value: string) => `${value}/sn`,
     elapsed: (time: string) => `${time} geçti`,
@@ -22,7 +22,7 @@ export const voice = {
     runtimeMissing: "Bu kurulumda ses klonlama motoru eksik. Uygulamayı yeniden kurmayı dene.",
     stages: {
       download: "Model indiriliyor",
-      runtime: "Python bileşenleri kuruluyor (yaklaşık 1 GB, birkaç dakika sürebilir)",
+      runtime: "Python bileşenleri kuruluyor (birkaç dakika sürebilir)",
       done: "Kurulum tamamlandı",
     },
     stageFallback: "Kuruluyor",

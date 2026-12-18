@@ -10,7 +10,7 @@ shutil.rmtree(out, ignore_errors=True)
 out.mkdir(parents=True)
 ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
 shutil.copytree(engine_src / "engine", out / "engine", ignore=ignore)
-for name in ("requirements.txt", "requirements-cuda.txt"):
+for name in ("requirements.txt", "requirements-cuda.txt", "requirements.lock", "requirements-cuda.lock"):
     shutil.copy(engine_src / name, out / name)
 
 package = voxcpm_src / "src" / "voxcpm"

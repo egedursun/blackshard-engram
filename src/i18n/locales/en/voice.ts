@@ -16,7 +16,7 @@ export const voice: Messages["voice"] = {
   model: {
     title: "Set up the voice engine",
     body: (size: string) =>
-      `The VoxCPM2 voice model (${size}) and about 1 GB of Python components are downloaded once; make sure you have enough free disk space for them. Everything runs on your computer; your voice sample and the audio you generate are never sent anywhere.`,
+      `The VoxCPM2 voice model (${size}) and the Python components it runs on are downloaded once; make sure you have enough free disk space for them. Everything runs on your computer; your voice sample and the audio you generate are never sent anywhere.`,
     connecting: "Connecting…",
     speed: (value: string) => `${value}/s`,
     elapsed: (time: string) => `${time} elapsed`,
@@ -25,7 +25,7 @@ export const voice: Messages["voice"] = {
     runtimeMissing: "The voice cloning engine is missing from this installation. Try reinstalling the app.",
     stages: {
       download: "Downloading the model",
-      runtime: "Installing Python components (about 1 GB, this can take a few minutes)",
+      runtime: "Installing Python components (this can take a few minutes)",
       done: "Setup complete",
     },
     stageFallback: "Setting up",

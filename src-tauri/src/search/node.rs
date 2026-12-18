@@ -142,7 +142,7 @@ fn write_config(paths: &Paths, home: &Path) -> AppResult<PathBuf> {
 }
 
 async fn wait_http(url: &str, process: &mut Managed, timeout: Duration, log: &Path) -> AppResult<()> {
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(3)).build()?;
+    let client = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(3)).build()?;
     let deadline = Instant::now() + timeout;
     loop {
         if let Some(status) = process.exited() {
@@ -210,7 +210,7 @@ async fn start_opensearch(paths: &Paths) -> AppResult<(Managed, u16, super::secu
     let url = format!("http://127.0.0.1:{http_port}/");
     wait_http(&url, &mut process, START_TIMEOUT, &log_path).await?;
     let health = format!("http://127.0.0.1:{http_port}/_cluster/health?wait_for_status=yellow&timeout=10s");
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(20)).build()?;
+    let client = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(20)).build()?;
     let deadline = Instant::now() + Duration::from_secs(90);
     loop {
         if let Some(status) = process.exited() {

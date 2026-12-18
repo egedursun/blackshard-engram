@@ -286,7 +286,7 @@ impl Gateway {
         }
         let mut process = crate::procs::Managed::spawn(&mut command, Some(pid_file)).map_err(|e| AppError::Model(crate::t!("core.chat.api.gateway_start_failed", detail = e)))?;
         let base = format!("http://127.0.0.1:{port}");
-        let client = reqwest::Client::builder().timeout(Duration::from_secs(3)).build()?;
+        let client = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(3)).build()?;
         let deadline = Instant::now() + Duration::from_secs(90);
         loop {
             if !process.alive() {
@@ -308,7 +308,7 @@ impl Gateway {
             tokio::time::sleep(Duration::from_millis(300)).await;
         }
         let wanted: Vec<String> = keys.iter().map(|(kind, _)| format!("{kind}/")).collect();
-        let lister = reqwest::Client::builder().timeout(Duration::from_secs(10)).build()?;
+        let lister = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(10)).build()?;
         let ready_by = Instant::now() + Duration::from_secs(20);
         while Instant::now() < ready_by {
             let listed = match lister.get(format!("{base}/v1/models")).header("x-bf-vk", vk.as_str()).send().await {
@@ -340,7 +340,7 @@ impl Gateway {
                 }
             }
         }
-        let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(60)).build()?;
+        let client = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(60)).build()?;
         let response = client.get(format!("{}/v1/models", endpoint.base)).header("x-bf-vk", endpoint.vk.as_str()).send().await.map_err(|e| AppError::Model(crate::t!("core.chat.api.models_failed", detail = e)))?;
         let status = response.status();
         let body: Value = response.json().await.unwrap_or(Value::Null);
