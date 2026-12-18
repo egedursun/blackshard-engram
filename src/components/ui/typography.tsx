@@ -15,7 +15,7 @@ const textVariants = cva("text-pretty", {
       body: "text-[15px] leading-[1.7] text-foreground/88",
       small: "text-[13.5px] leading-[1.55] text-muted-foreground",
       caption: "text-[12px] leading-[1.45] text-muted-foreground",
-      label: "text-[12px] leading-none font-medium text-muted-foreground",
+      label: "text-[13px] leading-tight font-semibold text-foreground/90",
       overline: "text-[11px] leading-none font-semibold tracking-[0.12em] text-muted-foreground uppercase",
       mono: "font-mono text-[12.5px] leading-[1.4] tracking-wide tabular-nums text-foreground/90",
       numeric: "text-[22px] leading-none font-semibold tracking-[-0.02em] tabular-nums text-foreground",

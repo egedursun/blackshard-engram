@@ -147,12 +147,12 @@ export function BrainDialog() {
       role="dialog"
       aria-modal="true"
       aria-label={t.brain.title}
-      className={cn("fixed inset-0 z-[70] grid grid-cols-[minmax(0,1fr)_380px] max-md:grid-cols-1 max-md:grid-rows-[44dvh_minmax(0,1fr)] bg-[#05060d]/92 backdrop-blur-xl transition-opacity duration-200", open ? "opacity-100" : "opacity-0")}
+      className={cn("fixed inset-0 z-[70] grid grid-cols-[minmax(0,1fr)_380px] max-md:grid-cols-1 max-md:grid-rows-[minmax(0,58dvh)_minmax(0,1fr)] bg-[#05060d]/92 backdrop-blur-xl transition-opacity duration-200", open ? "opacity-100" : "opacity-0")}
     >
-      <div className="relative min-w-0" onClick={(e) => e.detail === 3 && e.target instanceof HTMLCanvasElement && setReplayKey((k) => k + 1)}>
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_46%,#161b38_0%,#0a0c1c_58%,transparent_100%)]" />
+      <div className="relative min-w-0 max-md:flex max-md:flex-col max-md:pt-[max(env(safe-area-inset-top),0.75rem)]" onClick={(e) => e.detail === 3 && e.target instanceof HTMLCanvasElement && setReplayKey((k) => k + 1)}>
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_46%,#161b38_0%,#0a0c1c_58%,transparent_100%)] max-md:hidden" />
         <BrainCanvas
-          className="absolute inset-0"
+          className="absolute inset-0 max-md:inset-x-4 max-md:top-[calc(max(env(safe-area-inset-top),0.75rem)+4.75rem)] max-md:bottom-[4.25rem] max-md:overflow-hidden max-md:rounded-[22px] max-md:bg-[radial-gradient(ellipse_75%_65%_at_50%_48%,#161b38_0%,#0a0c1c_70%)] max-md:ring-1 max-md:ring-inset max-md:ring-white/[0.08]"
           units={fill.units}
           pulse={fill.pulse}
           orb={orb}
@@ -164,7 +164,10 @@ export function BrainDialog() {
           resetKey={resetKey}
           replayKey={replayKey}
         />
-        <div className="pointer-events-none absolute top-10 left-12 space-y-2 max-md:top-[max(env(safe-area-inset-top),1.25rem)] max-md:left-5">
+        <button type="button" onClick={closeBrain} aria-label={t.common.close} className="absolute top-[max(env(safe-area-inset-top),0.75rem)] right-4 z-10 grid size-11 cursor-pointer place-items-center rounded-full bg-white/[0.08] text-foreground ring-1 ring-inset ring-white/15 outline-none backdrop-blur transition-colors active:bg-white/[0.14] focus-visible:ring-2 focus-visible:ring-ring md:hidden">
+          <X className="size-5" />
+        </button>
+        <div className="pointer-events-none absolute top-10 left-12 space-y-2 max-md:static max-md:shrink-0 max-md:space-y-1.5 max-md:pt-1 max-md:pr-20 max-md:pb-3 max-md:pl-5">
           <h2 className="text-[30px] max-md:text-[24px] leading-none font-semibold tracking-[-0.025em] text-foreground">{focused ? focused.name : t.brain.title}</h2>
           <p className="text-[13.5px] text-muted-foreground">
             {t.brain.filled(
@@ -175,7 +178,7 @@ export function BrainDialog() {
             )}
           </p>
         </div>
-        <div className="absolute bottom-8 max-md:bottom-3 left-1/2 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1 rounded-full bg-black/40 p-1 ring-1 ring-white/10 backdrop-blur">
+        <div className="absolute bottom-8 max-md:bottom-2.5 left-1/2 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1 rounded-full bg-black/40 p-1 ring-1 ring-white/10 backdrop-blur">
           <Button size="sm" variant="ghost" onClick={() => setRotating((r) => !r)} className="rounded-full" aria-pressed={!rotating}>
             {rotating ? <Pause /> : <Play />} <span className="max-md:sr-only">{rotating ? t.brain.dialog.pause : t.brain.dialog.rotate}</span>
           </Button>
@@ -197,7 +200,7 @@ export function BrainDialog() {
             <p className="text-[15px] font-semibold text-foreground">{t.brain.dialog.regions}</p>
             <p className="text-[12px] text-muted-foreground">{t.brain.dialog.regionsHint}</p>
           </div>
-          <button ref={closeRef} type="button" onClick={closeBrain} aria-label={t.common.close} className="grid size-9 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <button ref={closeRef} type="button" onClick={closeBrain} aria-label={t.common.close} className="max-md:hidden grid size-9 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
             <X className="size-4" />
           </button>
         </div>

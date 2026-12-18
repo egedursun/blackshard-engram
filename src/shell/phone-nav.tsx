@@ -89,35 +89,53 @@ export function PhoneTabBar<K extends string>({
           onClick={() => onGo(typed)}
           disabled={disabled(typed)}
           aria-current={active ? "page" : undefined}
-          className={cn("group relative flex h-[58px] w-full cursor-pointer flex-col items-center justify-center gap-1 outline-none transition-colors focus-visible:bg-accent/50 disabled:opacity-40", active ? "text-foreground" : "text-muted-foreground")}
+          className="group relative flex h-[60px] w-full cursor-pointer flex-col items-center justify-center gap-1 outline-none transition-transform duration-150 active:scale-[0.92] disabled:opacity-40"
         >
-          {active && <span aria-hidden="true" className="absolute top-0 h-[2px] w-8 rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan" />}
-          <span className="relative grid h-7 w-12 place-items-center">
-            {key === "collective" ? <ShardGlowIcon icon={Icon} className="size-[21px]" lit={active} /> : <Icon className="size-[21px]" aria-hidden="true" />}
+          <span
+            aria-hidden="true"
+            className={cn(
+              "absolute top-1.5 h-8 w-14 rounded-full transition-[opacity,transform] duration-300 ease-out",
+              "bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--brand-violet)_42%,transparent),transparent)]",
+              active ? "scale-100 opacity-100" : "scale-50 opacity-0",
+            )}
+          />
+          <span className={cn("relative grid h-8 w-14 place-items-center rounded-full transition-colors duration-300", active ? "bg-white/[0.06] ring-1 ring-inset ring-white/[0.08]" : "group-focus-visible:bg-white/[0.06]")}>
+            <ShardGlowIcon icon={Icon} className={cn("size-[21px] transition-colors", active ? "text-foreground" : "text-muted-foreground")} lit={active} />
             <Mark mark={mark(typed)} />
           </span>
-          <span className="text-[10.5px] leading-none font-medium">{label[key]}</span>
+          <span className={cn("text-[10.5px] leading-none tracking-[0.01em] transition-colors", active ? "bg-gradient-to-r from-brand-lavender via-white to-brand-cyan bg-clip-text font-semibold text-transparent" : "font-medium text-muted-foreground")}>{label[key]}</span>
         </button>
       </li>
     );
   };
   const engramActive = engramPages.includes(page);
   return (
-    <nav aria-label={t.shell.navLabel} className="relative z-20 shrink-0 border-t border-border/50 bg-card/70 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
-      <ul className="flex items-stretch px-1">
-        {tab("chat")}
-        {tab("automation")}
-        <li className="flex-1">
-          <button type="button" onClick={onEngram} aria-current={engramActive ? "page" : undefined} className="group relative flex h-[58px] w-full cursor-pointer flex-col items-center justify-center gap-1 outline-none">
-            <span className={cn("grid h-7 w-12 place-items-center rounded-full ring-1 ring-inset transition-colors", engramActive ? "bg-gradient-to-br from-brand-violet/50 to-brand-cyan/30 text-white ring-brand-violet/60 shadow-[0_6px_18px_-8px_var(--brand-violet)]" : "text-brand-lavender ring-transparent")}>
-              <Gem className="size-[18px]" aria-hidden="true" />
-            </span>
-            <span className={cn("text-[10.5px] leading-none font-medium", engramActive ? "text-foreground" : "text-brand-lavender")}>{t.shell.engram.label}</span>
-          </button>
-        </li>
-        {tab("archive")}
-        {tab("collective")}
-      </ul>
+    <nav aria-label={t.shell.navLabel} className="relative z-20 shrink-0 px-3 pt-1 pb-[max(env(safe-area-inset-bottom),0.625rem)] md:hidden">
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-6 bottom-0 bg-gradient-to-t from-background via-background/85 to-transparent" />
+      <div className="relative rounded-[24px] bg-card/80 shadow-[0_20px_44px_-20px_rgba(0,0,0,.9),0_0_0_1px_rgba(255,255,255,.07)_inset] backdrop-blur-2xl">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+        <ul className="flex items-stretch px-1">
+          {tab("chat")}
+          {tab("automation")}
+          <li className="flex-1">
+            <button type="button" onClick={onEngram} aria-current={engramActive ? "page" : undefined} className="group relative flex h-[60px] w-full cursor-pointer flex-col items-center justify-end gap-1 pb-2 outline-none transition-transform duration-150 active:scale-[0.94]">
+              <span className="relative -mt-7 grid size-[52px] place-items-center">
+                <span aria-hidden="true" className={cn("absolute -inset-2 rounded-[22px] blur-xl transition-opacity duration-500", engramActive ? "bg-brand-violet/55 opacity-100" : "bg-brand-violet/35 opacity-70")} />
+                <span aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-[18px]">
+                  <span className="absolute -inset-[60%] animate-[spin_7s_linear_infinite] bg-[conic-gradient(from_0deg,var(--brand-violet),var(--brand-cyan),var(--brand-pink),var(--brand-lavender),var(--brand-violet))] motion-reduce:animate-none" />
+                </span>
+                <span className={cn("relative grid size-[48px] place-items-center rounded-[16px] ring-1 ring-inset ring-white/15 transition-colors", engramActive ? "bg-[linear-gradient(150deg,#2a1f5c,#0f1530_60%,#2a1236)]" : "bg-[linear-gradient(150deg,#1b1640,#0b0e1f_60%,#1d0f26)]")}>
+                  <span aria-hidden="true" className="absolute inset-x-2 top-1 h-3 rounded-full bg-white/10 blur-[3px]" />
+                  <ShardGlowIcon icon={Gem} className="size-[22px] text-white" lit />
+                </span>
+              </span>
+              <span className={cn("text-[10.5px] leading-none tracking-[0.01em]", engramActive ? "bg-gradient-to-r from-brand-lavender via-white to-brand-cyan bg-clip-text font-semibold text-transparent" : "font-medium text-brand-lavender")}>{t.shell.engram.label}</span>
+            </button>
+          </li>
+          {tab("archive")}
+          {tab("collective")}
+        </ul>
+      </div>
     </nav>
   );
 }

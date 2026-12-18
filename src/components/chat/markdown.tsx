@@ -100,8 +100,8 @@ const components: Components = {
       <table className="w-full border-collapse text-[13.5px]">{children}</table>
     </div>
   ),
-  th: ({ children }) => <th className="border-b border-border px-2 py-1.5 text-left font-medium text-foreground">{children}</th>,
-  td: ({ children }) => <td className="border-b border-border/50 px-2 py-1.5 align-top">{children}</td>,
+  th: ({ children }) => <th className="border-b border-border px-2 py-1.5 text-left font-medium text-foreground max-md:min-w-[9rem]">{children}</th>,
+  td: ({ children }) => <td className="border-b border-border/50 px-2 py-1.5 align-top max-md:min-w-[9rem]">{children}</td>,
   input: ({ checked, type }) => (type === "checkbox" ? <input type="checkbox" checked={Boolean(checked)} readOnly disabled className="mr-1.5 size-3.5 translate-y-px accent-[var(--brand-violet)]" /> : null),
 };
 

@@ -62,11 +62,11 @@ export function Intro() {
 
       <section className="space-y-14">
         <p className="mx-auto max-w-3xl text-pretty text-center text-[17px] leading-8 text-foreground/85">{POSITIONING}</p>
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-border/60 ring-1 ring-inset ring-border/60 md:grid-cols-4">
+        <dl className="grid grid-cols-1 gap-px sm:grid-cols-2 overflow-hidden rounded-2xl bg-border/60 ring-1 ring-inset ring-border/60 md:grid-cols-4">
           {FACTS.map((key) => (
-            <div key={key} className="bg-background/80 px-6 py-6">
-              <dt className="text-[28px] leading-none font-semibold tracking-[-0.03em] text-foreground tabular-nums">{m.facts[key].value}</dt>
-              <dd className="mt-2.5 text-[12.5px] leading-5 text-muted-foreground">{m.facts[key].label}</dd>
+            <div key={key} className="bg-background/80 px-6 py-6 max-sm:flex max-sm:items-baseline max-sm:gap-4 max-sm:px-5 max-sm:py-4">
+              <dt className="shrink-0 text-[28px] leading-none max-sm:w-[7.5rem] max-sm:text-[22px] font-semibold tracking-[-0.03em] text-foreground tabular-nums">{m.facts[key].value}</dt>
+              <dd className="mt-2.5 text-[12.5px] leading-5 text-muted-foreground max-sm:mt-0">{m.facts[key].label}</dd>
             </div>
           ))}
         </dl>
@@ -111,17 +111,19 @@ export function Intro() {
       <section className="space-y-10">
         <SectionTitle kicker={m.flowSection.kicker} title={m.flowSection.title} />
         <div className="relative rounded-[24px] bg-card/40 px-6 pt-9 pb-8 ring-1 ring-inset ring-border/70">
-          <span aria-hidden="true" className="absolute top-[58px] right-[12.5%] left-[12.5%] h-px bg-gradient-to-r from-brand-violet/70 via-brand-cyan/70 to-brand-pink/70" />
-          <ol className="relative grid grid-cols-2 gap-y-8 md:grid-cols-4">
+          <span aria-hidden="true" className="absolute top-[58px] right-[12.5%] left-[12.5%] h-px max-md:hidden bg-gradient-to-r from-brand-violet/70 via-brand-cyan/70 to-brand-pink/70" />
+          <ol className="relative grid gap-y-8 max-md:gap-y-6 md:grid-cols-4">
             {FLOW.map((s, i) => {
               const tone = ["text-brand-lavender ring-brand-violet/45 shadow-[0_0_28px_-6px_rgba(167,139,250,.9)]", "text-brand-cyan ring-brand-cyan/45 shadow-[0_0_28px_-6px_rgba(34,211,238,.9)]", "text-sky-300 ring-sky-300/45 shadow-[0_0_28px_-6px_rgba(125,211,252,.9)]", "text-brand-pink ring-brand-pink/45 shadow-[0_0_28px_-6px_rgba(244,114,182,.9)]"][i];
               return (
-                <li key={s.key} className="flex flex-col items-center px-4 text-center">
-                  <span className={cn("grid size-12 place-items-center rounded-full bg-background ring-1 ring-inset", tone)}>
+                <li key={s.key} className="flex flex-col items-center px-4 text-center max-md:flex-row max-md:items-start max-md:gap-4 max-md:px-0 max-md:text-left">
+                  <span className={cn("grid size-12 shrink-0 place-items-center rounded-full bg-background ring-1 ring-inset", tone)}>
                     <s.icon className="size-5" />
                   </span>
-                  <span className="mt-4 text-[16px] font-semibold tracking-[-0.01em] text-foreground">{m.flow[s.key].title}</span>
-                  <span className="mt-1.5 max-w-[220px] text-[13px] leading-6 text-muted-foreground">{m.flow[s.key].body}</span>
+                  <span className="flex min-w-0 flex-col items-center max-md:items-start">
+                    <span className="mt-4 text-[16px] font-semibold tracking-[-0.01em] text-foreground max-md:mt-0.5">{m.flow[s.key].title}</span>
+                    <span className="mt-1.5 max-w-[220px] text-[13px] leading-6 text-muted-foreground max-md:max-w-none">{m.flow[s.key].body}</span>
+                  </span>
                 </li>
               );
             })}

@@ -48,7 +48,7 @@ export const face = {
     fromUpload: "Yüklenen fotoğraftan",
     fromProfile: "Profil fotoğrafından",
     createdIn: (seconds: number) => `${seconds} sn'de oluşturuldu`,
-    viewHint: "Aşağıdan bir metin seslendirip yüzünü konuştur. Yüzü fareyle döndürmek ve yakınlaştırmak için çerçevedeki kontrolleri kullan.",
+    viewHint: "Aşağıdan bir metin seslendirip yüzünü konuştur. Yüzü döndürmek ve yakınlaştırmak için çerçevedeki kontrolleri kullan.",
     cancelJob: "İptal",
     firstRunHint: "İlk oluşturma modellerin yüklenmesiyle birlikte yaklaşık 1–2 dakika sürer.",
     guideTitle: "İyi bir klon için fotoğraf rehberi",

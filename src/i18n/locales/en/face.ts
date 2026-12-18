@@ -50,7 +50,7 @@ export const face: Messages["face"] = {
     fromUpload: "From an uploaded photo",
     fromProfile: "From your profile photo",
     createdIn: (seconds: number) => `created in ${seconds}s`,
-    viewHint: "Turn some text into speech below to make your face talk. Use the controls in the frame to rotate and zoom with your mouse.",
+    viewHint: "Turn some text into speech below to make your face talk. Use the controls in the frame to rotate and zoom.",
     cancelJob: "Cancel",
     firstRunHint: "The first run takes about 1–2 minutes, including loading the models.",
     guideTitle: "Photo tips for a good clone",
