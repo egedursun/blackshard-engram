@@ -515,3 +515,10 @@
     display: none;
   }
 }
+
+:root[data-platform="phone"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+:root[data-platform="phone"] textarea,
+:root[data-platform="phone"] select,
+:root[data-platform="phone"] [contenteditable="true"] {
+  font-size: max(16px, 1em);
+}
