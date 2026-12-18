@@ -5,7 +5,6 @@ use crate::user_data::UserData;
 
 pub const SETTING: &str = "computer.rules";
 const APPS: &str = "computer.apps";
-const MAX_RULES: usize = 200;
 
 pub const BLOCKED_DEFAULT: [&str; 26] = [
     "1Password", "Bitwarden", "LastPass", "Dashlane", "KeePassXC", "Enpass", "Keeper", "Keychain Access", "Anahtar Zinciri Erişimi", "Passwords", "Parolalar",
@@ -59,9 +58,6 @@ pub fn add(data: &UserData, kind: Kind, pattern: &str, now: i64) -> AppResult<Ve
     }
     let mut rules = load(data)?;
     if !rules.iter().any(|r| r.kind == kind && r.pattern == pattern) {
-        if rules.len() >= MAX_RULES {
-            return Err(AppError::Validation(crate::t!("core.computer.rule_limit", max = MAX_RULES)));
-        }
         rules.push(Rule { id: crate::chat::store::new_id(), kind, pattern, created_at: now });
         store(data, &rules)?;
     }
@@ -202,6 +198,118 @@ fn split_command(command: &str, bash: bool) -> Vec<String> {
     out.into_iter().map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|p| !p.is_empty()).collect()
 }
 
+pub fn redirects(command: &str) -> Vec<String> {
+    redirect_targets(command, !cfg!(windows))
+}
+
+fn redirect_targets(command: &str, bash: bool) -> Vec<String> {
+    let escape = if bash { '\\' } else { '`' };
+    let chars: Vec<char> = command.chars().collect();
+    let mut out = Vec::new();
+    let mut quote: Option<Quote> = None;
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        match quote {
+            Some(Quote::Single) => {
+                if c == '\'' {
+                    quote = None;
+                }
+                i += 1;
+                continue;
+            }
+            Some(Quote::Ansi) => {
+                if c == '\\' {
+                    i += 2;
+                    continue;
+                }
+                if c == '\'' {
+                    quote = None;
+                }
+                i += 1;
+                continue;
+            }
+            Some(Quote::Double) => {
+                if c == escape {
+                    i += 2;
+                    continue;
+                }
+                if c == '"' {
+                    quote = None;
+                }
+                i += 1;
+                continue;
+            }
+            None => {}
+        }
+        if c == escape {
+            i += 2;
+            continue;
+        }
+        if bash && c == '$' && chars.get(i + 1) == Some(&'\'') {
+            quote = Some(Quote::Ansi);
+            i += 2;
+            continue;
+        }
+        if c == '\'' {
+            quote = Some(Quote::Single);
+            i += 1;
+            continue;
+        }
+        if c == '"' {
+            quote = Some(Quote::Double);
+            i += 1;
+            continue;
+        }
+        if c != '>' {
+            i += 1;
+            continue;
+        }
+        i += 1;
+        while i < chars.len() && matches!(chars[i], '>' | '|') {
+            i += 1;
+        }
+        if chars.get(i) == Some(&'(') {
+            continue;
+        }
+        if chars.get(i) == Some(&'&') {
+            let after = chars.get(i + 1).copied();
+            if after.is_some_and(|a| a.is_ascii_digit() || a == '-') {
+                i += 2;
+                continue;
+            }
+            i += 1;
+        }
+        while i < chars.len() && chars[i].is_whitespace() {
+            i += 1;
+        }
+        let mut word = String::new();
+        let mut inner: Option<char> = None;
+        while i < chars.len() {
+            let w = chars[i];
+            match inner {
+                Some(q) if w == q => inner = None,
+                Some(_) => word.push(w),
+                None if w == '\'' || w == '"' => inner = Some(w),
+                None if w == escape => {
+                    if let Some(n) = chars.get(i + 1) {
+                        word.push(*n);
+                    }
+                    i += 1;
+                }
+                None if w.is_whitespace() || matches!(w, ';' | '|' | '&' | '<' | '>' | '(' | ')') => break,
+                None => word.push(w),
+            }
+            i += 1;
+        }
+        let discarded = ["/dev/null", "/dev/stdout", "/dev/stderr", "$null", "nul", "NUL"].contains(&word.as_str());
+        if !word.is_empty() && !discarded {
+            out.push(word);
+        }
+    }
+    out
+}
+
 pub fn allows(rules: &[Rule], kind: Kind, subject: &str) -> bool {
     let of_kind: Vec<&Rule> = rules.iter().filter(|r| r.kind == kind).collect();
     if of_kind.is_empty() {
@@ -265,6 +373,9 @@ mod tests {
         }
         assert_eq!(split_command("python3 -c \"print(1)\" && echo 'a;b'", true), vec!["python3 -c \"print(1)\"", "echo 'a;b'"]);
         assert_eq!(split_command("find . -name x -exec echo {} \\;", true), vec!["find . -name x -exec echo {} \\;"]);
+        assert_eq!(redirect_targets("ls > ~/.zshrc 2>&1 && echo 'a > b' >> \"notes/log.txt\" 2>/dev/null", true), vec!["~/.zshrc", "notes/log.txt"], "every file a command writes through a redirection is named");
+        assert_eq!(redirect_targets("cat x | tee >(wc -l) &>out.txt; echo \\> plain", true), vec!["out.txt"]);
+        assert_eq!(redirect_targets("Get-Process > procs.txt 2>&1; ls *> $null; echo `> x", false), vec!["procs.txt"]);
         assert!(!allows(&rules, Kind::Shell, "git push"));
         assert!(allows(&rules, Kind::Write, "/Users/elif/Notlar/2026/aralik.md"));
         assert!(!allows(&rules, Kind::Write, "/Users/elif/Notlar-eski/a.md"));

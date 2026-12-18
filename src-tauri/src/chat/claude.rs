@@ -9,7 +9,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
-use super::engine::{hide, home, TurnInput};
+use super::engine::{hide, home, Issue, TurnInput};
 pub use super::engine::{TurnEvent, TurnOutcome};
 use crate::error::{AppError, AppResult};
 
@@ -241,21 +241,21 @@ fn tool_result_text(content: &Value) -> String {
     }
 }
 
-fn friendly(error: &str) -> (String, bool) {
+fn friendly(error: &str) -> (String, Option<Issue>) {
     let lower = error.to_lowercase();
     if lower.contains("not logged in") || lower.contains("/login") || lower.contains("invalid api key") || lower.contains("oauth") && lower.contains("expired") {
-        return (crate::t!("core.chat.claude.not_logged_in"), true);
+        return (crate::t!("core.chat.claude.not_logged_in"), Some(Issue::Connection));
     }
     if lower.contains("rate limit") || lower.contains("usage limit") || lower.contains("limit reached") {
-        return (crate::t!("core.chat.claude.rate_limit", detail = error.trim()), false);
+        return (crate::t!("core.chat.claude.rate_limit", detail = error.trim()), None);
     }
     if lower.contains("autocompact") || lower.contains("prompt is too long") || lower.contains("context window") {
-        return (crate::t!("core.chat.claude.context_full"), false);
+        return (crate::t!("core.chat.claude.context_full"), None);
     }
     if lower.contains("model") && (lower.contains("not found") || lower.contains("invalid") || lower.contains("not available")) {
-        return (crate::t!("core.chat.claude.model_unavailable", detail = error.trim()), false);
+        return (crate::t!("core.chat.claude.model_unavailable", detail = error.trim()), Some(Issue::Model));
     }
-    (error.trim().to_string(), false)
+    (error.trim().to_string(), None)
 }
 
 pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: impl FnMut(TurnEvent)) -> TurnOutcome {
@@ -442,7 +442,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                     let message = event.get("result").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| subtype.replace('_', " "));
                     let (text, login) = friendly(&message);
                     outcome.error = Some(text);
-                    outcome.needs_login = login;
+                    outcome.issue = login;
                 } else {
                     outcome.ok = true;
                 }
@@ -460,7 +460,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         let joined = super::engine::last_lines(&stderr_text, 3, |_| true);
         let (text, login) = friendly(&if joined.is_empty() { crate::t!("core.chat.stopped_unexpectedly", name = LABEL) } else { joined });
         outcome.error = Some(text);
-        outcome.needs_login = login;
+        outcome.issue = login;
     }
     outcome
 }

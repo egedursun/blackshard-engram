@@ -8,7 +8,6 @@ use crate::error::{AppError, AppResult};
 const CONFIG_KEY: &str = "serve.config";
 const KEYS_KEY: &str = "serve.keys";
 pub const DEFAULT_PORT: u16 = 7731;
-pub const MAX_KEYS: usize = 50;
 const KEY_PREFIX: &str = "bsk_";
 const MAX_NAME_CHARS: usize = 60;
 pub const MAX_RATE_LIMIT: u32 = 10_000;
@@ -165,9 +164,6 @@ pub fn create_key(conn: &Connection, name: &str, limits: KeyLimits, now: i64) ->
         return Err(AppError::Validation(crate::t!("core.serve.key_name_too_long", max = MAX_NAME_CHARS)));
     }
     let mut keys = load_keys(conn)?;
-    if keys.len() >= MAX_KEYS {
-        return Err(AppError::Validation(crate::t!("core.serve.too_many_keys", max = MAX_KEYS)));
-    }
     let mut raw = [0u8; 24];
     OsRng.fill_bytes(&mut raw);
     let secret = format!("{KEY_PREFIX}{}", hex::encode(raw));

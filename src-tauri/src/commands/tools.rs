@@ -102,7 +102,7 @@ pub async fn tools_approval_decide(state: State<'_, AppState>, id: String, choic
                 blocking(move || crate::collective::outgoing::set_paid_without_asking(&data, true)).await?;
                 return Ok(state.active_tools()?.approvals().decide(&id, choice));
             }
-            Scope::Screen => return Err(AppError::Validation(crate::t!("core.approvals.gone"))),
+            Scope::Screen | Scope::Open => return Err(AppError::Validation(crate::t!("core.approvals.gone"))),
         };
         let pattern = pattern.or(request.suggestion).ok_or_else(|| AppError::Validation(crate::t!("core.computer.rule_too_wide")))?;
         let data = state.active_data()?;

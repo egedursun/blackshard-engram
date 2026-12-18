@@ -100,13 +100,14 @@ pub struct SpeakerCell {
     made: Mutex<Vec<String>>,
     written: Mutex<Vec<String>>,
     work: Mutex<Option<String>>,
+    stop: Mutex<Option<tokio_util::sync::CancellationToken>>,
 }
 
 impl SpeakerCell {
     pub fn new(speaker: Option<String>, locked: bool) -> Arc<Self> {
         let speaker = speaker.as_deref().and_then(clean_speaker);
         let locked = locked && speaker.is_some();
-        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None) })
+        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None), stop: Mutex::new(None) })
     }
 
     pub fn set_work(&self, session: Option<String>) {
@@ -115,6 +116,10 @@ impl SpeakerCell {
 
     pub fn work(&self) -> Option<String> {
         crate::state::lock(&self.work).clone()
+    }
+
+    pub fn set_stop(&self, token: Option<tokio_util::sync::CancellationToken>) {
+        *crate::state::lock(&self.stop) = token;
     }
 
     pub fn note_written(&self, id: &str) {
@@ -178,6 +183,13 @@ impl Caller {
     pub fn lane(&self) -> Option<&str> {
         match self {
             Caller::Agent(_, lane) => Some(lane),
+            _ => None,
+        }
+    }
+
+    pub fn stop_token(&self) -> Option<tokio_util::sync::CancellationToken> {
+        match self {
+            Caller::Api(cell) | Caller::Mcp(cell) => crate::state::lock(&cell.stop).clone(),
             _ => None,
         }
     }

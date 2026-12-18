@@ -722,7 +722,6 @@
     "port_range": "Choose a port between 1024 and 65535.",
     "key_name_required": "Give the key a name.",
     "key_name_too_long": "Key names can be at most {max} characters.",
-    "too_many_keys": "You can have at most {max} keys. Revoke one you no longer use.",
     "key_not_found": "This key no longer exists.",
     "port_in_use": "Port {port} is already in use by another program. Choose a different port.",
     "bind_failed": "The API server couldn't start: {detail}",
@@ -826,10 +825,10 @@
       "shell_output": "Read background output",
       "shell_stop": "Stop a background command",
       "file_move": "Move a file",
-      "file_delete": "Delete a file"
+      "file_delete": "Delete a file",
+      "file_open": "Open a file in its app"
     },
     "rule_too_wide": "That rule would allow everything; name what to allow, such as git status *.",
-    "rule_limit": "There can be at most {max} rules.",
     "settings_unopened": "Couldn't open System Settings. Open Privacy & Security yourself."
   },
   "tasks": {

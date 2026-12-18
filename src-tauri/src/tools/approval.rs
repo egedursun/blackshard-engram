@@ -17,6 +17,7 @@ pub enum Scope {
     Screen,
     App,
     Pay,
+    Open,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -99,7 +100,7 @@ impl Approvals {
 
     pub async fn ask<R: Runtime>(&self, app: Option<&AppHandle<R>>, asking: Asking<'_>, cancel: Option<CancellationToken>) -> Outcome {
         let Asking { session, scope, tool, detail, cwd, agent, suggestion, remote } = asking;
-        let subject = if scope == Scope::App { detail.to_string() } else { String::new() };
+        let subject = if matches!(scope, Scope::App | Scope::Open) { detail.to_string() } else { String::new() };
         if self.granted_for(session, scope, &subject) {
             return Outcome::Allowed;
         }

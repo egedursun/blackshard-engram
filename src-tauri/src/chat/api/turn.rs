@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
 use super::{error_message, ApiModel, Endpoint};
-use crate::chat::engine::{TurnEvent, TurnInput, TurnOutcome};
+use crate::chat::engine::{Issue, TurnEvent, TurnInput, TurnOutcome};
 
 const MAX_OUTPUT_TOKENS: u32 = 8192;
 const MAX_PENDING_BYTES: usize = 8 * 1024 * 1024;
@@ -38,27 +38,27 @@ pub fn map_effort(requested: &str, supported: &[String]) -> Option<String> {
     supported.iter().filter(|s| rank(s) <= want).max_by_key(|s| rank(s)).or_else(|| supported.iter().min_by_key(|s| rank(s))).cloned()
 }
 
-fn friendly(status: u16, message: &str) -> (String, bool) {
+fn friendly(status: u16, message: &str) -> (String, Option<Issue>) {
     let lower = message.to_lowercase();
     if status == 401 || lower.contains("invalid api key") || lower.contains("incorrect api key") || lower.contains("unauthorized") || lower.contains("authentication") {
-        return (crate::t!("core.chat.api.key_rejected", detail = message.trim()), true);
+        return (crate::t!("core.chat.api.key_rejected", detail = message.trim()), Some(Issue::Connection));
     }
     if status == 402 || lower.contains("insufficient") || lower.contains("credit") || lower.contains("balance") {
-        return (crate::t!("core.chat.api.no_balance", detail = message.trim()), false);
+        return (crate::t!("core.chat.api.no_balance", detail = message.trim()), None);
     }
     if status == 429 || lower.contains("rate limit") {
-        return (crate::t!("core.chat.api.rate_limit", detail = message.trim()), false);
+        return (crate::t!("core.chat.api.rate_limit", detail = message.trim()), None);
     }
     if status == 404 || lower.contains("model not found") || lower.contains("no endpoints found") || lower.contains("does not exist") || lower.contains("is not allowed for virtual key") {
-        return (crate::t!("core.chat.api.model_not_found", detail = message.trim()), false);
+        return (crate::t!("core.chat.api.model_not_found", detail = message.trim()), Some(Issue::Model));
     }
     if lower.contains("tool") && (lower.contains("not support") || lower.contains("unsupported")) {
-        return (crate::t!("core.chat.api.no_tools"), false);
+        return (crate::t!("core.chat.api.no_tools"), Some(Issue::Model));
     }
     if lower.contains("connection refused") || lower.contains("error sending request") || lower.contains("dial tcp") {
-        return (crate::t!("core.chat.api.unreachable", detail = message.trim()), false);
+        return (crate::t!("core.chat.api.unreachable", detail = message.trim()), Some(Issue::Connection));
     }
-    (message.trim().to_string(), false)
+    (message.trim().to_string(), None)
 }
 
 #[derive(Debug, Clone, Default)]
@@ -371,7 +371,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 }
                 let (text, login) = friendly(status.unwrap_or(0), &message);
                 outcome.error = Some(gave_up(text, retries));
-                outcome.needs_login = login;
+                outcome.issue = login;
                 break;
             }
         };
@@ -464,9 +464,9 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             if !text.is_empty() {
                 on_event(TurnEvent::TextBlock(text));
             }
-            let (t, login) = friendly(0, &message);
+            let (t, issue) = friendly(0, &message);
             outcome.error = Some(gave_up(t, retries));
-            outcome.needs_login = login;
+            outcome.issue = if message == crate::t!("core.chat.api.runaway") { Some(Issue::Model) } else { issue };
             break;
         }
         let mut ordered: Vec<(usize, ToolCall)> = calls.into_iter().filter(|(_, c)| !c.name.is_empty()).collect();

@@ -26,7 +26,7 @@ import { initialOf } from "@/lib/people";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { CopyButton, IconButton } from "./controls";
-import { artifactsIn, clock, errorAction, messageText, segment, type MessageArtifact } from "./helpers";
+import { artifactsIn, clock, messageText, segment, type MessageArtifact } from "./helpers";
 import type { SpeechPhase } from "./use-speech";
 
 function traced(blocks: (ChatToolBlock | ChatNoteBlock)[]) {
@@ -308,7 +308,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   const sources = useMemo(() => sourcesOf(message.content.blocks, text), [message.content.blocks, text]);
   const streaming = message.status === "streaming";
   const speaking = speech !== null;
-  const action = message.status === "error" && message.error ? errorAction(message.error) : null;
+  const action = message.status === "error" ? (message.content.issue ?? null) : null;
   const silent = message.content.silent === true;
   const proactive = message.content.origin?.kind === "proactive";
 

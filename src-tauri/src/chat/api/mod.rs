@@ -327,8 +327,8 @@ mod tests {
         let mut bad = spec("Merhaba", vec![]);
         bad.endpoint = bad_endpoint;
         let bad = run_turn(bad, CancellationToken::new(), |_| {}).await;
-        eprintln!("bad key: {:?} login={}", bad.error, bad.needs_login);
-        assert!(!bad.ok && bad.needs_login, "{:?}", bad.error);
+        eprintln!("bad key: {:?} login={}", bad.error, bad.needs_login());
+        assert!(!bad.ok && bad.needs_login(), "{:?}", bad.error);
         gateway.stop().await;
         let _ = std::fs::remove_dir_all(&root);
     }

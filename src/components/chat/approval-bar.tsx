@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppWindow, Coins, FilePen, FileSearch, Infinity as Always, Loader2, MonitorSmartphone, ShieldCheck, SquareTerminal, Users } from "lucide-react";
+import { AppWindow, Coins, ExternalLink, FilePen, FileSearch, Infinity as Always, Loader2, MonitorSmartphone, ShieldCheck, SquareTerminal, Users } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, type ApprovalChoice, type ToolApproval } from "@/lib/api";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
 import { useAction } from "@/lib/use-action";
 
-const ICONS = { shell: SquareTerminal, read: FileSearch, write: FilePen, screen: MonitorSmartphone, app: AppWindow, pay: Coins };
+const ICONS = { shell: SquareTerminal, read: FileSearch, write: FilePen, screen: MonitorSmartphone, app: AppWindow, pay: Coins, open: ExternalLink };
 
 export function useApprovals(sessionId: string | null) {
   const [all, setAll] = useState<ToolApproval[]>([]);

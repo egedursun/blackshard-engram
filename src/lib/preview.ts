@@ -472,7 +472,7 @@ let chatMessages: Record<string, ChatMessage[]> = {
     { id: "3".repeat(32), sessionId: "d".repeat(32), seq: 1, role: "user", content: { text: "Bodrum'da kaldığımız pansiyonu hatırlıyor musun?", attachments: [{ id: "a".repeat(32), kind: "document", name: "bodrum-tatil-notlari-2019-agustos.pdf", chars: 4200, truncated: false, path: "" }] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 80_100_000, updatedAt: chatNow - 80_100_000 },
     { id: "4".repeat(32), sessionId: "d".repeat(32), seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Tabii, **Gümbet'teki** küçük pansiyon. Notlarında şunlar yazıyor:\n\n1. Sabah kahvaltısı bahçede\n2. Akşamları [Bodrum Kalesi](https://www.bodrum-kalesi.example)\n3. `rezervasyon: 12-19 Ağustos`\n\n```\nOda 4 · deniz manzaralı\nGiriş 14:00 · Çıkış 11:00\n```\n\n| Gün | Plan |\n| --- | --- |\n| Salı | Tekne turu |\n| Perşembe | Kale |" }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 9200, outputTokens: 140, turns: 2, durationMs: 4100 }, audioFile: null, specter: null, createdAt: chatNow - 80_050_000, updatedAt: chatNow - 80_050_000 },
     { id: "5".repeat(32), sessionId: "d".repeat(32), seq: 3, role: "user", content: { text: "O akşam gün batımını nereden izlemiştik?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 80_010_000, updatedAt: chatNow - 80_010_000 },
-    { id: "6".repeat(32), sessionId: "d".repeat(32), seq: 4, role: "assistant", content: { blocks: [] }, status: "error", error: "Claude hesabın bağlı değil. Sohbet ayarlarından Claude Code ile giriş yap.", model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 80_000_000, updatedAt: chatNow - 80_000_000 },
+    { id: "6".repeat(32), sessionId: "d".repeat(32), seq: 4, role: "assistant", content: { blocks: [], issue: "connection" }, status: "error", error: "Claude hesabın bağlı değil. Sohbet ayarlarından Claude Code ile giriş yap.", model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 80_000_000, updatedAt: chatNow - 80_000_000 },
   ],
 };
 
@@ -917,6 +917,7 @@ const builtinTools = {
     { name: "file_insert", exposed: "file_insert", title: "Dosyaya ekle", description: "Adds to a file.", enabled: true, destructive: true, specterOff: false },
     { name: "file_move", exposed: "file_move", title: "Dosya taşıma", description: "Moves or renames a file or folder.", enabled: true, destructive: true, specterOff: false },
     { name: "file_delete", exposed: "file_delete", title: "Dosya silme", description: "Deletes a file or folder, undoable by rewinding.", enabled: true, destructive: true, specterOff: false },
+    { name: "file_open", exposed: "file_open", title: "Dosyayı uygulamasında açma", description: "Opens a file or folder in the app the system uses for it.", enabled: true, destructive: false, specterOff: false },
   ],
   screen: [{ name: "computer", exposed: "computer", title: "Ekranı kullan", description: "Uses the screen.", enabled: true, destructive: true, specterOff: false }],
   tasks: [
