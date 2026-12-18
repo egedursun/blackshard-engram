@@ -295,8 +295,8 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; o
 
   return (
     <li className="px-3.5 py-2.5">
-      <div className="flex items-center gap-3">
-        <KeyRound className={cn("size-4 shrink-0", expired ? "text-muted-foreground/60" : "text-brand-lavender")} />
+      <div className="flex items-center gap-3 max-md:flex-wrap max-md:items-start">
+        <KeyRound className={cn("size-4 shrink-0 max-md:mt-0.5", expired ? "text-muted-foreground/60" : "text-brand-lavender")} />
         <div className="min-w-0 flex-1 space-y-1">
           <p className="flex min-w-0 items-baseline gap-2">
             <span className={cn("truncate text-[13px] font-medium", expired ? "text-muted-foreground" : "text-foreground")}>{item.name}</span>
@@ -323,7 +323,7 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; o
           </p>
         </div>
         {!editing && (
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-0.5 max-md:-ml-2 max-md:basis-full max-md:pl-7">
             <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-foreground" onClick={open}>
               <Pencil className="size-3.5" /> {L.edit}
             </Button>
