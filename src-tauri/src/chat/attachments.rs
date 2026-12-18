@@ -593,7 +593,7 @@ mod tests {
         resolve_paths(&data, &mut shown);
         assert_eq!((shown["attachments"][0]["bytes"].as_i64(), shown["attachments"][0]["missing"].as_bool()), (Some(11), Some(false)), "the chat shows each file's size and that it is there");
         std::fs::remove_file(&kept).unwrap();
-        agent::remove_any(&data, &*data.conn().unwrap(), &archive.id).unwrap();
+        agent::remove_any(&data, &data.conn().unwrap(), &archive.id).unwrap();
         let mut shown = stored.clone();
         resolve_paths(&data, &mut shown);
         assert_eq!((shown["attachments"][0]["missing"].as_bool(), shown["attachments"][2]["missing"].as_bool()), (Some(true), Some(true)), "a file deleted from disk or forgotten in the Archive shows as missing");
