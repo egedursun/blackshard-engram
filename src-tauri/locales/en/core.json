@@ -1223,7 +1223,9 @@
       "extra_outside": "There's no turn of the caller's running in this conversation now; an extra message can only be sent inside a turn the caller started.",
       "extra_balance": "It wasn't delivered because the caller's balance didn't cover its traffic.",
       "locked": "In Outgoing and Incoming conversations the speaker can't be changed and the conversation can't be rewound.",
-      "read_only": "Incoming conversations are read-only; only your clone writes to the caller."
+      "read_only": "Incoming conversations are read-only; only your clone writes to the caller.",
+      "invalid_message": "A message from {name} carried a signature that couldn't be verified. It wasn't processed and was refunded to the sender.",
+      "invalid_reply": "A reply from {name} carried a signature that couldn't be verified, so it isn't shown."
     },
     "rating": {
       "score": "A rating is a whole number from {rules.rating_min} to {rules.rating_max}.",

@@ -82,6 +82,19 @@ pub fn add_thread(conn: &Connection, thread: &Thread) -> AppResult<()> {
     Ok(())
 }
 
+pub fn keep_letter(conn: &Connection, letter_id: &str, message: &str, sender: &str, letter: &super::letters::Letter, now: i64) -> AppResult<()> {
+    let (text, files, signature) = match letter.proof(letter_id, sender) {
+        Some(proof) => (proof.text, proof.files, Some(proof.signature)),
+        None => (letter.head.text.clone(), letter.digests(), None),
+    };
+    let files = serde_json::to_string(&files).map_err(|e| crate::error::AppError::Internal(e.to_string()))?;
+    conn.execute(
+        "INSERT OR IGNORE INTO collective_letters (id, message, sender, text, files, signature, received_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![letter_id, message, sender, text, files, signature, now],
+    )?;
+    Ok(())
+}
+
 pub fn set_specters(conn: &Connection, session: &str, specters: &[String]) -> AppResult<()> {
     conn.execute("UPDATE collective_threads SET specters = ?2 WHERE session_id = ?1 AND kind IN ('h2a', 'in')", params![session, serde_json::to_string(specters).ok()])?;
     Ok(())

@@ -72,6 +72,13 @@ pub struct Head {
     pub signature: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seal {
+    Signed,
+    Unsigned,
+    Invalid,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Letter {
     pub head: Head,
@@ -100,6 +107,16 @@ impl Letter {
 
     pub fn signed_by(&self, message: &str, key: &VerifyingKey) -> bool {
         self.proof(message, "").is_some_and(|proof| proof.verify(key))
+    }
+
+    pub fn seal(&self, message: &str, sender_key: &str) -> Seal {
+        if self.head.signature.is_none() {
+            return Seal::Unsigned;
+        }
+        match verifying_key(sender_key) {
+            Ok(key) if self.signed_by(message, &key) => Seal::Signed,
+            _ => Seal::Invalid,
+        }
     }
 
     pub fn encode(&self) -> Result<Vec<u8>, String> {

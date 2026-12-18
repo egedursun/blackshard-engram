@@ -669,6 +669,40 @@ fn a_caller_never_reaches_the_owners_own_pieces_or_a_specter_that_stopped_servin
 }
 
 #[test]
+fn a_received_letter_is_checked_against_its_sender_and_kept_as_proof() {
+    use super::letters::{FileHead, Letter, Seal};
+    use collective_protocol::letters::{FileDigest, LetterProof};
+    let (dir, state) = fresh("letters");
+    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "mektup-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+    let data = enter(&state, &profile.id, "mektup-sifresi-1", 2);
+    let (ali, eve) = (collective_protocol::SigningKey::from_bytes(&[7; 32]), collective_protocol::SigningKey::from_bytes(&[9; 32]));
+    let ali_key = hex::encode(ali.verifying_key().to_bytes());
+    let (id, sender) = ("a1".repeat(16), "b2".repeat(16));
+    let mut plain = Letter::text("Merhaba");
+    plain.head.files.push(FileHead { name: "not.txt".into(), mime: "text/plain".into(), size: 3, kind: None });
+    plain.files.push(b"abc".to_vec());
+    let signed = plain.signed(&ali, &id);
+    assert_eq!(signed.seal(&id, &ali_key), Seal::Signed);
+    assert_eq!(plain.seal(&id, &ali_key), Seal::Unsigned, "a letter from an older app has no signature");
+    assert_eq!(plain.signed(&eve, &id).seal(&id, &ali_key), Seal::Invalid, "someone else's signature is refused");
+    assert_eq!(signed.seal(&"c3".repeat(16), &ali_key), Seal::Invalid, "a signature for another message is refused");
+    let mut changed = signed.clone();
+    changed.files[0] = b"abd".to_vec();
+    assert_eq!(changed.seal(&id, &ali_key), Seal::Invalid, "a changed file breaks the signature");
+
+    let conn = data.conn().unwrap();
+    super::threads::keep_letter(&conn, &id, &id, &sender, &signed, 3).unwrap();
+    super::threads::keep_letter(&conn, &"d4".repeat(16), &id, &sender, &plain, 4).unwrap();
+    let kept: Vec<(String, String, String, Option<String>)> = conn.prepare("SELECT id, text, files, signature FROM collective_letters ORDER BY received_at").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().collect::<Result<_, _>>().unwrap();
+    let (letter, text, files, signature) = kept[0].clone();
+    let proof = LetterProof { message: letter, sender: sender.clone(), text, files: serde_json::from_str::<Vec<FileDigest>>(&files).unwrap(), signature: signature.unwrap() };
+    assert!(proof.verify(&ali.verifying_key()), "what is kept is enough to prove the letter later");
+    assert!(kept[1].3.is_none(), "an unsigned letter is kept as unsigned");
+    drop(conn);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
 fn every_collective_contact_becomes_an_owner_only_memory_with_its_id_and_what_you_talked_about() {
     use super::threads::{self, Thread};
     let (dir, state) = fresh("contacts");
