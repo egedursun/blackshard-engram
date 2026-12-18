@@ -74,7 +74,7 @@ pub fn message(body: ErrorBody) -> String {
 
 const TLS_ONLY: bool = !cfg!(debug_assertions);
 
-const EMBEDDED_URL: Option<&str> = option_env!("BLACKSHARD_COLLECTIVE_URL");
+const EMBEDDED_URL: Option<&str> = option_env!("BLACKSHARD_DEFAULT_COLLECTIVE_URL");
 
 fn acceptable(url: &str, tls_only: bool) -> bool {
     url.starts_with("https://") || (!tls_only && url.starts_with("http://"))

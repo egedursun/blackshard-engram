@@ -6,7 +6,7 @@ on:
 
 env:
   MACOSX_DEPLOYMENT_TARGET: "13.4"
-  BLACKSHARD_COLLECTIVE_URL: ${{ vars.BLACKSHARD_COLLECTIVE_URL }}
+  BLACKSHARD_DEFAULT_COLLECTIVE_URL: ${{ vars.BLACKSHARD_DEFAULT_COLLECTIVE_URL }}
 
 permissions:
   contents: write
@@ -32,10 +32,10 @@ jobs:
       - name: Check that the Collective address is set
         shell: bash
         run: |
-          case "${BLACKSHARD_COLLECTIVE_URL}" in
+          case "${BLACKSHARD_DEFAULT_COLLECTIVE_URL}" in
             https://?*) ;;
             *)
-              echo "::error::Set the repository variable BLACKSHARD_COLLECTIVE_URL to the production Collective's https address; it is built into the app."
+              echo "::error::Set the repository variable BLACKSHARD_DEFAULT_COLLECTIVE_URL to BlackShard's Collective https address; official builds carry it as the default."
               exit 1
               ;;
           esac

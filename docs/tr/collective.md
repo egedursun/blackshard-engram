@@ -159,7 +159,7 @@ Masaüstü relay'de bir yer tutar. Telefon masaüstünü bu relay üzerinden ara
 
 Her istek `x-blackshard-protocol` ve `x-blackshard-app-version` başlıklarını taşır. Sunucu bunlar olmadan gelen her isteğe `unsupported_protocol` ile cevap verir ve uygulama kullanıcıya güncellemesini söyler. Bir profil adına yapılan istekler ayrıca onun ID'sini, bir zaman damgasını, bir nonce'u, içerik özetini ve bunların hepsi üzerinde bir Ed25519 imzasını taşır. Kredi anahtarıyla ilgili istekler anahtarı `x-blackshard-credit-key` içinde, açılmış bir kopyadaki istekler onun jetonunu, kurtarma istekleri kurtarma jetonunu taşır.
 
-Yayın derlemeleri Collective'le yalnızca HTTPS üzerinden konuşur ve başka bir adresi reddeder. Yayın derlemesi Collective adresini derleme sırasında `BLACKSHARD_COLLECTIVE_URL`'den alır; release iş akışı onu aynı adlı repo değişkeninden okur, değişken yoksa ya da HTTPS değilse derlemeden durur. Uygulama çalışırken verilen aynı değişken gömülü adresin yerine geçer. Geliştirme derlemeleri, `BLACKSHARD_COLLECTIVE_URL` başka bir adres vermedikçe `http://127.0.0.1:7900` kullanır.
+Yayın derlemeleri Collective'le yalnızca HTTPS üzerinden konuşur ve başka bir adresi reddeder. Yayın derlemesi varsayılan Collective adresini derleme sırasında `BLACKSHARD_DEFAULT_COLLECTIVE_URL`'den alır; release iş akışı onu aynı adlı repo değişkeninden okur, değişken yoksa ya da HTTPS değilse derlemeden durur. Uygulama çalışırken verilen `BLACKSHARD_COLLECTIVE_URL` bu adresin yerine geçer ve adresi kilitler. Geliştirme derlemeleri, `BLACKSHARD_COLLECTIVE_URL` başka bir adres vermedikçe `http://127.0.0.1:7900` kullanır.
 
 ## Koşullar
 
