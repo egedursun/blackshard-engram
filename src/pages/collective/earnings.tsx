@@ -51,6 +51,14 @@ const STATUS_STYLE: Record<
   CollectivePayoutStatus,
   { icon: LucideIcon; tone: string }
 > = {
+  requested: {
+    icon: Hourglass,
+    tone: "bg-warning/10 text-warning ring-warning/25",
+  },
+  rejected: {
+    icon: Undo2,
+    tone: "bg-destructive/10 text-destructive ring-destructive/25",
+  },
   pending: {
     icon: Hourglass,
     tone: "bg-warning/10 text-warning ring-warning/25",
@@ -139,6 +147,11 @@ function PayoutRow({ payout }: { payout: CollectivePayout }) {
             formatUsd(payout.feeCents),
           )}
         </span>
+        {payout.status === "rejected" && payout.reason && (
+          <span className="mt-0.5 block text-[12px] leading-5 text-foreground/80">
+            {E.reason(payout.reason)}
+          </span>
+        )}
       </span>
       <span
         className={cn(
@@ -733,11 +746,14 @@ function SentStep({
   const net = formatUsd(current.netCents);
 
   useEffect(() => {
-    if (current.status !== "pending" || provider !== "hosted") return;
+    const waiting =
+      current.status === "requested" ||
+      (current.status === "pending" && provider === "hosted");
+    if (!waiting) return;
     const timer = window.setInterval(() => {
       api.collectivePayoutStatus(current.id).then(
         (next) => {
-          if (next.status === "pending") return;
+          if (next.status === current.status) return;
           setCurrent(next);
           onSettled();
         },
@@ -769,7 +785,21 @@ function SentStep({
             title: W.failed.title,
             body: W.failed.body,
           }
-        : {
+        : current.status === "rejected"
+          ? {
+              icon: CircleX,
+              tone: "bg-destructive/[0.06] ring-destructive/25 text-destructive",
+              title: W.rejected.title,
+              body: W.rejected.body(current.reason ?? null),
+            }
+          : current.status === "requested"
+            ? {
+                icon: Hourglass,
+                tone: "bg-warning/[0.06] ring-warning/25 text-warning",
+                title: W.requested.title,
+                body: W.requested.body(net),
+              }
+            : {
             icon: Hourglass,
             tone: "bg-warning/[0.06] ring-warning/25 text-warning",
             title: W.sent.title,

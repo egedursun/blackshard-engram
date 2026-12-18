@@ -58,7 +58,7 @@ export type CollectiveLedgerKind =
 
 export type CollectivePayoutProvider = "simulated" | "hosted" | "unavailable" | "unknown";
 export type CollectivePayoutAccountStatus = "missing" | "pending" | "ready" | "declined";
-export type CollectivePayoutStatus = "pending" | "paid" | "failed" | "unknown";
+export type CollectivePayoutStatus = "requested" | "rejected" | "pending" | "paid" | "failed" | "unknown";
 
 export interface CollectivePayout {
   id: string;
@@ -69,6 +69,7 @@ export interface CollectivePayout {
   status: CollectivePayoutStatus;
   createdAt: number;
   completedAt: number | null;
+  reason?: string | null;
 }
 
 export interface CollectivePayouts {
