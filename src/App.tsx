@@ -56,15 +56,23 @@ function LanguageSync() {
 let lastProfile: Profile | null = null;
 let signInTo: string | null = null;
 
+function resetProfileState() {
+  resetCloneJobs();
+  resetComposerDrafts();
+  resetExperienceImport();
+}
+
+export function expectProfile(profileId: string) {
+  if (!lastProfile || lastProfile.id === profileId) return;
+  lastProfile = null;
+  resetProfileState();
+}
+
 function Screens() {
   const [ready, setReady] = useState(lastProfile !== null);
   const [profile, setProfileState] = useState<Profile | null>(lastProfile);
   const setProfile = (next: Profile | null) => {
-    if (lastProfile?.id !== next?.id) {
-      resetCloneJobs();
-      resetComposerDrafts();
-      resetExperienceImport();
-    }
+    if (lastProfile?.id !== next?.id) resetProfileState();
     lastProfile = next;
     setLanguage(next?.language);
     setProfileState(next);
