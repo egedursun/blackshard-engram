@@ -99,13 +99,13 @@ export function Faq() {
   const shownOpen = searching ? open ?? results[0]?.item.q ?? null : open;
 
   return (
-    <div className="grid gap-10 pt-4 pb-10 lg:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="space-y-6 lg:sticky lg:top-0 lg:self-start">
+    <div className="grid grid-cols-1 gap-5 pt-4 pb-10 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10">
+      <aside className="contents lg:sticky lg:top-0 lg:block lg:space-y-6 lg:self-start">
         <div className="space-y-2">
           <p className="text-[12.5px] font-medium text-brand-lavender">{m.title}</p>
           <p className="text-[13px] leading-6 text-muted-foreground">{m.lead}</p>
         </div>
-        <nav aria-label={m.categoriesLabel} className="space-y-0.5">
+        <nav aria-label={m.categoriesLabel} className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1 scrollbar-none lg:mx-0 lg:block lg:space-y-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
           {CATEGORIES.map((key) => {
             const active = category === key;
             const count = key === "all" ? index.length : counts.get(key) ?? 0;
@@ -116,18 +116,18 @@ export function Faq() {
                 onClick={() => setCategory(key)}
                 aria-pressed={active}
                 className={cn(
-                  "relative flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2.5 text-left text-[13.5px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                  active ? "bg-brand-violet/15 font-medium text-foreground ring-1 ring-inset ring-brand-violet/40" : "text-foreground/70 hover:bg-white/[0.05] hover:text-foreground",
+                  "relative flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 py-2 text-left text-[13.5px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring lg:w-full lg:justify-between lg:rounded-lg lg:px-3 lg:py-2.5",
+                  active ? "bg-brand-violet/15 font-medium text-foreground ring-brand-violet/40" : "text-foreground/70 ring-border/70 hover:bg-white/[0.05] hover:text-foreground lg:ring-transparent",
                 )}
               >
-                {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />}
+                {active && <span className="absolute inset-y-2 left-0 hidden w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan lg:block" />}
                 {m.categories[key]}
                 <span className={cn("rounded-md px-1.5 py-0.5 font-mono text-[11px] tabular-nums", active ? "bg-brand-violet/30 text-white" : "bg-foreground/[0.07] text-foreground/70")}>{count}</span>
               </button>
             );
           })}
         </nav>
-        <div className="rounded-2xl bg-card/50 p-4 ring-1 ring-inset ring-border/70">
+        <div className="order-last rounded-2xl bg-card/50 p-4 ring-1 ring-inset ring-border/70 lg:order-none">
           <p className="text-[13.5px] font-medium text-foreground">{m.notFoundTitle}</p>
           <p className="mt-1 text-[12.5px] leading-5 text-muted-foreground">{m.notFoundBody}</p>
           <button type="button" onClick={() => mail.open("mailto:edogandursun@gmail.com", ["mailto:"])} className="mt-3 flex cursor-pointer items-center gap-2 text-[13px] font-medium text-brand-cyan outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
@@ -148,7 +148,7 @@ export function Faq() {
             }}
             placeholder={m.placeholder}
             aria-label={m.searchLabel}
-            className="h-14 w-full rounded-2xl bg-card/60 pr-12 pl-12 text-[15px] text-foreground ring-1 ring-inset ring-border/80 outline-none transition-shadow placeholder:text-muted-foreground/70 focus:ring-2 focus:ring-brand-violet/60"
+            className="h-12 w-full rounded-2xl bg-card/60 pr-12 pl-12 text-[15px] lg:h-14 text-foreground ring-1 ring-inset ring-border/80 outline-none transition-shadow placeholder:text-muted-foreground/70 focus:ring-2 focus:ring-brand-violet/60"
           />
           {query && (
             <button type="button" onClick={() => setQuery("")} aria-label={m.clearSearch} className="absolute top-1/2 right-3 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">

@@ -180,6 +180,12 @@
       linear-gradient(135deg, var(--brand-violet), var(--brand-cyan) 60%, var(--brand-pink)) border-box;
     border: 1px solid transparent;
   }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;

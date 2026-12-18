@@ -92,15 +92,15 @@ function ReleaseAndLicense({ version }: { version: string }) {
   const early = version.startsWith("0.");
   return (
     <section className="overflow-hidden rounded-[22px] bg-card/50 ring-1 ring-inset ring-border/70">
-      <div className="grid lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-        <div className="relative flex flex-col gap-5 overflow-hidden border-b border-border/60 p-6 lg:border-r lg:border-b-0">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+        <div className="relative flex min-w-0 flex-col gap-5 overflow-hidden border-b border-border/60 p-5 sm:p-6 lg:border-r lg:border-b-0">
           <span className="pointer-events-none absolute -top-20 -left-16 size-56 rounded-full bg-brand-violet/15 blur-3xl" aria-hidden="true" />
           <div className="relative flex items-center gap-2.5">
             <Tag className="size-4 text-brand-lavender" />
             <p className="text-[12.5px] font-medium text-brand-lavender">{r.kicker}</p>
           </div>
           <div className="relative flex flex-wrap items-end gap-3">
-            <p className="font-mono text-[40px] leading-none font-semibold tracking-[-0.03em] text-foreground tabular-nums">{version}</p>
+            <p className="font-mono text-[34px] leading-none sm:text-[40px] font-semibold tracking-[-0.03em] text-foreground tabular-nums">{version}</p>
             <span className={early ? "mb-1 rounded-full bg-amber-300/12 px-2.5 py-0.5 text-[11.5px] font-medium text-amber-200 ring-1 ring-inset ring-amber-300/30" : "mb-1 rounded-full bg-emerald-400/12 px-2.5 py-0.5 text-[11.5px] font-medium text-emerald-300 ring-1 ring-inset ring-emerald-400/30"}>
               {early ? r.early : r.stable}
             </span>
@@ -123,7 +123,7 @@ function ReleaseAndLicense({ version }: { version: string }) {
             <ExternalLink icon={Code2} label={r.source} href={REPOSITORY} />
           </div>
         </div>
-        <div className="space-y-4 p-6">
+        <div className="min-w-0 space-y-4 p-5 sm:p-6">
           <div className="flex items-center gap-2.5">
             <Scale className="size-4 text-brand-cyan" />
             <p className="text-[12.5px] font-medium text-brand-cyan">{l.title}</p>
@@ -162,21 +162,21 @@ function ReleaseAndLicense({ version }: { version: string }) {
 
 function ListCard({ icon: Icon, title, body, rows }: { icon: LucideIcon; title: string; body: string; rows: [string, string][] }) {
   return (
-    <section className="rounded-[22px] bg-card/50 p-6 ring-1 ring-inset ring-border/70">
+    <section className="min-w-0 rounded-[22px] bg-card/50 p-5 ring-1 ring-inset ring-border/70 sm:p-6">
       <div className="flex items-start gap-3.5">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-violet/12 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
           <Icon className="size-[18px]" />
         </span>
-        <div>
+        <div className="min-w-0">
           <p className="text-[16px] font-semibold text-foreground">{title}</p>
           <p className="mt-0.5 text-[13px] leading-6 text-muted-foreground">{body}</p>
         </div>
       </div>
       <ul className="mt-5 divide-y divide-border/60">
         {rows.map(([name, role]) => (
-          <li key={name} className="flex items-baseline justify-between gap-4 py-2.5">
+          <li key={name} className="flex flex-col gap-0.5 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
             <span className="text-[13.5px] font-medium text-foreground">{name}</span>
-            <span className="text-right text-[12.5px] text-muted-foreground">{role}</span>
+            <span className="text-[12.5px] text-muted-foreground sm:text-right">{role}</span>
           </li>
         ))}
       </ul>
@@ -189,28 +189,30 @@ export function AboutInfo() {
   const version = APP_VERSION;
 
   return (
-    <div className="space-y-6 pt-4 pb-10">
-      <section className="relative overflow-hidden rounded-[28px] bg-[radial-gradient(120%_120%_at_0%_0%,rgba(91,63,214,.28),rgba(5,6,13,.9)_55%)] p-8 ring-1 ring-inset ring-border/70">
-        <div className="flex flex-wrap items-center gap-6">
-          <span className="glass grid size-20 shrink-0 place-items-center rounded-[24px] ring-1 ring-inset ring-white/10">
-            <ShardMark className="h-14 w-auto" />
+    <div className="space-y-4 pt-4 pb-10 sm:space-y-6">
+      <section className="relative overflow-hidden rounded-[28px] bg-[radial-gradient(120%_120%_at_0%_0%,rgba(91,63,214,.28),rgba(5,6,13,.9)_55%)] p-5 ring-1 ring-inset ring-border/70 sm:p-8">
+        <div className="flex items-center gap-4 sm:gap-6">
+          <span className="glass grid size-16 shrink-0 place-items-center rounded-[20px] ring-1 ring-inset ring-white/10 sm:size-20 sm:rounded-[24px]">
+            <ShardMark className="h-11 w-auto sm:h-14" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="brand-text text-[28px] leading-none font-semibold tracking-[-0.02em]">BlackShard</p>
-            <p className="mt-2 text-[14px] text-foreground/80">{SLOGAN}</p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="brand-text text-[24px] leading-none font-semibold tracking-[-0.02em] sm:text-[28px]">BlackShard</p>
+              <span className="rounded-full bg-foreground/[0.06] px-2.5 py-0.5 font-mono text-[12px] text-foreground/80 ring-1 ring-inset ring-border/70 tabular-nums">v{version}</span>
+            </div>
+            <p className="mt-2 text-[14px] leading-5 text-foreground/80">{SLOGAN}</p>
             <p className="mt-1 text-[13px] text-muted-foreground">{BRAND_LINE}</p>
           </div>
-          <span className="rounded-full bg-foreground/[0.06] px-3 py-1 font-mono text-[12.5px] text-foreground/80 ring-1 ring-inset ring-border/70 tabular-nums">v{version}</span>
         </div>
-        <p className="mt-7 max-w-3xl text-[14px] leading-7 text-muted-foreground">{POSITIONING}</p>
+        <p className="mt-5 max-w-3xl text-[13.5px] leading-6 text-muted-foreground sm:mt-7 sm:text-[14px] sm:leading-7">{POSITIONING}</p>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section className="rounded-[22px] bg-card/50 p-6 ring-1 ring-inset ring-border/70">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="min-w-0 rounded-[22px] bg-card/50 p-5 ring-1 ring-inset ring-border/70 sm:p-6">
           <Kicker>{m.developer}</Kicker>
           <div className="mt-3 flex items-center gap-4">
             <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand-violet via-brand-cyan to-brand-pink text-[20px] font-semibold text-white shadow-[0_10px_30px_-12px_rgba(139,108,255,.9)]">ED</span>
-            <div>
+            <div className="min-w-0">
               <p className="text-[19px] font-semibold tracking-[-0.01em] text-foreground">Ege Dogan Dursun</p>
               <p className="text-[13px] text-muted-foreground">{m.creator}</p>
             </div>
@@ -223,10 +225,10 @@ export function AboutInfo() {
           </div>
         </section>
 
-        <section className="relative grid overflow-hidden rounded-[22px] bg-[#05060d] ring-1 ring-inset ring-brand-cyan/20">
+        <section className="relative grid min-w-0 overflow-hidden rounded-[22px] bg-[#05060d] ring-1 ring-inset ring-brand-cyan/20">
           <CollectiveArt className="absolute inset-0 size-full opacity-60" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#05060d] via-[#05060d]/70 to-transparent" />
-          <div className="relative mt-auto space-y-2.5 p-6 pt-40">
+          <div className="relative mt-auto space-y-2.5 p-5 pt-32 sm:p-6 sm:pt-40">
             <div className="flex items-center gap-2.5">
               <Kicker className="text-brand-cyan">{m.visionKicker}</Kicker>
               <Soon />
@@ -237,18 +239,18 @@ export function AboutInfo() {
         </section>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
         <ListCard icon={Cpu} title={m.models.title} body={m.models.body} rows={LOCAL_MODELS.map(([name, key]): [string, string] => [name, m.models.roles[key]])} />
         <ListCard icon={Layers} title={m.stack.title} body={m.stack.body} rows={STACK.map(([name, key]): [string, string] => [name, m.stack.roles[key]])} />
       </div>
 
       <ReleaseAndLicense version={version} />
 
-      <section className="flex items-start gap-4 rounded-[22px] bg-card/50 p-6 ring-1 ring-inset ring-border/70">
+      <section className="flex items-start gap-4 rounded-[22px] bg-card/50 p-5 ring-1 ring-inset ring-border/70 sm:p-6">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-foreground/[0.05] text-muted-foreground ring-1 ring-inset ring-border/70">
           <HardDrive className="size-[18px]" />
         </span>
-        <div>
+        <div className="min-w-0">
           <p className="text-[15px] font-semibold text-foreground">{m.data.title}</p>
           <p className="mt-1 text-[13px] leading-6 text-muted-foreground">{m.data.body}</p>
         </div>

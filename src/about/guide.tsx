@@ -79,7 +79,7 @@ const TIPS = [
 function GuideCard({ card, tone, wide, onNavigate }: { card: Card; tone: string; wide?: boolean; onNavigate?: (target: GuideTarget) => void }) {
   const text = t.about.guide.cards[card.key];
   return (
-    <div className={cn("group rounded-2xl bg-card/50 p-6 ring-1 ring-inset ring-border/70 transition-colors hover:bg-card/75", wide ? "grid gap-x-10 md:col-span-2 md:grid-cols-2" : "flex flex-col")}>
+    <div className={cn("group min-w-0 rounded-2xl bg-card/50 p-5 ring-1 ring-inset ring-border/70 transition-colors hover:bg-card/75 sm:p-6", wide ? "grid gap-x-10 md:col-span-2 md:grid-cols-2" : "flex flex-col")}>
       <div className={cn("flex items-start gap-4", wide && "md:row-span-2")}>
         <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br ring-1 ring-inset", tone)}>
           <card.icon className="size-5" />
@@ -115,20 +115,23 @@ function GuideCard({ card, tone, wide, onNavigate }: { card: Card; tone: string;
 export function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => void }) {
   const m = t.about.guide;
   return (
-    <div className="space-y-24 pt-4 pb-10">
-      <section className="space-y-10">
+    <div className="space-y-16 pt-4 pb-10 md:space-y-24">
+      <section className="space-y-6 md:space-y-10">
         <SectionTitle kicker={m.start.kicker} title={m.start.title} body={m.start.body} />
-        <div className="relative rounded-[24px] bg-card/40 px-4 pt-9 pb-8 ring-1 ring-inset ring-border/70">
-          <span aria-hidden="true" className="absolute top-[58px] right-[10%] left-[10%] h-px bg-gradient-to-r from-brand-violet/70 via-brand-cyan/70 to-brand-pink/70" />
-          <ol className="relative grid grid-cols-5">
+        <div className="relative rounded-[24px] bg-card/40 px-5 py-6 ring-1 ring-inset ring-border/70 md:px-4 md:pt-9 md:pb-8">
+          <span aria-hidden="true" className="absolute top-[58px] right-[10%] left-[10%] hidden h-px bg-gradient-to-r from-brand-violet/70 via-brand-cyan/70 to-brand-pink/70 md:block" />
+          <span aria-hidden="true" className="absolute top-12 bottom-12 left-[44px] w-px bg-gradient-to-b from-brand-violet/70 via-brand-cyan/70 to-brand-pink/70 md:hidden" />
+          <ol className="relative flex flex-col gap-6 md:grid md:grid-cols-5 md:gap-0">
             {JOURNEY.map((step, i) => (
-              <li key={step.key} className="flex flex-col items-center px-3 text-center">
-                <span className="relative grid size-12 place-items-center rounded-full bg-background text-brand-lavender ring-1 ring-inset ring-brand-violet/45 shadow-[0_0_26px_-6px_rgba(167,139,250,.9)]">
+              <li key={step.key} className="flex items-start gap-4 md:flex-col md:items-center md:px-3 md:text-center">
+                <span className="relative grid size-12 shrink-0 place-items-center rounded-full bg-background text-brand-lavender ring-1 ring-inset ring-brand-violet/45 shadow-[0_0_26px_-6px_rgba(167,139,250,.9)]">
                   <step.icon className="size-5" />
                   <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-[10.5px] font-semibold text-white">{i + 1}</span>
                 </span>
-                <span className="mt-4 text-[14.5px] font-semibold text-foreground">{m.journey[step.key].title}</span>
-                <span className="mt-1.5 text-[12.5px] leading-5 text-muted-foreground">{m.journey[step.key].body}</span>
+                <div className="min-w-0 pt-1.5 md:pt-0">
+                  <span className="block text-[14.5px] font-semibold text-foreground md:mt-4">{m.journey[step.key].title}</span>
+                  <span className="mt-1 block text-[13px] leading-5 text-muted-foreground md:mt-1.5 md:text-[12.5px]">{m.journey[step.key].body}</span>
+                </div>
               </li>
             ))}
           </ol>
@@ -136,9 +139,9 @@ export function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => vo
       </section>
 
       {GROUPS.map((group) => (
-        <section key={group.key} className="space-y-8">
+        <section key={group.key} className="space-y-6 md:space-y-8">
           <SectionTitle kicker={m.groups[group.key].kicker} title={m.groups[group.key].title} body={m.groups[group.key].body} />
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {group.cards.map((card, i) => (
               <GuideCard key={card.key} card={card} tone={group.tone} wide={group.cards.length % 2 === 1 && i === group.cards.length - 1} onNavigate={onNavigate} />
             ))}
@@ -147,10 +150,10 @@ export function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => vo
       ))}
 
       <section className="grid items-center overflow-hidden rounded-[28px] bg-[#05060d] ring-1 ring-inset ring-brand-violet/25 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-        <div className="space-y-6 px-10 py-12">
+        <div className="space-y-6 px-6 py-8 md:px-10 md:py-12">
           <div className="space-y-3">
             <Kicker>{m.legacy.kicker}</Kicker>
-            <h3 className="text-[30px] leading-tight font-semibold tracking-[-0.03em] text-white">{m.legacy.title}</h3>
+            <h3 className="text-[24px] leading-tight font-semibold tracking-[-0.03em] text-white md:text-[30px]">{m.legacy.title}</h3>
             <p className="text-[14.5px] leading-7 text-white/75">{m.legacy.body}</p>
           </div>
           <ol className="space-y-4">

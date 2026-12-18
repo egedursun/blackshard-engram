@@ -39,7 +39,7 @@ function DocCard({ icon: Icon, title, lead, onOpen }: { icon: LucideIcon; title:
           {title}
           <ArrowRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
         </span>
-        <span className="mt-1 line-clamp-3 block text-[12.5px] leading-5 text-muted-foreground">{lead}</span>
+        <span className="mt-1 line-clamp-3 text-[12.5px] leading-5 text-muted-foreground">{lead}</span>
       </span>
     </button>
   );
@@ -70,7 +70,7 @@ function Consent({ onAccepted }: { onAccepted: (status: TermsStatus) => void }) 
   }
 
   return (
-    <div className="relative grid min-h-full place-items-center overflow-y-auto px-6 py-16">
+    <div className="relative grid min-h-full place-items-center overflow-y-auto px-5 py-10 sm:px-6 sm:py-16">
       <span aria-hidden="true" className="pointer-events-none absolute -top-32 left-1/4 size-96 rounded-full bg-brand-violet/[0.12] blur-3xl" />
       <span aria-hidden="true" className="pointer-events-none absolute right-1/4 -bottom-32 size-80 rounded-full bg-brand-cyan/[0.06] blur-3xl" />
       <main className="relative w-full max-w-[640px] space-y-7">
