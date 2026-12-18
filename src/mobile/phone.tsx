@@ -10,6 +10,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import App from "@/App";
 
 import { fileUrlFor, listenForPages, registerWorker, serveFiles } from "./bridge";
+import { PHONE_SIGNED_OUT_EVENT } from "@/lib/open-page";
 import { Link, RemoteError, savePairing, storedPairing, ticketFrom, type Hello, type Pairing, type Ticket } from "./link";
 import { Scanner } from "./scanner";
 import { allow, markAsked, register, shouldAsk } from "./push";
@@ -200,6 +201,21 @@ export function Phone() {
       else setScreen({ kind: "welcome" });
     })();
   }, [open, pair]);
+
+  useEffect(() => {
+    const signedOut = () => {
+      const current = link.current;
+      const saved = storedPairing();
+      if (!current || !saved) return;
+      setScreen({ kind: "connecting" });
+      void current
+        .hello()
+        .then((hello) => arrive(hello, saved))
+        .catch(fail);
+    };
+    window.addEventListener(PHONE_SIGNED_OUT_EVENT, signedOut);
+    return () => window.removeEventListener(PHONE_SIGNED_OUT_EVENT, signedOut);
+  }, [arrive, fail]);
 
   useEffect(() => {
     const current = link.current;

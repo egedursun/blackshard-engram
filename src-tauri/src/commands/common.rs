@@ -58,7 +58,8 @@ where
     T: Send + 'static,
     F: FnOnce() -> AppResult<T> + Send + 'static,
 {
-    tauri::async_runtime::spawn_blocking(f)
+    let caller = crate::caller::Caller::current();
+    tauri::async_runtime::spawn_blocking(move || crate::caller::sync_scope(caller, f))
         .await
         .map_err(|e| AppError::Internal(crate::t!("core.commands.common.thread_failed", error = e)))?
 }

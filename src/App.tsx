@@ -13,6 +13,8 @@ import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 import { LeaveSyncDialog } from "@/components/profile/leave-sync-dialog";
 import { ConsentGate } from "@/components/legal/consent-gate";
+import { isRemote } from "@/lib/preview-flag";
+import { PHONE_SIGNED_OUT_EVENT } from "@/lib/open-page";
 
 const AppShell = lazy(() => import("@/shell/app-shell").then((m) => ({ default: m.AppShell })));
 
@@ -107,6 +109,8 @@ function Screens() {
 
   if (!ready) return <Splash error={loadError} onRetry={() => setAttempt((n) => n + 1)} />;
 
+  if (!profile && isRemote) return <PhoneSignedOut />;
+
   if (!profile) {
     return (
       <ProfilesScreen
@@ -127,6 +131,13 @@ function Screens() {
       }} />
     </Suspense>
   );
+}
+
+function PhoneSignedOut() {
+  useEffect(() => {
+    window.dispatchEvent(new Event(PHONE_SIGNED_OUT_EVENT));
+  }, []);
+  return <Splash />;
 }
 
 function Splash({ error = null, onRetry }: { error?: string | null; onRetry?: () => void }) {

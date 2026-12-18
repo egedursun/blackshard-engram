@@ -419,6 +419,18 @@ impl Inner {
     }
 
     pub fn lock_profile(&self) -> AppResult<()> {
+        if let Some(profile) = crate::caller::profile() {
+            let _gate = self.try_transcribe_lock(|| crate::t!("core.state.busy_lock"))?;
+            let mut slot = write(&self.active);
+            if slot.as_ref().is_some_and(|current| current.profile_id == profile) {
+                slot.take();
+                self.leave_screen();
+                self.search.set_active(None);
+            }
+            drop(slot);
+            self.close_runtime(&profile);
+            return Ok(());
+        }
         *lock(&self.pending) = None;
         let _gate = self.try_transcribe_lock(|| crate::t!("core.state.busy_lock"))?;
         let mut slot = write(&self.active);

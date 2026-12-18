@@ -150,6 +150,7 @@ struct Shared {
     app: OnceLock<AppHandle>,
     profiles: OnceLock<ProfileLister>,
     status: Mutex<SearchStatus>,
+    remembered: Mutex<std::collections::HashMap<String, (IndexStats, i64, usize)>>,
     node: Mutex<Option<node::Node>>,
     active: Mutex<Option<Arc<UserData>>>,
     scopes: Mutex<BTreeMap<String, Arc<scopes::Scope>>>,
@@ -283,6 +284,24 @@ impl Service {
 
     pub fn status(&self) -> SearchStatus {
         self.0.status.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    pub fn status_for(&self, profile: Option<&str>) -> SearchStatus {
+        let shown = self.status();
+        let Some(profile) = profile.filter(|p| self.active_profile().as_deref() != Some(*p)) else { return shown };
+        let remembered = self.0.remembered.lock().ok().and_then(|r| r.get(profile).cloned());
+        SearchStatus {
+            stats: remembered.as_ref().map(|(stats, _, _)| stats.clone()),
+            last_sync_at: remembered.as_ref().map(|(_, at, _)| *at),
+            failed_records: remembered.map(|(_, _, failed)| failed).unwrap_or(0),
+            syncing: false,
+            sync_done: 0,
+            sync_total: 0,
+            rebuilt_at: None,
+            photos: PhotoProgress::default(),
+            media: MediaProgress::default(),
+            ..shown
+        }
     }
 
     pub fn base_url(&self) -> Option<String> {
@@ -428,7 +447,10 @@ impl Service {
             status.clone()
         };
         if let Some(app) = self.0.app.get() {
-            crate::alerts::emit_all(app, STATUS_EVENT, snapshot);
+            match self.active_profile() {
+                Some(profile) => crate::alerts::emit_for(app, &profile, STATUS_EVENT, snapshot),
+                None => crate::alerts::emit_all(app, STATUS_EVENT, snapshot),
+            }
         }
     }
 
@@ -677,6 +699,9 @@ impl Service {
         }
         match outcome {
             Ok(o) => {
+                if let Ok(mut remembered) = self.0.remembered.lock() {
+                    remembered.insert(data.profile_id.clone(), (o.stats.clone(), now_ms(), o.failed));
+                }
                 let agent_error = agent_outcome.as_ref().err().or(people_outcome.as_ref().err()).map(|e| e.to_string()).or(o.tag_error.clone());
                 if still_active && o.failed == 0 {
                     if let Some(paths) = self.paths() {

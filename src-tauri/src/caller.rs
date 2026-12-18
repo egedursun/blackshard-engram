@@ -50,5 +50,7 @@ mod tests {
         assert_eq!(desktop, None);
         assert_eq!(super::sync_scope(super::Caller(Some("ege".into())), super::profile).as_deref(), Some("ege"));
         assert_eq!(super::profile(), None);
+        let carried = super::scope(super::Caller(Some("deniz".into())), crate::commands::blocking(|| Ok(super::profile()))).await.unwrap();
+        assert_eq!(carried.as_deref(), Some("deniz"), "work moved to a blocking thread still runs for the caller");
     }
 }

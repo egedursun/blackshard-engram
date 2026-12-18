@@ -9,9 +9,7 @@ use crate::state::AppState;
 
 #[crate::command]
 pub async fn search_status(state: State<'_, AppState>) -> AppResult<SearchStatus> {
-    Ok({
-    state.search.status()
-})
+    Ok(state.search.status_for(crate::caller::profile().as_deref()))
 }
 
 #[crate::command]
