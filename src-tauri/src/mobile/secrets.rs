@@ -30,6 +30,12 @@ pub struct Device {
     pub last_seen: Option<i64>,
     #[serde(default)]
     pub push: Option<Push>,
+    #[serde(default = "trusted_by_default")]
+    pub trusted: bool,
+}
+
+fn trusted_by_default() -> bool {
+    true
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]

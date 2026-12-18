@@ -147,11 +147,11 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pi
             return reply::<()>(stream, Reply::Err(error("pairing", crate::t!("core.mobile.qr_used")))).await;
         }
         let now = crate::commands::now_ms();
-        let device = super::Device { id: remote.to_string(), name: clean_name(name), paired_at: now, last_seen: Some(now), push: None };
+        let device = super::Device { id: remote.to_string(), name: clean_name(name), paired_at: now, last_seen: Some(now), push: None, trusted: true };
         if let Err(e) = super::add_device(state, profile, device) {
             return reply::<()>(stream, Reply::Err(error("internal", e.to_string()))).await;
         }
-        super::trust(profile, &remote, true);
+        super::trust(state, profile, &remote, true);
         return reply(stream, hello(state, profile, &remote).map_or_else(Reply::Err, Reply::Ok)).await;
     }
     if !paired {
@@ -161,7 +161,7 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pi
         Request::Pair { .. } => Ok(()),
         Request::Hello => reply(stream, hello(state, profile, &remote).map_or_else(Reply::Err, Reply::Ok)).await,
         Request::Leave => {
-            super::trust(profile, &remote, false);
+            super::trust(state, profile, &remote, false);
             reply(stream, Reply::Ok(())).await
         }
         Request::Unlock { password } => {
@@ -169,7 +169,7 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pi
             let opened = unlock(state, profile, &password).await;
             match opened {
                 Ok(()) => {
-                    super::trust(profile, &remote, true);
+                    super::trust(state, profile, &remote, true);
                     reply(stream, hello(state, profile, &remote).map_or_else(Reply::Err, Reply::Ok)).await
                 }
                 Err(e) => reply::<()>(stream, Reply::Err(error("validation", e.to_string()))).await,
@@ -289,10 +289,10 @@ async fn join(state: &AppState, current: &str, target: &str, remote: &PeerId, pa
     let (peer, certhash) = ready.ok_or_else(|| error("internal", crate::t!("core.mobile.not_running")))?;
     let now = crate::commands::now_ms();
     let name = super::device_of(current, remote).map(|d| d.name).unwrap_or_default();
-    let device = super::Device { id: remote.to_string(), name, paired_at: now, last_seen: Some(now), push: None };
+    let device = super::Device { id: remote.to_string(), name, paired_at: now, last_seen: Some(now), push: None, trusted: true };
     super::add_device(state, target, device).map_err(|e| error("internal", e.to_string()))?;
-    super::trust(target, remote, true);
-    super::trust(current, remote, false);
+    super::trust(state, target, remote, true);
+    super::trust(state, current, remote, false);
     Ok(Joined { peer, certhash, hello: hello(state, target, remote)? })
 }
 
