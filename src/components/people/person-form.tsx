@@ -72,9 +72,10 @@ function DateRow({ value, onChange, onRemove, months, disabled }: { value: Perso
   const F = t.people.form;
   const invalid = !validDate(value);
   return (
-    <div className="flex items-center gap-2 px-3 py-2.5">
+    <div className="flex items-center gap-2 px-3 py-2.5 max-md:flex-wrap">
       <CalendarHeart className="size-4 shrink-0 text-brand-pink" aria-hidden="true" />
       <Input value={value.label} onChange={(e) => onChange({ ...value, label: e.target.value })} placeholder={F.dateLabelPlaceholder} aria-label={F.dateLabel} maxLength={60} disabled={disabled} aria-invalid={!value.label.trim() || undefined} className="h-9 min-w-0 flex-1 text-[13.5px]" />
+      <div className="contents max-md:order-2 max-md:flex max-md:basis-full max-md:gap-2 max-md:pl-6">
       <div className="w-[76px] shrink-0">
         <Select value={value.day} onChange={(e) => onChange({ ...value, day: Number(e.target.value) })} aria-label={F.day} disabled={disabled} aria-invalid={invalid || undefined}>
           {Array.from({ length: 31 }, (_, i) => (
@@ -84,7 +85,7 @@ function DateRow({ value, onChange, onRemove, months, disabled }: { value: Perso
           ))}
         </Select>
       </div>
-      <div className="w-36 shrink-0">
+      <div className="w-36 shrink-0 max-md:w-auto max-md:min-w-0 max-md:flex-1">
         <Select value={value.month} onChange={(e) => onChange({ ...value, month: Number(e.target.value) })} aria-label={F.month} disabled={disabled} aria-invalid={invalid || undefined}>
           {months.map((m, i) => (
             <option key={m} value={i + 1}>
@@ -107,6 +108,7 @@ function DateRow({ value, onChange, onRemove, months, disabled }: { value: Perso
         aria-invalid={(value.year !== null && (value.year < 1800 || value.year > 9999)) || undefined}
         className="h-9 w-20 shrink-0 text-[13.5px] tabular-nums"
       />
+      </div>
       <button type="button" onClick={onRemove} disabled={disabled} aria-label={F.remove} title={F.remove} className={ROW_REMOVE}>
         <X className="size-4" />
       </button>
@@ -123,7 +125,7 @@ function ContactRow({ value, onChange, onRemove, disabled }: { value: Contact; o
       <span className="grid h-9 w-4 shrink-0 place-items-center text-brand-cyan" title={F.kinds[value.kind]}>
         <Icon className="size-4" aria-hidden="true" />
       </span>
-      <Input value={value.label ?? ""} onChange={(e) => onChange({ ...value, label: e.target.value || null })} placeholder={F.contactLabelPlaceholder} aria-label={F.contactLabel} maxLength={40} disabled={disabled} className="h-9 w-36 shrink-0 text-[13px]" />
+      <Input value={value.label ?? ""} onChange={(e) => onChange({ ...value, label: e.target.value || null })} placeholder={F.contactLabelPlaceholder} aria-label={F.contactLabel} maxLength={40} disabled={disabled} className="h-9 w-36 shrink-0 text-[13px] max-md:w-24" />
       {address ? (
         <Textarea value={value.value} onChange={(e) => onChange({ ...value, value: e.target.value })} placeholder={F.kinds.address} aria-label={F.kinds.address} rows={2} maxLength={500} disabled={disabled} className="min-h-9 min-w-0 flex-1 rounded-lg px-3.5 py-2 text-[13.5px] leading-5" />
       ) : (
