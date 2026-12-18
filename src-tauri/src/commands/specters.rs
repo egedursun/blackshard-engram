@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
-use collective_protocol::api::{paths, PublicProfile, MAX_PROFILE_NAME_CHARS};
+use collective_protocol::api::{paths, PublicProfile, MAX_SPECTER_NAME_CHARS};
 use reqwest::Method;
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -66,7 +66,7 @@ pub(crate) fn view(conn: &rusqlite::Connection, book: Book) -> AppResult<Specter
         paused: book.paused,
         specters,
         max_custom: specters::MAX_CUSTOM,
-        max_name_chars: MAX_PROFILE_NAME_CHARS,
+        max_name_chars: MAX_SPECTER_NAME_CHARS,
         price_step_micro: specters::PRICE_STEP_MICRO,
         workspace_supported: specters::workspace_supported(),
     })

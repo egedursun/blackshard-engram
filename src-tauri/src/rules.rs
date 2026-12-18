@@ -203,7 +203,9 @@ mod tests {
         unit(&[LOCAL.experience_audio_hours], &[" hours"], &[" saat"]);
         unit(&[r.lock_free_attempts], &[" free", " wrong"], &[" deneme", " yanlış"]);
         out.push(format!("aynı anda {}", LOCAL.concurrent_turns));
-        out.extend([format!("1 to {}", r.name_max_chars), format!("1–{}", r.name_max_chars), format!("1 ile {}", r.name_max_chars)]);
+        for max in [r.name_max_chars, r.specter_name_max_chars] {
+            out.extend([format!("1 to {max}"), format!("1–{max}"), format!("1 ile {max}")]);
+        }
         for lang in Lang::ALL {
             for unit in [" quotes", " alıntı"] {
                 out.push(format!("{}{unit}", r.max_quotes));
@@ -371,8 +373,8 @@ mod tests {
             format!("Bir teklif {} dakika geçerlidir", r.quote_minutes),
             format!("({} × what Collective keeps", cap(Lang::En)),
             format!("tutarının {} katı)", cap(Lang::Tr)),
-            format!("a name (1 to {} characters", r.name_max_chars),
-            format!("bir ad (1–{} karakter", r.name_max_chars),
+            format!("a name (1 to {} characters", r.specter_name_max_chars),
+            format!("bir ad (1–{} karakter", r.specter_name_max_chars),
             format!("up to {} quotes from their Specter cards", r.max_quotes),
             format!("en fazla {} alıntı", r.max_quotes),
             format!("Bir sayfada {} kişi vardır", r.results_per_page),

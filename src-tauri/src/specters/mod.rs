@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use collective_protocol::api::{SpecterPerson, SpecterSetting, SpecterSettings, MAX_PROFILE_NAME_CHARS};
+use collective_protocol::api::{SpecterPerson, SpecterSetting, SpecterSettings, MAX_SPECTER_NAME_CHARS};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
@@ -209,8 +209,8 @@ pub fn create(conn: &Connection, draft: Draft, now: i64) -> AppResult<Specter> {
         return Err(AppError::Validation(crate::t!("core.specters.too_many", max = MAX_CUSTOM)));
     }
     let name = draft.name.trim().to_string();
-    if name.is_empty() || name.chars().count() > MAX_PROFILE_NAME_CHARS {
-        return Err(AppError::Validation(crate::t!("core.specters.bad_name", max = MAX_PROFILE_NAME_CHARS)));
+    if name.is_empty() || name.chars().count() > MAX_SPECTER_NAME_CHARS {
+        return Err(AppError::Validation(crate::t!("core.specters.bad_name", max = MAX_SPECTER_NAME_CHARS)));
     }
     if book.customs().any(|s| s.name.as_deref().is_some_and(|n| n.to_lowercase() == name.to_lowercase())) {
         return Err(AppError::Validation(crate::t!("core.specters.name_taken")));

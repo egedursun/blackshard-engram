@@ -44,6 +44,7 @@ pub struct Rules {
     pub code_minutes: i64,
     pub quote_minutes: i64,
     pub name_max_chars: i64,
+    pub specter_name_max_chars: i64,
     pub max_quotes: i64,
 }
 
@@ -89,6 +90,7 @@ pub const RULES: Rules = Rules {
     code_minutes: 15,
     quote_minutes: 10,
     name_max_chars: 40,
+    specter_name_max_chars: 64,
     max_quotes: 3,
 };
 

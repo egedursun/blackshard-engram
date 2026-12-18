@@ -40,6 +40,7 @@ export const RULES = {
   codeMinutes: 15,
   quoteMinutes: 10,
   nameMaxChars: 40,
+  specterNameMaxChars: 64,
   maxQuotes: 3,
 } as const;
 
@@ -69,4 +70,4 @@ export const HOUR_MS = 3600000;
 export const DAY_MS = 86400000;
 
 export const RULES_FINGERPRINT =
-  "9e958ac99885d79f888c18540f04a58b0924984ba30d6d24a49e4d4065640843";
+  "62056204e05efb934cbe9fd804040f57f75e93245096089bdb8a0f3e2c908272";

@@ -38,7 +38,7 @@ fn a_custom_needs_a_free_name_and_real_fields_and_there_are_at_most_sixteen() {
     assert_eq!((made.name.as_deref(), made.fields.as_slice(), made.mode, made.on), (Some("Kod mentoru"), &[104, 105][..], Some(Mode::Hard), false), "created closed, with its fields sorted once");
     assert!(create(&conn, draft("kod MENTORU", vec![1]), 8).is_err(), "names tell customs apart");
     assert!(create(&conn, draft("", vec![1]), 8).is_err());
-    assert!(create(&conn, draft(&"x".repeat(41), vec![1]), 8).is_err());
+    assert!(create(&conn, draft(&"x".repeat(collective_protocol::api::MAX_SPECTER_NAME_CHARS + 1), vec![1]), 8).is_err());
     assert!(create(&conn, draft("Boş", vec![]), 8).is_err());
     assert!(create(&conn, draft("Uydurma", vec![999]), 8).is_err());
     for i in 1..MAX_CUSTOM {
