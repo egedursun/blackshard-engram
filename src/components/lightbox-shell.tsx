@@ -93,17 +93,17 @@ export function LightboxShell({
       role="dialog"
       aria-modal="true"
       aria-label={label}
-      className="fixed inset-0 z-50 flex flex-col bg-background/85 backdrop-blur-xl"
+      className="fixed inset-0 z-50 flex flex-col bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl max-md:bg-background max-md:backdrop-blur-none"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <FloatingLayerContext.Provider value={layer}>
-        <div className="flex items-center justify-between gap-4 px-6 py-4">
+        <div className="flex items-center justify-between gap-4 px-6 py-4 max-md:px-4 max-md:pt-[max(env(safe-area-inset-top),0.75rem)] max-md:pb-3">
           <div className="min-w-0">{leading}</div>
           <div className="flex items-center gap-2">
             {actions}
-            <Button ref={closeRef} variant="ghost" size="icon" onClick={onClose} aria-label={t.common.close}>
+            <Button ref={closeRef} variant="ghost" size="icon" onClick={onClose} aria-label={t.common.close} className="max-md:size-11 max-md:rounded-full max-md:bg-card/85 max-md:text-foreground max-md:ring-1 max-md:ring-inset max-md:ring-white/15 max-md:shadow-lg max-md:[&_svg]:size-5">
               <X />
             </Button>
           </div>

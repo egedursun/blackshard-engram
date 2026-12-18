@@ -170,8 +170,8 @@ export function VideoDialog({ item, onClose }: { item: MediaItem | null; onClose
   if (!item) return null;
   const src = fileUrl(item.path);
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={item.caption ?? item.originalName} className="fixed inset-0 z-50 flex flex-col bg-background/90 backdrop-blur-xl" onClick={onClose}>
-      <div className="flex items-center justify-between gap-4 px-6 py-4" onClick={(e) => e.stopPropagation()}>
+    <div role="dialog" aria-modal="true" aria-label={item.caption ?? item.originalName} className="fixed inset-0 z-50 flex flex-col bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl max-md:bg-background max-md:backdrop-blur-none" onClick={onClose}>
+      <div className="flex items-center justify-between gap-4 px-6 py-4 max-md:px-4 max-md:pt-[max(env(safe-area-inset-top),0.75rem)] max-md:pb-3" onClick={(e) => e.stopPropagation()}>
         <div className="min-w-0">
           <p className="truncate text-[14px] font-medium text-foreground">{item.caption ?? item.originalName}</p>
           {item.caption && <p className="truncate text-[12px] text-muted-foreground">{item.originalName}</p>}
@@ -181,7 +181,7 @@ export function VideoDialog({ item, onClose }: { item: MediaItem | null; onClose
           type="button"
           onClick={onClose}
           aria-label={t.attachments.closeVideo}
-          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:size-11 max-md:rounded-full max-md:bg-card/85 max-md:text-foreground max-md:shadow-lg max-md:ring-1 max-md:ring-inset max-md:ring-white/15"
         >
           <X className="size-5" />
         </button>
