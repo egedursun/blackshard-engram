@@ -824,7 +824,8 @@
       "shell_output": "Arka plan çıktısını oku",
       "shell_stop": "Arka plan komutunu durdur",
       "file_move": "Dosya taşıma",
-      "file_delete": "Dosya silme"
+      "file_delete": "Dosya silme",
+      "file_open": "Dosyayı uygulamasında açma"
     },
     "rule_too_wide": "Bu kural her şeye izin verir; neye izin verileceğini yaz, örneğin git status *.",
     "settings_unopened": "Sistem Ayarları açılamadı. Gizlilik ve Güvenlik bölümünü elle aç."

@@ -824,7 +824,8 @@
       "shell_output": "Read background output",
       "shell_stop": "Stop a background command",
       "file_move": "Move a file",
-      "file_delete": "Delete a file"
+      "file_delete": "Delete a file",
+      "file_open": "Open a file in its app"
     },
     "rule_too_wide": "That rule would allow everything; name what to allow, such as git status *.",
     "settings_unopened": "Couldn't open System Settings. Open Privacy & Security yourself."

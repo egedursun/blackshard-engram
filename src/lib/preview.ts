@@ -916,6 +916,7 @@ const builtinTools = {
     { name: "file_insert", exposed: "file_insert", title: "Dosyaya ekle", description: "Adds to a file.", enabled: true, destructive: true, specterOff: false },
     { name: "file_move", exposed: "file_move", title: "Dosya taşıma", description: "Moves or renames a file or folder.", enabled: true, destructive: true, specterOff: false },
     { name: "file_delete", exposed: "file_delete", title: "Dosya silme", description: "Deletes a file or folder, undoable by rewinding.", enabled: true, destructive: true, specterOff: false },
+    { name: "file_open", exposed: "file_open", title: "Dosyayı uygulamasında açma", description: "Opens a file or folder in the app the system uses for it.", enabled: true, destructive: false, specterOff: false },
   ],
   screen: [{ name: "computer", exposed: "computer", title: "Ekranı kullan", description: "Uses the screen.", enabled: true, destructive: true, specterOff: false }],
   tasks: [

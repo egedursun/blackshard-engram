@@ -84,6 +84,19 @@ pub fn save(data: &UserData, settings: &Settings) -> AppResult<Settings> {
 
 pub const BWRAP_BASE: [&str; 11] = ["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", "/tmp", "/tmp", "--die-with-parent"];
 
+#[cfg(unix)]
+pub fn user_runtime_dirs() -> Vec<PathBuf> {
+    use std::os::unix::fs::MetadataExt;
+    let mut dirs: Vec<PathBuf> = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|d| d.is_absolute() && d.is_dir()).into_iter().collect();
+    if let Ok(meta) = std::fs::metadata("/proc/self") {
+        let own = PathBuf::from(format!("/run/user/{}", meta.uid()));
+        if own.is_dir() && !dirs.contains(&own) {
+            dirs.push(own);
+        }
+    }
+    dirs
+}
+
 pub fn sandbox_available() -> bool {
     static WORKS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *WORKS.get_or_init(|| {
@@ -229,7 +242,7 @@ impl Ctx<'_> {
             Scope::Read => Some(rules::Kind::Read),
             Scope::Write => Some(rules::Kind::Write),
             Scope::App => Some(rules::Kind::App),
-            Scope::Screen | Scope::Pay => None,
+            Scope::Screen | Scope::Pay | Scope::Open => None,
         };
         if let Some(kind) = kind {
             if rules::load(self.data).map(|r| rules::allows(&r, kind, detail)).unwrap_or(false) {

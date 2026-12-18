@@ -101,7 +101,7 @@ fn quote(path: &Path) -> String {
 fn seatbelt(shape: &Shape) -> String {
     let temp = std::env::temp_dir();
     let mut profile = format!(
-        "(version 1)\n(allow default)\n(deny file-write*)\n(allow file-write* (subpath {}) (subpath {}) (subpath \"/private/tmp\") (subpath \"/private/var/folders\") (literal \"/dev/null\") (literal \"/dev/zero\") (literal \"/dev/tty\") (literal \"/dev/dtracehelper\") (regex #\"^/dev/fd/\") (regex #\"^/dev/ttys\"))\n",
+        "(version 1)\n(allow default)\n(deny file-write*)\n(allow file-write* (subpath {}) (subpath {}) (subpath \"/private/tmp\") (subpath \"/private/var/folders\") (literal \"/dev/null\") (literal \"/dev/zero\") (literal \"/dev/tty\") (literal \"/dev/dtracehelper\") (regex #\"^/dev/fd/\") (regex #\"^/dev/ttys\"))\n(deny appleevent-send)\n(deny lsopen)\n",
         quote(&shape.workspace),
         quote(&super::real_path(&temp))
     );
@@ -140,6 +140,11 @@ fn command_for(shape: &Shape) -> tokio::process::Command {
         } else {
             let mut cmd = tokio::process::Command::new("bwrap");
             cmd.args(super::BWRAP_BASE);
+            cmd.arg("--unshare-ipc");
+            for dir in super::user_runtime_dirs() {
+                cmd.arg("--tmpfs").arg(dir);
+            }
+            cmd.args(["--setenv", "DBUS_SESSION_BUS_ADDRESS", "disabled:"]);
             cmd.arg("--bind").arg(&shape.workspace).arg(&shape.workspace);
             if !shape.network {
                 cmd.arg("--unshare-net");
@@ -517,6 +522,9 @@ mod tests {
             let denied = run(&mut fresh, &format!("echo x > '{}'", outside.display()), wait, &cancel).await.unwrap();
             assert_ne!(denied.exit, Some(0));
             assert!(!outside.exists(), "the sandbox keeps writes inside the workspace");
+            let escape = if cfg!(target_os = "macos") { "open -g -j /tmp" } else { "test -S \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus\"" };
+            let blocked = run(&mut fresh, escape, wait, &cancel).await.unwrap();
+            assert_ne!(blocked.exit, Some(0), "the sandboxed shell can't hand work to apps or services outside it: {}", blocked.output);
         }
         let _ = std::fs::remove_dir_all(&root);
     }

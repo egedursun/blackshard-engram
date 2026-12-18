@@ -729,7 +729,7 @@ impl Hub {
         };
         self.catalog(data)
             .into_iter()
-            .filter(|e| (Self::allowed_for(caller, e) || gives(e)) && gate.as_ref().is_none_or(|g| g.allows(e, &in_specters)))
+            .filter(|e| (Self::allowed_for(caller, e) || gives(e)) && gate.as_ref().is_none_or(|g| g.allows(e, &in_specters) && !(e.owner == Owner::System && e.original == computer::files::OPEN)))
             .map(|mut e| {
                 if gives(&e) {
                     e.tool.description = Some(crate::tf_in!(crate::i18n::current(), "ai.workspace.file_send", folder = room.as_deref().map(|f| f.display().to_string()).unwrap_or_default()).into());
@@ -1247,6 +1247,7 @@ mod tests {
         let hub = Hub::default();
         let names = |caller: Caller| hub.catalog_for(&data, &caller).into_iter().map(|e| e.tool.name.to_string()).collect::<Vec<_>>();
         assert!(names(Caller::Chat(incoming.clone())).contains(&"file_send".to_string()), "an incoming chat with a workspace can attach its files");
+        assert!(!names(Caller::Chat(incoming.clone())).contains(&"file_open".to_string()) && names(Caller::Chat(own.clone())).contains(&"file_open".to_string()), "only the owner's own chats open files in the owner's apps");
         assert!(!names(Caller::Chat(own.clone())).contains(&"file_send".to_string()), "the owner's own chat has nobody to send them to");
         let files = computer::room::folder(&data, &incoming).unwrap().join("files");
         std::fs::create_dir_all(files.join("out")).unwrap();
@@ -1302,7 +1303,7 @@ mod tests {
             names(outside(cell))
         };
         for (label, tools) in [("api", working(Caller::Api)), ("mcp", working(Caller::Mcp))] {
-            for tool in ["shell_run", "file_view", "file_move", "file_delete", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search", "drawing_list", "song_search", "song_list", "song_open", "image_list", "image_search", "memory_search", "memory_list", "artifact_list", "doc_search", "reach_out_list", "agent_list", "trigger_history"].iter().filter(|t| **t != "draw") {
+            for tool in ["shell_run", "file_view", "file_move", "file_delete", "file_open", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search", "drawing_list", "song_search", "song_list", "song_open", "image_list", "image_search", "memory_search", "memory_list", "artifact_list", "doc_search", "reach_out_list", "agent_list", "trigger_history"].iter().filter(|t| **t != "draw") {
                 assert!(tools.contains(&tool.to_string()), "{label} lacks {tool}: everything the app's chat can do, a connection with its conversation can do");
             }
             assert!(!tools.contains(&"ask_user".to_string()), "questions with choices need the app's screen");

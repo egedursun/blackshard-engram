@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Clapperboard, Contact, Database, Eye, FilePen, FilePlus2, FileSearch, FileText, FolderInput, Ghost, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Music, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
+import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Clapperboard, Contact, Database, ExternalLink, Eye, FilePen, FilePlus2, FileSearch, FileText, FolderInput, Ghost, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Music, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
@@ -185,6 +185,8 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       return { icon: <FolderInput className="size-3.5" />, title: running ? L.fileMoving : done(L.fileMoved, fileName(block)) };
     case "file_delete":
       return { icon: <Trash2 className="size-3.5" />, title: running ? L.fileDeleting : done(L.fileDeleted, fileName(block)) };
+    case "file_open":
+      return { icon: <ExternalLink className="size-3.5" />, title: running ? L.fileOpening : done(L.fileOpened, fileName(block)) };
     case "computer": {
       const action = (block.input as { action?: unknown } | null)?.action;
       const label = typeof action === "string" ? ((t.chat.computerLive.actions as Record<string, string>)[action] ?? action) : null;

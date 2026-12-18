@@ -15,6 +15,7 @@ pub const REPLACE: &str = "file_str_replace";
 pub const INSERT: &str = "file_insert";
 pub const MOVE: &str = "file_move";
 pub const DELETE: &str = "file_delete";
+pub const OPEN: &str = "file_open";
 const LIST_DEPTH: usize = 2;
 const IMAGE_EDGE: u32 = 1568;
 const IMAGE_EXTS: [&str; 7] = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff"];
@@ -64,6 +65,13 @@ pub fn tools() -> Vec<Tool> {
         )
         .with_title(crate::t!("core.computer.tools.file_delete"))
         .with_annotations(annotations(false, true)),
+        Tool::new(
+            OPEN,
+            "Opens a file or folder on the person's computer in the app their system uses for it, so they can see it themselves: a PDF in its viewer, a web page in their browser, a folder in the file manager. The sandboxed shell can't open apps; use this instead of open, start or xdg-open. Unless the person gave full access, they are asked first.",
+            schema(json!({ "type": "object", "properties": { "path": path.clone() }, "required": ["path"] })),
+        )
+        .with_title(crate::t!("core.computer.tools.file_open"))
+        .with_annotations(annotations(false, false)),
     ]
 }
 
@@ -264,6 +272,25 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) 
         return fail(e);
     }
     match name {
+        OPEN => {
+            if settings.room.is_some() {
+                return fail("Opening files in the person's apps is never available here.");
+            }
+            if !path.exists() {
+                return fail(format!("{} doesn't exist.", path.display()));
+            }
+            if settings.mode != Mode::Full {
+                if let Err(e) = ctx.permit(Scope::Open, OPEN, &path.to_string_lossy(), None).await {
+                    return fail(e);
+                }
+            }
+            let Some(app) = ctx.app else { return fail("Files can only be opened while BlackShard is open.") };
+            use tauri_plugin_opener::OpenerExt;
+            match app.opener().open_path(path.to_string_lossy(), None::<&str>) {
+                Ok(()) => ok(json!({ "opened": path, "kind": if path.is_dir() { "folder" } else { "file" } })),
+                Err(e) => fail(format!("{} couldn't be opened: {e}", path.display())),
+            }
+        }
         MOVE => {
             let Some(raw_to) = args.get("new_path").and_then(Value::as_str).filter(|p| !p.trim().is_empty()) else { return fail("new_path is required: the full new path, including the name.") };
             if let Some(Err(e)) = in_room(settings, &expand(raw_to, &settings.workspace()), false) {
