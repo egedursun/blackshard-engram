@@ -448,6 +448,7 @@ export const about: Messages["about"] = {
         whisper: "Transcribes what you say aloud",
         vad: "Finds the moments of speech in recordings",
         speaker: "Recognizes who is speaking in your experiences",
+        tagging: "Finds which parts of your engram a text is about",
         tts: "Reads text aloud in your cloned voice",
         lam: "A 3D face from a single photo",
         ditto: "Brings your profile photo to life as it speaks",

@@ -446,6 +446,7 @@ export const about = {
         whisper: "Sesli anlattıklarını metne çevirir",
         vad: "Kayıtlarda konuşulan anları bulur",
         speaker: "Yaşantılarda kimin konuştuğunu tanır",
+        tagging: "Bir metnin engramının hangi bölümleriyle ilgili olduğunu bulur",
         tts: "Ses klonunla seslendirir",
         lam: "Tek fotoğraftan 3B yüz",
         ditto: "Profil fotoğrafını konuşurken canlandırır",
