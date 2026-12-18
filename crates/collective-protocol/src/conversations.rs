@@ -103,6 +103,18 @@ pub struct Send {
     pub specters: Vec<String>,
     pub price_micro: i64,
     pub bytes: u64,
+    #[serde(default)]
+    pub sent_by: SentBy,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SentBy {
+    #[default]
+    Human,
+    Agent,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

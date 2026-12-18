@@ -44,6 +44,8 @@ pub mod paths {
     pub const PURCHASES: &str = "/v1/purchases";
     pub const PAYMENT_WEBHOOK: &str = "/v1/payments/webhook";
     pub const PROFILES: &str = "/v1/profiles";
+    pub const ANNOUNCEMENTS: &str = "/v1/announcements";
+    pub const COMPLAINTS: &str = "/v1/complaints";
 
     pub fn specters(id: &str) -> String {
         format!("{COPIES}/{id}/specters")
@@ -209,6 +211,68 @@ pub struct CopyState {
     pub reservation_micro: i64,
     #[serde(default)]
     pub deleted_by_ancestor: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locks: Vec<SpecterLock>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suspension: Option<Suspension>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SpecterLock {
+    pub specter: String,
+    pub reason: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Suspension {
+    pub until: i64,
+    pub reason: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Announcement {
+    pub id: i64,
+    pub title: crate::Localized,
+    pub body: crate::Localized,
+    pub starts_at: i64,
+    #[serde(default)]
+    pub ends_at: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Announcements {
+    pub announcements: Vec<Announcement>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ComplaintCategory {
+    Illegal,
+    Impersonation,
+    Harassment,
+    Fraud,
+    Copyright,
+    Other,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ComplaintStart {
+    pub email: String,
+    pub category: ComplaintCategory,
+    pub engrams: Vec<String>,
+    pub text: String,
+    #[serde(default)]
+    pub evidence: Vec<crate::letters::LetterProof>,
+    #[serde(default)]
+    pub language: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ComplaintOpened {
+    pub reference: String,
+    pub verified: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -285,6 +349,7 @@ pub enum LedgerKind {
     Clawback,
     ChargebackRecovered,
     MobileTraffic,
+    Correction,
     #[serde(other)]
     Unknown,
 }
@@ -545,7 +610,7 @@ mod tests {
             assert_eq!(serde_json::to_string(&status).unwrap(), format!("\"{name}\""));
         }
         assert_eq!(serde_json::from_str::<CopyStatus>("\"frozen\"").unwrap(), CopyStatus::Unknown);
-        for (kind, name) in [(LedgerKind::Purchase, "purchase"), (LedgerKind::Storage, "storage"), (LedgerKind::ServerShare, "server_share"), (LedgerKind::Download, "download"), (LedgerKind::Refund, "refund"), (LedgerKind::Reservation, "reservation"), (LedgerKind::Transfer, "transfer"), (LedgerKind::Withdrawal, "withdrawal"), (LedgerKind::WithdrawalReturned, "withdrawal_returned"), (LedgerKind::Chargeback, "chargeback"), (LedgerKind::Clawback, "clawback"), (LedgerKind::ChargebackRecovered, "chargeback_recovered")] {
+        for (kind, name) in [(LedgerKind::Purchase, "purchase"), (LedgerKind::Storage, "storage"), (LedgerKind::ServerShare, "server_share"), (LedgerKind::Download, "download"), (LedgerKind::Refund, "refund"), (LedgerKind::Reservation, "reservation"), (LedgerKind::Transfer, "transfer"), (LedgerKind::Withdrawal, "withdrawal"), (LedgerKind::WithdrawalReturned, "withdrawal_returned"), (LedgerKind::Chargeback, "chargeback"), (LedgerKind::Clawback, "clawback"), (LedgerKind::ChargebackRecovered, "chargeback_recovered"), (LedgerKind::Correction, "correction")] {
             assert_eq!(serde_json::to_string(&kind).unwrap(), format!("\"{name}\""));
         }
         assert_eq!(serde_json::from_str::<LedgerKind>("\"bonus\"").unwrap(), LedgerKind::Unknown);

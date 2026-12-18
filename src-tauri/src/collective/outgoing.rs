@@ -234,7 +234,7 @@ pub async fn send(state: &AppState, data: &UserData, message: Message<'_>) -> Ap
         threads::track(&conn, NewTracked { id: &id, direction: "out", peer: message.peer, conversation: message.conversation, session_id: message.session, chat_message: message.chat_message, specters: message.specters, price_micro: message.price_micro, state: "sending" }, now)?;
         threads::set_asked(&conn, &id, &message.letter.head.text)?;
     }
-    let out = Outgoing { id: &id, to: message.peer, to_key: &profile.public_key, conversation: message.conversation, specters: message.specters, price_micro: message.price_micro, letter: message.letter };
+    let out = Outgoing { id: &id, to: message.peer, to_key: &profile.public_key, conversation: message.conversation, specters: message.specters, price_micro: message.price_micro, letter: message.letter, sent_by: if message.kind == "a2a" { collective_protocol::conversations::SentBy::Agent } else { collective_protocol::conversations::SentBy::Human } };
     match talk::send(&me, out).await {
         Ok(sent) => {
             let conn = data.conn()?;

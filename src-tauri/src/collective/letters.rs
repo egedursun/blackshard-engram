@@ -1,3 +1,4 @@
+use collective_protocol::letters::{file_digest, sign_letter, FileDigest, LetterProof};
 use collective_protocol::{SigningKey, VerifyingKey};
 use crypto_box::aead::{Aead, AeadCore, OsRng};
 use crypto_box::{ChaChaBox, PublicKey, SecretKey};
@@ -67,6 +68,8 @@ pub struct Head {
     pub face: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -78,6 +81,25 @@ pub struct Letter {
 impl Letter {
     pub fn text(text: impl Into<String>) -> Self {
         Self { head: Head { text: text.into(), ..Head::default() }, files: Vec::new() }
+    }
+
+    pub fn digests(&self) -> Vec<FileDigest> {
+        self.head.files.iter().zip(&self.files).map(|(head, bytes)| file_digest(&head.name, bytes)).collect()
+    }
+
+    pub fn signed(&self, key: &SigningKey, message: &str) -> Self {
+        let mut out = self.clone();
+        out.head.signature = Some(sign_letter(key, message, &self.head.text, &self.digests()));
+        out
+    }
+
+    pub fn proof(&self, message: &str, sender: &str) -> Option<LetterProof> {
+        let signature = self.head.signature.clone()?;
+        Some(LetterProof { message: message.to_string(), sender: sender.to_string(), text: self.head.text.clone(), files: self.digests(), signature })
+    }
+
+    pub fn signed_by(&self, message: &str, key: &VerifyingKey) -> bool {
+        self.proof(message, "").is_some_and(|proof| proof.verify(key))
     }
 
     pub fn encode(&self) -> Result<Vec<u8>, String> {

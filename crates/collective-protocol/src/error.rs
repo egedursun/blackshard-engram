@@ -38,20 +38,48 @@ pub enum ErrorCode {
     InsufficientEarnings,
     PayoutAccountMissing,
     PayoutBelowFee,
+    Maintenance,
     #[serde(other)]
     Unknown,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ErrorBody {
     pub code: ErrorCode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry_after_secs: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maintenance: Option<Maintenance>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+pub struct Localized {
+    pub tr: String,
+    pub en: String,
+}
+
+impl Localized {
+    pub fn pick(&self, language: &str) -> &str {
+        if language.starts_with("tr") && !self.tr.is_empty() {
+            &self.tr
+        } else if !self.en.is_empty() {
+            &self.en
+        } else {
+            &self.tr
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Maintenance {
+    pub message: Localized,
+    #[serde(default)]
+    pub until: Option<i64>,
 }
 
 impl ErrorBody {
     pub fn new(code: ErrorCode) -> Self {
-        Self { code, retry_after_secs: None }
+        Self { code, retry_after_secs: None, maintenance: None }
     }
 }
 
@@ -101,7 +129,7 @@ mod tests {
         }
         let later: ErrorBody = serde_json::from_str(r#"{"code":"balance_exhausted","detail":1}"#).unwrap();
         assert_eq!(later.code, ErrorCode::Unknown);
-        let locked = ErrorBody { code: ErrorCode::Locked, retry_after_secs: Some(30) };
+        let locked = ErrorBody { code: ErrorCode::Locked, retry_after_secs: Some(30), maintenance: None };
         assert_eq!(serde_json::to_string(&locked).unwrap(), r#"{"code":"locked","retry_after_secs":30}"#);
         assert_eq!(serde_json::from_str::<ErrorBody>(r#"{"code":"locked","retry_after_secs":30}"#).unwrap(), locked);
     }

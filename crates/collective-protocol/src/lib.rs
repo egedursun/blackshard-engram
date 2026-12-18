@@ -3,6 +3,7 @@ pub mod conversations;
 pub mod discovery;
 pub mod earnings;
 pub mod expr;
+pub mod letters;
 pub mod mobile;
 pub mod ratings;
 pub mod rules;
@@ -13,6 +14,6 @@ mod version;
 pub mod vectors;
 
 pub use ed25519_dalek::{SigningKey, VerifyingKey};
-pub use error::{ErrorBody, ErrorCode};
+pub use error::{ErrorBody, ErrorCode, Localized, Maintenance};
 pub use signing::{content_digest, headers, is_id, is_nonce, parse_public_key, protocol_of, public_key_hex, ContentDigest, Request, Signed, MAX_SKEW_SECS};
 pub use version::{ServerInfo, Supported, PROTOCOL, VERSION_PATH};

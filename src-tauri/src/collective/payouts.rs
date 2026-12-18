@@ -21,6 +21,7 @@ pub struct PayoutView {
     pub status: &'static str,
     pub created_at: i64,
     pub completed_at: Option<i64>,
+    pub reason: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -67,6 +68,8 @@ fn provider_name(provider: Checkout) -> &'static str {
 
 fn status_name(status: PayoutStatus) -> &'static str {
     match status {
+        PayoutStatus::Requested => "requested",
+        PayoutStatus::Rejected => "rejected",
         PayoutStatus::Pending => "pending",
         PayoutStatus::Paid => "paid",
         PayoutStatus::Failed => "failed",
@@ -76,7 +79,7 @@ fn status_name(status: PayoutStatus) -> &'static str {
 
 impl From<Payout> for PayoutView {
     fn from(p: Payout) -> Self {
-        Self { id: p.id, credits_micro: p.credits_micro, gross_cents: p.gross_cents, fee_cents: p.fee_cents, net_cents: p.net_cents, status: status_name(p.status), created_at: p.created_at, completed_at: p.completed_at }
+        Self { id: p.id, credits_micro: p.credits_micro, gross_cents: p.gross_cents, fee_cents: p.fee_cents, net_cents: p.net_cents, status: status_name(p.status), created_at: p.created_at, completed_at: p.completed_at, reason: p.reason }
     }
 }
 

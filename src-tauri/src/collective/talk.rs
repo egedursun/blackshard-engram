@@ -1,5 +1,5 @@
 use collective_protocol::api::{paths as api_paths, PublicProfile};
-use collective_protocol::conversations::{paths, Begin, Begun, Blocks, Finish, Inbox, InboxLimits, Incoming, Outbox, ReplyStart, ReplyStarted, Send, Sent, PART_BYTES};
+use collective_protocol::conversations::{paths, Begin, Begun, Blocks, Finish, Inbox, InboxLimits, Incoming, Outbox, ReplyStart, ReplyStarted, Send, Sent, SentBy, PART_BYTES};
 use collective_protocol::ratings::{paths as rating_paths, CallerStandings, Callers, Rate, Rating, Standing};
 use collective_protocol::{ErrorCode, SigningKey};
 use reqwest::Method;
@@ -97,14 +97,15 @@ pub struct Outgoing<'a> {
     pub specters: &'a [String],
     pub price_micro: i64,
     pub letter: &'a Letter,
+    pub sent_by: SentBy,
 }
 
 pub async fn send(me: &Me, out: Outgoing<'_>) -> Result<Sent, Fail> {
     let to_key = letters::verifying_key(out.to_key).map_err(|e| Fail::App(AppError::Validation(e)))?;
-    let plain = out.letter.encode().map_err(|e| Fail::App(AppError::Validation(e)))?;
+    let plain = out.letter.signed(&me.key, out.id).encode().map_err(|e| Fail::App(AppError::Validation(e)))?;
     let sealed = letters::seal(&me.key, &to_key, out.id, &plain).map_err(|e| Fail::App(AppError::Internal(e)))?;
     let client = Client::new()?;
-    let ask = Send { id: out.id.to_string(), conversation: out.conversation.to_string(), to: out.to.to_string(), specters: out.specters.to_vec(), price_micro: out.price_micro, bytes: sealed.len() as u64 };
+    let ask = Send { id: out.id.to_string(), conversation: out.conversation.to_string(), to: out.to.to_string(), specters: out.specters.to_vec(), price_micro: out.price_micro, bytes: sealed.len() as u64, sent_by: out.sent_by };
     let sent: Sent = client.signed(&me.signer(), Method::POST, paths::MESSAGES, Some(&ask)).await?;
     upload(&client, me, &sealed, |n| paths::part(out.id, n)).await?;
     client.signed_raw(&me.signer(), Method::POST, &paths::sealed(out.id), Vec::new(), false).await?;
@@ -139,7 +140,7 @@ pub async fn requeue(me: &Me, message: &str) -> Result<(), Fail> {
 pub async fn reply(me: &Me, message: &str, caller_key: &str, letter: &Letter) -> Result<(), Fail> {
     let to = letters::verifying_key(caller_key).map_err(|e| Fail::App(AppError::Validation(e)))?;
     let reply = new_id();
-    let plain = letter.encode().map_err(|e| Fail::App(AppError::Validation(e)))?;
+    let plain = letter.signed(&me.key, &reply).encode().map_err(|e| Fail::App(AppError::Validation(e)))?;
     let sealed = letters::seal(&me.key, &to, &reply, &plain).map_err(|e| Fail::App(AppError::Internal(e)))?;
     let client = Client::new()?;
     let _: ReplyStarted = client.signed(&me.signer(), Method::POST, &paths::replies(message), Some(&ReplyStart { id: reply.clone(), bytes: sealed.len() as u64 })).await?;

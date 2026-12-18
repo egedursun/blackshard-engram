@@ -278,9 +278,9 @@ async fn a_sealed_letter_reaches_a_specter_and_its_reply_comes_back() {
     let id = super::talk::new_id();
     let conversation = super::talk::new_id();
     let specters = vec!["bond".to_string()];
-    let low = super::talk::send(&caller_me, super::talk::Outgoing { id: &super::talk::new_id(), to: &owner.profile_id, to_key: &profile.public_key, conversation: &conversation, specters: &specters, price_micro: 0, letter: &letter }).await;
+    let low = super::talk::send(&caller_me, super::talk::Outgoing { id: &super::talk::new_id(), to: &owner.profile_id, to_key: &profile.public_key, conversation: &conversation, specters: &specters, price_micro: 0, letter: &letter, sent_by: collective_protocol::conversations::SentBy::Human }).await;
     assert_eq!(low.err().and_then(|f| super::talk::code_of(&f)), Some(collective_protocol::ErrorCode::PriceChanged), "a price the caller didn't see is refused");
-    let sent = super::talk::send(&caller_me, super::talk::Outgoing { id: &id, to: &owner.profile_id, to_key: &profile.public_key, conversation: &conversation, specters: &specters, price_micro: 1_000_000, letter: &letter }).await.unwrap();
+    let sent = super::talk::send(&caller_me, super::talk::Outgoing { id: &id, to: &owner.profile_id, to_key: &profile.public_key, conversation: &conversation, specters: &specters, price_micro: 1_000_000, letter: &letter, sent_by: collective_protocol::conversations::SentBy::Human }).await.unwrap();
     assert!(sent.held_micro > 1_000_000);
 
     let inbox = super::talk::inbox(&owner_me).await.unwrap();
@@ -331,7 +331,7 @@ async fn files_travel_both_ways_and_land_in_the_callers_memory() {
     let profile = super::talk::profile(&caller_me, &owner.profile_id).await.unwrap();
     let id = super::talk::new_id();
     let specters = vec!["bond".to_string()];
-    let sent = super::talk::send(&caller_me, super::talk::Outgoing { id: &id, to: &owner.profile_id, to_key: &profile.public_key, conversation: &super::talk::new_id(), specters: &specters, price_micro: 0, letter: &letter }).await.unwrap();
+    let sent = super::talk::send(&caller_me, super::talk::Outgoing { id: &id, to: &owner.profile_id, to_key: &profile.public_key, conversation: &super::talk::new_id(), specters: &specters, price_micro: 0, letter: &letter, sent_by: collective_protocol::conversations::SentBy::Human }).await.unwrap();
     assert!(sent.parts >= 2, "a message over 8 MiB travels in parts");
 
     let incoming = super::talk::inbox(&owner_me).await.unwrap().into_iter().find(|m| m.id == id).unwrap();
@@ -739,7 +739,7 @@ async fn earnings_are_blocked_withdrawn_and_charged_back_through_the_app() {
 
     let profile = super::talk::profile(&caller_me, &owner.profile_id).await.unwrap();
     let (id, conversation, specters) = (super::talk::new_id(), super::talk::new_id(), vec!["bond".to_string()]);
-    super::talk::send(&caller_me, super::talk::Outgoing { id: &id, to: &owner.profile_id, to_key: &profile.public_key, conversation: &conversation, specters: &specters, price_micro: 10 * C, letter: &super::letters::Letter::text("Bir sorum var.") }).await.unwrap();
+    super::talk::send(&caller_me, super::talk::Outgoing { id: &id, to: &owner.profile_id, to_key: &profile.public_key, conversation: &conversation, specters: &specters, price_micro: 10 * C, letter: &super::letters::Letter::text("Bir sorum var."), sent_by: collective_protocol::conversations::SentBy::Human }).await.unwrap();
     let incoming = super::talk::inbox(&owner_me).await.unwrap().into_iter().find(|m| m.id == id).unwrap();
     super::talk::claim(&owner_me, &id).await.unwrap();
     super::talk::reply(&owner_me, &id, &incoming.from_key, &super::letters::Letter::text("Cevabım bu.")).await.unwrap();

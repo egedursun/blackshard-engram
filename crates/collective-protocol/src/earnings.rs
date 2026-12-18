@@ -71,6 +71,8 @@ pub struct Withdraw {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum PayoutStatus {
+    Requested,
+    Rejected,
     Pending,
     Paid,
     Failed,
@@ -89,6 +91,8 @@ pub struct Payout {
     pub created_at: i64,
     #[serde(default)]
     pub completed_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

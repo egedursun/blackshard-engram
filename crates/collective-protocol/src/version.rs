@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 
 pub const VERSION_PATH: &str = "/v1/version";
 
@@ -21,6 +21,14 @@ pub struct ServerInfo {
     pub protocol: Supported,
     #[serde(default)]
     pub rules: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prices: Option<crate::api::Prices>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub packages: Option<Vec<crate::api::Package>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub support_address: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maintenance: Option<crate::Maintenance>,
 }
 
 #[cfg(test)]
