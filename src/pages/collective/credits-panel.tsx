@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, ArrowUpDown, Banknote, CircleAlert, CircleDot, CloudDownload, Coins, Eye, EyeOff, HandCoins, HardDrive, LifeBuoy, Loader2, Lock, MessagesSquare, Percent, Plus, ReceiptText, RotateCw, Server, ShieldAlert, ShieldCheck, Undo2, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowUpDown, Banknote, CircleAlert, CircleDot, CloudDownload, Coins, Eye, EyeOff, HandCoins, HardDrive, LifeBuoy, Loader2, Lock, MessagesSquare, Percent, Plus, ReceiptText, RotateCw, Scale, Server, ShieldAlert, ShieldCheck, Smartphone, Undo2, Users, type LucideIcon } from "lucide-react";
 
 import { api, type CollectiveBalance, type CollectiveLedgerItem, type CollectiveLedgerKind } from "@/lib/api";
 import { locale, t } from "@/i18n";
@@ -35,6 +35,8 @@ const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string 
   chargeback: { icon: ShieldAlert, tone: "bg-destructive/10 text-destructive ring-destructive/25" },
   clawback: { icon: ShieldAlert, tone: "bg-destructive/10 text-destructive ring-destructive/25" },
   chargeback_recovered: { icon: ShieldCheck, tone: "bg-success/12 text-success ring-success/25" },
+  mobile_traffic: { icon: Smartphone, tone: "bg-brand-cyan/12 text-brand-cyan ring-brand-cyan/25" },
+  correction: { icon: Scale, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
   unknown: { icon: CircleDot, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
 };
 
