@@ -159,7 +159,7 @@ The desktop keeps a slot on the relay. The phone dials the desktop through it, a
 
 Every request carries `x-blackshard-protocol` and `x-blackshard-app-version`; the server answers anything else with `unsupported_protocol`, and the app tells the user to update. Requests that act for a profile also carry its ID, a timestamp, a nonce, a content digest and an Ed25519 signature over all of them. Requests about a credit key carry the key in `x-blackshard-credit-key`; requests on an opened copy carry its token; recovery requests carry the recovery token.
 
-Release builds talk to Collective only over HTTPS and refuse any other address. Development builds use `http://127.0.0.1:7900` unless `BLACKSHARD_COLLECTIVE_URL` says otherwise.
+Release builds talk to Collective only over HTTPS and refuse any other address. A release build takes its Collective address from `BLACKSHARD_COLLECTIVE_URL` at build time; the release workflow reads it from the repository variable of the same name and stops if it is missing or not HTTPS. Setting the variable when the app runs overrides the built-in address. Development builds use `http://127.0.0.1:7900` unless `BLACKSHARD_COLLECTIVE_URL` says otherwise.
 
 ## Terms
 
