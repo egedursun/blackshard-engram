@@ -186,7 +186,7 @@ function ContactDialog({ open, onClose, sessionId, conversation, name, specters,
                     <p className="text-[11px] text-muted-foreground">
                       {name} · {clock(e.at)}
                     </p>
-                    {e.files.length > 0 && <ReceivedFiles items={e.files} />}
+                    {e.files.length > 0 && <ReceivedFiles items={e.files} at={e.at} />}
                     {e.text && e.text !== "…" && <div className="rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{e.text}</div>}
                     {lastReply.has(e.key) && rateable(e.tracked) && e.tracked.id !== latest?.id && <RatingPicker message={e.tracked} side="caller" className="pl-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none" />}
                   </div>

@@ -426,6 +426,18 @@ function engraveStatus(): EngraveStatus {
   return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false, taggingReady, main: false, specters: [], missingCards: [] };
 }
 
+const chatMediaPreview = new URLSearchParams(window.location.search).has("chatmedia");
+const CHAT_MEDIA = [
+  { id: "m1".repeat(16), kind: "image" as const, name: "bodrum-gun-batimi.jpg", chars: null, truncated: false, path: PHOTO.sunset, bytes: 2_400_000 },
+  { id: "m2".repeat(16), kind: "image" as const, name: "kale-yolu.jpg", chars: null, truncated: false, path: PHOTO.city, bytes: 3_100_000 },
+  { id: "m3".repeat(16), kind: "image" as const, name: "iskele-sabah.png", chars: null, truncated: false, path: PHOTO.sea, bytes: 1_800_000 },
+  { id: "m4".repeat(16), kind: "image" as const, name: "eski-fotograf.jpg", chars: null, truncated: false, path: "", missing: true },
+  { id: "m5".repeat(16), kind: "video" as const, name: "tekne-turu.mp4", chars: null, truncated: false, path: "http://localhost:1420/preview/tekne.mp4", bytes: 182_000_000 },
+  { id: "m6".repeat(16), kind: "audio" as const, name: "annemin-sesi.wav", chars: null, truncated: false, path: "http://localhost:1420/preview/chat-voice.wav", bytes: 900_000 },
+  { id: "a".repeat(32), kind: "document" as const, name: "bodrum-tatil-notlari-2019-agustos.pdf", chars: 4200, truncated: false, path: "", bytes: 1_300_000 },
+  { id: "m7".repeat(16), kind: "package" as const, name: "bodrum-fotograflari.zip", chars: null, truncated: false, path: "", bytes: 640_000_000 },
+  { id: "m8".repeat(16), kind: "file" as const, name: "pansiyon-sozlesmesi.docx", chars: null, truncated: false, path: "", missing: true },
+];
 const manySessions: ChatSession[] = Array.from({ length: Number(new URLSearchParams(window.location.search).get("chats") ?? "0") }, (_, i) => ({ id: (i + 1).toString(16).padStart(32, "a"), title: `Deneme sohbeti ${i + 1}`, createdAt: Date.now() - (i + 30) * 86_400_000, updatedAt: Date.now() - (i + 30) * 86_400_000, messageCount: 2, preview: `Önizleme ${i + 1}`, speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: null, peer: null }));
 let chatSessions: ChatSession[] = [
   { id: "c".repeat(32), title: "Babamın dükkânı", createdAt: chatNow - 3_600_000, updatedAt: chatNow - 60_000, messageCount: 2, preview: "Dükkânın kapandığı gün…", speaker: "Deniz", speakerSource: "user", proactive: false, connection: false, unread: false, thread: null, peer: null },
@@ -469,8 +481,8 @@ let chatMessages: Record<string, ChatMessage[]> = {
     },
   ],
   ["d".repeat(32)]: [
-    { id: "3".repeat(32), sessionId: "d".repeat(32), seq: 1, role: "user", content: { text: "Bodrum'da kaldığımız pansiyonu hatırlıyor musun?", attachments: [{ id: "a".repeat(32), kind: "document", name: "bodrum-tatil-notlari-2019-agustos.pdf", chars: 4200, truncated: false, path: "" }] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 80_100_000, updatedAt: chatNow - 80_100_000 },
-    { id: "4".repeat(32), sessionId: "d".repeat(32), seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Tabii, **Gümbet'teki** küçük pansiyon. Notlarında şunlar yazıyor:\n\n1. Sabah kahvaltısı bahçede\n2. Akşamları [Bodrum Kalesi](https://www.bodrum-kalesi.example)\n3. `rezervasyon: 12-19 Ağustos`\n\n```\nOda 4 · deniz manzaralı\nGiriş 14:00 · Çıkış 11:00\n```\n\n| Gün | Plan |\n| --- | --- |\n| Salı | Tekne turu |\n| Perşembe | Kale |" }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 9200, outputTokens: 140, turns: 2, durationMs: 4100 }, audioFile: null, specter: null, createdAt: chatNow - 80_050_000, updatedAt: chatNow - 80_050_000 },
+    { id: "3".repeat(32), sessionId: "d".repeat(32), seq: 1, role: "user", content: { text: "Bodrum'da kaldığımız pansiyonu hatırlıyor musun?", attachments: chatMediaPreview ? CHAT_MEDIA : [{ id: "a".repeat(32), kind: "document", name: "bodrum-tatil-notlari-2019-agustos.pdf", chars: 4200, truncated: false, path: "" }] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 80_100_000, updatedAt: chatNow - 80_100_000 },
+    { id: "4".repeat(32), sessionId: "d".repeat(32), seq: 2, role: "assistant", content: { blocks: [...(chatMediaPreview ? [{ type: "tool" as const, id: "draw-preview", name: "draw", input: { title: "Denize bakan iskele" }, status: "done" as const, result: JSON.stringify({ drawing_id: "dd".repeat(16), title: "Denize bakan iskele" }) }] : []), { type: "text", text: "Tabii, **Gümbet'teki** küçük pansiyon. Notlarında şunlar yazıyor:\n\n1. Sabah kahvaltısı bahçede\n2. Akşamları [Bodrum Kalesi](https://www.bodrum-kalesi.example)\n3. `rezervasyon: 12-19 Ağustos`\n\n```\nOda 4 · deniz manzaralı\nGiriş 14:00 · Çıkış 11:00\n```\n\n| Gün | Plan |\n| --- | --- |\n| Salı | Tekne turu |\n| Perşembe | Kale |" }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 9200, outputTokens: 140, turns: 2, durationMs: 4100 }, audioFile: null, specter: null, createdAt: chatNow - 80_050_000, updatedAt: chatNow - 80_050_000 },
     { id: "5".repeat(32), sessionId: "d".repeat(32), seq: 3, role: "user", content: { text: "O akşam gün batımını nereden izlemiştik?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 80_010_000, updatedAt: chatNow - 80_010_000 },
     { id: "6".repeat(32), sessionId: "d".repeat(32), seq: 4, role: "assistant", content: { blocks: [], issue: "connection" }, status: "error", error: "Claude hesabın bağlı değil. Sohbet ayarlarından Claude Code ile giriş yap.", model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 80_000_000, updatedAt: chatNow - 80_000_000 },
   ],

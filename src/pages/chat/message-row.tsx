@@ -1,8 +1,8 @@
 import { memo, useMemo, useState, type ReactNode } from "react";
-import { AlarmClock, AlertCircle, AudioLines, ChevronDown, File, FileText, Film, Ghost, Globe, Link2, Loader2, MessageSquareOff, Package, Pause, PenLine, CircleSlash, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
+import { AlarmClock, AlertCircle, ChevronDown, Ghost, Globe, Link2, Loader2, MessageSquareOff, Pause, PenLine, CircleSlash, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
 
 import { locale, t } from "@/i18n";
-import { fileUrl, type ChatMessage, type TalkPerson, type ChatNoteBlock, type ChatToolBlock, type HelperView, type Photo } from "@/lib/api";
+import { type ChatMessage, type TalkPerson, type ChatNoteBlock, type ChatToolBlock, type HelperView, type Photo } from "@/lib/api";
 import { formatInteger } from "@/lib/format";
 import type { ToolLabel } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,7 @@ import { SearchFrame } from "@/components/chat/collective/search-frame";
 import { DrawingCard } from "@/components/chat/drawing-card";
 import { SongCard } from "@/components/chat/song-card";
 import { PeerMessage, ReceivedFiles } from "./talk/talk-parts";
+import { AttachmentCard, ChatAudio, ChatImage, ChatVideo } from "@/components/chat/chat-media";
 import { AskedCard } from "@/components/chat/question-bar";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ShardAvatar } from "@/components/icons";
@@ -111,12 +112,13 @@ export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, 
         <div className="flex max-w-[80%] flex-wrap justify-end gap-2">
           {attachments.map((a) =>
             a.kind === "image" ? (
-              <img key={a.id} src={fileUrl(a.path)} alt={a.name} loading="lazy" className="h-28 max-w-[220px] rounded-xl bg-background/60 object-cover ring-1 ring-inset ring-border/70" />
+              <ChatImage key={a.id} item={a} at={message.createdAt} imageClassName="h-28 max-w-[220px] max-md:h-24 max-md:max-w-[9rem]" />
+            ) : a.kind === "video" ? (
+              <ChatVideo key={a.id} item={a} className="max-w-xs" />
+            ) : a.kind === "audio" ? (
+              <ChatAudio key={a.id} item={a} className="max-w-sm" />
             ) : (
-              <span key={a.id} className="flex max-w-[260px] items-center gap-2 rounded-xl bg-background/60 px-2.5 py-2 text-[12.5px] text-foreground/85 ring-1 ring-inset ring-border/70" title={a.name}>
-                {a.kind === "video" ? <Film className="size-4 shrink-0 text-brand-lavender" /> : a.kind === "audio" ? <AudioLines className="size-4 shrink-0 text-brand-lavender" /> : a.kind === "package" ? <Package className="size-4 shrink-0 text-brand-lavender" /> : a.kind === "file" ? <File className="size-4 shrink-0 text-brand-lavender" /> : <FileText className="size-4 shrink-0 text-brand-lavender" />}
-                <span className="truncate">{a.name}</span>
-              </span>
+              <AttachmentCard key={a.id} item={a} className="max-w-sm" />
             ),
           )}
         </div>
@@ -366,7 +368,7 @@ export const AssistantMessage = memo(function AssistantMessage({
             )
           ),
         )}
-        {!silent && (message.content.attachments ?? []).length > 0 && <ReceivedFiles items={message.content.attachments ?? []} autoPlay={playFiles && isLast && Date.now() - message.createdAt < 30_000} />}
+        {!silent && (message.content.attachments ?? []).length > 0 && <ReceivedFiles items={message.content.attachments ?? []} at={message.createdAt} autoPlay={playFiles && isLast && Date.now() - message.createdAt < 30_000} />}
         {streaming && !silent && segments.length === 0 && !message.content.retry && <Thinking />}
         {streaming && message.content.retry && <Retrying retry={message.content.retry} />}
         {!silent && !streaming && sources.list.length > 0 && <Sources list={sources.list} />}

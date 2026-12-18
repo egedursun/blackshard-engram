@@ -180,6 +180,8 @@ export interface ChatAttachmentRef {
   chars: number | null;
   truncated: boolean;
   path: string;
+  bytes?: number;
+  missing?: boolean;
 }
 
 export interface ChatAttachment extends ChatAttachmentRef {

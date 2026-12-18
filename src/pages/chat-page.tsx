@@ -12,6 +12,7 @@ import { useSearchStatus } from "@/lib/use-search-status";
 import { useEngrave } from "@/lib/use-engrave";
 import { cn } from "@/lib/utils";
 import { ChatSettingsDialog, type SettingsTab } from "@/components/chat/settings/chat-settings-dialog";
+import { ChatMediaProvider } from "@/components/chat/chat-media";
 import { ArtifactPanel } from "@/components/chat/artifacts/artifact-panel";
 import { ApprovalBar, useApprovals } from "@/components/chat/approval-bar";
 import { QuestionBar, useQuestions } from "@/components/chat/question-bar";
@@ -518,6 +519,7 @@ export function ChatPage({
                     onPick={(s) => void chat.send(s, [])}
                   />
                 ) : (
+                  <ChatMediaProvider key={activeId ?? ""}>
                   <ol className="space-y-7">
                     {messages.map((m) =>
                       m.role === "user" ? (
@@ -559,6 +561,7 @@ export function ChatPage({
                       ),
                     )}
                   </ol>
+                  </ChatMediaProvider>
                 )}
               </div>
             </div>

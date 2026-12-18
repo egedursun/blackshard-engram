@@ -1,19 +1,18 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Download, ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, File, FileText, Film, FolderOpen, Loader2, Package, Star, Tag, UserX, X } from "lucide-react";
+import { ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, Loader2, Star, Tag, UserX, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
-import { api, fileUrl, type ChatAttachmentRef, type MediaItem, type ChatMessage, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
+import { api, type ChatAttachmentRef, type ChatMessage, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
 import { formatCredits, formatInteger } from "@/lib/format";
 import { initialOf } from "@/lib/people";
 import { cn } from "@/lib/utils";
-import { useAction } from "@/lib/use-action";
 import { ShardAvatar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { useFloatingContainer } from "@/components/ui/floating-layer";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { VideoDialog, VideoThumb } from "@/components/media-player";
 import { RecordingPlayer } from "@/components/recording-player";
+import { AttachmentCard, ChatAudio, ChatImage, ChatVideo } from "@/components/chat/chat-media";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CopyId, describeSpecter, specterTitle } from "@/components/chat/collective/shared";
 import { PersonPicker } from "@/components/chat/collective/person-picker";
@@ -21,7 +20,6 @@ import { formatScore } from "@/components/chat/collective/rating";
 import { SpecterPanel } from "@/components/chat/collective/inspect-frame";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
-import { isRemote } from "@/lib/preview-flag";
 
 export function priceText(micro: number): string {
   return micro <= 0 ? t.chat.talk.free : t.collective.credits(formatCredits(micro));
@@ -277,90 +275,26 @@ export function DeliveryNote({ message, onCancel }: { message: TalkMessage; onCa
   );
 }
 
-function FileCard({ item }: { item: ChatAttachmentRef }) {
-  const L = t.chat.composer;
-  const saving = useAction();
-  const Icon = item.kind === "package" ? Package : item.kind === "file" ? File : FileText;
-  const ext = item.name.includes(".") ? item.name.split(".").pop()?.toUpperCase() : null;
-  const meta = [ext, item.kind === "document" && item.chars ? L.chars(item.chars) : item.kind === "package" ? L.package : null].filter(Boolean).join(" · ");
-  return (
-    <div className="flex w-full max-w-md items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/70">
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
-        <Icon className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-medium text-foreground/90" title={item.name}>
-          {item.name}
-        </span>
-        {meta && <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">{meta}</span>}
-      </span>
-      <Tip content={t.archive.detail.saveCopy}>
-        <button type="button" disabled={saving.busy} onClick={() => void saving.run(() => api.archiveSaveCopy(item.id))} aria-label={t.archive.detail.saveCopy} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
-          {saving.busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-        </button>
-      </Tip>
-      {!isRemote && (
-        <Tip content={t.chat.talk.reveal}>
-          <button type="button" onClick={() => void api.archiveReveal(item.id).catch(() => undefined)} aria-label={t.chat.talk.reveal} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-            <FolderOpen className="size-4" />
-          </button>
-        </Tip>
-      )}
-    </div>
-  );
-}
-
-function asVideo(a: ChatAttachmentRef): MediaItem {
-  return { id: a.id, kind: "video", ownerKind: "standalone", ownerKey: "", path: a.path, originalName: a.name, mime: "video/mp4", byteSize: 0, caption: null, position: 0, takenOn: null, createdAt: 0, updatedAt: 0 };
-}
-
-function FileName({ item, icon: Icon }: { item: ChatAttachmentRef; icon: typeof AudioLines }) {
-  return (
-    <span className="flex min-w-0 items-center gap-1.5 px-0.5 text-[11.5px] text-muted-foreground">
-      <Icon className="size-3.5 shrink-0 text-brand-lavender" />
-      <span className="min-w-0 truncate">{item.name}</span>
-{!isRemote && (
-              <button type="button" onClick={() => void api.archiveReveal(item.id).catch(() => undefined)} aria-label={t.chat.talk.reveal} title={t.chat.talk.reveal} className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-md outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-        <FolderOpen className="size-3" />
-      </button>
-      )}
-    </span>
-  );
-}
-
 function ReceivedAudio({ item, autoPlay }: { item: ChatAttachmentRef; autoPlay: boolean }) {
   const adapter = useMemo(() => ({ recordingFile: async () => item.path || null, peaks: (bins: number) => api.collectiveFilePeaks(item.id, bins) }), [item.id, item.path]);
-  return (
-    <div className="w-full max-w-lg space-y-1">
-      <FileName item={item} icon={AudioLines} />
-      <RecordingPlayer adapter={adapter} version={0} autoPlay={autoPlay} />
-    </div>
-  );
+  return <ChatAudio item={item} player={<RecordingPlayer adapter={adapter} version={0} autoPlay={autoPlay} />} />;
 }
 
-export function ReceivedFiles({ items, autoPlay = false }: { items: ChatAttachmentRef[]; autoPlay?: boolean }) {
-  const [video, setVideo] = useState<MediaItem | null>(null);
-  const reveal = (id: string, path: string) => (isRemote ? void window.open(fileUrl(path), "_blank", "noopener") : void api.archiveReveal(id).catch(() => undefined));
+export function ReceivedFiles({ items, at, autoPlay = false }: { items: ChatAttachmentRef[]; at: number; autoPlay?: boolean }) {
   const firstAudio = items.find((a) => a.kind === "audio");
   return (
     <div className="flex flex-col gap-2">
       {items.map((a) =>
         a.kind === "image" ? (
-          <button key={a.id} type="button" onClick={() => reveal(a.id, a.path)} title={t.chat.talk.reveal} className="block w-fit cursor-pointer overflow-hidden rounded-xl ring-1 ring-inset ring-border/70 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <img src={fileUrl(a.path)} alt={a.name} loading="lazy" className="max-h-80 max-w-full object-contain" />
-          </button>
+          <ChatImage key={a.id} item={a} at={at} imageClassName="max-h-80 min-h-24 min-w-24 max-w-[28rem] object-contain max-md:max-w-[16rem]" />
         ) : a.kind === "audio" ? (
           <ReceivedAudio key={a.id} item={a} autoPlay={autoPlay && a === firstAudio} />
         ) : a.kind === "video" ? (
-          <div key={a.id} className="w-fit space-y-1">
-            <FileName item={a} icon={Film} />
-            <VideoThumb item={asVideo(a)} onOpen={() => setVideo(asVideo(a))} label={a.name} className="aspect-video w-72" />
-          </div>
+          <ChatVideo key={a.id} item={a} />
         ) : (
-          <FileCard key={a.id} item={a} />
+          <AttachmentCard key={a.id} item={a} />
         ),
       )}
-      <VideoDialog item={video} onClose={() => setVideo(null)} />
     </div>
   );
 }
@@ -412,7 +346,7 @@ export function PeerMessage({ message, peer, name, person, specters }: { message
           ))}
           <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{new Date(message.createdAt).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</span>
         </div>
-        {files.length > 0 && <ReceivedFiles items={files} />}
+        {files.length > 0 && <ReceivedFiles items={files} at={message.createdAt} />}
         {text && text !== "…" && <div className="w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14.5px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{text}</div>}
       </div>
     </li>

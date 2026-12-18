@@ -413,9 +413,7 @@ pub async fn chat_messages(state: State<'_, AppState>, session_id: String) -> Ap
                 }
             }
             m.audio_file = m.audio_file.take().and_then(|f| file_in(&dir, &f).ok()).map(|p| path_string(&p));
-            if m.role == "user" {
-                chat::resolve_paths(&tenant, &mut m.content);
-            }
+            chat::resolve_paths(&tenant, &mut m.content);
         }
         Ok(list)
     })

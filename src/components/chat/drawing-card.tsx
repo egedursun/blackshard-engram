@@ -2,6 +2,7 @@ import {
   memo,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -12,6 +13,7 @@ import { api, fileUrl, type ArchiveItem, type ChatToolBlock } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { ArchiveDetail } from "@/pages/archive/archive-detail";
+import { useChatImage, type ChatMediaEntry } from "@/components/chat/chat-media";
 
 const ID = /"drawing_id"\s*:\s*"([0-9a-f]{32})"/;
 const MAX_HEIGHT_REM = 22;
@@ -255,9 +257,6 @@ function Drawing({
   const C = t.chat.drawing;
   const [item, setItem] = useState<ArchiveItem | null | undefined>(undefined);
   const [tick, setTick] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-  const [broken, setBroken] = useState(false);
-  const [open, setOpen] = useState(false);
 
   useEffect(
     () =>
@@ -303,6 +302,16 @@ function Drawing({
       </div>
     );
   }
+  return <DrawingView item={item} ratioHint={ratioHint} />;
+}
+
+function DrawingView({ item, ratioHint }: { item: ArchiveItem; ratioHint: number }) {
+  const C = t.chat.drawing;
+  const [loaded, setLoaded] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const [open, setOpen] = useState(false);
+  const entry = useMemo<ChatMediaEntry>(() => ({ id: item.id, name: item.title, path: item.path ?? "", at: item.createdAt, bytes: item.bytes || undefined, missing: item.missing || !item.path || broken, details: () => setOpen(true) }), [item, broken]);
+  const viewer = useChatImage(entry);
   const src = item.path ? fileUrl(item.path) : "";
   const ratio =
     item.width && item.height ? item.width / item.height : ratioHint;
@@ -310,7 +319,8 @@ function Drawing({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        data-chat-media={item.id}
+        onClick={entry.missing ? () => setOpen(true) : viewer.open}
         aria-label={C.open(item.title)}
         className="group block cursor-zoom-in overflow-hidden rounded-xl bg-card/60 text-left ring-1 ring-inset ring-border/60 outline-none transition-shadow hover:ring-border focus-visible:ring-2 focus-visible:ring-ring"
         style={{ width: frameWidth(ratio) }}
@@ -348,6 +358,7 @@ function Drawing({
         />
       </button>
       {open && <ArchiveDetail item={item} onClose={() => setOpen(false)} />}
+      {viewer.standalone}
     </>
   );
 }

@@ -404,9 +404,15 @@ pub fn resolve_paths(data: &UserData, content: &mut Value) {
     let Ok(conn) = data.conn() else { return };
     for item in list.iter_mut() {
         let Some(id) = item.get("id").and_then(Value::as_str).map(str::to_string) else { continue };
-        if let Some(path) = agent::get_any(&conn, &id).ok().flatten().and_then(|r| agent::file_path(data, &r)) {
+        let Some(record) = agent::get_any(&conn, &id).ok().flatten() else {
+            item["missing"] = json!(true);
+            continue;
+        };
+        if let Some(path) = agent::file_path(data, &record) {
             item["path"] = json!(path.to_string_lossy());
         }
+        item["bytes"] = json!(record.byte_size.max(0));
+        item["missing"] = json!(!agent::original_path(data, &record).is_some_and(|p| p.is_file()));
     }
 }
 
@@ -583,6 +589,14 @@ mod tests {
         drop(conn);
         let again = input_for(&data, &session, &stored).unwrap();
         assert!(again.text.contains(&kept.to_string_lossy().into_owned()), "a later turn still finds it");
+        let mut shown = stored.clone();
+        resolve_paths(&data, &mut shown);
+        assert_eq!((shown["attachments"][0]["bytes"].as_i64(), shown["attachments"][0]["missing"].as_bool()), (Some(11), Some(false)), "the chat shows each file's size and that it is there");
+        std::fs::remove_file(&kept).unwrap();
+        agent::remove_any(&data, &*data.conn().unwrap(), &archive.id).unwrap();
+        let mut shown = stored.clone();
+        resolve_paths(&data, &mut shown);
+        assert_eq!((shown["attachments"][0]["missing"].as_bool(), shown["attachments"][2]["missing"].as_bool()), (Some(true), Some(true)), "a file deleted from disk or forgotten in the Archive shows as missing");
         drop(data);
         let _ = std::fs::remove_dir_all(&root);
     }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Film, Pause, Play, X } from "lucide-react";
 
@@ -128,10 +128,11 @@ export function VideoThumb({ item, onOpen, label, className }: { item: MediaItem
   );
 }
 
-export function VideoDialog({ item, onClose }: { item: MediaItem | null; onClose: () => void }) {
+export function VideoDialog({ item, onClose, actions, notice }: { item: MediaItem | null; onClose: () => void; actions?: ReactNode; notice?: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
   const announce = useExclusive(videoRef);
   const open = item !== null;
   const closeHandler = useRef(onClose);
@@ -152,10 +153,10 @@ export function VideoDialog({ item, onClose }: { item: MediaItem | null; onClose
         e.preventDefault();
         closeHandler.current();
       } else if (e.key === "Tab") {
-        const stops = [closeRef.current, videoRef.current].filter((el): el is HTMLButtonElement | HTMLVideoElement => el !== null);
+        const stops = [...(headRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? []), videoRef.current].filter((el): el is HTMLElement => el !== null);
         if (stops.length === 0) return;
         e.preventDefault();
-        const at = stops.indexOf(document.activeElement as HTMLButtonElement | HTMLVideoElement);
+        const at = stops.indexOf(document.activeElement as HTMLElement);
         stops[(at + (e.shiftKey ? stops.length - 1 : 1)) % stops.length].focus();
       }
     };
@@ -171,11 +172,13 @@ export function VideoDialog({ item, onClose }: { item: MediaItem | null; onClose
   const src = fileUrl(item.path);
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={item.caption ?? item.originalName} className="fixed inset-0 z-50 flex flex-col bg-background/90 pb-[var(--safe-bottom)] backdrop-blur-xl max-md:bg-background max-md:backdrop-blur-none" onClick={onClose}>
-      <div className="flex items-center justify-between gap-4 px-6 py-4 max-md:px-4 max-md:pt-[max(var(--safe-top),0.75rem)] max-md:pb-3" onClick={(e) => e.stopPropagation()}>
+      <div ref={headRef} className="flex items-center justify-between gap-4 px-6 py-4 max-md:px-4 max-md:pt-[max(var(--safe-top),0.75rem)] max-md:pb-3" onClick={(e) => e.stopPropagation()}>
         <div className="min-w-0">
           <p className="truncate text-[14px] font-medium text-foreground">{item.caption ?? item.originalName}</p>
           {item.caption && <p className="truncate text-[12px] text-muted-foreground">{item.originalName}</p>}
         </div>
+        <div className="flex shrink-0 items-center gap-2">
+        {actions}
         <button
           ref={closeRef}
           type="button"
@@ -185,7 +188,13 @@ export function VideoDialog({ item, onClose }: { item: MediaItem | null; onClose
         >
           <X className="size-5" />
         </button>
+        </div>
       </div>
+      {notice && (
+        <div className="flex justify-center px-6 pb-3" onClick={(e) => e.stopPropagation()}>
+          {notice}
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 items-center justify-center px-6 pb-8">
         {src && !failed ? (
           <video

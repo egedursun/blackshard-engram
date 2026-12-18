@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { Loader2, Maximize2, Music, Pause, Play, VolumeX } from "lucide-react";
+import { Download, Loader2, Maximize2, Music, Pause, Play, VolumeX } from "lucide-react";
 
 import { api, fileUrl, type ArchiveItem, type ChatToolBlock } from "@/lib/api";
 import { formatClock } from "@/lib/format";
@@ -8,6 +8,7 @@ import { t } from "@/i18n";
 import { useExclusive } from "@/components/media-player";
 import { subscribeTo, TraceRing } from "@/components/chat/drawing-card";
 import { ArchiveDetail } from "@/pages/archive/archive-detail";
+import { SaveNotice, useSaveCopy } from "@/components/chat/chat-media";
 
 const ID = /"song_id"\s*:\s*"([0-9a-f]{32})"/;
 const WIDTH = "min(100%, 34rem)";
@@ -76,6 +77,7 @@ function SongPending({ block }: { block: ChatToolBlock }) {
 }
 
 function Player({ item }: { item: ArchiveItem }) {
+  const save = useSaveCopy(item.id);
   const C = t.chat.song;
   const ref = useRef<HTMLAudioElement | null>(null);
   const announce = useExclusive(ref);
@@ -135,6 +137,16 @@ function Player({ item }: { item: ArchiveItem }) {
         </span>
         <button
           type="button"
+          onClick={save.run}
+          disabled={save.busy || item.missing}
+          aria-label={t.chat.media.downloadNamed(item.title)}
+          title={t.chat.media.download}
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {save.busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+        </button>
+        <button
+          type="button"
           onClick={() => setOpen(true)}
           aria-label={C.open(item.title)}
           title={C.open(item.title)}
@@ -167,6 +179,7 @@ function Player({ item }: { item: ArchiveItem }) {
         </span>
         <span className="w-9 shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{formatClock(duration * 1000)}</span>
       </div>
+      <SaveNotice save={save} bytes={item.bytes} className="px-3.5 pb-3" />
       {open && <ArchiveDetail item={item} onClose={() => setOpen(false)} />}
     </Shell>
   );
