@@ -44,6 +44,13 @@ pub fn load(state: &AppState, vault: &Vault) -> AppResult<Option<String>> {
     Ok(found)
 }
 
+pub fn before_unlock(profile: &str) -> Option<String> {
+    if !writes_keychain() {
+        return None;
+    }
+    native(profile).and_then(|entry| entry.get_password().ok())
+}
+
 pub fn forget(registry: &rusqlite::Connection, profile: &str) -> AppResult<()> {
     if let Some(entry) = native(profile) {
         let _ = entry.delete_credential();

@@ -1,3 +1,8 @@
+function managedState(mode: string): string {
+  if (mode !== "managed") return "off";
+  return new URLSearchParams(window.location.search).get("managed") ?? "ready";
+}
+
 export const NOT_MOBILE = Symbol("not-mobile");
 
 const NAMES = ["iPhone · Safari", "Android · Chrome", "iPad · Safari", "Android · Samsung Internet", "iPhone · Chrome"];
@@ -47,7 +52,7 @@ export function mobilePreview(cmd: string, args?: Record<string, unknown>): unkn
   paired ??= devices();
   switch (cmd) {
     case "mobile_overview":
-      return { devices: paired, mode, keychain: new URLSearchParams(window.location.search).get("keychain") !== "0" };
+      return { devices: paired, mode, keychain: new URLSearchParams(window.location.search).get("keychain") !== "0", managed: managedState(mode) };
     case "mobile_invite":
       mode = (args?.mode as "local" | "managed") ?? mode;
       return { url: "https://egedursun.github.io/blackshard-engram/m/#p=preview", svg: previewQr() };
@@ -55,10 +60,10 @@ export function mobilePreview(cmd: string, args?: Record<string, unknown>): unkn
       return undefined;
     case "mobile_set_mode":
       mode = (args?.mode as "local" | "managed") ?? mode;
-      return { devices: paired, mode, keychain: true };
+      return { devices: paired, mode, keychain: true, managed: managedState(mode) };
     case "mobile_unpair":
       paired = paired.filter((device) => device.id !== args?.device);
-      return { devices: paired, mode, keychain: true };
+      return { devices: paired, mode, keychain: true, managed: managedState(mode) };
     default:
       return NOT_MOBILE;
   }

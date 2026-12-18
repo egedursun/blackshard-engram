@@ -4,6 +4,7 @@ declare const self: ServiceWorkerGlobalScope;
 declare const __APP_VERSION__: string;
 
 const CACHE = `blackshard-mobile-${__APP_VERSION__}`;
+const RANGE_WINDOW = 2 * 1024 * 1024;
 
 self.addEventListener("install", () => {
   void self.skipWaiting();
@@ -50,7 +51,8 @@ async function file(event: FetchEvent): Promise<Response> {
   const path = decodeURIComponent(url.pathname.slice(marker + "/__file/".length));
   const range = /bytes=(\d*)-(\d*)/.exec(event.request.headers.get("range") ?? "");
   const start = range?.[1] ? Number(range[1]) : 0;
-  const end = range?.[2] ? Number(range[2]) : null;
+  const asked = range?.[2] ? Number(range[2]) : null;
+  const end = range ? Math.min(asked ?? Number.MAX_SAFE_INTEGER, start + RANGE_WINDOW - 1) : null;
   const client = (await self.clients.get(event.clientId)) ?? (await self.clients.matchAll({ type: "window" }))[0];
   if (!client) return new Response(null, { status: 503 });
   const channel = new MessageChannel();

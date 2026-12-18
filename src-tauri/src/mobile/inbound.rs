@@ -9,7 +9,7 @@ use libp2p::swarm::{ConnectionDenied, ConnectionHandler, ConnectionHandlerEvent,
 use libp2p::{Multiaddr, PeerId};
 use tokio::sync::mpsc::UnboundedSender;
 
-pub type Arrival = (PeerId, Stream);
+pub type Arrival = (PeerId, Stream, bool);
 
 pub struct Behaviour {
     arrivals: UnboundedSender<Arrival>,
@@ -23,6 +23,7 @@ impl Behaviour {
 
 pub struct Handler {
     remote: PeerId,
+    relayed: bool,
     arrivals: UnboundedSender<Arrival>,
 }
 
@@ -35,7 +36,7 @@ impl ConnectionHandler for Handler {
     type OutboundOpenInfo = Infallible;
 
     fn listen_protocol(&self) -> SubstreamProtocol<Self::InboundProtocol> {
-        SubstreamProtocol::new(ReadyUpgrade::new(super::wire::PROTOCOL), ())
+        SubstreamProtocol::new(ReadyUpgrade::new(if self.relayed { super::managed::SIGNALING } else { super::wire::PROTOCOL }), ())
     }
 
     fn poll(&mut self, _: &mut Context<'_>) -> Poll<ConnectionHandlerEvent<Self::OutboundProtocol, Self::OutboundOpenInfo, Self::ToBehaviour>> {
@@ -48,7 +49,7 @@ impl ConnectionHandler for Handler {
 
     fn on_connection_event(&mut self, event: ConnectionEvent<Self::InboundProtocol, Self::OutboundProtocol, Self::InboundOpenInfo, Self::OutboundOpenInfo>) {
         if let ConnectionEvent::FullyNegotiatedInbound(FullyNegotiatedInbound { protocol: stream, .. }) = event {
-            let _ = self.arrivals.send((self.remote, stream));
+            let _ = self.arrivals.send((self.remote, stream, self.relayed));
         }
     }
 }
@@ -57,12 +58,14 @@ impl NetworkBehaviour for Behaviour {
     type ConnectionHandler = Handler;
     type ToSwarm = Infallible;
 
-    fn handle_established_inbound_connection(&mut self, _: ConnectionId, peer: PeerId, _: &Multiaddr, _: &Multiaddr) -> Result<THandler<Self>, ConnectionDenied> {
-        Ok(Handler { remote: peer, arrivals: self.arrivals.clone() })
+    fn handle_established_inbound_connection(&mut self, _: ConnectionId, peer: PeerId, local: &Multiaddr, _: &Multiaddr) -> Result<THandler<Self>, ConnectionDenied> {
+        let relayed = local.iter().any(|p| matches!(p, libp2p::multiaddr::Protocol::P2pCircuit));
+        Ok(Handler { remote: peer, relayed, arrivals: self.arrivals.clone() })
     }
 
-    fn handle_established_outbound_connection(&mut self, _: ConnectionId, peer: PeerId, _: &Multiaddr, _: Endpoint, _: PortUse) -> Result<THandler<Self>, ConnectionDenied> {
-        Ok(Handler { remote: peer, arrivals: self.arrivals.clone() })
+    fn handle_established_outbound_connection(&mut self, _: ConnectionId, peer: PeerId, addr: &Multiaddr, _: Endpoint, _: PortUse) -> Result<THandler<Self>, ConnectionDenied> {
+        let relayed = addr.iter().any(|p| matches!(p, libp2p::multiaddr::Protocol::P2pCircuit));
+        Ok(Handler { remote: peer, relayed, arrivals: self.arrivals.clone() })
     }
 
     fn on_swarm_event(&mut self, _: FromSwarm) {}

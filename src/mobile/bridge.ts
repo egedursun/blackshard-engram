@@ -8,9 +8,9 @@ export function serveFiles(link: Link): () => void {
     const data = event.data as { type?: string; path?: string; start?: number; end?: number | null } | null;
     if (!data || data.type !== "blackshard-file" || !event.ports[0]) return;
     const port = event.ports[0];
-    let cancelled = false;
+    const stop = new AbortController();
     port.onmessage = (message) => {
-      if (message.data === "cancel") cancelled = true;
+      if (message.data === "cancel") stop.abort();
     };
     void link
       .file(
@@ -19,13 +19,14 @@ export function serveFiles(link: Link): () => void {
         data.end ?? null,
         (head) => port.postMessage({ head }),
         (chunk) => {
-          if (cancelled) return;
+          if (stop.signal.aborted) return;
           const buffer = chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer;
           port.postMessage({ chunk: buffer }, [buffer]);
         },
+        stop.signal,
       )
       .then(() => port.postMessage({ done: true }))
-      .catch((err: unknown) => port.postMessage({ error: err instanceof Error ? err.message : String(err), status: err instanceof RemoteError ? err.code : "unknown" }));
+      .catch((err: unknown) => stop.signal.aborted || port.postMessage({ error: err instanceof Error ? err.message : String(err), status: err instanceof RemoteError ? err.code : "unknown" }));
   };
   navigator.serviceWorker.addEventListener("message", onMessage);
   return () => navigator.serviceWorker.removeEventListener("message", onMessage);

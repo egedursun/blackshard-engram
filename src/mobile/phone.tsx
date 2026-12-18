@@ -55,13 +55,17 @@ function compare(a: string, b: string): number {
   return 0;
 }
 
+function routeOf(fresh: string[] | undefined, kept: string[] | undefined): string[] {
+  return fresh && fresh.length > 0 ? fresh : (kept ?? []);
+}
+
 function pairingFrom(ticket: Ticket, hello: Hello): Pairing {
-  return { profile: hello.profile, name: hello.name, peer: ticket.k, certhash: ticket.c, port: hello.port || ticket.o, ips: Array.from(new Set([...ticket.i, ...hello.ips])), mode: hello.mode, keychain: hello.keychain };
+  return { profile: hello.profile, name: hello.name, peer: ticket.k, certhash: ticket.c, port: hello.port || ticket.o, ips: Array.from(new Set([...ticket.i, ...hello.ips])), mode: hello.mode, keychain: hello.keychain, relay: routeOf(hello.relay, ticket.r), stun: routeOf(hello.stun, ticket.s), collective: hello.collective ?? ticket.x ?? null };
 }
 
 function refreshed(pairing: Pairing, hello: Hello): Pairing {
   const ips = Array.from(new Set([...pairing.ips, ...hello.ips]));
-  return { ...pairing, name: hello.name, port: hello.port || pairing.port, ips, mode: hello.mode, keychain: hello.keychain };
+  return { ...pairing, name: hello.name, port: hello.port || pairing.port, ips, mode: hello.mode, keychain: hello.keychain, relay: routeOf(hello.relay, pairing.relay), stun: routeOf(hello.stun, pairing.stun), collective: hello.collective ?? pairing.collective ?? null };
 }
 
 const UPDATE_GUARD = "blackshard.mobile.updated";
@@ -258,14 +262,29 @@ export function Phone() {
   };
 
   const managed = pairing?.mode === "managed";
+  const [managedIssue, setManagedIssue] = useState<"balance" | "sync" | null>(null);
+  const unreachable = screen.kind === "unreachable";
+  useEffect(() => {
+    if (!unreachable || !managed || !pairing?.collective) {
+      setManagedIssue(null);
+      return;
+    }
+    const stop = new AbortController();
+    void fetch(`${pairing.collective}/v1/mobile/${encodeURIComponent(pairing.peer)}`, { signal: stop.signal })
+      .then((response) => (response.ok ? (response.json() as Promise<{ availability?: string }>) : null))
+      .then((status) => setManagedIssue(status?.availability === "balance" ? "balance" : status?.availability === "sync" ? "sync" : null))
+      .catch(() => undefined);
+    return () => stop.abort();
+  }, [unreachable, managed, pairing?.collective, pairing?.peer]);
   const unreachableBody = useMemo(
     () => (
       <>
+        {managedIssue && <p className="mb-2 font-medium text-foreground">{managedIssue === "balance" ? P.managedBalance : P.managedSync}</p>}
         <p>{managed ? P.unreachableManaged : P.unreachableLocal}</p>
         {pairing && !pairing.keychain && <p className="mt-2">{P.unlockOnDesktop}</p>}
       </>
     ),
-    [P, managed, pairing],
+    [P, managed, managedIssue, pairing],
   );
 
   switch (screen.kind) {

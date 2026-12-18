@@ -1,5 +1,9 @@
 import { createLibp2p, type Libp2p } from "libp2p";
-import { webRTCDirect } from "@libp2p/webrtc";
+import { webRTC, webRTCDirect } from "@libp2p/webrtc";
+import { circuitRelayTransport } from "@libp2p/circuit-relay-v2";
+import { noise } from "@chainsafe/libp2p-noise";
+import { yamux } from "@chainsafe/libp2p-yamux";
+import { identify } from "@libp2p/identify";
 import { generateKeyPair, privateKeyFromProtobuf, privateKeyToProtobuf } from "@libp2p/crypto/keys";
 import { multiaddr, type Multiaddr } from "@multiformats/multiaddr";
 import type { Connection, PrivateKey, Stream } from "@libp2p/interface";
@@ -23,6 +27,9 @@ export interface Pairing {
   ips: string[];
   mode: Mode;
   keychain: boolean;
+  relay?: string[];
+  stun?: string[];
+  collective?: string | null;
 }
 
 export interface Ticket {
@@ -35,6 +42,9 @@ export interface Ticket {
   i: string[];
   t: string;
   m: Mode;
+  r?: string[];
+  s?: string[];
+  x?: string;
 }
 
 export interface Hello {
@@ -48,6 +58,9 @@ export interface Hello {
   port: number;
   ips: string[];
   vapid?: string | null;
+  relay?: string[];
+  stun?: string[];
+  collective?: string | null;
 }
 
 export class RemoteError extends Error {
@@ -128,8 +141,18 @@ async function deviceKey(): Promise<PrivateKey> {
   return key;
 }
 
-function addresses(pairing: Pick<Pairing, "ips" | "port" | "certhash">): Multiaddr[] {
-  return pairing.ips.map((ip) => multiaddr(`/${ip.includes(":") ? "ip6" : "ip4"}/${ip}/udp/${pairing.port}/webrtc-direct/certhash/${pairing.certhash}`));
+type Target = Pick<Pairing, "ips" | "port" | "certhash" | "peer" | "relay" | "stun">;
+
+function addresses(target: Target): Multiaddr[] {
+  const direct = target.ips.map((ip) => multiaddr(`/${ip.includes(":") ? "ip6" : "ip4"}/${ip}/udp/${target.port}/webrtc-direct/certhash/${target.certhash}`));
+  const relayed = (target.relay ?? []).flatMap((relay) => {
+    try {
+      return [multiaddr(`${relay}/p2p-circuit/webrtc/p2p/${target.peer}`)];
+    } catch {
+      return [];
+    }
+  });
+  return [...direct, ...relayed];
 }
 
 async function race(node: Libp2p, targets: Multiaddr[], peer: string): Promise<Connection> {
@@ -155,9 +178,17 @@ async function race(node: Libp2p, targets: Multiaddr[], peer: string): Promise<C
   }
 }
 
+const ZIPPED = typeof DecompressionStream !== "undefined";
+
+async function unzipJson(bytes: Uint8Array): Promise<unknown> {
+  const plain = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(plain).text());
+}
+
 interface Reply<T> {
   ok?: T;
   bytes?: number;
+  zipped?: number;
   err?: { code?: string; message?: string };
 }
 
@@ -173,9 +204,9 @@ export class Link {
 
   constructor(private pairing: Pairing | Ticket) {}
 
-  get target(): Pick<Pairing, "ips" | "port" | "certhash" | "peer"> {
+  get target(): Target {
     const p = this.pairing;
-    return "k" in p ? { ips: p.i, port: p.o, certhash: p.c, peer: p.k } : p;
+    return "k" in p ? { ips: p.i, port: p.o, certhash: p.c, peer: p.k, relay: p.r ?? [], stun: p.s ?? [] } : p;
   }
 
   onStatus(listener: (up: boolean) => void): () => void {
@@ -189,9 +220,14 @@ export class Link {
 
   private async start(): Promise<Libp2p> {
     if (this.node) return this.node;
+    const dataChannel = { maxMessageSize: 8192 };
+    const iceServers = (this.target.stun ?? []).map((urls) => ({ urls }));
     const node = await createLibp2p({
       privateKey: await deviceKey(),
-      transports: [webRTCDirect({ dataChannel: { maxMessageSize: 8192 } })],
+      transports: [webRTCDirect({ dataChannel }), circuitRelayTransport(), webRTC({ dataChannel, rtcConfiguration: { iceServers } })],
+      connectionEncrypters: [noise()],
+      streamMuxers: [yamux()],
+      services: { identify: identify({ runOnConnectionOpen: false }) },
       connectionGater: { denyDialMultiaddr: () => false },
     });
     node.addEventListener("connection:close", (event) => {
@@ -238,6 +274,7 @@ export class Link {
       const reply = await reader.json<Reply<T>>();
       if (reply.err) throw new RemoteError(reply.err.code ?? "unknown", reply.err.message ?? "");
       if (reply.bytes !== undefined) return reader.body();
+      if (reply.zipped !== undefined) return (await unzipJson(await reader.body())) as T;
       return reply.ok as T;
     } finally {
       void stream.close().catch(() => undefined);
@@ -261,12 +298,12 @@ export class Link {
   }
 
   async call(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
-    const result = await this.exchange({ t: "call", cmd, args: args ?? {} });
+    const result = await this.exchange({ t: "call", cmd, args: args ?? {}, z: ZIPPED });
     return result instanceof Uint8Array ? result.buffer.slice(result.byteOffset, result.byteOffset + result.byteLength) : result;
   }
 
   async upload(cmd: string, bytes: Uint8Array, headers?: Record<string, string>): Promise<unknown> {
-    const result = await this.exchange({ t: "upload", cmd, headers: headers ?? {} }, bytes);
+    const result = await this.exchange({ t: "upload", cmd, headers: headers ?? {}, z: ZIPPED }, bytes);
     return result instanceof Uint8Array ? result.buffer.slice(result.byteOffset, result.byteOffset + result.byteLength) : result;
   }
 
@@ -275,8 +312,10 @@ export class Link {
     return result.path;
   }
 
-  async file(path: string, start: number, end: number | null, onHead: (head: { size: number; start: number; end: number; type: string }) => void, onChunk: (chunk: Uint8Array) => void): Promise<void> {
+  async file(path: string, start: number, end: number | null, onHead: (head: { size: number; start: number; end: number; type: string }) => void, onChunk: (chunk: Uint8Array) => void, signal?: AbortSignal): Promise<void> {
     const stream = await this.open();
+    const cancel = () => stream.abort(new Error("cancelled"));
+    signal?.addEventListener("abort", cancel, { once: true });
     try {
       await sendJson(stream, { t: "file", path, start, end });
       const reader = new Reader(stream);
@@ -285,7 +324,8 @@ export class Link {
       if (reply.ok) onHead(reply.ok);
       await reader.body(onChunk);
     } finally {
-      void stream.close().catch(() => undefined);
+      signal?.removeEventListener("abort", cancel);
+      if (!signal?.aborted) void stream.close().catch(() => undefined);
     }
   }
 

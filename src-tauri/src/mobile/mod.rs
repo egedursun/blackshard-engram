@@ -1,6 +1,7 @@
 pub mod addrs;
 pub mod dispatch;
 mod inbound;
+pub mod managed;
 pub mod push;
 pub mod secrets;
 mod session;
@@ -13,7 +14,7 @@ use futures_util::StreamExt;
 use libp2p::core::muxing::StreamMuxerBox;
 use libp2p::multiaddr::Protocol;
 use libp2p::swarm::SwarmEvent;
-use libp2p::{identity, Multiaddr, PeerId, Transport};
+use libp2p::{identity, noise, tcp, yamux, Multiaddr, PeerId, Transport};
 use parking_lot::Mutex;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -23,6 +24,27 @@ use crate::state::AppState;
 pub use secrets::{Device, Mode, Secrets, Store};
 
 pub const CHANGED_EVENT: &str = "mobile://changed";
+const RELAY_RETRY_SECS: u64 = 30;
+
+pub trait Duplex: futures_util::AsyncRead + futures_util::AsyncWrite + Unpin + Send {}
+
+impl<T: futures_util::AsyncRead + futures_util::AsyncWrite + Unpin + Send> Duplex for T {}
+
+pub type Pipe = Box<dyn Duplex>;
+
+#[allow(unreachable_code)]
+mod combined {
+    use libp2p::relay;
+    use libp2p::swarm::NetworkBehaviour;
+
+    #[derive(NetworkBehaviour)]
+    pub struct Behaviour {
+        pub inbound: super::inbound::Behaviour,
+        pub relay: relay::client::Behaviour,
+    }
+}
+
+use combined::Behaviour;
 const STAGING: &str = "mobile-staging";
 
 enum Order {
@@ -38,6 +60,7 @@ struct Node {
     store: Store,
     connected: Arc<Mutex<HashSet<PeerId>>>,
     orders: tokio::sync::mpsc::UnboundedSender<Order>,
+    managed: managed::Shared,
 }
 
 struct Pairing {
@@ -61,7 +84,7 @@ fn app() -> Option<&'static AppHandle> {
     APP.get()
 }
 
-fn changed() {
+pub(crate) fn changed() {
     if let Some(app) = app() {
         crate::alerts::emit_desktop(app, CHANGED_EVENT, ());
     }
@@ -135,7 +158,8 @@ pub fn start(app: AppHandle) {
 }
 
 pub fn profile_opened(profile: &str) {
-    if inner().lock().nodes.contains_key(profile) {
+    if let Some(wake) = inner().lock().nodes.get(profile).map(|node| Arc::clone(&node.managed.wake)) {
+        wake.notify_one();
         changed();
         return;
     }
@@ -159,6 +183,8 @@ pub fn profile_closed(profile: &str) {
 fn stop(profile: &str) {
     if let Some(node) = inner().lock().nodes.remove(profile) {
         let _ = node.orders.send(Order::Stop);
+        managed::close_all(&node.managed.connections);
+        node.managed.wake.notify_one();
     }
 }
 
@@ -192,9 +218,13 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
     let (arrivals, mut incoming) = tokio::sync::mpsc::unbounded_channel();
     let mut swarm = libp2p::SwarmBuilder::with_existing_identity(key)
         .with_tokio()
+        .with_tcp(tcp::Config::default(), noise::Config::new, yamux::Config::default)
+        .map_err(|e| AppError::Internal(e.to_string()))?
         .with_other_transport(|k| libp2p_webrtc::tokio::Transport::new(k.clone(), cert).map(|(p, c), _| (p, StreamMuxerBox::new(c))))
         .unwrap_or_else(|never| match never {})
-        .with_behaviour(|_| inbound::Behaviour::new(arrivals))
+        .with_relay_client(noise::Config::new, yamux::Config::default)
+        .map_err(|e| AppError::Internal(e.to_string()))?
+        .with_behaviour(|_, relay| Behaviour { inbound: inbound::Behaviour::new(arrivals), relay })
         .unwrap_or_else(|never| match never {})
         .with_swarm_config(|c| c.with_idle_connection_timeout(std::time::Duration::from_secs(120)).with_max_negotiating_inbound_streams(1024))
         .build();
@@ -212,7 +242,10 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
         store,
         connected: Arc::new(Mutex::new(HashSet::new())),
         orders,
+        managed: managed::Shared::default(),
     };
+    let shared_managed = node.managed.clone();
+    let (relay_orders, mut relay_rx) = tokio::sync::mpsc::unbounded_channel();
     let certhash = Arc::clone(&node.certhash);
     let connected = Arc::clone(&node.connected);
     let shared = Arc::clone(&node.secrets);
@@ -221,20 +254,55 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
     let owner = profile.to_string();
     let state_for_streams = state.clone();
     let streams_owner = owner.clone();
+    let signaling = shared_managed.clone();
     tauri::async_runtime::spawn(async move {
-        while let Some((remote, stream)) = incoming.recv().await {
-            tauri::async_runtime::spawn(session::serve(state_for_streams.clone(), streams_owner.clone(), remote, stream));
+        while let Some((remote, stream, relayed)) = incoming.recv().await {
+            if relayed {
+                if managed::accepts(&streams_owner, &remote) {
+                    tauri::async_runtime::spawn(managed::answer(state_for_streams.clone(), streams_owner.clone(), remote, stream, signaling.clone()));
+                }
+                continue;
+            }
+            tauri::async_runtime::spawn(session::serve(state_for_streams.clone(), streams_owner.clone(), remote, Box::new(stream)));
         }
     });
+    tauri::async_runtime::spawn(managed::run(state.clone(), owner.clone(), peer, shared_managed, relay_orders));
     let state = state.clone();
     tauri::async_runtime::spawn(async move {
+        let mut relay_addr: Option<Multiaddr> = None;
+        let mut relay_listener: Option<libp2p::core::transport::ListenerId> = None;
+        let mut relay_retry = tokio::time::interval(std::time::Duration::from_secs(RELAY_RETRY_SECS));
         loop {
             tokio::select! {
                 order = orders_rx.recv() => match order {
                     Some(Order::Disconnect(remote)) => { let _ = swarm.disconnect_peer_id(remote); }
                     Some(Order::Stop) | None => break,
                 },
+                order = relay_rx.recv() => match order {
+                    Some(managed::Relay::Listen(addr)) => {
+                        if let Some(id) = relay_listener.take() {
+                            swarm.remove_listener(id);
+                        }
+                        relay_listener = swarm.listen_on(addr.clone().with(Protocol::P2pCircuit)).ok();
+                        relay_addr = Some(addr);
+                    }
+                    Some(managed::Relay::Stop) => {
+                        if let Some(id) = relay_listener.take() {
+                            swarm.remove_listener(id);
+                        }
+                        relay_addr = None;
+                    }
+                    None => {}
+                },
+                _ = relay_retry.tick() => {
+                    if let (Some(addr), None) = (relay_addr.as_ref(), relay_listener.as_ref()) {
+                        relay_listener = swarm.listen_on(addr.clone().with(Protocol::P2pCircuit)).ok();
+                    }
+                }
                 event = swarm.select_next_some() => match event {
+                    SwarmEvent::ListenerClosed { listener_id, .. } if relay_listener == Some(listener_id) => {
+                        relay_listener = None;
+                    }
                     SwarmEvent::NewListenAddr { address, .. } => {
                         if let Some(hash) = address.iter().find_map(|p| match p { Protocol::Certhash(h) => Some(h), _ => None }) {
                             let text = Protocol::Certhash(hash).to_string();
@@ -270,6 +338,17 @@ fn seen(state: &AppState, profile: &str, shared: &Arc<Mutex<Secrets>>, peer: &Pe
         secrets.clone()
     };
     let _ = secrets::save(state, profile, &snapshot);
+}
+
+pub(crate) fn seen_now(state: &AppState, profile: &str, peer: &PeerId) {
+    let shared = inner().lock().nodes.get(profile).map(|node| Arc::clone(&node.secrets));
+    if let Some(shared) = shared {
+        seen(state, profile, &shared, peer);
+    }
+}
+
+pub(crate) fn route_of(profile: &str) -> Option<managed::Route> {
+    inner().lock().nodes.get(profile).and_then(|node| node.managed.route.lock().clone())
 }
 
 pub(crate) fn device_of(profile: &str, peer: &PeerId) -> Option<Device> {
@@ -374,6 +453,7 @@ pub struct Overview {
     pub devices: Vec<DeviceView>,
     pub mode: Mode,
     pub keychain: bool,
+    pub managed: managed::Managed,
 }
 
 pub fn overview(state: &AppState, profile: &str) -> AppResult<Overview> {
@@ -381,12 +461,13 @@ pub fn overview(state: &AppState, profile: &str) -> AppResult<Overview> {
     if let Some(node) = guard.nodes.get(profile) {
         let secrets = node.secrets.lock();
         let connected = node.connected.lock();
+        let over_managed = node.managed.connections.lock();
         let devices = secrets
             .devices
             .iter()
-            .map(|d| DeviceView { id: d.id.clone(), name: d.name.clone(), paired_at: d.paired_at, last_seen: d.last_seen, connected: d.id.parse::<PeerId>().is_ok_and(|p| connected.contains(&p)) })
+            .map(|d| DeviceView { id: d.id.clone(), name: d.name.clone(), paired_at: d.paired_at, last_seen: d.last_seen, connected: d.id.parse::<PeerId>().is_ok_and(|p| connected.contains(&p) || over_managed.contains_key(&p)) })
             .collect();
-        return Ok(Overview { devices, mode: secrets.mode, keychain: node.store == Store::Keychain });
+        return Ok(Overview { devices, mode: secrets.mode, keychain: node.store == Store::Keychain, managed: *node.managed.status.lock() });
     }
     drop(guard);
     let stored = secrets::load(state, profile)?;
@@ -398,7 +479,7 @@ pub fn overview(state: &AppState, profile: &str) -> AppResult<Overview> {
         ),
         None => (Vec::new(), Mode::default(), true),
     };
-    Ok(Overview { devices, mode, keychain })
+    Ok(Overview { devices, mode, keychain, managed: managed::Managed::Off })
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -419,6 +500,12 @@ struct Ticket<'a> {
     i: Vec<String>,
     t: &'a str,
     m: Mode,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    r: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    s: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    x: Option<String>,
 }
 
 pub const PWA_URL: &str = match option_env!("BLACKSHARD_MOBILE_URL") {
@@ -450,7 +537,21 @@ pub async fn invite(state: &AppState, profile: &str, name: &str, mode: Mode) -> 
             _ => return Err(AppError::Internal(crate::t!("core.mobile.not_running"))),
         }
     };
-    let ticket = Ticket { v: 1, p: profile, n: name, k: peer.to_string(), c: certhash, o: port, i: addrs::all().iter().map(ToString::to_string).collect(), t: &token, m: mode };
+    let route = if mode == Mode::Managed { managed_route(profile).await } else { None };
+    let ticket = Ticket {
+        v: 1,
+        p: profile,
+        n: name,
+        k: peer.to_string(),
+        c: certhash,
+        o: port,
+        i: addrs::all().iter().map(ToString::to_string).collect(),
+        t: &token,
+        m: mode,
+        r: route.as_ref().map(|r| r.relay.clone()).unwrap_or_default(),
+        s: route.as_ref().map(|r| r.stun.clone()).unwrap_or_default(),
+        x: route.map(|r| r.collective),
+    };
     let json = serde_json::to_vec(&ticket).map_err(|e| AppError::Internal(e.to_string()))?;
     let url = format!("{PWA_URL}#p={}", base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, json));
     let svg = qrcode::QrCode::with_error_correction_level(url.as_bytes(), qrcode::EcLevel::M)
@@ -461,6 +562,19 @@ pub async fn invite(state: &AppState, profile: &str, name: &str, mode: Mode) -> 
         .light_color(qrcode::render::svg::Color("#ffffff"))
         .build();
     Ok(Invitation { url, svg })
+}
+
+async fn managed_route(profile: &str) -> Option<managed::Route> {
+    for _ in 0..50 {
+        let shared = inner().lock().nodes.get(profile).map(|node| node.managed.clone())?;
+        let status = *shared.status.lock();
+        let route = shared.route.lock().clone();
+        if status != managed::Managed::Connecting && status != managed::Managed::Off {
+            return route;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    None
 }
 
 pub fn inviting(profile: &str) -> bool {
@@ -484,6 +598,7 @@ pub fn set_mode(state: &AppState, profile: &str, mode: Mode) -> AppResult<()> {
             return Ok(());
         }
         secrets.mode = mode;
+        node.managed.wake.notify_one();
         secrets.clone()
     };
     secrets::save(state, profile, &snapshot)?;
@@ -500,6 +615,7 @@ pub fn unpair(state: &AppState, profile: &str, id: &str) -> AppResult<()> {
         let peer = id.parse::<PeerId>().ok();
         if let Some(peer) = peer {
             let _ = node.orders.send(Order::Disconnect(peer));
+            managed::close(&node.managed.connections, &peer);
         }
         (secrets.clone(), peer, secrets.devices.is_empty())
     };

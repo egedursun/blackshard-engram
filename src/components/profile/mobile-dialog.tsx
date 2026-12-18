@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Camera, Check, CheckCircle2, Globe2, Link2, Loader2, MoonStar, PlusSquare, ScanLine, Share, ShieldCheck, Smartphone, Trash2, Wifi, type LucideIcon } from "lucide-react";
 
-import { api, toBackendError, type MobileDevice, type MobileInvitation, type MobileMode, type MobileOverview } from "@/lib/api";
+import { api, toBackendError, type MobileDevice, type MobileInvitation, type ManagedState, type MobileMode, type MobileOverview } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -82,6 +82,17 @@ function Steps({ platform }: { platform: Platform }) {
         );
       })}
     </ol>
+  );
+}
+
+function ManagedLine({ state }: { state: ManagedState }) {
+  const D = t.mobile.dialog;
+  const tone = state === "ready" ? "bg-emerald-400" : state === "connecting" ? "bg-brand-cyan animate-pulse" : "bg-amber-400";
+  return (
+    <p className="flex items-start gap-2.5 rounded-xl bg-background/40 px-3 py-2 text-[12px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/60" role="status">
+      <span aria-hidden="true" className={cn("mt-[7px] size-1.5 shrink-0 rounded-full", tone)} />
+      <span>{D.managedState[state]}</span>
+    </p>
   );
 }
 
@@ -314,6 +325,7 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
                           </Button>
                         </div>
                       )}
+                      {mode === "managed" && overview && overview.managed !== "off" && !(!managedReady && status !== null) && <ManagedLine state={overview.managed} />}
                     </ModeCard>
                   </div>
                 </section>

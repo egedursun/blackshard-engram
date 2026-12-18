@@ -10,10 +10,13 @@ export interface MobileDevice {
   connected: boolean;
 }
 
+export type ManagedState = "off" | "connecting" | "ready" | "balance" | "sync" | "offline";
+
 export interface MobileOverview {
   devices: MobileDevice[];
   mode: MobileMode;
   keychain: boolean;
+  managed: ManagedState;
 }
 
 export interface MobileInvitation {

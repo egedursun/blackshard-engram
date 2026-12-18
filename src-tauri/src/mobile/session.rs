@@ -1,15 +1,16 @@
 use std::path::{Path, PathBuf};
 
 use futures_util::{AsyncReadExt, AsyncWriteExt};
-use libp2p::{PeerId, Stream};
+use libp2p::PeerId;
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
 use super::dispatch::{self, Answer, Body};
-use super::wire;
+use super::{wire, Pipe};
 use crate::state::AppState;
 
 const UPLOAD_LIMIT: usize = 1 << 30;
+const ZIP_FROM: usize = 16 * 1024;
 
 const STAGED_PATHS: &[(&str, &str)] = &[
     ("dna_add", "paths"),
@@ -38,11 +39,15 @@ enum Request {
         args: serde_json::Value,
         #[serde(default)]
         headers: serde_json::Map<String, serde_json::Value>,
+        #[serde(default)]
+        z: bool,
     },
     Upload {
         cmd: String,
         #[serde(default)]
         headers: serde_json::Map<String, serde_json::Value>,
+        #[serde(default)]
+        z: bool,
     },
     Stage {
         name: String,
@@ -75,6 +80,9 @@ struct Hello {
     port: u16,
     ips: Vec<String>,
     vapid: Option<String>,
+    relay: Vec<String>,
+    stun: Vec<String>,
+    collective: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -82,6 +90,7 @@ struct Hello {
 enum Reply<T: Serialize> {
     Ok(T),
     Bytes(usize),
+    Zipped(usize),
     Err(serde_json::Value),
 }
 
@@ -92,6 +101,7 @@ fn error(code: &str, message: String) -> serde_json::Value {
 fn hello(state: &AppState, profile: &str) -> Result<Hello, serde_json::Value> {
     let conn = state.registry_conn().map_err(|e| error("internal", e.to_string()))?;
     let found = crate::profiles::get(&conn, profile).map_err(|e| error("internal", e.to_string()))?.ok_or_else(|| error("not_found", crate::t!("core.profile.not_found")))?;
+    let route = super::route_of(profile);
     Ok(Hello {
         desktop: crate::VERSION,
         profile: found.id,
@@ -103,19 +113,22 @@ fn hello(state: &AppState, profile: &str) -> Result<Hello, serde_json::Value> {
         port: super::port_of(profile).unwrap_or_default(),
         ips: super::addrs::all().iter().map(ToString::to_string).collect(),
         vapid: super::vapid_of(profile),
+        relay: route.as_ref().map(|r| r.relay.clone()).unwrap_or_default(),
+        stun: route.as_ref().map(|r| r.stun.clone()).unwrap_or_default(),
+        collective: route.map(|r| r.collective),
     })
 }
 
-async fn reply<T: Serialize>(stream: &mut Stream, value: Reply<T>) -> std::io::Result<()> {
+async fn reply<T: Serialize>(stream: &mut Pipe, value: Reply<T>) -> std::io::Result<()> {
     wire::write_json(stream, &value).await
 }
 
-pub async fn serve(state: AppState, profile: String, remote: PeerId, mut stream: Stream) {
+pub async fn serve(state: AppState, profile: String, remote: PeerId, mut stream: Pipe) {
     let _ = handle(&state, &profile, remote, &mut stream).await;
     let _ = stream.close().await;
 }
 
-async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Stream) -> std::io::Result<()> {
+async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pipe) -> std::io::Result<()> {
     let request: Request = wire::read_json(stream).await?;
     let paired = super::device_of(profile, &remote).is_some();
     if let Request::Pair { token, name } = &request {
@@ -149,19 +162,19 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut St
             reply(stream, saved.map(|_| ()).map_err(|e| error("internal", e.to_string())).map_or_else(Reply::Err, Reply::Ok)).await
         }
         _ if state.runtime(profile).is_none() => reply::<()>(stream, Reply::Err(error("locked", crate::t!("core.mobile.locked")))).await,
-        Request::Call { cmd, args, headers } => {
+        Request::Call { cmd, args, headers, z } => {
             if let Err(e) = staged_only(state, profile, &cmd, &args) {
                 return reply::<()>(stream, Reply::Err(e)).await;
             }
             let Some(app) = super::app() else { return Ok(()) };
             let answer = dispatch::invoke(app, profile, &cmd, Body::Json(args), &headers).await;
-            answer_back(stream, answer).await
+            answer_back(stream, answer, z).await
         }
-        Request::Upload { cmd, headers } => {
+        Request::Upload { cmd, headers, z } => {
             let body = wire::read_body(stream, UPLOAD_LIMIT).await?;
             let Some(app) = super::app() else { return Ok(()) };
             let answer = dispatch::invoke(app, profile, &cmd, Body::Raw(body), &headers).await;
-            answer_back(stream, answer).await
+            answer_back(stream, answer, z).await
         }
         Request::Stage { name } => {
             let staged = stage(state, profile, &remote, &name, stream).await;
@@ -221,7 +234,7 @@ fn staged_only(state: &AppState, profile: &str, cmd: &str, args: &serde_json::Va
     }
 }
 
-async fn stage(state: &AppState, profile: &str, remote: &PeerId, name: &str, stream: &mut Stream) -> std::io::Result<PathBuf> {
+async fn stage(state: &AppState, profile: &str, remote: &PeerId, name: &str, stream: &mut Pipe) -> std::io::Result<PathBuf> {
     let safe: String = Path::new(name).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default().chars().filter(|c| !c.is_control() && *c != '/' && *c != '\\').collect();
     let safe = if safe.is_empty() || safe == "." || safe == ".." { "file".to_string() } else { safe };
     let dir = staging_of(state, profile, remote).join(uuid::Uuid::new_v4().simple().to_string());
@@ -239,8 +252,19 @@ async fn stage(state: &AppState, profile: &str, remote: &PeerId, name: &str, str
     Ok(path)
 }
 
-async fn answer_back(stream: &mut Stream, answer: Answer) -> std::io::Result<()> {
+fn gzip(text: &str) -> std::io::Result<Vec<u8>> {
+    let mut encoder = flate2::write::GzEncoder::new(Vec::with_capacity(text.len() / 4), flate2::Compression::default());
+    std::io::Write::write_all(&mut encoder, text.as_bytes())?;
+    encoder.finish()
+}
+
+async fn answer_back(stream: &mut Pipe, answer: Answer, zipped: bool) -> std::io::Result<()> {
     match answer {
+        Answer::Json(text) if zipped && text.len() >= ZIP_FROM => {
+            let packed = tokio::task::spawn_blocking(move || gzip(&text)).await.map_err(std::io::Error::other)??;
+            reply::<()>(stream, Reply::Zipped(packed.len())).await?;
+            wire::write_body(stream, &packed).await
+        }
         Answer::Json(text) => {
             let value: serde_json::Value = serde_json::from_str(&text).unwrap_or(serde_json::Value::Null);
             reply(stream, Reply::Ok(value)).await
@@ -259,7 +283,7 @@ fn readable(state: &AppState, profile: &str, path: &Path) -> bool {
     path.is_absolute() && path.starts_with(&root) && !path.components().any(|c| matches!(c, std::path::Component::ParentDir)) && app.asset_protocol_scope().is_allowed(path)
 }
 
-async fn send_file(state: &AppState, profile: &str, raw: &str, start: u64, end: Option<u64>, stream: &mut Stream) -> std::io::Result<()> {
+async fn send_file(state: &AppState, profile: &str, raw: &str, start: u64, end: Option<u64>, stream: &mut Pipe) -> std::io::Result<()> {
     let path = PathBuf::from(raw);
     if !readable(state, profile, &path) {
         return reply::<()>(stream, Reply::Err(error("forbidden", crate::t!("core.mobile.file_forbidden")))).await;
@@ -295,7 +319,7 @@ struct Interest {
     off: Option<String>,
 }
 
-async fn events(profile: &str, stream: &mut Stream) -> std::io::Result<()> {
+async fn events(profile: &str, stream: &mut Pipe) -> std::io::Result<()> {
     let mut deliveries = super::deliveries();
     let mut wanted: std::collections::HashSet<String> = std::collections::HashSet::new();
     let (mut reader, mut writer) = AsyncReadExt::split(stream);
