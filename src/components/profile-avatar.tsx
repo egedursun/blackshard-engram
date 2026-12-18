@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { PhotoCrop } from "@/lib/api";
 import { cropStyle, profilePhotoUrl, useProfilePhoto } from "@/lib/profile-photo";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,18 @@ export function CroppedPhoto({ src, crop, className }: { src: string; crop: Phot
 
 export function ProfileAvatar({ seed, initial, className }: { seed: string; initial: string; className?: string }) {
   const { photo } = useProfilePhoto(seed);
-  if (!photo) return <ShardAvatar seed={seed} initial={initial} className={className} />;
-  return <CroppedPhoto src={profilePhotoUrl(photo)} crop={photo.crop} className={className} />;
+  const src = photo ? profilePhotoUrl(photo) : null;
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    let live = true;
+    const probe = new Image();
+    probe.onerror = () => live && setFailed(src);
+    probe.src = src;
+    return () => {
+      live = false;
+    };
+  }, [src]);
+  if (!photo || !src || failed === src) return <ShardAvatar seed={seed} initial={initial} className={className} />;
+  return <CroppedPhoto src={src} crop={photo.crop} className={className} />;
 }

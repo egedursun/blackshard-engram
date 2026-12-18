@@ -227,7 +227,7 @@ export function RatingPicker({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground",
+        "inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full bg-card/60 py-1 pr-2 pl-3 text-[11.5px] text-muted-foreground ring-1 ring-inset ring-border/60",
         className,
       )}
     >

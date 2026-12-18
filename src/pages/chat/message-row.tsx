@@ -398,7 +398,8 @@ export const AssistantMessage = memo(function AssistantMessage({
           </div>
         )}
         {!streaming && (
-          <div className={cn("-ml-1 flex items-center gap-0.5 transition-opacity", speaking || isLast ? "opacity-100" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100")}>
+          <div className={cn("flex w-full flex-wrap items-center gap-x-2 gap-y-2 transition-opacity", mine ? "justify-end" : "-ml-1", speaking || isLast || footer ? "opacity-100" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100")}>
+            <span className={cn("flex shrink-0 items-center gap-0.5", mine && "order-2")}>
             {text && <CopyButton text={text} />}
             {isLast && !fixed && message.status !== "error" && (
               <IconButton label={P.regenerate} onClick={() => onRetry(message)} disabled={!canRegenerate}>
@@ -410,8 +411,9 @@ export const AssistantMessage = memo(function AssistantMessage({
                 {speech === "play" ? <Pause className="size-3.5" /> : speaking ? <Loader2 className="size-3.5 animate-spin" /> : <Volume2 className="size-3.5" />}
               </IconButton>
             )}
+            </span>
             {(message.usage || specterName) && (
-              <span className="ml-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-muted-foreground/80 tabular-nums">
+              <span className={cn("flex min-w-0 items-center gap-x-1.5 text-[11px] text-muted-foreground/80 tabular-nums", mine && "order-1")}>
                 {message.usage && (
                   <Tip className="shrink-0" content={P.usage(formatInteger(message.usage.inputTokens), formatInteger(message.usage.outputTokens))}>
                     <span className="shrink-0 cursor-default whitespace-nowrap">
@@ -431,7 +433,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                 )}
               </span>
             )}
-            {footer && <span className="ml-2 min-w-0">{footer}</span>}
+            {footer && <div className={cn("order-3 flex min-w-0 basis-full", mine && "justify-end")}>{footer}</div>}
           </div>
         )}
       </div>
