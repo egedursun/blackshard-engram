@@ -145,8 +145,10 @@ fn image_mime(declared: &str, bytes: &[u8]) -> Option<&'static str> {
 
 pub async fn fetch_images(parsed: &mut Parsed) -> Result<(), RequestError> {
     for link in std::mem::take(&mut parsed.links) {
-        let (_, kind, bytes) = crate::tools::web::download(&link).await.map_err(|e| RequestError::invalid("image_url_unreachable", crate::t!("core.serve.image_url_unreachable", url = link, detail = e)))?;
-        let mime = image_mime(&kind, &bytes).ok_or_else(|| RequestError::invalid("unsupported_image_type", crate::t!("core.serve.image_type")))?;
+        let unreachable = |e: String| RequestError::invalid("image_url_unreachable", crate::t!("core.serve.image_url_unreachable", url = link, detail = e));
+        let saved = crate::tools::web::download(&link).await.map_err(unreachable)?;
+        let mime = image_mime(&saved.kind, &saved.head()).ok_or_else(|| RequestError::invalid("unsupported_image_type", crate::t!("core.serve.image_type")))?;
+        let bytes = saved.bytes().map_err(unreachable)?;
         parsed.images.push(Image { bytes, mime: mime.to_string() });
     }
     Ok(())

@@ -252,7 +252,67 @@ fn onward(html: &str, base: &url::Url, language: &str) -> Option<url::Url> {
     translated.or_else(refresh).or_else(canonical)
 }
 
-pub(crate) async fn download(start: &str) -> Result<(String, String, Vec<u8>), String> {
+const SPACE_CHECK: u64 = 64 * 1024 * 1024;
+
+#[derive(Debug)]
+pub(crate) struct Downloaded {
+    pub url: String,
+    pub kind: String,
+    pub path: PathBuf,
+    pub size: u64,
+}
+
+impl Downloaded {
+    pub fn head(&self) -> Vec<u8> {
+        use std::io::Read;
+        let mut head = [0u8; 512];
+        let n = std::fs::File::open(&self.path).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+        head[..n].to_vec()
+    }
+
+    pub fn bytes(&self) -> Result<Vec<u8>, String> {
+        std::fs::read(&self.path).map_err(|_| "The downloaded page could not be read back.".to_string())
+    }
+}
+
+impl Drop for Downloaded {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+fn download_dir() -> PathBuf {
+    std::env::temp_dir().join("blackshard-downloads")
+}
+
+async fn save_body(response: &mut reqwest::Response, url: String, kind: String) -> Result<Downloaded, String> {
+    let dir = download_dir();
+    tokio::fs::create_dir_all(&dir).await.map_err(|e| format!("The download folder can't be used: {e}"))?;
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        let stale = |e: &std::fs::DirEntry| e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|age| age > Duration::from_secs(24 * 3600));
+        for entry in entries.flatten().filter(stale) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+    let space = |needed: u64| crate::fetch::ensure_space(&dir, needed).map_err(|e| e.to_string());
+    space(response.content_length().unwrap_or(SPACE_CHECK))?;
+    let path = dir.join(crate::chat::store::new_id());
+    let mut file = tokio::fs::File::create(&path).await.map_err(|e| format!("The download could not be saved: {e}"))?;
+    let mut saved = Downloaded { url, kind, path, size: 0 };
+    let mut checked = 0u64;
+    while let Some(chunk) = response.chunk().await.map_err(|_| "The page could not be downloaded completely.".to_string())? {
+        file.write_all(&chunk).await.map_err(|e| if e.kind() == std::io::ErrorKind::StorageFull { crate::t!("core.fetch.disk_full") } else { format!("The download could not be saved: {e}") })?;
+        saved.size += chunk.len() as u64;
+        if saved.size - checked >= SPACE_CHECK {
+            checked = saved.size;
+            space(SPACE_CHECK)?;
+        }
+    }
+    file.flush().await.map_err(|e| format!("The download could not be saved: {e}"))?;
+    Ok(saved)
+}
+
+pub(crate) async fn download(start: &str) -> Result<Downloaded, String> {
     let mut current = url::Url::parse(start.trim()).map_err(|_| "This is not a valid web address.".to_string())?;
     for _ in 0..HOPS {
         if !matches!(current.scheme(), "http" | "https") {
@@ -264,6 +324,7 @@ pub(crate) async fn download(start: &str) -> Result<(String, String, Vec<u8>), S
         let (host, addr) = resolve(&current).await?;
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
+            .no_proxy()
             .resolve(&host, addr)
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))
@@ -287,11 +348,7 @@ pub(crate) async fn download(start: &str) -> Result<(String, String, Vec<u8>), S
             return Err(format!("The page answered with HTTP {}.", status.as_u16()));
         }
         let kind = response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or_default().to_ascii_lowercase();
-        let mut body = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| "The page could not be downloaded completely.".to_string())? {
-            body.extend_from_slice(&chunk);
-        }
-        return Ok((current.to_string(), kind, body));
+        return save_body(&mut response, current.to_string(), kind).await;
     }
     Err("The page redirected too many times.".into())
 }
@@ -374,6 +431,21 @@ fn tidy_markdown(text: &str) -> (String, Vec<(String, String)>) {
         out.push('\n');
     }
     (out.trim().to_string(), links)
+}
+
+fn readable_kind(url: &str, kind: &str, saved: &Downloaded) -> bool {
+    let start = saved.head();
+    let sniff = String::from_utf8_lossy(&start).to_ascii_lowercase();
+    kind.is_empty()
+        || kind.contains("html")
+        || kind.contains("pdf")
+        || kind.starts_with("text/")
+        || kind.contains("json")
+        || kind.contains("xml")
+        || url.to_ascii_lowercase().ends_with(".pdf")
+        || start.starts_with(b"%PDF")
+        || sniff.contains("<html")
+        || sniff.contains("<!doctype html")
 }
 
 fn readable(url: &str, kind: &str, body: Vec<u8>) -> Result<(Option<String>, String), String> {
@@ -516,14 +588,19 @@ impl Web {
                 let mut target = url.to_string();
                 let mut seen: Vec<String> = Vec::new();
                 let (final_url, title, text, links) = loop {
-                    let (final_url, kind, body) = match download(&target).await {
+                    let saved = match download(&target).await {
                         Ok(v) => v,
                         Err(e) => return fail(e),
                     };
+                    let (final_url, kind) = (saved.url.clone(), saved.kind.clone());
                     seen.push(final_url.clone());
                     let source = final_url.clone();
                     let lang = language.clone();
                     let extracted = tauri::async_runtime::spawn_blocking(move || {
+                        if !readable_kind(&source, &kind, &saved) {
+                            return Err(format!("This kind of content ({kind}) cannot be read as text."));
+                        }
+                        let body = saved.bytes()?;
                         let next = if kind.contains("html") || kind.is_empty() { url::Url::parse(&source).ok().and_then(|base| onward(&decode(&kind, &body), &base, &lang)) } else { None };
                         readable(&source, &kind, body).map(|(title, text)| {
                             let (text, links) = tidy_markdown(&text);
