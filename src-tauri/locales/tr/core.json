@@ -721,7 +721,6 @@
     "port_range": "1024 ile 65535 arasında bir bağlantı noktası seç.",
     "key_name_required": "Anahtara bir ad ver.",
     "key_name_too_long": "Anahtar adı en fazla {max} karakter olabilir.",
-    "too_many_keys": "En fazla {max} anahtarın olabilir. Artık kullanmadığın birini iptal et.",
     "key_not_found": "Bu anahtar artık yok.",
     "port_in_use": "{port} numaralı bağlantı noktasını başka bir program kullanıyor. Farklı bir bağlantı noktası seç.",
     "bind_failed": "API sunucusu başlatılamadı: {detail}",
@@ -828,7 +827,6 @@
       "file_delete": "Dosya silme"
     },
     "rule_too_wide": "Bu kural her şeye izin verir; neye izin verileceğini yaz, örneğin git status *.",
-    "rule_limit": "En fazla {max} kural olabilir.",
     "settings_unopened": "Sistem Ayarları açılamadı. Gizlilik ve Güvenlik bölümünü elle aç."
   },
   "tasks": {

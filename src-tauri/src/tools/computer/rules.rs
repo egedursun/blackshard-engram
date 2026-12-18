@@ -5,7 +5,6 @@ use crate::user_data::UserData;
 
 const SETTING: &str = "computer.rules";
 const APPS: &str = "computer.apps";
-const MAX_RULES: usize = 200;
 
 pub const BLOCKED_DEFAULT: [&str; 26] = [
     "1Password", "Bitwarden", "LastPass", "Dashlane", "KeePassXC", "Enpass", "Keeper", "Keychain Access", "Anahtar Zinciri Erişimi", "Passwords", "Parolalar",
@@ -59,9 +58,6 @@ pub fn add(data: &UserData, kind: Kind, pattern: &str, now: i64) -> AppResult<Ve
     }
     let mut rules = load(data)?;
     if !rules.iter().any(|r| r.kind == kind && r.pattern == pattern) {
-        if rules.len() >= MAX_RULES {
-            return Err(AppError::Validation(crate::t!("core.computer.rule_limit", max = MAX_RULES)));
-        }
         rules.push(Rule { id: crate::chat::store::new_id(), kind, pattern, created_at: now });
         store(data, &rules)?;
     }

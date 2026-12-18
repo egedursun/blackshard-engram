@@ -450,12 +450,12 @@ mod tests {
 
     const COLLECTIVE_CODE: [&str; 6] = ["src-tauri/src/collective", "src-tauri/src/specters", "src-tauri/src/serve", "src/pages/collective", "src/components/chat/collective", "src/lib/api"];
 
-    const TECHNICAL: [&str; 43] = [
+    const TECHNICAL: [&str; 42] = [
         "QUOTE_DELAY_MS",
         "POLL_MS",
         "BOND_DIM",
         "ROOM", "FILE_OVERHEAD", "CLIP_WORDS", "CHECK_EVERY", "WATCH_EVERY", "RETRY_MIN", "RETRY_MAX", "NONCE", "VERSION", "MISSING_BATCH",
-        "PARALLEL", "GB", "MANIFEST_FORMAT", "MIN_CHUNK", "AVG_CHUNK", "MAX_CHUNK", "TAG", "HEADROOM", "DEFAULT_PORT", "MAX_KEYS",
+        "PARALLEL", "GB", "MANIFEST_FORMAT", "MIN_CHUNK", "AVG_CHUNK", "MAX_CHUNK", "TAG", "HEADROOM", "DEFAULT_PORT",
         "MAX_NAME_CHARS", "MAX_RATE_LIMIT", "BLOCK", "MAX_BODY_BYTES", "UNREACHABLE", "PARSE_ERROR", "RESULT_CHARS", "MEMORY_WAIT", "LIST_CHECK", "MAX_IMAGES",
         "MAX_FILES", "STREAM_AFTER_CHARS", "RESEND_SECONDS", "KEY_PAGE", "PPM", "FIRST", "SHOWN", "PAGE", "EXPERT", "PROBE",
     ];
