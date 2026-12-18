@@ -1,5 +1,5 @@
 import type { CollectiveBalance, CollectiveCheckout, CollectiveLedgerItem, CollectiveServer, CollectiveServerTest, CollectivePayout, CollectivePayoutAccountStatus, CollectivePayoutProvider, CollectiveStatus, Profile, Specter, SpecterBook, SpecterSchema } from "@/lib/api";
-import { locale, t } from "@/i18n";
+import { language, t } from "@/i18n";
 import { RULES } from "@/lib/rules.generated";
 
 export const NOT_COLLECTIVE = Symbol("not collective");
@@ -83,13 +83,13 @@ const balance = (): CollectiveBalance => {
 };
 
 async function payoutMessage(key: string): Promise<{ code: string; message: string }> {
-  const core = locale() === "tr" ? (await import("../../src-tauri/locales/tr/core.json")).default : (await import("../../src-tauri/locales/en/core.json")).default;
+  const core = language() === "tr" ? (await import("../../src-tauri/locales/tr/core.json")).default : (await import("../../src-tauri/locales/en/core.json")).default;
   const text = (core.collective.payouts as Record<string, string>)[key] ?? key;
   return { code: "validation", message: text.replace("{rules.earning_block_days}", String(RULES.earningBlockDays)) };
 }
 
 async function coreError(key: string): Promise<string> {
-  const core = locale() === "tr" ? (await import("../../src-tauri/locales/tr/core.json")).default : (await import("../../src-tauri/locales/en/core.json")).default;
+  const core = language() === "tr" ? (await import("../../src-tauri/locales/tr/core.json")).default : (await import("../../src-tauri/locales/en/core.json")).default;
   return (core.collective.errors as Record<string, string>)[key] ?? key;
 }
 
@@ -121,7 +121,7 @@ function seedLedger(profile: string) {
       else blocked.push({ opens: now - i * day - 1_800_000 + RULES.earningBlockDays * day, micro: share });
     }
   }
-  ledger = previewCheckout === "internal" ? entries.map((e) => (e.kind === "purchase" ? { ...e, kind: "correction" } : e)) : entries;
+  ledger = previewCheckout === "internal" ? [{ at: now - 3 * 3_600_000, kind: "correction", amountMicro: 250 * MICRO, copy: null }, ...entries.map((e): CollectiveLedgerItem => (e.kind === "purchase" ? { ...e, kind: "correction" } : e))] : entries;
   balanceMicro = ledger.reduce((sum, e) => sum + e.amountMicro, 0);
   const many = params.has("many");
   payouts = Array.from({ length: Number(params.get("payouts_n")) || (many ? 1000 : 2) }, (_, i) => {

@@ -127,6 +127,7 @@ pub fn set(state: &AppState, url: Option<&str>, now: i64) -> AppResult<View> {
     }
     write(&path(state), url.as_deref(), now)?;
     remember(url);
+    client::forget_ranges();
     Ok(view(state))
 }
 

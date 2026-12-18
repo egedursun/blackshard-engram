@@ -84,8 +84,20 @@ fn ranges() -> &'static Mutex<HashMap<String, Supported>> {
     RANGES.get_or_init(Default::default)
 }
 
-fn known_range(base: &str) -> Option<Supported> {
+pub(crate) fn known_range(base: &str) -> Option<Supported> {
     ranges().lock().ok().and_then(|map| map.get(base).copied())
+}
+
+pub(crate) fn forget_ranges() {
+    if let Ok(mut map) = ranges().lock() {
+        map.clear();
+    }
+}
+
+fn forget_range(base: &str) {
+    if let Ok(mut map) = ranges().lock() {
+        map.remove(base);
+    }
 }
 
 fn protocol_message() -> String {
@@ -227,7 +239,7 @@ pub fn current_source() -> Source {
 }
 
 pub fn default_url() -> Option<String> {
-    clean(DEFAULT_URL).or_else(|| cfg!(debug_assertions).then(|| DEBUG_URL.to_string()))
+    clean(DEFAULT_URL)
 }
 
 pub fn tls_only() -> bool {
@@ -283,6 +295,7 @@ impl Client {
         let status = response.status();
         let bytes = response.bytes().await?.to_vec();
         if status.is_success() {
+            forget_range(&self.base);
             return Ok(bytes);
         }
         let body = serde_json::from_slice::<ErrorBody>(&bytes).unwrap_or(ErrorBody::new(ErrorCode::Unknown));
@@ -293,9 +306,6 @@ impl Client {
     }
 
     async fn learn_range(&self) {
-        if known_range(&self.base).is_some() {
-            return;
-        }
         let Ok(response) = self.http.get(format!("{}{VERSION_PATH}", self.base)).send().await else { return };
         let Ok(info) = response.json::<ServerInfo>().await else { return };
         if let Ok(mut map) = ranges().lock() {
