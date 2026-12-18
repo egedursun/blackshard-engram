@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import App from "@/App";
 
-import { fileUrlFor, listenForPages, registerWorker, serveFiles } from "./bridge";
+import { fileUrlFor, listenForPages, registerWorker, reloadWhenIdle, serveFiles } from "./bridge";
 import { PHONE_SIGNED_OUT_EVENT, PHONE_SWITCH_EVENT } from "@/lib/open-page";
 import { Link, RemoteError, savePairing, storedPairing, storedPairings, ticketFrom, type Account, type Hello, type Joined, type Pairing, type Ticket } from "./link";
 import { Scanner } from "./scanner";
@@ -214,8 +214,7 @@ export function Phone() {
           sessionStorage.setItem(UPDATE_GUARD, hello.desktop);
           const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
           await registration?.update().catch(() => undefined);
-          window.location.reload();
-          return;
+          if (reloadWhenIdle()) return;
         }
       }
       if (hello.locked) {
@@ -367,13 +366,36 @@ export function Phone() {
 
   const showAccounts = useCallback(async () => {
     setScreen({ kind: "accounts", list: null, error: null });
+    const here = pairing?.profile;
+    let removed = false;
+    let failure: unknown = null;
     try {
       const list = (await link.current?.accounts()) ?? [];
       setScreen({ kind: "accounts", list, error: null });
+      return;
     } catch (err) {
-      const known: Account[] = storedPairings().map((p) => ({ profile: p.profile, name: p.name, photo: null, paired: true, locked: true, current: p.profile === pairing?.profile }));
-      setScreen({ kind: "accounts", list: known, error: err instanceof RemoteError && err.message ? err.message : P.accountsOffline });
+      removed = err instanceof RemoteError && err.code === "unpaired";
+      failure = err;
     }
+    if (removed) {
+      for (const other of storedPairings().filter((p) => p.profile !== here)) {
+        const next = new Link(other);
+        try {
+          const list = await next.accounts();
+          await link.current?.stop().catch(() => undefined);
+          link.current = next;
+          setScreen({ kind: "accounts", list: list.map((account) => ({ ...account, current: false })), error: null });
+          return;
+        } catch (err) {
+          await next.stop().catch(() => undefined);
+          failure = err;
+        }
+      }
+    }
+    const known: Account[] = storedPairings()
+      .filter((p) => !removed || p.profile !== here)
+      .map((p) => ({ profile: p.profile, name: p.name, photo: null, paired: true, locked: true, current: p.profile === here }));
+    setScreen({ kind: "accounts", list: known, error: failure instanceof RemoteError && failure.message ? failure.message : P.accountsOffline });
   }, [P.accountsOffline, pairing?.profile]);
 
   useEffect(() => {
@@ -385,7 +407,6 @@ export function Phone() {
   const chooseAccount = async (account: Account) => {
     const saved = storedPairings().find((p) => p.profile === account.profile);
     if (saved && account.paired) {
-      if (!account.current) await link.current?.leave().catch(() => undefined);
       setPassword("");
       void open(saved);
       return;
@@ -492,6 +513,11 @@ export function Phone() {
           <Button size="lg" className="h-12 rounded-xl text-[15px]" onClick={() => setScreen({ kind: "scan", message: null })}>
             <ScanLine /> {P.rescan}
           </Button>
+          {storedPairings().some((p) => p.profile !== pairing?.profile) && (
+            <Button size="lg" variant="outline" className="h-12 rounded-xl text-[15px]" onClick={() => void showAccounts()}>
+              <ArrowLeftRight /> {P.switchAccount}
+            </Button>
+          )}
         </Stage>
       );
     case "desktopOld":
