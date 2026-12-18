@@ -59,6 +59,7 @@ struct Shell {
     marker: String,
     script: PathBuf,
     seen: PathBuf,
+    cwd: PathBuf,
 }
 
 impl Drop for Shell {
@@ -221,7 +222,7 @@ fn spawn(shape: &Shape, script_dir: &Path, key: &str) -> Result<Shell, String> {
         Some(room) if cfg!(target_os = "linux") => script.strip_prefix(&room.tmp).map(|inside| Path::new("/tmp").join(inside)).unwrap_or_else(|_| script.clone()),
         _ => script.clone(),
     };
-    Ok(Shell { shape: shape.clone(), child, stdin, output, marker, script, seen })
+    Ok(Shell { shape: shape.clone(), child, stdin, output, marker, script, seen, cwd: shape.workspace.clone() })
 }
 
 struct Ran {
@@ -320,6 +321,19 @@ async fn run(shell: &mut Shell, command: &str, timeout: Duration, cancel: &tokio
     }
 }
 
+pub async fn permit_command(ctx: &Ctx<'_>, settings: &Settings, tool: &str, command: &str, here: &Path) -> Result<(), String> {
+    for target in super::rules::redirects(command) {
+        let unknown = target.contains(['$', '`', '*', '?', '[', '%']) || (target.starts_with('~') && target != "~" && !target.starts_with("~/"));
+        let path = super::expand(&target, here);
+        let free = !unknown && settings.mode == Mode::Workspace && super::inside(&settings.workspace(), &path);
+        if !free {
+            let subject = if unknown { target.clone() } else { path.to_string_lossy().into_owned() };
+            ctx.permit(Scope::Write, tool, &subject, Some(here)).await?;
+        }
+    }
+    ctx.permit(Scope::Shell, tool, command, Some(here)).await
+}
+
 pub struct Background {
     pub command: tokio::process::Command,
     pub workspace: PathBuf,
@@ -349,7 +363,7 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
             return fail("command is required.");
         }
         if settings.mode != Mode::Full && !sandbox {
-            if let Err(e) = ctx.permit(Scope::Shell, NAME, &command, Some(&shape.workspace)).await {
+            if let Err(e) = permit_command(ctx, settings, NAME, &command, &shape.workspace).await {
                 return fail(e);
             }
         }
@@ -389,9 +403,9 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
     let key = ctx.caller.lane().map(|lane| format!("{session}:{lane}")).unwrap_or_else(|| session.to_string());
     let slot = ctx.machine.shells.slot(&key);
     let mut guard = slot.lock().await;
-    let cwd = guard.as_ref().filter(|s| s.shape == shape).map(|_| None).unwrap_or(Some(shape.workspace.clone()));
+    let here = guard.as_ref().filter(|s| s.shape == shape && !restart).map(|s| s.cwd.clone()).unwrap_or_else(|| shape.workspace.clone());
     if !command.trim().is_empty() && settings.mode != Mode::Full && !sandbox {
-        if let Err(e) = ctx.permit(Scope::Shell, NAME, &command, cwd.as_deref().or(Some(&shape.workspace))).await {
+        if let Err(e) = permit_command(ctx, settings, NAME, &command, &here).await {
             return fail(e);
         }
     }
@@ -451,6 +465,8 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
     };
     if ran.timed_out || ran.stopped {
         *guard = None;
+    } else if let (Some(shell), Some(cwd)) = (guard.as_mut(), ran.cwd.as_deref()) {
+        shell.cwd = PathBuf::from(cwd);
     }
     drop(guard);
     if let Ok(found) = tokio::task::spawn_blocking(move || super::made::created(&root, &before)).await {

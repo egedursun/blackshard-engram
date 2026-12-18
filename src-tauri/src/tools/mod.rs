@@ -779,7 +779,7 @@ impl Hub {
                     let shell = computer::shell::background(&settings);
                     if settings.mode != computer::Mode::Full && !shell.sandboxed {
                         let machine = computer::Ctx { data, caller, app: self.0.app.get(), approvals: &self.0.approvals, machine: &self.0.machine };
-                        if let Err(e) = machine.permit(approval::Scope::Shell, &exposed.original, command, Some(&shell.workspace)).await {
+                        if let Err(e) = computer::shell::permit_command(&machine, &settings, &exposed.original, command, &shell.workspace).await {
                             return CallToolResult::error(vec![Content::text(e)]);
                         }
                     }
