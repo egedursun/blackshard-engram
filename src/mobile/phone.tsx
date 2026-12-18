@@ -8,7 +8,7 @@ import { ShardMark } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
-import App from "@/App";
+import App, { expectProfile } from "@/App";
 
 import { fileUrlFor, listenForPages, registerWorker, reloadWhenIdle, serveFiles } from "./bridge";
 import { PHONE_SIGNED_OUT_EVENT, PHONE_SWITCH_EVENT } from "@/lib/open-page";
@@ -199,6 +199,7 @@ export function Phone() {
 
   const arrive = useCallback(
     async (hello: Hello, current: Pairing) => {
+      expectProfile(hello.profile);
       setLanguage(hello.language);
       const next = refreshed(current, hello);
       savePairing(next);

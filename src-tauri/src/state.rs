@@ -775,6 +775,27 @@ mod tests {
     }
 
     #[test]
+    fn a_phone_opens_another_profile_only_with_its_password_and_sees_that_profile_while_the_desktop_keeps_its_own() {
+        let dir = std::env::temp_dir().join(format!("blackshard-phone-switch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let state = AppState::open(dir.clone()).unwrap();
+        let venera = state.create_profile("Venera", "1990-01-01", crate::profiles::Gender::Female, "veneranin-sifresi", crate::i18n::Lang::Tr, 1).unwrap();
+        let ege = state.create_profile("Ege", "1991-01-01", crate::profiles::Gender::Male, "egenin-sifresi-1", crate::i18n::Lang::Tr, 2).unwrap();
+        state.sign_in(&venera.id, "veneranin-sifresi", 10).unwrap();
+
+        assert!(state.open_in_background(&ege.id, "veneranin-sifresi", 20).is_err(), "another profile's password never opens a locked profile");
+        assert!(state.runtime(&ege.id).is_none());
+        state.open_in_background(&ege.id, "egenin-sifresi-1", 30).unwrap();
+
+        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let seen = |profile: &str| rt.block_on(crate::caller::on_behalf_of(Some(profile.to_string()), async { (state.active_profile_id().unwrap(), state.active_data().unwrap().profile_id.clone()) }));
+        assert_eq!(seen(&ege.id), (Some(ege.id.clone()), ege.id.clone()), "the phone in Ege is served Ege's profile and data");
+        assert_eq!(state.active_profile_id().unwrap().as_deref(), Some(venera.id.as_str()), "the desktop screen stays on Venera");
+        assert!(state.runtime(&venera.id).is_some(), "opening Ege for the phone does not lock Venera");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn forced_password_change_blocks_activation() {
         let dir = std::env::temp_dir().join(format!("blackshard-forced-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
