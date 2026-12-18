@@ -7,8 +7,7 @@ import { api, toBackendError, type Profile } from "@/lib/api";
 import type { ProfileRuntime } from "@/lib/api/profiles";
 import { locale, t } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { ShardAvatar } from "@/components/icons";
-import { ProfileAvatar } from "@/components/profile-avatar";
+import { ProfileAvatar, ProfileCardAvatar } from "@/components/profile-avatar";
 import { LockProfileDialog } from "@/components/profile/lock-profile-dialog";
 import { MobileDialog } from "@/components/profile/mobile-dialog";
 import { isRemote } from "@/lib/preview-flag";
@@ -151,7 +150,7 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
                     onSelect={() => void leave(false, other.id)}
                     className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] text-foreground/90 outline-none select-none transition-colors data-[highlighted]:bg-accent data-[highlighted]:text-foreground"
                   >
-                    <ShardAvatar seed={other.id} initial={initialOf(other.displayName)} className="size-6 rounded-md text-[10.5px]" />
+                    <ProfileCardAvatar profileId={other.id} initial={initialOf(other.displayName)} className="size-6 rounded-md text-[10.5px]" />
                     <span className="min-w-0 flex-1 truncate">{other.displayName}</span>
                     {runtime.unseen > 0 && <Badge count={runtime.unseen} />}
                   </Menu.Item>

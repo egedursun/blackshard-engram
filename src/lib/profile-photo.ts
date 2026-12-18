@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore, type CSSProperties } from "react";
 
-import { api, fileUrl, type PhotoCrop, type ProfilePhoto } from "@/lib/api";
+import { api, fileUrl, type PhotoCrop, type ProfilePhoto, type ProfilePhotoCard } from "@/lib/api";
 import { isPreview } from "@/lib/preview-flag";
 
 interface State {
@@ -47,7 +47,19 @@ export function useProfilePhoto(profileId: string): { photo: ProfilePhoto | null
   return current.profileId === profileId ? current : { photo: null, loaded: false };
 }
 
+const cards = new Map<string, Promise<ProfilePhotoCard | null>>();
+
+export function profileCard(profileId: string): Promise<ProfilePhotoCard | null> {
+  let pending = cards.get(profileId);
+  if (!pending) {
+    pending = api.profilePhotoCard(profileId).catch(() => null);
+    cards.set(profileId, pending);
+  }
+  return pending;
+}
+
 export function storeProfilePhoto(profileId: string, photo: ProfilePhoto | null) {
+  cards.delete(profileId);
   loading = null;
   stale = false;
   set({ profileId, photo, loaded: true });

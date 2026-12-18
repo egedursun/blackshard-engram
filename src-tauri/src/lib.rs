@@ -251,6 +251,7 @@ pub fn run() {
             commands::face::talk_sample,
             commands::face::talk_sample_cached,
             commands::profile_photo::get_profile_photo,
+            commands::profile_photo::profile_photo_card,
             commands::profile_photo::save_profile_photo,
             commands::profile_photo::set_profile_photo_crop,
             commands::profile_photo::delete_profile_photo,

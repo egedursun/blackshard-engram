@@ -31,7 +31,14 @@ export interface NewProfilePhoto {
   source: "camera" | "upload";
 }
 
+export interface ProfilePhotoCard {
+  path: string;
+  crop: PhotoCrop;
+  updatedAt: number;
+}
+
 export const profilePhotoApi = {
+  profilePhotoCard: (profileId: string) => call<ProfilePhotoCard | null>("profile_photo_card", { profileId }),
   getProfilePhoto: () => call<ProfilePhoto | null>("get_profile_photo"),
   saveProfilePhoto: (photo: NewProfilePhoto) =>
     upload<ProfilePhoto>("save_profile_photo", () => photo.bytes, {

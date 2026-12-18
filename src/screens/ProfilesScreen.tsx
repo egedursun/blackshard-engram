@@ -7,7 +7,8 @@ import { LanguageSelect } from "@/i18n/language-select";
 import { formatDateTime, formatMemoryDate, todayIso } from "@/lib/format";
 import { MAX_PROFILE_NAME_CHARS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { ShardAvatar, ShardMark } from "@/components/icons";
+import { ShardMark } from "@/components/icons";
+import { ProfileCardAvatar } from "@/components/profile-avatar";
 import { Aurora } from "@/components/ambient";
 import { Alert } from "@/components/ui/alert";
 import { NewPasswordFields, newPasswordValid } from "@/components/ui/password-input";
@@ -31,7 +32,7 @@ function Avatar({ profile, unseen }: { profile: Profile; unseen: number }) {
   const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
   return (
     <span className="relative shrink-0">
-      <ShardAvatar seed={profile.id} initial={initial} />
+      <ProfileCardAvatar profileId={profile.id} initial={initial} />
       {unseen > 0 && (
         <span
           aria-label={t.profiles.users.unseen(unseen)}

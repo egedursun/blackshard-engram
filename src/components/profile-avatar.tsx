@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import type { PhotoCrop } from "@/lib/api";
-import { cropStyle, profilePhotoUrl, useProfilePhoto } from "@/lib/profile-photo";
+import { fileUrl, type PhotoCrop, type ProfilePhotoCard } from "@/lib/api";
+import { isPreview } from "@/lib/preview-flag";
+import { cropStyle, profileCard, profilePhotoUrl, useProfilePhoto } from "@/lib/profile-photo";
 import { cn } from "@/lib/utils";
 import { ShardAvatar } from "@/components/icons";
 
@@ -30,4 +31,26 @@ export function ProfileAvatar({ seed, initial, className }: { seed: string; init
   }, [src]);
   if (!photo || !src || failed === src) return <ShardAvatar seed={seed} initial={initial} className={className} />;
   return <CroppedPhoto src={src} crop={photo.crop} className={className} />;
+}
+
+export function ProfileCardAvatar({ profileId, initial, className }: { profileId: string; initial: string; className?: string }) {
+  const [card, setCard] = useState<ProfilePhotoCard | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void profileCard(profileId).then((found) => live && setCard(found));
+    return () => {
+      live = false;
+    };
+  }, [profileId]);
+  const src = card ? (isPreview ? card.path : `${fileUrl(card.path)}?v=${card.updatedAt}`) : null;
+  useEffect(() => {
+    if (!src) return;
+    setFailed(false);
+    const probe = new Image();
+    probe.onerror = () => setFailed(true);
+    probe.src = src;
+  }, [src]);
+  if (!card || !src || failed) return <ShardAvatar seed={profileId} initial={initial} className={className} />;
+  return <CroppedPhoto src={src} crop={card.crop} className={className} />;
 }

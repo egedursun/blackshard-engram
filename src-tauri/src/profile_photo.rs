@@ -1,6 +1,6 @@
 use std::fs::{self, File};
 use std::io::BufWriter;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, GenericImageView};
@@ -12,6 +12,7 @@ use crate::user_data::UserData;
 const SETTING: &str = "profile_photo";
 const FILE: &str = "photo.jpg";
 const STAGING: &str = "photo.next.jpg";
+const CARD: &str = "photo.card.json";
 pub const MAX_BYTES: usize = 40 * 1024 * 1024;
 pub const MIN_EDGE: u32 = 512;
 const MAX_EDGE: u32 = 2048;
@@ -52,6 +53,37 @@ pub fn path(data: &UserData) -> PathBuf {
     data.profile_dir.join(FILE)
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Card {
+    pub crop: Crop,
+    pub updated_at: i64,
+}
+
+fn write_card(dir: &Path, meta: &Meta) -> AppResult<()> {
+    let text = serde_json::to_string(&Card { crop: meta.crop, updated_at: meta.updated_at }).map_err(|e| AppError::Internal(e.to_string()))?;
+    let staging = dir.join(format!("{CARD}.next"));
+    fs::write(&staging, text)?;
+    fs::rename(&staging, dir.join(CARD))?;
+    Ok(())
+}
+
+pub fn card(user_root: &Path) -> Option<(PathBuf, Card)> {
+    let dir = user_root.join("profile");
+    let photo = dir.join(FILE);
+    if !photo.is_file() {
+        return None;
+    }
+    if let Some(card) = fs::read_to_string(dir.join(CARD)).ok().and_then(|raw| serde_json::from_str::<Card>(&raw).ok()) {
+        return Some((photo, card));
+    }
+    let (width, height) = image::image_dimensions(&photo).ok()?;
+    let (w, h) = (width as f64, height as f64);
+    let side = w.min(h);
+    let updated_at = fs::metadata(&photo).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
+    Some((photo, Card { crop: Crop { x: (w - side) / 2.0 / w, y: (h - side) / 2.0 / h, width: side / w, height: side / h }, updated_at }))
+}
+
 fn invalid_crop() -> AppError {
     AppError::Validation(crate::t!("core.profile_photo.invalid_crop"))
 }
@@ -75,7 +107,8 @@ fn clean_quality(quality: Option<Quality>) -> Option<Quality> {
 
 fn store(data: &UserData, meta: &Meta) -> AppResult<()> {
     let text = serde_json::to_string(meta).map_err(|e| AppError::Internal(e.to_string()))?;
-    crate::db::set_setting(&*data.conn()?, SETTING, &text)
+    crate::db::set_setting(&*data.conn()?, SETTING, &text)?;
+    write_card(&data.profile_dir, meta)
 }
 
 pub fn get(data: &UserData) -> AppResult<Option<Meta>> {
@@ -96,7 +129,11 @@ pub fn get(data: &UserData) -> AppResult<Option<Meta>> {
         source: "upload".into(),
         updated_at: 0,
     };
-    Ok(Some(crate::lenient::over(base, raw.as_deref(), |m: &Meta| m.width == width && m.height == height && fit(m.crop, width, height).is_ok())))
+    let meta = crate::lenient::over(base, raw.as_deref(), |m: &Meta| m.width == width && m.height == height && fit(m.crop, width, height).is_ok());
+    if !data.profile_dir.join(CARD).is_file() {
+        write_card(&data.profile_dir, &meta)?;
+    }
+    Ok(Some(meta))
 }
 
 pub fn prepare(bytes: &[u8]) -> AppResult<DynamicImage> {
@@ -223,6 +260,7 @@ pub fn remove(data: &UserData) -> AppResult<()> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e.into()),
     }
+    let _ = fs::remove_file(data.profile_dir.join(CARD));
     data.conn()?.execute("DELETE FROM settings WHERE key = ?1", [SETTING])?;
     Ok(())
 }

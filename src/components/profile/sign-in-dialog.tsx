@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { KeyRound, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 
 import { api, toBackendError, type Profile } from "@/lib/api";
-import { ShardAvatar } from "@/components/icons";
+import { ProfileCardAvatar } from "@/components/profile-avatar";
 import { locale, t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -94,7 +94,7 @@ export function SignInDialog({ profile, onClose, onSignedIn }: { profile: Profil
       <DialogContent className={step === "renew" ? "max-w-[560px]" : "max-w-[420px]"} onInteractOutside={(e) => busy && e.preventDefault()}>
         {profile && step === "password" && (
           <form onSubmit={submitPassword} className="flex flex-col items-center px-8 pt-9 pb-7 text-center">
-            <ShardAvatar seed={profile.id} initial={initial} className="size-16 rounded-2xl text-xl" />
+            <ProfileCardAvatar profileId={profile.id} initial={initial} className="size-16 rounded-2xl text-xl" />
             <DialogTitle className="mt-4 text-[18px]">{profile.displayName}</DialogTitle>
             <DialogDescription className="mt-1">{t.profiles.signIn.prompt}</DialogDescription>
             <div className="mt-6 w-full text-left">

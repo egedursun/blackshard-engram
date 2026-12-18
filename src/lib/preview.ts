@@ -2057,6 +2057,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return undefined;
     case "get_profile_photo":
       return profilePhoto;
+    case "profile_photo_card":
+      return profilePhoto && args?.profileId === "0123456789abcdef0123456789abcdef" ? { path: profilePhoto.path, crop: profilePhoto.crop, updatedAt: profilePhoto.updatedAt } : null;
     case "save_profile_photo": {
       const blob = await (await fetch(String(args?.url))).blob();
       const path = URL.createObjectURL(blob);

@@ -27,6 +27,23 @@ fn json_header<T: serde::de::DeserializeOwned>(request: &Request<'_>, name: &str
     header(request, name).and_then(|raw| serde_json::from_str(&raw).ok())
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfilePhotoCardDto {
+    pub path: String,
+    #[serde(flatten)]
+    pub card: profile_photo::Card,
+}
+
+#[crate::command]
+pub async fn profile_photo_card(state: State<'_, AppState>, profile_id: String) -> AppResult<Option<ProfilePhotoCardDto>> {
+    if profile_id.is_empty() || !profile_id.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Ok(None);
+    }
+    let root = state.users_root.join(&profile_id);
+    blocking(move || Ok(profile_photo::card(&root).map(|(path, card)| ProfilePhotoCardDto { path: path_string(&path), card }))).await
+}
+
 #[crate::command]
 pub async fn get_profile_photo(state: State<'_, AppState>) -> AppResult<Option<ProfilePhotoDto>> {
     let tenant = state.active_data()?;
