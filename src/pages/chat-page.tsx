@@ -550,7 +550,7 @@ export function ChatPage({
                 {connections.ready && connections.anyConnected && !connected && settings && (
                   <div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning/[0.07] px-3 py-2 text-[12.5px] ring-1 ring-inset ring-warning/25">
                     <Link2 className="size-4 shrink-0 text-warning" />
-                    <span className="min-w-0 flex-1 text-warning">{P.providerNotConnected(PROVIDER_LABEL[provider])}.</span>
+                    <span className="min-w-[12rem] flex-1 text-warning">{P.providerNotConnected(PROVIDER_LABEL[provider])}.</span>
                     {fallback && fallback !== provider && (
                       <Button size="sm" variant="outline" onClick={() => void update({ provider: fallback })}>
                         {P.continueWith(PROVIDER_LABEL[fallback])}
