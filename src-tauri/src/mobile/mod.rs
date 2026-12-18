@@ -640,7 +640,7 @@ pub async fn invite(state: &AppState, profile: &str, name: &str, mode: Mode) -> 
         i: addrs::all().iter().map(ToString::to_string).chain([std::net::Ipv4Addr::LOCALHOST.to_string()]).collect(),
         t: &token,
         m: mode,
-        r: route.as_ref().map(|r| r.relay.clone()).unwrap_or_default(),
+        r: route.as_ref().and_then(|r| r.relay.first().cloned()).into_iter().collect(),
         s: route.as_ref().map(|r| r.stun.clone()).unwrap_or_default(),
         x: route.map(|r| r.collective),
         w: dev_tunnel(port),
