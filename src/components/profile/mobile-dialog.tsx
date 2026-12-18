@@ -60,7 +60,7 @@ function Qr({ invitation }: { invitation: MobileInvitation | null }) {
       </figcaption>
       {invitation && (
         <div className="flex w-full max-w-[264px] gap-2">
-          <Button variant="outline" size="sm" className="flex-1" onClick={() => void api.openExternal(invitation.url)}>
+          <Button variant="outline" size="sm" className="flex-1" onClick={() => void api.openExternal(import.meta.env.DEV ? `${window.location.origin}/mobile.html${invitation.url.slice(invitation.url.indexOf("#"))}` : invitation.url)}>
             <MonitorSmartphone /> {D.openHere}
           </Button>
           <Button variant="ghost" size="sm" className="shrink-0" aria-label={D.copyLink} title={D.copyLink} onClick={() => void navigator.clipboard.writeText(invitation.url).then(() => setCopied(true))}>
@@ -159,7 +159,7 @@ function DeviceRow({ device, onUnpair }: { device: MobileDevice; onUnpair: () =>
         </p>
       </div>
       <Button variant="ghost" size="sm" onClick={onUnpair} className="shrink-0 text-muted-foreground hover:text-destructive">
-        <Trash2 /> {D.unpair}
+        <Trash2 /> <span className="max-md:sr-only">{D.unpair}</span>
       </Button>
     </li>
   );

@@ -411,10 +411,10 @@ export const AssistantMessage = memo(function AssistantMessage({
               </IconButton>
             )}
             {(message.usage || specterName) && (
-              <span className="ml-2 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground/80 tabular-nums">
+              <span className="ml-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-muted-foreground/80 tabular-nums">
                 {message.usage && (
-                  <Tip content={P.usage(formatInteger(message.usage.inputTokens), formatInteger(message.usage.outputTokens))}>
-                    <span className="shrink-0 cursor-default">
+                  <Tip className="shrink-0" content={P.usage(formatInteger(message.usage.inputTokens), formatInteger(message.usage.outputTokens))}>
+                    <span className="shrink-0 cursor-default whitespace-nowrap">
                       {P.seconds((message.usage.durationMs / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}
                       <span className="mx-1.5 text-muted-foreground/40">·</span>
                       {P.tokens(formatInteger(message.usage.inputTokens + message.usage.outputTokens))}
@@ -422,7 +422,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                   </Tip>
                 )}
                 {specterName && (
-                  <Tip content={t.chat.settings.specter.answeredBy(specterName)}>
+                  <Tip className="min-w-0" content={t.chat.settings.specter.answeredBy(specterName)}>
                     <span className="flex min-w-0 cursor-default items-center gap-1 rounded-md bg-brand-violet/[0.1] px-1.5 py-0.5 font-medium text-[color-mix(in_oklab,var(--brand-violet),white_40%)]">
                       <Ghost className="size-3 shrink-0" />
                       <span className="truncate">{specterName}</span>

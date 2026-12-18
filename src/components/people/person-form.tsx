@@ -346,7 +346,7 @@ export function PersonForm({
       <header className="flex flex-wrap items-start gap-5 pt-2">
         <input ref={fileRef} type="file" accept={IMAGE_TYPES} className="hidden" onChange={(e) => void pickPhoto(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
         <PhotoSlot id={person?.id ?? "new"} name={heading} photo={photo} preview={preview} busy={photoBusy} onPick={() => fileRef.current?.click()} onRemove={() => void removePhoto()} />
-        <div className="min-w-0 flex-1 space-y-2 pt-1">
+        <div className="min-w-[12rem] flex-1 space-y-2 pt-1">
           <Text variant="caption">{person ? `${D.sources[person.source]} · ${F.added(formatDateTime(person.createdAt))}` : F.newTitle}</Text>
           <Text as="h2" variant="question" className="truncate">
             {heading}

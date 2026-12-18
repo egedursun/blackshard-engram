@@ -22,7 +22,7 @@ export function CopyableKey({ value, copyValue }: { value: string; copyValue?: s
       <code className="min-w-0 flex-1 font-mono text-[13.5px] tracking-wide break-all text-foreground select-all">{value}</code>
       <Button type="button" variant="outline" size="sm" onClick={() => copy(copyValue ?? value)} className={failed ? "shrink-0 text-destructive" : "shrink-0"}>
         {failed ? <X /> : copied ? <Check className="text-success" /> : <Copy />}
-        <span role={failed ? "alert" : undefined}>{label}</span>
+        <span role={failed ? "alert" : undefined} className="max-md:sr-only">{label}</span>
       </Button>
     </div>
   );

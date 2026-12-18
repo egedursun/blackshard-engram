@@ -205,7 +205,7 @@ export function AudioSection<T extends EntryRecord>({
       )}
 
       {phase === "idle" && !hasAudio && hasText && (
-        <div className="flex items-center gap-4 rounded-xl border border-border/70 bg-background/40 px-4 py-3.5">
+        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border/70 bg-background/40 px-4 py-3.5">
           <button
             type="button"
             onClick={onStart}
@@ -215,13 +215,13 @@ export function AudioSection<T extends EntryRecord>({
           >
             <Mic className="size-5" />
           </button>
-          <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="min-w-[12rem] flex-1 space-y-0.5">
             <Text variant="body" className="font-medium text-foreground">
               {t.questions.entry.record.add}
             </Text>
             <Text variant="small">{t.questions.entry.record.addHint}</Text>
           </div>
-          <Button variant="outline" size="sm" onClick={onImport} disabled={busy} title={t.questions.entry.importing.audioHint} className="shrink-0">
+          <Button variant="outline" size="sm" onClick={onImport} disabled={busy} title={t.questions.entry.importing.audioHint} className="shrink-0 max-md:basis-full">
             <FileAudio /> {t.questions.entry.importing.audio}
           </Button>
         </div>

@@ -245,7 +245,7 @@ export function FilesSection({ files, best, progress, started, ready, status, on
                 const status = running ? "running" : file.status;
                 const details = [file.kind ? F.kinds[file.kind] : null, file.vendor, file.sex ? F.sexes[file.sex] : null, file.genotypes ? F.genotypes(formatInteger(file.genotypes)) : null, formatBytes(file.bytes)].filter(Boolean);
                 return (
-                  <li key={file.id} className="flex items-start gap-3.5 px-4 py-3.5">
+                  <li key={file.id} className="flex flex-wrap items-start gap-3.5 px-4 py-3.5">
                     <span
                       className={cn(
                         "grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset",
@@ -254,13 +254,13 @@ export function FilesSection({ files, best, progress, started, ready, status, on
                     >
                       {running ? <Loader2 className="size-[18px] animate-spin" /> : <Dna className="size-[18px]" />}
                     </span>
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1 max-md:basis-[calc(100%-3.5rem)]">
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="min-w-0 truncate text-[14px] font-medium text-foreground">{file.name}</span>
                         <Badge variant={statusTone(status)}>{F.statuses[status]}</Badge>
                         {best === file.id && <Badge variant="violet">{F.best}</Badge>}
                       </div>
-                      <Text variant="caption" className="truncate tabular-nums">{details.join(" · ")}</Text>
+                      <Text variant="caption" className="tabular-nums md:truncate">{details.join(" · ")}</Text>
                       {running && (
                         <div className="pt-1.5">
                           <AnalysisSteps event={live} startedAt={started[file.id] ?? null} />
@@ -272,7 +272,7 @@ export function FilesSection({ files, best, progress, started, ready, status, on
                         <Text variant="caption" className="tabular-nums">{[formatDateTime(file.analyzedAt), file.seconds ? F.analysedIn(Math.round(file.seconds)) : null].filter(Boolean).join(" · ")}</Text>
                       )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2 max-md:basis-full max-md:pl-[3.375rem]">
                       {(file.status === "done" || file.status === "failed") && !running && (
                         <Button variant="outline" size="sm" disabled={busy === file.id} onClick={() => void act(file.id, () => api.dnaReanalyze(file.id))}>
                           <RefreshCw /> {F.reanalyze}

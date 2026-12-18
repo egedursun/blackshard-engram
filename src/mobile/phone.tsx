@@ -35,7 +35,8 @@ function standalone(): boolean {
 }
 
 function apple(): boolean {
-  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const homeScreen = typeof (navigator as Navigator & { standalone?: boolean }).standalone === "boolean";
+  return homeScreen && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 }
 
 function deviceName(): string {

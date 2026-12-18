@@ -87,7 +87,7 @@ export function ListFrame({
     <div className="overflow-hidden rounded-xl border border-border/70 bg-background/30">
       {(toolbar || chips) && (
         <div className="space-y-2.5 border-b border-border/70 p-3">
-          {toolbar && <div className="flex min-w-0 items-center gap-2">{toolbar}</div>}
+          {toolbar && <div className="flex min-w-0 items-center gap-2 max-md:flex-col max-md:items-stretch max-md:[&>*]:w-full">{toolbar}</div>}
           {chips}
         </div>
       )}
