@@ -1,5 +1,5 @@
-import { useRef, type KeyboardEvent } from "react";
-import { AudioLines, BookHeart, Contact, Film, ImagePlus, Images, LayoutGrid, MessagesSquare, ScrollText, Waves, type LucideIcon } from "lucide-react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { AudioLines, SlidersHorizontal, BookHeart, Contact, Film, ImagePlus, Images, LayoutGrid, MessagesSquare, ScrollText, Waves, type LucideIcon } from "lucide-react";
 
 import { formatInteger } from "@/lib/format";
 import { QUESTION_TREE } from "@/lib/questions";
@@ -43,6 +43,8 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
   const mediaRefs = useRef<Partial<Record<MediaTab, HTMLButtonElement | null>>>({});
   const sourceRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
   const { tab } = view;
+  const [more, setMore] = useState(false);
+  const refined = [view.year, view.partFilter, view.captionFilter !== "any" ? view.captionFilter : ""].filter(Boolean).length;
 
   function step(e: KeyboardEvent<HTMLButtonElement>, index: number, length: number): number | null {
     if (e.key === "ArrowRight") return (index + 1) % length;
@@ -112,7 +114,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
           <AddIcon /> {t.gallery.addMemory[view.media]}
         </Button>
       </div>
-      <div role="radiogroup" aria-label={t.gallery.categoriesLabel} className="flex flex-wrap gap-2">
+      <div role="radiogroup" aria-label={t.gallery.categoriesLabel} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 scrollbar-none md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
         {TABS.map((x, i) => {
           const active = x.key === tab;
           const Icon = x.key === "standalone" ? MEDIA_ICONS[view.media] : SOURCE_ICONS[x.key];
@@ -130,7 +132,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
               onClick={() => onChange({ tab: x.key })}
               onKeyDown={(e) => onSourceKeyDown(e, i)}
               className={cn(
-                "flex cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 active ? "bg-brand-violet/15 font-medium text-foreground ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70 hover:bg-accent/60 hover:text-foreground",
                 empty && "opacity-60",
               )}
@@ -145,8 +147,21 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 pb-5 md:grid-cols-4 xl:grid-cols-[minmax(0,1fr)_168px_168px_168px_128px] xl:items-center">
-        <SearchField value={view.query} onChange={(v) => onChange({ query: v })} placeholder={t.gallery.searchPlaceholder[view.media]} label={t.gallery.searchLabel} className="col-span-full xl:col-span-1" />
+      <div className="grid grid-cols-2 gap-3 pb-4 md:grid-cols-4 md:pb-5 xl:grid-cols-[minmax(0,1fr)_168px_168px_168px_128px] xl:items-center">
+        <div className="col-span-full flex gap-2 xl:col-span-1">
+          <SearchField value={view.query} onChange={(v) => onChange({ query: v })} placeholder={t.gallery.searchPlaceholder[view.media]} label={t.gallery.searchLabel} className="min-w-0 flex-1" />
+          <button
+            type="button"
+            onClick={() => setMore((v) => !v)}
+            aria-expanded={more}
+            aria-label={t.common.filters}
+            className={cn("relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring md:hidden", more || refined > 0 ? "bg-brand-violet/15 text-brand-lavender ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70")}
+          >
+            <SlidersHorizontal className="size-4" />
+            {refined > 0 && <span className="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-brand-violet text-[10px] font-semibold text-white tabular-nums">{refined}</span>}
+          </button>
+        </div>
+        <div className={cn("col-span-full grid grid-cols-2 gap-3 md:contents", !more && "max-md:hidden")}>
         {isYearTab(tab) ? (
           <Select aria-label={t.gallery.filterByYear} value={view.year} onChange={(e) => onChange({ year: e.target.value })}>
             <option value="">{t.gallery.allYears}</option>
@@ -190,6 +205,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
             </option>
           ))}
         </Select>
+        </div>
       </div>
     </div>
   );

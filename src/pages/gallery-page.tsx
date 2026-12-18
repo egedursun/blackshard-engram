@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { AddPhotoMemoriesDialog } from "@/components/add-photo-memories-dialog";
 import { Text } from "@/components/ui/typography";
 import { PAGE_CONTAINER } from "@/components/layout/page";
+import { useIsPhone } from "@/lib/use-phone";
 import { GalleryToolbar } from "@/pages/gallery/gallery-toolbar";
 import { PhotoCard, photoDetail } from "@/pages/gallery/photo-card";
 import { TABS, filterPhotos, filtersActive as hasActiveFilters, galleryViewKey, itemsFor, loadView, ownerLabel, yearsOf, type GalleryView, type MediaTab, type TabKey } from "@/pages/gallery/gallery-view";
@@ -74,6 +75,7 @@ export function GalleryPage({
   profileId,
 }: Props) {
   const storageKey = galleryViewKey(profileId);
+  const phone = useIsPhone();
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.gallery`);
   const [view, setView] = useState<GalleryView>(() => loadView(storageKey));
   const [adding, setAdding] = useState(false);
@@ -153,9 +155,8 @@ export function GalleryPage({
       go(value);
     };
 
-  return (
-    <div className="flex h-full flex-col">
-      <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-12")}>
+  const toolbar = (
+      <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-5 md:pt-12")}>
         <PageHeader title={t.gallery.title} description={t.gallery.description} />
         {vision && vision.supported && !vision.ready && (
           <div className="pt-4 pb-2">
@@ -179,9 +180,14 @@ export function GalleryPage({
           )}
         </div>
       </div>
+  );
 
+  return (
+    <div className="flex h-full flex-col">
+      {!phone && toolbar}
       <div ref={scrollRef} id="gallery-panel" role="tabpanel" aria-labelledby={`gallery-media-${view.media}`} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-        <div className={cn(PAGE_CONTAINER, "pt-6 pb-16")}>
+        {phone && toolbar}
+        <div className={cn(PAGE_CONTAINER, "pt-4 pb-16 md:pt-6")}>
           {visible.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-24 text-center">
               {view.media === "videos" ? <Film className="size-8 text-muted-foreground" aria-hidden="true" /> : view.media === "audio" ? <AudioLines className="size-8 text-muted-foreground" aria-hidden="true" /> : <ImageOff className="size-8 text-muted-foreground" aria-hidden="true" />}
@@ -198,7 +204,7 @@ export function GalleryPage({
               )}
             </div>
           ) : view.media === "photos" ? (
-            <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-5 md:gap-y-8 lg:grid-cols-3">
               {visible.map((p) => (
                 <li key={p.id}>
                   <PhotoCard photo={p} titles={titles} onOpen={openPhoto} />
@@ -206,14 +212,14 @@ export function GalleryPage({
               ))}
             </ul>
           ) : view.media === "videos" ? (
-            <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-5 md:gap-y-8 lg:grid-cols-3">
               {visible.flatMap((p) => {
                 const item = mediaById.get(p.id);
                 return item ? [<li key={p.id}><VideoCard item={item} label={photoDetail(p, titles)} category={p.ownerKind === "standalone" ? t.gallery.standaloneKind[view.media] : t.gallery.categories[p.ownerKind]} onOpen={setDetail} /></li>] : [];
               })}
             </ul>
           ) : (
-            <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-5 md:gap-y-8 lg:grid-cols-3">
               {visible.flatMap((p) => {
                 const item = mediaById.get(p.id);
                 return item ? [<li key={p.id}><AudioCard item={item} label={photoDetail(p, titles)} category={p.ownerKind === "standalone" ? t.gallery.standaloneKind[view.media] : t.gallery.categories[p.ownerKind]} onOpen={setDetail} /></li>] : [];
