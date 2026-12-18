@@ -76,12 +76,31 @@ pub fn message(body: ErrorBody) -> String {
 fn maintenance(notice: Option<&collective_protocol::Maintenance>) -> String {
     let lang = if crate::i18n::current() == crate::i18n::Lang::Tr { "tr" } else { "en" };
     let text = notice.map(|m| m.message.pick(lang).trim().to_string()).filter(|m| !m.is_empty());
-    let until = notice.and_then(|m| m.until).and_then(chrono::DateTime::from_timestamp_millis).map(|at| at.with_timezone(&chrono::Local).format("%H:%M").to_string());
+    let until = notice.and_then(|m| m.until).and_then(chrono::DateTime::from_timestamp_millis).map(|at| when(at.with_timezone(&chrono::Local).naive_local(), chrono::Local::now().naive_local()));
     match (text, until) {
         (Some(text), Some(until)) => crate::t!("core.collective.errors.maintenance_until", message = text, until = until),
         (Some(text), None) => crate::t!("core.collective.errors.maintenance_message", message = text),
         (None, Some(until)) => crate::t!("core.collective.errors.maintenance_only_until", until = until),
         (None, None) => crate::t!("core.collective.errors.maintenance"),
+    }
+}
+
+fn when(at: chrono::NaiveDateTime, now: chrono::NaiveDateTime) -> String {
+    use chrono::Datelike;
+    let tr = crate::i18n::current() == crate::i18n::Lang::Tr;
+    let time = if tr { at.format("%H:%M").to_string() } else { at.format("%-I:%M %p").to_string() };
+    let days = (at.date() - now.date()).num_days();
+    if days == 0 {
+        return crate::t!("core.collective.when.today", time = time);
+    }
+    if days == 1 {
+        return crate::t!("core.collective.when.tomorrow", time = time);
+    }
+    let month = crate::i18n::t(&format!("core.collective.when.months.m{}", at.month()));
+    if at.year() == now.year() {
+        crate::t!("core.collective.when.date", day = at.day(), month = month, time = time)
+    } else {
+        crate::t!("core.collective.when.date_year", day = at.day(), month = month, year = at.year(), time = time)
     }
 }
 
@@ -215,6 +234,22 @@ impl Client {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_maintenance_end_reads_as_today_tomorrow_or_a_date_in_the_users_language() {
+        let at = |s: &str| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap();
+        let now = at("2026-12-19 10:00");
+        crate::i18n::within(crate::i18n::Lang::Tr, || {
+            assert_eq!(super::when(at("2026-12-19 14:30"), now), "bugün 14:30");
+            assert_eq!(super::when(at("2026-12-20 09:05"), now), "yarın 09:05");
+            assert_eq!(super::when(at("2026-12-24 22:00"), now), "24 Aralık 22:00");
+            assert_eq!(super::when(at("2027-01-02 08:00"), now), "2 Ocak 2027 08:00");
+        });
+        crate::i18n::within(crate::i18n::Lang::En, || {
+            assert_eq!(super::when(at("2026-12-19 14:30"), now), "today at 2:30 PM");
+            assert_eq!(super::when(at("2026-12-24 22:00"), now), "December 24 at 10:00 PM");
+        });
+    }
+
     #[test]
     fn a_release_build_only_talks_to_collective_over_tls() {
         assert!(super::acceptable("https://collective.example", true));
