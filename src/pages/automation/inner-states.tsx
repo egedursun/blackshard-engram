@@ -14,7 +14,6 @@ import { useFloatingContainer } from "@/components/ui/floating-layer";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import { Tip } from "@/components/ui/tip";
-import { Text } from "@/components/ui/typography";
 
 const KINDS: InnerKind[] = ["thought", "feeling", "intent", "curiosity"];
 
@@ -213,14 +212,23 @@ function InnerStates({ name, items, onView }: { name: string; items: InnerState[
   return (
     <div className="space-y-3 px-3 pt-1 pb-3">
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <Text variant="label">{L.title}</Text>
-          <Text variant="caption">{L.hint(name)}</Text>
+        <div className="min-w-0">
+          <h3 className="text-[13.5px] font-semibold text-foreground">{L.title}</h3>
+          <p className="mt-0.5 max-w-[68ch] text-[12px] leading-5 text-muted-foreground">{L.hint(name)}</p>
         </div>
-        <span className={cn("mt-0.5 shrink-0 text-[11.5px] tabular-nums", full ? "text-warning" : "text-muted-foreground")}>{L.count(items.length)}</span>
+        <span
+          className={cn(
+            "mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ring-1 ring-inset",
+            full ? "bg-warning/10 text-warning ring-warning/25" : "bg-foreground/[0.04] text-muted-foreground ring-border/70",
+          )}
+        >
+          {L.count(items.length)}
+        </span>
       </div>
       {items.length === 0 && editing !== "new" && (
-        <p className="rounded-xl px-4 py-5 text-center text-[12.5px] leading-5 text-muted-foreground ring-1 ring-border/70 ring-inset [background-image:repeating-linear-gradient(135deg,transparent_0_10px,color-mix(in_oklab,var(--foreground)_3%,transparent)_10px_11px)]">{L.empty}</p>
+        <p className="rounded-xl px-4 py-5 text-center text-[12.5px] leading-5 text-muted-foreground ring-1 ring-border/70 ring-inset [background-image:repeating-linear-gradient(135deg,transparent_0_10px,color-mix(in_oklab,var(--foreground)_3%,transparent)_10px_11px)]">
+          {L.empty}
+        </p>
       )}
       {items.length > 0 && (
         <ul className="space-y-2">
@@ -273,30 +281,32 @@ function InnerStates({ name, items, onView }: { name: string; items: InnerState[
 export function Advanced({ name, items, onView }: { name: string; items: InnerState[]; onView: (view: ProactiveView) => void }) {
   const L = t.automation.proactive.inner;
   return (
-    <Accordion type="single" collapsible className="-mx-3 border-t border-border/50 pt-2 pb-2">
-      <AccordionItem value="advanced" className="border-b-0">
-        <AccordionTrigger className="items-center">
-          <span className="flex min-w-0 flex-1 items-center gap-3">
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted/40 text-muted-foreground ring-1 ring-border/70 ring-inset">
-              <SlidersHorizontal className="size-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[13.5px] font-medium text-foreground">{L.advanced}</span>
-              <span className="block text-[12px] leading-5 text-muted-foreground">{L.advancedHint}</span>
-            </span>
-            {items.length > 0 && (
-              <span className="flex shrink-0 items-center gap-1">
-                {KINDS.filter((k) => items.some((i) => i.kind === k)).map((k) => (
-                  <KindMark key={k} kind={k} small />
-                ))}
+    <div className="border-t border-border/50 py-2">
+      <Accordion type="single" collapsible className="-mx-3">
+        <AccordionItem value="advanced" className="border-b-0">
+          <AccordionTrigger className="items-center">
+            <span className="flex min-w-0 flex-1 items-center gap-3">
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted/40 text-muted-foreground ring-1 ring-border/70 ring-inset">
+                <SlidersHorizontal className="size-4" />
               </span>
-            )}
-          </span>
-        </AccordionTrigger>
-        <AccordionContent>
-          <InnerStates name={name} items={items} onView={onView} />
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13.5px] font-medium text-foreground">{L.advanced}</span>
+                <span className="block text-[12px] leading-5 text-muted-foreground">{L.advancedHint}</span>
+              </span>
+              {items.length > 0 && (
+                <span className="flex shrink-0 items-center gap-1">
+                  {KINDS.filter((k) => items.some((i) => i.kind === k)).map((k) => (
+                    <KindMark key={k} kind={k} small />
+                  ))}
+                </span>
+              )}
+            </span>
+          </AccordionTrigger>
+          <AccordionContent>
+            <InnerStates name={name} items={items} onView={onView} />
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </div>
   );
 }

@@ -19,8 +19,6 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 4] = [Kind::Thought, Kind::Feeling, Kind::Intent, Kind::Curiosity];
-
     pub fn key(self) -> &'static str {
         match self {
             Kind::Thought => "thought",
@@ -126,17 +124,14 @@ pub fn spend(data: &UserData, used: &[Inner]) -> AppResult<()> {
     .map(|_| ())
 }
 
-pub fn rules(items: &[Inner]) -> String {
+fn section(items: &[Inner], intro: &str) -> String {
     if items.is_empty() {
         return String::new();
     }
-    format!("\n\n{}", crate::t!("ai.proactive.inner.rules"))
+    format!("\n\n{}\n\n{}", crate::i18n::t(intro), crate::t!("ai.proactive.inner.body"))
 }
 
-pub fn block(items: &[Inner]) -> String {
-    if items.is_empty() {
-        return String::new();
-    }
+fn wrap(items: &[Inner]) -> String {
     let lines = items
         .iter()
         .map(|i| {
@@ -145,7 +140,31 @@ pub fn block(items: &[Inner]) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n");
-    format!("{}\n\n", crate::t!("ai.proactive.inner.block", items = lines))
+    crate::t!("ai.proactive.inner.block", items = lines)
+}
+
+pub fn rules(items: &[Inner]) -> String {
+    section(items, "ai.proactive.inner.wake")
+}
+
+pub fn tail(items: &[Inner]) -> String {
+    if items.is_empty() {
+        return String::new();
+    }
+    format!("\n\n{}", wrap(items))
+}
+
+pub struct Chat {
+    pub rules: String,
+    pub tail: String,
+}
+
+pub fn chat(data: &UserData) -> Chat {
+    let lasting: Vec<Inner> = load(data).unwrap_or_default().into_iter().filter(|i| !i.once).collect();
+    if lasting.is_empty() {
+        return Chat { rules: String::new(), tail: String::new() };
+    }
+    Chat { rules: section(&lasting, "ai.proactive.inner.chat"), tail: tail(&lasting) }
 }
 
 #[cfg(test)]
@@ -159,13 +178,17 @@ mod tests {
 
     #[test]
     fn every_inner_state_reaches_the_turn_in_its_own_tag_and_the_rules_name_every_tag() {
-        assert_eq!(block(&[]), "");
+        assert_eq!(tail(&[]), "");
         assert_eq!(rules(&[]), "");
         for lang in Lang::ALL {
-            let rules = t_in(lang, "ai.proactive.inner.rules");
+            let rules = t_in(lang, "ai.proactive.inner.body");
             let wrapped = tf_in(lang, "ai.proactive.inner.block", &[("items", &"ITEMS")]);
             assert!(wrapped.contains("ITEMS") && !wrapped.contains("{items}"), "{lang:?}");
-            for kind in Kind::ALL {
+            let open = wrapped.split('\n').next().unwrap_or_default().to_string();
+            for intro in ["wake", "chat"] {
+                assert!(t_in(lang, &format!("ai.proactive.inner.{intro}")).contains(&open), "{lang:?} {intro}");
+            }
+            for kind in [Kind::Thought, Kind::Feeling, Kind::Intent, Kind::Curiosity] {
                 let tag = t_in(lang, &format!("ai.proactive.inner.tags.{}", kind.key()));
                 assert!(!tag.is_empty() && !tag.contains(' ') && rules.contains(&format!("<{tag}>")), "{lang:?} {kind:?}");
             }
@@ -195,6 +218,8 @@ mod tests {
             add(&data, &draft(Kind::Thought, &format!("düşünce {i}"), false), 3).unwrap();
         }
         assert!(add(&data, &draft(Kind::Curiosity, "bir fazla", false), 4).is_err());
+        let chat = chat(&data);
+        assert!(!chat.rules.is_empty() && chat.tail.contains("düşünce 2") && !chat.tail.contains("ona şarkı yap"), "only lasting states reach conversations");
         let used = load(&data).unwrap();
         let edited = edit(&data, &used[0].id, &draft(Kind::Curiosity, "değişti", false), 5).unwrap();
         assert_eq!(edited[0].kind, Kind::Curiosity);

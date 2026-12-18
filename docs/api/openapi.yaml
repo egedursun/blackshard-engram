@@ -2358,6 +2358,48 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/talk_sample":
+    post:
+      tags:
+        - Face clone
+      operationId: talk_sample
+      summary: Talk sample
+      x-client-method: api.talkSample
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TalkSample"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/talk_sample_cached":
+    post:
+      tags:
+        - Face clone
+      operationId: talk_sample_cached
+      summary: Talk sample cached
+      x-client-method: api.talkSampleCached
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/TalkSample"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/talk_status":
     post:
       tags:
@@ -6684,6 +6726,102 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/proactive_inner_add":
+    post:
+      tags:
+        - Automation
+      operationId: proactive_inner_add
+      summary: Inner add
+      x-client-method: api.innerAdd
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                draft:
+                  $ref: "#/components/schemas/InnerDraft"
+              required:
+                - draft
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ProactiveView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/proactive_inner_delete":
+    post:
+      tags:
+        - Automation
+      operationId: proactive_inner_delete
+      summary: Inner delete
+      x-client-method: api.innerDelete
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ProactiveView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/proactive_inner_edit":
+    post:
+      tags:
+        - Automation
+      operationId: proactive_inner_edit
+      summary: Inner edit
+      x-client-method: api.innerEdit
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                draft:
+                  $ref: "#/components/schemas/InnerDraft"
+              required:
+                - id
+                - draft
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ProactiveView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/proactive_run":
     post:
       tags:
@@ -9186,6 +9324,119 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_payout_account":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_payout_account
+      summary: Collective payout account
+      x-client-method: api.collectivePayoutAccount
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePayoutAccount"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_payout_quote":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_payout_quote
+      summary: Collective payout quote
+      x-client-method: api.collectivePayoutQuote
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                creditsMicro:
+                  type: number
+              required:
+                - creditsMicro
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePayoutQuote"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_payout_status":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_payout_status
+      summary: Collective payout status
+      x-client-method: api.collectivePayoutStatus
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePayout"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_payouts":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_payouts
+      summary: Collective payouts
+      x-client-method: api.collectivePayouts
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                offset:
+                  type: number
+              required:
+                - offset
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePayouts"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_prices":
     post:
       tags:
@@ -9576,6 +9827,22 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_simulate_mature":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_simulate_mature
+      summary: Collective simulate mature
+      x-client-method: api.collectiveSimulateMature
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_simulate_payment":
     post:
       tags:
@@ -9594,9 +9861,12 @@ paths:
                   type: string
                 approve:
                   type: boolean
+                authenticated:
+                  type: boolean
               required:
                 - id
                 - approve
+                - authenticated
       responses:
         "200":
           description: Success.
@@ -9604,6 +9874,67 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/CollectivePurchase"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_simulate_payout":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_simulate_payout
+      summary: Collective simulate payout
+      x-client-method: api.collectiveSimulatePayout
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                paid:
+                  type: boolean
+              required:
+                - id
+                - paid
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_simulate_payout_account":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_simulate_payout_account
+      summary: Collective simulate payout account
+      x-client-method: api.collectiveSimulatePayoutAccount
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                approve:
+                  type: boolean
+              required:
+                - approve
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePayoutAccount"
         default:
           description: The command failed.
           content:
@@ -9711,6 +10042,40 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/CollectiveBalance"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_withdraw":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_withdraw
+      summary: Collective withdraw
+      x-client-method: api.collectiveWithdraw
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                creditsMicro:
+                  type: number
+                netCents:
+                  type: number
+              required:
+                - creditsMicro
+                - netCents
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectivePayout"
         default:
           description: The command failed.
           content:
@@ -12336,8 +12701,35 @@ components:
                     - peer
                     - name
                     - reason
+                - type: object
+                  properties:
+                    kind:
+                      type: string
+                      enum:
+                        - collective_notice
+                    peer:
+                      type: string
+                    message:
+                      type: string
+                  required:
+                    - kind
+                    - peer
+                    - message
             silent:
               type: boolean
+            retry:
+              type: object
+              properties:
+                attempt:
+                  type: number
+                of:
+                  type: number
+                seconds:
+                  type: number
+              required:
+                - attempt
+                - of
+                - seconds
         status:
           type: string
           enum:
@@ -12732,6 +13124,18 @@ components:
           type: number
         indexBytes:
           type: number
+        purchasedMicro:
+          type: number
+        withdrawableMicro:
+          type: number
+        blockedMicro:
+          type: number
+        nextReleaseAt:
+          type:
+            - number
+            - "null"
+        nextReleaseMicro:
+          type: number
       required:
         - balanceMicro
         - reservedMicro
@@ -12739,6 +13143,11 @@ components:
         - copies
         - bytes
         - indexBytes
+        - purchasedMicro
+        - withdrawableMicro
+        - blockedMicro
+        - nextReleaseAt
+        - nextReleaseMicro
     CollectiveCard:
       type: object
       properties:
@@ -12837,6 +13246,11 @@ components:
             - traffic
             - earning
             - commission
+            - withdrawal
+            - withdrawal_returned
+            - chargeback
+            - clawback
+            - chargeback_recovered
             - unknown
         amountMicro:
           type: number
@@ -12885,6 +13299,124 @@ components:
         - packages
         - checkout
         - customAmounts
+    CollectivePayout:
+      type: object
+      properties:
+        id:
+          type: string
+        creditsMicro:
+          type: number
+        grossCents:
+          type: number
+        feeCents:
+          type: number
+        netCents:
+          type: number
+        status:
+          type: string
+          enum:
+            - pending
+            - failed
+            - unknown
+            - paid
+        createdAt:
+          type: number
+        completedAt:
+          type:
+            - number
+            - "null"
+      required:
+        - id
+        - creditsMicro
+        - grossCents
+        - feeCents
+        - netCents
+        - status
+        - createdAt
+        - completedAt
+    CollectivePayoutAccount:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - pending
+            - ready
+            - missing
+            - declined
+        onboardingUrl:
+          type:
+            - string
+            - "null"
+      required:
+        - status
+        - onboardingUrl
+    CollectivePayoutQuote:
+      type: object
+      properties:
+        creditsMicro:
+          type: number
+        rateMicroUsd:
+          type: number
+        grossCents:
+          type: number
+        feeCents:
+          type: number
+        netCents:
+          type: number
+        expiresAt:
+          type: number
+      required:
+        - creditsMicro
+        - rateMicroUsd
+        - grossCents
+        - feeCents
+        - netCents
+        - expiresAt
+    CollectivePayouts:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+            - unknown
+            - simulated
+            - hosted
+            - unavailable
+        account:
+          type: string
+          enum:
+            - pending
+            - ready
+            - missing
+            - declined
+        onboardingUrl:
+          type:
+            - string
+            - "null"
+        rateMicroUsd:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectivePayout"
+        total:
+          type: number
+        nextOffset:
+          type:
+            - number
+            - "null"
+        pageSize:
+          type: number
+      required:
+        - provider
+        - account
+        - onboardingUrl
+        - rateMicroUsd
+        - items
+        - total
+        - nextOffset
+        - pageSize
     CollectivePrices:
       type: object
       properties:
@@ -12928,11 +13460,20 @@ components:
           type:
             - string
             - "null"
+        declined:
+          type:
+            - string
+            - "null"
+          enum:
+            - unknown
+            - card
+            - three_d_secure
       required:
         - id
         - status
         - package
         - checkoutUrl
+        - declined
     CollectiveRecoveredCopy:
       type: object
       properties:
@@ -14285,6 +14826,51 @@ components:
         - requiredBytes
         - freeBytes
         - accelerator
+    InnerDraft:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - thought
+            - feeling
+            - intent
+            - curiosity
+        text:
+          type: string
+        once:
+          type: boolean
+      required:
+        - kind
+        - text
+        - once
+    InnerState:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - thought
+            - feeling
+            - intent
+            - curiosity
+        text:
+          type: string
+        once:
+          type: boolean
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+      required:
+        - id
+        - kind
+        - text
+        - once
+        - createdAt
+        - updatedAt
     MediaCandidate:
       type: object
       properties:
@@ -15114,6 +15700,10 @@ components:
           type: number
         running:
           type: boolean
+        inner:
+          type: array
+          items:
+            $ref: "#/components/schemas/InnerState"
       required:
         - settings
         - sessionId
@@ -15125,6 +15715,7 @@ components:
         - checks
         - reached
         - running
+        - inner
     Profile:
       type: object
       properties:
@@ -16036,6 +16627,19 @@ components:
         - path
         - durationMs
         - emotion
+    TalkSample:
+      type: object
+      properties:
+        path:
+          type: string
+        durationMs:
+          type: number
+        generationMs:
+          type: number
+      required:
+        - path
+        - durationMs
+        - generationMs
     TalkStage:
       type: object
       properties:

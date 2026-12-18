@@ -718,6 +718,8 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None, present: true, replies: true , works: false, specters: None });
         let state = tauri::Manager::state::<crate::state::AppState>(&ctx.app);
         let (rendered, recalled) = tokio::join!(crate::specters::render_prompt(&state, &ctx.data, &ctx.persona, &ctx.settings, true, &viewer), association::recall(&state.search, &ctx.data, &ctx.settings, &viewer, &ctx.query));
+        let inner = crate::agent::inner::chat(&ctx.data);
+        let rendered = rendered.map(|p| format!("{p}{}", inner.rules));
         let summaries = &state.summaries;
         if let Ok(prompt) = &rendered {
             summaries.note_prompt(&session, prompt);
@@ -752,7 +754,7 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let outcome = match rendered {
             Err(e) => TurnOutcome { error: Some(e.to_string()), ..Default::default() },
             Ok(prompt) => {
-                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder: format!("{recalled}{}", turn_reminder()) };
+                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder: format!("{recalled}{}{}", turn_reminder(), inner.tail) };
                 let first = run_backend(&ctx.backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
                 if !first.ok && !first.stopped && parent.is_some() && missing_session(&first) {
                     crate::collective::incoming::count_usage(&ctx.data, &session, first.usage.as_ref());

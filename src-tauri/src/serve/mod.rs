@@ -515,7 +515,8 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
         tools
     };
     let viewer = data.conn().and_then(|c| caller.viewer(&c)).map_err(|e| unavailable(e.to_string()))?;
-    let system_prompt = crate::specters::render_prompt(&state, &data, &persona, &settings, !options.tools_off, &viewer).await.map_err(|e| unavailable(e.to_string()))?;
+    let inner = crate::agent::inner::chat(&data);
+    let system_prompt = format!("{}{}", crate::specters::render_prompt(&state, &data, &persona, &settings, !options.tools_off, &viewer).await.map_err(|e| unavailable(e.to_string()))?, inner.rules);
     let recalled = crate::chat::association::recall(&state.search, &data, &settings, &viewer, &parsed.text).await;
     let owner = crate::agent::Owner { source: crate::agent::Source::Api, session: None, speaker: speaker.get() };
     let received = crate::chat::sent::receive(&ctx.app, &data, owner, incoming(parsed.images, parsed.audios, parsed.files), parsed.text).await.map_err(|e| match e {
@@ -533,7 +534,7 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
         system_prompt,
         history: parsed.history,
         input: crate::chat::TurnInput { text: received.text, images: received.images, history: None },
-        reminder: format!("{recalled}{}", crate::chat::turn_reminder()),
+        reminder: format!("{recalled}{}{}", crate::chat::turn_reminder(), inner.tail),
         tools,
         max_turns: settings.max_turns,
         context_tokens: settings.context_tokens,

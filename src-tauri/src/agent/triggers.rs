@@ -738,7 +738,7 @@ async fn tick(app: &AppHandle, state: &AppState, data: &Arc<UserData>) {
     let wanted: HashMap<String, Value> = data.conn().ok().and_then(|c| watches(&c).ok().map(|all| all.into_iter().filter(|t| workspace_open(&c, t)).collect::<Vec<_>>())).unwrap_or_default().into_iter().map(|t| (t.id, t.spec)).collect();
     state.triggers.watches.sync(app, data, wanted);
     let now = crate::commands::now_ms();
-    super::proactive::tick(app, data, now);
+    super::proactive::tick(app, data, now, state.search.mcp_url_for(&data.profile_id).is_some());
     let ready = data.conn().ok().and_then(|c| due(&c, now).ok()).unwrap_or_default();
     for trigger in ready {
         let next = next_run(&trigger.kind, &trigger.spec, now).ok().flatten();

@@ -15,6 +15,7 @@ pub const SETTING: &str = "proactive";
 pub const CHANGED_EVENT: &str = "proactive://changed";
 pub const MAX_EVERY: u32 = 999;
 const LANE: &str = crate::agent::conversation::REACH_LANE;
+const MEMORY_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
 
 fn running() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
     static RUNNING: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
@@ -217,7 +218,7 @@ pub fn save(data: &UserData, settings: Settings, now: i64) -> AppResult<Stored> 
     Ok(stored)
 }
 
-pub fn tick(app: &AppHandle, data: &Arc<UserData>, now: i64) {
+pub fn tick(app: &AppHandle, data: &Arc<UserData>, now: i64, memory: bool) {
     let Ok(mut stored) = load(data) else { return };
     if !stored.settings.enabled {
         return;
@@ -230,7 +231,7 @@ pub fn tick(app: &AppHandle, data: &Arc<UserData>, now: i64) {
         }
         Some(at) => at <= now,
     };
-    if !due || is_running(&data.profile_id) {
+    if !due || !memory || is_running(&data.profile_id) {
         return;
     }
     stored.next_at = Some(next_slot(&stored.settings, after(&stored.settings, now)));
@@ -427,6 +428,7 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
     }
     let _released = Released(data.profile_id.clone());
     crate::alerts::emit_all(app, CHANGED_EVENT, ());
+    memory(app, &data.profile_id).await;
     let now = crate::commands::now_ms();
     let mut reasons = Vec::new();
     let since = now - crate::rules::LOCAL.reach_lookback_ms();
@@ -458,6 +460,14 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
     let _ = store(data, &stored);
     drop(_released);
     crate::alerts::emit_all(app, CHANGED_EVENT, ());
+}
+
+async fn memory(app: &AppHandle, profile: &str) {
+    let state = app.state::<AppState>();
+    let started = std::time::Instant::now();
+    while state.search.mcp_url_for(profile).is_none() && started.elapsed() < MEMORY_WAIT {
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    }
 }
 
 async fn check(app: &AppHandle, data: &Arc<UserData>, inner: &[super::inner::Inner], since: i64, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool) -> AppResult<Option<String>> {
@@ -530,12 +540,12 @@ async fn check_one(app: &AppHandle, data: &Arc<UserData>, inner: &[super::inner:
     let workdir = crate::chat::turn_dir(data);
     let prompt_path = dir.join(format!("system-proactive-{now}-{}.md", &session[..8]));
     let when = Local::now().format("%A %Y-%m-%d %H:%M").to_string();
-    let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: tokio_util::sync::CancellationToken::new(), max_turns: settings.max_turns, reminder: crate::chat::turn_reminder() };
+    let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: tokio_util::sync::CancellationToken::new(), max_turns: settings.max_turns, reminder: format!("{}{}", crate::chat::turn_reminder(), super::inner::tail(inner)) };
     let tool_on = |name: &str| crate::tools::registry::conversation_tool_on(data, name);
     let send = if tool_on(crate::agent::conversation::REACH) { crate::t!("ai.proactive.send_tool") } else { crate::t!("ai.proactive.send_text") };
     let quiet = if tool_on(crate::agent::conversation::SILENT) { crate::t!("ai.proactive.quiet_tool") } else { crate::t!("ai.proactive.quiet_text") };
     let person = person.map(|name| crate::t!("ai.proactive.person", name = name)).unwrap_or_else(|| crate::t!("ai.proactive.person_anonymous"));
-    let input = TurnInput { text: format!("{}{}", super::inner::block(inner), crate::t!("ai.proactive.prompt", now = when, person = person, last = last, send = send, quiet = quiet, earlier = recent)), images: Vec::new(), history: None };
+    let input = TurnInput { text: crate::t!("ai.proactive.prompt", now = when, person = person, last = last, send = send, quiet = quiet, earlier = recent), images: Vec::new(), history: None };
     let started = crate::commands::now_ms();
     let mut words: Vec<String> = Vec::new();
     let mut sent: Option<String> = None;
