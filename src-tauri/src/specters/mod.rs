@@ -147,6 +147,10 @@ impl Book {
                     everyone: s.everyone,
                     people: s.people.iter().map(|p| SpecterPerson { id: p.id.clone(), price_micro: p.price_micro }).collect(),
                     workspace: s.workspace,
+                    mode: s.mode.map(|m| match m {
+                        Mode::Soft => collective_protocol::api::SpecterMode::Soft,
+                        Mode::Hard => collective_protocol::api::SpecterMode::Hard,
+                    }),
                 })
                 .collect(),
         }
