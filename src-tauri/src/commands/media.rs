@@ -171,8 +171,21 @@ pub async fn media_pick(app: AppHandle, state: State<'_, AppState>, kind: String
     }
     state.active_data()?;
     let paths = pick(app, false, Some(&kind)).await?;
+    Ok(offer(&state, &kind, paths))
+}
+
+#[crate::command]
+pub async fn media_pick_paths(state: State<'_, AppState>, kind: String, paths: Vec<String>) -> AppResult<Option<Picked>> {
+    if kind != "video" && kind != "audio" {
+        return Err(AppError::Validation(crate::t!("core.media.unsupported")));
+    }
+    state.active_data()?;
+    Ok(offer(&state, &kind, paths.into_iter().map(PathBuf::from).collect()))
+}
+
+fn offer(state: &AppState, kind: &str, paths: Vec<PathBuf>) -> Option<Picked> {
     if paths.is_empty() {
-        return Ok(None);
+        return None;
     }
     let candidates = paths
         .iter()
@@ -196,7 +209,7 @@ pub async fn media_pick(app: AppHandle, state: State<'_, AppState>, kind: String
         .collect();
     let token = new_id();
     *crate::state::lock(&state.media_pick) = Some((token.clone(), paths));
-    Ok(Some(Picked { token, candidates }))
+    Some(Picked { token, candidates })
 }
 
 #[derive(Deserialize)]

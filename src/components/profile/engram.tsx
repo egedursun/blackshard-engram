@@ -13,6 +13,7 @@ import { Section } from "@/components/ui/section";
 import { EngramDialogHeader, EngramTransferProgress, FieldMessage, baseName } from "./engram-shared";
 import { useAction } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
+import { isRemote } from "@/lib/preview-flag";
 
 type ExportStep = { kind: "password" } | { kind: "running"; path: string } | { kind: "done"; path: string } | { kind: "failed"; message: string };
 
@@ -123,9 +124,11 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
                 </div>
               </div>
               <div className="flex justify-end gap-2 border-t border-border/60 pt-4">
-                <Button variant="outline" onClick={() => void reveal(step.path)}>
+                {!isRemote && (
+                  <Button variant="outline" onClick={() => void reveal(step.path)}>
                   <FolderOpen /> {t.engram.export.reveal}
                 </Button>
+                )}
                 <Button onClick={() => onClose(true)}>{t.common.close}</Button>
               </div>
             </>

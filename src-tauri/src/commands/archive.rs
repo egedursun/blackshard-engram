@@ -699,7 +699,6 @@ fn copy_name(record: &agent::Record, source: &std::path::Path) -> String {
 
 #[crate::command]
 pub async fn archive_save_copy(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Option<String>> {
-    use tauri_plugin_dialog::DialogExt;
     valid(&id)?;
     let tenant = state.active_data()?;
     let data = std::sync::Arc::clone(&tenant);
@@ -711,8 +710,7 @@ pub async fn archive_save_copy(app: AppHandle, state: State<'_, AppState>, id: S
     let made = drawn.map(|(title, source)| (title, source, "png", "PNG")).or(sung.map(|(title, source)| (title, source, "mp3", "MP3")));
     if let Some((title, source, ext, label)) = made {
         let name: String = format!("{}.{ext}", title.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() { ' ' } else { c }).collect::<String>().trim());
-        let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_file_name(&name).add_filter(label, &[ext]).blocking_save_file()).await.map_err(|e| AppError::Internal(e.to_string()))?;
-        let Some(target) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+        let Some(target) = crate::commands::save_target(&app, name, Some((label.to_string(), vec![ext]))).await? else { return Ok(None) };
         let written = target.clone();
         blocking(move || Ok(std::fs::copy(&source, &written).map(|_| ())?)).await?;
         return Ok(Some(target.to_string_lossy().into_owned()));
@@ -726,8 +724,7 @@ pub async fn archive_save_copy(app: AppHandle, state: State<'_, AppState>, id: S
             return Err(AppError::Validation(crate::t!("core.archive.file_missing")));
         }
         let name = source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_file_name(&name).blocking_save_file()).await.map_err(|e| AppError::Internal(e.to_string()))?;
-        let Some(target) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+        let Some(target) = crate::commands::save_target(&app, name, None).await? else { return Ok(None) };
         let written = target.clone();
         blocking(move || Ok(std::fs::copy(&source, &written).map(|_| ())?)).await?;
         return Ok(Some(target.to_string_lossy().into_owned()));
@@ -735,8 +732,7 @@ pub async fn archive_save_copy(app: AppHandle, state: State<'_, AppState>, id: S
     let data = std::sync::Arc::clone(&tenant);
     let (record, source) = blocking(move || sent_record(&data, &id)).await?;
     let name = copy_name(&record, &source);
-    let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_file_name(&name).blocking_save_file()).await.map_err(|e| AppError::Internal(e.to_string()))?;
-    let Some(target) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let Some(target) = crate::commands::save_target(&app, name, None).await? else { return Ok(None) };
     let written = target.clone();
     blocking(move || {
         if record.kind == Kind::Document && record.original_name.is_none() {

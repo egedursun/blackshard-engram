@@ -1,4 +1,5 @@
 import { call, subscribe } from "./core";
+import { onPhone, pickAndStage } from "./phone-files";
 
 export interface ExperienceSpeaker {
   key: string;
@@ -90,7 +91,11 @@ export interface PickedFile {
 export const experienceApi = {
   experiencesList: () => call<ExperienceList>("experiences_list"),
   experienceGet: (id: string) => call<ExperienceDetail>("experience_get", { id }),
-  experiencePickFiles: () => call<PickedFile[]>("experience_pick_files"),
+  experiencePickFiles: async () => {
+    if (!onPhone()) return call<PickedFile[]>("experience_pick_files");
+    const paths = await pickAndStage({ multiple: true, accept: "audio/*,.opus,.json,.srt,.vtt,.txt,.md,.rtf,.docx,.doc,.odt,.pdf,.html,.htm" });
+    return paths.length === 0 ? [] : call<PickedFile[]>("experience_inspect_files", { paths });
+  },
   experienceImportFile: (path: string, date: string, time: string | null) => call<string[]>("experience_import_file", { path, date, time }),
   experienceImportText: (text: string, date: string, time: string | null) => call<string>("experience_import_text", { text, date, time }),
   experienceUpdateWhen: (id: string, date: string, time: string | null) => call<ExperienceDetail>("experience_update_when", { id, date, time }),

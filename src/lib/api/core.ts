@@ -11,6 +11,7 @@ export interface Remote {
   upload(cmd: string, bytes: Uint8Array, headers?: Record<string, string>): Promise<unknown>;
   subscribe(event: string, handler: (payload: unknown) => void): Promise<UnlistenFn>;
   fileUrl(path: string): string;
+  stage(file: Blob, name: string): Promise<string>;
 }
 
 let remote: Remote | null = null;

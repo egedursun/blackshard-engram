@@ -1,4 +1,5 @@
 import { call, subscribe, upload } from "./core";
+import { onPhone, pickAndStage } from "./phone-files";
 
 export interface DnaStatus {
   ready: boolean;
@@ -213,7 +214,7 @@ export const dnaApi = {
   onDnaInstallProgress: (handler: (p: DnaInstallProgress) => void) => subscribe<DnaInstallProgress>("dna://install-progress", handler),
   onDnaAnalysis: (handler: (e: DnaAnalysisEvent) => void) => subscribe<DnaAnalysisEvent>("dna://analysis", handler),
   dnaFiles: () => call<DnaFiles>("dna_files"),
-  dnaPick: () => call<DnaAdded>("dna_pick"),
+  dnaPick: async () => (onPhone() ? call<DnaAdded>("dna_add", { paths: await pickAndStage({ multiple: true }) }) : call<DnaAdded>("dna_pick")),
   dnaAdd: (paths: string[]) => call<DnaAdded>("dna_add", { paths }),
   dnaUploadBegin: () => call<string>("dna_upload_begin"),
   dnaUploadChunk: (token: string, bytes: Uint8Array) => upload<void>("dna_upload_chunk", () => bytes, { headers: { "x-token": token }, preview: { token } }),

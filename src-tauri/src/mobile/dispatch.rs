@@ -13,19 +13,9 @@ pub enum Answer {
     Error(serde_json::Value),
 }
 
-const HIDDEN: &[&str] = &["archive_reveal", "archive_entry_reveal", "engram_reveal", "collective_recovery_reveal"];
+const HIDDEN: &[&str] = &["archive_reveal", "archive_entry_reveal", "engram_reveal"];
 
-const DESKTOP_DIALOGS: &[&str] = &[
-    "dna_pick",
-    "media_pick",
-    "experience_pick_files",
-    "engram_pick_open",
-    "engram_pick_save",
-    "archive_save_copy",
-    "artifact_export",
-    "brain_card_save",
-    "pick_folder",
-];
+const DESKTOP_DIALOGS: &[&str] = &["dna_pick", "media_pick", "experience_pick_files", "engram_pick_open", "pick_folder"];
 
 const DESKTOP_SESSION: &[&str] = &["sign_in", "sign_out", "create_profile", "list_profiles", "dev_sign_in"];
 

@@ -122,6 +122,12 @@ pub async fn experience_pick_files(app: AppHandle, state: State<'_, AppState>) -
     blocking(move || Ok(paths.into_iter().map(|p| inspect(&p, &owner)).collect())).await
 }
 
+#[crate::command]
+pub async fn experience_inspect_files(state: State<'_, AppState>, paths: Vec<String>) -> AppResult<Vec<PickedFile>> {
+    let owner = persona(&state)?.name;
+    blocking(move || Ok(paths.into_iter().map(|p| inspect(std::path::Path::new(&p), &owner)).collect())).await
+}
+
 fn inspect(path: &std::path::Path, owner: &str) -> PickedFile {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let bytes = path.metadata().map(|m| m.len()).unwrap_or(0);

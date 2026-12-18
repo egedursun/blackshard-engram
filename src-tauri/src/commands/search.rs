@@ -35,16 +35,12 @@ pub async fn brain_stats(state: State<'_, AppState>) -> AppResult<BrainStats> {
 
 #[crate::command]
 pub async fn brain_card_save(app: AppHandle, request: Request<'_>) -> AppResult<Option<String>> {
-    use tauri_plugin_dialog::DialogExt;
     let bytes = raw_body(&request, || crate::t!("core.commands.brain.card_raw_body"))?;
     if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Err(AppError::Validation(crate::t!("core.commands.brain.card_not_png")));
     }
     let name = decoded_header(&request, "x-name").filter(|n| !n.trim().is_empty() && !n.contains(['/', '\\'])).unwrap_or_else(|| "brain.png".into());
-    let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_file_name(&name).add_filter("PNG", &["png"]).blocking_save_file())
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-    let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let Some(path) = crate::commands::save_target(&app, name, Some(("PNG".into(), vec!["png"]))).await? else { return Ok(None) };
     blocking(move || {
         std::fs::write(&path, bytes)?;
         Ok(Some(path.to_string_lossy().into_owned()))

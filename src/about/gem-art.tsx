@@ -369,7 +369,7 @@ export function EngramArt({ className }: { className?: string }) {
       {() => (
         <>
           <Stars count={30} seed={13} />
-          <image href="/about/engram.svg" x="0" y="0" width="480" height="360" />
+          <image href={`${import.meta.env.BASE_URL}about/engram.svg`} x="0" y="0" width="480" height="360" />
         </>
       )}
     </Frame>

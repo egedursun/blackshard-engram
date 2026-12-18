@@ -1,4 +1,5 @@
 import { call, subscribe, upload } from "./core";
+import { downloadPath, onPhone, pickAndStage } from "./phone-files";
 import type { Profile } from "./profiles";
 
 export interface BrainStats {
@@ -59,26 +60,33 @@ export interface EngramProgress {
   total: number;
 }
 
+function saveLocally(bytes: Uint8Array, name: string): string {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/png" }));
+  const link = Object.assign(document.createElement("a"), { href: url, download: name });
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return name;
+}
+
 export const engramApi = {
   brainStats: () => call<BrainStats>("brain_stats"),
   saveBrainCard: (bytes: Uint8Array, name: string) =>
-    upload<string | null>("brain_card_save", () => bytes, {
+    onPhone()
+      ? Promise.resolve(saveLocally(bytes, name))
+      : upload<string | null>("brain_card_save", () => bytes, {
       headers: { "x-name": encodeURIComponent(name) },
-      preview: async () => {
-        const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/png" }));
-        const link = Object.assign(document.createElement("a"), { href: url, download: name });
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-        return name;
-      },
+      preview: async () => saveLocally(bytes, name),
     }),
   onBrainChanged: (handler: () => void) => subscribe<null>("brain://changed", () => handler()),
   onExternalChange: (handler: () => void) => subscribe<null>("data://external", () => handler()),
   engramEstimate: () => call<EngramEstimate>("engram_estimate"),
   engramVerify: (password: string, filePassword: string) => call<void>("engram_verify", { password, filePassword }),
   engramPickSave: (suggested: string) => call<string | null>("engram_pick_save", { suggested }),
-  engramPickOpen: () => call<string | null>("engram_pick_open"),
-  engramExport: (path: string, password: string, filePassword: string) => call<void>("engram_export", { path, password, filePassword }),
+  engramPickOpen: async () => (onPhone() ? ((await pickAndStage({ accept: ".blackshard" }))[0] ?? null) : call<string | null>("engram_pick_open")),
+  engramExport: async (path: string, password: string, filePassword: string) => {
+    await call<void>("engram_export", { path, password, filePassword });
+    if (onPhone()) await downloadPath(path);
+  },
   engramInspect: (path: string, password: string) => call<EngramPreview>("engram_inspect", { path, password }),
   engramImport: (path: string, password: string) => call<Profile>("engram_import", { path, password }),
   engramCancel: () => call<void>("engram_cancel"),

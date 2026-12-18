@@ -11,7 +11,15 @@ use crate::state::AppState;
 
 const UPLOAD_LIMIT: usize = 1 << 30;
 
-const STAGED_PATHS: &[(&str, &str)] = &[("dna_add", "paths"), ("experience_import_file", "path"), ("engram_inspect", "path"), ("engram_import", "path"), ("engram_export", "path")];
+const STAGED_PATHS: &[(&str, &str)] = &[
+    ("dna_add", "paths"),
+    ("experience_import_file", "path"),
+    ("experience_inspect_files", "paths"),
+    ("media_pick_paths", "paths"),
+    ("engram_inspect", "path"),
+    ("engram_import", "path"),
+    ("engram_export", "path"),
+];
 
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
@@ -140,7 +148,7 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut St
         }
         _ if state.runtime(profile).is_none() => reply::<()>(stream, Reply::Err(error("locked", crate::t!("core.mobile.locked")))).await,
         Request::Call { cmd, args, headers } => {
-            if let Err(e) = staged_only(state, profile, &remote, &cmd, &args) {
+            if let Err(e) = staged_only(state, profile, &cmd, &args) {
                 return reply::<()>(stream, Reply::Err(e)).await;
             }
             let Some(app) = super::app() else { return Ok(()) };
@@ -192,9 +200,9 @@ fn staging_of(state: &AppState, profile: &str, remote: &PeerId) -> PathBuf {
     super::staging_dir(state, profile).join(remote.to_string())
 }
 
-fn staged_only(state: &AppState, profile: &str, remote: &PeerId, cmd: &str, args: &serde_json::Value) -> Result<(), serde_json::Value> {
+fn staged_only(state: &AppState, profile: &str, cmd: &str, args: &serde_json::Value) -> Result<(), serde_json::Value> {
     let Some((_, key)) = STAGED_PATHS.iter().find(|(name, _)| *name == cmd) else { return Ok(()) };
-    let root = staging_of(state, profile, remote);
+    let root = super::staging_dir(state, profile);
     let values: Vec<&str> = match args.get(*key) {
         Some(serde_json::Value::String(one)) => vec![one.as_str()],
         Some(serde_json::Value::Array(many)) => many.iter().filter_map(serde_json::Value::as_str).collect(),

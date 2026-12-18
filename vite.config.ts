@@ -7,7 +7,7 @@ import { transformWithEsbuild, type Plugin } from "vite";
 
 const version: string = JSON.parse(readFileSync(path.resolve(__dirname, "package.json"), "utf8")).version;
 
-function phoneApp(): Plugin {
+export function phoneApp({ emit }: { emit: boolean }): Plugin {
   const worker = path.resolve(__dirname, "src/mobile-sw/sw.ts");
   const compile = async () => (await transformWithEsbuild(readFileSync(worker, "utf8"), worker, { loader: "ts", format: "iife", target: "es2021", define: { __APP_VERSION__: JSON.stringify(version) } })).code;
   const manifest = JSON.stringify({
@@ -43,6 +43,7 @@ function phoneApp(): Plugin {
       });
     },
     async generateBundle() {
+      if (!emit) return;
       this.emitFile({ type: "asset", fileName: "mobile-sw.js", source: await compile() });
       this.emitFile({ type: "asset", fileName: "mobile.webmanifest", source: manifest });
     },
@@ -68,8 +69,16 @@ function avatarRendererFetch(): Plugin {
 
 const host = process.env.TAURI_DEV_HOST;
 
+export const shared = {
+  plugins: [avatarRendererFetch(), react(), tailwindcss()],
+  optimizeDeps: { exclude: ["gaussian-splat-renderer-for-lam"] },
+  resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+  define: { __APP_VERSION__: JSON.stringify(version) },
+  worker: { format: "es" as const },
+};
+
 export default defineConfig({
-  plugins: [avatarRendererFetch(), react(), tailwindcss(), phoneApp()],
+  plugins: [avatarRendererFetch(), react(), tailwindcss(), phoneApp({ emit: false })],
   define: { __APP_VERSION__: JSON.stringify(version) },
   optimizeDeps: { exclude: ["gaussian-splat-renderer-for-lam"] },
   resolve: {
@@ -85,7 +94,6 @@ export default defineConfig({
     watch: { ignored: ["**/src-tauri/**"] },
   },
   build: {
-    rollupOptions: { input: { main: path.resolve(__dirname, "index.html"), mobile: path.resolve(__dirname, "mobile.html") } },
     target: ["es2021", "chrome105", "safari15"],
     minify: "esbuild",
     sourcemap: false,

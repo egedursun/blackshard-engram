@@ -1,4 +1,5 @@
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -45,6 +46,9 @@ mkdirSync(OUT, { recursive: true });
 for (const dir of ["assets", "art", "screens"]) cpSync(join(SITE, dir), join(OUT, dir), { recursive: true });
 cpSync(join(ROOT, "design/logo/icon.svg"), join(OUT, "assets/icon.svg"));
 cpSync(join(ROOT, "design/logo/gem.svg"), join(OUT, "assets/gem.svg"));
+
+execFileSync(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "build", "--config", "vite.mobile.config.ts", "--outDir", join(OUT, "m"), "--emptyOutDir"], { cwd: ROOT, stdio: "inherit" });
+renameSync(join(OUT, "m", "mobile.html"), join(OUT, "m", "index.html"));
 
 for (const d of dictionaries) {
   mkdirSync(join(OUT, d.meta.code), { recursive: true });

@@ -140,6 +140,7 @@ export function Phone() {
         upload: (cmd, bytes, headers) => next.upload(cmd, bytes, headers),
         subscribe: (event, handler) => next.subscribe(event, handler),
         fileUrl: (path) => fileUrlFor(path),
+        stage: (file, name) => next.stage(file, name),
       });
       try {
         await arrive(await next.hello(), current);

@@ -95,6 +95,14 @@ pub fn staging_dir(state: &AppState, profile: &str) -> std::path::PathBuf {
     state.users_root.join(profile).join(STAGING)
 }
 
+pub fn outgoing(state: &AppState, profile: &str, name: &str) -> AppResult<std::path::PathBuf> {
+    let safe: String = name.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':') { ' ' } else { c }).collect();
+    let safe = safe.trim();
+    let dir = staging_dir(state, profile).join("out").join(uuid::Uuid::new_v4().simple().to_string());
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir.join(if safe.is_empty() { "file" } else { safe }))
+}
+
 fn new_secrets() -> AppResult<Secrets> {
     let key = identity::Keypair::generate_ed25519().to_protobuf_encoding().map_err(|e| AppError::Internal(e.to_string()))?;
     let cert = libp2p_webrtc::tokio::Certificate::generate(&mut rand::rng()).map_err(|e| AppError::Internal(e.to_string()))?;

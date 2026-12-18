@@ -31,4 +31,4 @@ pub mod tools;
 pub mod voice;
 pub mod writings;
 
-pub use common::{blocking, now_ms, persona};
+pub use common::{blocking, now_ms, persona, save_target};

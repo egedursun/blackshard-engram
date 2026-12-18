@@ -7,6 +7,13 @@ on:
       - "site/**"
       - "scripts/site/**"
       - "design/logo/**"
+      - "src/**"
+      - "public/**"
+      - "mobile.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "vite.mobile.config.ts"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -27,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
       - run: node scripts/site/build.mjs _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

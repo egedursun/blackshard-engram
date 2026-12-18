@@ -18,6 +18,7 @@ import { t } from "@/i18n";
 import { api, fileUrl, toBackendError, type ArchiveEntry } from "@/lib/api";
 import { formatBytes, formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { isRemote } from "@/lib/preview-flag";
 import { Button } from "@/components/ui/button";
 import { CodeBlock } from "@/components/code";
 import { AudioPlayer } from "@/components/media-player";
@@ -402,13 +403,11 @@ function Preview({
             {formatBytes(bytes)}
           </span>
         )}
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => void reveal.run(() => api.archiveEntryReveal(id, path))}
-        >
-          <FolderOpen /> {D.reveal}
-        </Button>
+        {!isRemote && (
+          <Button size="sm" variant="ghost" onClick={() => void reveal.run(() => api.archiveEntryReveal(id, path))}>
+            <FolderOpen /> {D.reveal}
+          </Button>
+        )}
       </div>
       <InlineError message={reveal.error} className="-mt-2" />
       {body}

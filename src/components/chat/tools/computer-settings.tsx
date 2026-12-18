@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, FolderOpen, Loader2, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 
 import { t } from "@/i18n";
+import { isRemote } from "@/lib/preview-flag";
+import { Input } from "@/components/ui/input";
 import { api, toBackendError, type ComputerMode, type ComputerStatus } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/chat/shared";
@@ -53,24 +55,41 @@ export function SystemSettings() {
       <div className="rounded-lg bg-background/50 p-3 ring-1 ring-inset ring-border/50">
         <div>
           <p className="text-[12px] font-medium text-foreground/85">{L.workspace}</p>
-          <div className="mt-1 flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded-md bg-background/70 px-2 py-1.5 font-mono text-[12px] text-foreground/90 ring-1 ring-inset ring-border/60" title={settings.workspace}>
-              {settings.workspace}
-            </code>
-            <Button
-              size="sm"
-              variant="outline"
+          {isRemote ? (
+            <Input
+              key={settings.workspace}
+              defaultValue={settings.workspace}
               disabled={saving}
-              onClick={() =>
-                void api
-                  .pickFolder(settings.workspace)
-                  .then((path) => (path ? save({ workspace: path }) : undefined))
-                  .catch((err) => setError(toBackendError(err).message))
-              }
-            >
-              <FolderOpen /> {L.choose}
-            </Button>
-          </div>
+              aria-label={L.workspace}
+              spellCheck={false}
+              autoCapitalize="none"
+              autoCorrect="off"
+              onBlur={(e) => {
+                const next = e.target.value.trim();
+                if (next && next !== settings.workspace) void save({ workspace: next });
+              }}
+              className="mt-1 font-mono text-[12.5px]"
+            />
+          ) : (
+          <div className="mt-1 flex items-center gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-md bg-background/70 px-2 py-1.5 font-mono text-[12px] text-foreground/90 ring-1 ring-inset ring-border/60" title={settings.workspace}>
+                {settings.workspace}
+              </code>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={saving}
+                onClick={() =>
+                  void api
+                    .pickFolder(settings.workspace)
+                    .then((path) => (path ? save({ workspace: path }) : undefined))
+                    .catch((err) => setError(toBackendError(err).message))
+                }
+              >
+                <FolderOpen /> {L.choose}
+              </Button>
+            </div>
+          )}
           <p className="mt-1 text-[11.5px] text-muted-foreground">{L.workspaceHint}</p>
         </div>
       </div>

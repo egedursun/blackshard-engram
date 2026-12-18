@@ -1,4 +1,5 @@
 import { call } from "./core";
+import { onPhone, pickAndStage } from "./phone-files";
 import type { Photo } from "./photos";
 
 export type MediaKind = "video" | "audio";
@@ -53,7 +54,11 @@ export interface StandaloneMediaItem {
 export const mediaApi = {
   listMedia: () => call<MediaItem[]>("media_list"),
   addAttachments: (ownerKind: Exclude<MediaOwnerKind, "standalone">, ownerKey: string) => call<AttachmentsAdded>("attachments_add", { ownerKind, ownerKey }),
-  pickMedia: (kind: "video" | "audio") => call<MediaPicked | null>("media_pick", { kind }),
+  pickMedia: async (kind: "video" | "audio") => {
+    if (!onPhone()) return call<MediaPicked | null>("media_pick", { kind });
+    const paths = await pickAndStage({ multiple: true, accept: kind === "video" ? "video/*" : "audio/*" });
+    return paths.length === 0 ? null : call<MediaPicked | null>("media_pick_paths", { kind, paths });
+  },
   addStandaloneMedia: (token: string, items: StandaloneMediaItem[]) => call<AttachmentsAdded>("media_add_standalone", { token, items }),
   updateMediaCaption: (mediaId: string, caption: string | null) => call<MediaItem>("media_update_caption", { mediaId, caption }),
   updateMediaDate: (mediaId: string, takenOn: string | null) => call<MediaItem>("media_update_date", { mediaId, takenOn }),

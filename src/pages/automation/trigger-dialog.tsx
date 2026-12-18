@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, FolderOpen, Loader2, TriangleAlert } from "lucide-react";
 
 import { t } from "@/i18n";
+import { isRemote } from "@/lib/preview-flag";
 import { api, toBackendError, type AgentTrigger, type TriggerKind } from "@/lib/api";
 import { todayIso } from "@/lib/format";
 import { useServe } from "@/lib/use-serve";
@@ -178,24 +179,28 @@ export function TriggerDialog({ open, onOpenChange, onCreated, editing = null }:
             )}
             {kind === "folder" && (
               <Field label={L.folder}>
+                {isRemote ? (
+                  <Input value={folder ?? ""} onChange={(e) => setFolder(e.target.value.trim() === "" ? null : e.target.value)} placeholder={L.noFolder} aria-label={L.folder} spellCheck={false} autoCapitalize="none" autoCorrect="off" className="font-mono text-[12.5px]" />
+                ) : (
                 <div className="flex items-center gap-2">
-                  <code className="min-w-0 flex-1 truncate rounded-md bg-background/70 px-2.5 py-2 font-mono text-[12px] text-foreground/85 ring-1 ring-inset ring-border/60" title={folder ?? undefined}>
-                    {folder ?? L.noFolder}
-                  </code>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      void api
-                        .pickFolder(folder ?? undefined)
-                        .then((path) => path && setFolder(path))
-                        .catch((err) => setError(toBackendError(err).message))
-                    }
-                  >
-                    <FolderOpen /> {L.pickFolder}
-                  </Button>
-                </div>
+                    <code className="min-w-0 flex-1 truncate rounded-md bg-background/70 px-2.5 py-2 font-mono text-[12px] text-foreground/85 ring-1 ring-inset ring-border/60" title={folder ?? undefined}>
+                      {folder ?? L.noFolder}
+                    </code>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        void api
+                          .pickFolder(folder ?? undefined)
+                          .then((path) => path && setFolder(path))
+                          .catch((err) => setError(toBackendError(err).message))
+                      }
+                    >
+                      <FolderOpen /> {L.pickFolder}
+                    </Button>
+                  </div>
+                )}
               </Field>
             )}
             {kind === "watch" && (

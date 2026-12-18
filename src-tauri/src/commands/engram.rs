@@ -48,19 +48,15 @@ pub async fn engram_estimate(state: State<'_, AppState>) -> AppResult<Estimate> 
 
 #[crate::command]
 pub async fn engram_pick_save(app: AppHandle, suggested: String) -> AppResult<Option<String>> {
-    use tauri_plugin_dialog::DialogExt;
     let stem: String = suggested.chars().filter(|c| !c.is_control() && !matches!(c, '/' | '\\' | ':')).take(MAX_SUGGESTED_CHARS).collect();
     let name = format!("{}.{EXTENSION}", stem.trim());
-    blocking(move || {
-        let picked = app.dialog().file().set_file_name(&name).add_filter("BlackShard engram", &[EXTENSION]).blocking_save_file();
-        Ok(picked.and_then(|p| p.into_path().ok()).map(|mut p| {
-            if p.extension().and_then(|e| e.to_str()) != Some(EXTENSION) {
-                p.set_extension(EXTENSION);
-            }
-            path_string(&p)
-        }))
-    })
-    .await
+    let picked = crate::commands::save_target(&app, name, Some(("BlackShard engram".into(), vec![EXTENSION]))).await?;
+    Ok(picked.map(|mut p| {
+        if p.extension().and_then(|e| e.to_str()) != Some(EXTENSION) {
+            p.set_extension(EXTENSION);
+        }
+        path_string(&p)
+    }))
 }
 
 #[crate::command]

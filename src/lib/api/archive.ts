@@ -1,4 +1,5 @@
 import { call, subscribe } from "./core";
+import { downloadPath, onPhone } from "./phone-files";
 
 export type ArchiveSide = "sent" | "made";
 export type Category = "documents" | "code" | "images" | "audio" | "videos" | "packages" | "other";
@@ -88,7 +89,10 @@ export const archiveApi = {
   archiveUnmoved: () => call<{ count: number; folders: string[] }>("archive_unmoved"),
   archiveItem: (id: string) => call<ArchiveItem | null>("archive_item", { id }),
   archiveText: (id: string) => call<string>("archive_text", { id }),
-  archiveSaveCopy: (id: string) => call<string | null>("archive_save_copy", { id }),
+  archiveSaveCopy: async (id: string) => {
+    const path = await call<string | null>("archive_save_copy", { id });
+    return onPhone() ? downloadPath(path) : path;
+  },
   archiveReveal: (id: string) => call<void>("archive_reveal", { id }),
   drawingDelete: (id: string) => call<void>("archive_drawing_delete", { id }),
   songDelete: (id: string) => call<void>("archive_song_delete", { id }),

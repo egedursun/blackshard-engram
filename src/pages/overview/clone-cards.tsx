@@ -128,7 +128,7 @@ export function BodyCard({ status, clone, onOpen }: { status: BodyStatus | null;
           {clone && front && !frontFailed && fileUrl(front) ? (
             <img src={`${fileUrl(front)}?v=${clone.createdAt}`} alt={b.title} onError={() => setFrontFailed(true)} className="size-full object-cover object-top" />
           ) : (
-            <img src="/body/body-0.svg" alt="" aria-hidden="true" className="size-full object-contain p-1" />
+            <img src={`${import.meta.env.BASE_URL}body/body-0.svg`} alt="" aria-hidden="true" className="size-full object-contain p-1" />
           )}
         </div>
         <div className="min-w-0 space-y-1">

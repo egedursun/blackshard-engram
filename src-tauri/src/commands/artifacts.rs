@@ -116,17 +116,15 @@ pub async fn deck_parse(text: String) -> Vec<crate::agent::deck::Slide> {
 
 #[crate::command]
 pub async fn artifact_export(app: AppHandle, state: State<'_, AppState>, id: String, version: Option<i64>, format: Option<String>) -> AppResult<Option<String>> {
-    use tauri_plugin_dialog::DialogExt;
     valid(&id)?;
     let tenant = state.active_data()?;
     let shown = blocking(move || view(&*tenant.conn()?, &id, version)).await?;
     let ext = format.unwrap_or_else(|| crate::agent::artifacts::formats(&shown.artifact)[0].to_string());
     let bytes = crate::agent::artifacts::export_bytes(&shown.artifact, &shown.content, &ext)?;
     let name = format!("{}.{ext}", crate::agent::artifacts::base_name(&shown.artifact));
-    let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_file_name(&name).add_filter(ext.to_uppercase(), &[ext.as_str()]).blocking_save_file())
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-    let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let exts: Vec<&'static str> = crate::agent::artifacts::formats(&shown.artifact).into_iter().filter(|f| *f == ext).collect();
+    let filter = (!exts.is_empty()).then(|| (ext.to_uppercase(), exts));
+    let Some(path) = crate::commands::save_target(&app, name, filter).await? else { return Ok(None) };
     std::fs::write(&path, bytes)?;
     Ok(Some(path.to_string_lossy().into_owned()))
 }

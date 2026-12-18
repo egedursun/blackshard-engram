@@ -1,4 +1,5 @@
 import { call, subscribe } from "./core";
+import { downloadPath, onPhone } from "./phone-files";
 
 export type ArtifactKind = "document" | "code" | "html" | "svg" | "slides" | "sheet";
 
@@ -59,7 +60,10 @@ export const artifactApi = {
   artifactSave: (id: string, content: string) => call<ArtifactView>("artifact_save", { id, content }),
   artifactRestore: (id: string, version: number) => call<ArtifactView>("artifact_restore", { id, version }),
   artifactDelete: (id: string) => call<void>("artifact_delete", { id }),
-  artifactExport: (id: string, version?: number, format?: string) => call<string | null>("artifact_export", { id, version: version ?? null, format: format ?? null }),
+  artifactExport: async (id: string, version?: number, format?: string) => {
+    const path = await call<string | null>("artifact_export", { id, version: version ?? null, format: format ?? null });
+    return onPhone() ? downloadPath(path) : path;
+  },
   artifactFormats: (id: string) => call<string[]>("artifact_formats", { id }),
   sheetEvaluate: (text: string) => call<SheetValue[][]>("sheet_evaluate", { text }),
   sheetSetCell: (text: string, row: number, col: number, value: string) => call<string>("sheet_set_cell", { text, row, col, value }),

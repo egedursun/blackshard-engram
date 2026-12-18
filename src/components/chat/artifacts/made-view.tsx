@@ -10,6 +10,7 @@ import { IconButton } from "@/pages/chat/controls";
 import { itemIcon, kindName } from "@/pages/archive/archive-card";
 import { SentBody, SongBody } from "@/pages/archive/archive-detail";
 import type { ArtifactPanel } from "./use-artifact-panel";
+import { isRemote } from "@/lib/preview-flag";
 
 export function MadeIcon({ item, className }: { item: ArchiveItem; className?: string }) {
   const Icon = itemIcon(item);
@@ -122,7 +123,7 @@ export function MadeView({ id, panel }: { id: string; panel: ArtifactPanel }) {
                 <Save /> {D.saveCopy}
               </Button>
             )}
-            {!item.missing && (
+            {!item.missing && !isRemote && (
               <Button size="sm" variant="outline" onClick={() => void act(() => api.archiveReveal(id))}>
                 <FolderOpen /> {item.kind === "folder" ? D.revealFolder : D.reveal}
               </Button>

@@ -21,6 +21,7 @@ import { formatScore } from "@/components/chat/collective/rating";
 import { SpecterPanel } from "@/components/chat/collective/inspect-frame";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
+import { isRemote } from "@/lib/preview-flag";
 
 export function priceText(micro: number): string {
   return micro <= 0 ? t.chat.talk.free : t.collective.credits(formatCredits(micro));
@@ -298,11 +299,13 @@ function FileCard({ item }: { item: ChatAttachmentRef }) {
           {saving.busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
         </button>
       </Tip>
-      <Tip content={t.chat.talk.reveal}>
-        <button type="button" onClick={() => void api.archiveReveal(item.id).catch(() => undefined)} aria-label={t.chat.talk.reveal} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-          <FolderOpen className="size-4" />
-        </button>
-      </Tip>
+      {!isRemote && (
+        <Tip content={t.chat.talk.reveal}>
+          <button type="button" onClick={() => void api.archiveReveal(item.id).catch(() => undefined)} aria-label={t.chat.talk.reveal} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            <FolderOpen className="size-4" />
+          </button>
+        </Tip>
+      )}
     </div>
   );
 }
@@ -316,9 +319,11 @@ function FileName({ item, icon: Icon }: { item: ChatAttachmentRef; icon: typeof 
     <span className="flex min-w-0 items-center gap-1.5 px-0.5 text-[11.5px] text-muted-foreground">
       <Icon className="size-3.5 shrink-0 text-brand-lavender" />
       <span className="min-w-0 truncate">{item.name}</span>
-      <button type="button" onClick={() => void api.archiveReveal(item.id).catch(() => undefined)} aria-label={t.chat.talk.reveal} title={t.chat.talk.reveal} className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-md outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+{!isRemote && (
+              <button type="button" onClick={() => void api.archiveReveal(item.id).catch(() => undefined)} aria-label={t.chat.talk.reveal} title={t.chat.talk.reveal} className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-md outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
         <FolderOpen className="size-3" />
       </button>
+      )}
     </span>
   );
 }
@@ -335,13 +340,13 @@ function ReceivedAudio({ item, autoPlay }: { item: ChatAttachmentRef; autoPlay: 
 
 export function ReceivedFiles({ items, autoPlay = false }: { items: ChatAttachmentRef[]; autoPlay?: boolean }) {
   const [video, setVideo] = useState<MediaItem | null>(null);
-  const reveal = (id: string) => void api.archiveReveal(id).catch(() => undefined);
+  const reveal = (id: string, path: string) => (isRemote ? void window.open(fileUrl(path), "_blank", "noopener") : void api.archiveReveal(id).catch(() => undefined));
   const firstAudio = items.find((a) => a.kind === "audio");
   return (
     <div className="flex flex-col gap-2">
       {items.map((a) =>
         a.kind === "image" ? (
-          <button key={a.id} type="button" onClick={() => reveal(a.id)} title={t.chat.talk.reveal} className="block w-fit cursor-pointer overflow-hidden rounded-xl ring-1 ring-inset ring-border/70 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <button key={a.id} type="button" onClick={() => reveal(a.id, a.path)} title={t.chat.talk.reveal} className="block w-fit cursor-pointer overflow-hidden rounded-xl ring-1 ring-inset ring-border/70 outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <img src={fileUrl(a.path)} alt={a.name} loading="lazy" className="max-h-80 max-w-full object-contain" />
           </button>
         ) : a.kind === "audio" ? (

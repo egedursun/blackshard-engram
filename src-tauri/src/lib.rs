@@ -175,6 +175,8 @@ pub fn run() {
             commands::answers::recording_peaks,
             commands::memories::list_memories,
             commands::mobile::mobile_overview,
+            commands::media::media_pick_paths,
+            crate::experience::commands::experience_inspect_files,
             commands::mobile::mobile_invite,
             commands::mobile::mobile_cancel_invite,
             commands::mobile::mobile_set_mode,

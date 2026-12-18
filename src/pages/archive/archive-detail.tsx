@@ -24,6 +24,7 @@ import { chatName, isFile, itemIcon, kindName, personName } from "@/pages/archiv
 import { FileExplorer } from "@/components/file-explorer";
 import { useLatched } from "@/lib/use-latched";
 import { useCopy } from "@/components/chat/use-copy";
+import { isRemote } from "@/lib/preview-flag";
 
 interface Heard {
   language: string | null;
@@ -514,7 +515,7 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: Ar
                 <MessageSquare /> {D.openChat}
               </Button>
             )}
-            {item.path && !item.missing && (
+            {item.path && !item.missing && !isRemote && (
               <Button variant="ghost" onClick={() => void run("reveal", () => api.archiveReveal(item.id))} disabled={busy}>
                 {running === "reveal" ? <Loader2 className="animate-spin" /> : <FolderOpen />} {item.kind === "folder" ? D.revealFolder : D.reveal}
               </Button>

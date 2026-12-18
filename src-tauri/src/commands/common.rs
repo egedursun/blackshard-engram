@@ -15,6 +15,26 @@ use crate::user_data::UserData;
 pub const MAX_EDIT_CHARS: usize = 1_000_000;
 pub const PEAK_BINS: std::ops::RangeInclusive<u32> = 16..=400;
 
+pub async fn save_target(app: &tauri::AppHandle, name: String, filter: Option<(String, Vec<&'static str>)>) -> AppResult<Option<PathBuf>> {
+    use tauri::Manager;
+    if let Some(profile) = crate::caller::profile() {
+        let state = app.state::<AppState>();
+        return crate::mobile::outgoing(&state, &profile, &name).map(Some);
+    }
+    use tauri_plugin_dialog::DialogExt;
+    let app = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        let dialog = app.dialog().file().set_file_name(&name);
+        match &filter {
+            Some((label, exts)) => dialog.add_filter(label, exts).blocking_save_file(),
+            None => dialog.blocking_save_file(),
+        }
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?;
+    Ok(picked.and_then(|p| p.into_path().ok()))
+}
+
 pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
