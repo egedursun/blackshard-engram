@@ -1,4 +1,4 @@
-import type { CollectiveBalance, CollectiveLedgerItem, CollectivePayout, CollectivePayoutAccountStatus, CollectivePayoutProvider, CollectiveStatus, Profile, Specter, SpecterBook, SpecterSchema } from "@/lib/api";
+import type { CollectiveBalance, CollectiveCheckout, CollectiveLedgerItem, CollectiveServer, CollectiveServerTest, CollectivePayout, CollectivePayoutAccountStatus, CollectivePayoutProvider, CollectiveStatus, Profile, Specter, SpecterBook, SpecterSchema } from "@/lib/api";
 import { locale, t } from "@/i18n";
 import { RULES } from "@/lib/rules.generated";
 
@@ -10,7 +10,7 @@ const PREVIEW_KEY = "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC";
 
 const previewNote = new URLSearchParams(window.location.search).get("note") as CollectiveStatus["note"];
 const previewSynced = new URLSearchParams(window.location.search).get("sync") === "on";
-const status: CollectiveStatus = { configured: true, started: previewSynced, running: false, lastSyncAt: previewSynced ? Date.now() - 20 * 60_000 : null, bytes: previewSynced ? 1_283_000_000 : 0, note: previewNote, lastError: null, creditKey: previewNote === "keyRotated" || previewSynced ? PREVIEW_KEY : null, passwordWaiting: false, waitingKey: null };
+const status: CollectiveStatus = { configured: !["none", "nodefault"].includes(new URLSearchParams(window.location.search).get("server") ?? ""), started: previewSynced, running: false, lastSyncAt: previewSynced ? Date.now() - 20 * 60_000 : null, bytes: previewSynced ? 1_283_000_000 : 0, note: previewNote, lastError: null, creditKey: previewNote === "keyRotated" || previewSynced || new URLSearchParams(window.location.search).has("key") ? PREVIEW_KEY : null, passwordWaiting: false, waitingKey: new URLSearchParams(window.location.search).has("waiting") ? "BSC-N3WK-EY2X-PREV-IEW0-MOVE-4K9Q" : null };
 let recoveryEmail = "d••••@blackshard.test";
 let balanceMicro = 0;
 let reservedMicro = 0;
@@ -20,6 +20,33 @@ let waitingMicro = 0;
 
 const params = new URLSearchParams(window.location.search);
 const PAYOUT_PAGE = 20;
+const OFFICIAL_URL = "https://collective.blackshard.app";
+const previewCheckout = (params.get("checkout") as CollectiveCheckout | null) ?? "simulated";
+const serverMode = params.get("server") ?? "official";
+const SYNC_NAMES: Record<string, string[]> = { sync: ["Elif Aksoy"], sync3: ["Elif Aksoy", "Ahmet Aksoy", "Deniz Aksu"] };
+let previewServer: CollectiveServer = {
+  url: serverMode === "none" || serverMode === "nodefault" ? null : serverMode === "custom" || serverMode === "env" ? "https://collective.kurum.example" : OFFICIAL_URL,
+  source: serverMode === "env" ? "env" : serverMode === "custom" ? "user" : serverMode === "none" || serverMode === "nodefault" ? "none" : "default",
+  defaultUrl: serverMode === "nodefault" ? null : OFFICIAL_URL,
+  lockedBySync: SYNC_NAMES[serverMode] ?? [],
+};
+const healthOf = (): CollectiveServerTest => {
+  const health = params.get("health");
+  if (health && health !== "connected") return { ok: false, checkout: null, error: health as CollectiveServerTest["error"] };
+  return { ok: true, checkout: null, error: null };
+};
+function testServer(url: string): CollectiveServerTest {
+  const fail = (error: CollectiveServerTest["error"]) => ({ ok: false, checkout: null, error });
+  if (url.startsWith("http://")) return fail("insecure");
+  if (/yanlis|wrong|unreachable/.test(url)) return fail("unreachable");
+  if (/selfsigned|certificate/.test(url)) return fail("certificate");
+  if (/notcollective|example\.org/.test(url)) return fail("not_collective");
+  if (/eski|serverold/.test(url)) return fail("server_old");
+  if (/yeni|appold/.test(url)) return fail("app_old");
+  if (/satis|hosted/.test(url) || url === OFFICIAL_URL) return { ok: true, checkout: "hosted", error: null };
+  if (/kapali|unavailable/.test(url)) return { ok: true, checkout: "unavailable", error: null };
+  return { ok: true, checkout: "internal", error: null };
+}
 let blocked: { opens: number; micro: number }[] = [];
 let matureMicro = 0;
 let payoutAccount: CollectivePayoutAccountStatus = (params.get("payout") as CollectivePayoutAccountStatus | null) ?? "missing";
@@ -61,6 +88,11 @@ async function payoutMessage(key: string): Promise<{ code: string; message: stri
   return { code: "validation", message: text.replace("{rules.earning_block_days}", String(RULES.earningBlockDays)) };
 }
 
+async function coreError(key: string): Promise<string> {
+  const core = locale() === "tr" ? (await import("../../src-tauri/locales/tr/core.json")).default : (await import("../../src-tauri/locales/en/core.json")).default;
+  return (core.collective.errors as Record<string, string>)[key] ?? key;
+}
+
 function payoutQuote(creditsMicro: number) {
   const gross = Math.floor((creditsMicro * RULES.payoutMicroUsdPerCredit) / MICRO / 10_000);
   const fee = Math.ceil((gross * 25) / 10_000) + 25;
@@ -89,7 +121,7 @@ function seedLedger(profile: string) {
       else blocked.push({ opens: now - i * day - 1_800_000 + RULES.earningBlockDays * day, micro: share });
     }
   }
-  ledger = entries;
+  ledger = previewCheckout === "internal" ? entries.map((e) => (e.kind === "purchase" ? { ...e, kind: "correction" } : e)) : entries;
   balanceMicro = ledger.reduce((sum, e) => sum + e.amountMicro, 0);
   const many = params.has("many");
   payouts = Array.from({ length: Number(params.get("payouts_n")) || (many ? 1000 : 2) }, (_, i) => {
@@ -240,10 +272,11 @@ async function spectersPreview(cmd: string, args: Record<string, unknown> | unde
 }
 
 export async function collectivePreview(cmd: string, args: Record<string, unknown> | undefined, emit: (event: string, payload: unknown) => void, profileId: () => string, adopt: (name: string, password: string) => Profile): Promise<unknown> {
-  if (previewSynced && ledger.length === 0) seedLedger(profileId());
+  if ((previewSynced || params.has("funds")) && ledger.length === 0) seedLedger(profileId());
   if (cmd.startsWith("specters_")) return spectersPreview(cmd, args);
   switch (cmd) {
     case "collective_status":
+      if (params.get("lasterror") && !status.lastError) status.lastError = await coreError(String(params.get("lasterror")));
       return { ...status };
     case "collective_notices":
       return { maintenance: null, announcements: [], supportAddress: null };
@@ -294,7 +327,20 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       credit(Number(args?.credits ?? 0) * MICRO);
       return balance();
     case "collective_packages":
-      return { packages: PACKAGES, checkout: "simulated", customAmounts: true };
+      return { packages: previewCheckout === "internal" ? [] : PACKAGES, checkout: previewCheckout, customAmounts: previewCheckout !== "internal" };
+    case "collective_server_get":
+      return { ...previewServer, lockedBySync: [...previewServer.lockedBySync] };
+    case "collective_server_test": {
+      await sleep(params.has("slow") ? 60_000 : 700);
+      return args?.versionOnly ? healthOf() : testServer(String(args?.url ?? "").trim().replace(/\/+$/, ""));
+    }
+    case "collective_server_set": {
+      await sleep(params.has("slowsave") ? 60_000 : 300);
+      const url = args?.url ? String(args.url).trim().replace(/\/+$/, "") : null;
+      previewServer = { ...previewServer, url: url ?? previewServer.defaultUrl, source: url ? "user" : previewServer.defaultUrl ? "default" : "none" };
+      status.configured = previewServer.url !== null;
+      return { ...previewServer };
+    }
     case "collective_purchase":
     case "collective_open_purchase":
       return purchase(String(args?.package), args?.key ? String(args.key) : null);
@@ -311,6 +357,7 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       return { id: args?.id, status: found.status, package: found.package, checkoutUrl: null, declined: found.declined };
     }
     case "collective_start":
+      if (params.get("starterror")) throw { code: "validation", message: await coreError(String(params.get("starterror"))) };
       status.started = true;
       status.note = null;
       void runSync(emit, profileId());

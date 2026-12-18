@@ -1,4 +1,7 @@
-use collective_protocol::{content_digest, ErrorBody, ErrorCode, Request, SigningKey, PROTOCOL};
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+use collective_protocol::{content_digest, ErrorBody, ErrorCode, Request, ServerInfo, SigningKey, Supported, PROTOCOL, VERSION_PATH};
 use reqwest::Method;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -32,8 +35,64 @@ impl From<std::io::Error> for Fail {
 }
 
 impl From<reqwest::Error> for Fail {
-    fn from(_: reqwest::Error) -> Self {
+    fn from(error: reqwest::Error) -> Self {
+        if is_certificate(&error) {
+            return Self::App(AppError::Validation(crate::t!("core.collective.certificate")));
+        }
         Self::App(AppError::Validation(crate::t!("core.collective.unreachable")))
+    }
+}
+
+pub fn is_certificate(error: &(dyn std::error::Error + 'static)) -> bool {
+    let mut current = Some(error);
+    while let Some(error) = current {
+        if invalid_certificate(error) {
+            return true;
+        }
+        if let Some(inner) = error.downcast_ref::<std::io::Error>().and_then(|io| io.get_ref()) {
+            if invalid_certificate(inner) || is_certificate(inner) {
+                return true;
+            }
+        }
+        current = error.source();
+    }
+    false
+}
+
+fn invalid_certificate(error: &(dyn std::error::Error + 'static)) -> bool {
+    matches!(error.downcast_ref::<rustls::Error>(), Some(rustls::Error::InvalidCertificate(_) | rustls::Error::NoCertificatesPresented | rustls::Error::UnsupportedNameType))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mismatch {
+    ServerOld,
+    AppOld,
+}
+
+pub fn mismatch(range: Supported, protocol: u32) -> Option<Mismatch> {
+    if protocol > range.max {
+        Some(Mismatch::ServerOld)
+    } else if protocol < range.min {
+        Some(Mismatch::AppOld)
+    } else {
+        None
+    }
+}
+
+fn ranges() -> &'static Mutex<HashMap<String, Supported>> {
+    static RANGES: std::sync::OnceLock<Mutex<HashMap<String, Supported>>> = std::sync::OnceLock::new();
+    RANGES.get_or_init(Default::default)
+}
+
+fn known_range(base: &str) -> Option<Supported> {
+    ranges().lock().ok().and_then(|map| map.get(base).copied())
+}
+
+fn protocol_message() -> String {
+    let seen = server_url().ok().and_then(|base| known_range(&base));
+    match seen.and_then(|range| mismatch(range, PROTOCOL)) {
+        Some(Mismatch::ServerOld) => crate::t!("core.collective.errors.server_old"),
+        _ => crate::t!("core.collective.errors.update_app"),
     }
 }
 
@@ -59,7 +118,9 @@ pub fn message(body: ErrorBody) -> String {
         ErrorCode::CreditKeyUnknown => crate::t!("core.collective.errors.credit_key_unknown"),
         ErrorCode::CreditKeyUnverified => crate::t!("core.collective.errors.credit_key_unverified"),
         ErrorCode::WrongCode => crate::t!("core.collective.errors.wrong_code"),
-        ErrorCode::UnsupportedProtocol => crate::t!("core.collective.errors.update_app"),
+        ErrorCode::UnsupportedProtocol => protocol_message(),
+        ErrorCode::LicenseExpired => crate::t!("core.collective.errors.license_expired"),
+        ErrorCode::EngramLimitReached => crate::t!("core.collective.errors.engram_limit_reached"),
         ErrorCode::StaleRequest => crate::t!("core.collective.errors.clock"),
         ErrorCode::TokenExpired => crate::t!("core.collective.errors.token_expired"),
         ErrorCode::NotPermitted => crate::t!("core.collective.errors.not_permitted"),
@@ -121,9 +182,12 @@ enum Address {
     Missing,
 }
 
-fn pick(locked: Option<&str>, default: Option<&str>, tls_only: bool, debug: bool) -> Address {
-    let clean = |raw: Option<&str>| raw.map(|url| url.trim().trim_end_matches('/').to_string()).filter(|url| !url.is_empty());
-    match clean(locked).or_else(|| clean(default)) {
+pub fn clean(raw: Option<&str>) -> Option<String> {
+    raw.map(|url| url.trim().trim_end_matches('/').to_string()).filter(|url| !url.is_empty())
+}
+
+fn pick(locked: Option<&str>, chosen: Option<&str>, default: Option<&str>, tls_only: bool, debug: bool) -> Address {
+    match clean(locked).or_else(|| clean(chosen)).or_else(|| clean(default)) {
         Some(url) if acceptable(&url, tls_only) => Address::Found(url),
         Some(_) => Address::Insecure,
         None if debug => Address::Found(DEBUG_URL.to_string()),
@@ -131,13 +195,66 @@ fn pick(locked: Option<&str>, default: Option<&str>, tls_only: bool, debug: bool
     }
 }
 
+#[derive(serde::Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    Env,
+    User,
+    Default,
+    None,
+}
+
+fn source(locked: Option<&str>, chosen: Option<&str>, default: Option<&str>, debug: bool) -> Source {
+    if clean(locked).is_some() {
+        Source::Env
+    } else if clean(chosen).is_some() {
+        Source::User
+    } else if clean(default).is_some() || debug {
+        Source::Default
+    } else {
+        Source::None
+    }
+}
+
+pub const ENV: &str = "BLACKSHARD_COLLECTIVE_URL";
+
+fn locked() -> Option<String> {
+    std::env::var(ENV).ok()
+}
+
+pub fn current_source() -> Source {
+    source(locked().as_deref(), super::server_setting::chosen().as_deref(), DEFAULT_URL, cfg!(debug_assertions))
+}
+
+pub fn default_url() -> Option<String> {
+    clean(DEFAULT_URL).or_else(|| cfg!(debug_assertions).then(|| DEBUG_URL.to_string()))
+}
+
+pub fn tls_only() -> bool {
+    TLS_ONLY
+}
+
+pub fn acceptable_url(url: &str) -> bool {
+    acceptable(url, TLS_ONLY)
+}
+
+pub fn current_url() -> Option<String> {
+    match pick(locked().as_deref(), super::server_setting::chosen().as_deref(), DEFAULT_URL, TLS_ONLY, cfg!(debug_assertions)) {
+        Address::Found(url) => Some(url),
+        _ => clean(locked().as_deref()).or_else(super::server_setting::chosen).or_else(|| clean(DEFAULT_URL)),
+    }
+}
+
 pub fn server_url() -> std::result::Result<String, AppError> {
-    let locked = std::env::var("BLACKSHARD_COLLECTIVE_URL").ok();
-    match pick(locked.as_deref(), DEFAULT_URL, TLS_ONLY, cfg!(debug_assertions)) {
+    match pick(locked().as_deref(), super::server_setting::chosen().as_deref(), DEFAULT_URL, TLS_ONLY, cfg!(debug_assertions)) {
         Address::Found(url) => Ok(url),
         Address::Insecure => Err(AppError::Validation(crate::t!("core.collective.insecure_url"))),
         Address::Missing => Err(AppError::Validation(crate::t!("core.collective.not_configured"))),
     }
+}
+
+pub fn http_builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder().https_only(TLS_ONLY).connect_timeout(std::time::Duration::from_secs(15))
 }
 
 #[derive(Clone)]
@@ -153,7 +270,7 @@ pub struct Signer<'a> {
 
 impl Client {
     pub fn new() -> Result<Self> {
-        let http = reqwest::Client::builder().https_only(TLS_ONLY).connect_timeout(std::time::Duration::from_secs(15)).timeout(std::time::Duration::from_secs(300)).build().map_err(AppError::Network)?;
+        let http = http_builder().timeout(std::time::Duration::from_secs(300)).build().map_err(AppError::Network)?;
         Ok(Self { http, base: server_url()? })
     }
 
@@ -162,14 +279,28 @@ impl Client {
         Self { http: reqwest::Client::new(), base: base.trim_end_matches('/').to_string() }
     }
 
-    async fn read(response: reqwest::Response) -> Result<Vec<u8>> {
+    async fn read(&self, response: reqwest::Response) -> Result<Vec<u8>> {
         let status = response.status();
         let bytes = response.bytes().await?.to_vec();
         if status.is_success() {
             return Ok(bytes);
         }
         let body = serde_json::from_slice::<ErrorBody>(&bytes).unwrap_or(ErrorBody::new(ErrorCode::Unknown));
+        if body.code == ErrorCode::UnsupportedProtocol {
+            self.learn_range().await;
+        }
         Err(Fail::Api(body))
+    }
+
+    async fn learn_range(&self) {
+        if known_range(&self.base).is_some() {
+            return;
+        }
+        let Ok(response) = self.http.get(format!("{}{VERSION_PATH}", self.base)).send().await else { return };
+        let Ok(info) = response.json::<ServerInfo>().await else { return };
+        if let Ok(mut map) = ranges().lock() {
+            map.insert(self.base.clone(), info.protocol);
+        }
     }
 
     fn decode<R: DeserializeOwned>(bytes: &[u8]) -> Result<R> {
@@ -195,7 +326,7 @@ impl Client {
         if json {
             builder = builder.header(reqwest::header::CONTENT_TYPE, "application/json");
         }
-        Self::read(builder.body(body).send().await?).await
+        self.read(builder.body(body).send().await?).await
     }
 
     pub async fn signed<B: Serialize, R: DeserializeOwned>(&self, signer: &Signer<'_>, method: Method, path: &str, body: Option<&B>) -> Result<R> {
@@ -220,7 +351,7 @@ impl Client {
         if let Some(body) = body {
             builder = builder.json(body);
         }
-        let bytes = Self::read(builder.send().await?).await?;
+        let bytes = self.read(builder.send().await?).await?;
         if bytes.is_empty() {
             return Self::decode(b"null");
         }
@@ -228,12 +359,12 @@ impl Client {
     }
 
     pub async fn with_token_json<B: Serialize, R: DeserializeOwned>(&self, method: Method, path: &str, token: &str, body: &B) -> Result<R> {
-        let bytes = Self::read(self.unsigned(method, path).bearer_auth(token).json(body).send().await?).await?;
+        let bytes = self.read(self.unsigned(method, path).bearer_auth(token).json(body).send().await?).await?;
         Self::decode(if bytes.is_empty() { b"null" } else { &bytes })
     }
 
     pub async fn with_token(&self, method: Method, path: &str, token: &str) -> Result<Vec<u8>> {
-        Self::read(self.unsigned(method, path).bearer_auth(token).send().await?).await
+        self.read(self.unsigned(method, path).bearer_auth(token).send().await?).await
     }
 }
 
@@ -267,12 +398,56 @@ mod tests {
     fn the_run_time_address_locks_over_the_built_in_default_and_release_needs_https() {
         use super::{pick, Address};
         let found = |url: &str| Address::Found(url.to_string());
-        assert_eq!(pick(Some("https://kurum.example/collective/"), Some("https://collective.blackshard.example"), true, false), found("https://kurum.example/collective"));
-        assert_eq!(pick(Some("  "), Some("https://collective.blackshard.example/"), true, false), found("https://collective.blackshard.example"));
-        assert_eq!(pick(None, Some("http://collective.blackshard.example"), true, false), Address::Insecure);
-        assert_eq!(pick(Some("http://kurum.example"), None, true, false), Address::Insecure);
-        assert_eq!(pick(None, None, true, false), Address::Missing);
-        assert_eq!(pick(None, None, false, true), found(super::DEBUG_URL));
-        assert_eq!(pick(None, Some("http://127.0.0.1:7911"), false, true), found("http://127.0.0.1:7911"));
+        assert_eq!(pick(Some("https://kurum.example/collective/"), None, Some("https://collective.blackshard.example"), true, false), found("https://kurum.example/collective"));
+        assert_eq!(pick(Some("  "), None, Some("https://collective.blackshard.example/"), true, false), found("https://collective.blackshard.example"));
+        assert_eq!(pick(None, None, Some("http://collective.blackshard.example"), true, false), Address::Insecure);
+        assert_eq!(pick(Some("http://kurum.example"), None, None, true, false), Address::Insecure);
+        assert_eq!(pick(None, None, None, true, false), Address::Missing);
+        assert_eq!(pick(None, None, None, false, true), found(super::DEBUG_URL));
+        assert_eq!(pick(None, None, Some("http://127.0.0.1:7911"), false, true), found("http://127.0.0.1:7911"));
+    }
+
+    #[test]
+    fn the_address_comes_from_the_environment_then_the_user_then_the_build_then_debug() {
+        use super::{pick, source, Address, Source};
+        let found = |url: &str| Address::Found(url.to_string());
+        let env = Some("https://it.kurum.example/");
+        let user = Some("https://kurum.example/collective/");
+        let build = Some("https://collective.blackshard.example");
+        assert_eq!(pick(env, user, build, true, false), found("https://it.kurum.example"));
+        assert_eq!(source(env, user, build, false), Source::Env);
+        assert_eq!(pick(None, user, build, true, false), found("https://kurum.example/collective"));
+        assert_eq!(source(Some(" "), user, build, false), Source::User);
+        assert_eq!(pick(None, None, build, true, false), found("https://collective.blackshard.example"));
+        assert_eq!(source(None, None, build, false), Source::Default);
+        assert_eq!(pick(None, None, None, false, true), found(super::DEBUG_URL));
+        assert_eq!(source(None, None, None, true), Source::Default);
+        assert_eq!(pick(None, None, None, true, false), Address::Missing);
+        assert_eq!(source(None, None, None, false), Source::None);
+        assert_eq!(pick(None, Some("http://kurum.example"), build, true, false), Address::Insecure);
+    }
+
+    #[test]
+    fn an_unsupported_protocol_blames_the_side_that_is_behind() {
+        use super::{mismatch, Mismatch};
+        use collective_protocol::Supported;
+        assert_eq!(mismatch(Supported { min: 1, max: 2 }, 3), Some(Mismatch::ServerOld));
+        assert_eq!(mismatch(Supported { min: 3, max: 4 }, 2), Some(Mismatch::AppOld));
+        assert_eq!(mismatch(Supported { min: 2, max: 3 }, 2), None);
+        let base = super::server_url().unwrap();
+        super::ranges().lock().unwrap().insert(base.clone(), Supported { min: 0, max: collective_protocol::PROTOCOL - 1 });
+        let body = collective_protocol::ErrorBody::new(collective_protocol::ErrorCode::UnsupportedProtocol);
+        crate::i18n::within(crate::i18n::Lang::Tr, || assert_eq!(super::message(body.clone()), crate::t!("core.collective.errors.server_old")));
+        super::ranges().lock().unwrap().insert(base, Supported { min: collective_protocol::PROTOCOL + 1, max: collective_protocol::PROTOCOL + 1 });
+        crate::i18n::within(crate::i18n::Lang::Tr, || assert_eq!(super::message(body), crate::t!("core.collective.errors.update_app")));
+    }
+
+    #[test]
+    fn the_license_errors_read_as_the_spec_says() {
+        use collective_protocol::{ErrorBody, ErrorCode};
+        crate::i18n::within(crate::i18n::Lang::Tr, || {
+            assert_eq!(super::message(ErrorBody::new(ErrorCode::LicenseExpired)), "Kurumunun Collective lisansının süresi doldu. Kurumunun Collective yöneticisine başvur.");
+            assert_eq!(super::message(ErrorBody::new(ErrorCode::EngramLimitReached)), "Kurumunun Collective lisansındaki engram sınırı doldu. Kurumunun Collective yöneticisine başvur.");
+        });
     }
 }

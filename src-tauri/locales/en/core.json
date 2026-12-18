@@ -1138,7 +1138,7 @@
     "seal_failed": "Couldn't encrypt the data.",
     "corrupt": "The data from Collective is damaged, so the operation stopped.",
     "unreachable": "Couldn't reach Collective. Check your internet connection.",
-    "not_configured": "No Collective address is set in this version.",
+    "not_configured": "No Collective server is chosen.",
     "cancelled": "Syncing stopped.",
     "changed_while_reading": "A file changed while it was being read; the next sync will finish it.",
     "no_identity": "This profile's identity key is missing; lock the profile and open it again.",
@@ -1191,7 +1191,10 @@
       "maintenance": "Collective is under maintenance; try again shortly.",
       "maintenance_message": "Collective is under maintenance: {message}",
       "maintenance_until": "Collective is under maintenance: {message} Expected end {until}.",
-      "maintenance_only_until": "Collective is under maintenance; expected end {until}."
+      "maintenance_only_until": "Collective is under maintenance; expected end {until}.",
+      "server_old": "The server is older than this version of BlackShard. Ask your organization's administrator to update the server.",
+      "license_expired": "Your organization's Collective license has expired. Contact your organization's Collective administrator.",
+      "engram_limit_reached": "Your organization's Collective license has reached its engram limit. Contact your organization's Collective administrator."
     },
     "insecure_url": "The Collective address must start with https://; unencrypted connections aren't allowed.",
     "recovery_expired": "Your recovery session expired. Enter your email again and ask for a new code.",
@@ -1199,7 +1202,7 @@
     "changed_during_download": "The copy changed on Collective during the download. Start the download again; the new version downloads from the start.",
     "search": {
       "rate_limited": "The Collective search limit is reached ({rules.search_per_minute} searches and inspections a minute). Try again in {seconds} seconds.",
-      "balance_out": "Collective can't be searched because the balance ran out. It opens again once credits are added.",
+      "balance_out": "Collective can't be searched because the balance ran out. It opens again once balance is added.",
       "needs_sync": "Searching Collective needs this profile's Cloud Sync to be started.",
       "criteria_count": "Write at least 1 and at most {max} criteria.",
       "rank_count": "Write at most {max} ranking terms.",
@@ -1269,6 +1272,12 @@
     "report": {
       "unsigned": "Only signed messages can be attached to a complaint.",
       "incomplete": "Write your email address and what happened."
+    },
+    "certificate": "This computer doesn't trust the server's certificate. Your organization's root certificate has to be installed in the operating system; ask your IT team.",
+    "server": {
+      "locked_by_admin": "This address was set by your organization and can't be changed here.",
+      "locked_by_sync": "The server can't be changed; Cloud Sync is started on these profiles: {profiles}. Delete the Collective copy on these profiles first.",
+      "invalid": "This isn't a server address. Check the address."
     }
   },
   "tagging": {

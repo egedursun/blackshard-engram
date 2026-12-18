@@ -10,6 +10,7 @@ pub mod payouts;
 pub mod presence;
 pub mod ratings;
 pub mod recovery;
+pub mod server_setting;
 pub mod setup;
 pub mod sync;
 pub mod talk;

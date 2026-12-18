@@ -56,7 +56,7 @@ export type CollectiveLedgerKind =
   | "correction"
   | "unknown";
 
-export type CollectivePayoutProvider = "simulated" | "hosted" | "unavailable" | "unknown";
+export type CollectivePayoutProvider = "simulated" | "hosted" | "unavailable" | "internal" | "unknown";
 export type CollectivePayoutAccountStatus = "missing" | "pending" | "ready" | "declined";
 export type CollectivePayoutStatus = "requested" | "rejected" | "pending" | "paid" | "failed" | "unknown";
 
@@ -111,9 +111,11 @@ export interface CollectivePackage {
   currency: string;
 }
 
+export type CollectiveCheckout = "simulated" | "hosted" | "unavailable" | "internal" | "unknown";
+
 export interface CollectivePackages {
   packages: CollectivePackage[];
-  checkout: "simulated" | "hosted" | "unavailable" | "unknown";
+  checkout: CollectiveCheckout;
   customAmounts: boolean;
 }
 
@@ -153,6 +155,23 @@ export interface CollectivePrices {
   indexMonthMicroPerGb: number;
   indexReservationMicroPerGb: number;
   indexDiskPpm: number;
+}
+
+export type CollectiveServerSource = "env" | "user" | "default" | "none";
+
+export interface CollectiveServer {
+  url: string | null;
+  source: CollectiveServerSource;
+  defaultUrl: string | null;
+  lockedBySync: string[];
+}
+
+export type CollectiveServerError = "insecure" | "unreachable" | "certificate" | "not_collective" | "server_old" | "app_old";
+
+export interface CollectiveServerTest {
+  ok: boolean;
+  checkout: CollectiveCheckout | null;
+  error: CollectiveServerError | null;
 }
 
 export interface CollectiveCard {
@@ -255,6 +274,9 @@ export const collectiveApi = {
   collectiveOpenDescendants: (id: string) => call<number>("collective_open_descendants", { id }),
   collectiveOpenDelete: (id: string) => call<number>("collective_open_delete", { id }),
   collectivePackages: () => call<CollectivePackages>("collective_packages"),
+  collectiveServerGet: () => call<CollectiveServer>("collective_server_get"),
+  collectiveServerTest: (url: string, versionOnly = false) => call<CollectiveServerTest>("collective_server_test", { url, versionOnly }),
+  collectiveServerSet: (url: string | null) => call<CollectiveServer>("collective_server_set", { url }),
   collectivePurchase: (pkg: string, waiveWithdrawal: boolean, key?: string) => call<CollectivePurchase>("collective_purchase", { package: pkg, waiveWithdrawal, key: key ?? null }),
   collectiveOpenPurchase: (id: string, pkg: string, waiveWithdrawal: boolean) => call<CollectivePurchase>("collective_open_purchase", { id, package: pkg, waiveWithdrawal }),
   collectivePurchaseStatus: (id: string) => call<CollectivePurchase>("collective_purchase_status", { id }),

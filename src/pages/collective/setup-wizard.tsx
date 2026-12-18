@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftRight, ArrowRight, Check, CloudUpload, Coins, Download, Gem, Ghost, Loader2, Lock, Pause, Plus, RefreshCw } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Check, CloudUpload, Coins, Download, Gem, Ghost, Loader2, Lock, Pause, Plus, RefreshCw, Server } from "lucide-react";
 
 import { api, type EngraveStatus, type ModelStatus, type SpecterReadiness } from "@/lib/api";
 import { useModelDownload } from "@/lib/use-model-download";
@@ -14,8 +14,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PasswordInput } from "@/components/ui/password-input";
 import { CreditChip, Emphasis } from "./credit-chip";
+import { InternalBalanceNote } from "./internal-balance-note";
 import { KeyAddedNotice, KeyForm, maskKey, type KeyAdded } from "./key-form";
 import { reservationMicro, type CollectiveState } from "./use-collective";
+import { hostOf, useCollectiveServer } from "./use-server";
 
 export type WizardPurpose = "sync" | "specter";
 
@@ -60,23 +62,28 @@ function SubStep({ done, locked = false, title, summary, children }: { done: boo
   );
 }
 
-function Shortfall({ missing, onBuy }: { missing: number; onBuy: () => void }) {
+export function Shortfall({ missing, onBuy }: { missing: number; onBuy?: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-violet/[0.06] px-4 py-3 ring-1 ring-inset ring-brand-violet/25">
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-pink/12 text-brand-pink ring-1 ring-inset ring-brand-pink/30">
         <Coins className="size-4" />
       </span>
       <p className="min-w-[11rem] flex-1 text-[13px] leading-5 text-foreground">{t.collective.setup.short(<CreditChip key="missing" micro={missing} tone="need" />)}</p>
-      <Button onClick={onBuy} className="shrink-0">
-        <Plus /> {t.collective.credit.topUp}
-      </Button>
+      {onBuy ? (
+        <Button onClick={onBuy} className="shrink-0">
+          <Plus /> {t.collective.credit.topUp}
+        </Button>
+      ) : (
+        <InternalBalanceNote layout="compact" className="basis-full pl-12" />
+      )}
     </div>
   );
 }
 
-function SyncSteps({ state, onBuy, onStarted, children }: { state: CollectiveState; onBuy: () => void; onStarted: () => void; children?: ReactNode }) {
+export function SyncSteps({ state, onBuy, onStarted, children }: { state: CollectiveState; onBuy?: () => void; onStarted: () => void; children?: ReactNode }) {
   const S = t.collective.setup;
-  const { status, credits, prices, refresh } = state;
+  const { status, credits, prices, refresh, internal } = state;
+  const buy = internal ? undefined : onBuy;
   const [size, setSize] = useState<number | null>(null);
   const [password, setPassword] = useState("");
   const [changingKey, setChangingKey] = useState(false);
@@ -160,7 +167,7 @@ function SyncSteps({ state, onBuy, onStarted, children }: { state: CollectiveSta
               )}
             </SubStep>
             <SubStep done={funded} locked={!hasKey} title={t.collective.credit.balance} summary={hasKey && credits ? <CreditChip micro={available} tone={available > 0 ? "brand" : "need"} /> : null}>
-              {hasKey && !funded && <Shortfall missing={Math.max(needed ?? 0, 1)} onBuy={onBuy} />}
+              {hasKey && !funded && <Shortfall missing={Math.max(needed ?? 0, 1)} onBuy={buy} />}
             </SubStep>
           </div>
         </Step>
@@ -168,7 +175,7 @@ function SyncSteps({ state, onBuy, onStarted, children }: { state: CollectiveSta
           <form onSubmit={start} className="space-y-3">
             <p className="text-[12.5px] leading-5 text-muted-foreground">{S.steps.sync.body}</p>
             {needed !== null && size !== null && <p className="text-[13px] leading-6 text-muted-foreground">{S.reservation(<CreditChip key="needed" micro={needed} />, <Emphasis key="size">{formatBytes(size)}</Emphasis>)}</p>}
-            {missing !== null && missing > 0 && <Shortfall missing={missing} onBuy={onBuy} />}
+            {missing !== null && missing > 0 && <Shortfall missing={missing} onBuy={buy} />}
             <div className="space-y-1.5">
               <label htmlFor="collective-start-password" className="block text-[12.5px] font-medium text-muted-foreground">
                 {S.password}
@@ -339,6 +346,23 @@ function SpecterSteps({ state, specter, cards, onNavigate, onDone }: { state: Co
 }
 
 
+function ServerLine() {
+  const { server } = useCollectiveServer();
+  if (!server?.url) return null;
+  return (
+    <p className="mb-5 flex items-start gap-2 rounded-lg bg-brand-cyan/[0.06] px-3 py-2 text-[12.5px] leading-5 text-muted-foreground ring-1 ring-inset ring-brand-cyan/20">
+      <Server className="mt-[3px] size-3.5 shrink-0 text-brand-cyan" aria-hidden="true" />
+      <span className="min-w-0 break-words">
+        {t.collective.server.wizardLine(
+          <span key="host" className="font-medium text-foreground" title={server.url}>
+            {hostOf(server.url)}
+          </span>,
+        )}
+      </span>
+    </p>
+  );
+}
+
 export function SetupWizard({
   purpose,
   open,
@@ -356,7 +380,7 @@ export function SetupWizard({
   specter?: { id: string; name: string };
   cards?: WizardCards;
   onClose: () => void;
-  onBuy: () => void;
+  onBuy?: () => void;
   onDone: () => void;
   onNavigate?: (page: PageKey) => void;
 }) {
@@ -377,6 +401,7 @@ export function SetupWizard({
             </div>
           </div>
           <div className="mt-6">
+            {open && <ServerLine />}
             {open &&
               (purpose === "specter" && specter && onNavigate ? (
                 <SyncSteps state={state} onBuy={onBuy} onStarted={() => undefined}>

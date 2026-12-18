@@ -243,6 +243,21 @@ pub async fn collective_running(profiles: Vec<String>) -> Vec<String> {
 }
 
 #[crate::command]
+pub async fn collective_server_get(state: State<'_, AppState>) -> AppResult<collective::server_setting::View> {
+    Ok(collective::server_setting::view(&state))
+}
+
+#[crate::command]
+pub async fn collective_server_test(url: String, version_only: Option<bool>) -> AppResult<collective::server_setting::Tested> {
+    Ok(collective::server_setting::test(&url, version_only.unwrap_or(false)).await)
+}
+
+#[crate::command]
+pub async fn collective_server_set(state: State<'_, AppState>, url: Option<String>) -> AppResult<collective::server_setting::View> {
+    collective::server_setting::set(&state, url.as_deref(), now_ms())
+}
+
+#[crate::command]
 pub async fn collective_packages() -> AppResult<PackagesView> {
     Ok(setup::packages().await?.into())
 }

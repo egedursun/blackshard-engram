@@ -17,6 +17,7 @@ import { KeyRecoveryDialog } from "./key-recovery";
 import { StandingCard, StandingDialog, useStanding } from "@/components/chat/collective/rating";
 import { dailyMicro, daysLeft, reservationMicro, type CollectiveState } from "./use-collective";
 import { EarningsSection } from "./earnings";
+import { InternalBalanceNote } from "./internal-balance-note";
 
 const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string }> = {
   purchase: { icon: Coins, tone: "bg-success/12 text-success ring-success/25" },
@@ -154,7 +155,7 @@ function Ledger({ state, profileId }: { state: CollectiveState; profileId: strin
 
 function WaitingKey({ state, creditKey, created, onMoved }: { state: CollectiveState; creditKey: string; created: boolean; onMoved: () => void }) {
   const W = t.collective.key.waiting;
-  const { status, prices, refresh } = state;
+  const { status, prices, refresh, internal } = state;
   const [buying, setBuying] = useState(false);
   const [short, setShort] = useState(false);
   const action = useAction();
@@ -193,6 +194,7 @@ function WaitingKey({ state, creditKey, created, onMoved }: { state: CollectiveS
           {action.error}
         </p>
       )}
+      {internal && <InternalBalanceNote layout="compact" />}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" onClick={() => void action.run(async () => { await api.collectiveCreditKeyDrop(); await refresh(); })} disabled={action.busy}>
           {W.drop}
@@ -200,18 +202,22 @@ function WaitingKey({ state, creditKey, created, onMoved }: { state: CollectiveS
         <Button variant="outline" onClick={() => void finish()} disabled={action.busy}>
           {action.busy ? <Loader2 className="animate-spin" /> : <RotateCw />} {W.finish}
         </Button>
-        <Button onClick={() => setBuying(true)} disabled={action.busy}>
-          <Plus /> {W.buy}
-        </Button>
+        {!internal && (
+          <Button onClick={() => setBuying(true)} disabled={action.busy}>
+            <Plus /> {W.buy}
+          </Button>
+        )}
       </div>
-      <BuyCreditsDialog
-        open={buying}
-        target={{ start: (pkg, waive) => api.collectivePurchase(pkg, waive, creditKey), custom: (n) => api.collectiveTopUp(n, creditKey) }}
-        balance={null}
-        joining={false}
-        onClose={() => setBuying(false)}
-        onPaid={() => void finish()}
-      />
+      {!internal && (
+        <BuyCreditsDialog
+          open={buying}
+          target={{ start: (pkg, waive) => api.collectivePurchase(pkg, waive, creditKey), custom: (n) => api.collectiveTopUp(n, creditKey) }}
+          balance={null}
+          joining={false}
+          onClose={() => setBuying(false)}
+          onPaid={() => void finish()}
+        />
+      )}
     </div>
   );
 }
@@ -229,9 +235,9 @@ function OwnStanding() {
   );
 }
 
-export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; state: CollectiveState; onBuy: () => void }) {
+export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; state: CollectiveState; onBuy?: () => void }) {
   const C = t.collective.credit;
-  const { status, credits, prices, refresh } = state;
+  const { status, credits, prices, refresh, internal } = state;
   const [shown, setShown] = useState(false);
   const [changing, setChanging] = useState(false);
   const [added, setAdded] = useState<KeyAdded | null>(null);
@@ -309,9 +315,11 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
       <Section
         title={C.balance}
         actions={
-          <Button size="sm" onClick={onBuy}>
-            <Plus /> {C.topUp}
-          </Button>
+          internal || !onBuy ? undefined : (
+            <Button size="sm" onClick={onBuy}>
+              <Plus /> {C.topUp}
+            </Button>
+          )
         }
       >
         {credits ? (
@@ -326,6 +334,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
                 </div>
               </div>
             )}
+            {internal && <InternalBalanceNote />}
             <p className="text-[12.5px] leading-6 text-muted-foreground">
               <Users className="mr-1.5 inline size-3.5 -translate-y-px align-middle" aria-hidden="true" />
               {credits.balance.copies > 0 ? C.payingFor(credits.balance.copies, <CreditChip key="daily" micro={Math.ceil(daily)} tone="plain" />) : C.payingNone}
@@ -336,7 +345,7 @@ export function CreditsPanel({ profileId, state, onBuy }: { profileId: string; s
         )}
       </Section>
 
-      {credits && <EarningsSection balance={credits.balance} onChanged={refresh} />}
+      {credits && <EarningsSection balance={credits.balance} onChanged={refresh} internal={internal} />}
 
       {status?.started && <OwnStanding />}
 

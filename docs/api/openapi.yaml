@@ -9152,6 +9152,26 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_notices":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_notices
+      summary: Collective notices
+      x-client-method: api.collectiveNotices
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveNotices"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_open":
     post:
       tags:
@@ -9897,6 +9917,93 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/SearchView"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_server_get":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_server_get
+      summary: Collective server get
+      x-client-method: api.collectiveServerGet
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_server_set":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_server_set
+      summary: Collective server set
+      x-client-method: api.collectiveServerSet
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                url:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - url
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_server_test":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_server_test
+      summary: Collective server test
+      x-client-method: api.collectiveServerTest
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+                versionOnly:
+                  type: boolean
+              required:
+                - url
+                - versionOnly
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveServerTest"
         default:
           description: The command failed.
           content:
@@ -13372,6 +13479,64 @@ components:
         - kind
         - amountMicro
         - copy
+    CollectiveLocalized:
+      type: object
+      properties:
+        tr:
+          type: string
+        en:
+          type: string
+      required:
+        - tr
+        - en
+    CollectiveNotices:
+      type: object
+      properties:
+        maintenance:
+          type:
+            - object
+            - "null"
+          properties:
+            message:
+              $ref: "#/components/schemas/CollectiveLocalized"
+            until:
+              type:
+                - number
+                - "null"
+          required:
+            - message
+            - until
+        announcements:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: number
+              title:
+                $ref: "#/components/schemas/CollectiveLocalized"
+              body:
+                $ref: "#/components/schemas/CollectiveLocalized"
+              starts_at:
+                type: number
+              ends_at:
+                type:
+                  - number
+                  - "null"
+            required:
+              - id
+              - title
+              - body
+              - starts_at
+              - ends_at
+        supportAddress:
+          type:
+            - string
+            - "null"
+      required:
+        - maintenance
+        - announcements
+        - supportAddress
     CollectivePackage:
       type: object
       properties:
@@ -13402,6 +13567,7 @@ components:
             - simulated
             - hosted
             - unavailable
+            - internal
         customAmounts:
           type: boolean
       required:
@@ -13428,11 +13594,17 @@ components:
             - failed
             - unknown
             - paid
+            - requested
+            - rejected
         createdAt:
           type: number
         completedAt:
           type:
             - number
+            - "null"
+        reason:
+          type:
+            - string
             - "null"
       required:
         - id
@@ -13492,6 +13664,7 @@ components:
             - simulated
             - hosted
             - unavailable
+            - internal
         account:
           type: string
           enum:
@@ -13645,6 +13818,63 @@ components:
       required:
         - id
         - card
+        - error
+    CollectiveServer:
+      type: object
+      properties:
+        url:
+          type:
+            - string
+            - "null"
+        source:
+          type: string
+          enum:
+            - user
+            - none
+            - env
+            - default
+        defaultUrl:
+          type:
+            - string
+            - "null"
+        lockedBySync:
+          type: array
+          items:
+            type: string
+      required:
+        - url
+        - source
+        - defaultUrl
+        - lockedBySync
+    CollectiveServerTest:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        checkout:
+          type:
+            - string
+            - "null"
+          enum:
+            - unknown
+            - simulated
+            - hosted
+            - unavailable
+            - internal
+        error:
+          type:
+            - string
+            - "null"
+          enum:
+            - insecure
+            - unreachable
+            - certificate
+            - not_collective
+            - server_old
+            - app_old
+      required:
+        - ok
+        - checkout
         - error
     CollectiveStatus:
       type: object

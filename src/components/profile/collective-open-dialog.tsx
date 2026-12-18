@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, ArrowLeft, Check, ChevronRight, CloudDownload, Coins, Fingerprint, HardDrive, History, KeyRound, LifeBuoy, Loader2, LockKeyhole, MailCheck, Plus, ShieldCheck, Trash2, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, CloudDownload, Coins, Fingerprint, HardDrive, History, KeyRound, LifeBuoy, Loader2, LockKeyhole, MailCheck, Plus, Server, ShieldCheck, Trash2, type LucideIcon } from "lucide-react";
 
 import { api, toBackendError, type CollectiveCard, type CollectivePrices, type CollectiveRecoveredCopy, type Profile } from "@/lib/api";
 import { formatBytes, formatCredits, formatDateTime } from "@/lib/format";
@@ -15,6 +15,9 @@ import { BuyCreditsDialog } from "@/pages/collective/buy-credits-dialog";
 import { CreditChip } from "@/pages/collective/credit-chip";
 import { RemoveCopyDialog } from "@/pages/collective/remove-copy-dialog";
 import { EmailCodeFlow } from "@/pages/collective/email-code";
+import { CollectiveServerDialog } from "@/pages/collective/collective-server-dialog";
+import { InternalBalanceNote } from "@/pages/collective/internal-balance-note";
+import { hostOf, useCheckout, useCollectiveServer } from "@/pages/collective/use-server";
 
 import { EngramDialogHeader, FieldMessage } from "./engram-shared";
 
@@ -36,6 +39,23 @@ function CollectiveHeader({ title, description }: { title: string; description: 
   );
 }
 
+function ServerLine({ url, onChange }: { url: string; onChange: () => void }) {
+  const S = t.collective.server;
+  return (
+    <p className="relative -mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pl-16 text-[12.5px] leading-5 text-muted-foreground max-sm:pl-0">
+      <Server className="size-3.5 shrink-0" aria-hidden="true" />
+      <span>{S.row}:</span>
+      <span className="min-w-0 truncate text-foreground" title={url}>
+        {hostOf(url)}
+      </span>
+      <span aria-hidden="true">·</span>
+      <Button type="button" variant="link" size="sm" onClick={onChange} className="h-auto p-0 text-[12.5px]">
+        {S.change}
+      </Button>
+    </p>
+  );
+}
+
 function Fact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
     <div className="flex min-w-0 items-center gap-3 px-5 py-3 [&+&]:border-l [&+&]:border-border/60">
@@ -50,6 +70,65 @@ function Fact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; v
   );
 }
 
+export function CopyActions({ card, cost, internal, error, onBuy, onRemove, onDownload }: { card: CollectiveCard; cost: number | null; internal: boolean; error: string | null; onBuy: () => void; onRemove: () => void; onDownload: () => void }) {
+  const O = t.collective.open;
+  const short = cost !== null && card.balance !== null && card.balance.availableMicro < cost;
+  return (
+    <>
+      {!card.deleted && cost !== null && (
+        <div className={cn("space-y-3 rounded-xl px-5 py-4 ring-1 ring-inset", short ? "bg-brand-pink/[0.05] ring-brand-pink/30" : "bg-brand-violet/[0.06] ring-brand-violet/25")}>
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-[13.5px] font-medium text-foreground">{O.cost}</p>
+              <p className="text-[11.5px] leading-4 text-muted-foreground">{O.costHint}</p>
+            </div>
+            <CreditChip micro={cost ?? 0} size="lg" tone={short ? "need" : "brand"} />
+          </div>
+          <div className="flex items-center justify-between gap-4 border-t border-border/50 pt-3">
+            <p className="text-[13px] text-muted-foreground">{O.balance}</p>
+            <CreditChip micro={card.balance?.availableMicro ?? 0} size="lg" tone="plain" />
+          </div>
+          {short && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-3">
+              <p className="text-[12.5px] leading-5 text-foreground">{O.missing(<CreditChip key="missing" micro={(cost ?? 0) - (card.balance?.availableMicro ?? 0)} tone="need" />)}</p>
+              {!internal && (
+                <Button onClick={onBuy} className="shrink-0">
+                  <Plus /> {t.collective.credit.topUp}
+                </Button>
+              )}
+            </div>
+          )}
+          {internal && <InternalBalanceNote layout="compact" className="border-t border-border/50 pt-3" />}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-[12.5px] leading-5 text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
+        <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={onRemove}>
+          <Trash2 /> {O.remove}
+        </Button>
+        <div className="flex flex-wrap gap-2">
+          {!card.deleted && (
+            <>
+              {!short && !internal && (
+                <Button variant="outline" onClick={onBuy}>
+                  <Coins /> {t.collective.credit.topUp}
+                </Button>
+              )}
+              <Button onClick={onDownload} disabled={short || cost === null}>
+                <CloudDownload /> {O.downloadFor(t.collective.credits(formatCredits(cost ?? 0)))}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function CollectiveOpenDialog({ open, onClose, onImported }: { open: boolean; onClose: () => void; onImported: (profile: Profile) => void }) {
   const O = t.collective.open;
   const [step, setStep] = useState<Step>({ kind: "form" });
@@ -60,6 +139,12 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
   const [prices, setPrices] = useState<CollectivePrices | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [buying, setBuying] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const { server } = useCollectiveServer();
+  const serverUrl = server?.url ?? null;
+  const checkout = useCheckout(open && serverUrl !== null);
+  const internal = checkout === "internal";
+  const serverLine = serverUrl ? <ServerLine url={serverUrl} onChange={() => setChoosing(true)} /> : null;
   const [removing, setRemoving] = useState(false);
   const [recovered, setRecovered] = useState(false);
   const [pickPassword, setPickPassword] = useState("");
@@ -200,10 +285,6 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
   }
 
   const cost = (card: CollectiveCard) => (prices ? Math.ceil((card.bytes / GB) * prices.trafficMicroPerGb) : null);
-  const short = (card: CollectiveCard) => {
-    const needed = cost(card);
-    return needed !== null && card.balance !== null && card.balance.availableMicro < needed;
-  };
   const pct = progress && progress.total > 0 ? (progress.done / progress.total) * 100 : 0;
 
   return (
@@ -214,9 +295,25 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
             <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-violet/70 to-transparent" />
             <span aria-hidden="true" className="pointer-events-none absolute -top-24 -left-16 size-56 rounded-full bg-brand-violet/[0.13] blur-3xl" />
             <span aria-hidden="true" className="pointer-events-none absolute -top-20 right-0 size-44 rounded-full bg-brand-cyan/[0.07] blur-3xl" />
-            {step.kind === "form" && (
+            {step.kind === "form" && server && !serverUrl && (
+              <div className="space-y-5">
+                <CollectiveHeader title={O.title} description={O.description} />
+                <div className="flex flex-col items-center gap-3 rounded-2xl bg-background/40 px-6 py-8 text-center ring-1 ring-inset ring-border/60">
+                  <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-brand-violet/25 via-brand-violet/10 to-brand-cyan/15 ring-1 ring-inset ring-brand-violet/35">
+                    <Server className="size-5 text-brand-lavender" aria-hidden="true" />
+                  </span>
+                  <p className="text-[13.5px] text-foreground">{t.collective.server.openFirst}</p>
+                  <Button onClick={() => setChoosing(true)}>
+                    <Server /> {t.collective.server.choose}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {step.kind === "form" && !(server && !serverUrl) && (
               <form onSubmit={unlock} className="space-y-5">
                 <CollectiveHeader title={O.title} description={O.description} />
+                {serverLine}
                 <div className="space-y-2">
                   <label htmlFor="collective-open-id" className="block text-[12.5px] font-medium text-muted-foreground">
                     {O.id}
@@ -303,6 +400,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
             {step.kind === "find" && (
               <div className="space-y-5">
                 <CollectiveHeader title={O.findTitle} description={O.findBody} />
+                {serverLine}
                 <EmailCodeFlow
                   idPrefix="collective-find"
                   emailLabel={t.collective.recovery.email}
@@ -325,6 +423,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
             {step.kind === "pick" && (
               <div className="space-y-5">
                 <CollectiveHeader title={O.pickTitle} description={O.pickBody} />
+                {serverLine}
                 {step.copies.length === 0 ? (
                   <p className="rounded-xl bg-background/50 px-4 py-6 text-center text-[13px] text-muted-foreground ring-1 ring-inset ring-border/70">{O.noCopies}</p>
                 ) : (
@@ -398,6 +497,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
             {step.kind === "card" && (
               <>
                 {step.card.deleted ? <EngramDialogHeader icon={AlertTriangle} tone="danger" title={step.card.name ?? O.deleted} description={O.deletedBody} /> : <CollectiveHeader title={step.card.name ?? O.title} description={O.downloadBody} />}
+                {serverLine}
                 <div className="rounded-xl bg-background/50 ring-1 ring-inset ring-border/70">
                   <div className="flex items-center gap-3 px-5 py-3.5">
                     <Fingerprint className="size-4 shrink-0 text-brand-lavender" aria-hidden="true" />
@@ -411,53 +511,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
                     </dl>
                   )}
                 </div>
-                {!step.card.deleted && cost(step.card) !== null && (
-                  <div className={cn("space-y-3 rounded-xl px-5 py-4 ring-1 ring-inset", short(step.card) ? "bg-brand-pink/[0.05] ring-brand-pink/30" : "bg-brand-violet/[0.06] ring-brand-violet/25")}>
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="min-w-0">
-                        <p className="text-[13.5px] font-medium text-foreground">{O.cost}</p>
-                        <p className="text-[11.5px] leading-4 text-muted-foreground">{O.costHint}</p>
-                      </div>
-                      <CreditChip micro={cost(step.card) ?? 0} size="lg" tone={short(step.card) ? "need" : "brand"} />
-                    </div>
-                    <div className="flex items-center justify-between gap-4 border-t border-border/50 pt-3">
-                      <p className="text-[13px] text-muted-foreground">{O.balance}</p>
-                      <CreditChip micro={step.card.balance?.availableMicro ?? 0} size="lg" tone="plain" />
-                    </div>
-                    {short(step.card) && (
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-3">
-                        <p className="text-[12.5px] leading-5 text-foreground">{O.missing(<CreditChip key="missing" micro={(cost(step.card) ?? 0) - (step.card.balance?.availableMicro ?? 0)} tone="need" />)}</p>
-                        <Button onClick={() => setBuying(true)} className="shrink-0">
-                          <Plus /> {t.collective.credit.topUp}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-                {error && (
-                  <p role="alert" className="text-[12.5px] leading-5 text-destructive">
-                    {error}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
-                  <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setRemoving(true)}>
-                    <Trash2 /> {O.remove}
-                  </Button>
-                  <div className="flex flex-wrap gap-2">
-                    {!step.card.deleted && (
-                      <>
-                        {!short(step.card) && (
-                          <Button variant="outline" onClick={() => setBuying(true)}>
-                            <Coins /> {t.collective.credit.topUp}
-                          </Button>
-                        )}
-                        <Button onClick={() => void download(step.card)} disabled={short(step.card) || cost(step.card) === null}>
-                          <CloudDownload /> {O.downloadFor(t.collective.credits(formatCredits(cost(step.card) ?? 0)))}
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
+                <CopyActions card={step.card} cost={cost(step.card)} internal={internal} error={error} onBuy={() => setBuying(true)} onRemove={() => setRemoving(true)} onDownload={() => void download(step.card)} />
               </>
             )}
 
@@ -520,6 +574,8 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
         </DialogContent>
       </Dialog>
 
+      <CollectiveServerDialog open={choosing} onClose={() => setChoosing(false)} />
+
       {step.kind === "downloaded" && (
         <RemoveCopyDialog
           profileId={step.card.id}
@@ -535,14 +591,16 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
 
       {step.kind === "card" && (
         <>
-          <BuyCreditsDialog
-            open={buying}
-            balance={step.card.balance}
-            joining={false}
-            target={{ start: (pkg, waive) => api.collectiveOpenPurchase(step.card.id, pkg, waive), custom: (n) => api.collectiveOpenTopUp(step.card.id, n) }}
-            onClose={() => setBuying(false)}
-            onPaid={() => void refreshCard(step.card.id)}
-          />
+          {!internal && (
+            <BuyCreditsDialog
+              open={buying}
+              balance={step.card.balance}
+              joining={false}
+              target={{ start: (pkg, waive) => api.collectiveOpenPurchase(step.card.id, pkg, waive), custom: (n) => api.collectiveOpenTopUp(step.card.id, n) }}
+              onClose={() => setBuying(false)}
+              onPaid={() => void refreshCard(step.card.id)}
+            />
+          )}
           <RemoveCopyDialog
             profileId={step.card.id}
             authenticated

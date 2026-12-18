@@ -7,6 +7,7 @@ import { useAction } from "@/lib/use-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InlineError } from "@/components/ui/inline-error";
+import { InternalBalanceNote } from "./internal-balance-note";
 import { KeyRecoveryDialog } from "./key-recovery";
 import { StateCard, type StateTone } from "./state-card";
 import type { CollectiveState } from "./use-collective";
@@ -51,9 +52,9 @@ function NewKey({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function CollectiveStates({ state, onBuy }: { state: CollectiveState; onBuy: () => void }) {
+export function CollectiveStates({ state, onBuy }: { state: CollectiveState; onBuy?: () => void }) {
   const S = t.collective.states;
-  const { status, error, refresh } = state;
+  const { status, error, refresh, internal } = state;
   const [retrying, setRetrying] = useState(false);
 
   async function retry() {
@@ -89,7 +90,7 @@ export function CollectiveStates({ state, onBuy }: { state: CollectiveState; onB
           title={copy.title}
           body={copy.body}
           actions={
-            buy ? (
+            buy && !internal && onBuy ? (
               <Button size="sm" onClick={onBuy}>
                 <Plus /> {t.collective.credit.topUp}
               </Button>
@@ -97,6 +98,7 @@ export function CollectiveStates({ state, onBuy }: { state: CollectiveState; onB
           }
         >
           {note === "keyRotated" && <NewKey onDone={() => void refresh()} />}
+          {buy && internal && <InternalBalanceNote layout="compact" />}
         </StateCard>
       )}
       {status?.lastError && !error && (

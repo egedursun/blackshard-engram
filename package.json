@@ -17,6 +17,7 @@
     "web:dev": "vite",
     "web:build": "tsc --noEmit && tsc --noEmit -p src/mobile-sw && vite build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/mobile-sw",
+    "test:ui": "node --test scripts/ui-tests/*.test.mjs",
     "tauri": "tauri",
     "docs:api": "node scripts/generate-openapi.mjs",
     "site:build": "node scripts/site/build.mjs"

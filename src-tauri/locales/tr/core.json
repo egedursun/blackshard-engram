@@ -1138,7 +1138,7 @@
     "seal_failed": "Veri şifrelenemedi.",
     "corrupt": "Collective'den gelen veri bozuk; işlem durduruldu.",
     "unreachable": "Collective'e ulaşılamadı. İnternet bağlantını kontrol et.",
-    "not_configured": "Collective adresi bu sürümde tanımlı değil.",
+    "not_configured": "Collective sunucusu seçilmedi.",
     "cancelled": "Eşitleme durduruldu.",
     "changed_while_reading": "Bir dosya okunurken değişti; eşitleme bir sonraki turda tamamlanacak.",
     "no_identity": "Bu profilin kimlik anahtarı bulunamadı; profili kilitleyip yeniden aç.",
@@ -1191,7 +1191,10 @@
       "maintenance": "Collective şu an bakımda; birazdan yeniden dene.",
       "maintenance_message": "Collective bakımda: {message}",
       "maintenance_until": "Collective bakımda: {message} Tahmini bitiş {until}.",
-      "maintenance_only_until": "Collective bakımda; tahmini bitiş {until}."
+      "maintenance_only_until": "Collective bakımda; tahmini bitiş {until}.",
+      "server_old": "Sunucu bu BlackShard sürümünden eski. Kurumunun yöneticisinden sunucuyu güncellemesini iste.",
+      "license_expired": "Kurumunun Collective lisansının süresi doldu. Kurumunun Collective yöneticisine başvur.",
+      "engram_limit_reached": "Kurumunun Collective lisansındaki engram sınırı doldu. Kurumunun Collective yöneticisine başvur."
     },
     "insecure_url": "Collective adresi https:// ile başlamalı; şifresiz bağlantıya izin verilmez.",
     "recovery_expired": "Kurtarma oturumunun süresi doldu. E-postanı yeniden girip yeni bir kod iste.",
@@ -1199,7 +1202,7 @@
     "changed_during_download": "Kopya indirilirken Collective'de güncellendi. İndirmeyi yeniden başlat; yeni sürüm baştan iner.",
     "search": {
       "rate_limited": "Collective'de arama sınırına ulaşıldı (dakikada {rules.search_per_minute} arama ve inceleme). {seconds} saniye sonra yeniden dene.",
-      "balance_out": "Bakiye bittiği için Collective'de arama yapılamıyor. Kredi yükleyince yeniden açılır.",
+      "balance_out": "Bakiye bittiği için Collective'de arama yapılamıyor. Bakiye eklenince yeniden açılır.",
       "needs_sync": "Collective'de arama için bu profilin Cloud Sync'i başlatılmış olmalı.",
       "criteria_count": "En az 1, en fazla {max} kriter yaz.",
       "rank_count": "En fazla {max} sıralama terimi yazabilirsin.",
@@ -1269,6 +1272,12 @@
     "report": {
       "unsigned": "Yalnızca imzalı mesajlar şikâyete eklenebilir.",
       "incomplete": "Şikâyet için e-posta adresini ve ne olduğunu yaz."
+    },
+    "certificate": "Bu bilgisayar sunucunun sertifikasına güvenmiyor. Kurumunun kök sertifikası işletim sistemine yüklenmiş olmalı; BT ekibine sor.",
+    "server": {
+      "locked_by_admin": "Bu adres kurumun tarafından ayarlandı ve buradan değiştirilemez.",
+      "locked_by_sync": "Sunucu değiştirilemiyor; şu profillerde Cloud Sync başlatılmış: {profiles}. Önce bu profillerde Collective kopyasını sil.",
+      "invalid": "Bu bir sunucu adresi değil. Adresi kontrol et."
     }
   },
   "tagging": {

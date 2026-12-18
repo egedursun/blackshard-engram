@@ -13,11 +13,13 @@ import { CollectiveStates } from "./collective/collective-states";
 import { CreditsPanel } from "./collective/credits-panel";
 import { SpectersPanel } from "./collective/specters-panel";
 import { SyncPanel } from "./collective/sync-panel";
-import { useSpecters } from "./collective/use-specters";
-import { daysLeft, useCollective } from "./collective/use-collective";
+import { useSpecters, type SpectersState } from "./collective/use-specters";
+import { daysLeft, useCollective, type CollectiveState } from "./collective/use-collective";
 import { ServerNotices, SupportLine, useServerNotices } from "./collective/server-notices";
 
-type Tab = "sync" | "credits" | "specters";
+type ServerNoticesState = ReturnType<typeof useServerNotices>;
+
+export type Tab = "sync" | "credits" | "specters";
 const TABS: Tab[] = ["sync", "credits", "specters"];
 const STORE = "blackshard.collective.tab";
 
@@ -26,16 +28,18 @@ const BUY_TARGET = { start: api.collectivePurchase, custom: api.collectiveTopUp 
 const keepTogether = (text: string) => text.replace(/ /g, " ");
 
 export function CollectivePage({ profileId, onNavigate }: { profileId: string; onNavigate: (page: PageKey) => void }) {
+  return <CollectiveView profileId={profileId} onNavigate={onNavigate} state={useCollective()} specters={useSpecters()} notices={useServerNotices()} />;
+}
+
+export function CollectiveView({ profileId, onNavigate, state, specters, notices, initialTab }: { profileId: string; onNavigate: (page: PageKey) => void; state: CollectiveState; specters: SpectersState; notices: ServerNoticesState; initialTab?: Tab }) {
   const L = t.collective;
-  const state = useCollective();
-  const specters = useSpecters();
-  const notices = useServerNotices();
   const { status, credits, prices, refresh } = state;
   const [tab, setTab] = useState<Tab>(() => {
-    const saved = prefs.get(STORE);
+    const saved = initialTab ?? prefs.get(STORE);
     return TABS.includes(saved as Tab) ? (saved as Tab) : "sync";
   });
   const [buying, setBuying] = useState(false);
+  const buy = state.internal ? undefined : () => setBuying(true);
 
   const select = (next: Tab) => {
     setTab(next);
@@ -75,15 +79,15 @@ export function CollectivePage({ profileId, onNavigate }: { profileId: string; o
         <TabTile group="collective" id="specters" active={tab === "specters"} icon={Ghost} label={L.tiles.specters.label} value={specterValue} tone={onCount > 0 && !book?.paused ? undefined : "muted"} sub={specterSub} onSelect={() => select("specters")} onKeyDown={onKeyDown} />
       </div>
       <div className="mt-5 space-y-3 empty:hidden">
-        <CollectiveStates state={state} onBuy={() => setBuying(true)} />
+        <CollectiveStates state={state} onBuy={buy} />
       </div>
       <div role="tabpanel" id={`collective-panel-${tab}`} aria-labelledby={`collective-tab-${tab}`} className="mt-5">
         {tab !== "specters" && <p className="mb-3 text-[13px] leading-5 text-muted-foreground">{L.hints[tab]}</p>}
-        {tab === "sync" && <SyncPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} onPause={goPause} />}
-        {tab === "credits" && <CreditsPanel profileId={profileId} state={state} onBuy={() => setBuying(true)} />}
-        {tab === "specters" && <SpectersPanel state={state} specters={specters} onBuy={() => setBuying(true)} onNavigate={onNavigate} />}
+        {tab === "sync" && <SyncPanel profileId={profileId} state={state} onBuy={buy} onPause={goPause} />}
+        {tab === "credits" && <CreditsPanel profileId={profileId} state={state} onBuy={buy} />}
+        {tab === "specters" && <SpectersPanel state={state} specters={specters} onBuy={buy} onNavigate={onNavigate} />}
       </div>
-      <BuyCreditsDialog open={buying} target={BUY_TARGET} balance={balance ?? null} joining={!started} onClose={() => setBuying(false)} onPaid={() => void refresh()} />
+      {!state.internal && <BuyCreditsDialog open={buying} target={BUY_TARGET} balance={balance ?? null} joining={!started} onClose={() => setBuying(false)} onPaid={() => void refresh()} />}
       <SupportLine notices={notices} />
     </Page>
   );

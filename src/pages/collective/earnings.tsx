@@ -228,9 +228,11 @@ function History({
 export function EarningsSection({
   balance,
   onChanged,
+  internal = false,
 }: {
   balance: CollectiveBalance;
   onChanged: () => void;
+  internal?: boolean;
 }) {
   const E = t.collective.earnings;
   const [payouts, setPayouts] = useState<CollectivePayouts | null>(null);
@@ -293,14 +295,16 @@ export function EarningsSection({
       title={E.title}
       description={E.description}
       actions={
-        <Button
-          size="sm"
-          onClick={() => setOpen(true)}
-          disabled={reason !== null}
-          title={reason ?? undefined}
-        >
-          <Banknote /> {E.withdraw}
-        </Button>
+        internal ? undefined : (
+          <Button
+            size="sm"
+            onClick={() => setOpen(true)}
+            disabled={reason !== null}
+            title={reason ?? undefined}
+          >
+            <Banknote /> {E.withdraw}
+          </Button>
+        )
       }
     >
       <div className="space-y-3">

@@ -39,7 +39,7 @@ function Heading({ title, body }: { title: string; body: string }) {
   );
 }
 
-export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: CollectiveState; specters: SpectersState; onBuy: () => void; onNavigate: (page: PageKey) => void }) {
+export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: CollectiveState; specters: SpectersState; onBuy?: () => void; onNavigate: (page: PageKey) => void }) {
   const L = t.collective.specters;
   const { book, error, apply, refresh } = specters;
   const [busy, setBusy] = useState(false);

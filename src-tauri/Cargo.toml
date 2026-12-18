@@ -22,7 +22,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 rusqlite = { version = "0.32", features = ["bundled"] }
-reqwest = { version = "0.12", default-features = false, features = ["stream", "rustls-tls", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["stream", "rustls-tls", "rustls-tls-native-roots", "json"] }
 futures-util = "0.3"
 sha2 = "0.10"
 hex = "0.4"
@@ -73,7 +73,7 @@ enigo = "0.6.1"
 croner = "5.0.1"
 notify = "9.0.0"
 tauri-plugin-notification = "2.8.1"
-tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "rustls-tls-webpki-roots", "rustls-tls-native-roots"] }
 tauri-plugin-single-instance = "2"
 blackshard-collective-protocol = { path = "../crates/collective-protocol" }
 blackshard-command = { path = "../crates/command" }
@@ -94,6 +94,7 @@ qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 rand = "0.10"
 
 [dev-dependencies]
+rustls-native-certs = "0.8"
 tauri = { version = "2", features = ["protocol-asset", "test"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

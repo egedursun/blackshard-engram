@@ -91,6 +91,7 @@ pub fn run() {
             }
             app.manage(state::Startup { newer_data: false });
             let state = AppState::open(data_dir.clone())?;
+            collective::server_setting::load(&state);
             tools::computer::room::windows::configure(&data_dir);
             chat::claude::prepare_guard(&data_dir);
             let resources = app.path().resource_dir()?.join("search");
@@ -328,6 +329,9 @@ pub fn run() {
             commands::talk::collective_paid_rule,
             commands::talk::collective_set_paid_rule,
             commands::collective::collective_packages,
+            commands::collective::collective_server_get,
+            commands::collective::collective_server_test,
+            commands::collective::collective_server_set,
             commands::collective::collective_purchase,
             commands::collective::collective_credit_key_finish,
             commands::collective::collective_credit_key_drop,

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Section } from "@/components/ui/section";
 import { RemoveCopyDialog } from "./remove-copy-dialog";
+import { ServerRow } from "./server-row";
 import { SetupWizard } from "./setup-wizard";
 import type { CollectiveState } from "./use-collective";
 import { LOCAL_RULES, MINUTE_MS } from "@/lib/rules.generated";
@@ -149,7 +150,7 @@ function Running({ state }: { state: CollectiveState }) {
   );
 }
 
-export function SyncPanel({ profileId, state, onBuy, onPause }: { profileId: string; state: CollectiveState; onBuy: () => void; onPause: () => void }) {
+export function SyncPanel({ profileId, state, onBuy, onPause }: { profileId: string; state: CollectiveState; onBuy?: () => void; onPause: () => void }) {
   const Y = t.collective.sync;
   const { status, refresh } = state;
   const [removing, setRemoving] = useState(false);
@@ -166,12 +167,12 @@ export function SyncPanel({ profileId, state, onBuy, onPause }: { profileId: str
 
   return (
     <div className="space-y-6">
+      <ServerRow configured={status.configured} onChanged={() => void refresh()} />
       {done && !(done === "started" && status.lastSyncAt) && (
         <Alert tone="success" onDismiss={() => setDone(null)} className="animate-panel-in">
           {done === "started" ? t.collective.setup.started : t.collective.remove.done}
         </Alert>
       )}
-      {!status.configured && <Alert tone="warning">{Y.notConfigured}</Alert>}
 
       {status.configured &&
         (status.started ? (

@@ -534,13 +534,13 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
         open={wizard}
         state={collective}
         onClose={() => setWizard(false)}
-        onBuy={() => setBuying(true)}
+        onBuy={collective.internal ? undefined : () => setBuying(true)}
         onDone={() => {
           setWizard(false);
           void refreshCollective();
         }}
       />
-      <BuyCreditsDialog open={buying} target={BUY_TARGET} balance={credits?.balance ?? null} joining={!status?.started} onClose={() => setBuying(false)} onPaid={() => void refreshCollective()} />
+      {!collective.internal && <BuyCreditsDialog open={buying} target={BUY_TARGET} balance={credits?.balance ?? null} joining={!status?.started} onClose={() => setBuying(false)} onPaid={() => void refreshCollective()} />}
     </>
   );
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type CollectiveBalance, type CollectiveCredits, type CollectivePrices, type CollectiveStatus, type CollectiveSyncProgress } from "@/lib/api";
 import { errorText } from "@/lib/use-action";
 import { RULES } from "@/lib/rules.generated";
+import { useCheckoutOnOpen } from "./use-server";
 
 const GB = 1024 ** 3;
 const PPM = 1_000_000;
@@ -84,6 +85,7 @@ export function useCollective() {
   }, [error, refresh]);
 
   const configured = status?.configured ?? false;
+  const checkout = useCheckoutOnOpen(configured);
   useEffect(() => {
     if (!configured) return;
     let cancelled = false;
@@ -119,7 +121,7 @@ export function useCollective() {
 
   const pageCount = credits ? Math.max(1, Math.ceil(credits.ledger.total / pageSize)) : 1;
 
-  return { status, credits, prices, progress, error, refresh, page: Math.min(page, pageCount), setPage, pageCount, paging: page !== loadedPage, ledgerPage: loadedPage };
+  return { status, credits, prices, checkout, internal: checkout === "internal", progress, error, refresh, page: Math.min(page, pageCount), setPage, pageCount, paging: page !== loadedPage, ledgerPage: loadedPage };
 }
 
 export type CollectiveState = ReturnType<typeof useCollective>;
