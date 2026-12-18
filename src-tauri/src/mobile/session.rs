@@ -24,7 +24,7 @@ const STAGED_PATHS: &[(&str, &str)] = &[
 
 const PHOTO_SIDE: u32 = 96;
 const JOIN_WAIT_STEPS: u32 = 50;
-const TUNNEL_WAIT_STEPS: u32 = 60;
+const TUNNEL_WAIT_STEPS: u32 = 440;
 
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]

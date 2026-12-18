@@ -244,6 +244,7 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
     if cfg!(debug_assertions) {
         if let Ok(addr) = format!("/ip4/127.0.0.1/tcp/{port}/ws").parse::<Multiaddr>() {
             if swarm.listen_on(addr).is_ok() {
+                devtunnel::remember(profile, port);
                 devtunnel::ensure(port);
             }
         }

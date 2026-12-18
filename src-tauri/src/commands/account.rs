@@ -94,6 +94,7 @@ const SIGNED_IN_EVENT: &str = "account://signed-in";
 #[cfg(debug_assertions)]
 pub fn dev_sign_in(app: AppHandle) {
     use tauri::Manager;
+    crate::mobile::devtunnel::warm();
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".dev-signin.json");
     let Ok(text) = std::fs::read_to_string(&path) else {
         eprintln!("dev sign-in: no {}", path.display());
