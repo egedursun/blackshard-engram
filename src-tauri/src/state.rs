@@ -173,8 +173,11 @@ impl Inner {
         if cfg!(debug_assertions) {
             eprintln!("unseen notifications of {profile_id}: {count}");
         }
+        self.profiles_event();
+    }
+
+    fn profiles_event(&self) {
         if let Some(app) = self.search.app() {
-            
             crate::alerts::emit_all(&app, PROFILES_EVENT, ());
         }
     }
@@ -376,6 +379,7 @@ impl Inner {
         self.search.open_profile(Arc::clone(&runtime.data), lang);
         crate::desktop::awake::nudge();
         crate::mobile::profile_opened(profile_id);
+        self.profiles_event();
         Ok(runtime)
     }
 
@@ -406,6 +410,7 @@ impl Inner {
         crate::dna::store::stop(&self.dna_engine, profile_id);
         self.search.close_profile(profile_id);
         crate::mobile::profile_closed(profile_id);
+        self.profiles_event();
     }
 
     pub fn sign_out(&self) -> AppResult<()> {

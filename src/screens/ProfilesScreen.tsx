@@ -87,12 +87,19 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
 
   useEffect(() => {
     let alive = true;
-    const refresh = () =>
+    const loadRuntimes = () =>
       void api
         .profileRuntimes()
         .then((list) => alive && setRuntimes(Object.fromEntries(list.map((r) => [r.id, r]))))
         .catch(() => undefined);
-    refresh();
+    const refresh = () => {
+      loadRuntimes();
+      void api
+        .listProfiles()
+        .then((list) => alive && setProfiles(list))
+        .catch(() => undefined);
+    };
+    loadRuntimes();
     let off: (() => void) | undefined;
     api
       .onProfilesChanged(refresh)
