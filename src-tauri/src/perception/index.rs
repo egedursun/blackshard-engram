@@ -355,3 +355,97 @@ async fn flush(client: &Client, data: &UserData, scope: Scope, lines: &mut Strin
     lines.clear();
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn segment(parent: &str) -> Segment {
+        Segment { id: "s1".into(), parent_id: parent.into(), modality: store::Modality::Visual, window_start_ms: 0, window_end_ms: 16_000, caption: "a dog runs".into(), language: "en".into(), model: "m".into(), model_revision: "r".into(), indexed: true, created_at: 1 }
+    }
+
+    fn item(scope: Scope, video: bool, speaker: Option<&str>) -> Item {
+        Item { scope, id: "m1".into(), video, path: PathBuf::from("/media/m1.mp4"), speaker: speaker.map(str::to_string), title: "Beach day".into(), event_ms: 42 }
+    }
+
+    #[test]
+    fn index_names_are_versioned_per_profile_and_scope() {
+        assert_eq!(alias(Scope::Engram, "p"), "bs-media-p");
+        assert_eq!(index(Scope::Agent, "p"), format!("bs-agentmedia-p-v{VERSION}"));
+        assert!(index(Scope::Engram, "p").starts_with(&prefix(Scope::Engram, "p")));
+        assert_ne!(setting(Scope::Engram), setting(Scope::Agent));
+    }
+
+    #[test]
+    fn the_index_schema_is_strict_and_only_the_new_index_takes_the_alias() {
+        let with = body(Scope::Engram, Some("bs-media-p"));
+        assert_eq!(with["mappings"]["dynamic"], "strict");
+        assert_eq!(with["mappings"]["_meta"]["schema_version"], VERSION);
+        assert!(with["aliases"]["bs-media-p"].is_object());
+        assert!(with["mappings"]["properties"]["media_id"].is_object());
+        let agent = body(Scope::Agent, None);
+        assert!(agent.get("aliases").is_none());
+        assert!(agent["mappings"]["properties"]["speaker"].is_object());
+        assert!(guide(Scope::Engram)["fields"]["content"].is_string() && guide(Scope::Agent)["purpose"].is_string());
+    }
+
+    #[test]
+    fn documents_carry_the_owner_record_and_day_or_the_speaker() {
+        let owner = Owner { record_key: Some("memory:abc".into()), owner_kind: "memory".into(), taken_on: Some("1999-05-01".into()), caption: None };
+        let doc = document(Scope::Engram, &segment("m1"), &item(Scope::Engram, true, None), Some(&owner));
+        assert_eq!((doc["media_id"].as_str(), doc["record_key"].as_str(), doc["event_date"].as_str(), doc["event_end"].as_str()), (Some("m1"), Some("memory:abc"), Some("1999-05-01"), Some("1999-05-01")));
+        assert_eq!(doc["name"], "Beach day");
+        let loose = document(Scope::Engram, &segment("m1"), &item(Scope::Engram, true, None), None);
+        assert!(loose.get("record_key").is_none() && loose.get("owner_kind").is_none());
+        let agent = document(Scope::Agent, &segment("m1"), &item(Scope::Agent, false, Some("Ayşe")), None);
+        assert_eq!((agent["kind"].as_str(), agent["speaker_name"].as_str(), agent["when"].as_i64()), (Some("audio"), Some("Ayşe"), Some(42)));
+        let untitled = document(Scope::Agent, &segment("m1"), &Item { title: String::new(), ..item(Scope::Agent, true, None) }, None);
+        assert!(untitled.get("title").is_none() && untitled.get("speaker").is_none());
+        assert_ne!(hash(&doc, ""), hash(&doc, "the owner's own caption"), "a changed caption reindexes the segment");
+        assert_eq!(hash(&doc, "x"), hash(&doc, "x"));
+    }
+
+    mod integration {
+        use super::*;
+
+        fn server() -> Option<Client> {
+            let Ok(url) = std::env::var("BLACKSHARD_TEST_OPENSEARCH_URL") else {
+                eprintln!("BLACKSHARD_TEST_OPENSEARCH_URL is not set; this OpenSearch test has nothing to talk to");
+                return None;
+            };
+            Some(Client::new(url.trim_end_matches('/').to_string(), None).unwrap())
+        }
+
+        #[test]
+        fn captions_are_indexed_once_updated_when_their_file_changes_and_removed_with_it() {
+            let Some(client) = server() else { return };
+            let dir = crate::media_harness::TempDir::new("perception-index");
+            let id = uuid::Uuid::new_v4().simple().to_string();
+            let data = UserData::open(dir.path(), &id, crate::vault::Vault::for_tests(&id)).unwrap();
+            let media = crate::commands::common::new_id();
+            std::fs::write(data.media_dir.join("clip.mp4"), b"x").unwrap();
+            {
+                let conn = data.conn().unwrap();
+                db::insert_media(&conn, &db::MediaFile { id: &media, kind: "video", file_name: "clip.mp4", original_name: "clip.mp4", mime: "video/mp4", byte_size: 1, caption: Some("Our dog"), taken_on: Some("2010-06-01") }, "standalone", "", 100, 1).unwrap();
+                let captions = [crate::perception::Caption { window_start_ms: 0, window_end_ms: 16_000, caption: "a dog runs on a beach".into() }, crate::perception::Caption { window_start_ms: 16_000, window_end_ms: 20_000, caption: "waves".into() }];
+                store::save_segments(&conn, Scope::Engram, &media, store::Modality::Visual, &captions, true, 1).unwrap();
+            }
+            let count = |client: &Client| {
+                let found = crate::media_harness::block_on(client.search(&alias(Scope::Engram, &id), json!({ "query": { "match_all": {} }, "size": 0, "track_total_hits": true }))).unwrap();
+                found["hits"]["total"]["value"].as_u64().unwrap()
+            };
+            crate::media_harness::block_on(sync(&client, &data, Scope::Engram)).unwrap();
+            assert_eq!(count(&client), 2);
+            crate::media_harness::block_on(sync(&client, &data, Scope::Engram)).unwrap();
+            assert_eq!(count(&client), 2, "a second pass changes nothing");
+            db::delete_media(&*data.conn().unwrap(), &media).unwrap();
+            crate::media_harness::block_on(sync(&client, &data, Scope::Engram)).unwrap();
+            assert_eq!(count(&client), 0, "captions of a deleted file leave the index");
+            crate::media_harness::block_on(sync(&client, &data, Scope::Agent)).unwrap();
+            for scope in [Scope::Engram, Scope::Agent] {
+                let _ = crate::media_harness::block_on(client.delete_index(&index(scope, &id)));
+            }
+        }
+    }
+}

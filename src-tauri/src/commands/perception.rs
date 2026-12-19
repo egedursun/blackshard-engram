@@ -17,24 +17,24 @@ pub struct Status {
     pub enabled: bool,
 }
 
-fn current(app: &AppHandle, state: &AppState) -> Status {
+fn current<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) -> Status {
     let engine = perception::status(app, &state.models_dir, state.perception_installing.load(Ordering::SeqCst));
     let enabled = state.active_data().ok().as_deref().is_some_and(perception::switched_on) && engine.ready;
     Status { engine, enabled }
 }
 
-fn announce(app: &AppHandle, state: &AppState) {
+fn announce<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) {
     crate::alerts::emit_all(app, CHANGED_EVENT, current(app, state));
     state.search.media_changed();
 }
 
 #[crate::command]
-pub async fn perception_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
+pub async fn perception_status<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<Status> {
     Ok(current(&app, &state))
 }
 
 #[crate::command]
-pub async fn perception_install(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
+pub async fn perception_install<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<Status> {
     let inner = state.clone_inner();
     let data = state.active_data()?;
     {
@@ -61,7 +61,7 @@ pub async fn perception_install(app: AppHandle, state: State<'_, AppState>) -> A
 }
 
 #[crate::command]
-pub async fn perception_set(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> AppResult<Status> {
+pub async fn perception_set<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, enabled: bool) -> AppResult<Status> {
     let data = state.active_data()?;
     if enabled && !perception::ready(&app, &state.models_dir) {
         return Err(AppError::Validation(crate::t!("core.perception.not_installed")));
@@ -76,7 +76,7 @@ pub async fn perception_set(app: AppHandle, state: State<'_, AppState>, enabled:
 }
 
 #[crate::command]
-pub async fn perception_remove(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
+pub async fn perception_remove<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<Status> {
     if state.perception_installing.load(Ordering::SeqCst) {
         return Err(AppError::Validation(crate::t!("core.perception.busy")));
     }
@@ -94,7 +94,7 @@ pub async fn perception_remove(app: AppHandle, state: State<'_, AppState>) -> Ap
 }
 
 #[crate::command]
-pub async fn perception_retry(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
+pub async fn perception_retry<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<Status> {
     let data = state.active_data()?;
     {
         let conn = data.conn()?;

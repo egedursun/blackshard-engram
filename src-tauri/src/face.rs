@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Runtime};
 
 use crate::error::{AppError, AppResult};
 pub use crate::pyengine::Layout;
@@ -234,8 +234,8 @@ fn asset_done(l: &Layout, asset: &Asset) -> bool {
     marker(&l.base, asset.name).is_file() && placed(l, asset)
 }
 
-pub fn engine_dir(app: &AppHandle) -> Option<PathBuf> {
-    let dir = app.path().resource_dir().ok()?.join("face-engine");
+pub fn engine_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    let dir = crate::seams::resource_dir(app)?.join("face-engine");
     dir.join("engine").join("worker.py").is_file().then_some(dir)
 }
 
@@ -283,7 +283,7 @@ pub fn discard_partial(models_dir: &Path) {
     crate::talk::discard_partial(models_dir);
 }
 
-pub fn status(app: &AppHandle, models_dir: &Path, installing: bool) -> FaceStatus {
+pub fn status<R: Runtime>(app: &AppHandle<R>, models_dir: &Path, installing: bool) -> FaceStatus {
     let l = layout(models_dir);
     let engine = engine_dir(app);
     let talk = crate::talk::parts(app, models_dir);
@@ -304,7 +304,7 @@ pub fn status(app: &AppHandle, models_dir: &Path, installing: bool) -> FaceStatu
     }
 }
 
-fn emit_install(app: &AppHandle, stage: &str, done: u64, total: u64, detail: Option<String>) {
+fn emit_install<R: Runtime>(app: &AppHandle<R>, stage: &str, done: u64, total: u64, detail: Option<String>) {
     crate::alerts::emit_all(app, 
         INSTALL_EVENT,
         InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total, detail },
@@ -335,7 +335,7 @@ pub fn sync_sources(engine: &Path, l: &Layout) -> AppResult<()> {
     Ok(())
 }
 
-pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: std::sync::Arc<crate::fetch::Transfer>, talk_engine: crate::talk::Engine) -> AppResult<()> {
+pub async fn install<R: Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfer: std::sync::Arc<crate::fetch::Transfer>, talk_engine: crate::talk::Engine) -> AppResult<()> {
     let engine = engine_dir(&app).ok_or_else(|| AppError::Model(crate::t!("core.face.engine_missing")))?;
     let uv = uv_path()?;
     let l = layout(&models_dir);
@@ -458,6 +458,36 @@ pub fn clear_clone(conn: &Connection) -> AppResult<()> {
 }
 
 #[cfg(test)]
+pub fn place_for_tests(models_dir: &Path, except: Option<&str>) -> Option<crate::media_harness::TestAsset> {
+    let l = layout(models_dir);
+    fs::create_dir_all(&l.base).unwrap();
+    let mut skipped = None;
+    for asset in ASSETS {
+        if Some(asset.name) == except {
+            if let Placement::File(rel) = asset.placement {
+                skipped = Some(crate::media_harness::TestAsset { path: l.root.join(rel), bytes: asset.bytes, url: crate::media_harness::mirror_path(asset.url) });
+            }
+            continue;
+        }
+        match asset.placement {
+            Placement::File(rel) => crate::media_harness::place(&l.root.join(rel), asset.bytes),
+            Placement::Extract { into, files } => {
+                for (rel, bytes) in files {
+                    crate::media_harness::place(&l.root.join(into).join(rel), *bytes);
+                }
+            }
+        }
+        fs::write(marker(&l.base, asset.name), "ok").unwrap();
+    }
+    skipped
+}
+
+#[cfg(test)]
+pub fn finish_placed_for_tests(models_dir: &Path, name: &str) {
+    fs::write(marker(&layout(models_dir).base, name), "ok").unwrap();
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::fs::File;
@@ -465,7 +495,7 @@ mod tests {
 
     fn temp_layout(tag: &str) -> (crate::testing::TempDir, Layout) {
         let dir = crate::testing::TempDir::new(&format!("face-{tag}"));
-        let l = layout(&dir);
+        let l = layout(dir.path());
         (dir, l)
     }
 
