@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Check, Loader2, Plus, Search, Tag } from "lucide-react";
 
 import { api, toBackendError, type Photo, type PersonRecord } from "@/lib/api";
@@ -39,6 +39,7 @@ export function PersonSearch({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const ids = useId();
 
   const index = useMemo(() => people.map((p) => ({ p, hay: personHaystack(p), num: p.contacts.map((c) => digits(c.value)).join(" ") })), [people]);
   const matches = useMemo(() => {
@@ -137,15 +138,15 @@ export function PersonSearch({
           aria-label={L.search}
           role="combobox"
           aria-expanded="true"
-          aria-controls="person-search-list"
-          aria-activedescendant={rows > 0 ? `person-row-${active}` : undefined}
+          aria-controls={`${ids}-list`}
+          aria-activedescendant={rows > 0 ? `${ids}-row-${active}` : undefined}
           spellCheck={false}
           className="h-11 w-full bg-transparent pr-3 pl-10 text-[14px] text-foreground outline-none placeholder:text-muted-foreground/70"
         />
       </div>
-      <ul ref={listRef} id="person-search-list" role="listbox" className="max-h-72 overflow-y-auto p-1.5 scrollbar-thin">
+      <ul ref={listRef} id={`${ids}-list`} role="listbox" className="max-h-72 overflow-y-auto p-1.5 scrollbar-thin">
         {shown.map((p, i) => (
-          <li key={p.id} id={`person-row-${i}`} data-row role="option" aria-selected={i === active}>
+          <li key={p.id} id={`${ids}-row-${i}`} data-row role="option" aria-selected={i === active}>
             <button
               type="button"
               onMouseEnter={() => setActive(i)}
@@ -164,7 +165,7 @@ export function PersonSearch({
         {matches.length > shown.length && <li className="px-2.5 py-1.5 text-[12px] text-muted-foreground">{L.more(matches.length - shown.length)}</li>}
         {shown.length === 0 && !canCreate && <li className="px-2.5 py-3 text-[13px] text-muted-foreground">{L.empty}</li>}
         {canCreate && (
-          <li id={`person-row-${shown.length}`} data-row role="option" aria-selected={active === shown.length}>
+          <li id={`${ids}-row-${shown.length}`} data-row role="option" aria-selected={active === shown.length}>
             <button
               type="button"
               onMouseEnter={() => setActive(shown.length)}
@@ -179,7 +180,7 @@ export function PersonSearch({
           </li>
         )}
         {canLabel && (
-          <li id={`person-row-${labelRow}`} data-row role="option" aria-selected={active === labelRow}>
+          <li id={`${ids}-row-${labelRow}`} data-row role="option" aria-selected={active === labelRow}>
             <button
               type="button"
               onMouseEnter={() => setActive(labelRow)}

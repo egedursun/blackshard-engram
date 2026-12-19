@@ -191,6 +191,7 @@ export function PersonForm({
   onOpenAnecdote,
   onAddAnecdote,
   onDirtyChange,
+  onPhotoError,
 }: {
   person: PersonRecord | null;
   photo: Photo | undefined;
@@ -201,6 +202,7 @@ export function PersonForm({
   onOpenAnecdote: (id: string) => void;
   onAddAnecdote: (personId: string) => void;
   onDirtyChange: (dirty: boolean) => void;
+  onPhotoError: (message: string) => void;
 }) {
   const F = t.people.form;
   const D = t.people.detail;
@@ -256,7 +258,9 @@ export function PersonForm({
         try {
           onPhotoChanged(await api.personSetPhoto(next.id, pendingPhoto), photo);
         } catch (err) {
-          setError(toBackendError(err).message);
+          const message = t.people.form.photoFailed(next.name, toBackendError(err).message);
+          if (person) setError(message);
+          else onPhotoError(message);
         }
         setPendingPhoto(null);
       }

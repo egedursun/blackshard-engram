@@ -6,6 +6,7 @@ export interface LeaveRequest {
   kind: LeaveKind;
   profiles: string[];
   proceed: () => Promise<void>;
+  cancel: (reason: unknown) => void;
 }
 
 let current: LeaveRequest | null = null;
@@ -38,13 +39,17 @@ export async function leaveAfterSync(kind: LeaveKind, start: () => Promise<strin
     profiles = [];
   }
   if (profiles.length === 0) return proceed();
-  return new Promise<void>((resolve) => {
+  return new Promise<void>((resolve, reject) => {
     set({
       kind,
       profiles,
       proceed: async () => {
         await proceed();
         resolve();
+      },
+      cancel: (reason) => {
+        set(null);
+        reject(reason);
       },
     });
   });
