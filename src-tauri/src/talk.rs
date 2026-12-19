@@ -698,6 +698,7 @@ for line in sys.stdin:
             let r = rig(false);
             let models = r.dir.join("models");
             let tools = r.dir.join("tools");
+            let _seams = crate::seams::test::install(crate::seams::test::Seams::default());
             let uv = fake_uv(&tools, false);
             let transfer = std::sync::Arc::new(crate::fetch::Transfer::default());
             block_on(runtime_at(r.root.clone(), uv.clone(), models.clone(), std::sync::Arc::clone(&transfer))).unwrap();

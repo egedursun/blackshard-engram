@@ -144,7 +144,7 @@ mod tests {
         for source in sources {
             for (at, _) in source.match_indices("\"https://") {
                 let url = source[at + 1..].split('"').next().unwrap();
-                if url.contains("{") || !url.contains("/resolve/") && !url.contains("/releases/") {
+                if url.contains("{") || url.ends_with("/resolve/") || !url.contains("/resolve/") && !url.contains("/releases/") {
                     continue;
                 }
                 seen += 1;

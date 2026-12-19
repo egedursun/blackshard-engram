@@ -182,6 +182,10 @@ const FILTERS = {
   live: "test-live",
 };
 
+function openSearchUrl() {
+  return (process.env.BLACKSHARD_TEST_OPENSEARCH_URL || process.env.TEST_OPENSEARCH_URL || "").trim();
+}
+
 async function backendRun(kind, tag) {
   ensureBackendTools();
   removeProfiles();
@@ -194,6 +198,13 @@ async function backendRun(kind, tag) {
     fs.mkdirSync(parts, { recursive: true });
   }
   const env = { ...tmp.env, CARGO_TARGET_DIR: target, CARGO_INCREMENTAL: "0" };
+  const search = openSearchUrl();
+  if (search) {
+    Object.assign(env, { BLACKSHARD_TEST_OPENSEARCH_URL: search, BLACKSHARD_TEST_OPENSEARCH: search });
+    console.log(`[backend] OpenSearch tests run against ${search}`);
+  } else if (kind !== "unit") {
+    console.log("[backend] skipped: no OpenSearch — tests that index into OpenSearch return without checking; set TEST_OPENSEARCH_URL (or BLACKSHARD_TEST_OPENSEARCH_URL) to run them");
+  }
   let ok = true;
   const reported = [];
   for (const pkg of PACKAGES) {

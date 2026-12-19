@@ -410,11 +410,17 @@ mod tests {
             assert_eq!(server.hits()[0].from, Some(4096), "the partial model was resumed, not restarted");
             assert_eq!(crate::fetch::partial_len(&models, PARTIAL_NAME), 0, "a file that fails verification is thrown away");
             place(&model_path(&models), MODEL_SIZE_BYTES);
+            let unsealed = block_on(download(app.handle().clone(), models.clone(), &transfer));
+            assert!(matches!(&unsealed, Err(AppError::Model(m)) if *m == crate::t!("core.model.download_unverified")), "{unsealed:?}");
+            assert!(!model_path(&models).exists(), "a model of the right size that was never verified is hashed, refused and removed");
+            place(&model_path(&models), MODEL_SIZE_BYTES);
+            crate::verify::record(&models, MODEL_FILE_NAME, &model_path(&models), MODEL_SHA256).unwrap();
             let vad = &SPEECH_ASSETS[0];
             server.put(&mirror_path(vad.url), Served::file(vec![7u8; vad.bytes as usize]));
             let result = block_on(download(app.handle().clone(), models.clone(), &transfer));
             assert!(matches!(result, Err(AppError::Model(m)) if m == crate::t!("core.model.download_unverified")));
             assert!(!speech_dir(&models).join(vad.file).exists(), "a tampered speech model never lands");
+            assert!(model_path(&models).exists(), "a verified model is kept");
             seams.update(|s| s.free_space = Some(Some(1024)));
             fs::remove_file(model_path(&models)).unwrap();
             let full = block_on(download(app.handle().clone(), models.clone(), &transfer));
