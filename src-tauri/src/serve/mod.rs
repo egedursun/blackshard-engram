@@ -770,6 +770,11 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', '0'))) or b'{}')
         usage = {'prompt_tokens': 12, 'completion_tokens': 3, 'total_tokens': 15}
+        said = json.dumps(body.get('messages', []))
+        if 'temperature' in body:
+            return self.send(400, {'error': {'message': 'temperature is not supported for this model'}})
+        if 'BOZUK' in said:
+            return self.send(400, {'error': {'message': 'the model broke'}})
         if body.get('stream'):
             events = [{'choices': [{'index': 0, 'delta': {'role': 'assistant', 'content': 'Merhaba, '}}]}, {'choices': [{'index': 0, 'delta': {'content': 'ben Deniz.'}}]}, {'choices': [{'index': 0, 'delta': {}, 'finish_reason': 'stop'}], 'usage': usage}]
             data = ''.join('data: ' + json.dumps(e) + '\n\n' for e in events) + 'data: [DONE]\n\n'
@@ -990,6 +995,25 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
             let streamed = ask(true).await.unwrap().text().await.unwrap();
             assert!(streamed.contains("Merhaba, ") && streamed.contains("ben Deniz.") && streamed.trim_end().ends_with("data: [DONE]"), "{streamed}");
             assert!(streamed.contains("\"finish_reason\":\"stop\""));
+            let send = |body: serde_json::Value| server.http.post(format!("{}/v1/chat/completions", server.base)).bearer_auth(&secret).json(&body).send();
+            let png = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, "Bodrum notu".as_bytes());
+            let retried = send(json!({ "model": openai::MODEL_ID, "temperature": 0.2, "user": "Ayşe", "tool_choice": "none", "messages": [{ "role": "user", "content": [{ "type": "text", "text": "Şuna bak" }, { "type": "file", "file": { "filename": "not.txt", "file_data": format!("data:text/plain;base64,{png}") } }] }] })).await.unwrap();
+            let retried_status = retried.status();
+            let retried: serde_json::Value = retried.json().await.unwrap();
+            assert!(retried_status == 200 || retried["error"]["code"].is_string(), "{retried}");
+            if retried_status == 200 {
+                assert_eq!(retried["choices"][0]["message"]["content"], "Merhaba, ben Deniz.", "a model that refuses sampling is asked again without it");
+            }
+            let again = send(json!({ "model": openai::MODEL_ID, "temperature": 0.2, "messages": [{ "role": "user", "content": "Tekrar" }] })).await.unwrap();
+            assert_eq!(again.status(), 200, "{:?}", again.text().await);
+            let broken = send(json!({ "model": openai::MODEL_ID, "messages": [{ "role": "user", "content": "BOZUK" }] })).await.unwrap();
+            assert_eq!(broken.status(), 502);
+            let broken: serde_json::Value = broken.json().await.unwrap();
+            assert_eq!(broken["error"]["code"], "model_error", "{broken}");
+            let broken_stream = send(json!({ "model": openai::MODEL_ID, "stream": true, "messages": [{ "role": "user", "content": "BOZUK" }] })).await.unwrap().text().await.unwrap();
+            assert!(broken_stream.contains("model_error") && broken_stream.trim_end().ends_with("data: [DONE]"), "{broken_stream}");
+            let sampled_stream = send(json!({ "model": openai::MODEL_ID, "stream": true, "temperature": 0.5, "messages": [{ "role": "user", "content": "Akış" }] })).await.unwrap().text().await.unwrap();
+            assert!(sampled_stream.contains("ben Deniz."), "{sampled_stream}");
             state.chat.gateway.stop().await;
         }
 
